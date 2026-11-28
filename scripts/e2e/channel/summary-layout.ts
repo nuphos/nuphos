@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
 import { artifacts, until } from '../processes.ts'
@@ -75,39 +76,48 @@ async function openTask(page: Page, stack: Stack, teamId: string, marker: string
     'GET',
     `/agent/conversations?teamId=${teamId}&search=${search}`,
   )) as { conversations: { sessionId: string }[] }
+  const sessionId = found.conversations[0]!.sessionId
 
   await api(stack, 'POST', '/agent/triggers', {
     teamId,
-    targetSessionId: found.conversations[0]!.sessionId,
+    targetSessionId: sessionId,
     name: 'Weekly release notes',
     triggerType: 'cron',
     cronExpression: '0 9 * * 1',
     messageTemplate: 'Draft the weekly release notes',
   })
   await showSummary(page)
+
+  return sessionId
 }
 
-const delegate = (index: number) =>
-  `E2E_CALL create_thread ${JSON.stringify({
-    label: 'Delegate',
-    title: `Release check ${index + 1}`,
-    prompt: `Check part ${index + 1} E2E_DELIVERY:summary-sub-${index + 1}`,
-  })}`
+/** A sub-Task seeded as an imported session, so no agent turn runs for it. */
+async function subTask(stack: Stack, parentSessionId: string, title: string) {
+  const sessionId = randomUUID()
+
+  await api(stack, 'PUT', `/agent/conversations/${sessionId}/transcript`, {
+    teamId: stack.teamId,
+    title,
+    agentRuntime: 'claude-code',
+    import: true,
+    messages: [{ id: randomUUID(), role: 'user', parts: [{ type: 'text', text: title }] }],
+  })
+  await api(stack, 'PUT', `/agent/conversations/${sessionId}/parent`, {
+    teamId: stack.teamId,
+    parentSessionId,
+  })
+}
 
 const scenario: Scenario = {
   name: 'summary sections collapse, lift and reorder by pointer and keyboard, kept per team',
   run: async (page, stack) => {
-    await openTask(page, stack, stack.teamId, 'summary-layout')
+    const task = await openTask(page, stack, stack.teamId, 'summary-layout')
 
-    // One E2E_CALL per line, in one message.
-    await page
-      .getByRole('textbox', { name: 'Message' })
-      .fill(
-        [...Array.from({ length: SUBTASKS }, (_, i) => delegate(i)), 'E2E_DELIVERY:delegated'].join(
-          '\n',
-        ),
-      )
-    await page.keyboard.press('Enter')
+    for (let index = 1; index <= SUBTASKS; index++)
+      await subTask(stack, task, `Release check ${index}`)
+    // This window hears nothing of the imports; a reload reads them.
+    await page.reload()
+    await showSummary(page)
     const subtasks = region(page, 'Sub-tasks').getByRole('button', { name: /Release check/ })
 
     await until('every sub-task listed', async () =>
