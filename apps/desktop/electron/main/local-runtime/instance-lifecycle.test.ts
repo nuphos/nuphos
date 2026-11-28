@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { once } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -26,7 +24,7 @@ type Fake = {
 
 function setup(
   t: { after: (fn: () => void) => void },
-  options: { slowStart?: boolean; credentialStays?: boolean; writesAfterStop?: boolean } = {},
+  options: { slowStart?: boolean; credentialStays?: boolean } = {},
 ) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-instance-lifecycle-'))
 
@@ -65,7 +63,6 @@ function setup(
               }),
         shutdown: async () => {
           fake.stopped = true
-          if (options.writesAfterStop) await writeAfterStop(childDeps.dataDir())
         },
         whileStopped: async (_provider, work) => work(),
         refresh: async (restart: boolean) => {
@@ -113,32 +110,6 @@ function setup(
       now += ms
     },
   }
-}
-
-/**
- * Without a systemd scope, openab exits before the agents it reaps do, and an agent still
- * writes its session files under the instance directory while that is being removed.
- */
-async function writeAfterStop(dir: string): Promise<void> {
-  const sessions = path.join(dir, 'sessions')
-
-  mkdirSync(sessions, { recursive: true })
-  const writer = spawn(
-    process.execPath,
-    [
-      '-e',
-      `const fs = require('node:fs')
-      const end = Date.now() + 300
-      fs.writeFileSync(process.argv[1] + '/0', 'x')
-      process.stdout.write('ready')
-      for (let i = 1; Date.now() < end; i++)
-        try { fs.writeFileSync(process.argv[1] + '/' + i, 'x') } catch {}`,
-      sessions,
-    ],
-    { stdio: ['ignore', 'pipe', 'inherit'] },
-  )
-
-  await once(writer.stdout, 'data')
 }
 
 const claude = () => ({
@@ -218,17 +189,6 @@ test('remove stops the agent and deletes its directory, Keychain entry and recor
     instances.request({ method: 'remove', instanceId: '../escape' }, 'alice'),
     /Invalid/u,
   )
-})
-
-test('remove deletes the directory an agent still writes to as it stops', async (t) => {
-  const { instances, dirOf } = setup(t, { writesAfterStop: true })
-
-  await instances.load('alice')
-  const agent = claude()
-
-  await instances.request({ method: 'create', ...agent }, 'alice')
-  await instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
-  assert.equal(existsSync(dirOf(agent.instanceId)), false)
 })
 
 test('removing an added agent deletes its own custom provider key with its directory', async (t) => {

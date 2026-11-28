@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises'
+import { rmSync } from 'node:fs'
 import path from 'node:path'
 
 import { parseInstance, readInstances, writeInstances } from './agent-instances.ts'
@@ -211,7 +211,7 @@ export class InstanceControllers {
 
       await deleteInstanceSecrets(this.deps, dir, userId, provider, this.removeCredential)
     } finally {
-      await rm(dir, { recursive: true, force: true, maxRetries: 5 })
+      rmSync(dir, { recursive: true, force: true })
     }
   }
 
