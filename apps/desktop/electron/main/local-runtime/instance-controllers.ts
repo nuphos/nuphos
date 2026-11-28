@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
 import { parseInstance, readInstances, writeInstances } from './agent-instances.ts'
@@ -211,7 +211,9 @@ export class InstanceControllers {
 
       await deleteInstanceSecrets(this.deps, dir, userId, provider, this.removeCredential)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      // Without a systemd scope openab exits before its agents do, and one may still be
+      // writing its session files here; deleting again after it stops wins (ENOTEMPTY).
+      await rm(dir, { recursive: true, force: true, maxRetries: 5 })
     }
   }
 
