@@ -227,8 +227,8 @@ test('an agent removed while its reset stops it is not started again', async (t)
   const removed = instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
 
   resolveStop()
-  // The reset gives up while the removal still deletes the directory.
-  await Promise.all([removed, assert.rejects(reset, /Runtime instance not found/)])
+  await removed
+  await assert.rejects(reset, /Runtime instance not found/)
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(events.includes('start'), false)
   assert.equal(existsSync(dirOf(agent.instanceId)), false)
