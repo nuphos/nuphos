@@ -266,6 +266,53 @@ test('dsh keeps its home in the runtime home and resumes the sessions OpenAB loa
   )
 })
 
+// Like DeepSeek Harness, groups its models by provider, as ACP allows a select to.
+const GROUPING_AGENT = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let model = 'ds/flash'
+const configOptions = () => [{ id: 'model', name: 'Model', category: 'model', type: 'select',
+  currentValue: model, options: [
+    { group: 'ds', name: 'DeepSeek', options: [{ value: 'ds/flash', name: 'Flash' }] },
+    { group: 'go', name: 'OpenCode Go', options: [{ value: 'go/glm', name: 'GLM' }] }] }]
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/set_config_option') {
+    model = m.params.value
+    send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1',
+      update: { sessionUpdate: 'config_option_update', configOptions: configOptions() } } })
+    return send({ jsonrpc: '2.0', id: m.id, result: { configOptions: configOptions() } })
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: m.method === 'session/new' ? { sessionId: 's1', configOptions: configOptions() } : {} })
+})
+`
+
+test('grouped choices reach OpenAB as one list, and a stored pick among them is applied', async () => {
+  await withShim(
+    'dsh',
+    async ({ call, notifications }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/new', {
+        ...session('Be Nuphos.'),
+        _meta: { 'ai.nuphos/runtimeDefaults': { model: 'go/glm' } },
+      })
+      const [model] = reply.result.configOptions
+      assert.deepEqual(model.options, [
+        { value: 'ds/flash', name: 'Flash' },
+        { value: 'go/glm', name: 'GLM' },
+      ])
+      assert.equal(model.currentValue, 'go/glm')
+
+      const changed = await call('session/set_config_option', { sessionId: 's1', configId: 'model', value: 'ds/flash' })
+      assert.equal(changed.result.configOptions[0].options.length, 2)
+      const update = notifications.findLast((n) => n.params?.update?.sessionUpdate === 'config_option_update')
+      assert.equal(update.params.update.configOptions[0].options.length, 2)
+    },
+    GROUPING_AGENT,
+  )
+})
+
 // Like OpenCode, replays a loaded session's history before answering session/load.
 const REPLAYING_AGENT = `
 const rl = require('node:readline').createInterface({ input: process.stdin })

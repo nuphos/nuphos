@@ -218,6 +218,15 @@ export function sessionState(sessionId, state) {
   }
 }
 
+// ACP lets a select group its choices (DeepSeek Harness groups models by provider), but
+// OpenAB and Nuphos read one list, so the groups' choices are lifted into it.
+function ungroup(configOptions) {
+  if (!Array.isArray(configOptions)) return
+  for (const option of configOptions)
+    if (Array.isArray(option?.options))
+      option.options = option.options.flatMap((choice) => choice?.options ?? [choice])
+}
+
 function toolUpdate(sessionId, toolCallId, status, meta) {
   return {
     jsonrpc: '2.0',
@@ -393,6 +402,8 @@ export function runShim({
       } catch {
         return output.write(`${line}\n`)
       }
+      ungroup(message.result?.configOptions)
+      ungroup(message.params?.update?.configOptions)
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         pendingInitialize = undefined
