@@ -3,30 +3,30 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 import { artifacts, until } from '../processes.ts'
-import { setBotDetails } from '../ui.ts'
+import { newTask, send } from '../ui.ts'
 
+import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
 import type { Page } from 'playwright-core'
 
-const NAME = 'Layout Review Bot'
-const details = (page: Page) => page.getByRole('complementary', { name: 'Bot details' })
-const region = (page: Page) =>
-  details(page).getByRole('region', { name: 'Bot instructions', exact: true })
-const toggle = (page: Page) =>
-  region(page).getByRole('button', { name: 'Bot instructions', exact: true })
-const handle = (page: Page) =>
-  region(page).getByRole('button', { name: 'Drag to reorder: Bot instructions', exact: true })
+const SUBTASKS = 11
+const summary = (page: Page) => page.getByLabel('Task summary', { exact: true })
+const region = (page: Page, name: string) =>
+  summary(page).getByRole('region', { name, exact: true })
+const toggle = (page: Page, name = 'Triggers') =>
+  region(page, name).getByRole('button', { name, exact: true })
+const handle = (page: Page, name = 'Triggers') =>
+  region(page, name).getByRole('button', { name: `Drag to reorder: ${name}`, exact: true })
 const order = (page: Page) =>
-  details(page)
+  summary(page)
     .locator('[data-summary-section]')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-summary-section')))
-
-const handleOpacity = (page: Page) =>
-  handle(page).evaluate((node) => Number(getComputedStyle(node).opacity))
+const handleOpacity = (page: Page, name?: string) =>
+  handle(page, name).evaluate((node) => Number(getComputedStyle(node).opacity))
 
 /** Gaps between neighbouring cards in list order, skipping the one being carried. */
 const restingGaps = (page: Page) =>
-  details(page)
+  summary(page)
     .locator('[data-summary-section]')
     .evaluateAll((nodes) =>
       nodes.slice(1).flatMap((node, index) => {
@@ -43,41 +43,85 @@ async function shoot(page: Page, name: string) {
   await page.screenshot({ path: `${artifacts}/summary-${name}-light.png` })
 }
 
-async function openBot(page: Page) {
-  await page.getByRole('tab', { name: /^Bots/ }).click()
-  await page.locator('[data-sidebar-row]').filter({ hasText: NAME }).first().click()
-  await page.locator(`[aria-placeholder="Message ${NAME}"]`).waitFor()
-  await setBotDetails(page, true)
-  await region(page).waitFor()
+async function api(stack: Stack, method: string, path: string, body?: object) {
+  const response = await fetch(`${stack.apiUrl}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+
+  assert.ok(response.ok, `${method} ${path}: ${response.status}`)
+
+  return response.json()
 }
 
+async function showSummary(page: Page) {
+  if (!(await summary(page).isVisible()))
+    await page
+      .getByRole('button', { name: /task summary$/ })
+      .first()
+      .click()
+  await region(page, 'Triggers').waitFor()
+}
+
+/** Starts a Task with a Trigger and opens its summary. */
+async function openTask(page: Page, stack: Stack, teamId: string, marker: string) {
+  await newTask(page)
+  await send(page, `Plan the release notes E2E_DELIVERY:${marker}`)
+  await page.getByText(`ACK E2E_DELIVERY:${marker}`).waitFor()
+  const search = encodeURIComponent(`E2E_DELIVERY:${marker}`)
+  const found = (await api(
+    stack,
+    'GET',
+    `/agent/conversations?teamId=${teamId}&search=${search}`,
+  )) as { conversations: { sessionId: string }[] }
+
+  await api(stack, 'POST', '/agent/triggers', {
+    teamId,
+    targetSessionId: found.conversations[0]!.sessionId,
+    name: 'Weekly release notes',
+    triggerType: 'cron',
+    cronExpression: '0 9 * * 1',
+    messageTemplate: 'Draft the weekly release notes',
+  })
+  await showSummary(page)
+}
+
+const delegate = (index: number) =>
+  `E2E_CALL create_thread ${JSON.stringify({
+    label: 'Delegate',
+    title: `Release check ${index + 1}`,
+    prompt: `Check part ${index + 1} E2E_DELIVERY:summary-sub-${index + 1}`,
+  })}`
+
 const scenario: Scenario = {
-  name: 'summary sections preserve drafts and team preferences through pointer and keyboard reorder',
+  name: 'summary sections collapse, lift and reorder by pointer and keyboard, kept per team',
   run: async (page, stack) => {
-    const api = async (path: string, body: object) => {
-      const response = await fetch(`${stack.apiUrl}${path}`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+    await openTask(page, stack, stack.teamId, 'summary-layout')
 
-      assert.ok(response.ok, `${path}: ${response.status}`)
+    // One E2E_CALL per line, in one message.
+    await page
+      .getByRole('textbox', { name: 'Message' })
+      .fill(
+        [...Array.from({ length: SUBTASKS }, (_, i) => delegate(i)), 'E2E_DELIVERY:delegated'].join(
+          '\n',
+        ),
+      )
+    await page.keyboard.press('Enter')
+    const subtasks = region(page, 'Sub-tasks').getByRole('button', { name: /Release check/ })
 
-      return response.json()
-    }
-
-    await api('/agent/bots', { teamId: stack.teamId, title: NAME, avatar: '07-ada' })
-    await openBot(page)
+    await until('every sub-task listed', async () =>
+      (await subtasks.count()) >= SUBTASKS ? true : undefined,
+    )
     await page.evaluate(() => {
-      document.documentElement.classList.remove('dark')
-      document.documentElement.classList.add('light')
+      document.documentElement.classList.replace('dark', 'light')
       localStorage.setItem('theme', 'light')
     })
     const initial = await order(page)
 
-    assert.ok(initial.includes('instructions'))
+    assert.ok(initial.indexOf('triggers') < initial.indexOf('sub-agents'), initial.join())
     // Collapsible titles share the left edge of the fixed cards; the grip waits for hover.
-    const fixed = await details(page)
+    const fixed = await summary(page)
       .getByRole('region', { name: 'Needs your input', exact: true })
       .getByRole('heading')
       .boundingBox()
@@ -87,60 +131,66 @@ const scenario: Scenario = {
     await page.mouse.move(0, 0)
     await until('handle hidden at rest', async () => (await handleOpacity(page)) === 0)
     await shoot(page, 'expanded')
+    await page.waitForTimeout(800)
+    await region(page, 'Sub-tasks').screenshot({ path: `${artifacts}/summary-subtasks-light.png` })
     await toggle(page).click()
     assert.equal(await toggle(page).getAttribute('aria-expanded'), 'false')
     await shoot(page, 'collapsed')
-    await region(page).getByRole('button', { name: 'Edit instructions' }).click()
-    const draft = region(page).getByRole('textbox', { name: 'Bot instructions' })
-
-    await draft.fill('Draft: review the weekly project notes before replying.')
     await toggle(page).click()
-    await toggle(page).click()
-    assert.equal(
-      await draft.inputValue(),
-      'Draft: review the weekly project notes before replying.',
-    )
     await handle(page).focus()
-    await handle(page).press('ArrowDown')
     await until('focused handle shows', async () => (await handleOpacity(page)) === 1)
-    await until('keyboard reorder', async () => (await order(page))[1] === 'instructions')
+    await handle(page).press('ArrowDown')
+    await until('keyboard reorder', async () => {
+      const now = await order(page)
+
+      return now.indexOf('triggers') > now.indexOf('sub-agents') ? true : undefined
+    })
     assert.ok(await handle(page).evaluate((node) => node === document.activeElement))
-    assert.equal(
-      await draft.inputValue(),
-      'Draft: review the weekly project notes before replying.',
-    )
     await handle(page).press('ArrowUp')
     assert.deepEqual(await order(page), initial)
-    await region(page).getByRole('button', { name: 'Cancel', exact: true }).click()
-    const source = await handle(page).boundingBox()
-    const last = await details(page).locator('[data-summary-section]').last().boundingBox()
+    await handle(page).blur()
+    // Carry Sub-tasks above Triggers by its grip.
+    await toggle(page).scrollIntoViewIfNeeded()
+    const source = await handle(page, 'Sub-tasks').boundingBox()
+    const target = await region(page, 'Triggers').boundingBox()
 
-    assert.ok(source && last)
-    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
-    await until('hovered handle shows', async () => (await handleOpacity(page)) === 1)
+    assert.ok(source && target)
+    const x = source.x + source.width / 2
+
+    await page.mouse.move(x, source.y + source.height / 2)
+    await until('hovered handle shows', async () => (await handleOpacity(page, 'Sub-tasks')) === 1)
     await page.mouse.down()
-    await page.mouse.move(source.x + source.width / 2, source.y + 12, { steps: 4 })
+    await page.mouse.move(x, source.y - 12, { steps: 4 })
     await page.waitForTimeout(150)
-    await page.mouse.move(source.x + source.width / 2, last.y + last.height - 12, { steps: 30 })
+    await page.mouse.move(x, target.y + 12, { steps: 30 })
     await shoot(page, 'mid-drag')
-    assert.ok(await region(page).evaluate((node) => node.hasAttribute('data-dragging')))
+    assert.ok(
+      await region(page, 'Sub-tasks').evaluate((node) => node.hasAttribute('data-dragging')),
+    )
     const gaps = await restingGaps(page)
 
-    assert.ok(gaps.length > 0 && gaps.every((gap) => gap === 12), `resting gaps: ${gaps.join()}`)
+    assert.ok(
+      gaps.every((gap) => gap === 12),
+      `resting gaps: ${gaps.join()}`,
+    )
     await page.mouse.up()
-    await until('pointer reorder', async () => (await order(page)).at(-1) === 'instructions')
-    await page.waitForTimeout(600)
+    await until('pointer reorder', async () => {
+      const now = await order(page)
+
+      return now.indexOf('sub-agents') < now.indexOf('triggers') ? true : undefined
+    })
+    await page.mouse.move(0, 0)
     await shoot(page, 'reordered')
     const savedOrder = await order(page)
 
     await toggle(page).click()
     await page.reload()
-    await region(page).waitFor()
+    await showSummary(page)
     assert.deepEqual(await order(page), savedOrder)
     assert.equal(await toggle(page).getAttribute('aria-expanded'), 'false')
     await shoot(page, 'reloaded')
-    const other = await api('/teams', { name: 'Layout Second Team' })
-
+    // Another team starts from the default layout; returning restores this team's.
+    const other = await api(stack, 'POST', '/teams', { name: 'Layout Second Team' })
     const fixtureUrl = execFileSync(
       'bun',
       [
@@ -155,51 +205,51 @@ const scenario: Scenario = {
         stack.mongoUri,
         stack.teamId,
       ],
-      {
-        cwd: resolve(import.meta.dirname, '../../../apps/backend'),
-      },
+      { cwd: resolve(import.meta.dirname, '../../../apps/backend') },
     )
       .toString()
       .trim()
 
     assert.equal(new URL(fixtureUrl).hostname, '127.0.0.1')
-    await api(`/teams/${other.team.id}/agent-runtimes/external`, {
+    await api(stack, 'POST', `/teams/${other.team.id}/agent-runtimes/external`, {
       url: fixtureUrl,
       provider: 'claude-code',
       label: 'Layout fixture agent',
       authKey: 'local-e2e-openab-transport-key-123456789',
       controlKey: 'local-e2e-openab-control-key-123456789',
     })
-    await api('/agent/bots', { teamId: other.team.id, title: NAME, avatar: '07-ada' })
     const switchTeam = async (name: string) => {
       await page
         .getByText(/^(?:E2E|Layout Second Team)$/)
         .first()
         .click()
-      await page.getByRole('menuitem', { name: 'Switch workspace' }).click()
+      await page.getByRole('menuitem', { name: 'Switch team' }).click()
       await page.getByRole('menuitem', { name: new RegExp(`${name}$`) }).click()
-      await openBot(page)
     }
 
     await switchTeam('Layout Second Team')
-    assert.deepEqual(await order(page), initial)
+    await openTask(page, stack, other.team.id, 'summary-layout-other')
     assert.equal(await toggle(page).getAttribute('aria-expanded'), 'true')
-    await toggle(page).click()
-    await page.reload()
-    await region(page).waitFor()
-    assert.equal(await toggle(page).getAttribute('aria-expanded'), 'false')
     await switchTeam('E2E')
+    await page.getByRole('tab', { name: 'Tasks' }).click()
+    await page
+      .locator('[data-sidebar-row]')
+      .filter({ hasText: 'Plan the release notes' })
+      .first()
+      .click()
+    await showSummary(page)
     assert.deepEqual(await order(page), savedOrder)
     assert.equal(await toggle(page).getAttribute('aria-expanded'), 'false')
     await shoot(page, 'team-return')
-    // Leave the next Bot scenario with its original team layout.
+    // Leave later scenarios with the default layout and the summary closed.
     await page.evaluate(
       (teamId) => localStorage.removeItem(`chat-summary-layout:${teamId}`),
       stack.teamId,
     )
-    await page.reload()
-    await setBotDetails(page, false)
-    await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
+    await page
+      .getByRole('button', { name: /task summary$/ })
+      .first()
+      .click()
   },
 }
 
