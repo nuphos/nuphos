@@ -304,9 +304,15 @@ test('grouped choices reach OpenAB as one list, and a stored pick among them is 
       ])
       assert.equal(model.currentValue, 'go/glm')
 
-      const changed = await call('session/set_config_option', { sessionId: 's1', configId: 'model', value: 'ds/flash' })
+      const changed = await call('session/set_config_option', {
+        sessionId: 's1',
+        configId: 'model',
+        value: 'ds/flash',
+      })
       assert.equal(changed.result.configOptions[0].options.length, 2)
-      const update = notifications.findLast((n) => n.params?.update?.sessionUpdate === 'config_option_update')
+      const update = notifications.findLast(
+        (n) => n.params?.update?.sessionUpdate === 'config_option_update',
+      )
       assert.equal(update.params.update.configOptions[0].options.length, 2)
     },
     GROUPING_AGENT,
