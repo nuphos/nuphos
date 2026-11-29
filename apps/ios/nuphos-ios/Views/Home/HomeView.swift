@@ -163,11 +163,14 @@ struct HomeView: View {
             NavigationStack {
             ZStack {
                 if let channel = openChat?.channel {
-                    ChannelView(channel: channel) { task, title in
+                    ChannelView(channel: channel, openTask: { task, title in
                         guard let store else { return }
                         botTask = store.session(sessionId: task, title: title, teamId: channel.teamId)
                         showBotTask = true
-                    }
+                    }, onLeft: {
+                        openChat = nil
+                        Task { await store?.reload(afterChange: true) }
+                    })
                         .id(channel.channelId)
                         .toolbar { newAgentItem }
                 } else if let openChat, let chatSession = openChat.session {
@@ -258,10 +261,8 @@ struct HomeView: View {
         // Tasks lists no chat (#2708), and compact opens one by selecting its row, so a chat
         // opened from Tasks, as "Make this a Bot" opens one, opens on Bots instead.
         .onChange(of: openChat?.channel?.channelId) { _, id in
-            guard id != nil, page == .agent, let chat = openChat else { return }
+            guard id != nil, page == .agent else { return }
             page = .chats
-            // After the page change below has cleared it.
-            Task { openChat = chat }
         }
         .onChange(of: openChat?.id) { _, _ in
             showBotTask = false
@@ -271,7 +272,8 @@ struct HomeView: View {
             showBotTask = false
             botTask = nil
             if autoPage { autoPage = false } else { pageChosen = true }
-            openChat = nil
+            // A Bot's chat stays open on Bots, where the change above moves it.
+            if newPage != .chats || openChat?.channel == nil { openChat = nil }
             inbox?.selected = nil
             UIEventLog.pageTransition(from: oldPage.rawValue, to: newPage.rawValue)
             Analytics.shared.screen(newPage.rawValue, teamID: store?.selectedTeam?.id)

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -7,16 +7,15 @@ import { test } from 'node:test'
 
 import { prepareClaudeHome, prepareIsolatedAgentHome } from './agent-home.ts'
 import { openabConfigToml, openabEnv } from './config.ts'
-import { codexProviderConfig } from './custom-provider-codex.ts'
+import { codexProviderConfig, prepareCodexCatalog } from './custom-provider-codex.ts'
 import {
   checkCustomProvider,
   customProviderLaunch,
   parseCustomProvider,
   readCustomProviders,
   saveCustomProvider,
-  withProviderKey,
-  withProviderStatus,
 } from './custom-provider.ts'
+import { withProviderKey, withProviderStatus } from './custom-provider-local.ts'
 
 import type { LocalRuntimeLaunch } from './config.ts'
 import type { CustomProviderCheck } from './custom-provider-probe.ts'
@@ -95,7 +94,7 @@ test('Codex refuses a provider that does not serve the Responses API, asked with
 
   for (const baseUrl of [`/v1`, `/v1/chat/completions`].map((p) => `http://127.0.0.1:${port}${p}`))
     await assert.rejects(
-      saveCustomProvider(store, dir, 'u1', 'codex', { baseUrl, apiKey: 'sk-gw-secret' }),
+      saveCustomProvider(store, dir, 'codex', { baseUrl, apiKey: 'sk-gw-secret' }),
       /Codex needs the OpenAI Responses API, which this URL doesn’t serve/u,
     )
   assert.deepEqual(seen, [
@@ -106,13 +105,13 @@ test('Codex refuses a provider that does not serve the Responses API, asked with
   assert.equal(readCustomProviders(dir).codex, undefined)
 
   // An edit without a key is asked with the stored one; Claude Code is not asked at all.
-  await saveCustomProvider(store, dir, 'u1', 'codex', { ...gateway, apiKey: 'sk-gw' })
+  await saveCustomProvider(store, dir, 'codex', { ...gateway, apiKey: 'sk-gw' })
   await assert.rejects(
-    saveCustomProvider(store, dir, 'u1', 'codex', { baseUrl: `http://127.0.0.1:${port}/v1` }),
+    saveCustomProvider(store, dir, 'codex', { baseUrl: `http://127.0.0.1:${port}/v1` }),
     /Responses API/u,
   )
   assert.equal(seen.at(-1)?.auth, 'Bearer sk-gw')
-  await saveCustomProvider(store, dir, 'u1', 'claude-code', {
+  await saveCustomProvider(store, dir, 'claude-code', {
     baseUrl: `http://127.0.0.1:${port}/v1`,
     apiKey: 'sk-claude',
   })
@@ -190,13 +189,46 @@ test('Test connection sends each CLI’s one request and says what it found', as
   )
 })
 
+test('Codex on Azure tests the resource with its own header, against the stand-in origin', async (t) => {
+  const seen: { url?: string; key?: string; bearer?: string }[] = []
+  const server = createServer((req, res) => {
+    seen.push({
+      url: req.url,
+      key: req.headers['api-key'] as string,
+      bearer: req.headers.authorization,
+    })
+    res.writeHead(req.headers['api-key'] === 'sk-good' ? 200 : 401).end('{"data":[]}')
+  })
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+
+  process.env.NUPHOS_E2E_AZURE_ORIGIN = `http://127.0.0.1:${port}`
+  t.after(() => {
+    delete process.env.NUPHOS_E2E_AZURE_ORIGIN
+    server.close()
+  })
+  const check = await checkCustomProvider(memoryStore(), 'u1', 'codex', {
+    type: 'azure',
+    baseUrl: 'https://acme-openai.openai.azure.com',
+    apiKey: 'sk-good',
+    models: ['gpt-4o-prod'],
+  })
+
+  assert.equal(check.reached, true)
+  assert.equal(check.failure, undefined)
+  assert.deepEqual(seen, [
+    { url: '/openai/models?api-version=2024-10-21', key: 'sk-good', bearer: undefined },
+  ])
+})
+
 test('the key goes only to the credential store, and an edit without one keeps it', async (t) => {
   const dir = tempDir(t)
   const store = memoryStore()
 
-  await assert.rejects(saveCustomProvider(store, dir, 'u1', 'codex', gateway), /API key/u)
-  await saveCustomProvider(store, dir, 'u1', 'codex', { ...gateway, apiKey: 'sk-gw-secret' })
-  await saveCustomProvider(store, dir, 'u1', 'codex', { ...gateway, models: ['kimi-k2'] })
+  await assert.rejects(saveCustomProvider(store, dir, 'codex', gateway), /API key/u)
+  await saveCustomProvider(store, dir, 'codex', { ...gateway, apiKey: 'sk-gw-secret' })
+  await saveCustomProvider(store, dir, 'codex', { ...gateway, models: ['kimi-k2'] })
 
   assert.equal(store.items.get('u1:codex'), 'sk-gw-secret')
   assert.doesNotMatch(readFileSync(path.join(dir, 'custom-providers.json'), 'utf8'), /sk-gw/u)
@@ -206,7 +238,7 @@ test('the key goes only to the credential store, and an edit without one keeps i
     env: { NUPHOS_CODEX_PROVIDER_KEY: 'sk-gw-secret' },
   })
 
-  await saveCustomProvider(store, dir, 'u1', 'codex', null)
+  await saveCustomProvider(store, dir, 'codex', null)
   assert.equal(store.items.size, 0)
   assert.equal(await customProviderLaunch(store, 'codex', path.join(dir, 'codex-home')), undefined)
 })
@@ -217,7 +249,7 @@ test('without a credential store nothing is saved', async (t) => {
 
   store.set = () => Promise.reject(new Error('the keychain is used only by the packaged app'))
   await assert.rejects(
-    saveCustomProvider(store, dir, 'u1', 'claude-code', { ...gateway, apiKey: 'sk-gw' }),
+    saveCustomProvider(store, dir, 'claude-code', { ...gateway, apiKey: 'sk-gw' }),
     /secure credential store/u,
   )
   assert.deepEqual(readCustomProviders(dir), {})
@@ -234,7 +266,7 @@ test('Claude Code gets the gateway and its models in its own settings, not the k
     path.join(dir, 'claude-home', 'settings.json'),
     JSON.stringify({ env: { ANTHROPIC_API_KEY: 'sk-ant-old' } }),
   )
-  await saveCustomProvider(store, dir, 'u1', 'claude-code', { ...gateway, apiKey: 'sk-gw' })
+  await saveCustomProvider(store, dir, 'claude-code', { ...gateway, apiKey: 'sk-gw' })
   const home = prepareClaudeHome(dir, workspace) ?? ''
   const settings = JSON.parse(readFileSync(path.join(home, 'settings.json'), 'utf8')) as Record<
     string,
@@ -274,7 +306,62 @@ test('Codex gets its own provider entry at the top of config.toml, replaced in p
   )
   assert.equal(codexProviderConfig(once, gateway), once)
   assert.equal(codexProviderConfig(once, undefined), base)
+  // Azure's v1 API, no api-version; named Azure, Codex sends Azure's headers.
+  const azure = codexProviderConfig(base, {
+    type: 'azure',
+    baseUrl: 'https://acme-openai.openai.azure.com',
+    models: ['gpt-4o-prod'],
+  })
+
+  assert.match(azure, /model = "gpt-4o-prod"/u)
+  assert.match(
+    azure,
+    /\{ name = "Azure", base_url = "https:\/\/acme-openai\.openai\.azure\.com\/openai\/v1", /u,
+  )
+  assert.doesNotMatch(azure, /api-version/u)
 })
+
+test(
+  'Codex gets a catalog of every custom model, copied from its own CLI, or runs the first alone',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const dir = tempDir(t)
+    const home = path.join(dir, 'codex-home')
+    const config = path.join(home, 'config.toml')
+    const catalog = path.join(home, 'nuphos-models.json')
+    const cli = path.join(dir, 'codex')
+    const own = { slug: 'gpt-x', display_name: 'GPT-X', shell_type: 'shell', priority: 9 }
+
+    mkdirSync(home, { recursive: true })
+    writeFileSync(
+      cli,
+      `#!/bin/sh\n[ "$1 $2" = "debug models" ] && echo '${JSON.stringify({ models: [own] })}'\n`,
+      { mode: 0o755 },
+    )
+    await prepareCodexCatalog(home, cli, process.env, gateway)
+
+    const models = (JSON.parse(readFileSync(catalog, 'utf8')) as { models: (typeof own)[] }).models
+
+    assert.deepEqual(
+      models.map((model) => [model.slug, model.display_name, model.shell_type, model.priority]),
+      [
+        ['glm-4.6', 'glm-4.6', 'shell', 0],
+        ['kimi-k2', 'kimi-k2', 'shell', 1],
+      ],
+    )
+    assert.match(readFileSync(config, 'utf8'), /^model = "glm-4\.6"$/mu)
+    assert.ok(
+      readFileSync(config, 'utf8').includes(`model_catalog_json = ${JSON.stringify(catalog)}`),
+    )
+
+    // A CLI that cannot print its catalog, or a single model, leaves Codex its first model alone.
+    writeFileSync(cli, '#!/bin/sh\nexit 2\n', { mode: 0o755 })
+    await prepareCodexCatalog(home, cli, process.env, gateway)
+    assert.equal(existsSync(catalog), false)
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /model_catalog_json/u)
+    assert.match(readFileSync(config, 'utf8'), /^model = "glm-4\.6"$/mu)
+  },
+)
 
 test('openab passes the key on by name, so its config file never holds it', () => {
   const adapter = { entry: '/b/a.js', bridge: '/b/bridge.mjs', version: 'v' }
@@ -322,9 +409,11 @@ test('a saved provider stands in for the sign-in, and its key reaches only opena
     typeof process.start
   >[0]
 
+  mkdirSync(home, { recursive: true })
+
   assert.deepEqual(await probe('codex', {}, home), signedOut)
   await process.start(options)
-  await saveCustomProvider(store, dir, 'u1', 'codex', { ...gateway, apiKey: 'sk-gw' })
+  await saveCustomProvider(store, dir, 'codex', { ...gateway, apiKey: 'sk-gw' })
   assert.deepEqual(await probe('codex', {}, home), {
     ...signedOut,
     loggedIn: true,
@@ -339,16 +428,16 @@ test('a key the store will not delete keeps the provider listed; a key already g
   const store = memoryStore()
   const remove = store.delete
 
-  await saveCustomProvider(store, dir, 'u1', 'codex', { ...gateway, apiKey: 'sk-gw' })
+  await saveCustomProvider(store, dir, 'codex', { ...gateway, apiKey: 'sk-gw' })
   store.delete = () => Promise.reject(new Error('User canceled the operation.'))
-  await assert.rejects(saveCustomProvider(store, dir, 'u1', 'codex', null), /canceled/u)
+  await assert.rejects(saveCustomProvider(store, dir, 'codex', null), /canceled/u)
   assert.ok(readCustomProviders(dir).codex)
   assert.equal(store.items.get('u1:codex'), 'sk-gw')
 
   // The store resolves a delete of a missing item, as `deletePassword` resolves false.
   store.delete = remove
   store.items.clear()
-  await saveCustomProvider(store, dir, 'u1', 'codex', null)
+  await saveCustomProvider(store, dir, 'codex', null)
   assert.deepEqual(readCustomProviders(dir), {})
 })
 
@@ -375,7 +464,7 @@ test('a key that cannot be read signs the agent out and keeps it from starting',
     typeof process.start
   >[0]
 
-  await saveCustomProvider(store, dir, 'u1', 'claude-code', { ...gateway, apiKey: 'sk-gw' })
+  await saveCustomProvider(store, dir, 'claude-code', { ...gateway, apiKey: 'sk-gw' })
   for (const unreadable of [
     () => Promise.reject(new Error('The keychain is locked.')),
     () => Promise.resolve(null),

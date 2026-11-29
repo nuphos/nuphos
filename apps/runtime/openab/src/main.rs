@@ -1988,6 +1988,9 @@ async fn main() -> anyhow::Result<()> {
     }
     let shutdown_pool = pool;
     shutdown_pool.shutdown().await;
+    tokio::task::spawn_blocking(openab_core::acp::connection::wait_for_stopping_agents)
+        .await
+        .ok();
     if let Some(ref hook) = shutdown_hook {
         if let Err(e) = hooks::run_hook("pre_shutdown", hook).await {
             error!(error = %e, "pre_shutdown hook failed");

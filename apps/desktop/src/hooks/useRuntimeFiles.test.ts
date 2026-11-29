@@ -7,6 +7,7 @@ let dependencies: unknown[] | undefined
 let cleanup: (() => void) | undefined
 let effect: (() => (() => void) | undefined) | undefined
 let calls: string[] = []
+let listed: string[] = []
 let errorToasts = 0
 let resolveConversation = async () => ({ runtimeId: 'runtime', runtimeLabel: 'Local' })
 let list = async () => ({ entries: [], truncated: false })
@@ -33,8 +34,14 @@ mock.module('../api.ts', {
 
         return resolveConversation()
       },
-      atlasListRuntimeFiles: () => {
+      atlasListRuntimeFiles: (
+        _teamId: string,
+        _runtimeId: string,
+        _sessionId: string,
+        path: string,
+      ) => {
         calls.push('list')
+        listed.push(path)
 
         return list()
       },
@@ -135,6 +142,7 @@ function reset() {
   dependencies = undefined
   slots.length = 0
   calls = []
+  listed = []
   errorToasts = 0
   resolveConversation = async () => ({ runtimeId: 'runtime', runtimeLabel: 'Local' })
   list = async () => ({ entries: [], truncated: false })
@@ -188,6 +196,18 @@ for (const name of [
     } finally {
       cleanup?.()
     }
+  })
+}
+
+// A workspace tab carries an empty filter until a chat link names a file, and
+// the backend rejects an empty `path` with a 400 the pane shows as a failure.
+for (const opened of [undefined, '']) {
+  test(`Files opened with ${JSON.stringify(opened)} lists the workspace root`, async () => {
+    reset()
+    render(true, 0, opened)
+    await settle()
+    assert.deepEqual(listed, ['/workspace'])
+    assert.deepEqual(render(true, 0, opened).directory, { entries: [], truncated: false })
   })
 }
 
