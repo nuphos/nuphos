@@ -20,6 +20,7 @@ final class Analytics {
 private final class Backend: URLProtocol, @unchecked Sendable {
     static let lock = NSLock()
     nonisolated(unsafe) static var runtimes = ""
+    nonisolated(unsafe) static var devices = ""
     nonisolated(unsafe) static var runtimeReads = 0
     nonisolated(unsafe) static var deviceReads = 0
     nonisolated(unsafe) static var runtimeFailures = 0
@@ -31,6 +32,11 @@ private final class Backend: URLProtocol, @unchecked Sendable {
     static func setRuntimes(_ rows: String) {
         lock.lock()
         runtimes = rows
+        lock.unlock()
+    }
+    static func setDevices(_ rows: String) {
+        lock.lock()
+        devices = rows
         lock.unlock()
     }
     static func failRuntimes(_ count: Int) {
@@ -65,9 +71,10 @@ private final class Backend: URLProtocol, @unchecked Sendable {
         } else if request.httpMethod == "GET", url.path.hasSuffix("/agent/devices") {
             Self.lock.lock()
             Self.deviceReads += 1
+            let rows = Self.devices
             Self.lock.unlock()
             status = 200
-            body = #"{"devices":[]}"#
+            body = #"{"devices":[\#(rows)]}"#
         } else if request.httpMethod == "GET", url.path.hasSuffix("/agent/conversations") {
             status = 200
             body = #"{"conversations":[],"nextCursor":null,"hasMore":false}"#
@@ -82,30 +89,57 @@ private final class Backend: URLProtocol, @unchecked Sendable {
 }
 
 private let signedOut = #"{"id":"codex","provider":"claude-code","label":"Codex","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"box","deviceLabel":"Computer 1","signedIn":false}}"#
+/// A free Box whose host dropped on its way, before it listed a runtime (#5018).
+private let box = #"{"deviceId":"box","label":"Computer 1","access":"owner","box":{"state":"running"},"metricsStatus":"offline","metrics":null,"online":false}"#
 private let signedIn = #"{"id":"opencode","provider":"claude-code","label":"OpenCode","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"box","deviceLabel":"Computer 1","signedIn":true}}"#
 
-/// The list's own poll keeps reading the runtimes and devices until one is
-/// selectable: a Box still coming up lists none yet, and a host that drops on
-/// its way can leave "getting ready" before any joins (#5018).
+/// A fresh account key per store: the store's launch cache would otherwise
+/// restore this team, `select` would return early, and nothing would load.
+/// The devices load once, as Home's empty state loads them.
+@MainActor
+private func makeStore() async -> AgentStore {
+    let store = AgentStore(token: "token-\(UUID().uuidString)", loadsHistory: true)
+    let team = try! JSONDecoder().decode(Team.self, from: Data(#"{"id":"team","name":"Demo Studio"}"#.utf8))
+    store.select(team: team)
+    await store.loadAgentDevices(metrics: false)
+    store.startPolling()
+    return store
+}
+
+/// While a Box is on its way, the list's own poll keeps reading the runtimes
+/// and devices until one is selectable: a Box still coming up lists none yet,
+/// and its host can drop and come back before any joins (#5018). With no Box
+/// on its way, or once a runtime is selectable, it reads neither.
 @main
 enum RuntimePollTests {
     @MainActor
     static func main() async {
         URLProtocol.registerClass(Backend.self)
-        // A fresh account key per run: the store's launch cache would otherwise
-        // restore this team, `select` would return early, and nothing would load.
+
+        // No Box: nothing to wait for, so no extra reads however empty the list.
+        do {
+            let quiet = await makeStore()
+            for _ in 0..<400 where !quiet.runtimesLoaded { try? await Task.sleep(for: .milliseconds(25)) }
+            check(quiet.runtimesLoaded && quiet.runtimes.isEmpty, "The empty runtime list did not load")
+            let idle = Backend.snapshot()
+            try? await Task.sleep(for: .milliseconds(4000))
+            let after = Backend.snapshot()
+            check(after.runtimeReads == idle.runtimeReads, "The poller read the runtimes with no Box on its way")
+            check(after.deviceReads == idle.deviceReads, "The poller read the devices with no Box on its way")
+        }
+
+        Backend.setDevices(box)
         Backend.failRuntimes(1)
-        let store = AgentStore(token: "token-\(UUID().uuidString)", loadsHistory: true)
-        let team = try! JSONDecoder().decode(Team.self, from: Data(#"{"id":"team","name":"Demo Studio"}"#.utf8))
-        store.select(team: team)
-        store.startPolling()
+        let start = Backend.snapshot().runtimeReads
+        let store = await makeStore()
         for _ in 0..<400 where !store.runtimesLoaded { try? await Task.sleep(for: .milliseconds(25)) }
-        check(Backend.snapshot().runtimeReads >= 2, "The poller did not retry a failed runtimes load")
+        check(Backend.snapshot().runtimeReads >= start + 2, "The poller did not retry a failed runtimes load")
         check(store.runtimesLoaded && store.runtimes.isEmpty, "The empty runtime list did not load")
+        let waiting = Backend.snapshot()
         try? await Task.sleep(for: .milliseconds(4000))
         let reads = Backend.snapshot()
-        check(reads.runtimeReads >= 2, "The poller did not re-read the runtimes while none was listed")
-        check(reads.deviceReads >= 1, "The poller did not re-read the devices while no runtime was listed")
+        check(reads.runtimeReads >= waiting.runtimeReads + 1, "The poller did not re-read the runtimes while none was listed")
+        check(reads.deviceReads >= waiting.deviceReads + 1, "The poller did not re-read the devices while no runtime was listed")
 
         Backend.setRuntimes(signedOut)
         for _ in 0..<400 where store.runtimes.isEmpty { try? await Task.sleep(for: .milliseconds(25)) }
@@ -114,12 +148,17 @@ enum RuntimePollTests {
         try? await Task.sleep(for: .milliseconds(4500))
         check(Backend.snapshot().runtimeReads > before, "The poller stopped while every listed runtime was unselectable")
 
+        // A selectable runtime: nothing left to wait for, so the extra reads stop.
         Backend.setRuntimes("\(signedOut),\(signedIn)")
         for _ in 0..<400 where store.runtimes.count < 2 { try? await Task.sleep(for: .milliseconds(25)) }
         check(store.canStartTask, "The selectable runtime did not reach the store")
-        let settled = Backend.snapshot().runtimeReads
-        try? await Task.sleep(for: .milliseconds(4500))
-        check(Backend.snapshot().runtimeReads == settled, "The poller kept reading the runtimes after a selectable one joined")
+        // Let the poll that read it finish its device read.
+        try? await Task.sleep(for: .milliseconds(1000))
+        let settled = Backend.snapshot()
+        try? await Task.sleep(for: .milliseconds(4000))
+        let done = Backend.snapshot()
+        check(done.runtimeReads == settled.runtimeReads, "The poller kept reading the runtimes after a selectable one joined")
+        check(done.deviceReads == settled.deviceReads, "The poller kept reading the devices after a selectable one joined")
         print("Runtime poll passed")
     }
 }
