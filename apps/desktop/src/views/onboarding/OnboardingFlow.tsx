@@ -39,7 +39,7 @@ export function OnboardingFlow({
   }, [dismissable, onClose])
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col overflow-y-auto sidebar-surface px-6 pb-12 pt-14 text-main">
+    <div className="fixed inset-0 z-40 flex flex-col overflow-y-auto sidebar-surface px-6 pb-12 pt-14 text-main [@media(max-height:760px)]:pb-3 [@media(max-height:760px)]:pt-12">
       <div className="titlebar-drag absolute inset-x-0 top-0 h-11" aria-hidden="true" />
       {consent.state !== 'accepted' ? (
         <div className="m-auto w-full">

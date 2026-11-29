@@ -21,10 +21,16 @@ import { useSequence } from './sequence'
 import { TourLayout } from './TourLayout'
 import './RuntimesPage.css'
 
+import type { DeskModel } from '../../settings/boxDeskModel'
 import type { CSSProperties } from 'react'
 
-/** This computer drawn as the Computers page draws a desktop Mac: the silver box. */
-const THIS_COMPUTER = { form: 'box', brand: isMac ? 'apple' : 'other' } as const
+/**
+ * This computer as the Computers page draws it: a Mac as the silver box, and anything else as a
+ * laptop, platinum on Windows, so it never looks like the black Box beside it.
+ */
+const THIS_COMPUTER: DeskModel = isMac
+  ? { form: 'box', brand: 'apple' }
+  : { form: 'laptop', brand: isWindows ? 'windows' : 'other' }
 
 /** The list's top margin (mt-5), part of the space the machines move into. */
 const LIST_GAP = 20

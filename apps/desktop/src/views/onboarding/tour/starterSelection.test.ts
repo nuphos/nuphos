@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { pickLocalStarter, withTimeout } from './starterSelection.ts'
+import {
+  LocalStarterUnavailable,
+  pickLocalStarter,
+  plannedLocalProvider,
+  waitForLocalStarter,
+  withTimeout,
+} from './starterSelection.ts'
 
 import type { RuntimeInstance } from '../../../types/runtime.ts'
 
@@ -54,5 +60,66 @@ test('withTimeout rejects a call that takes too long and passes a quick one', as
   await assert.rejects(
     withTimeout(new Promise((resolve) => setTimeout(resolve, 200)), 10),
     /Timed out/,
+  )
+})
+
+const cli = (loggedIn: boolean | null) => ({ installed: true, path: '/bin/x', loggedIn }) as const
+
+test('the planned runtime is the first starter installed and not signed out', () => {
+  const statuses: Record<string, ReturnType<typeof cli> | { installed: false }> = {
+    'claude-code': cli(false),
+    codex: cli(true),
+    grok: cli(null),
+  }
+
+  assert.equal(
+    plannedLocalProvider((provider) => statuses[provider]),
+    'codex',
+  )
+  statuses.codex = { installed: false }
+  assert.equal(
+    plannedLocalProvider((provider) => statuses[provider]),
+    'grok',
+  )
+  assert.equal(
+    plannedLocalProvider(() => ({ installed: false })),
+    null,
+  )
+  assert.equal(
+    plannedLocalProvider(() => null),
+    null,
+  )
+})
+
+test('a starter that comes back online within the wait is used', async () => {
+  let calls = 0
+  const list = async () =>
+    ++calls < 3 ? [runtime('claude-code', { online: false })] : [runtime('claude-code')]
+  const got = await waitForLocalStarter(list, HERE, { waitMs: 1_000, pollMs: 5 })
+
+  assert.deepEqual(got, { runtimeId: `claude-code@${HERE}`, agentRuntime: 'claude-code' })
+  assert.equal(calls, 3)
+})
+
+test('a starter still unusable after the wait fails instead of falling back', async () => {
+  let calls = 0
+  const list = async () => {
+    calls++
+    if (calls === 2) throw new Error('network')
+
+    return [runtime('codex', { online: false })]
+  }
+
+  await assert.rejects(
+    waitForLocalStarter(list, HERE, { waitMs: 40, pollMs: 10 }),
+    LocalStarterUnavailable,
+  )
+  assert.ok(calls >= 3)
+})
+
+test('waiting for the starter stops when cancelled', async () => {
+  await assert.rejects(
+    waitForLocalStarter(async () => [], HERE, { waitMs: 1_000, pollMs: 5, cancelled: () => true }),
+    /Cancelled/,
   )
 })

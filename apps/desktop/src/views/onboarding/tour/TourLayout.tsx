@@ -1,6 +1,8 @@
 import clsx from 'clsx'
 import { motion, useReducedMotion } from 'framer-motion'
 
+import './TourLayout.css'
+
 import type { ReactNode } from 'react'
 
 export const TOUR_PAGES = 4
@@ -26,8 +28,8 @@ export function TourLayout({
   actions: ReactNode
 }) {
   return (
-    <section className="mx-auto flex w-full max-w-[560px] flex-col items-center gap-7 text-center">
-      <header className="space-y-2.5">
+    <section className="tour-layout mx-auto flex w-full max-w-[560px] flex-col items-center gap-7 text-center">
+      <header className="tour-header space-y-2.5">
         <h1 className="text-[24px] font-semibold leading-tight text-main">{title}</h1>
         <p className="mx-auto max-w-[480px] text-[14px] leading-6 text-secondary">{subtitle}</p>
       </header>

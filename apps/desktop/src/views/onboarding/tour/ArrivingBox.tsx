@@ -30,11 +30,13 @@ export function ArrivingBox({ from, onLanded }: { from: DOMRect | null; onLanded
 
     if (!node || !from || reduce) return
     const to = node.getBoundingClientRect()
+    // In a short window the art is zoomed down, and its own moves are zoomed with it.
+    const zoom = node.currentCSSZoom || 1
     const flight = animate(
       node,
       {
-        x: [from.left - to.left, 0],
-        y: [from.top - to.top, 0],
+        x: [(from.left - to.left) / zoom, 0],
+        y: [(from.top - to.top) / zoom, 0],
         scale: [from.width / to.width, 1],
       },
       FLIGHT,

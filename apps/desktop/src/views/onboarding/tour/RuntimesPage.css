@@ -106,3 +106,10 @@
     animation: none;
   }
 }
+
+/* A laptop fills the art's full 300px where a box takes about half. Here it shrinks to a box's
+   width, scaled about the point that keeps it centered over the card (25px into the art, 175px wide). */
+.tour-computer .desk-art.desk-laptop {
+  scale: 0.58;
+  transform-origin: 61px 100%;
+}

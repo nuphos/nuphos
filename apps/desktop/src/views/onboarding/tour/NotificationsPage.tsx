@@ -5,10 +5,13 @@ import { useState } from 'react'
 import { api } from '../../../api'
 import { readLocalStorage, writeLocalStorage } from '../../../app/localStorage'
 import { Button } from '../../../components/ui/button'
+import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { isMac, isWindows } from '../../../lib/platform'
+import { AGENT_PROVIDER } from '../../../types/runtime'
 
 import { useSequence } from './sequence'
+import { plannedLocalProvider } from './starterSelection'
 import { TourLayout } from './TourLayout'
 
 import type { ReactNode } from 'react'
@@ -32,6 +35,7 @@ export function NotificationsPage({ onNext }: { onNext: () => void }) {
     readLocalStorage(KEY) === '1' ? 'on' : 'unknown',
   )
   const [asking, setAsking] = useState(false)
+  const where = useStarterWhere()
   const { revealed } = useSequence(() => [
     [0.6, () => setActivity(true)],
     [1.0, () => setCount(1)],
@@ -104,7 +108,7 @@ export function NotificationsPage({ onNext }: { onNext: () => void }) {
           </div>
           <div className="absolute right-3 top-9 flex w-[300px] flex-col gap-2">
             <AnimatePresence initial={false}>
-              {activity && <LiveActivity key="activity" />}
+              {activity && <LiveActivity key="activity" where={where} />}
               {count > 1 && (
                 <Banner
                   key="standup"
@@ -181,8 +185,23 @@ function AppIcon() {
   return <img src="/nuphos-icon.png" alt="" className="size-8 rounded-lg" />
 }
 
+/**
+ * Where the first Bot will run, as Create picks it: "Claude Code · This Mac" when this computer
+ * has a starter runtime, else OpenCode on InstaBox.
+ */
+function useStarterWhere(): string {
+  const state = useLocalRuntimeState()
+  const planned = state?.detectionDisabled
+    ? null
+    : plannedLocalProvider((provider) => state?.agents[provider].cli)
+
+  if (!planned) return `${AGENT_PROVIDER.opencode.label} · InstaBox`
+
+  return `${AGENT_PROVIDER[planned].label} · ${isMac ? t('This Mac') : t('This computer')}`
+}
+
 /** The running task, as the approved iOS Live Activity draws it, with fictional data. */
-function LiveActivity() {
+function LiveActivity({ where }: { where: string }) {
   return (
     <motion.div
       layout
@@ -204,7 +223,7 @@ function LiveActivity() {
           <p className="truncate text-[12.5px] font-semibold">
             {t('Find a time for next week’s review')}
           </p>
-          <p className="truncate text-[11px] text-tertiary">OpenCode · Cloud Box</p>
+          <p className="truncate text-[11px] text-tertiary">{where}</p>
         </div>
         <span className="text-[11.5px] tabular-nums text-tertiary">4:10</span>
       </div>

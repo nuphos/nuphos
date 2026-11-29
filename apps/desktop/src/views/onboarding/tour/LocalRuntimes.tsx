@@ -104,7 +104,7 @@ function RuntimeRow({
   const cli = provider === 'claude-code' || provider === 'codex' ? provider : null
 
   return (
-    <li className="space-y-2.5 px-4 py-3">
+    <li className="tour-runtime-row space-y-2.5 px-4 py-3">
       <div className="flex items-center gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-main">
           <AgentProviderIcon provider={provider} className="h-5 w-5" />

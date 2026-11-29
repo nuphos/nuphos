@@ -43,16 +43,18 @@ export function ToolsPage({
       art={
         // As wide as its widest line, so the block sits centered under the title while its chips
         // keep to the left.
-        <div className="w-fit max-w-[540px] space-y-3 text-left">
+        <div className="tour-tools w-fit max-w-[540px] space-y-3 text-left">
           {TOOL_GROUPS.map((group, index) => (
             <motion.div
               key={group.title}
               initial={false}
               animate={index < shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
               transition={{ duration: 0.3, ease: 'easeOut' }}
-              className="space-y-1.5"
+              className="tour-tool-group space-y-1.5"
             >
-              <p className="text-[11.5px] font-medium text-tertiary">{groupLabel[group.title]}</p>
+              <p className="tour-tool-label text-[11.5px] font-medium text-tertiary">
+                {groupLabel[group.title]}
+              </p>
               <div className="flex flex-wrap gap-1.5">
                 {group.tools.map((tool) => {
                   const on = picks.includes(tool.key)

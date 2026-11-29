@@ -1,6 +1,6 @@
 import { api } from '../../../api'
 
-import { pickLocalStarter, usableRuntime } from './starterSelection'
+import { plannedLocalProvider, usableRuntime, waitForLocalStarter } from './starterSelection'
 
 import type { StarterRuntime } from './starterSelection'
 import type { AgentDevice } from '../../../api/device-types'
@@ -17,26 +17,26 @@ export class ClaimFailure extends Error {}
 
 /**
  * A signed-in Claude Code, Codex or Grok Build on this computer when there is
- * one, else OpenCode on the free computer, waited for in the background.
+ * one, else OpenCode on the free computer, waited for in the background. When
+ * this computer has one but Nuphos does not see it usable yet, this waits a
+ * few seconds and then fails, so Retry shows instead of the Bot quietly
+ * landing on the Box.
  */
 export async function starterRuntime(
   teamId: string,
   cancelled: () => boolean,
 ): Promise<StarterRuntime> {
-  const local = await localStarterRuntime(teamId).catch(() => null)
+  const state = await api.localRuntimeGetState().catch(() => null)
+  // Off in a development window on Nuphos Cloud, which never registers this computer there.
+  const deviceId = state?.detectionDisabled ? undefined : state?.deviceId
 
-  if (local) return local
+  if (deviceId && plannedLocalProvider((provider) => state?.agents[provider].cli)) {
+    return waitForLocalStarter(() => api.atlasListRuntimeInstances(teamId), deviceId, {
+      cancelled,
+    })
+  }
 
   return { runtimeId: await waitForOpenCode(teamId, cancelled), agentRuntime: 'opencode' }
-}
-
-async function localStarterRuntime(teamId: string): Promise<StarterRuntime | null> {
-  const { detectionDisabled, deviceId } = await api.localRuntimeGetState()
-
-  // Off in a development window on Nuphos Cloud, which never registers this computer there.
-  if (detectionDisabled || !deviceId) return null
-
-  return pickLocalStarter(await api.atlasListRuntimeInstances(teamId), deviceId)
 }
 
 /**

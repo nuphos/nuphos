@@ -48,7 +48,7 @@ export function ComputerCard({
   return (
     <div className="tour-computer flex w-[175px] shrink-0 flex-col text-center">
       {/* The art is wider than the machine; it starts 25px left of the machine's face. */}
-      <div ref={artRef} style={artStyle} className="-ml-[25px] w-[300px]">
+      <div ref={artRef} style={artStyle} className="tour-art -ml-[25px] w-[300px]">
         <DeskArt model={model} on facing={facing} solid>
           {children}
         </DeskArt>

@@ -47,7 +47,7 @@ export function LabelPicker({
       role="radiogroup"
       aria-label={t('Where Frida works')}
       onKeyDown={onKeyDown}
-      className="pointer-events-none absolute inset-x-0 top-[250px] flex justify-center gap-[100px]"
+      className="tour-picker pointer-events-none absolute inset-x-0 top-[250px] flex justify-center gap-[100px]"
     >
       {(['here', 'box'] as const).map((option) => {
         const checked = option === side
