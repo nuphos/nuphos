@@ -192,10 +192,11 @@ export const channelAwayScenarios: Scenario[] = [
         if (!(await shown(page, failed.first(), 150_000, 'bot-moved-line-light.png')))
           throw new Error('Nothing in the chat said the Bot could not reply')
         await move('E2E second agent')
-        // Its host is still down, so only the move can have woken it.
+        // Its host is still down, so only the move can have woken it. On the other agent it
+        // reads the chat's history, so the fixture may add who asked (` from=…`).
         answered = await shown(
           page,
-          page.getByText('POSTED E2E_DELIVERY:away-moved', { exact: true }).first(),
+          page.getByText('POSTED E2E_DELIVERY:away-moved').first(),
           60_000,
           'bot-moved-answered-light.png',
         )
