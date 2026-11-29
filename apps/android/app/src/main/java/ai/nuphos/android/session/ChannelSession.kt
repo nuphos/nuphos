@@ -257,21 +257,25 @@ class ChannelSession(
         return true
     }
 
-    /** The probe, then the full read when the chat changed; `force` skips the probe. False if it could not read. */
-    suspend fun refresh(force: Boolean = false): Boolean {
+    /**
+     * Who is here, then the full read when the chat changed: `force` reads it anyway, and without
+     * `probe` only a pushed change does. False if it could not read.
+     */
+    suspend fun refresh(force: Boolean = false, probe: Boolean = true): Boolean {
         try {
-            if (!force && loaded) {
-                val probe = transport.detail(1)
-                // The server bumps a post's activity after appending it, so the probe can see
-                // new activity under a stamp that has not changed.
-                noteActivity(probe)
-                if (stamp(probe) == revision) return true
-            }
             coroutineScope {
-                val detail = async { transport.detail(TAIL) }
+                // Presence changes without a post: a computer coming back changes only this list.
                 val listed = async { transport.agents() }
-                val read = detail.await()
-                apply(read, listed.await())
+                var changed = force || !loaded
+                if (!changed && probe) {
+                    val read = transport.detail(1)
+                    // The server bumps a post's activity after appending it, so the probe can see
+                    // new activity under a stamp that has not changed.
+                    noteActivity(read)
+                    changed = stamp(read) != revision
+                }
+                if (changed) apply(transport.detail(TAIL), listed.await())
+                else listed.await().let { if (it != agents) agents = it }
             }
             return true
         } catch (e: CancellationException) {
@@ -331,7 +335,8 @@ class ChannelSession(
                     Wake.UP -> { pushed = true; if (refresh(force = true)) returning = false }
                     Wake.DOWN -> pushed = false
                     Wake.CHANGED -> { changePending.set(false); if (refresh(force = true)) returning = false }
-                    Wake.TICK -> { if (!pushed && refresh(force = !loaded)) returning = false; refreshQuestions() }
+                    // A pushed chat's posts are read only when it changes; who is here still is.
+                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions() }
                 }
             }
         } finally {
