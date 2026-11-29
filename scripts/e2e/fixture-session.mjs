@@ -57,8 +57,6 @@ export const opening = (params) => ({
  *  and still fail discovery. */
 let probing = false
 
-export const isProbing = () => probing
-
 export function initialize(params) {
   probing = params?.clientInfo?.name === 'nuphos-model-discovery'
 

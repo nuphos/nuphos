@@ -28,13 +28,7 @@ export const botSubtaskModelScenarios: Scenario[] = [
 
       await page.getByRole('tab', { name: 'Bots' }).click()
       await bot.click()
-      // The sub-Task's session runs a model the agent's own list never offers.
-      writeFileSync(behind, 'fixture-unlisted')
       rmSync(release, { force: true })
-      // #5407: the sub-Task's session opens only after its chip has read the settings its chat
-      // started with, so the model the session then reports has to reach the chip by itself.
-      let open: (() => void) | undefined = stack.holdSessionOpening()
-
       try {
         await send(page, 'Hand this off E2E_SUBTASK E2E_DELIVERY:unlisted-handoff')
         // A running sub-Task is listed under the Bot once its tree is open. Opened from there,
@@ -47,13 +41,14 @@ export const botSubtaskModelScenarios: Scenario[] = [
         await kid.click()
         const chip = page.getByRole('button', { name: /^Model settings/ }).last()
 
-        // The sub-Task's own chat, not the Bot's, whose chip already names a model.
+        // #5407: the sub-Task's chip has read its settings, which then change mid-turn: its
+        // session moves to a model the agent's own list never offers, and reports that.
         await transcriptPost(page, 'Reply E2E_WAIT_RELEASE E2E_DELIVERY:unlisted-kid').waitFor()
-        await until("the waiting sub-Task's chip to name a model", async () =>
-          (await chip.getAttribute('aria-label'))?.startsWith('Model settings: '),
+        await until(
+          "the running sub-Task's chip to name the model it opened on",
+          async () => (await chip.getAttribute('aria-label')) === 'Model settings: fixture',
         )
-        open()
-        open = undefined
+        writeFileSync(behind, 'fixture-unlisted')
         // #3789: while it still runs, its chip names the model its session reports, not the
         // agent's listed default. The reply is held until the release file exists.
         await until("the running sub-Task's chip to name its model", async () =>
@@ -88,7 +83,6 @@ export const botSubtaskModelScenarios: Scenario[] = [
 
         if (gap > 5) throw new Error(`"(a Task)" stands ${String(gap)}px from the Task's title`)
       } finally {
-        open?.()
         // Kept until the chip names the model: the app reads it again once the sub-Task ends.
         rmSync(behind, { force: true })
         rmSync(release, { force: true })
