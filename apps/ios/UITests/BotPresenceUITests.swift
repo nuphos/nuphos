@@ -5,15 +5,18 @@ final class BotPresenceUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     private let offline: [String: Any] = ["state": "offline", "reason": "computer_offline"]
+    /// The responses the app reads, written again mid-test as the server's answers change.
+    private var live: URL!
+    private var responses: [String: Any] = [:]
 
     private func launch(_ edit: (inout [String: Any]) throws -> Void, open title: String) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
-        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
-        try edit(&responses)
-        let live = URL.temporaryDirectory.appending(path: "bot-presence-\(UUID()).json")
-        try JSONSerialization.data(withJSONObject: responses).write(to: live)
-        addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+        responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        live = URL.temporaryDirectory.appending(path: "bot-presence-\(UUID()).json")
+        let file: URL = live
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        try rewrite(edit)
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
@@ -23,8 +26,14 @@ final class BotPresenceUITests: XCTestCase {
         return app
     }
 
-    func testBotChatSaysItsComputerIsOffline() throws {
-        let app = try launch({ responses in
+    private func rewrite(_ edit: (inout [String: Any]) throws -> Void) throws {
+        try edit(&responses)
+        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
+    }
+
+    /// The Bot's own chat, its Bot owned by the viewer, with the Bot's computer as `presence` says.
+    private func botChat(_ presence: [String: Any]) -> (inout [String: Any]) throws -> Void {
+        { responses in
             var channel = try XCTUnwrap(responses["GET /agent/conversations/chat-bot-plain"] as? [String: Any])
             var body = try XCTUnwrap(channel["body"] as? [String: Any])
             body["botId"] = "bot-plain"
@@ -32,13 +41,37 @@ final class BotPresenceUITests: XCTestCase {
             responses["GET /agent/conversations/chat-bot-plain"] = channel
             responses["GET /agent/conversations/chat-bot-plain/agents"] = ["status": 200, "body": ["agents": [[
                 "sessionId": "bot-plain", "title": "Release notes", "ownerId": "507f1f77bcf86cd799439011",
-                "avatar": "02-leonardo", "provider": "claude-code", "presence": offline,
+                "avatar": "02-leonardo", "provider": "claude-code", "presence": presence,
             ]]]]
-        }, open: "Release notes")
-        let strip = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "The computer running this runtime is offline")).firstMatch
+        }
+    }
+
+    private func offlineStrip(in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "The computer running this runtime is offline")).firstMatch
+    }
+
+    func testBotChatSaysItsComputerIsOffline() throws {
+        let app = try launch(botChat(offline), open: "Release notes")
+        let strip = offlineStrip(in: app)
         XCTAssertTrue(strip.waitForExistence(timeout: 15), "The offline Bot's chat did not say its computer is away")
         XCTAssertTrue(app.staticTexts["Offline"].exists, "The Bot's status line did not say Offline")
+        // Inset as the composer under it, not against the screen's edge.
+        let switchRuntime = app.buttons["Switch runtime"].firstMatch
+        XCTAssertTrue(switchRuntime.exists, "The owner was not offered another runtime")
+        XCTAssertGreaterThanOrEqual(switchRuntime.frame.minX - app.frame.minX, 16, "The strip runs against the screen's edge")
         shot("bot-presence-ios-bot-chat")
+    }
+
+    /// The computer comes back while the chat is open: nothing new is posted, so only
+    /// reading who is here again clears the strip and the status line.
+    func testBotChatClearsWhenItsComputerComesBack() throws {
+        let app = try launch(botChat(offline), open: "Release notes")
+        let strip = offlineStrip(in: app)
+        XCTAssertTrue(strip.waitForExistence(timeout: 15), "The offline Bot's chat did not say its computer is away")
+        try rewrite(botChat(["state": "online"]))
+        XCTAssertTrue(strip.waitForNonExistence(timeout: 15), "The chat still says the computer is offline after it came back")
+        XCTAssertFalse(app.staticTexts["Offline"].exists, "The Bot's status line still says Offline after its computer came back")
+        shot("bot-presence-ios-bot-back-online")
     }
 
     func testGroupChatNamesTheOfflineBotAndListsPresence() throws {
