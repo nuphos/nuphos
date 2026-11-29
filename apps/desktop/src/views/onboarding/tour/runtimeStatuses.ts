@@ -1,4 +1,5 @@
 import { LOCAL_AGENT_PROVIDERS } from '../../../api/local-agent-providers'
+import { t } from '../../../i18n'
 import { setupAgentStatus } from '../setup/agentSetup'
 
 import type { LocalAgentProvider, LocalRuntimeState } from '../../../api'
@@ -29,3 +30,13 @@ const installed = (status: LocalAgentStatus) =>
 /** The runtimes on this computer, in the order Nuphos lists them. */
 export const installedRuntimes = (statuses: RuntimeStatuses) =>
   LOCAL_AGENT_PROVIDERS.filter((provider) => installed(statuses[provider]))
+
+/** What each state of a runtime on this computer means, under its name. */
+export const STATUS_TEXT: Record<LocalAgentStatus, () => string> = {
+  ready: () => t('Signed in and ready to use'),
+  checking: () => t('Checking installation and sign-in…'),
+  'signed-out': () => t('Sign in to use your subscription'),
+  missing: () => t('Install this runtime to get started'),
+  found: () => t('Installed. Development builds don’t check sign-in.'),
+  unavailable: () => t('Local runtime detection is unavailable'),
+}

@@ -30,7 +30,6 @@ const ICON = { 'claude-code': ClaudeIcon, codex: CodexIcon } as const
 /** Sign-in inside the card: start it, then follow the browser step until the CLI reports back. */
 export function InlineSignIn({ provider }: { provider: CliLoginProvider }) {
   const { login, busy, retry, start, cancel } = useLocalAgentLogin(provider, true)
-  const [codePre, codePost = ''] = t('Enter this one-time code: {code}').split('{code}')
 
   if (!busy)
     return (
@@ -38,6 +37,19 @@ export function InlineSignIn({ provider }: { provider: CliLoginProvider }) {
         {retry ? t('Try again') : t('Sign in')}
       </Button>
     )
+
+  return <SignInProgress provider={provider} login={login} cancel={cancel} />
+}
+
+/** A sign-in under way: what the browser is waiting for, its code, and a way out. */
+export function SignInProgress({
+  provider,
+  login,
+  cancel,
+}: Pick<ReturnType<typeof useLocalAgentLogin>, 'login' | 'cancel'> & {
+  provider: CliLoginProvider
+}) {
+  const [codePre, codePost = ''] = t('Enter this one-time code: {code}').split('{code}')
 
   return (
     <div className="w-full space-y-2 text-[12.5px] text-secondary" role="status" aria-live="polite">

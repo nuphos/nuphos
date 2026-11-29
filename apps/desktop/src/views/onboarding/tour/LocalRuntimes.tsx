@@ -9,25 +9,13 @@ import { agentProvider } from '../../../types/runtime'
 import { AGENT_INSTALL } from '../../settings/agentInstall'
 import { InstallButton } from '../../settings/InstallAgentButton'
 import { PreviewTag } from '../../settings/PreviewTag'
-import { InlineSignIn } from '../setup/LocalAgentsStep'
 import { rescanRuntimes } from '../setup/runtimeScan'
-import { StatusPill } from '../setup/SetupChrome'
 
 import { TILE, TileGrid } from './ComputerCard'
-import { installedRuntimes } from './runtimeStatuses'
+import { RuntimeRow } from './RuntimeRow'
+import { installedRuntimes, STATUS_TEXT } from './runtimeStatuses'
 
 import type { RuntimeStatuses } from './runtimeStatuses'
-import type { LocalAgentProvider } from '../../../api'
-import type { LocalAgentStatus } from '../setup/agentSetup'
-
-const STATUS_TEXT: Record<LocalAgentStatus, () => string> = {
-  ready: () => t('Signed in and ready to use'),
-  checking: () => t('Checking installation and sign-in…'),
-  'signed-out': () => t('Sign in to use your subscription'),
-  missing: () => t('Install this runtime to get started'),
-  found: () => t('Installed. Development builds don’t check sign-in.'),
-  unavailable: () => t('Local runtime detection is unavailable'),
-}
 
 /** The card holds up to three squares a row. */
 const MAX_COLUMNS = 3
@@ -89,37 +77,6 @@ export function RuntimeTiles({
         </button>
       </li>
     </TileGrid>
-  )
-}
-
-/** One installed runtime: its state, and signing in from here when it needs that. */
-function RuntimeRow({
-  provider,
-  status,
-}: {
-  provider: LocalAgentProvider
-  status: LocalAgentStatus
-}) {
-  const { label, preview } = agentProvider(provider)
-  const cli = provider === 'claude-code' || provider === 'codex' ? provider : null
-
-  return (
-    <li className="tour-runtime-row space-y-2.5 px-4 py-3">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-main">
-          <AgentProviderIcon provider={provider} className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[13.5px] font-medium text-main">
-            {label}
-            {preview && <PreviewTag />}
-          </p>
-          <p className="text-[12px] text-tertiary">{STATUS_TEXT[status]()}</p>
-        </div>
-        <StatusPill status={status} />
-      </div>
-      {status === 'signed-out' && cli && <InlineSignIn provider={cli} />}
-    </li>
   )
 }
 
