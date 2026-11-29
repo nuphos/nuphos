@@ -40,6 +40,13 @@ Figma** and approves Composio's hosted consent screen. Reconnecting the same
 Figma account as the same member updates the existing binding instead of
 adding a second one.
 
+Figma keeps one token per app and user. Approving the app again revokes the
+earlier token, even when that later attempt is cancelled before it completes, and
+Composio still reports the old connection as ACTIVE. Calls through the old
+binding then fail with `403 figma_reconnect_required` until it is reconnected.
+Cancelling or timing out an attempt deletes its Composio connection, including
+one whose browser step already finished.
+
 The grant can open every file the authorizing member can open, so the binding
 starts with an allow-list containing only that member. Administrators can change
 the list in the connector's access editor. An allowed member must also select
@@ -77,7 +84,7 @@ app in Figma's account settings; revoke it there if that is also required.
 
 Missing configuration, declined or expired authorization, inactive accounts,
 access-list denial and missing session selection fail closed. A failed upstream
-read returns `figma_tool_failed` with only Composio's log id, because upstream
+read returns `503 figma_tool_failed` with only Composio's log id, because upstream
 error text can echo request URLs. Figma and Composio both rate-limit requests;
 the skill stops on 429 and batches node ids instead of retrying.
 

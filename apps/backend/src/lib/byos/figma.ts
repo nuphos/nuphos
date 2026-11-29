@@ -137,6 +137,22 @@ export async function verifyFigmaConnection(accountId: string, userId: string) {
   }
 }
 
+/** Composio's tool error for a revoked or expired token: `{"status":401,"err":"Invalid token"}`. */
+export function figmaTokenRevoked(error: unknown): boolean {
+  if (typeof error !== 'string') return false
+  try {
+    const parsed: unknown = JSON.parse(error)
+
+    return (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      (parsed as { status?: unknown }).status === 401
+    )
+  } catch {
+    return false
+  }
+}
+
 export async function executeFigmaTool(
   accountId: string,
   userId: string,
@@ -148,17 +164,27 @@ export async function executeFigmaTool(
   const toolArguments = figmaToolArguments(tool, args)
 
   await verifyFigmaConnection(accountId, userId)
-  const result = await composioRequest<{ successful: boolean; data: unknown; log_id?: unknown }>(
-    'POST',
-    `/tools/execute/${tool}`,
-    {
-      connected_account_id: accountId,
-      user_id: userId,
-      arguments: toolArguments,
-      version: VERSION,
-    },
-  )
+  const result = await composioRequest<{
+    successful: boolean
+    data: unknown
+    error?: unknown
+    log_id?: unknown
+  }>('POST', `/tools/execute/${tool}`, {
+    connected_account_id: accountId,
+    user_id: userId,
+    arguments: toolArguments,
+    version: VERSION,
+  })
 
+  // Figma keeps one token per app and user: approving the app again, even in an
+  // attempt that was then cancelled, revokes the earlier token while Composio
+  // still reports the account ACTIVE. Only reconnecting recovers from that.
+  if (!result.successful && figmaTokenRevoked(result.error))
+    throw new AppError(
+      403,
+      'figma_reconnect_required',
+      'Figma no longer accepts this connection; reconnect Figma to continue',
+    )
   if (!result.successful)
     throw new AppError(
       502,

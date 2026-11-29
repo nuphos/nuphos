@@ -17,7 +17,12 @@ import {
   requireTeamRole,
   requireFigmaIntegration,
 } from '@/middleware/auth'
-import { emptyTeamByosBindings, figmaPendingOAuth, teamByosBindings } from '@/models'
+import {
+  connectorOAuthReady,
+  emptyTeamByosBindings,
+  figmaPendingOAuth,
+  teamByosBindings,
+} from '@/models'
 
 import type { FigmaIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { BindingAccess, FigmaIntegrationBinding } from '@/models'
@@ -82,13 +87,21 @@ figmaIntegrationsRoutes.delete(
   '/start-oauth/:state',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
-    const pending = await figmaPendingOAuth().findOneAndDelete({
+    const owner = {
       _id: c.req.param('state'),
       teamId: parseObjectId(c.get('teamId'), 'teamId'),
       requesterUserId: c.get('userId'),
-    })
+    }
+    const pending = await figmaPendingOAuth().findOneAndDelete(owner)
+    // Once the browser step ran, the grant waits as a staged record instead. A
+    // cancel or timeout must discard that too, or its Composio connection stays
+    // behind holding a live Figma grant that no binding lists or disconnects.
+    const staged = pending
+      ? null
+      : await connectorOAuthReady().findOneAndDelete({ ...owner, provider: 'figma' })
+    const accountId = pending?.composioAccountId ?? staged?.binding.composioAccountId
 
-    if (pending) await deleteComposioAccount(pending.composioAccountId)
+    if (typeof accountId === 'string') await deleteComposioAccount(accountId)
 
     return c.body(null, 204)
   },

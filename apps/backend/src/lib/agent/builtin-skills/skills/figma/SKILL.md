@@ -76,10 +76,11 @@ for node, url in (data.get("images") or {}).items():
   not on the read-only list, or an argument is outside the table above. Do not
   look for another way to write to Figma.
 - **403**: the binding is not selected for this session, you are not on its
-  access list, or the connection must be reconnected. Stop and tell the user;
-  do not try another identity.
+  access list, or (`figma_reconnect_required`) Figma no longer accepts the
+  connection and a team administrator must reconnect it. Stop and tell the
+  user; do not try another identity.
 - **404**: the binding was disconnected.
-- **502 `figma_tool_failed`**: Figma refused the read (wrong file key, no access
+- **503 `figma_tool_failed`**: Figma refused the read (wrong file key, no access
   to the file, or a render too large). Check the key, render fewer nodes or a
   lower `scale`.
 - **429**: rate limited by Figma or Composio. Stop, wait and batch node ids into
