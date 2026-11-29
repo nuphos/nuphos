@@ -77,7 +77,17 @@ export function patchAdapter(source, helper) {
     withSteering.split(historyResult).length !== 2
   )
     throw new Error('Expected one Codex load history read and result handoff')
+  // A resume discards the history thread/resume returns. A long one in a single
+  // response line outgrows the longest string Node can read.
+  const resumeEnd =
+    '      threadId: request.sessionId\n    });\n    onSubscribed?.();\n    const codexModels'
+  if (withSteering.split(resumeEnd).length !== 2)
+    throw new Error('Expected one Codex resume without a history read')
   const resubscribing = withSteering
+    .replace(
+      resumeEnd,
+      resumeEnd.replace('request.sessionId\n', 'request.sessionId,\n      excludeTurns: true\n'),
+    )
     .replace(historyRead, '')
     .replace(historyResult, '      thread: response.thread,')
     .replaceAll(
