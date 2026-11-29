@@ -205,7 +205,7 @@ export function byosIntegrationsConfig() {
     connectorOAuthDeferredBind: bool('CONNECTOR_OAUTH_DEFERRED_BIND', false),
     composio: {
       // A Composio project's API key. When set, every Composio connector is on:
-      // Trello, and Gmail / Google Drive for teams without their own Google
+      // Trello, Figma, and Gmail / Google Drive for teams without their own Google
       // OAuth client. Each toolkit's Composio-managed auth config is found (or
       // created) in the project at first use.
       apiKey: optional('NUPHOS_COMPOSIO_API_KEY'),

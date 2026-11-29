@@ -47,13 +47,11 @@ import { larkInstallationsRoutes } from '@/routes/lark-installations'
 import { linearWorkspacesRoutes } from '@/routes/linear-workspaces'
 import { linodeAccountsRoutes } from '@/routes/linode-accounts'
 import { monitoringRoutes } from '@/routes/monitoring'
-import { notionIntegrationsRoutes } from '@/routes/notion-integrations'
 import { onpremClustersRoutes } from '@/routes/onprem-clusters'
 import { permissionGrantProposalsRoutes } from '@/routes/permission-grant-proposals'
 import { composioRoutes, personalCredentialTokenRoutes } from '@/routes/personal-credentials'
 import { plaudAccountsRoutes } from '@/routes/plaud-accounts'
 import { posthogIntegrationsRoutes } from '@/routes/posthog-integrations'
-import { resendIntegrationsRoutes } from '@/routes/resend-integrations'
 import { runtimeFallbackRoutes } from '@/routes/runtime-fallback'
 import { secureframeIntegrationsRoutes } from '@/routes/secureframe-integrations'
 import { sentryAccountsRoutes } from '@/routes/sentry-accounts'
@@ -80,9 +78,9 @@ import { registerTeamManagementRoutes } from '@/routes/teams/management'
 import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
 import { registerTeamsRootRoutes } from '@/routes/teams/root'
+import { registerTokenConnectorRoutes } from '@/routes/teams/token-connector-routes'
 import { tencentAccountsRoutes } from '@/routes/tencent-accounts'
 import { trelloIntegrationsRoutes } from '@/routes/trello-integrations'
-import { upstashAccountsRoutes } from '@/routes/upstash-accounts'
 import { uptimeKumaInstancesRoutes } from '@/routes/uptime-kuma-instances'
 import { vantaIntegrationsRoutes } from '@/routes/vanta-integrations'
 import { voiceTranscriptionsRoutes } from '@/routes/voice-transcriptions'
@@ -281,9 +279,7 @@ teamScoped.route('/zeabur-providers', zeaburProvidersRoutes)
 teamScoped.route('/vanta-integrations', vantaIntegrationsRoutes)
 teamScoped.route('/secureframe-integrations', secureframeIntegrationsRoutes)
 teamScoped.route('/sonarqube-integrations', sonarqubeIntegrationsRoutes)
-teamScoped.route('/notion-integrations', notionIntegrationsRoutes)
-teamScoped.route('/upstash-accounts', upstashAccountsRoutes)
-teamScoped.route('/resend-integrations', resendIntegrationsRoutes)
+registerTokenConnectorRoutes(teamScoped)
 teamScoped.route('/trello-integrations', trelloIntegrationsRoutes)
 teamScoped.route('/instabox-accounts', instaboxAccountsRoutes)
 teamScoped.route('/posthog-integrations', posthogIntegrationsRoutes)

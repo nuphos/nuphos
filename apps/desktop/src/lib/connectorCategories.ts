@@ -56,7 +56,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
   {
     id: 'document',
     label: t('Docs & knowledge'),
-    catalog: ['notion', 'plaud'],
+    catalog: ['notion', 'figma', 'plaud'],
   },
   {
     id: 'source-control',

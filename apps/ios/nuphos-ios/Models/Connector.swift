@@ -236,6 +236,8 @@ extension Connector {
             ]),
             detailKeys: ["workspaceName"]
         ),
+        .init(key: "figma", title: "Figma", logo: "logo-figma", category: .document,
+              bind: .oauth(path: "figma-integrations", callbackHost: "figma-callback"), detailKeys: ["handle"]),
         .init(
             key: "upstash", title: "Upstash", logo: "logo-upstash", category: .document,
             bind: .form(path: "upstash-accounts", fields: [

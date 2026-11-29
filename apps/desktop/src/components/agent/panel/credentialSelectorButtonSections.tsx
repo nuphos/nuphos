@@ -5,7 +5,8 @@ import { CredentialSectionGroup } from './CredentialSectionGroup'
 import { GOOGLE_PROVIDERS } from '../../../types'
 
 import { OwnAccountLabel } from './OwnAccountLabel'
-import { personalIdentityRow, setPersonalIdentity, setPersonalOnly } from './personalIdentity'
+import { PersonalIdentityItem } from './PersonalIdentityItem'
+import { setPersonalOnly } from './personalIdentity'
 
 import type { CredentialSection, CredentialSelectorControl } from './credentialSections'
 import type { useCredentialSections } from './credentialSelectorButtonHooks'
@@ -242,6 +243,12 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, notionIntegrationIds: ids })}
       />
       <CredentialSectionGroup
+        sections={sections.figmaSections}
+        selectedIds={value.figmaIntegrationIds}
+        newIds={unseen?.figmaIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, figmaIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
         sections={sections.upstashSections}
         selectedIds={value.upstashAccountIds}
         newIds={unseen?.upstashAccountIds}
@@ -261,35 +268,5 @@ export function CredentialSelectorSectionList({
       />
       {GOOGLE_PROVIDERS.map(ownRow)}
     </>
-  )
-}
-
-// Whether the agent acts as the member or as the team on this provider. It sits under
-// the provider's bindings and counts like them.
-function PersonalIdentityItem({
-  provider,
-  personal,
-  value,
-  onChange,
-}: {
-  provider: PersonalCredentialProvider
-  personal: PersonalCredential[]
-  value: CredentialSelectorControl['value']
-  onChange: CredentialSelectorControl['onChange']
-}) {
-  const row = personalIdentityRow(provider, personal, value)
-
-  if (!row) return null
-
-  return (
-    <MenuCheckboxItem
-      checked={row.checked}
-      onCheckedChange={(checked) => onChange(setPersonalIdentity(value, provider, checked))}
-    >
-      <span className="flex min-w-0 items-center gap-2">
-        <CloudLogo provider={provider} size={14} />
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-main">{row.label}</span>
-      </span>
-    </MenuCheckboxItem>
   )
 }

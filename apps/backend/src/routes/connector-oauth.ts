@@ -6,6 +6,7 @@ import { parseObjectId } from '@/lib/objectid'
 import { persistAsanaBinding } from '@/routes/asana-app'
 import { persistCloudflareBinding } from '@/routes/cloudflare-app'
 import { persistDiscordBinding } from '@/routes/discord-app'
+import { persistFigmaBinding } from '@/routes/figma-integrations'
 import { persistGitlabBinding } from '@/routes/gitlab-app'
 import { persistJiraBinding } from '@/routes/jira-app'
 import { persistLinearBinding } from '@/routes/linear-app'
@@ -23,6 +24,7 @@ const PERSISTS = {
   trello: persistTrelloBinding,
   cloudflare: persistCloudflareBinding,
   discord: persistDiscordBinding,
+  figma: persistFigmaBinding,
   gitlab: persistGitlabBinding,
   jira: persistJiraBinding,
   linear: persistLinearBinding,
