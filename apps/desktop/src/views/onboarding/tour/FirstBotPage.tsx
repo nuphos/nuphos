@@ -75,6 +75,9 @@ export function FirstBotPage({
     }
   }
 
+  const idleLabel = error ? t('Retry') : t('Create')
+  const submitLabel = creating ? t('Setting up your Bot…') : idleLabel
+
   return (
     <form
       className="contents"
@@ -90,7 +93,7 @@ export function FirstBotPage({
         note={error && <p className="max-w-sm text-[12.5px] text-attention">{error}</p>}
         actions={
           <Button type="submit" disabled={creating}>
-            {creating ? t('Setting up your Bot…') : t('Create')}
+            {submitLabel}
           </Button>
         }
         art={
