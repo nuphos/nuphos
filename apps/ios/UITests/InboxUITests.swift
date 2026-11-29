@@ -952,7 +952,10 @@ final class InboxUITests: XCTestCase {
     /// A line that labels its images, `A1 ![](…) ![](…)`, shows the label and the images, not
     /// the images' URLs as text.
     func testALabelledLineOfImagesShowsTheImages() throws {
-        let image = "https://raw.githubusercontent.com/nuphos/nuphos/1ede3afe0491cf688756be8ccbad0a32b1c36bc6/apps/ios/tests/fixtures/media/wide.png"
+        // Preview mode blocks every other host, so the fixture serves the image.
+        let image = "https://api.preview.invalid/media/wide.png"
+        let png = try Data(contentsOf: live.deletingLastPathComponent().appending(path: "media/wide.png"))
+        responses["GET /media/wide.png"] = ["status": 200, "bodyBase64": png.base64EncodedString(), "headers": ["Content-Type": "image/png"]]
         try listQuestions([InboxUITests.row(
             "agent-design", "Review the members sheet",
             ["id": "q-shots", "category": "approval", "question": "Does the members sheet match the design?",
@@ -965,10 +968,12 @@ final class InboxUITests: XCTestCase {
         openQuestion("Does the members sheet match the design?")
         XCTAssertTrue(app.buttons["Looks good"].waitForExistence(timeout: 10), "The question did not open")
 
-        // Once loaded, each image is a button that opens the viewer.
-        _ = app.buttons.matching(NSPredicate(format: "label == %@", "Image")).element(boundBy: 1).waitForExistence(timeout: 15)
+        // Only a loaded image is a button that opens the viewer.
+        let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
+        XCTAssertTrue(images.element(boundBy: 1).waitForExistence(timeout: 15), "The images did not load")
+        XCTAssertGreaterThan(images.element(boundBy: 1).frame.height, 0)
         shot("labelled-images")
-        let url = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "raw.githubusercontent.com")).firstMatch
+        let url = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "wide.png")).firstMatch
         XCTAssertFalse(url.exists, "The body shows the images' URLs as text")
     }
 
