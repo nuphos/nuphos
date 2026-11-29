@@ -6,13 +6,13 @@ import { MessageResponse } from '../MessageResponse'
 import { isPlanProposalToolName } from '../planReference'
 
 import { liveActivityIndices } from './activity'
-import { toolAnchorIds } from './chatTarget'
 import { renderCardToolPart } from './cardToolParts'
+import { toolAnchorIds } from './chatTarget'
 import { ConnectCardContext } from './connectCardContext'
+import { DownloadGroups } from './DownloadGroups'
 import { MemoryIngestPartView } from './MemoryIngestPartView'
 import { MemoryProvenancePartView } from './MemoryProvenancePartView'
 import { AssistantMessageActions } from './messageActions'
-import { DownloadGroups } from './DownloadGroups'
 import { withoutQuestionRows } from './openQuestionParts'
 import { CollapsedWorkView, PlanBookkeepingPart, ThinkingPartView } from './partChrome'
 import { isHiddenMemoryIngestPart } from './parts'
@@ -138,6 +138,7 @@ export const AssistantMessage = memo(
           <MessageResponse
             key={partKey}
             streaming={isStreamingTail}
+            visualize
             teamId={teamId}
             currentUrl={currentUrl}
             onLinkClick={onOpenNuphosLink}

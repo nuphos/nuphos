@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  VISUALIZE_FRAME_SANDBOX,
+  VISUALIZE_MAX_HEIGHT,
+  VISUALIZE_PROMPT_MAX,
+  clampVisualizeHeight,
+  hasVisualizeFence,
+  readVisualizeMessage,
+  visualizeSrcDoc,
+  visualizeTitle,
+} from './visualizeSandbox.ts'
+
+const theme = { theme: 'dark' as const, vars: { '--nuphos-text': 'rgb(1, 2, 3)' } }
+
+test('the frame never gets same-origin, forms or top navigation', () => {
+  assert.doesNotMatch(VISUALIZE_FRAME_SANDBOX, /same-origin|forms|top-navigation/)
+  assert.match(VISUALIZE_FRAME_SANDBOX, /allow-scripts/)
+})
+
+test('the CSP comes before the page and keeps it off the network', () => {
+  const doc = visualizeSrcDoc(
+    '<div id="x">hi</div><script>fetch("https://e.x")</script>',
+    'c1',
+    theme,
+  )
+  const csp = doc.indexOf('Content-Security-Policy')
+
+  assert.ok(csp > 0 && csp < doc.indexOf('<div id="x">'))
+  assert.match(doc, /connect-src 'none'/)
+  assert.match(doc, /script-src 'unsafe-inline' 'unsafe-eval' https:\/\/cdn\.jsdelivr\.net/)
+  assert.match(doc, /img-src data: blob:;/)
+  assert.match(doc, /:root\{color-scheme:dark;overflow-y:hidden;--nuphos-text:rgb\(1, 2, 3\)\}/)
+  assert.match(doc, /window\.nuphos=api/)
+})
+
+test('a full document keeps its own head, after ours', () => {
+  const doc = visualizeSrcDoc(
+    '<!doctype html><html><head><title>t</title></head><body>b</body></html>',
+    'c',
+    theme,
+  )
+
+  assert.ok(doc.indexOf('Content-Security-Policy') < doc.indexOf('<title>t</title>'))
+})
+
+test('a meta refresh is dropped, so the page cannot leave its document', () => {
+  const doc = visualizeSrcDoc(
+    '<meta http-equiv="refresh" content="0;url=https://e.x">x',
+    'c',
+    theme,
+  )
+
+  assert.doesNotMatch(doc, /http-equiv="refresh"/)
+})
+
+test('theme variables cannot break out of the style block', () => {
+  const doc = visualizeSrcDoc('x', 'c', {
+    theme: 'light',
+    vars: { '--ok': 'red', '--bad': 'red}</style><script>', 'not-a-var': 'x' },
+  })
+
+  assert.match(doc, /--ok:red/)
+  assert.doesNotMatch(doc, /--bad|not-a-var/)
+})
+
+test('only messages on the frame channel, of a known kind and length, are read', () => {
+  assert.deepEqual(
+    readVisualizeMessage({ nuphosVisualize: 'c', type: 'send', text: ' hi ' }, 'c'),
+    {
+      type: 'send',
+      text: 'hi',
+    },
+  )
+  assert.deepEqual(
+    readVisualizeMessage({ nuphosVisualize: 'c', type: 'height', text: '320' }, 'c'),
+    {
+      type: 'height',
+      height: 320,
+    },
+  )
+  assert.equal(
+    readVisualizeMessage({ nuphosVisualize: 'other', type: 'send', text: 'x' }, 'c'),
+    null,
+  )
+  assert.equal(readVisualizeMessage({ nuphosVisualize: 'c', type: 'eval', text: 'x' }, 'c'), null)
+  assert.equal(
+    readVisualizeMessage({ nuphosVisualize: 'c', type: 'insert', text: '  ' }, 'c'),
+    null,
+  )
+  const long = 'x'.repeat(VISUALIZE_PROMPT_MAX + 1)
+
+  assert.equal(readVisualizeMessage({ nuphosVisualize: 'c', type: 'send', text: long }, 'c'), null)
+  assert.equal(readVisualizeMessage('send', 'c'), null)
+})
+
+test('the height is clamped to the cap', () => {
+  assert.equal(clampVisualizeHeight(5000), VISUALIZE_MAX_HEIGHT)
+  assert.equal(clampVisualizeHeight(0), 48)
+  assert.equal(clampVisualizeHeight(200.2), 201)
+})
+
+test('the fence meta names the visualization', () => {
+  assert.equal(visualizeTitle('title="Weekly signups"'), 'Weekly signups')
+  assert.equal(visualizeTitle("title='A'"), 'A')
+  assert.equal(visualizeTitle(undefined), null)
+})
+
+test('a message with a visualize fence is told apart', () => {
+  assert.equal(hasVisualizeFence('See:\n```nuphos-visualize title="A"\n<b>x</b>\n```'), true)
+  assert.equal(hasVisualizeFence('  ~~~~ Visualize\n<i></i>\n~~~~'), true)
+  assert.equal(hasVisualizeFence('```html\n<b>x</b>\n```'), false)
+  assert.equal(hasVisualizeFence('use ```nuphos-visualize inline'), false)
+})
+
+test('the frame never shows an empty scrollbar and measures overflow', () => {
+  const doc = visualizeSrcDoc('<p>x</p>', 'c', { theme: 'light', vars: {} })
+
+  assert.match(doc, /:root\{[^}]*overflow-y:hidden/)
+  assert.match(doc, /scrollHeight/)
+})

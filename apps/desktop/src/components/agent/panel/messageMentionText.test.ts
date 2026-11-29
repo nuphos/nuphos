@@ -45,3 +45,26 @@ test('mentions keep only well-formed entries', () => {
   assert.equal(parseMentions('nope'), undefined)
   assert.equal(parseMentions([]), undefined)
 })
+
+test('a fenced code block keeps its @names as written', () => {
+  const text = 'Ask @Mei Chen\n\n```nuphos-visualize\n<b>@Mei Chen</b>\n```\n\nthen @Mei Chen'
+
+  assert.equal(
+    linkMentions(text, [mei]),
+    'Ask [@Mei Chen](#mention:u-mei)\n\n```nuphos-visualize\n<b>@Mei Chen</b>\n```\n\nthen [@Mei Chen](#mention:u-mei)',
+  )
+})
+
+test('text around fences keeps every line, and an unclosed fence stays code', () => {
+  const fenced = '```\n@Mei Chen\n```'
+
+  assert.equal(linkMentions(fenced, [mei]), fenced)
+  assert.equal(
+    linkMentions('~~~~js\n@Mei Chen\n```\n~~~~\n\n@Mei Chen', [mei]),
+    '~~~~js\n@Mei Chen\n```\n~~~~\n\n[@Mei Chen](#mention:u-mei)',
+  )
+  assert.equal(
+    linkMentions('@Mei Chen\n```html\n@Mei Chen', [mei]),
+    '[@Mei Chen](#mention:u-mei)\n```html\n@Mei Chen',
+  )
+})

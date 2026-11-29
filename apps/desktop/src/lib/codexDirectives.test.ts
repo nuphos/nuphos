@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Streamdown, defaultRemarkPlugins } from 'streamdown'
 
-import { remarkCodexDirectives } from './codexDirectives.ts'
+import { followupPrompt, followupUrl, remarkCodexDirectives } from './codexDirectives.ts'
 
 const defaults = Object.values(defaultRemarkPlugins)
 
@@ -70,11 +70,17 @@ test('label, then title, is the link text, as in the Codex app', () => {
   )
 })
 
-test('a follow-up shows its label; its prompt is dropped', () => {
-  assert.match(
-    render('Next: :codex-followup[Run the tests]{prompt="Run \\"bun test\\" now"} or stop.'),
-    /Next: Run the tests or stop\./,
+test('a follow-up becomes a follow-up link carrying its prompt', () => {
+  const html = render(
+    'Next: :codex-followup[Run the tests]{prompt="Run \\"bun test\\" now"} or stop.',
   )
+  const href = /<a href="([^"]+)">Run the tests<\/a>/.exec(html)?.[1]
+
+  assert.match(html, /<p>Next: <a /)
+  assert.match(html, /<\/a> or stop\./)
+  assert.equal(followupPrompt(href?.replaceAll('&#x26;', '&')), 'Run "bun test" now')
+  assert.equal(followupPrompt('https://nuphos.ai/teams/x'), null)
+  assert.equal(followupPrompt(followupUrl('a&b=c d')), 'a&b=c d')
 })
 
 test('a review comment line becomes the Codex TUI fallback text', () => {

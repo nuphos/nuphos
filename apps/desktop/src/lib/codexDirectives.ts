@@ -2,7 +2,7 @@
 // renders, so they would otherwise show as raw text in a Codex agent's reply:
 //
 //   :codex-file-citation{path="…" purpose="output" label="…"}  (Drive, documents, PDF, …)
-//   :codex-followup[Label]{prompt="…"}
+//   :codex-followup[Label]{prompt="…"}  (a button that sends the prompt)
 //   ::code-comment{title="…" body="…" file="…" start=10 end=12}  (codex-security)
 //
 // A remark plugin turns them into what the Codex app's rendering corresponds
@@ -59,6 +59,22 @@ function readAttributes(
 
 const text = (value: string): Node => ({ type: 'text', value })
 
+// A follow-up becomes a link the message renders as a button; an https URL
+// survives sanitizing, and nothing else in a reply links here.
+const FOLLOWUP = 'https://nuphos.ai/_followup?prompt='
+
+export const followupUrl = (prompt: string) => FOLLOWUP + encodeURIComponent(prompt)
+
+/** The prompt of a follow-up link, or null for any other link. */
+export function followupPrompt(href: string | undefined): string | null {
+  if (!href?.startsWith(FOLLOWUP)) return null
+  try {
+    return decodeURIComponent(href.slice(FOLLOWUP.length)) || null
+  } catch {
+    return null
+  }
+}
+
 function citation(attributes: Attributes): Node[] | null {
   const path = attributes.get('path')
 
@@ -108,7 +124,11 @@ function directiveAt(source: string, at: number): { nodes: Node[]; end: number }
 
     if (close > 0 && label.trim() && !label.includes('\n') && source[close + 1] === '{') {
       read = readAttributes(source, close + 1)
-      nodes = [text(label)]
+      const prompt = read?.attributes.get('prompt')
+
+      nodes = prompt
+        ? [{ type: 'link', url: followupUrl(prompt), children: [text(label)] }]
+        : [text(label)]
     }
   } else if (source.startsWith('::code-comment{', at) && startsLine(source, at)) {
     read = readAttributes(source, at + '::code-comment'.length)
@@ -167,7 +187,7 @@ function visit(node: Node, source: string) {
   // Text after a replaced directive is a new node later in the list, scanned in turn.
   for (let i = 0; i < node.children.length; i++) {
     replaceIn(node.children, i, source)
-    visit(node.children[i] as Node, source)
+    visit(node.children[i], source)
   }
 }
 
