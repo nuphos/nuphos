@@ -107,7 +107,12 @@ function RuntimeSignInRow({ provider }: { provider: LocalAgentProvider }) {
         status="signed-out"
         action={
           target && (
-            <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setOpen(true)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0"
+              onClick={() => setOpen(true)}
+            >
               {t('Sign in')}
             </Button>
           )
