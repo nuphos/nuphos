@@ -13,6 +13,7 @@ struct ConversationView: View {
 
     @State private var draft = ""
     @State private var toolDetail: ChatPart.ToolPart?
+    @State private var openCard: ToolCard?
     /// A plan link tapped in the transcript.
     @State private var planLink: PlanLink.Target?
     @Environment(\.openURL) private var openURL
@@ -249,7 +250,7 @@ struct ConversationView: View {
             if session.loaded && (initialPrompt == nil || !session.isNew) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: toggleSummary) { LucideIcon("panel-right") }
-                        .accessibilityLabel("Agent summary")
+                        .accessibilityLabel("Task summary")
                         .accessibilityIdentifier("agent-summary-button")
                 }
             }
@@ -271,7 +272,7 @@ struct ConversationView: View {
             Text(archiveError ?? "")
         }
         // Wherever the reader is in the transcript, a refused Stop is answered.
-        .alert("Couldn't stop the agent", isPresented: Binding(get: { session.stopRefusal != nil }, set: { if !$0 { session.stopRefusal = nil } })) {
+        .alert("Could not stop the turn on the server", isPresented: Binding(get: { session.stopRefusal != nil }, set: { if !$0 { session.stopRefusal = nil } })) {
             Button("OK") { session.stopRefusal = nil }
         } message: {
             Text(session.stopRefusal ?? "")
@@ -280,7 +281,9 @@ struct ConversationView: View {
             Button("OK") { session.stopNotice = nil }
         }
         .sheet(item: $toolDetail) { ToolDetailSheet(part: $0, session: session) }
-        .sheet(isPresented: $showTriggers) { ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token).presentationDetents([.large]) }
+        .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
+        .sheet(isPresented: $showTriggers) { ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
+                                 onEdit: { draft = $0 }).presentationDetents([.large]) }
         .sheet(isPresented: $showShare) {
             if session.shareable { ShareSessionSheet(session: session).presentationDetents([.medium, .large]) }
         }
@@ -307,7 +310,7 @@ struct ConversationView: View {
                     await store.loadAgentDevices(metrics: false)
                 }
                 try? await Task.sleep(for: .seconds(15))
-                await store.loadRuntimes(force: true)
+                await store.loadRuntimes()
             }
         }
         .task {
@@ -409,6 +412,7 @@ struct ConversationView: View {
                 QueuedStrip(
                     items: session.queued.enumerated().map { .init(id: "local.\($0.offset)", text: $0.element, steering: false) }
                         + session.serverQueued.map { .init(id: $0.id, text: $0.text, steering: session.steeringQueued.contains($0.id)) },
+                    hold: session.serverQueued.isEmpty ? nil : session.queueHold,
                     canSteer: session.canSteer,
                     onEdit: { id in
                         Task {
@@ -543,6 +547,8 @@ struct ConversationView: View {
                 SecretCard(part: part, reply: session.reply(after: messageId), session: session)
             } else if let reference = ThreadReference(part) {
                 AgentThreadBadge(reference: reference, teamId: session.teamId, agents: referencedAgents, onLink: open(link:))
+            } else if let card = ToolCard(part) {
+                ToolCardView(card: card) { openCard = card }
             } else {
                 ToolCallRow(
                     part: part,
@@ -690,21 +696,63 @@ struct SendingBubble: View {
                     .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             HStack(spacing: 10) {
-                // Progress is read, not stored: the bubble re-reads it twice a second.
-                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                    Text(label).font(Theme.Text.label).foregroundStyle(Theme.muted).monospacedDigit()
-                }
+                UploadProgressBar(progress: progress)
                 Button("Cancel", action: onCancel).font(Theme.Text.label)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)
     }
+}
 
-    private var label: String {
-        // Nothing to upload, or every byte is out and the server is answering.
-        guard progress.totalUnitCount > 0, progress.completedUnitCount < progress.totalUnitCount else { return "Sending…" }
-        return "Uploading \(progress.completedUnitCount.formatted(.byteCount(style: .file))) of \(progress.totalUnitCount.formatted(.byteCount(style: .file)))"
+/// How far a sending message has got: a short bar that fills as its files go
+/// out, and sweeps while there is no share to show (the size is not known yet,
+/// or every byte is out and the server is answering). It goes with the
+/// sending message once the server has taken it.
+struct UploadProgressBar: View {
+    let progress: Progress
+
+    var body: some View {
+        // Progress is read, not stored: the bar re-reads it twice a second and
+        // eases across each step, so the fill keeps moving between reads.
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in bar(progress.uploadedFraction) }
+    }
+
+    private func bar(_ fraction: Double?) -> some View {
+        Capsule().fill(Theme.sunken)
+            .overlay(alignment: .leading) {
+                if let fraction {
+                    GeometryReader { box in
+                        Capsule().fill(Theme.brand)
+                            .frame(width: box.size.width * fraction)
+                            .animation(.linear(duration: 0.5), value: fraction)
+                    }
+                } else {
+                    UploadSweep()
+                }
+            }
+            .clipShape(Capsule())
+            .frame(width: 72, height: 3)
+            .accessibilityElement()
+            .accessibilityIdentifier("upload.progress")
+            .accessibilityLabel("Uploading")
+            .accessibilityValue(fraction?.formatted(.percent.precision(.fractionLength(0))) ?? "")
+    }
+}
+
+/// A segment crossing the bar again and again while the upload's size is unknown.
+private struct UploadSweep: View {
+    @State private var crossed = false
+
+    var body: some View {
+        GeometryReader { box in
+            Capsule().fill(Theme.brand)
+                .frame(width: box.size.width * 0.4)
+                .offset(x: crossed ? box.size.width : -box.size.width * 0.4)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { crossed = true }
+        }
     }
 }
 
@@ -1150,6 +1198,8 @@ struct QueuedStrip: View {
         let steering: Bool
     }
     let items: [Item]
+    /// The usage limit holding the queue: the status line says so in place of the turn ahead.
+    var hold: AgentChatAPI.QueueHold? = nil
     var canSteer = false
     var onEdit: (String) -> Void
     var onSteer: (String) -> Void
@@ -1157,7 +1207,9 @@ struct QueuedStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Queued messages · run after the turn ahead")
+            Group {
+                if let hold { Text(hold.notice()) } else { Text("Queued messages · run after the turn ahead") }
+            }
                 .font(Theme.Text.micro)
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, 4)

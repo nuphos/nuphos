@@ -190,8 +190,9 @@ export async function resolveLocalRuntimeEndpoint(
   teamId: string,
   runtimeId: string,
   userId: string,
-  /** `login` is the control channel for the agent's own sign-in, so signed out is fine. */
-  purpose: 'transport' | 'control' | 'login',
+  /** `login` and `steer` use the control channel: `login` for the agent's own sign-in, so signed
+   * out is fine; `steer` for new input to a running turn, so its sign-in must still be current. */
+  purpose: 'transport' | 'steer' | 'control' | 'login',
   deps: LocalRuntimeCatalogDeps = defaultDeps,
 ): Promise<TeamRuntimeEndpoint & { runtimeId: string }> {
   const ref = parseLocalRuntimeId(runtimeId)
@@ -231,7 +232,9 @@ export async function resolveLocalRuntimeEndpoint(
     )
   if (agent?.cli.probeError && purpose !== 'login')
     throw new AppError(409, 'runtime_not_installed', agent.cli.probeError)
-  if (agent?.cli.loggedIn === false && purpose !== 'login')
+  // Only new input needs the CLI signed in. Checking or stopping a turn does not, so a status
+  // read still reaches a signed-out agent instead of reading as a runtime that is away.
+  if (agent?.cli.loggedIn === false && (purpose === 'transport' || purpose === 'steer'))
     throw new AppError(
       409,
       'runtime_login_required',
@@ -240,7 +243,7 @@ export async function resolveLocalRuntimeEndpoint(
 
   return {
     url: localRuntimeUrl(ref, teamId, userId),
-    authKey: purpose === 'login' ? 'control' : purpose,
+    authKey: purpose === 'transport' ? 'transport' : 'control',
     runtimeId,
     external: true,
     local: { userId: ref.userId, deviceId: ref.deviceId },

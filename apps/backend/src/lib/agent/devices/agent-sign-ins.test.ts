@@ -42,6 +42,7 @@ const device = (extra: Partial<AgentDevice> = {}): AgentDevice => ({
   label: 'Box',
   platform: 'linux',
   allowLocalExec: true,
+  box: { provider: 'instabox', teamId: 'team' },
   signIns: [lead],
   createdAt: at,
   updatedAt: at,
@@ -156,6 +157,23 @@ test('anyone losing access ends every sign-in on the computer and resets its age
   }
 })
 
+test('a default agent is reset only on a Box, and never Antigravity', async () => {
+  const added: AgentSignIn = { agent: 'i1', userId: 'lead', teamId: 'team', at }
+  const keyring: AgentSignIn = { agent: 'antigravity', userId: 'lead', teamId: 'team', at }
+  const removed = entry(grant([], ['lead']), grant([], []))
+
+  // A person's computer: its default agents are that person's own CLI logins.
+  fresh()
+  await endSignInsAfter(device({ box: undefined, signIns: [lead, added] }), removed, reset())
+  expect(ended()).toEqual(endedOnly('claude-code', 'i1'))
+  expect(resets).toEqual([onBox({ instanceId: 'i1' }, 'owner')])
+
+  fresh()
+  await endSignInsAfter(device({ signIns: [lead, keyring] }), removed, reset())
+  expect(ended()).toEqual(endedOnly('claude-code', 'antigravity'))
+  expect(resets).toEqual([onBox({ provider: 'claude-code' }, 'owner')])
+})
+
 test('a sign-in recorded while access changed is neither ended nor reset', async () => {
   fresh()
   // Someone signed the agent in again after the change read it: its old record no longer matches.
@@ -236,7 +254,7 @@ test('a signer who lost managing it while signing in ends it, reset as its owner
     await endAgentSignIn(
       { userId: 'host', deviceId: 'box' },
       { provider: 'claude-code' },
-      { userId, teamId: 'team' },
+      { userId, teamId: 'team', at },
       reset(),
     )
   found = []
@@ -244,4 +262,20 @@ test('a signer who lost managing it while signing in ends it, reset as its owner
   expect(ended()).toEqual(endedOnly('claude-code'))
   // A Box handed over is reset as its new owner.
   expect(resets).toEqual([onBox({ provider: 'claude-code' }, 'new-owner')])
+})
+
+test('a late check ends only the sign-in it checked, not a newer one in another team', async () => {
+  fresh()
+  // The same person signed the agent in again from another team since.
+  found = [device({ signIns: [{ ...lead, teamId: 'other-team', at: new Date(at.getTime() + 1) }] })]
+  await endAgentSignIn(
+    { userId: 'host', deviceId: 'box' },
+    { provider: 'claude-code' },
+    { userId: 'lead', teamId: 'team', at },
+    reset(),
+  )
+  found = []
+
+  expect(ended()).toEqual([])
+  expect(resets).toEqual([])
 })

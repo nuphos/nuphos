@@ -8,7 +8,9 @@ import type {
   BoxStatus,
   BoxUsage,
   BoxUsageHistory,
-  CliLoginProvider,
+  CustomProviderAgent,
+  CustomProviderCheck,
+  CustomProviderInput,
   DeviceAgentInstance,
   InstaboxAccount,
   SleepPreferences,
@@ -19,7 +21,6 @@ import type {
   LocalAgentLoginState,
   LocalAgentProvider,
   DeviceIdentity,
-  LocalRuntimeActivityPage,
   LocalRuntimeState,
   LocalAgentShareState,
   LocalShareApproval,
@@ -41,9 +42,15 @@ export type WindowDeviceApi = {
   /** Signs this computer's agent in with an API key; null removes the key. */
   localRuntimeApplyApiKey(provider: 'claude-code' | 'codex', key: string | null): Promise<void>
   localRuntimeSetCustomProvider(
-    provider: CliLoginProvider,
-    value: { baseUrl: string; apiKey?: string; models: string[] } | null,
+    provider: CustomProviderAgent,
+    value: CustomProviderInput | null,
+    instanceId?: string,
   ): Promise<LocalRuntimeState>
+  localRuntimeCheckCustomProvider(
+    provider: CustomProviderAgent,
+    value: CustomProviderInput,
+    instanceId?: string,
+  ): Promise<CustomProviderCheck>
   localRuntimeSubmitClaudeLoginCode(code: string): Promise<void>
   localRuntimeStartClaudeLogin(): Promise<LocalAgentLoginState>
   localRuntimeCancelClaudeLogin(): Promise<void>
@@ -57,7 +64,6 @@ export type WindowDeviceApi = {
   localRuntimeInstallAgent(provider: LocalAgentProvider): Promise<LocalRuntimeState>
   localRuntimeLatestAgentVersions(): Promise<Partial<Record<LocalAgentProvider, string>>>
   localRuntimeOpenWorkspace(): Promise<void>
-  localRuntimeListActivity(before?: string): Promise<LocalRuntimeActivityPage>
   boxListDevices(options?: AgentDeviceListOptions): Promise<AgentDeviceList>
   boxCreate(
     label?: string,

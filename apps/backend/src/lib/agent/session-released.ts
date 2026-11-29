@@ -17,7 +17,7 @@ type QueuedTurnStarter = (userId: string, sessionId: string, released: boolean) 
 // Installed at boot: the run locks that call this must not import the turn graph.
 let startQueuedTurn: QueuedTurnStarter | null = null
 
-export function installQueuedTurnStarter(start: QueuedTurnStarter): void {
+export function installQueuedTurnStarter(start: QueuedTurnStarter | null): void {
   startQueuedTurn = start
 }
 
@@ -44,8 +44,8 @@ function start(userId: string, sessionId: string, released = false): void {
     // Expected, and already reported to whoever sent the messages (runTurn).
     if (error instanceof AppError && error.code === 'runtime_offline')
       logEvent('warn', 'agent.pending_messages.queued_turn_offline', fields)
-    // A move stopped the turn and holds the session; its own release starts the queue there.
-    else if (error instanceof AppError && error.code === 'runtime_moving')
+    // A move holds the session and refuses it for now; its own release starts the queue there.
+    else if (error instanceof AppError && error.code === 'runtime_not_accepting_message')
       logEvent('info', 'agent.pending_messages.queued_turn_moving', fields)
     else logError('agent.pending_messages.queued_turn_failed', error, fields)
   })
@@ -54,10 +54,12 @@ function start(userId: string, sessionId: string, released = false): void {
 /**
  * A session's run or claim was let go. Whatever was queued behind it starts
  * the next turn. Both locks call this, and only the last one to go can claim.
- * While a retry is scheduled, that retry starts it instead.
+ * While a retry is scheduled, that retry starts it instead. `released` is false
+ * when nothing was let go (a message joined an idle queue): a head waiting out a
+ * refusal keeps waiting.
  */
-export function sessionReleased(userId: string, sessionId: string): void {
-  if (!backoff.get(backoffKey(userId, sessionId))?.timer) start(userId, sessionId, true)
+export function sessionReleased(userId: string, sessionId: string, released = true): void {
+  if (!backoff.get(backoffKey(userId, sessionId))?.timer) start(userId, sessionId, released)
 }
 
 /** The queue could not run now. Look again later, waiting longer each time. */
@@ -115,7 +117,7 @@ export async function requeueTurnQueue(
 
   // A waiting head is the backstop's to start, or a release's.
   if (!retryAfter) retryQueuedTurn(userId, sessionId)
-  // Counted, each one runs on the retry although the refused turn stored it (turn-history).
+  // Counted, each one runs on the retry even if the refused turn's copy is still stored (turn-history).
   await requeuePendingAtHead(userId, sessionId, [
     {
       ...queued,

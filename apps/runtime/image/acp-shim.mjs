@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Nuphos layer for agents that ship their own ACP server (Grok Build, Google
-// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness), and for Pi behind the pi-acp
+// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor), and for Pi behind the pi-acp
 // adapter. Claude Code and Codex get this layer by patching their Node adapters;
 // a native binary cannot be patched, so this process sits in front of it instead and
 // passes every frame through, except where a Nuphos session needs something:
@@ -116,6 +116,17 @@ export const PROVIDERS = {
     // loads, so a load is sent as a resume.
     loadAsResume: true,
   },
+  cursor: {
+    name: 'Cursor',
+    // `cursor-agent`, not its shorter name `agent`, which other CLIs also install.
+    command: ['cursor-agent', 'acp'],
+    // Its login as a file (cursor-login.mjs), not in a keychain every home shares.
+    home: () => ({ AGENT_CLI_CREDENTIAL_STORE: 'file' }),
+    // The login and settings: ~/.cursor on macOS, ~/.config/cursor elsewhere.
+    shared: ['.cursor', join('.config', 'cursor')],
+    instruct: null,
+    serialPrompts: true,
+  },
   pi: {
     name: 'Pi',
     // Pi speaks its own RPC, not ACP: pi-acp, installed beside this file, runs the CLI.
@@ -205,6 +216,15 @@ export function sessionState(sessionId, state) {
       },
     },
   }
+}
+
+// ACP lets a select group its choices (DeepSeek Harness groups models by provider), but
+// OpenAB and Nuphos read one list, so the groups' choices are lifted into it.
+function ungroup(configOptions) {
+  if (!Array.isArray(configOptions)) return
+  for (const option of configOptions)
+    if (Array.isArray(option?.options))
+      option.options = option.options.flatMap((choice) => choice?.options ?? [choice])
 }
 
 function toolUpdate(sessionId, toolCallId, status, meta) {
@@ -382,6 +402,8 @@ export function runShim({
       } catch {
         return output.write(`${line}\n`)
       }
+      ungroup(message.result?.configOptions)
+      ungroup(message.params?.update?.configOptions)
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         pendingInitialize = undefined

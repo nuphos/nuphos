@@ -82,6 +82,14 @@ export async function setBotDetails(page: Page, open: boolean) {
   await page.locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`).waitFor()
 }
 
+/** The runtime or model control: a Bot chat's is a row of its details, a Task's a composer chip. */
+export async function settingButton(page: Page, name: RegExp) {
+  if (!(await botDetailsToggle(page).isVisible())) return page.getByRole('button', { name })
+  await setBotDetails(page, true)
+
+  return page.getByRole('complementary', { name: 'Bot details' }).getByRole('button', { name })
+}
+
 /** In a narrow pane the panel floats under the name, start-aligned with it, as the Task summary floats. */
 export async function checkBotDetailsFloating(page: Page) {
   // It scales in from the name; measure where it lands.
@@ -108,6 +116,13 @@ export async function openBotTask(page: Page) {
 export async function newTask(page: Page) {
   await page.getByRole('tab', { name: 'Tasks' }).click()
   await page.getByRole('button', { name: 'New task', exact: true }).click()
+  // Until the Bot chat left behind is gone, its details' controls show beside the new Task's.
+  await page.getByRole('complementary', { name: 'Bot details' }).waitFor({ state: 'hidden' })
+}
+
+/** Opens a sidebar row by its title: a long title's text box runs on under the row's menu. */
+export async function openRow(page: Page, title: string) {
+  await page.locator('[data-sidebar-row]').filter({ hasText: title }).first().click()
 }
 
 /** The team's Computers page, through ⌘K. */
@@ -116,6 +131,8 @@ export async function openComputers(page: Page) {
     .getByRole('button', { name: /^Search/ })
     .first()
     .click()
-  await page.keyboard.type('Computers')
+  // fill waits for the field: the dialog opens a frame after the click, and keys typed before
+  // that are lost (#4394).
+  await page.getByRole('combobox', { name: 'Search Bots and tasks' }).fill('Computers')
   await page.getByRole('option', { name: 'Computers' }).first().click()
 }

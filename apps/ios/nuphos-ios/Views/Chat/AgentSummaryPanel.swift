@@ -77,7 +77,8 @@ struct AgentSummaryPanel: View {
                         }
                     }
                 }
-                if !changes.isEmpty {
+                // Bot details leaves out Changes, as on Desktop (#4080): they belong to the Bot's tasks.
+                if !isBotDetails && !changes.isEmpty {
                     SummaryCard("Changes") {
                         ForEach(changes) { resource in
                             Link(destination: resource.url) {
@@ -179,7 +180,8 @@ struct AgentSummaryPanel: View {
                     do { try await Task.sleep(for: .seconds(20)) } catch { return }
                 }
             }
-            .sheet(item: $selectedQuestion) { question in
+            // Open while the question is: an answer closes it, and a refused one brings it back with why.
+            .sheet(item: Binding(get: { pending.first { $0.id == selectedQuestion?.id } }, set: { selectedQuestion = $0 })) { question in
                 NavigationStack {
                     ScrollView {
                         if let questions {
@@ -252,7 +254,7 @@ struct AgentSummaryPanel: View {
     }
 }
 
-private struct SummaryCard<Content: View>: View {
+struct SummaryCard<Content: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder var content: Content
     init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
