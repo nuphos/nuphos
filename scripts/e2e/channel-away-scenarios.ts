@@ -153,4 +153,57 @@ export const channelAwayScenarios: Scenario[] = [
       await failed.first().waitFor({ state: 'detached', timeout: 30_000 })
     },
   },
+  {
+    // #5401: moving the Bot off its down host left the missed post unanswered until Retry.
+    name: 'a Bot moved off its down host answers the post it could not, without Retry',
+    run: async (page, stack) => {
+      const post = poster(stack)
+      const channelId = agentLog(stack).find((entry) => entry.event === 'channel')?.detail ?? ''
+      const botId = inDatabase(
+        stack.mongoUri,
+        `const row = await db.collection('agent_conversations').findOne({ sessionId: process.argv[2] })
+        console.log(row?.agentSessionIds?.[0] ?? '')`,
+        channelId,
+      )
+      const api = async (method: string, path: string, body?: unknown) => {
+        const response = await fetch(`${stack.apiUrl}${path}`, {
+          method,
+          headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        })
+
+        if (!response.ok) throw new Error(`${method} ${path} failed: ${String(response.status)}`)
+
+        return response.json() as Promise<{ runtimes: { id: string; label: string }[] }>
+      }
+      const { runtimes } = await api('GET', `/teams/${stack.teamId}/agent-runtimes`)
+      const runtime = (label: string) => runtimes.find((entry) => entry.label === label)?.id ?? ''
+      // As the app's Switch runtime does.
+      const move = (label: string) =>
+        api('POST', `/agent/conversations/${botId}/runtime`, {
+          runtimeId: runtime(label),
+          teamId: stack.teamId,
+        })
+      const failed = page.getByText(/couldn’t reply/)
+      let answered = false
+
+      await stack.restartAgentHost(async () => {
+        await post('While it is away E2E_DELIVERY:away-moved')
+        if (!(await shown(page, failed.first(), 150_000, 'bot-moved-line-light.png')))
+          throw new Error('Nothing in the chat said the Bot could not reply')
+        await move('E2E second agent')
+        // Its host is still down, so only the move can have woken it.
+        answered = await shown(
+          page,
+          page.getByText('POSTED E2E_DELIVERY:away-moved', { exact: true }).first(),
+          60_000,
+          'bot-moved-answered-light.png',
+        )
+      })
+      // Back on the fixture agent, for the scenarios that follow.
+      await move('E2E fixture agent')
+      if (!answered) throw new Error('The moved Bot did not answer the post it could not')
+      await failed.first().waitFor({ state: 'detached', timeout: 30_000 })
+    },
+  },
 ]
