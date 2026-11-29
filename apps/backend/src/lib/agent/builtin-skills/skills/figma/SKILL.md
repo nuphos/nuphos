@@ -52,6 +52,11 @@ A whole file can be tens of megabytes. Start with `FIGMA_GET_FILE_JSON` at a low
 fields you need (`name`, `type`, `absoluteBoundingBox`, `fills`, `style`,
 `characters`) instead of reading raw JSON into the conversation.
 
+`FIGMA_GET_FILE_JSON` returns Composio's simplified tree, not Figma's raw
+`document`: `data.nodes` is the list of pages (`type: CANVAS`), each with its
+`children` down to the requested `depth`. `FIGMA_GET_FILE_NODES` returns
+`data.nodes` keyed by node id.
+
 `FIGMA_RENDER_IMAGES_OF_FILE_NODES` returns `{"images": {"12:345": "https://…"}}`
 inside `data`. The URLs are temporary signed links: download them with plain
 `curl` and do not share them as permanent links.
@@ -60,14 +65,14 @@ inside `data`. The URLs are temporary signed links: download them with plain
 printf '%s' '{"file_key":"KEY","ids":"12:345","scale":2}' \
   | bash skills/figma/scripts/composio.sh TEAM_ID BINDING_ID FIGMA_RENDER_IMAGES_OF_FILE_NODES \
   | python3 -c '
-import json, sys, urllib.request
+import json, sys
 data = json.load(sys.stdin).get("data") or {}
 for node, url in (data.get("images") or {}).items():
-    if not url:
-        print(f"{node}: nothing to render"); continue
-    out = "frame-" + node.replace(":", "-") + ".png"
-    urllib.request.urlretrieve(url, out); print(out)
-'
+    print(node, url or "-")
+' | while read -r node url; do
+    [ "$url" = - ] && { echo "$node: nothing to render"; continue; }
+    out="frame-${node//:/-}.png"; curl -fsS -o "$out" "$url" && echo "$out"
+  done
 ```
 
 ## Errors
