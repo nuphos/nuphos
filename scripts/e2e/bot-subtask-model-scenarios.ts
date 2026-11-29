@@ -43,7 +43,9 @@ export const botSubtaskModelScenarios: Scenario[] = [
 
         // #5407: the sub-Task's chip has read its settings, which then change mid-turn: its
         // session moves to a model the agent's own list never offers, and reports that.
-        await transcriptPost(page, 'Reply E2E_WAIT_RELEASE E2E_DELIVERY:unlisted-kid').waitFor()
+        await page
+          .getByText('Reply E2E_WAIT_RELEASE E2E_DELIVERY:unlisted-kid', { exact: true })
+          .waitFor()
         await until(
           "the running sub-Task's chip to name the model it opened on",
           async () => (await chip.getAttribute('aria-label')) === 'Model settings: fixture',
