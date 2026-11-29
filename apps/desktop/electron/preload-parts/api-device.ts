@@ -25,9 +25,15 @@ export const deviceApi = {
     ipcRenderer.invoke('localRuntime:applyApiKey', provider, key),
   /** The key goes only to the main process, which keeps it in the OS credential store. */
   localRuntimeSetCustomProvider: (
-    provider: 'claude-code' | 'codex',
-    value: { baseUrl: string; apiKey?: string; models: string[] } | null,
-  ) => ipcRenderer.invoke('localRuntime:setCustomProvider', provider, value),
+    provider: 'claude-code' | 'codex' | 'opencode',
+    value: { baseUrl: string; apiKey?: string; models: string[]; type?: 'azure' } | null,
+    instanceId?: string,
+  ) => ipcRenderer.invoke('localRuntime:setCustomProvider', provider, value, instanceId),
+  localRuntimeCheckCustomProvider: (
+    provider: 'claude-code' | 'codex' | 'opencode',
+    value: { baseUrl: string; apiKey?: string; models: string[]; type?: 'azure' },
+    instanceId?: string,
+  ) => ipcRenderer.invoke('localRuntime:checkCustomProvider', provider, value, instanceId),
   localRuntimeStartClaudeLogin: () => ipcRenderer.invoke('localRuntime:startClaudeLogin'),
   localRuntimeStartCodexLogin: () => ipcRenderer.invoke('localRuntime:startCodexLogin'),
   localRuntimeCancelClaudeLogin: () => ipcRenderer.invoke('localRuntime:cancelClaudeLogin'),
@@ -43,15 +49,14 @@ export const deviceApi = {
     return () => ipcRenderer.off('localRuntime:state', handler)
   },
   localRuntimeRefresh: () => ipcRenderer.invoke('localRuntime:refresh'),
-  localRuntimeRefreshModels: () => ipcRenderer.invoke('localRuntime:refreshModels'),
+  localRuntimeRefreshModels: (pickerOpened?: boolean) =>
+    ipcRenderer.invoke('localRuntime:refreshModels', pickerOpened),
   localRuntimeUpdateAgent: (provider: string) =>
     ipcRenderer.invoke('localRuntime:updateAgent', provider),
   localRuntimeInstallAgent: (provider: string) =>
     ipcRenderer.invoke('localRuntime:installAgent', provider),
   localRuntimeLatestAgentVersions: () => ipcRenderer.invoke('localRuntime:latestAgentVersions'),
   localRuntimeOpenWorkspace: () => ipcRenderer.invoke('localRuntime:openWorkspace'),
-  localRuntimeListActivity: (before?: string) =>
-    ipcRenderer.invoke('localRuntime:listActivity', before),
   boxListDevices: (options?: AgentDeviceListOptions) =>
     ipcRenderer.invoke('box:listDevices', options),
   boxCreate: (
@@ -66,6 +71,8 @@ export const deviceApi = {
     ipcRenderer.invoke('box:bindInstaboxAccount', teamId, label, apiKey),
   unbindInstaboxAccount: (teamId: string, accountId: string) =>
     ipcRenderer.invoke('box:unbindInstaboxAccount', teamId, accountId),
+  replaceInstaboxKey: (teamId: string, accountId: string, apiKey: string) =>
+    ipcRenderer.invoke('box:replaceInstaboxKey', teamId, accountId, apiKey),
   instaboxSizes: (teamId: string, accountId: string) =>
     ipcRenderer.invoke('box:instaboxSizes', teamId, accountId),
   boxPause: (deviceId: string, teamId: string) => ipcRenderer.invoke('box:pause', deviceId, teamId),

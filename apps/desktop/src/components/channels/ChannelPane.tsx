@@ -1,9 +1,9 @@
+/* eslint-disable max-lines -- the chat pane composes its rows; each row source lives in its own hook */
 import { clsx } from 'clsx'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { api } from '../../api'
 import { t } from '../../i18n'
-import { botIsOnboarding } from '../../lib/agentInputRequests'
 import { runtimeStateOf, subscribeRuntimeStates } from '../../lib/agentRuntimeStates'
 import { runtimeTurnActive } from '../../lib/runtimeExecution'
 import { forgetSessionDesktops, publishSessionDesktops } from '../../lib/sessionDesktops'
@@ -15,7 +15,6 @@ import { FileDropZone } from '../agent/panel/FileDropZone'
 import { sessionDesktopsOf } from '../agent/panel/shells'
 import { useConversationRead } from '../agent/panel/useConversationRead'
 import { SessionParticipants } from '../agent/SessionParticipants'
-import { useAgentSessions } from '../sidebar/agentSessions'
 import { HeaderEdge } from '../ui/header-edge'
 import { toast } from '../ui/toast'
 
@@ -26,9 +25,11 @@ import { ChannelEmptyState } from './ChannelEmptyState'
 import { ChannelMessages } from './ChannelMessages'
 import { ReplyingBanner } from './channelParts'
 import { sendingPost, stillSending } from './sendingPosts'
+import { toolApprovalRows } from './toolApprovalRows'
+import { useBotChatCards } from './useBotChatCards'
 import { useBotChatQuestions } from './useBotChatQuestions'
 import { useBotComposerControls } from './useBotComposerControls'
-import { useBotTaskAccess } from './useBotTaskAccess'
+import { useBotTaskEntry } from './useBotTaskEntry'
 import { useChannel } from './useChannel'
 import { useStickToBottom } from './useStickToBottom'
 
@@ -85,11 +86,8 @@ export function ChannelPane({
     detail?.timelineEvents?.some((event) => event.kind === 'agent_reply_failed') ?? false
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
   const lent = { manage: fixes?.onOpenAgentSettings, agents }
-  const controls = useBotComposerControls(teamId, bot, botOwned, user, botState, refresh, lent)
-  const sessions = useAgentSessions(teamId).data
-  const settingUp = sessions?.some((row) => row.sessionId === bot && botIsOnboarding(row))
-  const taskAccess = useBotTaskAccess(teamId, bot, botOwned)
-  const canOpenTask = taskAccess && !settingUp
+  const controls = useBotComposerControls(teamId, bot, botOwned, user, refresh, lent)
+  const { canRead, canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
 
   useEffect(() => {
     if (!bot) return
@@ -107,6 +105,8 @@ export function ChannelPane({
   const messages = [...stored, ...pending]
   const stickToBottom = useStickToBottom(scrollRef, composer)
   const questions = useBotChatQuestions(teamId, bot, botOwned, onOpenSession, !messages.length)
+  const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
+  const cards = useBotChatCards(teamId, channelId, bot, canRead, onOpenNuphosLink)
   const send: ComposerSend = (text, filePaths, mentions, options) => {
     void postDraft(text, filePaths, mentions, options)
 
@@ -170,7 +170,7 @@ export function ChannelPane({
       >
         {titlebarLeading}
         <div className="titlebar-drag flex min-w-0 flex-1 self-stretch items-center gap-2 overflow-hidden text-[13px] font-medium text-secondary">
-          <ChannelHeading chat={chat} title={title} visible={visible} />
+          <ChannelHeading teamId={teamId} chat={chat} title={title} visible={visible} />
           <BotStatusPill
             teamId={teamId}
             botId={bot}
@@ -189,7 +189,7 @@ export function ChannelPane({
             title={title}
             currentUserId={user.id}
             canManage={detail?.isOwner === true || detail?.canManage === true}
-            compact={false}
+            onOpenComputers={fixes?.onOpenAgentSettings}
             channel={
               detail
                 ? {
@@ -207,7 +207,7 @@ export function ChannelPane({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <HeaderEdge
             ref={scrollRef}
-            className="min-h-0 flex-1 overflow-y-auto scrollbar-thin pt-5 selectable"
+            className="min-h-0 flex-1 overflow-y-auto scrollbar-thin pt-8 selectable"
           >
             {/* The column: one box, so its height says when anything below grows, and
             the one width every row takes, the composer's own. */}
@@ -220,6 +220,9 @@ export function ChannelPane({
                   preparingFirstReply={preparingFirstReply}
                   firstReplyFailed={firstReplyFailed}
                   banner={questions.banner}
+                  onOpenEarlier={
+                    earlier && bot ? () => (onOpenTask ?? onOpenSession)(bot) : undefined
+                  }
                 />
               )}
               {detail && (
@@ -233,7 +236,7 @@ export function ChannelPane({
                   onOpenSession={onOpenSession}
                   onOpenNuphosLink={onOpenNuphosLink}
                   channelId={channelId}
-                  extraRows={questions.rows}
+                  extraRows={[...questions.rows, ...approvals, ...cards]}
                   fixes={fixes}
                   onReply={
                     detail.readOnly
@@ -248,8 +251,7 @@ export function ChannelPane({
             </ChatColumn>
           </HeaderEdge>
           <ChatColumn>
-            {/* Inset past the faces on both sides, so the reply bar and the composer
-            line up with the bubbles: a face and its gap (2.375rem) on each side. */}
+            {/* Inset the composer past the faces on both sides. */}
             <div
               ref={setComposer}
               className="relative px-[2.375rem]"
@@ -257,8 +259,8 @@ export function ChannelPane({
                 if (event.key === 'Escape' && replying && !event.defaultPrevented) setReplying(null)
               }}
             >
-              {replying && <ReplyingBanner reply={replying} onCancel={() => setReplying(null)} />}
               <Composer
+                aboveStatus={replying && <ReplyingBanner reply={replying} onCancel={setReplying} />}
                 onSend={send}
                 onStop={() => {}}
                 readOnly={detail?.readOnly === true}
@@ -272,7 +274,7 @@ export function ChannelPane({
                   only: { agentIds: agents.map((agent) => agent.sessionId), selfId: user.id },
                 }}
                 placeholder={t('Message {name}', { name: title })}
-                {...controls}
+                runtimeControl={controls.runtimeControl}
               />
             </div>
           </ChatColumn>
@@ -292,6 +294,7 @@ export function ChannelPane({
             onOpenLink={onOpenNuphosLink}
             onEditTrigger={(text) => setRestore({ text, nonce: Date.now() })}
             credentials={questions.credentials}
+            runtime={controls.runtime}
           />
         )}
       </div>

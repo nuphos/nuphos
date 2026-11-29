@@ -227,6 +227,57 @@ impl Api {
         Ok(v["runtimes"].as_array().cloned().unwrap_or_default())
     }
 
+    pub async fn vault_devices(&self) -> Result<Vec<Value>, ApiError> {
+        let v = self.call(Method::GET, "/vault/devices", &[], None).await?;
+        Ok(v["devices"].as_array().cloned().unwrap_or_default())
+    }
+
+    pub async fn vault_add_device(&self, name: &str, public_key: &str) -> Result<Value, ApiError> {
+        let body = json!({ "name": name, "publicKey": public_key });
+        Ok(self.call(Method::POST, "/vault/devices", &[], Some(&body)).await?["device"].take())
+    }
+
+    pub async fn vault_approve_device(&self, id: &str) -> Result<Value, ApiError> {
+        let path = format!("/vault/devices/{}/approve", id);
+        Ok(self.call(Method::POST, &path, &[], None).await?["device"].take())
+    }
+
+    pub async fn vault_remove_device(&self, id: &str) -> Result<(), ApiError> {
+        self.call(Method::DELETE, &format!("/vault/devices/{}", id), &[], None).await.map(|_| ())
+    }
+
+    pub async fn vault_items(&self) -> Result<Vec<Value>, ApiError> {
+        let v = self.call(Method::GET, "/vault/items", &[], None).await?;
+        Ok(v["items"].as_array().cloned().unwrap_or_default())
+    }
+
+    pub async fn vault_item(&self, name: &str) -> Result<Value, ApiError> {
+        Ok(self.call(Method::GET, &format!("/vault/items/{}", name), &[], None).await?["item"].take())
+    }
+
+    /// An item as a computer reads it with its device credential: `{ deviceId, item }`.
+    pub async fn vault_computer_item(&self, name: &str, user: &str) -> Result<Value, ApiError> {
+        self.call(Method::GET, &format!("/vault/computer/items/{}", name), &[("user", user)], None).await
+    }
+
+    /// `keys` wraps the item key for each device it is shared with: `[{ deviceId, wrapped }]`.
+    /// `updated_at` is the item's as last read (None for a new one); a changed item is refused.
+    pub async fn vault_put_item(
+        &self,
+        name: &str,
+        ciphertext: &str,
+        keys: &[Value],
+        updated_at: Option<&str>,
+    ) -> Result<Value, ApiError> {
+        let body = json!({ "ciphertext": ciphertext, "keys": keys, "updatedAt": updated_at });
+        let path = format!("/vault/items/{}", name);
+        Ok(self.call(Method::PUT, &path, &[], Some(&body)).await?["item"].take())
+    }
+
+    pub async fn vault_delete_item(&self, name: &str) -> Result<(), ApiError> {
+        self.call(Method::DELETE, &format!("/vault/items/{}", name), &[], None).await.map(|_| ())
+    }
+
     /// A Task's Triggers, or with no Task the caller's own (the backend
     /// returns a bare array of up to 100).
     pub async fn triggers(&self, team: &str, session: Option<&str>) -> Result<Vec<Value>, ApiError> {

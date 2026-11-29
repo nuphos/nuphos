@@ -53,8 +53,9 @@ function replyFailedReason(
       : `its ${label}account hit its usage limit.`
   if (cause === 'auth') return `its ${label}sign-in is no longer valid.`
   if (cause === 'cli') return AGENT_CLI_UNSTARTABLE_MESSAGE
-  // A disabled agent's own message says where to move the conversation.
-  if (error instanceof AppError && error.code === 'runtime_disabled') return error.message
+  // A disabled or gone agent's own message says where to move the conversation.
+  if (error instanceof AppError && ['runtime_disabled', 'runtime_not_found'].includes(error.code))
+    return error.message
   if (cause === 'offline') return `its ${label}runtime could not be reached.`
 
   if (error instanceof AppError) return error.message
@@ -103,7 +104,10 @@ async function tellOwnerSignedOut(
   })
 }
 
-async function usageResetsAtOf(agent: AgentConversation): Promise<string | undefined> {
+/** When the agent's spent usage is back, if its runtime reports it. */
+export async function usageResetsAtOf(
+  agent: Pick<AgentConversation, 'teamId' | 'userId' | 'runtimeId'>,
+): Promise<string | undefined> {
   if (!agent.teamId || !agent.runtimeId) return undefined
   // Lazy so importing this does not pull in the runtime graph.
   const { usageResetsAt } = await import('@/lib/claude-code-preview/runtime-catalog')

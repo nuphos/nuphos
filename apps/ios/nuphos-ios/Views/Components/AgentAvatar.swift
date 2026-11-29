@@ -12,16 +12,26 @@ struct AgentAvatar: View {
         Group {
             if enabled, let face = BotFaces.shared.face(for: agentId) {
                 // A face this build doesn't ship falls back to the one the id derives, as on Desktop.
-                Image(BotAvatars.asset(named: face) ?? BotAvatars.asset(for: agentId)).resizable().scaledToFit()
-                    // Behind the character, unclipped: a head may break out of the disc (#3504).
-                    .background {
-                        if let tint = Theme.avatarBackground(BotFaces.shared.background(for: agentId)) {
-                            Circle().fill(tint)
+                Group {
+                    if let url = BotAvatars.uploadedURL(face, apiBase: NuphosAPI.baseURL) {
+                        AsyncImage(url: url) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                                    .frame(width: size, height: size)
+                                    .clipShape(Circle())
+                            } else {
+                                Image(BotAvatars.asset(for: agentId)).resizable().scaledToFit()
+                            }
                         }
+                    } else {
+                        Image(BotAvatars.asset(named: face) ?? BotAvatars.asset(for: agentId)).resizable().scaledToFit()
                     }
+                }
+                    // White unless the Bot picked a tint; never see-through.
+                    .background(Circle().fill(Theme.avatarBackground(BotFaces.shared.background(for: agentId))))
                     .overlay(alignment: .bottomTrailing) {
-                        if showBadge {
-                            AgentRuntimeBadge(runtime: runtime, size: size <= 24 ? 9 : 12)
+                        if showBadge, runtime != nil {
+                            AgentRuntimeBadge(runtime: runtime, size: size <= 24 ? 9 : size < 44 ? 12 : 16)
                         }
                     }
             } else {

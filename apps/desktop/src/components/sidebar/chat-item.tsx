@@ -2,7 +2,11 @@ import { t } from '../../i18n'
 import { isBotRow } from '../../lib/agentAvatarChoices'
 import { attentionInputRequests } from '../../lib/agentInputRequests'
 import { emptyNavigation, pageLocationForNavigation } from '../../lib/appRoutes'
-import { runtimeTurnActive, runtimeBackgroundRunning } from '../../lib/runtimeExecution'
+import {
+  chatRowIndicator,
+  runtimeTurnActive,
+  runtimeBackgroundRunning,
+} from '../../lib/runtimeExecution'
 import { sidebarTaskState } from '../../lib/sidebarTaskState'
 import { rowDot } from '../../lib/subAgentState'
 import { botOfChannel } from '../channels/botChannel'
@@ -14,7 +18,6 @@ import { chatRowIcon } from './chat-row-icon'
 import { ChatRowStatus } from './ChatRowStatus'
 import { PhoneViewingBadge } from './PhoneViewingBadge'
 import { SessionResources } from './SessionResources'
-import { threadFoldsAway } from './thread-status'
 
 import type { Item } from './types'
 import type { AgentConversation } from '../../api'
@@ -46,7 +49,7 @@ export function chatSidebarItem({
   const waiting =
     attentionInputRequests(conversation).length > 0 || Boolean(conversation.signInRequest)
   const dot = waiting ? 'waiting' : unread ? 'unread' : rowDot(conversation, runtimeState, unread)
-  const status = <ChatRowStatus runtimeState={runtimeState} dot={dot} />
+  const status = <ChatRowStatus runtimeState={runtimeState} />
 
   return {
     key: `agent-session:${conversation.sessionId}`,
@@ -114,13 +117,8 @@ export function chatSidebarItem({
     // A phone viewing this chat's dock tab shows here too, where the tab itself may be out of
     // sight. Not in the trailing slot: hover swaps that for the row's actions, hiding Stop.
     note: <PhoneViewingBadge sessionId={conversation.sessionId} />,
-    foldedStatus: status,
-    finished: threadFoldsAway({
-      conversation,
-      runtimeState,
-      open: active,
-      unread: unread || waiting,
-    }),
+    // Only a status that shows: a folded parent shows the first one.
+    foldedStatus: chatRowIndicator(runtimeState, false) === 'none' ? undefined : status,
     dot,
     taskState:
       isBot || conversation.kind === 'channel'

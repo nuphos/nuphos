@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -158,6 +158,26 @@ test('show answers that the computer has no screen', async () => {
   assert.match(textOf(shown), /without a screen/)
 })
 
+test("a conversation's browser waits while a person holds its desktop", async () => {
+  const pool = mkdtempSync(join(tmpdir(), 'desktop-pool-'))
+  const hold = (owner: string) =>
+    writeFileSync(join(pool, '1.xdg', 'instabox-control'), `${owner} ${String(Date.now() / 1000)}`)
+  const run = createCliBrowser(() => fakeChromium().browser, temp, pool)
+  const open = (session: string) =>
+    run(call(session, { action: 'open', url: 'https://example.com/' }))
+
+  writeFileSync(join(pool, '1.lock'), JSON.stringify({ sessionId: 's1' }))
+  mkdirSync(join(pool, '1.xdg'))
+  hold('human Sam')
+  const waiting = await open('s1')
+
+  assert.equal(waiting.isError, true)
+  assert.match(textOf(waiting), /taken over/)
+  assert.notEqual((await open('s2')).isError, true)
+  hold('agent')
+  assert.notEqual((await open('s1')).isError, true)
+})
+
 test('a computer offers local_browser only when it has a Chromium to run it on', () => {
   assert.deepEqual(cliBrowser(temp, undefined), {})
   assert.equal(typeof cliBrowser(temp, '/usr/bin/chromium').connectBrowser, 'function')
@@ -267,5 +287,24 @@ test('record_start with video records the tab from a helper window and record_st
   }
 
   assert.equal(readFileSync(stopped.video.file).subarray(0, 4).toString('hex'), '1a45dfa3')
-  assert.ok(chromium.commands.some((c) => c.method === 'Target.closeTarget'))
+})
+
+test('the video helper opens in a browser context of its own, disposed when it closes', async () => {
+  const chromium = fakeChromium()
+  const run = createCliBrowser(() => chromium.browser, temp)
+
+  await run(call('s1', { action: 'open', url: 'https://example.com/' }))
+  await run(call('s1', { action: 'record_start', tab: 1, video: true }))
+  // Some machines never finish a navigation in Chromium's default context (#4347).
+  const helper = chromium.commands.find(
+    (c) => c.method === 'Target.createTarget' && c.params.newWindow === true,
+  )
+
+  assert.equal(helper?.params.browserContextId, 'ctx-2')
+  await run(call('s1', { action: 'record_stop', tab: 1 }))
+  assert.ok(
+    chromium.commands.some(
+      (c) => c.method === 'Target.disposeBrowserContext' && c.params.browserContextId === 'ctx-2',
+    ),
+  )
 })

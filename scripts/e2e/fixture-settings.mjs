@@ -78,6 +78,10 @@ const newSettings = (sessionId) => {
   ]
 }
 
+/** The model a session runs on now, which is the model its next turn receives. */
+export const currentModel = (sessionId) =>
+  settings.get(sessionId)?.find((option) => option.id === 'model')?.currentValue
+
 /** A session's settings, after setting `id` to `value` when that is on offer; `log` records the request. */
 export function applySetting(sessionId, id, value, log) {
   log?.({ sessionId, event: 'setting', detail: `${id}=${value}` })
@@ -105,7 +109,8 @@ export function turnFacts(text) {
       }
     : undefined
 
-  return { language: promptLanguage(text), history }
+  // The Pending line a turn carries while its Task has open Inbox questions or to-dos.
+  return { language: promptLanguage(text), history, pending: /^Pending: .*$/m.exec(text)?.[0] }
 }
 
 /** The Claude Code settings a session was opened with that only a Bot's carry (#3970). */

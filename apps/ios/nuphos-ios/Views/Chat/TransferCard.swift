@@ -7,8 +7,9 @@ import SwiftUI
 /// grows once it loads; a video shows its first frame under a play glyph.
 /// A lone image shows whole, fitted within a 260pt square, so a portrait
 /// screenshot is not cropped and a wide one is not boxed in empty space.
-/// Images and videos open in the pager, which swipes through all of them in
-/// grid order. Other files (chips) open in Quick Look from a freshly signed
+/// An image draws from the local copy its tap opens, so the tap reads nothing
+/// again. Images and videos open in the pager, which swipes through all of
+/// them in grid order. Other files (chips) open in Quick Look from a freshly signed
 /// link, with Save and Share.
 struct TransferCard: View {
     /// One message's groups, drawn as one grid so its images sit in one row.
@@ -49,6 +50,8 @@ struct TransferCard: View {
     /// The image or video the full-screen pager opens on.
     @State private var pagerStart: URL?
     @State private var failed = false
+    /// Videos whose copy is on its way, so swiping back fetches none twice.
+    @State private var copying: Set<String> = []
 
     var body: some View {
         VStack(alignment: fromUser ? .trailing : .leading, spacing: 8) {
@@ -64,6 +67,7 @@ struct TransferCard: View {
             ForEach(others) { file in openButton(file) }
             if unavailable {
                 ForEach(names, id: \.self) { name in chip(name, icon: "doc") }
+                if names.isEmpty { HintRow(text: "File expired — no longer available.", isError: false) }
             }
             if failed {
                 HintRow(text: "Couldn't open the file. Try again.", isError: true)
@@ -82,8 +86,21 @@ struct TransferCard: View {
         .fullScreenCover(isPresented: Binding(get: { pagerStart != nil }, set: { if !$0 { pagerStart = nil } })) {
             if let pagerStart {
                 MediaPager(urls: previewItems, current: pagerStart) { url in
-                    guard let video = media.first(where: { TransferFiles.path($0) == url }) else { return }
-                    _ = try await TransferFiles.localCopies(of: [video], tapped: video) { try await fetch().flatMap(\.files) }
+                    // A video plays from a freshly signed link while its copy
+                    // comes behind it, for Share and the next open.
+                    guard !FileManager.default.fileExists(atPath: url.path),
+                          let video = media.first(where: { TransferFiles.path($0) == url }) else { return url }
+                    let fresh = try await fetch().flatMap(\.files)
+                    guard let link = fresh.first(where: { $0.id == video.id })?.downloadUrl.flatMap(URL.init(string:)) else {
+                        throw URLError(.fileDoesNotExist)
+                    }
+                    if copying.insert(video.id).inserted {
+                        Task {
+                            _ = try? await TransferFiles.localCopies(of: [video], tapped: video) { fresh }
+                            copying.remove(video.id)
+                        }
+                    }
+                    return link
                 }
             }
         }
@@ -105,10 +122,10 @@ struct TransferCard: View {
 
     @ViewBuilder
     private func label(_ file: TransferDownloadGroup.File, lone: Bool = false) -> some View {
-        if lone, let url = file.downloadUrl.flatMap(URL.init(string:)) {
+        if lone, file.downloadUrl.flatMap(URL.init(string:)) != nil {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             FitWithin(side: Self.loneSide) {
-                AsyncImage(url: url) { image in
+                CopiedImage(file: file) { image in
                     image.resizable().scaledToFit()
                         .clipShape(shape)
                         .overlay(shape.strokeBorder(Theme.bubble))
@@ -123,7 +140,7 @@ struct TransferCard: View {
                 if file.isVideo {
                     VideoFrame(url: url)
                 } else {
-                    AsyncImage(url: url) { image in
+                    CopiedImage(file: file) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
                         Theme.bubble
@@ -177,16 +194,23 @@ struct TransferCard: View {
             // A file already on disk opens at once; only missing ones are
             // re-signed (presigned links expire) and fetched. The message's
             // other images come along so the pager can swipe between them;
-            // its other videos are fetched once their page shows.
+            // its videos stream once their page shows, the tapped one too.
             let shown = media.contains(file) ? media : [file]
-            let locals = try await TransferFiles.localCopies(of: shown.filter { !$0.isVideo || $0 == file }, tapped: file) {
+            #if os(iOS)
+            let streamed = file.isVideo
+            #else
+            let streamed = false
+            #endif
+            let locals = try await TransferFiles.localCopies(
+                of: shown.filter { !$0.isVideo || ($0 == file && !streamed) }, tapped: streamed ? nil : file
+            ) {
                 try await fetch().flatMap(\.files)
             }
             previewItems = shown.compactMap { $0.isVideo ? TransferFiles.path($0) : locals[$0.id] }
             #if os(iOS)
             // Anything the pager can't show (an SVG, say) stays with Quick Look.
             let pageable = previewItems.filter(MediaPager.shows)
-            if let start = locals[file.id], pageable.contains(start) {
+            if let start = streamed ? TransferFiles.path(file) : locals[file.id], pageable.contains(start) {
                 previewItems = pageable
                 pagerStart = start
                 return
@@ -226,6 +250,21 @@ private struct FitWithin: Layout {
     }
 }
 
+/// An image's thumbnail, drawn from its local copy: the copy its tap opens.
+private struct CopiedImage<Content: View, Placeholder: View>: View {
+    let file: TransferDownloadGroup.File
+    @ViewBuilder let content: (Image) -> Content
+    @ViewBuilder let placeholder: () -> Placeholder
+    @State private var copy: URL?
+
+    var body: some View {
+        AsyncImage(url: copy) { phase in
+            if let image = phase.image { content(image) } else { placeholder() }
+        }
+        .task(id: file.id) { copy = try? await TransferFiles.localCopies(of: [file], tapped: file) { [file] }[file.id] }
+    }
+}
+
 /// A video's first frame, read from the stream without downloading the file.
 /// Black until it decodes, or if it can't.
 private struct VideoFrame: View {
@@ -237,7 +276,9 @@ private struct VideoFrame: View {
             Color.black
             if let frame { Image(decorative: frame, scale: 1).resizable().scaledToFill() }
         }
-        .task {
+        // Its link is renewed before it runs out; a frame already read stays.
+        .task(id: url) {
+            guard frame == nil else { return }
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
             generator.appliesPreferredTrackTransform = true
             generator.maximumSize = CGSize(width: 252, height: 252)

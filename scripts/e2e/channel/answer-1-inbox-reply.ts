@@ -47,14 +47,17 @@ const scenario: Scenario = {
 
     await openBotChat(page)
     // The chat in front: a Bot chat stays mounted, inert, behind other pages.
-    const answers = page.locator('.group\\/post:not([inert] *)', { hasText: ANSWER })
+    // A person's answers, not the Bot's own post answering them (#5162).
+    const answers = page.locator('.group\\/post:not([inert] *):visible', {
+      has: page.locator('.user-message-bubble', { hasText: ANSWER }),
+    })
     const post = answers.last()
     const bubble = post.locator('.user-message-bubble')
 
     // The quote is the bubble's first line: the Bot's name, then its question.
     await bubble.getByRole('button', { name: new RegExp(`^E2E Bot\\s*${QUESTION}`) }).waitFor()
     await post.getByText('Answered in Inbox', { exact: true }).waitFor()
-    const asking = page.locator('.group\\/post:not([inert] *)', {
+    const asking = page.locator('.group\\/post:not([inert] *):visible', {
       hasText: 'POSTED E2E_DELIVERY:inbox-reply',
     })
 
@@ -64,13 +67,15 @@ const scenario: Scenario = {
     for (const earlier of (await answers.all()).slice(0, -1))
       if ((await earlier.getByText('Answered in Inbox').count()) > 0)
         throw new Error('An answer given on its card in the chat says "Answered in Inbox"')
-    if ((await page.locator('[data-decision-record]').count()) > 0)
+    if ((await page.locator('[data-decision-record]:visible').count()) > 0)
       throw new Error('An answer left the old "answered:" line instead of a post')
 
-    // The posts were written, not posted: no channel notice woke the Bot for them.
+    // The posts were written, not posted: no channel notice woke the Bot for them. Its answer
+    // turn ended without channel_post, so Nuphos reminds it once to answer there (#5162).
+    await until('the reminder to wake the Bot', async () => channelWakes(stack) > wakes)
     await page.waitForTimeout(3_000)
-    if (channelWakes(stack) !== wakes)
-      throw new Error(`The answer's posts woke the Bot: ${String(channelWakes(stack) - wakes)}`)
+    if (channelWakes(stack) !== wakes + 1)
+      throw new Error(`Expected one reminder wake, got ${String(channelWakes(stack) - wakes)}`)
 
     await post.scrollIntoViewIfNeeded()
     const themed = await page.evaluate(() => document.documentElement.className)

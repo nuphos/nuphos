@@ -6,7 +6,13 @@ import { resolve } from 'node:path'
 import { joinTeam } from '../dashboard-scenarios.ts'
 import { LAPTOP, laptopOnline } from '../laptop-fixture.ts'
 import { artifacts } from '../processes.ts'
-import { botDetailsToggle, checkBotDetailsFloating, pickInSubmenu, setBotDetails } from '../ui.ts'
+import {
+  botDetailsToggle,
+  checkBotDetailsFloating,
+  pickInRow,
+  setBotDetails,
+  settingButton,
+} from '../ui.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
@@ -34,7 +40,7 @@ async function shoot(page: Page, name: string) {
 
 /** Replies to the newest post, then scrolls up a little so posts pass under the reply bar (#3553). */
 async function replyAndScroll(page: Page) {
-  const row = page.locator('.group\\/post').last()
+  const row = page.locator('.group\\/post:visible').last()
 
   await row.hover()
   await row.getByRole('button', { name: 'Reply', exact: true }).click()
@@ -98,9 +104,8 @@ async function shootBanner(page: Page, stack: Stack, cdp: CDPSession) {
   const goOffline = await laptopOnline(stack, { diskPercent: 93 })
   const banner = page.getByRole('status').filter({ hasText: 'disk is almost full' })
   const pick = async (runtime: string, agent: RegExp) => {
-    await page.getByRole('button', { name: /^Runtime:/ }).click()
-    await page.getByRole('menu').getByText(runtime).first().click()
-    await pickInSubmenu(page, page.getByRole('menuitem', { name: agent }).last())
+    await (await settingButton(page, /^Runtime:/)).click()
+    await pickInRow(page, runtime, agent)
   }
 
   try {
@@ -161,7 +166,8 @@ const scenario: Scenario = {
     const card = details(page).getByRole('region', { name: 'E2E Bot' })
 
     await card.waitFor()
-    await details(page).getByText('Bot instructions').waitFor()
+    for (const moved of ['Bot instructions', 'Triggers'])
+      await details(page).getByText(moved, { exact: true }).waitFor({ state: 'detached' })
     await shoot(page, 'owner-wide-open')
     // Replying: the transcript runs under the reply bar, beside the details.
     await replyAndScroll(page)
@@ -169,7 +175,7 @@ const scenario: Scenario = {
     await page.getByRole('button', { name: 'Cancel reply' }).click()
     // Its owner renames the Bot in Edit Bot, the dialog the title bar's rename opened.
     await card.getByRole('button', { name: 'Edit Bot' }).click()
-    const name = page.getByRole('dialog').getByRole('textbox', { name: 'Bot name' })
+    const name = page.getByRole('dialog').getByRole('textbox', { name: 'Name', exact: true })
 
     if ((await name.inputValue()) !== 'E2E Bot') throw new Error('Edit Bot has no name to change')
     await shoot(page, 'owner-edit-bot')
@@ -199,11 +205,13 @@ const scenario: Scenario = {
     await openChat(page, SECOND)
     await expectOpen(page, true, `In ${SECOND}'s chat`)
     await details(page).getByRole('region', { name: SECOND }).waitFor()
-    // Made without a computer, it says only which agent it is.
-    await details(page).getByText('Claude Code', { exact: true }).waitFor()
+    // Made without a computer, it says only which agent it is (and, here, that it is unavailable).
+    await details(page)
+      .getByText(/^Claude Code(?: · Unavailable)?$/)
+      .waitFor()
     // Renaming in Edit Bot renames the Bot, its chat and the name button.
     await details(page).getByRole('button', { name: 'Edit Bot' }).click()
-    await page.getByRole('dialog').getByRole('textbox', { name: 'Bot name' }).fill(RENAMED)
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Name', exact: true }).fill(RENAMED)
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
     await page.getByRole('dialog').waitFor({ state: 'detached' })
     await details(page).getByRole('region', { name: RENAMED }).waitFor()

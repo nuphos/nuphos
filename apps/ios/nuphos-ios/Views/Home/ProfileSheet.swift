@@ -9,13 +9,25 @@ struct ProfileSheet: View {
     /// Absent when shown before sign-in finishes (the AI consent screen).
     @Environment(AgentStore.self) private var store: AgentStore?
     let user: NuphosUser
+    /// Back to two-factor setup after the sign-in it asked for.
+    var openTwoFactor = false
     private var currentUser: NuphosUser { session.user ?? user }
     @AppStorage(BotAvatars.enabledKey, store: BotAvatars.defaults) private var botAvatars = true
+    @AppStorage(Analytics.sendUsageDataKey, store: Analytics.defaults) private var sendUsageData = true
 
     @State private var editing = false
     @State private var showAppIcons = false
+    @State private var showTwoFactor = false
     @State private var privacyError: String?
     @AppStorage(Whisper.promptKey) private var whisperPrompt = Whisper.defaultPrompt
+
+    private var twoFactor: some View {
+        TwoFactorView {
+            TwoFactorView.resumeAfterSignIn()
+            dismiss()
+            session.signOut()
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -43,12 +55,7 @@ struct ProfileSheet: View {
                             session.signOut()
                         }
                     }
-                    NavigationLink("Two-factor authentication") {
-                        TwoFactorView {
-                            dismiss()
-                            session.signOut()
-                        }
-                    }
+                    NavigationLink("Two-factor authentication") { twoFactor }
                 }
                 .listRowBackground(Theme.surface)
 
@@ -87,11 +94,16 @@ struct ProfileSheet: View {
                 } header: {
                     Text("Appearance")
                 } footer: {
-                    Text("Give Agents a character avatar. Turn off to show Runtime icons.")
+                    Text("Give Bots a character avatar. Turn off to show Runtime icons.")
                 }
                 .listRowBackground(Theme.surface)
 
-                Section("Privacy") {
+                Section {
+                    Toggle("Send usage data", isOn: $sendUsageData)
+                        .accessibilityIdentifier("privacy.usageData")
+                        .onChange(of: sendUsageData) { _, on in
+                            Analytics.shared.setSendUsageData(on, user: session.user)
+                        }
                     Link("Privacy policy", destination: URL(string: "https://nuphos.ai/privacy")!)
                     if session.aiConsentAccepted {
                         Button("Withdraw AI data sharing permission") {
@@ -104,6 +116,10 @@ struct ProfileSheet: View {
                         Text("AI data sharing is off. Close Account to read the notice.")
                     }
                     if let privacyError { Text(privacyError).foregroundStyle(.red) }
+                } header: {
+                    Text("Privacy")
+                } footer: {
+                    Text("Usage data shows Nuphos which features are used, never what you write. It is sent only while you use Nuphos Cloud. This setting is saved on this device.")
                 }
                 .listRowBackground(Theme.surface)
 
@@ -143,6 +159,8 @@ struct ProfileSheet: View {
             #if DEBUG
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-show-app-icons") { showAppIcons = true } }
             #endif
+            .navigationDestination(isPresented: $showTwoFactor) { twoFactor }
+            .onAppear { if openTwoFactor { showTwoFactor = true } }
             .sheet(isPresented: $editing) { EditProfileSheet(user: currentUser) }
             .refreshable { await session.refreshUser() }
             #if os(iOS)

@@ -17,7 +17,6 @@ import { test } from 'node:test'
 
 import {
   claudeHomeSettings,
-  podOwnerAgentHome,
   prepareAgentHome,
   prepareClaudeHome,
   prepareCodexHome,
@@ -267,32 +266,31 @@ test('on Windows without the owner’s login nothing is linked', (t) => {
   assert.equal(existsSync(path.join(home, 'auth.json')), false)
 })
 
-test('a hosted pod’s owner uses the pod’s own Claude login; other members keep theirs', (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-pod-owner-'))
+test('a free Box’s OpenCode signed out of its gifted OpenRouter key falls back to its free model, and no other config changes', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'opencode-home-'))
 
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const data = path.join(dir, 'agent')
-  const home = path.join(dir, 'home')
-  const prepare = podOwnerAgentHome('owner-1', data, { NUPHOS_AGENT_OWNER_ID: 'owner-1' }, home)
-  const member = (id: string) => path.join(data, 'users', id)
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const config = path.join(dir, 'opencode-home', '.config', 'opencode', 'opencode.json')
+  const gift = 'openrouter/deepseek/deepseek-v4.1-flash'
+  const prepared = (json: unknown) => {
+    mkdirSync(path.dirname(config), { recursive: true })
+    writeFileSync(config, JSON.stringify(json))
+    prepareAgentHome('opencode', dir, path.join(dir, 'workspace'))
 
-  assert.equal(
-    prepare('claude-code', member('owner-1'), path.join(member('owner-1'), 'workspace'), {}),
-    path.join(home, '.claude'),
+    return JSON.parse(readFileSync(config, 'utf8'))
+  }
+  const kept = [
+    { model: gift, provider: { openrouter: { options: { apiKey: 'sk-or-v1-own' } } } },
+    { model: gift, provider: { openrouter: { options: { baseURL: 'https://example.test' } } } },
+    { model: 'openrouter/other', provider: { openrouter: { options: {} } } },
+    { model: 'custom/model', provider: { custom: { options: { baseURL: 'https://x.test' } } } },
+  ]
+
+  assert.deepEqual(
+    prepared({ model: gift, small_model: gift, provider: { openrouter: { options: {} } } }),
+    { model: gift, small_model: gift, provider: {} },
   )
-  // Another member on a team-wide pod never reads the owner's login.
-  assert.equal(
-    prepare('claude-code', member('member-2'), path.join(member('member-2'), 'workspace'), {}),
-    path.join(member('member-2'), 'claude-home'),
-  )
-  // Without a named owner, as on a Box or a person's computer, nothing changes.
-  assert.equal(
-    podOwnerAgentHome('owner-1', data, {}, home)(
-      'claude-code',
-      member('owner-1'),
-      path.join(member('owner-1'), 'workspace'),
-      {},
-    ),
-    path.join(member('owner-1'), 'claude-home'),
-  )
+  for (const json of kept) assert.deepEqual(prepared(json), json)
 })

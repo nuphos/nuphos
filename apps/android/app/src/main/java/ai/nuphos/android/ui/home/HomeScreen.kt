@@ -129,6 +129,7 @@ import ai.nuphos.android.ui.components.NuphosAvatar
 import ai.nuphos.android.ui.plans.PlanDetailScreen
 import ai.nuphos.android.ui.chats.CreateBotDialog
 import ai.nuphos.android.ui.profile.ProfileSheet
+import ai.nuphos.android.ui.profile.TwoFactorResume
 import ai.nuphos.android.ui.profile.WorkspacePickerContent
 import ai.nuphos.android.ui.login.SplashScreen
 import androidx.compose.ui.res.stringResource
@@ -294,6 +295,7 @@ fun HomeRoute(
                         // A link or notification can name a chat: it opens as a chat, never as an agent.
                         else if (!fresh && agentStore.channel(id) != null)
                             ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
+                                onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
                                 onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
                         else ConversationScreen(sessionId = id, fresh = fresh, onBack = { nav.popBackStack() }, nav = nav,
                             newChat = wide)
@@ -302,6 +304,7 @@ fun HomeRoute(
                         val id = entry.arguments?.getString("id").orEmpty()
                         if (membershipsLoading) SplashScreen()
                         else ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
+                            onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
                             onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
                     }
                     composable("plan/{id}") { entry ->
@@ -343,7 +346,8 @@ fun HomeScreen(
     val current = HomePage.fromRoute(page)
     val unavailablePage = HomePage.unavailableRoute(page)
     var searching by rememberSaveable { mutableStateOf(false) }
-    var showProfile by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var showProfile by remember { mutableStateOf(TwoFactorResume.pending(context)) }
     var showSetup by remember { mutableStateOf(false) }
     val auth = LocalAuthSession.current
     var showWorkspacePicker by remember(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -378,6 +382,8 @@ fun HomeScreen(
                 if (!current()) false else {
                     val accepted = store.acceptMemberships(saved, selected?.id)
                     if (accepted) workspaceRevision = store.workspaceRevision
+                    // A verified workspace is now selected, so the sheet has done its job.
+                    if (accepted && selected != null) showSetup = false
                     accepted
                 }
             }, { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) }, auth.workspaceWriteReview, setupStrings)
@@ -416,8 +422,10 @@ fun HomeScreen(
     val inboxBadgeLabel = stringResource(R.string.shell_inbox_badge, inbox?.waiting?.size ?: 0)
     val profileLabel = stringResource(R.string.home_toolbar_account)
     val switchTeamLabel = stringResource(R.string.home_toolbar_switch_team)
+    // The Bots and Tasks lists sit on the surface, as on iOS.
+    val canvas = if (current == HomePage.Chats || current == HomePage.Agent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = canvas,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
             NavigationBar {
@@ -465,7 +473,7 @@ fun HomeScreen(
                         Text(stringResource(if (unavailablePage) R.string.shell_page_unavailable else current.label))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
                 actions = {
                     Box {
                         IconButton(
@@ -539,7 +547,8 @@ fun HomeScreen(
             } else {
             AnimatedContent(current, modifier = Modifier.weight(1f), label = "page") { dest ->
                 when (dest) {
-                    HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, searching, { searching = it }, active = listVisible, showCreateButton = false)
+                    HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, searching, { searching = it }, active = listVisible, showCreateButton = false,
+                        onNewBot = { showNewBot = true }.takeIf { canCreate && botRuntime != null && !store.creatingBot })
                     HomePage.Agent -> CompositionLocalProvider(LocalNewTaskRequest provides { showNewTask = true }) {
                         AgentPage(searching = searching, onSearchingChange = { searching = it }, nav = nav, showComposer = showComposer, selectedSessionId = selectedSessionId, newChatComposer = newChatComposer)
                     }
@@ -600,7 +609,9 @@ fun HomeScreen(
         ProfileSheet(
             user = user,
             onDismiss = { showProfile = false },
+            showIntegrations = true,
             workspaceName = store.selectedTeam?.name,
+            teamId = store.selectedTeam?.id,
             workspacePicker = workspacePicker,
         )
     }

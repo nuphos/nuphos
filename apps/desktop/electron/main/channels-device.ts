@@ -18,7 +18,6 @@ import {
   cancelLocalClaudeLogin,
   cancelLocalCodexLogin,
   getLocalRuntimeState,
-  listLocalRuntimeActivity,
   openLocalRuntimeWorkspace,
   refreshLocalRuntime,
   startLocalClaudeLogin,
@@ -26,6 +25,7 @@ import {
   submitLocalClaudeLoginCode,
   applyLocalApiKey,
   setLocalCustomProvider,
+  checkLocalCustomProvider,
   userEnv,
 } from './local-runtime/index.ts'
 import { setSleepPreferences } from './local-runtime/sleep-prevention-electron.ts'
@@ -53,8 +53,18 @@ export const deviceChannels = {
   'localRuntime:cancelClaudeLogin': () => cancelLocalClaudeLogin(),
   'localRuntime:applyApiKey': (_e: unknown, provider: unknown, key: unknown) =>
     applyLocalApiKey(provider, key),
-  'localRuntime:setCustomProvider': (_e: unknown, provider: unknown, value: unknown) =>
-    setLocalCustomProvider(provider, value),
+  'localRuntime:setCustomProvider': (
+    _e: unknown,
+    provider: unknown,
+    value: unknown,
+    instanceId?: unknown,
+  ) => setLocalCustomProvider(provider, value, instanceId),
+  'localRuntime:checkCustomProvider': (
+    _e: unknown,
+    provider: unknown,
+    value: unknown,
+    instanceId?: unknown,
+  ) => checkLocalCustomProvider(provider, value, instanceId),
   'localRuntime:setSleepPreferences': (_e: unknown, value: unknown) => setSleepPreferences(value),
   'localRuntime:getState': () => getLocalRuntimeState(),
   'atlas:readLinkedFile': async (_e: unknown, ...args: [string, string, string, string]) => {
@@ -87,7 +97,8 @@ export const deviceChannels = {
   },
   'localRuntime:refresh': () => refreshLocalRuntime(),
   // An opened model picker: true when a running agent's list changed.
-  'localRuntime:refreshModels': () => refreshRunningModels(),
+  'localRuntime:refreshModels': (_event: unknown, pickerOpened?: boolean) =>
+    refreshRunningModels(pickerOpened === true),
   // Running agents keep their version; the next one started picks up the update.
   'localRuntime:updateAgent': async (_e: unknown, provider: LocalAgentProvider) => {
     await updateAgentCli(provider, await userEnv())
@@ -101,5 +112,4 @@ export const deviceChannels = {
   },
   'localRuntime:latestAgentVersions': () => latestAgentCliVersions(),
   'localRuntime:openWorkspace': () => openLocalRuntimeWorkspace(),
-  'localRuntime:listActivity': (_e: unknown, before?: string) => listLocalRuntimeActivity(before),
 }

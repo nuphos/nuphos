@@ -14,6 +14,8 @@ import './agent/routes-conversations-read'
 import './agent/routes-conversations-watch'
 import './agent/routes-conversation-queue'
 import './agent/routes-conversation-decisions'
+import './agent/routes-tool-approvals'
+import './agent/routes-conversation-browser'
 import './agent/routes-plans'
 import './agent/routes-auto-mode'
 import './agent/routes-devices'
@@ -23,7 +25,6 @@ import { agent } from './agent/router'
 import { channelRoutes } from './agent/routes-channels'
 import { conversationParticipantsRoutes } from './agent/routes-conversation-participants'
 import { createDeviceAccessAuditRoutes } from './agent/routes-devices-access-audit'
-import { createBoxTerminalRoutes } from './agent/routes-devices-box-terminal'
 import { createDeviceShareRoutes } from './agent/routes-devices-share'
 import { sessionConfigRoutes } from './agent/routes-session-config'
 
@@ -31,7 +32,6 @@ agent.route('/', conversationParticipantsRoutes)
 agent.route('/', sessionConfigRoutes)
 agent.route('/', createDeviceShareRoutes())
 agent.route('/', createDeviceAccessAuditRoutes())
-agent.route('/', createBoxTerminalRoutes())
 agent.route('/', channelRoutes)
 
 export { chatSurfaceMessage } from './agent/chat-surface'
@@ -41,7 +41,6 @@ export { renderAgentCredentialPrompt } from './agent/credential-prompt'
 export { resolveAgentCredentialAccess } from './agent/credential-resolve'
 export { renderPermissionWallPrompt } from './agent/permission-wall'
 export { agent } from './agent/router'
-export { isPlanReadyForApproval } from '@/lib/agent/plan-readiness'
 export { drainInFlightAgentRuns } from './agent/run-frames'
 export { startAgentRunStallSweeper } from './agent/run-stall'
 export {

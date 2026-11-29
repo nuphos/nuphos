@@ -60,13 +60,16 @@ export function useRuntimeModelConfig(
     saving: Boolean(shown) && pending,
     error: pending ? undefined : shown?.error,
     queued: undefined,
+    teamId,
+    runtimeId,
     open,
     setOpen: (next: boolean) => {
       setOpen(next)
       if (!next) return
       setRevision((previous) => previous + 1)
-      refreshLocalModels(api.localRuntimeRefreshModels, () =>
-        setRevision((previous) => previous + 1),
+      refreshLocalModels(
+        () => api.localRuntimeRefreshModels(true),
+        () => setRevision((previous) => previous + 1),
       )
     },
     select: ({ configId, value }) => onPick({ ...pick, [configId]: value }),
