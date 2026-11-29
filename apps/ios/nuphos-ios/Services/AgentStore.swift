@@ -283,7 +283,10 @@ final class AgentStore {
     }
 
     /// The Bots rows: each chat or Bot, flat. What a Bot dispatched opens from its page (#3592).
-    var nestedBots: [NestedConversation] { ConversationNesting.nest(botsList) }
+    /// A pinned row sits in the pin shelf instead, as on Desktop; a search hides the shelf, so it lists them all.
+    var nestedBots: [NestedConversation] {
+        ConversationNesting.nest(search.isEmpty ? botsList.filter { !isPinned($0) } : botsList)
+    }
 
     func isFolded(_ sessionId: String) -> Bool {
         foldedThreads[selectedTeam?.id ?? ""]?.contains(sessionId) == true
@@ -899,7 +902,8 @@ final class AgentStore {
             sessionId: conversation.sessionId,
             title: conversation.displayTitle,
             agentRuntime: conversation.agentRuntime,
-            runtimeLabel: conversation.runtimeLabel
+            runtimeLabel: conversation.runtimeLabel,
+            isBot: conversation.isBot
         )
         session.me = me
         session.userId = userId
@@ -931,7 +935,7 @@ final class AgentStore {
         session.me = me
         session.userId = userId
         session.presetPermissionMode(permissionMode)
-        session.credentialAccess = credentialSelection.isEmpty ? nil : credentialSelection
+        session.credentialAccess = credentialSelection.isBlank ? nil : credentialSelection
         session.runtime = newConversationRuntime
         if newModelRuntimeId == newConversationRuntime?.id { session.presetSessionConfig(newModelConfig, pick: newModelPick) }
         return session

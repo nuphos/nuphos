@@ -72,9 +72,23 @@ private nonisolated final class StalledStore: @unchecked Sendable {
 @main
 enum UploadProgressTests {
     static func main() async {
+        // The bar shows a share only while files are going out; before the size
+        // is known, and once every byte is out and the server is answering, it sweeps.
+        let bar = Progress()
+        check(bar.uploadedFraction == nil, "an upload of unknown size shows a share")
+        bar.totalUnitCount = 32_000_000
+        check(bar.uploadedFraction == 0, "an upload that has not started shows \(String(describing: bar.uploadedFraction))")
+        bar.completedUnitCount = 16_000_000
+        check(bar.uploadedFraction == 0.5, "half the bytes out shows \(String(describing: bar.uploadedFraction))")
+        bar.completedUnitCount = 32_000_000
+        check(bar.uploadedFraction == nil, "every byte out still shows a share")
+        print("Upload bar share passed")
+
         let store = StalledStore()
         await store.start()
-        let sizes = [8 * 1024 * 1024, 4 * 1024 * 1024]
+        // Each file is more than the loopback socket's send and receive buffers can
+        // take while the store holds it (macOS grows each to 4 MB), so it is still going out.
+        let sizes = [16 * 1024 * 1024, 16 * 1024 * 1024]
         let progress = Progress()
         progress.totalUnitCount = Int64(sizes.reduce(0, +))
         var sent: Int64 = 0

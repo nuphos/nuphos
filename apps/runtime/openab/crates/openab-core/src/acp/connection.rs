@@ -808,6 +808,12 @@ pub(crate) fn baseline_command(
     cmd
 }
 
+/// Agent groups signalled and not yet gone. openab waits for them before it exits: an agent
+/// still stopping keeps writing into its home, which the host deletes once openab is gone (#5383).
+#[cfg(unix)]
+static STOPPING: std::sync::Mutex<Vec<std::thread::JoinHandle<()>>> =
+    std::sync::Mutex::new(Vec::new());
+
 /// SIGTERM → SIGKILL a process group, for the agent connection's teardown.
 /// Uses std::thread (not tokio::spawn) so SIGKILL fires even during
 /// runtime shutdown or panic unwinding.
@@ -817,17 +823,20 @@ pub(crate) fn kill_process_group(pgid: i32) {
     }
     #[cfg(unix)]
     {
-        // Stage 1: SIGTERM the process group
         unsafe {
             libc::kill(-pgid, libc::SIGTERM);
         }
-        // Stage 2: SIGKILL after brief grace (std::thread survives runtime shutdown)
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(1500));
-            unsafe {
-                libc::kill(-pgid, libc::SIGKILL);
+        let stopping = std::thread::spawn(move || {
+            if !group_gone_within(pgid, std::time::Duration::from_millis(1500)) {
+                unsafe {
+                    libc::kill(-pgid, libc::SIGKILL);
+                }
+                group_gone_within(pgid, std::time::Duration::from_millis(1500));
             }
         });
+        let mut all = STOPPING.lock().unwrap_or_else(|e| e.into_inner());
+        all.retain(|handle| !handle.is_finished());
+        all.push(stopping);
     }
     // No process groups to signal: end the whole tree, since codex-acp runs Codex under cmd.exe
     // and a Codex left running keeps the session's thread, so restoring it fails (#3371).
@@ -841,6 +850,30 @@ pub(crate) fn kill_process_group(pgid: i32) {
             .stderr(std::process::Stdio::null())
             .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
             .status();
+    }
+}
+
+#[cfg(unix)]
+fn group_gone_within(pgid: i32, limit: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + limit;
+    loop {
+        // The leader is our child: as an unreaped zombie it would keep the group alive.
+        unsafe { while libc::waitpid(-pgid, std::ptr::null_mut(), libc::WNOHANG) > 0 {} }
+        if unsafe { libc::kill(-pgid, 0) } != 0 {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+/// Blocks until every agent group signalled so far has exited.
+pub fn wait_for_stopping_agents() {
+    #[cfg(unix)]
+    for stopping in std::mem::take(&mut *STOPPING.lock().unwrap_or_else(|e| e.into_inner())) {
+        let _ = stopping.join();
     }
 }
 
@@ -1557,6 +1590,44 @@ mod tests {
         session_new_params,
     };
     use serde_json::json;
+
+    /// An agent that keeps writing into its home while it stops, from its leader and from a
+    /// process it started in its group (#5383).
+    #[cfg(unix)]
+    #[test]
+    fn waits_for_a_stopping_agent_group_to_finish_writing() {
+        use std::os::unix::process::CommandExt;
+
+        let home = std::env::temp_dir().join(format!("openab-stopping-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let script = r#"
+            sh -c 'trap "sleep 0.4; touch helper" TERM; while :; do sleep 0.05; done' &
+            trap 'sleep 0.3; touch leader; wait; exit 0' TERM
+            touch ready
+            while :; do sleep 0.05; done
+        "#;
+        let leader = std::process::Command::new("sh")
+            .args(["-c", script])
+            .current_dir(&home)
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        while !home.join("ready").exists() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+
+        let pgid = leader.id() as i32;
+        super::kill_process_group(pgid);
+        super::wait_for_stopping_agents();
+
+        assert_ne!(
+            unsafe { libc::kill(-pgid, 0) },
+            0,
+            "the group is still running"
+        );
+        assert!(home.join("leader").exists() && home.join("helper").exists());
+        std::fs::remove_dir_all(&home).unwrap();
+    }
 
     #[test]
     fn session_new_params_carry_the_passed_mcp_servers_verbatim() {

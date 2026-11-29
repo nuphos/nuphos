@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 
 import { botEnv } from './fixture-settings.mjs'
+import { takesSteers } from './fixture-steering.mjs'
 
 /** What this agent offers when it starts. */
 const INITIALIZE = {
@@ -37,11 +38,13 @@ const promptOf = (meta = {}) =>
   meta['ai.nuphos/session']?.systemPrompt ??
   ''
 
-/** A session's Bot env, E2E_RULE, whether it is told to delegate (#4156), and a hash per system prompt section. */
+/** A session's Bot env, E2E_RULE, whether it is told to delegate (#4156) or that its computer has
+ *  no screen to hand over (#5321), and a hash per system prompt section. */
 export const opening = (params) => ({
   env: botEnv(params),
   rule: ruleIn(params),
   delegates: promptOf(params._meta).includes('Delegate work by default'),
+  noScreen: promptOf(params._meta).includes('has no screen to hand over'),
   sections: promptOf(params._meta)
     .split(/\n(?=## )/)
     .map(
@@ -57,7 +60,7 @@ let probing = false
 export function initialize(params) {
   probing = params?.clientInfo?.name === 'nuphos-model-discovery'
 
-  return INITIALIZE
+  return takesSteers() ? { ...INITIALIZE, _meta: { steering: { supported: true } } } : INITIALIZE
 }
 
 /** Whether this session/new is a model probe that fails, as a CLI that cannot list

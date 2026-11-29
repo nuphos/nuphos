@@ -181,6 +181,9 @@ class AgentStore(
     var bots by mutableStateOf<List<AgentConversation>>(emptyList())
         private set
 
+    /** A word for the Bots list once the screen that had it is gone, as "You left …" after leaving a chat. */
+    var notice by mutableStateOf<String?>(null)
+
     /** The title of one of the viewer's Bots or tasks the store has loaded. */
     fun title(sessionId: String): String? = (bots + conversations).firstOrNull { it.sessionId == sessionId }?.title
     private var channelGeneration = 0
@@ -197,7 +200,7 @@ class AgentStore(
         read = { ai.nuphos.android.data.SidebarFavoritesApi.read(token, it) },
         write = { team, saved -> ai.nuphos.android.data.SidebarFavoritesApi.write(token, team, saved) },
     )
-    /** Favorites order is independent of activity order; pinned rows remain in the main list. */
+    /** Favorites order is independent of activity order. */
     val pins: List<AgentConversation> get() {
         val rows = botsList.associateBy { it.sessionId }
         return botPins.favorites?.entries.orEmpty().mapNotNull { rows[it.sessionId] }.distinctBy { it.sessionId }
@@ -206,6 +209,8 @@ class AgentStore(
     val savingPins get() = botPins.saving
     fun clearPinActionError() = botPins.clearError()
     fun isPinned(row: AgentConversation) = botPins.favorites?.entries?.any { it.sessionId == row.sessionId } == true
+    /** The Bots list rows. A pinned row sits in the pin shelf instead, as on iOS and Desktop; a search hides the shelf, so it lists them all. */
+    val listedBots: List<AgentConversation> get() = if (search.isEmpty()) botsList.filterNot(::isPinned) else botsList
     suspend fun loadFavorites() = botPins.load()
     suspend fun setPinned(row: AgentConversation, pinned: Boolean) {
         val team = selectedTeam?.id ?: return
@@ -1021,6 +1026,12 @@ class AgentStore(
         if (disposed || !hasAiAccess()) return
         val team = selectedTeam
         if (team == null) {
+            // Without a team there is no list to read: retry the memberships that failed, as iOS does.
+            // The store owns the read, since the splash it shows leaves the page that asked.
+            if (teamsPhase == Phase.Failed) {
+                storeScope.launch { loadTeams() }
+                return
+            }
             resetHistory()
             if (teamsPhase == Phase.Loaded) phase = Phase.Loaded
             return

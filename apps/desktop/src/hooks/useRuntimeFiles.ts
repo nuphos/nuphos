@@ -92,12 +92,15 @@ export function useRuntimeFiles(
   conversationId: string | null | undefined,
   isActive: boolean,
   refreshKey: number,
-  filePath = '/workspace/',
+  filePath?: string,
 ) {
   const source = useRef<Source | null>(null)
-  const slash = filePath.lastIndexOf('/')
-  const [path, setPath] = useState(filePath.slice(0, slash))
-  const [fileName, setFileName] = useState(filePath.slice(slash + 1))
+  // A workspace tab spells "no file linked" as an empty filter, which a default
+  // parameter would not replace; the pane opens at the workspace root instead.
+  const linked = filePath || '/workspace/'
+  const slash = linked.lastIndexOf('/')
+  const [path, setPath] = useState(linked.slice(0, slash))
+  const [fileName, setFileName] = useState(linked.slice(slash + 1))
   const [retry, setRetry] = useState(0)
   const [result, setResult] = useState<Result>({
     source: null,
@@ -145,7 +148,7 @@ export function useRuntimeFiles(
           const inline =
             kind && kind !== 'image'
               ? null
-              : await readFile(target, `${path}/${fileName}`, filePath).catch((error: unknown) => {
+              : await readFile(target, `${path}/${fileName}`, linked).catch((error: unknown) => {
                   if (kind && tooLargeError(error)) return null
                   throw error
                 })
@@ -158,7 +161,7 @@ export function useRuntimeFiles(
               toast.error(t('Preview unavailable'), t('This file format cannot be previewed.'))
             setResult({ source: inline.shown, directory: null, preview, loading: false })
           } else if (kind) {
-            const media = await transferMedia(target, `${path}/${fileName}`, kind, filePath)
+            const media = await transferMedia(target, `${path}/${fileName}`, kind, linked)
 
             // The load owns a PDF's blob URL; one that lands after cleanup is let go here.
             if (cancelled) {
@@ -223,7 +226,7 @@ export function useRuntimeFiles(
       cancelled = true
       if (blob) URL.revokeObjectURL(blob)
     }
-  }, [teamId, conversationId, isActive, path, fileName, filePath, refreshKey, retry])
+  }, [teamId, conversationId, isActive, path, fileName, linked, refreshKey, retry])
 
   function navigate(nextPath: string) {
     setFileName('')
@@ -238,7 +241,7 @@ export function useRuntimeFiles(
       const file =
         result.media?.transfer ??
         (await (
-          filePath === `${path}/${fileName}`
+          linked === `${path}/${fileName}`
             ? api.atlasTransferLinkedFile
             : api.atlasTransferRuntimeFile
         )(target.teamId, target.runtimeId, target.sessionId, `${path}/${fileName}`))
