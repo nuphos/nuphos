@@ -55,7 +55,9 @@ export const opening = (params) => ({
 
 /** The model probe names itself in `initialize`, so a fixture can answer turns
  *  and still fail discovery. */
-export let probing = false
+let probing = false
+
+export const isProbing = () => probing
 
 export function initialize(params) {
   probing = params?.clientInfo?.name === 'nuphos-model-discovery'

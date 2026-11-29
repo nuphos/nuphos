@@ -33,7 +33,7 @@ import {
   longReply,
   turnFacts,
 } from './fixture-settings.mjs'
-import { discoveryFails, initialize, opening, probing, updatedRule } from './fixture-session.mjs'
+import { discoveryFails, initialize, isProbing, opening, updatedRule } from './fixture-session.mjs'
 import { reportWorking, steer } from './fixture-steering.mjs'
 import { retune } from './fixture-retune.mjs'
 import { refuse } from './fixture-turn-refusals.mjs'
@@ -218,7 +218,7 @@ async function answer(request) {
       log({ event: 'opening' })
       // A slow agent start: the session does not open while this file exists. The model probe
       // still answers, so the chip of a chat waiting for its session names a model.
-      while (!probing && existsSync(process.env.E2E_HOLD_OPENING)) {
+      while (!isProbing() && existsSync(process.env.E2E_HOLD_OPENING)) {
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
 

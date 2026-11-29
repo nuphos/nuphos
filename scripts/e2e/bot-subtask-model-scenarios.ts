@@ -47,6 +47,8 @@ export const botSubtaskModelScenarios: Scenario[] = [
         await kid.click()
         const chip = page.getByRole('button', { name: /^Model settings/ }).last()
 
+        // The sub-Task's own chat, not the Bot's, whose chip already names a model.
+        await transcriptPost(page, 'Reply E2E_WAIT_RELEASE E2E_DELIVERY:unlisted-kid').waitFor()
         await until("the waiting sub-Task's chip to name a model", async () =>
           (await chip.getAttribute('aria-label'))?.startsWith('Model settings: '),
         )
