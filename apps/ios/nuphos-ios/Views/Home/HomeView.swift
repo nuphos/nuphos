@@ -342,7 +342,6 @@ struct HomeView: View {
         // The workspace loads with the shell, not with one tab: a page opened first needs it too (#4040).
         .task(id: store != nil) { await store?.loadTeams() }
         .onChange(of: store?.selectedTeam?.id) { _, teamID in
-            resetSidebarVisibility()
             Analytics.shared.screen(page.rawValue, teamID: teamID)
         }
         // Off the lists, a notification or link opens over the list it is on: Tasks lists no Bot,
