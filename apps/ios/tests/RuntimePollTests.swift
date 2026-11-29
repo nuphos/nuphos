@@ -95,13 +95,14 @@ private let signedIn = #"{"id":"opencode","provider":"claude-code","label":"Open
 
 /// A fresh account key per store: the store's launch cache would otherwise
 /// restore this team, `select` would return early, and nothing would load.
-/// The devices load once, as Home's empty state loads them.
+/// The devices load once, as Home's empty state loads them, unless the test
+/// leaves that to the poll.
 @MainActor
-private func makeStore() async -> AgentStore {
+private func makeStore(loadingDevices: Bool = true) async -> AgentStore {
     let store = AgentStore(token: "token-\(UUID().uuidString)", loadsHistory: true)
     let team = try! JSONDecoder().decode(Team.self, from: Data(#"{"id":"team","name":"Demo Studio"}"#.utf8))
     store.select(team: team)
-    await store.loadAgentDevices(metrics: false)
+    if loadingDevices { await store.loadAgentDevices(metrics: false) }
     store.startPolling()
     return store
 }
@@ -128,10 +129,11 @@ enum RuntimePollTests {
             check(after.deviceReads == idle.deviceReads, "The poller read the devices with no Box on its way")
         }
 
+        // Devices not loaded yet: the poll loads them and finds the Box.
         Backend.setDevices(box)
         Backend.failRuntimes(1)
         let start = Backend.snapshot().runtimeReads
-        let store = await makeStore()
+        let store = await makeStore(loadingDevices: false)
         for _ in 0..<400 where !store.runtimesLoaded { try? await Task.sleep(for: .milliseconds(25)) }
         check(Backend.snapshot().runtimeReads >= start + 2, "The poller did not retry a failed runtimes load")
         check(store.runtimesLoaded && store.runtimes.isEmpty, "The empty runtime list did not load")

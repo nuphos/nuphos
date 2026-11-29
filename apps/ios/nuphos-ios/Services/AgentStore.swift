@@ -976,9 +976,11 @@ final class AgentStore {
         // A running Box counts whether or not its host is online, so a host
         // that comes back is seen. With no Box on its way nothing is awaited.
         // runtimesLoaded is not part of the check: a failed first load leaves
-        // it false forever, and the poll should retry that load too.
+        // it false forever, and the poll should retry that load too. Likewise
+        // a device list not loaded yet is read here: Home loads it only from
+        // its empty state, which a listed but unselectable runtime skips.
         if RuntimeInstance.defaultPick(runtimes) == nil,
-           agentDevices.contains(where: { ["creating", "connecting", "running"].contains($0.box?.state) }) {
+           !agentDevicesLoaded || agentDevices.contains(where: { ["creating", "connecting", "running"].contains($0.box?.state) }) {
             await loadRuntimes()
             await loadAgentDevices(metrics: false)
         }
