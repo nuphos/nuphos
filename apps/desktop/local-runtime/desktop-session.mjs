@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// A desktop per conversation on a Linux Box. Claude Code runs this as the
+// A desktop per conversation on a Linux computer. Claude Code runs this as the
 // session's `nuphos-desktop` MCP server (see box-desktop-mcp.mjs), relaying to
-// instabox's computer-use MCP (open-computer-use behind its proxy). Agents start
+// the computer-use MCP (open-computer-use: through the Box's proxy, else on PATH). Agents start
 // every MCP server with the session, so the desktop waits for the first tool
 // call: until then the server runs without a display, which is enough to list
 // its tools. That call takes a display from the pool, brings up Xvnc + XFCE on
@@ -22,7 +22,9 @@
 // follows the agent like any other.
 
 import { spawn, spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -36,19 +38,91 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
-// Every display runs as the Box's one Unix user, with no X authority and no VNC
-// password: sessions on a Box are not a security boundary from each other, any
-// more than their shells are. A Box can be shared by a team, so an agent in one
-// person's session can reach another person's display. That risk is accepted for
-// now; the fix is a Unix user per session, not a check here.
+// Every display runs as the Box's one Unix user. Its X server takes only clients
+// with its cookie and its RFB is served only on a 0600 socket, both in the
+// display's own 0700 dir, with no network listener. Nuphos hands a display to a
+// person through the backend's desktop stream (computer-desktop.ts in the backend).
 const FIRST_DISPLAY = 2
 const GEOMETRY = '1280x800'
-const PROXY = '/usr/local/bin/instabox-computer-use-proxy'
-const SERVER = '/usr/local/bin/open-computer-use'
 export const MANUAL_IDLE_MS = 10 * 60_000
+// The tools that only look at the desktop; every other one waits while a person holds it.
+const LOOK_TOOLS = new Set(['list_apps', 'get_app_state'])
+// A person's hold lapses this long after the desktop stream last renewed it (vnc-stream.ts);
+// desktop-pool.ts reads the same hold for the session's browser.
+const HUMAN_HOLD_MS = 30_000
+export const HELD =
+  'A person has taken over this desktop. Do not retry now: end your turn, and continue when you are told they handed it back.'
+
+/** Whether a person holds the display whose XDG_RUNTIME_DIR is `xdg`, per the control file the desktop stream renews. */
+export function humanHolds(xdg, now = Date.now()) {
+  let control = ''
+
+  try {
+    control = readFileSync(path.join(xdg, 'instabox-control'), 'utf8')
+  } catch {
+    return false
+  }
+  const [owner, , since] = control.trim().split(' ')
+
+  return owner === 'human' && now - Number(since) * 1000 < HUMAN_HOLD_MS
+}
 
 export const lockFile = (pool, display) => path.join(pool, `${String(display)}.lock`)
 export const xdgDir = (pool, display) => path.join(pool, `${String(display)}.xdg`)
+/** The display's RFB socket, the only way to its screen besides X (vnc-stream.ts). */
+export const vncSocket = (pool, display) => path.join(xdgDir(pool, display), 'vnc')
+
+/** The display's X cookie, which every X client of the display presents. */
+export const xauthority = (pool, display) => path.join(xdgDir(pool, display), 'Xauthority')
+
+/** A fresh cookie for any display number, as one Xauthority entry (FamilyWild). */
+export function writeXauthority(file) {
+  const field = (data) => {
+    const length = Buffer.alloc(2)
+
+    length.writeUInt16BE(data.length)
+
+    return [length, data]
+  }
+  const family = Buffer.alloc(2)
+
+  family.writeUInt16BE(0xffff)
+  writeFileSync(
+    file,
+    Buffer.concat([
+      family,
+      ...field(Buffer.alloc(0)),
+      ...field(Buffer.alloc(0)),
+      ...field(Buffer.from('MIT-MAGIC-COOKIE-1')),
+      ...field(randomBytes(16)),
+    ]),
+    { mode: 0o600 },
+  )
+}
+
+/** Xvnc for `display`: X only with its cookie, RFB on its own socket (mode 0600 by default), no TCP listener at all. */
+export const xvncArgs = (pool, display) => [
+  `:${String(display)}`,
+  '-auth',
+  xauthority(pool, display),
+  '-geometry',
+  GEOMETRY,
+  '-depth',
+  '24',
+  '-rfbport',
+  '-1',
+  '-rfbunixpath',
+  vncSocket(pool, display),
+  '-SecurityTypes',
+  'None',
+  '-AlwaysShared',
+  '-desktop',
+  `nuphos-${String(display)}`,
+  '-nolisten',
+  'tcp',
+  '-FrameRate',
+  '10',
+]
 
 export function alive(pid) {
   try {
@@ -136,18 +210,40 @@ export function teardown(pool, display) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/**
+ * Xvnc on `display`, unless it already runs with its own RFB socket. One an older
+ * runtime started without that socket is replaced. True when it started one.
+ */
+export async function startXvnc(pool, display, env) {
+  const x = `/tmp/.X11-unix/X${String(display)}`
+  const vnc = vncSocket(pool, display)
+  const up = () => existsSync(x) && existsSync(vnc)
+
+  if (up()) return false
+  kill(`^Xvnc :${String(display)} `)
+  for (let i = 0; i < 25 && existsSync(x); i++) await sleep(200)
+  for (const stale of [x, vnc, `/tmp/.X${String(display)}-lock`]) rmSync(stale, { force: true })
+  writeXauthority(xauthority(pool, display))
+  spawn('Xvnc', xvncArgs(pool, display), { env, detached: true, stdio: 'ignore' }).unref()
+  for (let i = 0; i < 50 && !up(); i++) await sleep(200)
+  if (!up()) throw new Error(`Xvnc :${String(display)} did not start`)
+
+  return true
+}
+
 /** Xvnc, a session bus and XFCE on `display`, detached, under `home`; idempotent. */
 export async function startDisplay(pool, display, home) {
-  const socket = `/tmp/.X11-unix/X${String(display)}`
   const xdg = xdgDir(pool, display)
 
   mkdirSync(xdg, { recursive: true, mode: 0o700 })
+  chmodSync(xdg, 0o700)
   mkdirSync(home, { recursive: true, mode: 0o700 })
   const env = {
     PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
     HOME: home,
     USER: process.env.USER ?? os.userInfo().username,
     DISPLAY: `:${String(display)}`,
+    XAUTHORITY: xauthority(pool, display),
     XDG_RUNTIME_DIR: xdg,
     XDG_CONFIG_HOME: path.join(home, '.config'),
     XDG_CACHE_HOME: path.join(home, '.cache'),
@@ -162,30 +258,9 @@ export async function startDisplay(pool, display, home) {
   const detached = (command, args) =>
     spawn(command, args, { env, detached: true, stdio: 'ignore' }).unref()
 
-  if (!existsSync(socket)) {
-    rmSync(`/tmp/.X${String(display)}-lock`, { force: true })
-    detached('Xvnc', [
-      `:${String(display)}`,
-      '-geometry',
-      GEOMETRY,
-      '-depth',
-      '24',
-      '-rfbport',
-      String(5900 + display),
-      '-localhost',
-      '-SecurityTypes',
-      'None',
-      '-AlwaysShared',
-      '-desktop',
-      `nuphos-${String(display)}`,
-      '-nolisten',
-      'tcp',
-      '-FrameRate',
-      '10',
-    ])
-    for (let i = 0; i < 50 && !existsSync(socket); i++) await sleep(200)
-    if (!existsSync(socket)) throw new Error(`Xvnc :${String(display)} did not start`)
-  }
+  // A desktop the old Xvnc ran ends with it; wait so a fresh one starts below.
+  if (await startXvnc(pool, display, env))
+    for (let i = 0; i < 25 && running('xfce4-session', display); i++) await sleep(200)
   if (!existsSync(`${xdg}/bus`)) {
     spawnSync(
       'dbus-daemon',
@@ -338,6 +413,12 @@ export function desktopRelay({ send, start, desktop }) {
       server.onMessage(fromServer)
       for (const line of handshake) server.send(line)
     }
+    // Input waits while a person holds the desktop; looking at it does not.
+    if (!LOOK_TOOLS.has(message.params?.name) && humanHolds(ready.env.XDG_RUNTIME_DIR ?? '')) {
+      send(toolError(message.id, HELD))
+
+      return
+    }
     server.send(message)
   }
   let queue = Promise.resolve()
@@ -347,6 +428,8 @@ export function desktopRelay({ send, start, desktop }) {
   return {
     /** One message from the agent, in order: calls wait for the desktop, the rest go on. */
     receive(message) {
+      // A JSON-RPC batch goes as its messages, each checked as above (#5328).
+      if (Array.isArray(message)) return Promise.all(message.map((each) => this.receive(each)))
       if (message.method === 'initialize') handshake.push({ ...message, id: REPLAY_ID })
       else if (message.method === 'notifications/initialized') handshake.push(message)
       queue = queue.then(() =>
@@ -362,9 +445,15 @@ export function desktopRelay({ send, start, desktop }) {
   }
 }
 
-/** The computer-use server as a child process, on `env`'s display or none. */
-function computerUse(env) {
-  const child = spawn('python3', ['-I', PROXY, '--', SERVER, 'mcp'], {
+/** A Box's wrapper around the server, which also logs each call for the Box dashboard's activity panel. */
+const BOX_PROXY = '/usr/local/bin/instabox-computer-use-proxy'
+
+/** The computer-use server as a child process, on `env`'s display or none: through BOX_PROXY on a Box, else from PATH. */
+export function computerUse(env, proxy = BOX_PROXY) {
+  const [command, ...args] = existsSync(proxy)
+    ? ['python3', '-I', proxy, '--', 'open-computer-use', 'mcp']
+    : ['open-computer-use', 'mcp']
+  const child = spawn(command, args, {
     env: {
       PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
       HOME: process.env.HOME,
@@ -380,8 +469,7 @@ function computerUse(env) {
     child,
     send: (message) => child.stdin.write(`${JSON.stringify(message)}\n`),
     onMessage: (handle) => lines(child.stdout, handle),
-    // EOF, not a signal: the runtime's stop already signals the whole process group,
-    // and a second signal hangs the proxy for good.
+    // EOF, not a signal: the runtime's stop already signals the whole process group (#4727).
     kill: () => {
       child.removeAllListeners('exit')
       child.stdin.end()

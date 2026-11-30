@@ -12,6 +12,9 @@ internal class RfbProtocol(
     private val frame: (Int, Int, IntArray) -> Unit,
     private val video: (Int, Int, ByteArray, Int) -> Unit,
     private val waiting: (Boolean) -> Unit = {},
+    private val cursor: (Int, Int, Int, Int, IntArray) -> Unit = { _,_,_,_,_ -> },
+    private val pointerPosition: (Int, Int) -> Unit = { _,_ -> },
+    private val serverName: (String) -> Unit = {},
 ) : AutoCloseable {
     var width = 0; private set
     var height = 0; private set
@@ -36,7 +39,7 @@ internal class RfbProtocol(
         require(i32() == 0) { "The desktop server refused the connection." }
         send(byteArrayOf(1))
         val w = u16(); val h = u16(); resize(w, h)
-        read(16); read(length(4096))
+        read(16); serverName(read(length(4096)).toString(Charsets.UTF_8))
         send(byteArrayOf(0,0,0,0,32,24,0,1,0,(-1).toByte(),0,(-1).toByte(),0,(-1).toByte(),16,8,0,0,0,0))
         val encodings = listOf(50,16,1,0,-239,-232,-223,-224)
         send(byteArrayOf(2,0) + be16(encodings.size) + encodings.flatMap { be32(it).toList() }.toByteArray())
@@ -61,8 +64,18 @@ internal class RfbProtocol(
             when (encoding) {
                 -224 -> break
                 -223 -> { resize(w,h); ready(w,h); continue }
-                -232 -> continue
-                -239 -> { require(w <= 256 && h <= 256); read(w*h*4 + ((w+7)/8)*h); continue }
+                -232 -> { pointerPosition(x,y); continue }
+                -239 -> {
+                    require(w <= 256 && h <= 256)
+                    val colors=raw(read(w*h*4),w*h,4)
+                    val stride=(w+7)/8
+                    val mask=read(stride*h)
+                    for(row in 0 until h) for(col in 0 until w) {
+                        if((mask[row*stride+col/8].toInt() and (128 ushr (col%8)))==0) colors[row*w+col]=0
+                    }
+                    cursor(w,h,x,y,colors)
+                    continue
+                }
             }
             require(inside(x,y,w,h)) { "Desktop rectangle is outside the screen." }
             if (encoding == 50) {
@@ -98,6 +111,12 @@ internal class RfbProtocol(
         const val MAX_PIXELS=6_291_456L
         fun be16(n: Int)=byteArrayOf((n ushr 8).toByte(),n.toByte())
         fun be32(n: Int)=byteArrayOf((n ushr 24).toByte(),(n ushr 16).toByte(),(n ushr 8).toByte(),n.toByte())
+        // Nuphos Mac extension: screen ID 1 fits the foreground window; ID 0 restores the full display.
+        fun setDesktopSize(width: Int, height: Int, window: Boolean): ByteArray {
+            require(width in 64..65535 && height in 64..65535)
+            return byteArrayOf(251.toByte(), 0) + be16(width) + be16(height) + byteArrayOf(1, 0) +
+                be32(if (window) 1 else 0) + be32(0) + be16(width) + be16(height) + be32(0)
+        }
         fun pointer(mask: Int,x: Int,y: Int): ByteArray { require(mask in 0..127 && x in 0..65535 && y in 0..65535); return byteArrayOf(5,mask.toByte())+be16(x)+be16(y) }
         fun key(code: Int,down: Boolean)=byteArrayOf(4,if(down)1 else 0,0,0)+be32(code)
         fun raw(bytes: ByteArray,count: Int,stride: Int)=IntArray(count) { i -> val p=i*stride; (0xff shl 24) or ((bytes[p+2].toInt() and 255) shl 16) or ((bytes[p+1].toInt() and 255) shl 8) or (bytes[p].toInt() and 255) }

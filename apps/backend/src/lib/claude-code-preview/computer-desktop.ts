@@ -23,14 +23,16 @@ export async function computerDesktop(
   const ref = conversation?.runtimeId ? parseLocalRuntimeId(conversation.runtimeId) : undefined
 
   if (!conversation || !ref) return NO_DESKTOP
+  const device = await getAgentDevice(ref.userId, ref.deviceId)
+
+  if (!device) return NO_DESKTOP
   const opened = await open(teamId, conversation.userId, sessionId).catch(() => undefined)
 
   if (!opened) return NO_DESKTOP
-  const label = (await getAgentDevice(ref.userId, ref.deviceId))?.label ?? 'Desktop'
 
   return {
     deviceId: ref.deviceId,
     display: opened.display,
-    title: `${label} · :${String(opened.display)}`,
+    title: device.label,
   }
 }

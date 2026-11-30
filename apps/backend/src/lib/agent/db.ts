@@ -30,12 +30,14 @@ export {
   consumeConversationWorkLost,
   forgetConversationPreviewSession,
   getConversationPreviewAttachment,
+  isConversationArchived,
   markConversationWorkLost,
   openConversationPromptSuggestion,
   setConversationPreviewAttachment,
   setConversationPromptSuggestion,
   stampConversationAgentRuntime,
   stampConversationRuntimeInstance,
+  setConversationInstructionsDigest,
 } from './db/conversations-runtime'
 export {
   buildEmptyContentFilteredReplyEvent,

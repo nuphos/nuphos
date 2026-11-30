@@ -68,8 +68,9 @@ object NuphosApi {
         bots: Boolean = false,
         pendingDecision: Boolean = false,
         includeOnboarding: Boolean = false,
+        archived: Boolean = false,
     ): AgentConversationsPage {
-        val query = conversationQuery(teamId, cursor, limit, scope, search, includeArchived, channels, bots, pendingDecision, includeOnboarding)
+        val query = conversationQuery(teamId, cursor, limit, scope, search, includeArchived, channels, bots, pendingDecision, includeOnboarding, archived)
         return get("agent/conversations", token, query, timeoutSeconds = 20)
     }
 
@@ -84,16 +85,18 @@ object NuphosApi {
         bots: Boolean = false,
         pendingDecision: Boolean = false,
         includeOnboarding: Boolean = false,
+        archived: Boolean = false,
     ): List<Pair<String, String>> {
         return buildList {
             add("teamId" to teamId)
             add("limit" to limit.toString())
-            // Same fixed order as iOS: most recent activity first.
-            add("sort" to "activity")
+            // Same fixed order as iOS: most recent activity first. The Archived list reads only
+            // archived conversations, the most recently archived first.
+            add("sort" to if (archived) "archived" else "activity")
             add("scope" to scope.raw)
             if (cursor != null) add("cursor" to cursor)
             if (!search.isNullOrEmpty()) add("search" to search)
-            if (!includeArchived) add("archived" to "exclude")
+            if (!includeArchived && !archived) add("archived" to "exclude")
             // Chats are their own listing: the server never mixes them with agents.
             if (channels) add("kind" to "channel")
             // Only Bots, wherever they fall in the history.

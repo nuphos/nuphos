@@ -32,6 +32,15 @@ struct HomeView: View {
     /// A desktop shows beside the open conversation, with the list put away meanwhile.
     @State private var desktopOpen = false
     private var columns: Binding<NavigationSplitViewVisibility> { NavigationSplitViewVisibility.home(desktopOpen: desktopOpen) }
+    /// Collapsed, an open chat or question is on top even before a list is on screen to select it.
+    private var compactColumn: Binding<NavigationSplitViewColumn> {
+        Binding(get: { openChat != nil || inbox?.selected != nil ? .detail : .sidebar }) { column in
+            // Back from a Bot's Task also reports the sidebar; it returns to the Bot chat.
+            guard column == .sidebar, !showBotTask else { return }
+            openChat = nil
+            inbox?.selected = nil
+        }
+    }
     private var desktopBeside: ((Bool) -> Void)? {
         guard sizeClass == .regular else { return nil }
         return { open in desktopOpen = open }
@@ -48,7 +57,7 @@ struct HomeView: View {
     var body: some View {
         // Collapses to a single stack when compact; side by side when wide,
         // such as iPhone Duo's inner display and iPad.
-        NavigationSplitView(columnVisibility: columns) {
+        NavigationSplitView(columnVisibility: columns, preferredCompactColumn: compactColumn) {
             Group {
                 if let store, let plans, let connectors {
                     pageContent
@@ -76,7 +85,7 @@ struct HomeView: View {
             // Wide, the list always stays: there is nothing to put it away with.
             .toolbar(removing: .sidebarToggle)
             .toolbar {
-                if !coverHeader, let store, !store.teams.isEmpty {
+                if !coverHeader, let store, store.selectedTeam != nil {
                     ToolbarItem(placement: .topBarLeading) { teamButton(store) }
                 }
                 // One item, not a group: on an iPhone, iOS 27 folds a group into "More",
@@ -154,11 +163,14 @@ struct HomeView: View {
             NavigationStack {
             ZStack {
                 if let channel = openChat?.channel {
-                    ChannelView(channel: channel) { task, title in
+                    ChannelView(channel: channel, openTask: { task, title in
                         guard let store else { return }
                         botTask = store.session(sessionId: task, title: title, teamId: channel.teamId)
                         showBotTask = true
-                    }
+                    }, onLeft: {
+                        openChat = nil
+                        Task { await store?.reload(afterChange: true) }
+                    })
                         .id(channel.channelId)
                         .toolbar { newAgentItem }
                 } else if let openChat, let chatSession = openChat.session {
@@ -243,16 +255,14 @@ struct HomeView: View {
             store?.follow(id == nil ? nil : openChat?.session)
         }
         .focusedSceneValue(\.newChat) {
-            page = .agent
+            show(.agent)
             showNewTask = true
         }
         // Tasks lists no chat (#2708), and compact opens one by selecting its row, so a chat
         // opened from Tasks, as "Make this a Bot" opens one, opens on Bots instead.
         .onChange(of: openChat?.channel?.channelId) { _, id in
-            guard id != nil, page == .agent, let chat = openChat else { return }
+            guard id != nil, page == .agent else { return }
             page = .chats
-            // After the page change below has cleared it.
-            Task { openChat = chat }
         }
         .onChange(of: openChat?.id) { _, _ in
             showBotTask = false
@@ -262,7 +272,6 @@ struct HomeView: View {
             showBotTask = false
             botTask = nil
             if autoPage { autoPage = false } else { pageChosen = true }
-            openChat = nil
             inbox?.selected = nil
             UIEventLog.pageTransition(from: oldPage.rawValue, to: newPage.rawValue)
             Analytics.shared.screen(newPage.rawValue, teamID: store?.selectedTeam?.id)
@@ -351,7 +360,7 @@ struct HomeView: View {
         if coverHeader {
             measured.safeAreaInset(edge: .top) {
                 HStack {
-                    if let store, !store.teams.isEmpty {
+                    if let store, store.selectedTeam != nil {
                         teamButton(store).buttonStyle(.plain).padding(.horizontal, 12).frame(height: 44)
                             .glass(interactive: true, in: Capsule())
                     }
@@ -390,7 +399,7 @@ struct HomeView: View {
     private var homeActions: some View {
             Menu {
                 // The sheet lives on the Bots page, where the new Bot is listed (#3947).
-                Button { page = .chats; showNewBot = true } label: {
+                Button { show(.chats); showNewBot = true } label: {
                     Label("New Bot", image: "home-tab-bots")
                 }
                 Button { showNewTask = true } label: {
@@ -412,8 +421,15 @@ struct HomeView: View {
             .accessibilityLabel("Account")
     }
 
+    /// The viewer moving to another page closes the open chat, but a Bot's stays on Bots. A link
+    /// that moves the page sets it directly: it keeps the chat it opened, whichever lands first (#5389).
+    private func show(_ newPage: HomePage) {
+        if newPage != page, newPage != .chats || openChat?.channel == nil { openChat = nil }
+        page = newPage
+    }
+
     private var pageContent: some View {
-        TabView(selection: $page) {
+        TabView(selection: Binding(get: { page }, set: show)) {
             Tab("Bots", image: "home-tab-bots", value: HomePage.chats) {
                 withCoverHeader(homeList(.chats))
             }

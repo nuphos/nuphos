@@ -23,6 +23,7 @@
     <string name="agent_no_search_matches">Tidak ada tugas yang cocok dengan pencarian.</string>
     <string name="agent_start_task_beside">Mulai tugas di panel di samping daftar ini.</string>
     <string name="agent_load_more_tasks">Muat tugas lainnya</string>
+    <string name="agent_load_more">Muat lagi</string>
     <string name="agent_sub_agent_level">Subagen tingkat %1$d</string>
     <string name="agent_rename">Ganti nama</string>
     <string name="agent_watch">Pantau</string>
@@ -35,13 +36,14 @@
     <string name="agent_collapsed">Diciutkan</string>
     <string name="agent_expanded">Diluaskan</string>
     <plurals name="agent_show_sub_agents">
-        <item quantity="other">Tampilkan %1$d subagen</item>
+        <item quantity="other">Tampilkan %1$d subtugas</item>
     </plurals>
     <plurals name="agent_hide_sub_agents">
-        <item quantity="other">Sembunyikan %1$d subagen</item>
+        <item quantity="other">Sembunyikan %1$d subtugas</item>
     </plurals>
     <string name="agent_unread_reply">Balasan belum dibaca</string>
     <string name="agent_archived">Diarsipkan</string>
+    <string name="agent_no_project">Tanpa proyek</string>
     <string name="agent_unlink_task_title">Lepas tautan tugas?</string>
     <string name="agent_unlink_task_body">“%1$s” akan muncul sendiri di daftar tugas. Pesan dan izin berbaginya tetap sama.</string>
     <string name="agent_select_runtime_before_start">Pilih runtime yang tersedia sebelum memulai agen baru.</string>

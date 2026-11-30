@@ -39,4 +39,5 @@
     <string name="deny">拒绝</string>
     <string name="auto_mode">自动模式</string>
     <string name="bypass_permissions">绕过权限检查</string>
+    <string name="shell_desktop_trackpad">拖动以移动指针。轻点即可单击，双指滑动即可滚动。</string>
 </resources>

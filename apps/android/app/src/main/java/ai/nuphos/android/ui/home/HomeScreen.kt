@@ -295,6 +295,7 @@ fun HomeRoute(
                         // A link or notification can name a chat: it opens as a chat, never as an agent.
                         else if (!fresh && agentStore.channel(id) != null)
                             ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
+                                onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
                                 onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
                         else ConversationScreen(sessionId = id, fresh = fresh, onBack = { nav.popBackStack() }, nav = nav,
                             newChat = wide)
@@ -303,6 +304,7 @@ fun HomeRoute(
                         val id = entry.arguments?.getString("id").orEmpty()
                         if (membershipsLoading) SplashScreen()
                         else ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
+                            onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
                             onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
                     }
                     composable("plan/{id}") { entry ->
@@ -349,7 +351,7 @@ fun HomeScreen(
     var showSetup by remember { mutableStateOf(false) }
     val auth = LocalAuthSession.current
     var showWorkspacePicker by remember(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
-    var showRuntimes by remember(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
+    var showRuntimes by rememberSaveable(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewBot by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewTask by rememberSaveable(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showCreateMenu by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -359,12 +361,8 @@ fun HomeScreen(
             showRuntimes = false; showWorkspacePicker = false; showProfile = false; showCreateMenu = false
         }
     }
-    val selectedRuntime = auth.user?.id?.let { account ->
-        store.selectedTeam?.id?.let { team -> auth.runtimeSelections.bind(account, team) }
-    }
     val canCreate = auth.aiAllowed && store.selectedTeam != null &&
         HomeCreation.canStart(store.creationRuntimes)
-    val botRuntime = HomeCreation.botRuntime(store.creationRuntimes, selectedRuntime?.selectedId)
     val setupScope = rememberCoroutineScope()
     val setupStrings = androidx.compose.ui.platform.LocalResources.current
     var setupEpoch by remember { mutableStateOf(0L) }
@@ -420,8 +418,10 @@ fun HomeScreen(
     val inboxBadgeLabel = stringResource(R.string.shell_inbox_badge, inbox?.waiting?.size ?: 0)
     val profileLabel = stringResource(R.string.home_toolbar_account)
     val switchTeamLabel = stringResource(R.string.home_toolbar_switch_team)
+    // The Bots and Tasks lists sit on the surface, as on iOS.
+    val canvas = if (current == HomePage.Chats || current == HomePage.Agent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = canvas,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
             NavigationBar {
@@ -469,7 +469,7 @@ fun HomeScreen(
                         Text(stringResource(if (unavailablePage) R.string.shell_page_unavailable else current.label))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
                 actions = {
                     Box {
                         IconButton(
@@ -484,8 +484,9 @@ fun HomeScreen(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_toolbar_new_bot)) },
                                 leadingIcon = { Icon(painterResource(R.drawable.home_tab_bots), null) },
-                                onClick = { if (canCreate && botRuntime != null && !store.creatingBot) { showCreateMenu = false; showNewBot = true } },
-                                enabled = canCreate && botRuntime != null && !store.creatingBot,
+                                // Like New Task, it asks for a runtime when the remembered one is unavailable (#3947).
+                                onClick = { if (canCreate && !store.creatingBot) { showCreateMenu = false; showNewBot = true } },
+                                enabled = canCreate && !store.creatingBot,
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_toolbar_new_task)) },
@@ -544,7 +545,7 @@ fun HomeScreen(
             AnimatedContent(current, modifier = Modifier.weight(1f), label = "page") { dest ->
                 when (dest) {
                     HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, searching, { searching = it }, active = listVisible, showCreateButton = false,
-                        onNewBot = { showNewBot = true }.takeIf { canCreate && botRuntime != null && !store.creatingBot })
+                        onNewBot = { showNewBot = true }.takeIf { canCreate && !store.creatingBot })
                     HomePage.Agent -> CompositionLocalProvider(LocalNewTaskRequest provides { showNewTask = true }) {
                         AgentPage(searching = searching, onSearchingChange = { searching = it }, nav = nav, showComposer = showComposer, selectedSessionId = selectedSessionId, newChatComposer = newChatComposer)
                     }
