@@ -42,7 +42,7 @@ class QuestionDesktopFlowDeviceTest {
         val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
         compose.waitUntil(5000) { runCatching { take.assertIsEnabled(); true }.getOrDefault(false) }
         assertTrue(resizePackets().isEmpty())
-        take.performScrollTo().performClick()
+        take.performClick()
         compose.waitUntil(5000) { resizePackets().isNotEmpty() }
         val packet = java.nio.ByteBuffer.wrap(resizePackets().last())
         val width = packet.getShort(2).toInt()
@@ -51,7 +51,7 @@ class QuestionDesktopFlowDeviceTest {
         assertEquals(1, packet.getInt(8))
         assertEquals(width, packet.getShort(16).toInt())
         assertEquals(height, packet.getShort(18).toInt())
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.desktop_show_whole)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.desktop_show_whole)).performClick()
         compose.waitUntil(5000) { resizePackets().any { java.nio.ByteBuffer.wrap(it).getInt(8) == 0 } }
     }
 
@@ -62,8 +62,10 @@ class QuestionDesktopFlowDeviceTest {
         val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
         compose.waitUntil(5000) { runCatching { take.assertIsEnabled(); true }.getOrDefault(false) }
         take.performClick()
+        val keyboard = compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_desktop_type_on))
+        keyboard.performClick()
         val field = compose.onNode(hasSetTextAction())
-        field.performScrollTo().performTextInput("ab")
+        field.performTextInput("ab")
         field.performTextInput("中文")
         fun received() = relay.messages.toList().mapNotNull { message ->
             val bytes = runCatching { Base64.getDecoder().decode(message) }.getOrNull()
@@ -85,7 +87,8 @@ class QuestionDesktopFlowDeviceTest {
         compose.waitUntil(3000) { relay.messages.any { it.contains("agent") } }
         field.assertDoesNotExist()
         take.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("z")
+        keyboard.performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("z")
         compose.waitUntil(3000) { received().lastOrNull() == 122 }
         assertTrue(received().count { it == 120 } < 100)
     }
@@ -96,12 +99,9 @@ class QuestionDesktopFlowDeviceTest {
         } } }
         val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
         compose.waitUntil(5000) { runCatching { take.assertIsEnabled(); true }.getOrDefault(false) }
-        val landscape = compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        if (!landscape) take.performScrollTo()
         take.assertIsDisplayed().performTouchInput { click(center) }
         val back = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_hand_back))
         compose.waitUntil(3000) { relay.messages.any { it.contains("human") } }
-        if (!landscape) back.performScrollTo()
         back.assertIsDisplayed().performTouchInput { click(center) }
         compose.waitUntil(3000) { relay.messages.any { it.contains("agent") } }
         take.assertIsDisplayed()
@@ -126,7 +126,7 @@ class QuestionDesktopFlowDeviceTest {
         assertTrue(relay.requests.all { it.startsWith("GET /teams/team/runtime-desktop/chat/0 ") })
         compose.onNodeWithContentDescription(picture).performTouchInput { click(center) }
         compose.waitUntil(3000) { relay.messages.any(::pointer) }
-        compose.onNodeWithText(compose.activity.getString(R.string.shell_close)).performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_close)).performClick()
         compose.waitUntil(5000) { runCatching { take.assertIsEnabled();true }.getOrDefault(false) }
         compose.waitUntil(3000) { relay.messages.any { it.contains("agent") } }
         val sent=relay.messages.toList()

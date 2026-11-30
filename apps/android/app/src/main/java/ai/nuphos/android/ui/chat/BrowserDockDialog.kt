@@ -1,6 +1,9 @@
 package ai.nuphos.android.ui.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -9,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -106,65 +111,86 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
         }
     }
 
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val card = if (light) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (light) Color(0xFFF2F0ED) else MaterialTheme.colorScheme.surfaceContainer,
+        dragHandle = null,
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().fillMaxHeight(0.94f).verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.chat_dock_browser_tabs), style = MaterialTheme.typography.headlineSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.chat_dock_browser_tabs), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = onClose) {
+                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.shell_close))
+                }
+            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error) {
                 TextButton(enabled = !busy, onClick = { scope.launch { runAction { refresh() } } }) {
                     Text(stringResource(R.string.shell_retry))
                 }
             }
-            tabs.forEach { tab ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(
-                        Modifier.weight(1f).clickable(enabled = !busy) {
-                            scope.launch { runAction { request("POST", tab.id, focus = true); selected = tab.id } }
-                        }.padding(vertical = 10.dp),
-                    ) {
-                        Text(
-                            tab.title.ifBlank { stringResource(R.string.chat_dock_untitled_tab) },
-                            style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        tab.url?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                it, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
+            if (tabs.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tabs.forEach { tab ->
+                        Surface(shape = RoundedCornerShape(percent = 50), color = card) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    Modifier.widthIn(max = 180.dp).clickable(enabled = !busy) {
+                                        scope.launch { runAction { request("POST", tab.id, focus = true); selected = tab.id } }
+                                    }.padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(painterResource(R.drawable.dock_lucide_globe), null, Modifier.size(16.dp))
+                                    Text(
+                                        tab.title.ifBlank { stringResource(R.string.chat_dock_untitled_tab) },
+                                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                IconButton(enabled = !busy, onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } }) {
+                                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.chat_dock_close_tab), Modifier.size(16.dp))
+                                }
+                            }
                         }
-                    }
-                    IconButton(
-                        enabled = !busy,
-                        onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } },
-                    ) {
-                        Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.chat_dock_close_tab))
                     }
                 }
             }
-            if (tabs.isNotEmpty()) HorizontalDivider()
-            OutlinedTextField(
+            androidx.compose.foundation.text.BasicTextField(
                 value = address,
                 onValueChange = { address = it },
                 modifier = Modifier.fillMaxWidth().testTag("dock-web-address"),
                 singleLine = true,
-                label = { Text(stringResource(R.string.chat_dock_web_address)) },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { openAddress() }),
+                decorationBox = { content ->
+                    Box(Modifier.fillMaxWidth().background(card, RoundedCornerShape(percent = 50)).padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        if (address.isEmpty()) Text(stringResource(R.string.chat_dock_web_address), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        content()
+                    }
+                },
             )
             if (url != null) {
-                Row(
-                    Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = ::openAddress).padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(painterResource(R.drawable.dock_lucide_globe), contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(stringResource(R.string.chat_dock_open_address, url.toString()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Surface(onClick = ::openAddress, enabled = !busy, shape = RoundedCornerShape(18.dp), color = card) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.dock_lucide_globe), null, Modifier.size(20.dp))
+                        Text(stringResource(R.string.chat_dock_open_address, address.trim()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

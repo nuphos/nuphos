@@ -164,9 +164,6 @@
     <string name="shell_desktop_take_over">引き継ぐ</string>
     <string name="shell_desktop_picture">リモートデスクトップの画面</string>
     <string name="shell_desktop_frame">リモートデスクトップのフレーム</string>
-    <string name="shell_desktop_keyboard_help">タップでクリック、長押しで右クリック、またはドラッグで操作します。</string>
-    <string name="shell_desktop_scroll_up">上にスクロール</string>
-    <string name="shell_desktop_scroll_down">下にスクロール</string>
     <string name="shell_desktop_type_on">デスクトップに入力</string>
     <string name="shell_inbox_snoozed">スヌーズ中</string>
     <string name="shell_inbox_unsnooze">スヌーズを解除</string>

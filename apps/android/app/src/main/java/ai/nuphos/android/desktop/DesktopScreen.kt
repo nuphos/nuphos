@@ -1,6 +1,9 @@
 package ai.nuphos.android.desktop
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.BackHand
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.DesktopWindows
 import kotlin.math.roundToInt
@@ -20,8 +23,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -125,7 +132,12 @@ private fun DesktopScreen(
         }
     }
     if (preview) {
-        DesktopCanvas(desktop, decoder, video)
+        BoxWithConstraints {
+            val ratio = if (desktop.width > 0 && desktop.height > 0) desktop.width.toFloat() / desktop.height else 16f / 9f
+            Box(Modifier.width(minOf(maxWidth, 240.dp * ratio))) {
+                DesktopCanvas(desktop, decoder, video)
+            }
+        }
         if (phase == DesktopSession.Phase.Failed) {
             OutlinedButton(onClick = { recovery.reset(); video = false; desktop.retry() }) { Text(stringResource(R.string.shell_retry)) }
         }
@@ -135,51 +147,124 @@ private fun DesktopScreen(
         }, enabled = phase == DesktopSession.Phase.Live) { Text(stringResource(R.string.shell_desktop_take_over)) }
         return
     }
-    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize()) {
-            val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            val controls: @Composable () -> Unit = {
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Button(onClick={ desktop.control(!desktop.controlling) },enabled=desktop.phase==DesktopSession.Phase.Live) { Text(stringResource(if(desktop.controlling) R.string.shell_desktop_hand_back else R.string.shell_desktop_take_over)) }
-                    if (desktop.canFitWindow && desktop.controlling) {
-                        IconButton(onClick = desktop::toggleWindow) {
-                            Icon(if (desktop.showsWindow) Icons.Outlined.DesktopWindows else Icons.Outlined.CropFree,
-                                stringResource(if (desktop.showsWindow) R.string.desktop_show_whole else R.string.desktop_fit_window))
-                        }
-                    }
-                    if(desktop.phase==DesktopSession.Phase.Failed) OutlinedButton(onClick={ recovery.reset(); video=false; desktop.retry() }) { Text(stringResource(R.string.shell_retry)) }
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        MaterialTheme(colorScheme = darkColorScheme(background = Color.Black, surface = Color(0xFF212121))) {
+            val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            var keyboard by remember(desktop, desktop.controlling) { mutableStateOf(false) }
+            val close: @Composable () -> Unit = {
+                ViewerIcon(Icons.Outlined.Close, stringResource(R.string.shell_close), onClose)
+            }
+            val keyboardControl: @Composable () -> Unit = {
+                if (desktop.controlling) {
+                    ViewerIcon(Icons.Outlined.Keyboard, stringResource(R.string.shell_desktop_type_on)) { keyboard = !keyboard }
                 }
             }
-            var panelHeight by remember { mutableIntStateOf(0) }
-            var toolbarHeight by remember { mutableIntStateOf(0) }
-            var statusHeight by remember { mutableIntStateOf(0) }
-            Column(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp).onSizeChanged { panelHeight = it.height }.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth().onSizeChanged { toolbarHeight = it.height },verticalAlignment=Alignment.CenterVertically) {
-                    Text(stringResource(R.string.shell_desktop),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                    if (landscape) controls()
-                    TextButton(onClick=onClose) { Text(stringResource(R.string.shell_close)) }
+            val windowControl: @Composable () -> Unit = {
+                if (desktop.controlling && desktop.canFitWindow) {
+                    ViewerIcon(
+                        if (desktop.showsWindow) Icons.Outlined.DesktopWindows else Icons.Outlined.CropFree,
+                        stringResource(if (desktop.showsWindow) R.string.desktop_show_whole else R.string.desktop_fit_window),
+                        desktop::toggleWindow,
+                    )
                 }
-                Text(when(desktop.phase) {
-                    DesktopSession.Phase.Connecting -> stringResource(R.string.shell_desktop_connecting)
-                    DesktopSession.Phase.Live -> if(desktop.controlling) { if(desktop.display==0) stringResource(R.string.shell_desktop_mac_shared) else stringResource(R.string.shell_desktop_in_control) } else stringResource(R.string.shell_desktop_watching)
-                    DesktopSession.Phase.Failed -> desktop.error ?: stringResource(R.string.shell_desktop_failed)
-                    DesktopSession.Phase.Closed -> stringResource(R.string.shell_desktop_closed)
-                }, modifier = Modifier.onSizeChanged { statusHeight = it.height })
-                val pane = if (landscape && desktop.canFitWindow && desktop.showsWindow && desktop.controlling) {
-                    val available = with(androidx.compose.ui.platform.LocalDensity.current) {
-                        (panelHeight - toolbarHeight - statusHeight).toDp() - 20.dp
+            }
+            val controlButton: @Composable () -> Unit = {
+                if (phase == DesktopSession.Phase.Live) {
+                    FilledTonalButton(
+                        onClick = { desktop.control(!desktop.controlling) },
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xD9313131), contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) {
+                        Icon(Icons.Outlined.BackHand, null, Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(if (desktop.controlling) R.string.shell_desktop_hand_back else R.string.shell_desktop_take_over))
                     }
-                    Modifier.height(available.coerceAtLeast(64.dp))
-                } else null
-                DesktopCanvas(desktop,decoder,video,pane) { viewportScale=it }
-                if (!landscape) controls()
-                if(desktop.controlling) {
-                    if(androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) DesktopTrackpad(desktop,viewportScale)
-                    DesktopKeyboard(desktop)
+                }
+            }
+            val status: @Composable () -> Unit = {
+                when (phase) {
+                    DesktopSession.Phase.Connecting -> CircularProgressIndicator(Modifier.size(24.dp))
+                    DesktopSession.Phase.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(desktop.error ?: stringResource(R.string.shell_desktop_failed), color = Color.White)
+                        TextButton(onClick = { recovery.reset(); video = false; desktop.retry() }) {
+                            Text(stringResource(R.string.shell_retry))
+                        }
+                    }
+                    DesktopSession.Phase.Closed -> Text(stringResource(R.string.shell_desktop_closed), color = Color.White)
+                    DesktopSession.Phase.Live -> Unit
+                }
+            }
+            val ratio = if (desktop.width > 0 && desktop.height > 0) desktop.width.toFloat() / desktop.height else 16f / 9f
+            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+                if (landscape) {
+                    val fit = desktop.canFitWindow && desktop.showsWindow && desktop.controlling
+                    val width = if (fit) maxWidth else minOf(maxWidth, maxHeight * ratio)
+                    val height = if (fit) maxHeight else width / ratio
+                    Box(Modifier.align(Alignment.Center).size(width, height)) {
+                        DesktopCanvas(desktop, decoder, video, Modifier.fillMaxHeight()) { viewportScale = it }
+                    }
+                    Box(Modifier.align(Alignment.Center)) { status() }
+                    Row(
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth().systemBarsPadding().padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        close()
+                        Spacer(Modifier.weight(1f))
+                        windowControl()
+                        keyboardControl()
+                        controlButton()
+                    }
+                    if (keyboard && desktop.controlling) {
+                        Box(Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(8.dp)) {
+                            DesktopKeyboard(desktop)
+                        }
+                    }
+                } else {
+                    val frameHeight = minOf((maxWidth - 16.dp) / ratio, maxHeight * 0.46f)
+                    val width = frameHeight * ratio
+                    Column(
+                        Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(Modifier.align(Alignment.CenterHorizontally).size(width, frameHeight)) {
+                            DesktopCanvas(desktop, decoder, video, Modifier.fillMaxHeight()) { viewportScale = it }
+                            Box(Modifier.align(Alignment.Center)) { status() }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            close()
+                            keyboardControl()
+                            windowControl()
+                            Spacer(Modifier.weight(1f))
+                            controlButton()
+                        }
+                        if (desktop.controlling) {
+                            DesktopKeys(desktop)
+                            if (keyboard) DesktopKeyboard(desktop)
+                            else DesktopTrackpad(desktop, viewportScale, Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ViewerIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    FilledIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(42.dp),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xD9313131), contentColor = Color.White),
+    ) { Icon(icon, label, Modifier.size(20.dp)) }
 }
 
 @Composable
@@ -262,24 +347,46 @@ private fun DesktopKeyboard(session: DesktopSession) {
             }
         }
     }
-    var modifiers by remember(session.controlling) { mutableStateOf(setOf<Int>()) }
-    Text(stringResource(R.string.shell_desktop_keyboard_help),style=MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        for((label,code) in listOf("Esc" to 0xff1b,"Tab" to 0xff09,"⌫" to 0xff08,"Enter" to 0xff0d)) OutlinedButton(onClick={ session.key(code) },contentPadding=PaddingValues(8.dp)) { Text(label) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(focus) {
+        focus.requestFocus()
+        keyboard?.show()
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        for((label,code) in listOf("Ctrl" to 0xffe3,"Alt" to 0xffe9,"Shift" to 0xffe1,"⌘" to 0xffeb)) FilterChip(selected=code in modifiers,onClick={ val down=code !in modifiers; session.modifier(code,down); modifiers=if(down)modifiers+code else modifiers-code },label={ Text(label) })
-    }
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        for((label,code) in listOf("←" to 0xff51,"↑" to 0xff52,"↓" to 0xff54,"→" to 0xff53)) OutlinedButton(onClick={ session.key(code) },contentPadding=PaddingValues(8.dp)) { Text(label) }
-    }
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        for((label,mask) in listOf(stringResource(R.string.shell_desktop_scroll_up) to 8,stringResource(R.string.shell_desktop_scroll_down) to 16)) OutlinedButton(onClick={ session.pointer(session.width/2f,session.height/2f,mask); session.pointer(session.width/2f,session.height/2f,0) }) { Text(label) }
+    DisposableEffect(focus) {
+        onDispose {
+            focusManager.clearFocus()
+            keyboard?.hide()
+        }
     }
     OutlinedTextField(
         state = input,
         inputTransformation = InputTransformation.maxLength(4096),
         label = { Text(stringResource(R.string.shell_desktop_type_on)) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(Color.Black).focusRequester(focus),
     )
+}
+
+@Composable
+private fun DesktopKeys(session: DesktopSession) {
+    var modifiers by remember(session) { mutableStateOf(setOf<Int>()) }
+    val keys = listOf("esc" to 0xff1b, "tab" to 0xff09, "⌃" to 0xffe3, "⌥" to 0xffe9, "⌘" to 0xffeb,
+        "⇧" to 0xffe1, "←" to 0xff51, "↑" to 0xff52, "↓" to 0xff54, "→" to 0xff53)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        keys.forEachIndexed { index, (label, code) ->
+            Box(
+                Modifier.weight(1f).height(36.dp)
+                    .background(if (code in modifiers) Color(0xFF636363) else Color(0xFF292929), RoundedCornerShape(8.dp))
+                    .clickable {
+                        if (index in 2..5) {
+                            val down = code !in modifiers
+                            session.modifier(code, down)
+                            modifiers = if (down) modifiers + code else modifiers - code
+                        } else session.key(code)
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall) }
+        }
+    }
 }

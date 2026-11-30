@@ -189,9 +189,6 @@
     <string name="shell_desktop_take_over">Take over</string>
     <string name="shell_desktop_picture">Remote desktop picture</string>
     <string name="shell_desktop_frame">Remote desktop frame</string>
-    <string name="shell_desktop_keyboard_help">Tap to click, hold to right-click, or drag the picture.</string>
-    <string name="shell_desktop_scroll_up">Scroll up</string>
-    <string name="shell_desktop_scroll_down">Scroll down</string>
     <string name="shell_desktop_type_on">Type on desktop</string>
     <string name="shell_inbox_snoozed">Snoozed</string>
     <string name="shell_inbox_unsnooze">Unsnooze</string>

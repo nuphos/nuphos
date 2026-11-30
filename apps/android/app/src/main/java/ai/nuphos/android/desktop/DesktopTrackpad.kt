@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -21,13 +22,13 @@ import kotlin.math.abs
 
 /** Relative input surface. Finger-count changes never move the remote pointer. */
 @Composable
-internal fun DesktopTrackpad(session: DesktopSession, viewportScale: Float = 1f) {
+internal fun DesktopTrackpad(session: DesktopSession, viewportScale: Float = 1f, modifier: Modifier = Modifier.height(160.dp)) {
     val scale by rememberUpdatedState(viewportScale.coerceIn(1f,4f))
     val scope = rememberCoroutineScope()
     var momentum by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(session) { onDispose { momentum?.cancel() } }
-    Box(Modifier.fillMaxWidth().height(160.dp)
-        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+    Box(modifier.fillMaxWidth()
+        .background(androidx.compose.ui.graphics.Color(0xFF141414), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
         .pointerInput(session, session.controlling, session.phase) {
             if (!session.controlling || session.phase != DesktopSession.Phase.Live) return@pointerInput
             var wheel = Offset.Zero
@@ -110,7 +111,7 @@ internal fun DesktopTrackpad(session: DesktopSession, viewportScale: Float = 1f)
                 session.pointer(point.x, point.y, 0)
             }
         }, contentAlignment = Alignment.Center) {
-        Text(stringResource(R.string.shell_desktop_trackpad), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.shell_desktop_trackpad), style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFFAAAAAA), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
     }
 }
 

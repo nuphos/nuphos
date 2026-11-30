@@ -164,9 +164,6 @@
     <string name="shell_desktop_take_over">인수</string>
     <string name="shell_desktop_picture">원격 데스크톱 화면</string>
     <string name="shell_desktop_frame">원격 데스크톱 프레임</string>
-    <string name="shell_desktop_keyboard_help">탭하면 클릭, 길게 누르면 오른쪽 클릭, 드래그로 화면을 조작합니다.</string>
-    <string name="shell_desktop_scroll_up">위로 스크롤</string>
-    <string name="shell_desktop_scroll_down">아래로 스크롤</string>
     <string name="shell_desktop_type_on">데스크톱에 입력</string>
     <string name="shell_inbox_snoozed">다시 알림 예약됨</string>
     <string name="shell_inbox_unsnooze">다시 알림 취소</string>

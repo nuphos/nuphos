@@ -1,6 +1,7 @@
 package ai.nuphos.android.desktop
 
 import androidx.activity.ComponentActivity
+import ai.nuphos.android.R
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.platform.app.InstrumentationRegistry
@@ -75,7 +76,7 @@ class DesktopViewportDeviceTest {
         session.javaClass.getDeclaredField("socket").also { it.isAccessible=true }.set(session,socket)
         session.pointer(500f,500f,0)
         compose.setContent { DesktopTrackpad(session) }
-        val pad=compose.onNodeWithText("Trackpad · tap to click · two fingers to scroll or right-click")
+        val pad=compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_trackpad))
         fun masks()=packets.mapNotNull { value ->
             runCatching { android.util.Base64.decode(value,android.util.Base64.DEFAULT) }.getOrNull()
                 ?.takeIf { it.size==6 && it[0].toInt()==5 }?.get(1)?.toInt()
@@ -131,7 +132,7 @@ class DesktopViewportDeviceTest {
         session.pointer(500f,500f,0)
         val scale = androidx.compose.runtime.mutableFloatStateOf(1f)
         compose.setContent { DesktopTrackpad(session,scale.floatValue) }
-        val pad=compose.onNodeWithText("Trackpad · tap to click · two fingers to scroll or right-click")
+        val pad=compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_trackpad))
         pad.performTouchInput {
             down(0,center)
             moveBy(Offset(32f,0f))

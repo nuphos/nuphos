@@ -272,7 +272,7 @@ class BotDesktopFixtureDeviceTest {
     }
 
     @Test fun browserDockListsOpensAndClosesTabs() {
-        val openLabel = compose.activity.getString(R.string.chat_dock_open_address, "https://example.com/")
+        val openLabel = compose.activity.getString(R.string.chat_dock_open_address, "https://example.com")
         render("chat-box", listBots = true)
         compose.waitUntilExactlyOneExists(hasContentDescription("Dock"))
         compose.onNodeWithContentDescription("Dock").performClick()
