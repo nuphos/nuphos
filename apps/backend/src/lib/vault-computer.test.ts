@@ -27,8 +27,15 @@ function deps(overrides: Partial<VaultComputerDeps> = {}) {
     addVaultDevice: async (...args) => {
       calls.added.push(args)
 
-      return { id: 'd1', name: 'Build box', publicKey: KEY, state: 'pending', createdAt: '' }
+      return {
+        id: 'd1',
+        name: 'Build box',
+        publicKey: KEY,
+        state: 'pending',
+        createdAt: '',
+      }
     },
+    ownerKey: async () => null,
     ...overrides,
   }
 
@@ -46,6 +53,23 @@ describe('addComputerToVault', () => {
     })
     expect(calls.commands).toEqual([`nuphos vault keygen --user ${actor}`])
     expect(calls.added).toEqual([[actor, 'Build box', KEY, { userId: 'owner', deviceId: 'box-1' }]])
+  })
+
+  test('Desktop runs no command: the key its owner approved for it is offered', async () => {
+    const own = Buffer.alloc(32, 9).toString('base64')
+    const asked: unknown[] = []
+    const { value, calls } = deps({
+      ownerKey: async (computer) => {
+        asked.push(computer)
+
+        return own
+      },
+    })
+
+    await addComputerToVault(actor, 't1', 'box-1', value)
+    expect(asked).toEqual([{ userId: 'owner', deviceId: 'box-1' }])
+    expect(calls.commands).toEqual([])
+    expect(calls.added).toEqual([[actor, 'Build box', own, { userId: 'owner', deviceId: 'box-1' }]])
   })
 
   test('a long computer name is cut to what a vault device name holds', async () => {
@@ -102,6 +126,19 @@ describe('addComputerToVault', () => {
       expect(calls.added).toEqual([])
     }
   })
+  test('a computer whose Nuphos CLI cannot make a key is told about that CLI', async () => {
+    const { value } = deps({
+      run: async () => ({
+        status: 'ok' as const,
+        result: { stdout: '', stderr: "unrecognized subcommand 'vault'", exitCode: 2 },
+      }),
+    })
+
+    // Its Nuphos Desktop may be up to date: the message names the CLI that made no key.
+    expect(await addComputerToVault(actor, 't1', 'box-1', value).catch((e) => e.message)).toBe(
+      'The computer could not make a vault key with `nuphos vault keygen`. Install or update the Nuphos CLI on it, then retry.',
+    )
+  })
 })
 
 describe('offerComputerKey', () => {
@@ -114,7 +151,13 @@ describe('offerComputerKey', () => {
         addVaultDevice: async (...args) => {
           added.push(args)
 
-          return { id: 'd1', name: 'Studio Mac', publicKey: KEY, state: 'pending', createdAt: '' }
+          return {
+            id: 'd1',
+            name: 'Studio Mac',
+            publicKey: KEY,
+            state: 'pending',
+            createdAt: '',
+          }
         },
       },
     )

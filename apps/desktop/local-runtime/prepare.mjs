@@ -11,6 +11,7 @@
 // get an openab binary is staged without one, and the app reports the Local
 // runtime as unavailable in that build.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   chmodSync,
   cpSync,
@@ -70,6 +71,7 @@ export const ADAPTERS = {
 /** The shim and the modules it imports, as the image ships them. */
 const SHIM_SOURCES = [
   'acp-shim.mjs',
+  'agent-adopt.mjs',
   'hermes-session.mjs',
   'opencode-session.mjs',
   'pi-session.mjs',
@@ -180,6 +182,97 @@ async function buildAdapter(provider) {
   rmSync(work, { recursive: true, force: true })
 
   return out
+}
+
+/**
+ * The Cua Driver (MIT, github.com/trycua/cua) behind `local_cua` on a Mac or a Windows computer,
+ * pinned to one release and a digest per archive. Its LICENSE and THIRD_PARTY_NOTICES ship beside
+ * it. The Mac's archive is universal; Windows publishes one per architecture.
+ */
+const CUA_DRIVER = {
+  version: '0.64.3',
+  archives: {
+    'darwin-universal': {
+      ext: 'tar.gz',
+      sha256: '4f7a888cc3f60422680a84c1f9817ad87f530619fcec7aa13383c7ee0f56b758',
+    },
+    'windows-x86_64': {
+      ext: 'zip',
+      sha256: '1e7c0ffc294dd8a97659db267d12a4c3a0719c120bb86c0fddc4078f9237a435',
+    },
+    'windows-arm64': {
+      ext: 'zip',
+      sha256: '6e26f167d5cb999dde0882814d7f092fa28b1e2bc96b40e62ea29390a87b38b9',
+    },
+  },
+}
+
+/** The tar that reads a .zip: the one Windows ships beside its shell, and elsewhere the one on PATH. */
+function bsdtar() {
+  return process.platform === 'win32'
+    ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+    : 'tar'
+}
+
+/** Downloads one pinned Cua Driver archive once, verifies its digest, and returns its directory. */
+function cuaDriverRelease(flavour) {
+  const { ext, sha256 } = CUA_DRIVER.archives[flavour]
+  const name = `cua-driver-rs-${CUA_DRIVER.version}-${flavour}`
+  const dir = join(homedir(), '.cache', 'nuphos', name)
+  const archive = `${dir}.${ext}`
+
+  if (existsSync(dir)) return dir
+  const partial = `${dir}.partial`
+
+  rmSync(partial, { recursive: true, force: true })
+  mkdirSync(partial, { recursive: true })
+  run('curl', [
+    '-fsSL',
+    '-o',
+    archive,
+    `https://github.com/trycua/cua/releases/download/cua-driver-rs-v${CUA_DRIVER.version}/${name}.${ext}`,
+  ])
+  const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
+
+  if (digest !== sha256) throw new Error(`${name}.${ext} has sha256 ${digest}`)
+  // bsdtar, the tar macOS and Windows ship, reads the .zip too; a Windows bundle is built there.
+  // Windows is named by its full path: on PATH a Git Bash GNU tar can come first, and that one
+  // reads neither a .zip nor the `C:` a Windows path starts with.
+  run(bsdtar(), ['-xf', archive, '-C', partial])
+  renameSync(join(partial, name), dir)
+  rmSync(partial, { recursive: true })
+  rmSync(archive)
+
+  return dir
+}
+
+/**
+ * Stages the driver this target runs: a Mac's thinned to its architecture and ad-hoc signed until
+ * a release signs it as Nuphos, or a Windows computer's `cua-driver.exe`, which the release
+ * already builds per architecture. The helpers beside it in the Windows archive stay out: the
+ * driver imports none of them, and its uiAccess worker is a default-off daemon-internal boundary.
+ */
+function stageCuaDriver(out, target) {
+  const arch = target.endsWith('arm64') ? 'arm64' : 'x86_64'
+
+  if (target.startsWith('win32')) {
+    const dir = cuaDriverRelease(`windows-${arch}`)
+
+    cpSync(join(dir, 'cua-driver.exe'), join(out, 'cua-driver.exe'))
+    stageCuaDriverNotices(dir, out)
+
+    return
+  }
+  const dir = cuaDriverRelease('darwin-universal')
+
+  run('lipo', [join(dir, 'cua-driver'), '-thin', arch, '-output', join(out, 'cua-driver')])
+  run('codesign', ['--force', '--sign', '-', join(out, 'cua-driver')])
+  stageCuaDriverNotices(dir, out)
+}
+
+function stageCuaDriverNotices(dir, out) {
+  cpSync(join(dir, 'LICENSE'), join(out, 'cua-driver-LICENSE'))
+  cpSync(join(dir, 'THIRD_PARTY_NOTICES.md'), join(out, 'cua-driver-THIRD_PARTY_NOTICES.md'))
 }
 
 function buildOpenab(target, revision) {
@@ -299,7 +392,9 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
         ],
         desktopDir,
       )
+      stageCuaDriver(out, target)
     }
+    if (target.startsWith('win32')) stageCuaDriver(out, target)
     const binary = skipOpenab ? null : (openab ?? buildOpenab(target, revision))
 
     if (binary) {

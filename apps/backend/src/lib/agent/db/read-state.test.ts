@@ -53,6 +53,9 @@ class FakeConversations {
 
     return doc
   }
+  async distinct() {
+    return []
+  }
   async countDocuments(filter: Doc) {
     this.lastCountFilter = filter
 

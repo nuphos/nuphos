@@ -80,11 +80,35 @@ export async function kept(page: Page, name: string, title: string, text: string
 
 /** A chat opened from the sidebar takes the keyboard. */
 export async function focused(page: Page, name: string) {
-  await until(
-    `${name}: its composer focused`,
-    () => composer(page).evaluate((element) => element.contains(document.activeElement)),
-    5_000,
-  )
+  try {
+    await until(
+      `${name}: its composer focused`,
+      () => composer(page).evaluate((element) => element.contains(document.activeElement)),
+      5_000,
+    )
+  } catch (error) {
+    // What held the keyboard instead, so a miss tells a test bug from an app bug (#4394).
+    const holder = await composer(page)
+      .evaluate((element) => {
+        const active = document.activeElement
+        const pane = element.closest('[data-workspace-split-pane]')
+        const label =
+          active?.getAttribute('data-testid') ?? active?.getAttribute('aria-label') ?? ''
+
+        return [
+          `focus on <${active?.tagName.toLowerCase() ?? 'none'}> "${label}"`,
+          `in the composer's pane ${String(Boolean(active && pane?.contains(active)))}`,
+          `composer visible ${String(element.checkVisibility())}`,
+          `pane active ${pane?.getAttribute('data-pane-active') ?? 'none'}`,
+          `window focused ${String(document.hasFocus())}`,
+        ].join(', ')
+      })
+      .catch((reason: unknown) => `focus unknown (${String(reason)})`)
+
+    throw new Error(`${error instanceof Error ? error.message : String(error)}; ${holder}`, {
+      cause: error,
+    })
+  }
 }
 
 const HOME_DRAFT = 'Draft on the New Task page'

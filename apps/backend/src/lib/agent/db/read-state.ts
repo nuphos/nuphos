@@ -42,16 +42,22 @@ export const NOT_A_BOT = {
   $nor: [{ kind: { $ne: 'channel' as const }, avatar: { $type: 'string' as const } }],
 }
 
-/** A Task a Bot started; it has no unread state of its own. */
+/**
+ * A Task below a Bot, through any of its parents (the Bot's work, as withoutBotWork
+ * and the sidebar say); it has no unread state of its own.
+ */
 async function underBot(sessionId: string, userId: string): Promise<boolean> {
   const projection = { parentSessionId: 1, kind: 1, avatar: 1 }
-  const task = await agentConversations().findOne({ sessionId, userId }, { projection })
+  let row = await agentConversations().findOne({ sessionId, userId }, { projection })
 
-  if (!task?.parentSessionId || isBot(task)) return false
+  if (isBot(row)) return false
+  // Bounded like withoutBotWork's walk up the same chain.
+  for (let depth = 0; row?.parentSessionId && depth < 10; depth += 1) {
+    row = await agentConversations().findOne({ sessionId: row.parentSessionId }, { projection })
+    if (isBot(row)) return true
+  }
 
-  return isBot(
-    await agentConversations().findOne({ sessionId: task.parentSessionId }, { projection }),
-  )
+  return false
 }
 
 /** A turn boundary. In a Task under a Bot it is read as it happens, so no surface shows it unread. */
@@ -104,14 +110,32 @@ export async function markConversationRead(
 /**
  * The app badge: the owner's unread conversations they watch, archived ones
  * excluded. Read markers are the owner's alone, so a teammate's conversation
- * a user watches alerts them but never counts here.
+ * a user watches alerts them but never counts here. A Bot in a chat is listed
+ * only as that chat, which is what gets read, so the Bot's own turns never count.
  */
 export async function countUnreadConversations(userId: string, teamId?: string): Promise<number> {
-  return await agentConversations().countDocuments({
+  const unread = {
     userId,
     ...(teamId ? { teamId } : {}),
     archivedAt: { $exists: false },
     watcherIds: userId,
     $expr: { $gt: [{ $ifNull: ['$activitySeq', 0] }, { $ifNull: ['$readSeq', 0] }] },
+  }
+  const bots = await agentConversations().distinct('sessionId', {
+    ...unread,
+    kind: { $ne: 'channel' },
+    avatar: { $type: 'string' },
+  })
+  const chatted = bots.length
+    ? await agentConversations().distinct('agentSessionIds', {
+        kind: 'channel',
+        agentSessionIds: { $in: bots },
+        archivedAt: { $exists: false },
+      })
+    : []
+
+  return await agentConversations().countDocuments({
+    ...unread,
+    sessionId: { $nin: bots.filter((bot) => chatted.includes(bot)) },
   })
 }

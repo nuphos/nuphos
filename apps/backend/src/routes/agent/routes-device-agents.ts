@@ -20,13 +20,16 @@ import {
   renameDeviceAgent,
 } from '@/lib/agent/devices/agent-registry-store'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
+import { tooOldFor } from '@/lib/agent/devices/local-runtime/first-host-version'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { AppError } from '@/lib/errors'
 import { isTeamIdShape } from '@/lib/team-id'
 import { zv } from '@/lib/validate'
 
+import { vaultTokenDeps, vaultTokenRoutes } from './routes-device-vault-tokens'
 import { readTeamIdCandidate } from './team-scope'
 
+import type { VaultTokenDeps } from './routes-device-vault-tokens'
 import type { DeviceAccessLevel } from '@/lib/agent/devices/box-access'
 import type { LocalRuntimePresence } from '@/lib/agent/devices/local-runtime/presence'
 import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
@@ -60,9 +63,9 @@ export type DeviceAgentRouteDeps = {
   forgetAddition: typeof forgetAgentAddition
   recordRemoval: typeof recordAgentRemoval
   settle: typeof settleIfConnected
-}
+} & VaultTokenDeps
 
-type HostDevice = {
+export type HostDevice = {
   target: { userId: string; actorId: string; deviceId: string; teamId: string }
   device: AgentDevice
   presence: LocalRuntimePresence
@@ -102,6 +105,7 @@ export function createDeviceAgentRoutes(
     getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
     createInstance: createLocalAgentInstance,
     removeInstance: removeLocalAgentInstance,
+    ...vaultTokenDeps,
     forgetAgent: removeDeviceAgent,
     renameAgent: renameDeviceAgent,
     recordAddition: recordAgentAddition,
@@ -160,6 +164,13 @@ export function createDeviceAgentRoutes(
     const body = c.req.valid('json')
     const host = await hostDevice(c, 'manage', body.teamId)
     const { target, device } = host
+
+    if (tooOldFor(host.presence, body.provider))
+      throw new AppError(
+        409,
+        'runtime_outdated',
+        `Nuphos on this computer is too old to add ${runtimeLabel(body.provider)}. Update it there, then try again.`,
+      )
     const { deviceId } = target
     const instanceId = body.instanceId ?? randomUUID()
     // The host answers an id it has as a retry, so only a new agent is noted, and before the
@@ -281,6 +292,8 @@ export function createDeviceAgentRoutes(
 
     return c.body(null, 204)
   })
+
+  vaultTokenRoutes(routes, { hostDevice, removableBy, ...deps })
 
   return routes
 }

@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { agentMessages } from '@/lib/agent/db'
 import { parseMessageMetadata } from '@/lib/agent/message-metadata'
 import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
-import { hasQueuedTranscriptMessage } from '@/lib/agent/pending-queue'
+import { hasQueuedTranscriptMessage, takePendingUserMessages } from '@/lib/agent/pending-queue'
 import { sessionReleased } from '@/lib/agent/session-released'
 import { startTraceSpan } from '@/lib/agent/tracing'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
@@ -216,7 +216,7 @@ export async function launchQueuedChatTurn(
       { projection: { _id: 1 } },
     ))
   ) {
-    releaseClaim()
+    await takePendingUserMessages(conversation.userId, sessionId, [item]).finally(releaseClaim)
 
     return
   }

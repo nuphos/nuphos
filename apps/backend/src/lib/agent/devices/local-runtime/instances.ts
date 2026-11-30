@@ -10,25 +10,57 @@ import { DeviceRuntimeSocket } from './socket'
 import type { AgentInstance, RemovableAgent } from './protocol'
 import type { DeviceRuntimeSocketDeps } from './socket'
 
+/** The Claude Code tokens a computer found among the items shared with it; never a value. */
+const vaultTokensSchema = z.object({
+  /** Whose vaults the computer is in. */
+  vaults: z.array(z.string().max(64)).max(100),
+  tokens: z
+    .array(
+      z.object({
+        owner: z.string().max(64),
+        ownerName: z.string().max(200),
+        item: z.string().max(128),
+      }),
+    )
+    .max(200),
+  /** The one the agent asked about signs in with now, if any. */
+  current: z
+    .object({ owner: z.string().max(64), item: z.string().max(128) })
+    .nullable()
+    .optional(),
+})
+
+export type VaultTokens = z.infer<typeof vaultTokensSchema>
+
 const responseSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
     instance: agentInstanceSchema.optional(),
     display: z.number().int().min(0).max(255).optional(),
     enabled: z.boolean().optional(),
+    vault: vaultTokensSchema.optional(),
   }),
   z.object({ ok: z.literal(false), error: z.string().max(500) }),
 ])
 
 type Target = { userId: string; actorId: string; deviceId: string; teamId: string }
 type Options = { deps?: DeviceRuntimeSocketDeps; timeoutMs?: number }
-type Answer = { instance?: AgentInstance; display?: number; enabled?: boolean }
+type Answer = { instance?: AgentInstance; display?: number; enabled?: boolean; vault?: VaultTokens }
 
 /** One request over the device's own tunnel; the host answers once and closes. */
 function requestInstances(
   target: Target,
   body: {
-    method: 'create' | 'commit' | 'remove' | 'reset' | 'desktop' | 'update' | 'autoInstall'
+    method:
+      | 'create'
+      | 'commit'
+      | 'remove'
+      | 'reset'
+      | 'desktop'
+      | 'update'
+      | 'autoInstall'
+      | 'vaultTokens'
+      | 'useVaultToken'
   } & Record<string, unknown>,
   options: Options,
 ): Promise<Answer> {
@@ -190,4 +222,45 @@ export async function setLocalAutoInstall(
 /** Has the computer's Nuphos Desktop restart into the update it staged; it refuses while busy. */
 export async function updateLocalApp(target: Target, options: Options = {}): Promise<void> {
   await requestInstances(target, { method: 'update' }, options)
+}
+
+/** The Claude Code tokens shared with the computer: it opens each item itself, and answers who and which item only. */
+export async function listLocalVaultTokens(
+  target: Target,
+  instanceId?: string,
+  options: Options = {},
+): Promise<VaultTokens> {
+  // Each item is read and opened on the computer.
+  const { vault } = await requestInstances(
+    target,
+    { method: 'vaultTokens', ...(instanceId && { instanceId }) },
+    { timeoutMs: 30_000, ...options },
+  )
+
+  if (!vault)
+    throw new AppError(
+      502,
+      'agent_instance_invalid_response',
+      'The computer returned an invalid answer.',
+    )
+
+  return vault
+}
+
+/**
+ * Has an added Claude Code sign in with a Vault item, or with none again (`null`). The
+ * computer keeps which item, never its value, and answers once the agent signs in with it.
+ */
+export async function useLocalVaultToken(
+  target: Target,
+  instanceId: string,
+  token: { owner: string; item: string } | null,
+  options: Options = {},
+): Promise<void> {
+  // Restarting the agent waits for it to stop, as removal does.
+  await requestInstances(
+    target,
+    { method: 'useVaultToken', instanceId, vault: token },
+    { timeoutMs: 45_000, ...options },
+  )
 }
