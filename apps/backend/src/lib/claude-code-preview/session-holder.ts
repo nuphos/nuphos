@@ -37,16 +37,28 @@ export function holdSession(session: TeamSession): void {
 
 /**
  * This replica's pass over the sessions it holds: it lets go of the ones nothing
- * will prompt again — only the ones still claimed here, so a session another
+ * will prompt again — only the ones no other replica holds, so a session another
  * replica resumed for a turn of its own is left to it — then renews the rest.
  */
 export async function sweepHeldSessions(): Promise<void> {
   try {
-    await releaseArchivedSessions(claimSession)
+    await releaseArchivedSessions(holdsSession)
   } catch (error) {
     logError('agent.openab_session.release_failed', error, {})
   }
   await renewHeldSessions()
+}
+
+/**
+ * Who the claim says the session is: nobody's, this replica's, or another's. Only
+ * read, because the sweep is about to let the session go — taking the claim would
+ * leave this replica's id on a key nothing renews, and refuse the next replica to
+ * resume that session for the rest of the TTL.
+ */
+export async function holdsSession(session: TeamSession): Promise<boolean> {
+  const holder = await withRedis((redis) => redis.get(holderKey(session.openabSessionId)))
+
+  return holder === null || holder === replicaId
 }
 
 /** False while another live replica holds the session; a lapsed claim goes to the first to ask. */

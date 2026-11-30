@@ -1,5 +1,5 @@
 // #5002, with `bun scripts/e2e/run-session-release.ts`: archiving a conversation hands its runtime
-// session back, and an idle one nobody archived keeps hers. Real backend, MongoDB and OpenAB with
+// session back, and an idle one nobody archived keeps its own. Real backend, MongoDB and OpenAB with
 // the scripted agent, so the close goes through the gateway and the pool.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -104,12 +104,12 @@ try {
   for (const line of reset) console.log(`  ${line.trim()}`)
   check('the pool reset the session the close named', reset.length === 1)
 
-  // 3. The conversation nobody archived keeps hers through further sweeps, and answers again
-  //    on the same session: no new one is opened for her.
+  // 3. The conversation nobody archived keeps its own through further sweeps, and answers again
+  //    on the same session: no new one is opened for it.
   await new Promise((wait) => setTimeout(wait, SWEEP_MS * 2))
   check('no release for the conversation nobody archived', released(from, kept).length === 0)
   await say(kept, 'still-here')
-  check('the idle conversation answered on the session she already had', opened() === 2)
+  check('the idle conversation answered on the session it already had', opened() === 2)
 
   console.log(`\nAll of the backend's own lines for this archive:`)
   for (const line of backendLog(from).filter((l) => l.includes('openab_session'))) {
