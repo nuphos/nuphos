@@ -10,6 +10,10 @@ const quoted = (value) => `"${value.replaceAll('"', '\\"')}"`
  *
  * Lives here, beside the runtime's own launches, because the desktop app and the agent
  * image both launch these CLIs and only an `.mjs` module can be imported by both.
+ *
+ * For the paths and flags this runtime builds itself, not for anything a user or a remote
+ * caller supplies: a quoted argument still goes through cmd.exe, which expands `%VAR%` and
+ * reads a backslash before the closing quote as escaping it.
  */
 export function cmdShell(file, args = []) {
   if (!file.endsWith('.cmd')) return { file, args, shell: false }
