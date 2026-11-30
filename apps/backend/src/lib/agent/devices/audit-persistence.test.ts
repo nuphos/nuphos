@@ -10,10 +10,7 @@ const records = new Map<string, DeviceExecAuditEntry>()
 const failures: string[] = []
 let unavailable = false
 const collection = {
-  updateOne: (
-    filter: { operationId: { $eq: string } },
-    update: { $set: DeviceExecAuditEntry },
-  ) => {
+  updateOne: (filter: { operationId: { $eq: string } }, update: { $set: DeviceExecAuditEntry }) => {
     if (unavailable) throw new Error('synthetic database outage')
     records.set(filter.operationId.$eq, update.$set)
 
