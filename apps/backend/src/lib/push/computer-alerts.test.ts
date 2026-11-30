@@ -52,12 +52,13 @@ const change = (online: boolean) =>
     body: 'Agents',
   }) as const
 
-const signedOut = {
-  deviceId: 'mac-1',
-  state: 'signed_out',
-  title: 'Claude Code is signed out on MacBook Pro',
-  body: 'Conversations',
-} as const
+const signedOut = (agent: string) =>
+  ({
+    deviceId: 'mac-1',
+    state: `signed_out:local_user-1_mac-1_${agent}`,
+    title: `${agent} is signed out on MacBook Pro`,
+    body: 'Conversations',
+  }) as const
 
 beforeEach(() => {
   phones = [phone('aa'), phone('bb')]
@@ -95,16 +96,32 @@ describe('computer alerts', () => {
     const alert = alerts()
 
     await alert('user-1', change(false))
-    await alert('user-1', signedOut)
+    await alert('user-1', signedOut('codex'))
 
     expect(sent).toHaveLength(4)
     expect(sent[2]?.payload).toEqual({
       aps: {
-        alert: { title: 'Claude Code is signed out on MacBook Pro', body: 'Conversations' },
+        alert: { title: 'codex is signed out on MacBook Pro', body: 'Conversations' },
         sound: 'default',
       },
       accountId: 'user-1',
     })
+  })
+
+  test("each agent's sign-out is its own alert, and the computer's presence replaces neither", async () => {
+    const alert = alerts()
+
+    // Both logins expired while the laptop slept: one report, two sign-outs.
+    await alert('user-1', signedOut('claude-code'))
+    await alert('user-1', signedOut('codex'))
+    await alert('user-1', change(true))
+
+    // Both phones heard all three, and no alert's collapse id replaces another's.
+    expect(sent.map((request) => request.collapseId)).toEqual([
+      ...Array(2).fill('computer:mac-1:signed_out:local_user-1_mac-1_claude-code'),
+      ...Array(2).fill('computer:mac-1:signed_out:local_user-1_mac-1_codex'),
+      ...Array(2).fill('computer:mac-1'),
+    ])
   })
 
   test('explicit account subscriptions replace legacy phone preferences and skip Android', async () => {

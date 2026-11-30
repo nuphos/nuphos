@@ -85,6 +85,7 @@ async function reportSignedOut(userId: string, deviceId: string, agent: Register
     conversation_count: conversationCount,
   })
   await agentSignedOut(userId, deviceId, {
+    runtimeId,
     label: agent.label ?? runtimeLabel(runtimeProvider(agent.provider)),
     conversations: conversationCount,
   }).catch((error: unknown) => {

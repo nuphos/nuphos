@@ -96,13 +96,21 @@ describe('presence alerts', () => {
 
 // #4489: a lost sign-in reaches the people who can end it, before a turn fails.
 describe('agent sign-out alerts', () => {
-  test('the same people hear it, with what is waiting', async () => {
-    await agentSignedOut('owner', 'mac-1', { label: 'Claude Code', conversations: 3 }, deps)
+  const claude = { runtimeId: 'local_owner_mac-1', label: 'Claude Code', conversations: 3 }
+
+  test('only the owner, who can sign it in again, hears it, with what is waiting', async () => {
+    // Shared with the team: a teammate cannot sign an agent in on someone else's computer.
+    const shared = {
+      ...deps,
+      getDevice: async () => ({ ...mac, access: [{ teamId: 't', everyone: true }] }) as AgentDevice,
+    }
+
+    await agentSignedOut('owner', 'mac-1', claude, shared)
 
     expect(sent).toEqual([
       {
         userIds: ['owner'],
-        state: 'signed_out',
+        state: 'signed_out:local_owner_mac-1',
         title: 'Claude Code is signed out on MacBook Pro',
         body: "3 conversations on it can't run until you sign it in again on that computer.",
       },
@@ -110,7 +118,7 @@ describe('agent sign-out alerts', () => {
   })
 
   test('an unknown count still says what to do', async () => {
-    await agentSignedOut('owner', 'mac-1', { label: 'Codex', conversations: null }, deps)
+    await agentSignedOut('owner', 'mac-1', { ...claude, conversations: null }, deps)
 
     expect(sent[0]?.body).toBe(
       "Conversations on it can't run until you sign it in again on that computer.",
@@ -118,12 +126,7 @@ describe('agent sign-out alerts', () => {
   })
 
   test('a computer that is gone alerts nobody', async () => {
-    await agentSignedOut(
-      'owner',
-      'mac-1',
-      { label: 'Codex', conversations: 1 },
-      { ...deps, getDevice: async () => null },
-    )
+    await agentSignedOut('owner', 'mac-1', claude, { ...deps, getDevice: async () => null })
 
     expect(sent).toEqual([])
   })

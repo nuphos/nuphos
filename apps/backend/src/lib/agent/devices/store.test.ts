@@ -496,11 +496,24 @@ describe('an agent that signs out', () => {
         userIds: ['u1'],
         change: {
           deviceId: 'mac-1',
-          state: 'signed_out',
+          state: `signed_out:local_u1_mac-1_codex_${work}`,
           title: 'Codex is signed out on Yuanlin’s MacBook Pro',
           body: "2 conversations on it can't run until you sign it in again on that computer.",
         },
       },
+    ])
+  })
+
+  // Both logins expire while a laptop sleeps, so the first report after it wakes carries both.
+  test('alerts for each agent that signed out in one report', async () => {
+    await recordDeviceAgents('u1', 'mac-1', {
+      ...report(false),
+      agents: { 'claude-code': { cli: { installed: true, loggedIn: false } } },
+    } as unknown as LocalRuntimeStatus)
+
+    expect(alerted.map(({ change }) => [change.state, change.title])).toEqual([
+      ['signed_out:local_u1_mac-1', 'Claude Code is signed out on Yuanlin’s MacBook Pro'],
+      [`signed_out:local_u1_mac-1_codex_${work}`, 'Codex is signed out on Yuanlin’s MacBook Pro'],
     ])
   })
 })
