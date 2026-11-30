@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 
 import { resolvePreviewToolContext } from './preview-tool-context-resolve'
 import { previewToolModules } from './preview-tools'
+import { DISPATCH_INSTRUCTIONS } from './preview-tools/antigravity-dispatcher'
 
 import type { PreviewToolContext, PreviewToolModule } from './preview-tool-context'
 import type { McpSurface, ToolHandler } from '@/lib/mcp/protocol'
@@ -41,25 +42,17 @@ export const NUPHOS_TOOLS_INSTRUCTIONS =
   }When the user asks for an artifact, a document, or to see HTML, an SVG or a full file ` +
   `rendered, show it with render_artifact; it opens beside the chat. ${CALLS}`
 
-/** The same guidance limited to the tools Antigravity keeps (ANTIGRAVITY_TOOLS). */
-export const ANTIGRAVITY_TOOLS_INSTRUCTIONS =
-  `Nuphos's native tools for this conversation, limited to what fits Antigravity's tool ` +
-  `budget: memory (save_memory / memory_get), sub-agents (create_thread / ` +
-  `send_message_to_thread), Task reporting (report_task / update_self), decisions, commands ` +
-  `on the user's devices (local_exec) and channels (channel_read / channel_post). Charts, ` +
-  `artifacts, listing conversations, Kubernetes access and Desktop browser or ` +
-  `terminal tools are not available here; say so rather than looking for them. ${SUB_AGENTS}${
-    DECISIONS
-  }${CALLS}`
-
 export function nuphosToolsSurface(
   modules: readonly PreviewToolModule[],
   agentRuntime?: string,
 ): McpSurface {
   return {
     serverName: 'nuphos-tools',
+    // Antigravity sees one dispatcher instead of the tools, so it is told how to reach them.
     instructions:
-      agentRuntime === 'antigravity' ? ANTIGRAVITY_TOOLS_INSTRUCTIONS : NUPHOS_TOOLS_INSTRUCTIONS,
+      agentRuntime === 'antigravity'
+        ? DISPATCH_INSTRUCTIONS + NUPHOS_TOOLS_INSTRUCTIONS
+        : NUPHOS_TOOLS_INSTRUCTIONS,
     toolDefinitions: modules.flatMap((module) => [...module.definitions]),
   }
 }
