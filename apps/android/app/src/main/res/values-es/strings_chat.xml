@@ -228,7 +228,6 @@
     <string name="chat_bot_instructions_edit">Editar instrucciones</string>
     <string name="chat_bot_instructions_none">Todavía ninguno</string>
     <string name="chat_dock_browser_tabs">Dock</string>
-    <string name="chat_dock_no_browser_tabs">No hay pestañas abiertas</string>
     <string name="chat_dock_web_address">Dirección web</string>
     <string name="chat_dock_open_tab">Nueva pestaña</string>
     <string name="chat_dock_close_tab">Cerrar pestaña</string>

@@ -168,8 +168,6 @@
     <string name="shell_desktop_scroll_up">Gulir ke atas</string>
     <string name="shell_desktop_scroll_down">Gulir ke bawah</string>
     <string name="shell_desktop_type_on">Ketik di desktop</string>
-    <string name="shell_desktop_typing">Mengetik…</string>
-    <string name="shell_desktop_type">Ketik</string>
     <string name="shell_inbox_snoozed">Ditunda</string>
     <string name="shell_inbox_unsnooze">Batalkan tunda</string>
     <string name="desktop_fit_window">Paskan ke jendela depan</string>

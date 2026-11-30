@@ -111,6 +111,7 @@ internal class RfbProtocol(
         const val MAX_PIXELS=6_291_456L
         fun be16(n: Int)=byteArrayOf((n ushr 8).toByte(),n.toByte())
         fun be32(n: Int)=byteArrayOf((n ushr 24).toByte(),(n ushr 16).toByte(),(n ushr 8).toByte(),n.toByte())
+        // Nuphos Mac extension: screen ID 1 fits the foreground window; ID 0 restores the full display.
         fun setDesktopSize(width: Int, height: Int, window: Boolean): ByteArray {
             require(width in 64..65535 && height in 64..65535)
             return byteArrayOf(251.toByte(), 0) + be16(width) + be16(height) + byteArrayOf(1, 0) +

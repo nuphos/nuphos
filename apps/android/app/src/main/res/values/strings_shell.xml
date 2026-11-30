@@ -193,8 +193,6 @@
     <string name="shell_desktop_scroll_up">Scroll up</string>
     <string name="shell_desktop_scroll_down">Scroll down</string>
     <string name="shell_desktop_type_on">Type on desktop</string>
-    <string name="shell_desktop_typing">Typing…</string>
-    <string name="shell_desktop_type">Type</string>
     <string name="shell_inbox_snoozed">Snoozed</string>
     <string name="shell_inbox_unsnooze">Unsnooze</string>
     <string name="desktop_fit_window">Fit the front window</string>

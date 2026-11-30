@@ -168,8 +168,6 @@
     <string name="shell_desktop_scroll_up">เลื่อนขึ้น</string>
     <string name="shell_desktop_scroll_down">เลื่อนลง</string>
     <string name="shell_desktop_type_on">พิมพ์บนเดสก์ท็อป</string>
-    <string name="shell_desktop_typing">กำลังพิมพ์…</string>
-    <string name="shell_desktop_type">พิมพ์</string>
     <string name="shell_inbox_snoozed">เลื่อนไว้</string>
     <string name="shell_inbox_unsnooze">ยกเลิกการเลื่อน</string>
     <string name="desktop_fit_window">พอดีกับหน้าต่างด้านหน้า</string>
