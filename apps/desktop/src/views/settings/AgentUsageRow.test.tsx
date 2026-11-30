@@ -140,7 +140,10 @@ test('a runtime on a Vault token says its usage is not reported', async () => {
 
   try {
     vault = { current: token, token }
-    assert.match((await row(unreported)).text, /Not reported for Vault tokens/u)
+    const { text } = await row(unreported)
+
+    assert.match(text, /Not reported/u)
+    assert.doesNotMatch(text, /for Vault tokens|has not reported/u)
     vault = null
     assert.match((await row(unreported)).text, /has not reported usage yet/u)
   } finally {

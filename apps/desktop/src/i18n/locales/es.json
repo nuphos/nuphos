@@ -3217,6 +3217,7 @@
   "Not recorded": "Sin registrar",
   "Not reported": "No informado",
   "Not reported for Vault tokens": "No se informa con tokens del Vault",
+  "Not reported for Vault tokens. Claude reports usage only when signed in with a Claude account.": "No se informa con tokens del Vault. Claude solo informa el uso con una sesión de cuenta de Claude.",
   "Not required. Connect Gmail, Google Drive or Google Calendar in Connectors.": "No es necesario. Conecta Gmail, Google Drive o Google Calendar en Conectores.",
   "Not run": "No ejecutado",
   "Not run yet": "Aún no se ha ejecutado",

@@ -4,12 +4,7 @@ import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
-import {
-  mostConstrainedWindow,
-  quotaNote,
-  quotaWindowLine,
-  vaultUsage,
-} from '../../lib/runtimeQuota'
+import { mostConstrainedWindow, quotaNote, quotaWindowLine } from '../../lib/runtimeQuota'
 
 import { agentDisplayName, agentOffline, agentRunsOn } from './agentPresentation'
 import { STATUS_DOT } from './runtimePresentation'
@@ -44,14 +39,21 @@ function limitRuns(peak: readonly MetricPoint[]): { left: number; width: number 
 }
 
 /** The busiest plan window as a bar, red and marked Limit once used up; every window on hover. */
-function PlanUsed({ quota }: { quota: RuntimeQuota | undefined }) {
+function PlanUsed({ quota, vault }: { quota: RuntimeQuota | undefined; vault: boolean }) {
   const worst = mostConstrainedWindow(quota)
 
   if (!worst) {
-    const note = quotaNote(quota)
+    // Claude reports no usage for a Vault token; the column is too narrow for why.
+    const unreported = vault && quota !== undefined
+    const note = unreported ? t('Not reported') : quotaNote(quota)
+    const title = unreported
+      ? t(
+          'Not reported for Vault tokens. Claude reports usage only when signed in with a Claude account.',
+        )
+      : note
 
     return (
-      <span title={note ?? undefined} className="truncate text-[11px] text-tertiary">
+      <span title={title ?? undefined} className="truncate text-[11px] text-tertiary">
         {note ?? '—'}
       </span>
     )
@@ -176,7 +178,7 @@ export function AgentUsageRow({
           </span>
         </span>
       </span>
-      <PlanUsed quota={vaultUsage(quota, vault !== null)} />
+      <PlanUsed quota={quota} vault={vault !== null} />
       <span className="relative hidden h-2 overflow-hidden rounded-sm bg-surface-sunken @3xl:block">
         {peak &&
           limitRuns(peak).map((run) => (

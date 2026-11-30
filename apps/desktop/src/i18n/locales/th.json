@@ -3217,6 +3217,7 @@
   "Not recorded": "ไม่ได้บันทึก",
   "Not reported": "ไม่ได้รายงาน",
   "Not reported for Vault tokens": "ไม่รายงานสำหรับโทเค็น Vault",
+  "Not reported for Vault tokens. Claude reports usage only when signed in with a Claude account.": "ไม่รายงานสำหรับโทเค็น Vault Claude จะรายงานการใช้งานเฉพาะเมื่อลงชื่อเข้าใช้ด้วยบัญชี Claude เท่านั้น",
   "Not required. Connect Gmail, Google Drive or Google Calendar in Connectors.": "ไม่จำเป็น เชื่อมต่อ Gmail, Google Drive หรือ Google ปฏิทินได้ในตัวเชื่อมต่อ",
   "Not run": "ไม่ได้รัน",
   "Not run yet": "ยังไม่ได้เรียกใช้",

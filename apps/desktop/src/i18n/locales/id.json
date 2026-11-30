@@ -3217,6 +3217,7 @@
   "Not recorded": "Tidak tercatat",
   "Not reported": "Tidak dilaporkan",
   "Not reported for Vault tokens": "Tidak dilaporkan untuk token Vault",
+  "Not reported for Vault tokens. Claude reports usage only when signed in with a Claude account.": "Tidak dilaporkan untuk token Vault. Claude hanya melaporkan penggunaan saat masuk dengan akun Claude.",
   "Not required. Connect Gmail, Google Drive or Google Calendar in Connectors.": "Tidak wajib. Hubungkan Gmail, Google Drive, atau Google Kalender di Konektor.",
   "Not run": "Tidak dijalankan",
   "Not run yet": "Belum dijalankan",
