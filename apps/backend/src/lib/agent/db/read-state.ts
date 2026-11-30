@@ -110,14 +110,32 @@ export async function markConversationRead(
 /**
  * The app badge: the owner's unread conversations they watch, archived ones
  * excluded. Read markers are the owner's alone, so a teammate's conversation
- * a user watches alerts them but never counts here.
+ * a user watches alerts them but never counts here. A Bot in a chat is listed
+ * only as that chat, which is what gets read, so the Bot's own turns never count.
  */
 export async function countUnreadConversations(userId: string, teamId?: string): Promise<number> {
-  return await agentConversations().countDocuments({
+  const unread = {
     userId,
     ...(teamId ? { teamId } : {}),
     archivedAt: { $exists: false },
     watcherIds: userId,
     $expr: { $gt: [{ $ifNull: ['$activitySeq', 0] }, { $ifNull: ['$readSeq', 0] }] },
+  }
+  const bots = await agentConversations().distinct('sessionId', {
+    ...unread,
+    kind: { $ne: 'channel' },
+    avatar: { $type: 'string' },
+  })
+  const chatted = bots.length
+    ? await agentConversations().distinct('agentSessionIds', {
+        kind: 'channel',
+        agentSessionIds: { $in: bots },
+        archivedAt: { $exists: false },
+      })
+    : []
+
+  return await agentConversations().countDocuments({
+    ...unread,
+    sessionId: { $nin: bots.filter((bot) => chatted.includes(bot)) },
   })
 }
