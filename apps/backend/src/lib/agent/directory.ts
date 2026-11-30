@@ -1,119 +1,31 @@
-import { db } from '@/lib/db'
-import { logError } from '@/lib/observability'
+import { ObjectId } from 'mongodb'
 
-import type { Collection } from 'mongodb'
+import { teams, users } from '@/lib/identity/shared'
 
-type DirectoryUser = {
-  id: string
-  name?: string
-  username?: string
-  avatarURL?: string
+/** The valid ObjectIds among `ids`; anything else names no account. */
+function objectIds(ids: readonly string[]): ObjectId[] {
+  return Array.from(
+    new Set(ids.filter((id) => typeof id === 'string' && ObjectId.isValid(id))),
+  ).map((id) => new ObjectId(id))
 }
 
-type DirectoryTeam = {
-  id: string
-  name?: string
-  avatarUrl?: string
-}
-
-export type CachedUser = {
-  _id: string
-  name: string
-  username: string
-  avatarURL: string
-  updatedAt: Date
-}
-
-export type CachedTeam = {
-  _id: string
-  name: string
-  avatarUrl: string
-  updatedAt: Date
-}
-
-const USER_COLLECTION = 'agent_user_directory'
-const TEAM_COLLECTION = 'agent_team_directory'
-
-const userDirectory = (): Collection<CachedUser> => db().collection<CachedUser>(USER_COLLECTION)
-const teamDirectory = (): Collection<CachedTeam> => db().collection<CachedTeam>(TEAM_COLLECTION)
-
-// Cached entries expire after 30 days so renamed users / re-imaged teams
-// refresh organically the next time the owner authenticates.
-const DIRECTORY_TTL_SECONDS = 60 * 60 * 24 * 30
-
-export async function setupDirectoryIndexes(): Promise<void> {
-  await Promise.all([
-    userDirectory()
-      .createIndex(
-        { updatedAt: 1 },
-        { expireAfterSeconds: DIRECTORY_TTL_SECONDS, background: true },
-      )
-      .catch((err: unknown) => {
-        logError('agent.directory.user_ttl_index_create_failed', err)
-      }),
-    teamDirectory()
-      .createIndex(
-        { updatedAt: 1 },
-        { expireAfterSeconds: DIRECTORY_TTL_SECONDS, background: true },
-      )
-      .catch((err: unknown) => {
-        logError('agent.directory.team_ttl_index_create_failed', err)
-      }),
-  ])
-}
-
-export function upsertCachedUser(user: DirectoryUser): void {
-  if (!user.id) return
-  userDirectory()
-    .updateOne(
-      { _id: user.id },
-      {
-        $set: {
-          name: user.name ?? '',
-          username: user.username ?? '',
-          avatarURL: user.avatarURL ?? '',
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true },
-    )
-    .catch((err: unknown) => {
-      logError('agent.directory.user_upsert_failed', err, { user_id: user.id })
-    })
-}
-
-export function upsertCachedTeam(team: DirectoryTeam): void {
-  if (!team.id) return
-  teamDirectory()
-    .updateOne(
-      { _id: team.id },
-      {
-        $set: {
-          name: team.name ?? '',
-          avatarUrl: team.avatarUrl ?? '',
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true },
-    )
-    .catch((err: unknown) => {
-      logError('agent.directory.team_upsert_failed', err, { team_id: team.id })
-    })
-}
-
-export async function fetchCachedUsers(
+/**
+ * Display names for user ids, read from the accounts themselves so they are
+ * current. Deleted accounts still resolve; an unknown id is left out.
+ */
+export async function fetchDirectoryUsers(
   userIds: readonly string[],
 ): Promise<Record<string, { name: string; username: string; avatarURL: string }>> {
-  const ids = Array.from(new Set(userIds.filter((id) => typeof id === 'string' && id.length > 0)))
+  const ids = objectIds(userIds)
 
   if (!ids.length) return {}
-  const docs = await userDirectory()
+  const docs = await users()
     .find({ _id: { $in: ids } }, { projection: { name: 1, username: 1, avatarURL: 1 } })
     .toArray()
   const out: Record<string, { name: string; username: string; avatarURL: string }> = {}
 
   for (const doc of docs) {
-    out[doc._id] = {
+    out[doc._id.toHexString()] = {
       name: doc.name ?? '',
       username: doc.username ?? '',
       avatarURL: doc.avatarURL ?? '',
@@ -123,19 +35,20 @@ export async function fetchCachedUsers(
   return out
 }
 
-export async function fetchCachedTeams(
+/** Display names for team ids, read from the teams themselves. */
+export async function fetchDirectoryTeams(
   teamIds: readonly string[],
 ): Promise<Record<string, { name: string; avatarUrl: string }>> {
-  const ids = Array.from(new Set(teamIds.filter((id) => typeof id === 'string' && id.length > 0)))
+  const ids = objectIds(teamIds)
 
   if (!ids.length) return {}
-  const docs = await teamDirectory()
+  const docs = await teams()
     .find({ _id: { $in: ids } }, { projection: { name: 1, avatarUrl: 1 } })
     .toArray()
   const out: Record<string, { name: string; avatarUrl: string }> = {}
 
   for (const doc of docs) {
-    out[doc._id] = {
+    out[doc._id.toHexString()] = {
       name: doc.name ?? '',
       avatarUrl: doc.avatarUrl ?? '',
     }

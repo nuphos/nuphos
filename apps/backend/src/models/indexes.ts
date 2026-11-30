@@ -13,17 +13,16 @@ import { dropOrphanedShareState } from '@/lib/agent/devices/local-share-orphans'
 import { setupShareApprovalIndexes } from '@/lib/agent/devices/local-share-store'
 import { setupShareTrustIndexes } from '@/lib/agent/devices/local-share-trust'
 import { setupAgentDeviceIndexes } from '@/lib/agent/devices/store'
-import { setupDirectoryIndexes } from '@/lib/agent/directory'
 import { runMemoryProviderSetup } from '@/lib/agent/memory-slots'
 import { setupMemoryAttributionIndexes } from '@/lib/agent/memory-slots/attribution-store'
 import { setupMemoryIngestEventIndexes } from '@/lib/agent/memory-slots/ingest-events'
 import { setupPreviewMemoryActivityIndexes } from '@/lib/agent/memory-slots/preview-activity-store'
 import { setupPlanIndexes } from '@/lib/agent/plans'
+import { setupReminderIndexes } from '@/lib/agent/reminders'
 import { setupSkillMetadataIndexes } from '@/lib/agent/skill-store/metadata'
 import { setupTodoIndexes } from '@/lib/agent/todos'
 import { setupTokenUsageIndexes } from '@/lib/agent/token-usage'
 import { setupTriggerIndexes } from '@/lib/agent/trigger-db'
-import { setupReminderIndexes } from '@/lib/agent/reminders'
 import { setupTriggerHistoryIndexes } from '@/lib/agent/trigger-history'
 import { setupRuntimeAuthRefusalIndexes } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { setupRuntimeImageAuditIndexes } from '@/lib/claude-code-preview/runtime-image-audit'
@@ -104,7 +103,6 @@ export async function setupIndexes(): Promise<void> {
     ['invitations', setupInvitationIndexes],
     ['agent', setupAgentIndexes],
     ['token-usage', setupTokenUsageIndexes],
-    ['directory', setupDirectoryIndexes],
     ['triggers', setupTriggerIndexes],
     ['trigger-history', setupTriggerHistoryIndexes],
     ['reminders', setupReminderIndexes],
