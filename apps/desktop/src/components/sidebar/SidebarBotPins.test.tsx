@@ -69,7 +69,13 @@ function Harness() {
   )
 }
 
-test('a pinned Bot right-click shows all the normal Bot menu actions', async () => {
+async function withDom(
+  element: ReturnType<typeof createElement>,
+  check: (
+    container: ReturnType<Window['document']['createElement']>,
+    dom: Window,
+  ) => Promise<void> | void,
+) {
   const dom = new Window()
   const values = {
     window: dom,
@@ -95,7 +101,20 @@ test('a pinned Bot right-click shows all the normal Bot menu actions', async () 
   const root = createRoot(container as unknown as HTMLElement)
 
   try {
-    await act(() => root.render(createElement(Harness)))
+    await act(() => root.render(element))
+    await check(container, dom)
+  } finally {
+    await act(() => root.unmount())
+    await dom.happyDOM.close()
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+}
+
+test('a pinned Bot right-click shows all the normal Bot menu actions', async () => {
+  await withDom(createElement(Harness), async (container, dom) => {
     const button = container.querySelector('[data-bot-pin-key]')
 
     assert.ok(button)
@@ -121,12 +140,43 @@ test('a pinned Bot right-click shows all the normal Bot menu actions', async () 
         'Archive Bot',
       ],
     )
-  } finally {
-    await act(() => root.unmount())
-    await dom.happyDOM.close()
-    for (const [key, descriptor] of original) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
-      else Reflect.deleteProperty(globalThis, key)
-    }
-  }
+  })
+})
+
+function pins(item: Item) {
+  return createElement(SidebarBotPins, {
+    bots: [item],
+    pinned: () => true,
+    toggle: ignore,
+    onSelect: ignore,
+    onItemMenu: ignore,
+    teamId: 'team',
+    children: null,
+  })
+}
+
+for (const [dot, label] of [
+  ['unread', 'Unread reply'],
+  ['waiting', 'Needs your input'],
+] as const) {
+  test(`a pinned Bot with a ${dot} dot shows it on its face`, async () => {
+    await withDom(pins({ ...bot, dot }), (container) => {
+      const face = container.querySelector('[data-bot-pin-key]')
+
+      assert.ok(face)
+      assert.deepEqual(
+        [...face.querySelectorAll('[role=img]')].map((mark) => mark.getAttribute('aria-label')),
+        [label],
+      )
+    })
+  })
+}
+
+test('a pinned Bot error mark takes the place of its dot', async () => {
+  const error = createElement('span', { 'data-error-mark': true })
+
+  await withDom(pins({ ...bot, dot: 'unread', trailing: error }), (container) => {
+    assert.ok(container.querySelector('[data-bot-pin-key] [data-error-mark]'))
+    assert.equal(container.querySelector('[data-bot-pin-key] [role=img]'), null)
+  })
 })
