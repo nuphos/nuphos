@@ -139,6 +139,11 @@ enum AgentChatAPI {
         try await send("PUT", "push/live-activities", token: token, body: activity, timeout: 15)
     }
 
+    /// `DELETE /push/live-activities/:token`: the card was dismissed or ended.
+    static func unregisterLiveActivity(token: String, liveActivityToken: String) async throws {
+        try await send("DELETE", "push/live-activities/\(liveActivityToken)", token: token, body: Optional<Int>.none, timeout: 10)
+    }
+
     /// `DELETE /push/devices/:token`.
     static func unregisterPushDevice(token: String, deviceToken: String) async throws {
         try await send("DELETE", "push/devices/\(deviceToken)", token: token, body: Optional<Int>.none, timeout: 10)
@@ -190,6 +195,18 @@ enum AgentChatAPI {
         let channelId = try JSONDecoder().decode(Created.self, from: data).sessionId
         _ = try await send("POST", "agent/conversations/\(channelId)/agents", query: query, token: token, body: ["sessionId": botId])
         return channelId
+    }
+
+    /// `agent/conversations/:id/participants` and `…/access`, a Task's or a chat's:
+    /// every call answers with the whole access state.
+    static func access<B: Encodable>(
+        _ method: String, _ path: String, body: B?, token: String, teamId: String, sessionId: String
+    ) async throws -> SessionAccess {
+        let data = try await send(
+            method, "agent/conversations/\(sessionId)/\(path)",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: body, timeout: 12
+        )
+        return try JSONDecoder().decode(SessionAccess.self, from: data)
     }
 
     private struct Created: Decodable { let sessionId: String }

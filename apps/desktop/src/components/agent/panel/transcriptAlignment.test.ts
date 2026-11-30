@@ -57,10 +57,11 @@ test('a stored message with nothing to show keeps its index, so the tail replace
   assert.deepEqual(userIds(replay(tabWith([...loaded, sent]), 3)), ['u0', 'u3'])
 })
 
-test('history missing a stored message repeats the prompt: why loading must not drop one', () => {
+test('history missing a stored message keeps the sent prompt once, as the tail cannot place it', () => {
+  // The tail's index counts the missing message, so it would land past the sent copy (#5411).
   const dropped = [text('u0', 'user', 'Check the videos'), text('a1', 'assistant', 'Checked')]
 
-  assert.deepEqual(userIds(replay(tabWith([...dropped, sent]), 1)), ['u0', 'u3', 'u3'])
+  assert.deepEqual(userIds(replay(tabWith([...dropped, sent]), 3)), ['u0', 'u3'])
 })
 
 test('only messages with something to draw are shown, and count as the last message', () => {

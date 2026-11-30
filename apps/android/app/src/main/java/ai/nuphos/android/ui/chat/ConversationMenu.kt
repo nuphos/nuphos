@@ -32,6 +32,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
     var busy by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val actionFailed = stringResource(R.string.chat_action_failed_retry)
+    var dock by remember(session) { mutableStateOf(false) }
     fun perform(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -53,6 +54,10 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
             share = true
         })
         if (session.canOpenDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_desktop)) }, leadingIcon = { Icon(Icons.Outlined.DesktopWindows, null) }, onClick = { open = false; desktop = true })
+        if (session.isOwner && session.canManage) DropdownMenuItem(
+            text = { Text(stringResource(R.string.chat_dock_browser_tabs)) },
+            onClick = { open = false; dock = true },
+        )
         if (session.canWatch) DropdownMenuItem(
             text = { Text(if (session.watching == true) stringResource(R.string.chat_menu_unwatch) else stringResource(R.string.chat_menu_watch)) },
             leadingIcon = { Icon(if (session.watching == true) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications, null) },
@@ -70,6 +75,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
                 enabled = !busy && (!session.isBot || store.canArchiveBot(session.sessionId)), onClick = { open = false; archive = true })
     }
     }
+    if (dock && session.isOwner && session.canManage) BrowserDockDialog(session, store) { dock = false }
     if (desktop) ai.nuphos.android.desktop.DesktopScreen(session, store) { desktop = false }
     if (share && session.shareable) {
         val sharing = remember(session) { session.sharingState() }

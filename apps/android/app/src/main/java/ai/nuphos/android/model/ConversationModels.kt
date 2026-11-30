@@ -31,6 +31,9 @@ object InstantAsStringSerializerNullable : KSerializer<Instant?> {
 }
 
 @Serializable
+data class ConversationWorkspace(val path: String? = null)
+
+@Serializable
 data class AgentConversation(
     val sessionId: String,
     val teamId: String? = null,
@@ -78,9 +81,14 @@ data class AgentConversation(
     val botOnboarding: String? = null,
     /** A Bot's standing instructions, in full; its owner rewrites them in Bot details (#4084). */
     val instructions: String? = null,
+    /** The folder a Task works in; Tasks group under it as projects, as on Desktop and iOS. */
+    val workspace: ConversationWorkspace? = null,
 ) {
     @Transient
     val id: String get() = sessionId
+
+    /** A project row on Tasks, which stands for a folder rather than a conversation. */
+    val isProject: Boolean get() = sessionId.startsWith(ai.nuphos.android.session.ConversationNesting.PROJECT_PREFIX)
 
     val displayTitle: String
         get() = title.ifEmpty { firstMessage.ifEmpty { Words(R.string.convtext_untitled_task) } }
@@ -177,7 +185,11 @@ data class InputRequest(
     val questions: List<DecisionQuestion>? = null,
     /** ISO time its owner snoozed it until: out of their Inbox till then, still open where it was asked. */
     val snoozedUntil: String? = null,
+    val desktop: ComputerDesktop? = null,
 )
+
+@Serializable
+data class ComputerDesktop(val deviceId: String, val display: Int, val title: String)
 
 /** One input of a card that asks for a web form's details: its file name and what the person reads. */
 @Serializable
