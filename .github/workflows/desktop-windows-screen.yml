@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - apps/desktop/electron/main/local-runtime/windows-screen.ts
+      - apps/desktop/electron/main/local-runtime/windows-input.ts
       - apps/desktop/electron/main/local-runtime/mac-screen.ts
       - apps/desktop/electron/main/local-runtime/vnc-stream.ts
       - apps/desktop/electron/main/local-runtime/rfb-encode.ts
