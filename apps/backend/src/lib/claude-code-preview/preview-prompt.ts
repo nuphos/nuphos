@@ -6,6 +6,7 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
 import {
   CHANNEL_READ_NOTE,
+  CHANNEL_STYLE_NOTE,
   EXTERNAL_CHANNEL_NOTE,
   OWNER_DECISION_NOTE,
 } from '@/lib/agent/db/channel-notes'
@@ -147,9 +148,6 @@ async function taskNameSection(sessionId: string): Promise<string | null> {
   // message, so it is unnamed, and its next turn must not see a different prompt (#4087).
   return !conversation || isUnnamedTask(conversation) ? TASK_NAME_NOTE : null
 }
-
-const CHANNEL_STYLE_NOTE =
-  "Chat the way a person in a group chat does: short messages, one idea each, so split a longer answer into several channel_post calls rather than one wall of text. For work that takes a while, post a quick acknowledgement first, then post results as they come in. No headings or long tables; send images as files. Answer a greeting or a question to the group, and don't answer one clearly meant for someone else unless you have something to add. If you have nothing to say, don't post. A question for another member of the channel is still an ordinary post to them."
 
 /**
  * The channels this conversation is in. Whatever wakes a turn, the people there
