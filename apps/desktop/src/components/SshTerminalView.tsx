@@ -148,10 +148,11 @@ export function SshTerminalView({ sessionId, title, subtitle, status, error }: P
             {error || 'Unable to open SSH session.'}
           </div>
         ) : sessionId ? (
-          <div
-            ref={containerRef}
-            className={`flex-1 min-h-[360px] overflow-hidden ${terminalSurface} px-5 py-4`}
-          />
+          // Padding on the wrapper, never on the element xterm is opened into; the
+          // reason is on the same wrapper in LocalTerminalView (#5499).
+          <div className={`flex-1 min-h-[360px] overflow-hidden ${terminalSurface} px-5 py-4`}>
+            <div ref={containerRef} className="h-full" />
+          </div>
         ) : (
           <div
             className={`flex-1 min-h-[360px] ${terminalSurface} px-5 py-4 font-mono text-[13px] leading-6 text-secondary`}
