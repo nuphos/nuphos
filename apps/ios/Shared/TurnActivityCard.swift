@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -119,17 +120,49 @@ struct TurnCardHeadline: View {
     }
 }
 
+/// The card on Apple Watch's Smart Stack and other small places: the
+/// running count and the first rows, without the per-row status text.
+struct TurnSmallCard: View {
+    let card: TurnActivityAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                TurnCardMark(size: 14, icon: card.icon)
+                Text("Nuphos").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                TurnCardStatus(card: card).font(.caption.weight(.medium))
+            }
+            ForEach(card.sessions.prefix(2)) { session in
+                HStack(spacing: 4) {
+                    TurnPhaseIcon(phase: session.phase).font(.caption)
+                    Text(session.title.isEmpty ? String(localized: "Untitled") : session.title)
+                        .font(.caption.weight(.medium)).lineLimit(1)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(8)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
 /// The app icon the person picked, cut to a circle, or the Nuphos mark
-/// when the card does not name one this build has.
+/// when the card does not name one this build has. Both are full-color
+/// pictures: in an accented rendering, such as Apple Watch's Smart Stack, the
+/// system would otherwise fill their opaque pixels with one tint and show a
+/// gray square (#5464).
 struct TurnCardMark: View {
     let size: CGFloat
     let icon: String?
 
     var body: some View {
         if let asset = Self.asset(icon) {
-            Image(asset).resizable().scaledToFit().clipShape(Circle()).frame(width: size, height: size)
+            Image(asset).resizable().widgetAccentedRenderingMode(.fullColor)
+                .scaledToFit().clipShape(Circle()).frame(width: size, height: size)
         } else {
-            Image("NuphosMark").resizable().scaledToFit().frame(width: size, height: size)
+            Image("NuphosMark").resizable().widgetAccentedRenderingMode(.fullColor)
+                .scaledToFit().frame(width: size, height: size)
         }
     }
 
