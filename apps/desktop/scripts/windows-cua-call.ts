@@ -47,4 +47,6 @@ const text = answer.content
   .join('\n')
 
 console.log(`${tool}: ${text.slice(0, 2000)}`)
-if (answer.isError) throw new Error(`${tool} failed`)
+// The answer is the whole run: leave, rather than wait out the driver the host keeps warm for a
+// next call that only Desktop makes.
+process.exit(answer.isError ? 1 : 0)
