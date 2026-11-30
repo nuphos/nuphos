@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, createElement, type CSSProperties } from 'react'
+import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+
+import type { CSSProperties } from 'react'
 
 mock.module('./BotAvatarImage', () => ({
   BotAvatarImage: ({ file, style }: { file: string; style: CSSProperties }) =>
@@ -86,6 +88,7 @@ test('the runtime badge sits on the circle edge for characters and photos', asyn
   for (const avatar of ['07-ada', 'https://lh3.googleusercontent.com/a/photo']) {
     const html = await render({ avatar, provider: 'claude', size: 28 })
     const position = /data-runtime-badge[^>]*right: (-?[\d.]+)px; bottom: \1px/.exec(html)
+
     assert.ok(position, html)
     assert.ok(Math.abs(Number(position[1]) - (7 - 28 / Math.sqrt(8))) < 0.001)
   }
@@ -93,6 +96,7 @@ test('the runtime badge sits on the circle edge for characters and photos', asyn
 
 test('a cluster keeps the disc within its slot, insets the artwork, and hides the badge', async () => {
   const html = await render({ clustered: true, provider: 'claude', size: 18 })
+
   assert.match(html, /data-avatar-background[^>]*width: 18px; height: 18px/)
   assert.match(html, /<img[^>]*scale: 0\.84/)
   assert.doesNotMatch(html, /data-runtime-badge/)
