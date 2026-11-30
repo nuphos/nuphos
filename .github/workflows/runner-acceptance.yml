@@ -1,0 +1,52 @@
+name: Runner acceptance
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+# Restrict the configured runner group to this workflow at refs/heads/main.
+jobs:
+  ios:
+    name: iOS simulator build
+    if: github.ref == 'refs/heads/main'
+    runs-on:
+      group: ${{ vars.CI_ACCEPTANCE_RUNNER_GROUP }}
+      labels: ${{ vars.CI_ACCEPTANCE_MACOS_LABEL }}
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build for iOS Simulator
+        working-directory: apps/ios
+        run: |
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build -quiet
+
+  cli:
+    name: CLI Rust tests
+    if: github.ref == 'refs/heads/main'
+    runs-on:
+      group: ${{ vars.CI_ACCEPTANCE_RUNNER_GROUP }}
+      labels: ${{ vars.CI_ACCEPTANCE_LINUX_LABEL }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Test the CLI
+        working-directory: apps/cli
+        run: |
+          test "$(uname -s)" = Linux
+          test "$(uname -m)" = x86_64
+          rustc --version
+          cargo test --locked
