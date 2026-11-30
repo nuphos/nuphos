@@ -84,7 +84,11 @@ test('every staged runtime source exists in this repository', () => {
   for (const file of RUNTIME_SOURCES) assert.ok(existsSync(join(RUNTIME_DIR, file)), file)
 })
 
-/** What a staged module imports from beside itself, however deep. */
+/**
+ * What a staged module imports from beside itself, however deep. Matching the specifier
+ * alone, rather than a whole `import` line, also reads the multi-line form prettier writes
+ * once a list of names grows, and a re-export, which is a dependency just the same.
+ */
 function siblingImports(files) {
   const queue = files.filter((file) => file.endsWith('.mjs'))
   const seen = new Set()
@@ -93,7 +97,7 @@ function siblingImports(files) {
     const from = queue.shift()
     const source = readFileSync(join(RUNTIME_DIR, from), 'utf8')
 
-    for (const [, name] of source.matchAll(/^import .*from '\.\/([\w-]+\.mjs)'$/gmu)) {
+    for (const [, name] of source.matchAll(/from '\.\/([\w-]+\.mjs)'/gu)) {
       // The list names a module by its path under the image, as its importer's `./` reads.
       const file = join(dirname(from), name).replaceAll('\\', '/')
 
