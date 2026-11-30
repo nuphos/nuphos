@@ -86,7 +86,7 @@ const check = (what: string, passed: boolean) => {
 }
 
 /** A window to look at and reach into, which knows nothing about the screen's stream. */
-async function notepad(): Promise<{ pid: number; windowId: number; middle: [number, number] }> {
+async function notepad(): Promise<{ pid: number; windowId: number }> {
   const opened = await call('launch_app', { path: 'C:\\Windows\\System32\\notepad.exe' })
   const pid = numberIn(opened, 'pid')
   const listed = await call('list_windows', { pid })
@@ -95,20 +95,23 @@ async function notepad(): Promise<{ pid: number; windowId: number; middle: [numb
   const windowId = typeof window?.window_id === 'number' ? window.window_id : Number.NaN
 
   if (Number.isNaN(pid) || Number.isNaN(windowId)) throw new Error('Notepad opened no window')
-  await call('bring_to_front', { pid, window_id: windowId })
-  const state = await call('get_window_state', { pid, window_id: windowId })
+
+  return { pid, windowId }
+}
+
+/**
+ * Notepad in front, and the middle of it in this computer's own pixels. Every driver call this run
+ * makes starts a console process of its own, which takes the foreground back, so the window is
+ * raised again right before the viewer aims at it — and nothing else is called until it has.
+ */
+async function raise(window: { pid: number; windowId: number }): Promise<[number, number]> {
+  await call('bring_to_front', { pid: window.pid, window_id: window.windowId })
+  const state = await call('get_window_state', { pid: window.pid, window_id: window.windowId })
   const bounds = (state.structuredContent?.window_bounds ?? {}) as Partial<
     Record<'x' | 'y' | 'width' | 'height', number>
   >
 
-  return {
-    pid,
-    windowId,
-    middle: [
-      (bounds.x ?? 0) + (bounds.width ?? 400) / 2,
-      (bounds.y ?? 0) + (bounds.height ?? 300) / 2,
-    ],
-  }
+  return [(bounds.x ?? 0) + (bounds.width ?? 400) / 2, (bounds.y ?? 0) + (bounds.height ?? 300) / 2]
 }
 
 async function main(): Promise<void> {
@@ -126,8 +129,9 @@ async function main(): Promise<void> {
 
   // Viewer coordinates are the capture's, which the screen scales back to Windows' own pixels.
   const scale = numberIn(size, 'width') / viewer.width
-  const x = Math.round(window.middle[0] / scale)
-  const y = Math.round(window.middle[1] / scale)
+  const middle = await raise(window)
+  const x = Math.round(middle[0] / scale)
+  const y = Math.round(middle[1] / scale)
 
   viewer.pointer(0, x, y)
   await wait(ACTED_MS)
@@ -138,22 +142,25 @@ async function main(): Promise<void> {
   )
 
   check(`the pointer went where the viewer sent it (${String(away)} px away)`, away <= 2)
-  // A click to put the caret in Notepad's text, then text and a correction, as a person types them.
+  // Notepad in front with nothing called after it, then a click to put the caret in its text and
+  // text with a correction, as a person types them.
+  await raise(window)
   viewer.pointer(1, x, y)
   viewer.pointer(0, x, y)
   await wait(ACTED_MS)
   viewer.type('nuphos')
   viewer.key(0xff08)
   await wait(ACTED_MS * 2)
+  // The picture is taken before anything is asked of the driver again, so it holds the window as
+  // the viewer left it rather than whatever a console process raised next.
+  save('02-typed.png', await viewer.frame())
   const typed = await call('get_window_state', { pid: window.pid, window_id: window.windowId })
   const text = JSON.stringify(typed.structuredContent ?? typed.content)
 
   console.log(`\nwhat the window holds now: ${text.slice(0, 2_000)}`)
-  check(
-    'the keys reached the window, backspace and all',
-    text.includes('nupho') && !text.includes('nuphos'),
-  )
-  save('02-typed.png', await viewer.frame())
+  // Notepad keeps its text to itself, but its status bar says where the caret is: six letters typed
+  // and one taken back leave it after five, at column 6.
+  check('the keys reached the window, backspace and all', text.includes('Ln 1, Col 6'))
   await call('kill_app', { pid: window.pid })
 }
 
