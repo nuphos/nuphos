@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -207,6 +208,10 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
     }
     var desktop by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     if (desktop && bot != null) ai.nuphos.android.desktop.DesktopScreen(bot, store) { desktop = false }
+    var dock by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
+    if (dock && bot != null && bot.isOwner && bot.canManage) {
+        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store) { dock = false }
+    }
     // Posts never carry the Bot's tool calls, so what it made comes from its own conversation,
     // already read and polled above, and only for a viewer who may open it.
     val botMessages = if (canOpenTask) bot?.messages.orEmpty() else emptyList()
@@ -249,6 +254,11 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
                     // One tap to the Bot's own Task, as on iOS.
                     if (openBotTask != null) IconButton(onClick = openBotTask, modifier = Modifier.testTag("chat-bot-task")) {
                         Icon(androidx.compose.ui.res.painterResource(R.drawable.bot_task), stringResource(R.string.chat_task_fallback_title))
+                    }
+                    if (bot != null && bot.isOwner && bot.canManage) {
+                        IconButton(onClick = { dock = true }) {
+                            Icon(Icons.Outlined.Language, stringResource(R.string.chat_dock_browser_tabs))
+                        }
                     }
                     if (bot?.canOpenDesktop == true) IconButton(onClick = { desktop = true }) { Icon(Icons.Outlined.DesktopWindows, stringResource(R.string.chats_desktop)) }
                 },
