@@ -119,7 +119,12 @@ const scenario: Scenario = {
     await page.reload()
     await showSummary(page)
     const subtasks = region(page, 'Sub-tasks').getByRole('button', { name: /Release check/ })
+    // The list previews ten rows and keeps the eleventh behind its button.
+    const more = region(page, 'Sub-tasks').getByRole('button', { name: 'Show 1 more', exact: true })
 
+    await until('preview offers the rest', async () => ((await more.count()) ? true : undefined))
+    assert.equal(await subtasks.count(), 10)
+    await more.click()
     await until('every sub-task listed', async () =>
       (await subtasks.count()) >= SUBTASKS ? true : undefined,
     )
