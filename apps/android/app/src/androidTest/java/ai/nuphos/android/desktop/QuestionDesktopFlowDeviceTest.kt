@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -133,6 +135,60 @@ class QuestionDesktopFlowDeviceTest {
         val returned=sent.indexOfFirst { it.contains("agent") }
         assertTrue("Closing releases the pointer before handing back",returned>0 && pointer(sent[returned-1]) && Base64.getDecoder().decode(sent[returned-1])[1].toInt()==0)
         assertTrue(relay.requests.size>=3)
+    }
+
+    @Test fun conversationDesktopMovesBesideChatWithoutReconnecting() = withDesktopFixture { relay, auth, store ->
+        val chat = store.session("wide-chat", "Fixture conversation")
+        compose.runOnIdle {
+            state(chat, "loaded", true)
+            state(chat, "runtimeObservation", RuntimeObservation(
+                JsonValue.Obj(mapOf("canOpenDesktop" to JsonValue.Bool(true))), RuntimeObservation.now(),
+            ))
+        }
+        val expanded = mutableStateOf(false)
+        val opened = mutableStateOf(true)
+        compose.setContent {
+            val actual = androidx.compose.ui.platform.LocalDensity.current
+            val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+            // Give the small CI emulator enough logical space to exercise both window widths.
+            val testDensity = androidx.compose.ui.unit.Density(actual.density * minOf(1f, screen / 700f))
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides testDensity, LocalAuthSession provides auth) {
+                NuphosTheme {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(if (expanded.value) 680.dp else 400.dp)) {
+                        ConversationDesktopLayout(chat, store, opened.value, onClose = { opened.value = false }) {
+                            androidx.compose.material3.Text("Fixture conversation")
+                        }
+                    }
+                }
+            }
+        }
+
+        val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        val handBack = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_hand_back))
+        val close = compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_close))
+        compose.waitUntilExactlyOneExists(hasText(compose.activity.getString(R.string.shell_desktop_take_over)), timeoutMillis = 5_000)
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        take.performClick()
+        compose.waitUntil(3_000) { relay.messages.any { it.contains("human") } }
+        val requests = relay.requests.toList()
+        assertEquals(2, requests.size)
+
+        compose.runOnIdle { expanded.value = true }
+        compose.onAllNodes(isDialog()).assertCountEquals(0)
+        compose.onNodeWithText("Fixture conversation").assertIsDisplayed()
+        handBack.assertIsDisplayed()
+        assertEquals(requests, relay.requests.toList())
+
+        compose.runOnIdle { expanded.value = false }
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        handBack.assertIsDisplayed()
+        assertEquals(requests, relay.requests.toList())
+
+        compose.runOnIdle { expanded.value = true }
+        close.performClick()
+        compose.waitUntil(3_000) { relay.messages.any { it.contains("agent") } }
+        close.assertDoesNotExist()
+        compose.onNodeWithText("Fixture conversation").assertIsDisplayed()
     }
 
     private fun withDesktopFixture(name: String = "", test: (QuestionRelay, AuthSession, AgentStore) -> Unit) {

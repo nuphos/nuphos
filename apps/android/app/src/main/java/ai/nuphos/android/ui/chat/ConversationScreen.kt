@@ -264,6 +264,8 @@ fun ConversationScreen(
         )
     }
     val chatCanvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
+    var desktop by remember(session, store.workspaceRevision) { mutableStateOf(false) }
+    ai.nuphos.android.desktop.ConversationDesktopLayout(session, store, desktop, onClose = { desktop = false }) {
     Scaffold(
         containerColor = chatCanvas,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -299,7 +301,7 @@ fun ConversationScreen(
                             Icon(painterResource(R.drawable.ic_task_summary), stringResource(R.string.chat_summary_open))
                         }
                     }
-                    ConversationMenu(session, store, onBack, onChooseRuntime = { showAgent = true })
+                    ConversationMenu(session, store, onBack, onOpenDesktop = { desktop = true }, onChooseRuntime = { showAgent = true })
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = chatCanvas),
             )
@@ -558,6 +560,8 @@ fun ConversationScreen(
                 }
             }
         }
+    }
+
     }
 
     toolDetail?.let { part ->

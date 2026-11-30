@@ -207,7 +207,6 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             canManage = bot.canManage)
     }
     var desktop by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
-    if (desktop && bot != null) ai.nuphos.android.desktop.DesktopScreen(bot, store) { desktop = false }
     var dock by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     if (dock && bot != null && bot.isOwner && bot.canManage) {
         ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store) { dock = false }
@@ -230,6 +229,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             isCurrent = { auth.aiAllowed && store.workspaceRevision == workspaceRevision && store.selectedTeam?.id == session.teamId },
             onDismiss = { switching = false })
     }
+    ai.nuphos.android.desktop.ConversationDesktopLayout(bot, store, desktop, onClose = { desktop = false }) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -303,6 +303,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             ChannelComposer(session)
         }
         }
+    }
     }
 }
 
