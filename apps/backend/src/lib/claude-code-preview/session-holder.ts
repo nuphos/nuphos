@@ -1,6 +1,8 @@
+import { logError } from '@/lib/observability'
 import { replicaId, withRedis } from '@/lib/redis'
 
 import { sessionsByConversation } from './agent-chat-registry'
+import { releaseArchivedSessions } from './session-release'
 
 import type { TeamSession } from './team-openab-runtime'
 
@@ -29,8 +31,21 @@ export function holdSession(session: TeamSession): void {
   void withRedis((redis) =>
     redis.set(holderKey(session.openabSessionId), replicaId, 'EX', HOLDER_TTL_SECONDS),
   )
-  renewing ??= setInterval(() => void renewHeldSessions(), HOLDER_RENEW_MS)
+  renewing ??= setInterval(() => void sweepHeldSessions(), HOLDER_RENEW_MS)
   renewing.unref()
+}
+
+/**
+ * This replica's pass over the sessions it holds: it lets go of the ones nothing
+ * will prompt again, then renews its claim on the rest.
+ */
+export async function sweepHeldSessions(): Promise<void> {
+  try {
+    await releaseArchivedSessions()
+  } catch (error) {
+    logError('agent.openab_session.release_failed', error, {})
+  }
+  await renewHeldSessions()
 }
 
 /** False while another live replica holds the session; a lapsed claim goes to the first to ask. */

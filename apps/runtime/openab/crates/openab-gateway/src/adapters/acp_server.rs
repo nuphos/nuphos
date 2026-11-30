@@ -3311,7 +3311,7 @@ async fn handle_acp_connection(
                 {
                     JsonRpcResponse::error(id, -32003, "Session is not attached to this connection")
                 } else {
-                    handle_session_close(&state, id, session_id)
+                    handle_session_close(&state, &sessions, id, session_id).await
                 };
                 let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
             }
@@ -3707,8 +3707,13 @@ async fn handle_session_resume(
 }
 
 /// Hands a session's thread to the pool to be reset; the reply does not wait for it.
-fn handle_session_close(
+///
+/// The connection's own entry goes with it: one per conversation it served was kept
+/// until the connection closed, which is the growth #4986 measured (#5002). A close
+/// the pool could not take keeps it, so the session is still this connection's.
+async fn handle_session_close(
     state: &crate::AppState,
+    sessions: &Arc<tokio::sync::Mutex<HashMap<String, AcpSession>>>,
     id: Value,
     session_id: Option<&str>,
 ) -> JsonRpcResponse {
@@ -3724,6 +3729,9 @@ fn handle_session_close(
     };
     if tx.try_send(format!("acp:{channel}")).is_err() {
         return JsonRpcResponse::error(id, ACP_OVERLOADED, "Close queue is full");
+    }
+    if let Some(session_id) = session_id {
+        sessions.lock().await.remove(session_id);
     }
     JsonRpcResponse::success(id, json!({}))
 }
@@ -12225,22 +12233,56 @@ mod acp_teardown_ownership {
 mod session_close_tests {
     use super::*;
 
+    /// The connection's session table, with one entry the tests below close.
+    async fn attached() -> (Arc<tokio::sync::Mutex<HashMap<String, AcpSession>>>, String) {
+        let sessions = Arc::new(tokio::sync::Mutex::new(HashMap::new()));
+        let created = handle_session_new(&sessions, json!(0), Vec::new(), None)
+            .await
+            .0;
+        let sid = serde_json::to_value(created).unwrap()["result"]["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        (sessions, sid)
+    }
+
     #[tokio::test]
     async fn close_hands_the_session_thread_to_the_pool() {
         let (events, _) = tokio::sync::broadcast::channel(1);
         let mut state = crate::AppState::test_default(events);
-        let sid = format!("sess_{}", Uuid::new_v4());
-        let unified = handle_session_close(&state, json!(1), Some(&sid));
+        let (sessions, sid) = attached().await;
+        let unified = handle_session_close(&state, &sessions, json!(1), Some(&sid)).await;
         assert_eq!(unified.error.unwrap().code, -32601);
         let (tx, mut rx) = mpsc::channel::<String>(1);
         state.acp_pool_close = Some(tx);
-        let bad = handle_session_close(&state, json!(2), Some("bad"));
+        let bad = handle_session_close(&state, &sessions, json!(2), Some("bad")).await;
         assert_eq!(bad.error.unwrap().code, -32602);
         assert!(rx.try_recv().is_err());
-        let closed = handle_session_close(&state, json!(3), Some(&sid));
+        let closed = handle_session_close(&state, &sessions, json!(3), Some(&sid)).await;
         assert!(closed.error.is_none());
         let channel = derive_channel_id(&sid).unwrap();
         assert_eq!(rx.try_recv().unwrap(), format!("acp:{channel}"));
+        // #5002: the connection kept an entry per conversation it served until it closed.
+        // A close is the connection saying it is done with one, so the entry goes too.
+        assert!(!sessions.lock().await.contains_key(&sid));
+    }
+
+    // Neither refusal above took the session away from the connection: an entry it can still
+    // prompt stays, or a client that retried a close would be told the session is not its own.
+    #[tokio::test]
+    async fn a_close_the_pool_cannot_take_keeps_the_connection_entry() {
+        let (events, _) = tokio::sync::broadcast::channel(1);
+        let mut state = crate::AppState::test_default(events);
+        let (sessions, sid) = attached().await;
+        let (tx, _rx) = mpsc::channel::<String>(1);
+
+        tx.try_send("acp:filler".into()).unwrap();
+        state.acp_pool_close = Some(tx);
+        let full = handle_session_close(&state, &sessions, json!(1), Some(&sid)).await;
+
+        assert_eq!(full.error.unwrap().code, ACP_OVERLOADED);
+        assert!(sessions.lock().await.contains_key(&sid));
     }
 }
 

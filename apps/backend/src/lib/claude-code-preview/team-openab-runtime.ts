@@ -93,6 +93,15 @@ export type TeamSession = {
 }
 
 /**
+ * Whether the runtime is still working under this session: a turn nobody has
+ * stopped, or an autonomous transcript waiting for its end. One definition,
+ * because "is this session still in use" is the same question at a reconnect and
+ * at the sweep that releases archived sessions (#5002).
+ */
+export const sessionWorking = (session: TeamSession): boolean =>
+  session.activeTurn?.cancelled === false || session.autonomousTranscriptOpen === true
+
+/**
  * Ends the autonomous transcript on a terminal update; false when there is
  * nothing to end. A CLI that died between turns took its background work with
  * it, so its cause is still delivered with no transcript open — but not during
