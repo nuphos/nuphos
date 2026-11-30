@@ -1,6 +1,17 @@
 [
   { "tool": "list_windows" },
-  { "tool": "get_window_state", "window": "explorer.exe", "arguments": { "include_accessibility_tree": false } },
   { "tool": "launch_app", "arguments": { "bundle_id": "notepad" } },
-  { "tool": "list_windows" }
+  { "tool": "list_windows" },
+  { "tool": "get_window_state", "window": "notepad.exe" },
+  {
+    "tool": "type_text",
+    "window": "notepad.exe",
+    "arguments": { "text": "Nuphos drove this computer from a cloud conversation." }
+  },
+  {
+    "tool": "get_window_state",
+    "window": "explorer.exe",
+    "as": "the-desktop-after-typing",
+    "arguments": { "include_accessibility_tree": false }
+  }
 ]

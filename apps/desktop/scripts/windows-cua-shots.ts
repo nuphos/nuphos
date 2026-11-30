@@ -8,7 +8,7 @@ import { localToolStreams } from '../electron/main/local-runtime/cua-stream.ts'
 
 type Part = { type: string; text?: string; data?: string }
 type Result = { isError?: boolean; content: Part[] }
-type Step = { tool: string; arguments?: Record<string, unknown>; window?: string }
+type Step = { tool: string; arguments?: Record<string, unknown>; window?: string; as?: string }
 
 /** `- explorer.exe (pid 1768) "Program Manager" [window_id: 65712]`, as list_windows prints it. */
 const WINDOW = /^- (\S+) \(pid (\d+)\).*\[window_id: (\d+)\]/gm
@@ -74,7 +74,7 @@ for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
   if (result.isError) console.log('!! the tool answered with an error')
   for (const part of result.content) {
     if (part.type === 'image' && part.data) {
-      const file = path.join(outDir, `${String(++shot).padStart(2, '0')}-${step.tool}.png`)
+      const file = path.join(outDir, `${String(++shot).padStart(2, '0')}-${step.as ?? step.tool}.png`)
 
       writeFileSync(file, Buffer.from(part.data, 'base64'))
       console.log(`[image ${String(part.data.length)} b64 chars] ${file}`)
