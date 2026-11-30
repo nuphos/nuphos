@@ -14,9 +14,8 @@ import {
 
 const theme = { theme: 'dark' as const, vars: { '--nuphos-text': 'rgb(1, 2, 3)' } }
 
-test('the frame never gets same-origin, forms or top navigation', () => {
-  assert.doesNotMatch(VISUALIZE_FRAME_SANDBOX, /same-origin|forms|top-navigation/)
-  assert.match(VISUALIZE_FRAME_SANDBOX, /allow-scripts/)
+test('the frame runs scripts and nothing else: no popups, same-origin, forms or top navigation', () => {
+  assert.equal(VISUALIZE_FRAME_SANDBOX, 'allow-scripts')
 })
 
 test('the CSP comes before the page and keeps it off the network', () => {
@@ -45,14 +44,25 @@ test('a full document keeps its own head, after ours', () => {
   assert.ok(doc.indexOf('Content-Security-Policy') < doc.indexOf('<title>t</title>'))
 })
 
-test('a meta refresh is dropped, so the page cannot leave its document', () => {
-  const doc = visualizeSrcDoc(
-    '<meta http-equiv="refresh" content="0;url=https://e.x">x',
-    'c',
-    theme,
-  )
+test('DNS prefetching is off before the page', () => {
+  const doc = visualizeSrcDoc('<a href="https://e.x">x</a>', 'c', theme)
 
-  assert.doesNotMatch(doc, /http-equiv="refresh"/)
+  assert.ok(doc.indexOf('x-dns-prefetch-control" content="off"') < doc.indexOf('<a href'))
+})
+
+const readLink = (text: string) =>
+  readVisualizeMessage({ nuphosVisualize: 'c', type: 'open', text }, 'c')
+
+test('a link is opened only as an http(s) or mailto URL', () => {
+  assert.deepEqual(readLink('https://e.x/a'), { type: 'open', text: 'https://e.x/a' })
+  assert.deepEqual(readLink('mailto:a@e.x'), { type: 'open', text: 'mailto:a@e.x' })
+  for (const text of [
+    ['java', 'script:alert(1)'].join(''),
+    'file:///etc/passwd',
+    'nuphos://x',
+    `https://e.x/${'a'.repeat(2048)}`,
+  ])
+    assert.equal(readLink(text), null, text.slice(0, 30))
 })
 
 test('theme variables cannot break out of the style block', () => {

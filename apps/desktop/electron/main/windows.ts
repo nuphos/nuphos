@@ -11,7 +11,7 @@ import { raiseWindow } from '../window-raise'
 
 import { flushPendingDeepLinks } from './deep-links'
 import { APP_NAME, isDev } from './env'
-import { guardFilePreviewFrames } from './file-preview-guard'
+import { guardFrames } from './frame-guards'
 import { closeBrowserTabs } from './local-runtime/browser-tabs'
 import { openExternal } from './open-external'
 import { initSidebarGestures } from './sidebar-gestures'
@@ -204,7 +204,7 @@ export function createWindow(restore: SavedWindow | null = lastClosedWindow()): 
     return { action: 'deny' }
   })
 
-  guardFilePreviewFrames(win.webContents)
+  guardFrames(win.webContents)
 
   win.webContents.on('did-fail-load', (_e, code, desc, url) => {
     console.error('[did-fail-load]', code, desc, url)

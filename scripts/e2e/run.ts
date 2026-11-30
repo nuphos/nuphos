@@ -95,6 +95,7 @@ import { slowPsScenarios } from './slow-ps-scenarios.ts'
 import { tunnelScenarios } from './tunnel-scenarios.ts'
 import { turnScenarios } from './turn-scenarios.ts'
 import { voiceScenarios } from './voice-scenarios.ts'
+import { visualizeScenarios } from './visualize-scenarios.ts'
 import { webhookScenarios } from './webhook-scenarios.ts'
 import { newTask, send } from './ui.ts'
 import { usageScenarios } from './usage-scenarios.ts'
@@ -143,6 +144,7 @@ const scenarios: Scenario[] = [
     },
   },
   ...linkChipScenarios,
+  ...visualizeScenarios,
   ...voiceScenarios,
   ...personalCredentialScenarios,
   ...personalConnectScenarios,

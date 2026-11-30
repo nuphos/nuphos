@@ -11,6 +11,7 @@ import {
   readVisualizeMessage,
   visualizeSrcDoc,
 } from './visualizeSandbox'
+import { VISUALIZE_FRAME_NAME } from './visualizeFrameName'
 import { readVisualizeTheme } from './visualizeTheme'
 
 /** One prompt per click at most: a page cannot queue a burst behind one activation. */
@@ -83,7 +84,9 @@ export function VisualizeFrame({
       if (now - lastPrompt.current < PROMPT_GAP_MS) return
       lastPrompt.current = now
       if (message.type === 'send') send(message.text)
-      else insert(message.text)
+      else if (message.type === 'insert') insert(message.text)
+      // The app opens it, so it goes to the browser like any other link in a reply.
+      else window.open(message.text, '_blank', 'noopener')
     }
 
     window.addEventListener('message', receive)
@@ -110,6 +113,7 @@ export function VisualizeFrame({
   return (
     <iframe
       ref={frame}
+      name={VISUALIZE_FRAME_NAME}
       title={title}
       aria-label={title}
       srcDoc={srcDoc}
@@ -117,7 +121,8 @@ export function VisualizeFrame({
       referrerPolicy="no-referrer"
       data-testid="visualize-frame"
       onLoad={() => {
-        // A second load of the same document is a navigation the page started itself.
+        // The main process refuses the page's navigations, and the frame then
+        // fires load again without leaving its document: the page tried to leave.
         if (loaded.current === srcDoc) setStopped(srcDoc)
         else {
           loaded.current = srcDoc

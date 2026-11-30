@@ -1,13 +1,16 @@
 // The document an inline visualization runs as: the artifact sandbox (opaque
-// origin, error reporting, links open outside), plus a CSP that keeps the page
-// off the network except for scripts and styles from a few CDNs, the app's
-// theme as CSS variables, and a small bridge that reports the page's height
-// and offers `window.nuphos.sendPrompt` / `insertPrompt`.
+// origin, error reporting), plus a CSP that keeps the page off the network
+// except for scripts and styles from a few CDNs, the app's theme as CSS
+// variables, and a small bridge that reports the page's height, offers
+// `window.nuphos.sendPrompt` / `insertPrompt`, and hands a clicked link to the
+// app. The page cannot open a window or leave its document itself: the sandbox
+// has no allow-popups, and the main process refuses the frame's navigations
+// (electron/main/visualize-frame-guard.ts).
 
 import { artifactBootstrap, withArtifactHead } from '../artifacts/artifactSandbox.ts'
 
-/** Scripts, and links that open in the browser. No forms, no same-origin, no top navigation. */
-export const VISUALIZE_FRAME_SANDBOX = 'allow-scripts allow-popups'
+/** Scripts only: no popups, forms, same-origin or top navigation. */
+export const VISUALIZE_FRAME_SANDBOX = 'allow-scripts'
 
 /** The fence languages a visualization is written in. */
 export const VISUALIZE_LANGUAGES = ['nuphos-visualize', 'visualize']
@@ -43,7 +46,11 @@ const CSP = [
 export type VisualizeTheme = { theme: 'light' | 'dark'; vars: Record<string, string> }
 
 export type VisualizeMessage =
-  { type: 'height'; height: number } | { type: 'send' | 'insert'; text: string }
+  { type: 'height'; height: number } | { type: 'send' | 'insert' | 'open'; text: string }
+
+/** Longest link a page may hand the app to open. */
+export const VISUALIZE_LINK_MAX = 2048
+const LINK = /^(?:https?:\/\/|mailto:)/i
 
 const cssVars = (vars: Record<string, string>) =>
   Object.entries(vars)
@@ -87,9 +94,13 @@ onThemeChange:function(cb){if(typeof cb==='function')listeners.push(cb)}};
 window.nuphos=api;
 window.openai={sendFollowUpMessage:function(a){return api.sendPrompt(a&&a.prompt)}};
 document.addEventListener('click',function(e){
-var el=e.target&&e.target.closest?e.target.closest('[data-nuphos-send],[data-nuphos-insert]'):null;if(!el)return;
-e.preventDefault();var s=el.getAttribute('data-nuphos-send');
-if(s!==null)api.sendPrompt(s);else api.insertPrompt(el.getAttribute('data-nuphos-insert'))});
+var t=e.target&&e.target.closest?e.target:null;if(!t)return;
+var el=t.closest('[data-nuphos-send],[data-nuphos-insert]');
+if(el){e.preventDefault();var s=el.getAttribute('data-nuphos-send');
+if(s!==null)api.sendPrompt(s);else api.insertPrompt(el.getAttribute('data-nuphos-insert'));return}
+var a=t.closest('a[href]');if(!a)return;e.preventDefault();var h=a.getAttribute('href')||'';
+if(h.charAt(0)==='#'){var to=document.getElementById(h.slice(1));if(to)to.scrollIntoView();return}var ua2=navigator.userActivation;
+if(/^(https?:|mailto:)/i.test(a.href)&&a.href.length<=${String(VISUALIZE_LINK_MAX)}&&(!ua2||ua2.isActive))post('open',a.href)});
 window.addEventListener('message',function(e){
 var d=e.data;if(e.source!==parent||!d||d.nuphosVisualize!==channel||d.type!=='theme'||!d.vars)return;
 var root=document.documentElement;root.setAttribute('data-theme',d.theme);root.style.colorScheme=d.theme;
@@ -109,15 +120,12 @@ document.documentElement.setAttribute('data-theme',api.theme);
   return `<script>${script}</script>`
 }
 
-// A page that navigates itself would load a document without this CSP.
-const REFRESH = /<meta\b[^>]*http-equiv\s*=\s*["']?refresh[^>]*>/gi
-
 export function visualizeSrcDoc(html: string, channel: string, theme: VisualizeTheme): string {
-  const head = `<meta http-equiv="Content-Security-Policy" content="${CSP}">${themeStyle(
+  const head = `<meta http-equiv="x-dns-prefetch-control" content="off"><meta http-equiv="Content-Security-Policy" content="${CSP}">${themeStyle(
     theme,
   )}${artifactBootstrap(channel)}${bridge(channel, theme.theme)}`
 
-  return withArtifactHead(html.replace(REFRESH, ''), head)
+  return withArtifactHead(html, head)
 }
 
 /** A message from the page with `channel`, or null when it is not one we accept. */
@@ -130,6 +138,9 @@ export function readVisualizeMessage(data: unknown, channel: string): VisualizeM
     const height = Number(text)
 
     return Number.isFinite(height) && height >= 0 ? { type, height } : null
+  }
+  if (type === 'open') {
+    return LINK.test(text) && text.length <= VISUALIZE_LINK_MAX ? { type, text } : null
   }
   if (type !== 'send' && type !== 'insert') return null
   const trimmed = text.trim()

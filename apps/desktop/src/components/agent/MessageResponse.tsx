@@ -6,7 +6,6 @@ import 'katex/dist/katex.min.css'
 import 'streamdown/styles.css'
 
 import { t } from '../../i18n'
-import { followupPrompt } from '../../lib/codexDirectives'
 import { linkClickMode } from '../../lib/linkClickMode'
 import { isSynthesizedAutolink } from '../../lib/markdownAutolink'
 import { markdownOnlyRehypePlugins, messageRehypePlugins } from '../../lib/messageRehypePlugins'
@@ -18,7 +17,6 @@ import { ChatLinkMenuContext, isChatMenuLink } from './chatLinkMenuContext'
 import { standaloneLocalLink } from './localPreviewLink'
 import { basePlugins, messageRemarkPlugins, visualizePlugins } from './messagePlugins'
 import { MarkdownImage, ReplyImage } from './ReplyImage'
-import { FollowupButton } from './visualize/FollowupButton'
 
 import type { LinkRenderOptions } from './localPreviewLink'
 import type { ContextMenuItem } from '../ContextMenu'
@@ -173,9 +171,6 @@ function createComponents(
     ),
     a: ({ children, href }) => {
       const link = href
-      const followup = followupPrompt(link)
-
-      if (followup) return <FollowupButton prompt={followup}>{children}</FollowupButton>
 
       if (link && renderLink) {
         const custom = renderLink(link, children)

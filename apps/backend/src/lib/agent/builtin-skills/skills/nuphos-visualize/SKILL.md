@@ -99,13 +99,6 @@ click by the reader:
 Write the text as the reader's own request, in their language, complete enough
 to stand alone ("Compare the Pro and Team plans in a table", not "compare").
 
-Outside a visualization, a follow-up chip in plain markdown does the same as
-`data-nuphos-send`:
-
-```markdown
-:codex-followup[Explain this chart]{prompt="Explain the weekly signups chart in two sentences."}
-```
-
 ## Limits
 
 The frame is sandboxed. Plan for these limits; there is no way around them:
@@ -119,10 +112,15 @@ The frame is sandboxed. Plan for these limits; there is no way around them:
   Prefer plain SVG when it is enough: it loads instantly and works offline.
 - No same-origin access: no cookies, `localStorage`, `sessionStorage` or
   IndexedDB, and no access to the app.
-- No forms (`<form>` submission), no navigating the frame or the app, no
-  `<meta http-equiv="refresh">`, no nested frames, `<object>` or `<embed>`. A
-  page that navigates itself is stopped. Links (`<a href target="_blank">`)
-  open in the browser.
+- The page stays on its own document. The app refuses any navigation of the
+  frame or of a frame inside it, whether by script (`location.href = …`), a
+  link or `<meta http-equiv="refresh">`; the request is never sent. No forms
+  (`<form>` submission), no nested frames, `<object>` or `<embed>`.
+- No popups: `window.open` and `target="_blank"` do nothing by themselves. A
+  click on an `http(s):` or `mailto:` link opens it in the reader's browser;
+  `#id` links scroll the page. Nothing opens without a click.
+- DNS prefetching is off, but the CSP does not govern
+  `<link rel="preconnect">`; do not put data in a hostname.
 - At most 300 KB of HTML; a larger block shows as code only.
 - The frame sizes itself to the page's height, from 48 px up to 900 px; past
   that it scrolls. Do not set `height: 100vh` on the page: it has no fixed
