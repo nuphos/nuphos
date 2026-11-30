@@ -738,4 +738,12 @@ describe('replies a Live Activity already shows', () => {
 
     expect(fcm).toHaveLength(1)
   })
+
+  test('a failed card lookup falls back to the alert', async () => {
+    await notifier({ onCard: () => Promise.reject(new Error('mongo down')) }).runEnded(run())
+
+    expect(sent).toHaveLength(2)
+    expect(aps('aa')).toMatchObject({ alert: { body: 'All done.' }, sound: 'default' })
+    expect(aps('aa')['interruption-level']).toBeUndefined()
+  })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { LIVE_ACTIVITY_LIFETIME_MS } from './live-activities'
+import { LIVE_ACTIVITY_IDLE_S, LIVE_ACTIVITY_OFFLINE_S } from './live-activity-idle'
 import { devicesShowingSession } from './live-activity-quiet'
 
 import type { LiveActivitySession, LiveActivityStore, LiveActivityToken } from './live-activities'
@@ -25,11 +26,16 @@ function deps(sessions: LiveActivitySession[]) {
   return { liveActivities, now: () => now }
 }
 
-const session = (sessionId: string, tokens: LiveActivityToken[]): LiveActivitySession => ({
+const session = (
+  sessionId: string,
+  tokens: LiveActivityToken[],
+  extra: Partial<LiveActivitySession> = {},
+): LiveActivitySession => ({
   sessionId,
   phase: 'done',
   tokens,
   updatedAt: new Date(now),
+  ...extra,
 })
 
 describe('devicesShowingSession', () => {
@@ -58,5 +64,36 @@ describe('devicesShowingSession', () => {
     ])
 
     expect(await devicesShowingSession(d, 'user-1', 's1')).toEqual(new Set())
+  })
+
+  test('an idle card counts only until its stale-date', async () => {
+    const card = token('aa')
+    const at = (ms: number) => new Date(now - ms)
+    const idle = (ms: number, phase: LiveActivitySession['phase'] = 'done') =>
+      deps([session('s1', [card], { phase, updatedAt: at(ms) })])
+
+    expect(
+      await devicesShowingSession(idle(LIVE_ACTIVITY_IDLE_S * 1000 - 1), 'user-1', 's1'),
+    ).toEqual(new Set(['device-aa']))
+    expect(await devicesShowingSession(idle(LIVE_ACTIVITY_IDLE_S * 1000), 'user-1', 's1')).toEqual(
+      new Set(),
+    )
+    expect(
+      await devicesShowingSession(
+        idle(LIVE_ACTIVITY_OFFLINE_S * 1000, 'unavailable'),
+        'user-1',
+        's1',
+      ),
+    ).toEqual(new Set())
+  })
+
+  test('a card with a running row counts however long ago it changed', async () => {
+    const card = token('aa')
+    const d = deps([
+      session('s2', [card], { phase: 'running', updatedAt: new Date(now - 2 * 60 * 60 * 1000) }),
+      session('s1', [card], { updatedAt: new Date(now - 2 * 60 * 60 * 1000) }),
+    ])
+
+    expect(await devicesShowingSession(d, 'user-1', 's1')).toEqual(new Set(['device-aa']))
   })
 })
