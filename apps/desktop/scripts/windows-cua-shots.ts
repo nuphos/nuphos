@@ -1,0 +1,71 @@
+// Scratch (#5269): drives a few Computer Use calls on a real Windows desktop and saves what it
+// sees, so a PR comment can show the feature working rather than describe it.
+// Usage: node windows-cua-shots.ts <bundle dir> <plan.json> <output dir>
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+
+import { localToolStreams } from '../electron/main/local-runtime/cua-stream.ts'
+
+type Part = { type: string; text?: string; data?: string }
+type Result = { isError?: boolean; content: Part[] }
+type Step = { tool: string; arguments?: Record<string, unknown> }
+
+const [bundle, plan, outDir] = process.argv.slice(2)
+const streams = localToolStreams(bundle, undefined, 'win32')
+let turn = 0
+
+function call(step: Step): Promise<Result> {
+  const stream = streams.connectCua?.()
+
+  if (!stream) throw new Error('Computer Use is not served on win32')
+
+  return new Promise<Result>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${step.tool} did not answer in 120s`)), 120_000)
+
+    stream.addEventListener('message', (event) => {
+      const message = JSON.parse(String(event.data)) as { t: string; id?: string; result?: Result }
+
+      if (message.t === 'elicit' && message.id)
+        stream.send(JSON.stringify({ t: 'elicit-reply', id: message.id, accept: true }))
+      if (message.t !== 'result' || !message.result) return
+      clearTimeout(timer)
+      resolve(message.result)
+    })
+    setImmediate(() =>
+      stream.send(
+        JSON.stringify({
+          t: 'call',
+          session: 'windows-shots',
+          turn: String(++turn),
+          tool: step.tool,
+          arguments: step.arguments ?? {},
+        }),
+      ),
+    )
+  })
+}
+
+mkdirSync(outDir, { recursive: true })
+let shot = 0
+
+for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
+  console.log(`\n=== ${step.tool} ${JSON.stringify(step.arguments ?? {})}`)
+  let result: Result
+
+  try {
+    result = await call(step)
+  } catch (error) {
+    console.log(`!! ${error instanceof Error ? error.message : String(error)}`)
+    continue
+  }
+  if (result.isError) console.log('!! the tool answered with an error')
+  for (const part of result.content) {
+    if (part.type === 'image' && part.data) {
+      const file = path.join(outDir, `${String(++shot).padStart(2, '0')}-${step.tool}.png`)
+
+      writeFileSync(file, Buffer.from(part.data, 'base64'))
+      console.log(`[image ${String(part.data.length)} b64 chars] ${file}`)
+    } else console.log((part.text ?? `[${part.type}]`).slice(0, 4000))
+  }
+}
+process.exit(0)

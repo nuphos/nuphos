@@ -1,0 +1,5 @@
+[
+  { "tool": "get_guide", "arguments": { "topic": "overview" } },
+  { "tool": "screenshot" },
+  { "tool": "list_apps" }
+]
