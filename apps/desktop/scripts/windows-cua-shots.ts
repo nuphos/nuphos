@@ -8,13 +8,16 @@ import { localToolStreams } from '../electron/main/local-runtime/cua-stream.ts'
 
 type Part = { type: string; text?: string; data?: string }
 type Result = { isError?: boolean; content: Part[] }
-type Step = { tool: string; arguments?: Record<string, unknown>; window?: string; as?: string; token?: number }
+type Step = { tool: string; arguments?: Record<string, unknown>; window?: string; as?: string; token?: number; named?: string }
 
 /** `- explorer.exe (pid 1768) "Program Manager" [window_id: 65712]`, as list_windows prints it. */
 const WINDOW = /^- (\S+) \(pid (\d+)\).*\[window_id: (\d+)\]/gm
 let windows: { app: string; pid: number; id: number }[] = []
 /** `✅ Launched notepad (pid 8380) in background.`, with its windows listed below it. */
 const LAUNCHED = /Launched (\S+) \(pid (\d+)\)/
+/** `  - [11] Button "Close" [actions=[invoke]]`, a row of a window read. */
+const ROW = /^\s*- \[(\d+)\] \S+ "([^"]*)"/gm
+let rows = new Map<string, number>()
 /** `snapshot_id=s00000001`, which a row's element_token is built from. */
 const SNAPSHOT = /snapshot_id=(\S+)/
 let snapshot = ''
@@ -67,6 +70,15 @@ for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
     }
     step.arguments = { ...step.arguments, pid: target.pid, window_id: target.id }
   }
+  if (step.named) {
+    const row = rows.get(step.named)
+
+    if (row === undefined) {
+      console.log(`!! this window has no ${step.named}`)
+      continue
+    }
+    step.token = row
+  }
   if (step.token !== undefined) step.arguments = { ...step.arguments, element_token: `${snapshot}:${String(step.token)}` }
   console.log(`\n=== ${step.tool} ${JSON.stringify(step.arguments ?? {})}`)
   let result: Result
@@ -87,7 +99,10 @@ for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
     } else {
       const text = part.text ?? `[${part.type}]`
 
-      snapshot = SNAPSHOT.exec(text)?.[1] ?? snapshot
+      if (SNAPSHOT.test(text)) {
+        snapshot = SNAPSHOT.exec(text)?.[1] ?? snapshot
+        rows = new Map([...text.matchAll(ROW)].map(([, row, name]) => [name, Number(row)]))
+      }
       if (step.tool === 'list_windows')
         windows = [...text.matchAll(WINDOW)].map(([, app, pid, id]) => ({
           app,

@@ -3,6 +3,19 @@
     "tool": "list_windows"
   },
   {
+    "tool": "get_window_state",
+    "window": "WindowsTerminal.exe",
+    "as": "the-runners-own-window",
+    "arguments": {
+      "include_accessibility_tree": true
+    }
+  },
+  {
+    "tool": "click",
+    "window": "WindowsTerminal.exe",
+    "named": "Minimize"
+  },
+  {
     "tool": "launch_app",
     "arguments": {
       "bundle_id": "notepad"
@@ -11,17 +24,7 @@
   {
     "tool": "get_window_state",
     "window": "notepad.exe",
-    "as": "before-the-click"
-  },
-  {
-    "tool": "click",
-    "window": "notepad.exe",
-    "token": 12
-  },
-  {
-    "tool": "get_window_state",
-    "window": "notepad.exe",
-    "as": "after-the-click"
+    "as": "before-typing"
   },
   {
     "tool": "type_text",
@@ -33,7 +36,7 @@
   {
     "tool": "get_window_state",
     "window": "notepad.exe",
-    "as": "after-the-typing"
+    "as": "after-typing"
   },
   {
     "tool": "get_window_state",
