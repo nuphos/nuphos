@@ -23,13 +23,13 @@ struct TurnActivityWidget: Widget {
             // rounded corner and clipped the status there.
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    TurnCardMark(size: 22).padding(.leading, 4)
+                    TurnCardMark(size: 22, icon: context.state.icon).padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     TurnIslandExpanded(card: context.state)
                 }
             } compactLeading: {
-                TurnCardMark(size: 18)
+                TurnCardMark(size: 18, icon: context.state.icon)
             } compactTrailing: {
                 TurnCardCount(card: context.state)
             } minimal: {
