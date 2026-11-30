@@ -17,7 +17,6 @@ import {
   usageHoldNotice,
   waitingMessages,
 } from './queuedAutoSend.ts'
-import { startUserTurn } from './turnBoundaries.ts'
 
 import type { Tab } from './model.ts'
 import type { RuntimeExecution } from '../../../lib/runtimeExecution.ts'
@@ -144,37 +143,38 @@ test('the strip follows the server queue but keeps what is still being sent', ()
 
 // #5430: a queued message the runtime refused was left in the thread as sent, then
 // "Request failed". The server keeps it out of the transcript while it waits.
-test('a message the server still lists as waiting is not in the transcript once the tab is idle', () => {
+test('a message the server still lists as waiting is not in the transcript', () => {
   const thread = [
     { id: 'earlier', role: 'assistant' as const, parts: [] },
     { id: 'refused', role: 'user' as const, parts: [{ type: 'text' as const, text: 'compact' }] },
   ]
   const listed = [{ id: 'refused', mine: true, text: 'compact' }]
-  const idle = syncQueued(tab({ messages: thread }), listed, {})
+  const held = syncQueued(tab({ messages: thread }), listed, {})
 
   assert.deepEqual(
-    idle.messages.map((message) => message.id),
+    held.messages.map((message) => message.id),
     ['earlier'],
   )
   assert.deepEqual(
-    waitingMessages(idle).map((item) => item.id),
+    waitingMessages(held).map((item) => item.id),
     ['refused'],
   )
-  // A turn starting on it keeps it listed until the agent answers; its bubble stays.
-  const starting = syncQueued(tab({ messages: thread, streaming: true }), listed)
-
+  // Nothing to drop keeps the transcript as it is, so the sync does not run again.
+  assert.equal(syncQueued(held, listed, {}).messages, held.messages)
+  // A turn that took it keeps it listed until the agent answers, before this tab
+  // sees the turn as running; its bubble stays.
   assert.deepEqual(
-    starting.messages.map((message) => message.id),
+    syncQueued(tab({ messages: thread }), listed).messages.map((message) => message.id),
     ['earlier', 'refused'],
   )
-  // Nothing to drop keeps the transcript as it is, so the sync does not run again.
-  assert.equal(syncQueued(idle, listed, {}).messages, idle.messages)
-  // Joining a turn that starts on it brings the bubble back from the turn's own input.
-  const joined = startUserTurn({ ...idle, streaming: true, streamId: 'run' }, 'run', [thread[1]])
+  // Behind the head, nothing runs, whatever the tab shows.
+  const behind = [{ id: 'ahead', mine: false, text: 'ahead' }, ...listed]
 
   assert.deepEqual(
-    syncQueued(joined, listed).messages.map((message) => message.id),
-    ['earlier', 'refused'],
+    syncQueued(tab({ messages: thread, streaming: true }), behind).messages.map(
+      (message) => message.id,
+    ),
+    ['earlier'],
   )
 })
 
