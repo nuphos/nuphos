@@ -4,25 +4,37 @@ import { loadingFree } from './channel-helpers.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
+import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
+
+type Listed = { sessionId: string; title?: string; firstMessage?: string }
+
+export const call = async (stack: Stack, method: string, path: string) => {
+  const response = await fetch(`${stack.apiUrl}${path}?teamId=${stack.teamId}`, {
+    method,
+    headers: { authorization: `Bearer ${stack.token}` },
+  })
+
+  if (!response.ok) throw new Error(`${path} answered ${String(response.status)}`)
+
+  return (await response.json()) as { conversations?: Listed[] }
+}
+
+/** Ends the Bot's held turn: a chat has no Stop of its own, its Task's composer does. */
+export async function cancelBotTurn(stack: Stack, title: string) {
+  const listed = (await call(stack, 'GET', '/agent/conversations')).conversations ?? []
+  const bot = listed.find((conversation) => conversation.title === title)
+
+  if (!bot) throw new Error(`${title} is not listed`)
+  await call(stack, 'POST', `/agent/conversations/${bot.sessionId}/cancel-runtime`)
+}
 
 export const botWorkingDotsScenarios: Scenario[] = [
   {
     // #3321: a working Bot with no chat showed a spinner, one with a chat the work dots.
     name: 'a working Bot with no chat shows its latest message, with no loading state',
     run: async (page, stack) => {
-      const api = async (method: string, path: string) => {
-        const response = await fetch(`${stack.apiUrl}${path}?teamId=${stack.teamId}`, {
-          method,
-          headers: { authorization: `Bearer ${stack.token}` },
-        })
-
-        if (!response.ok) throw new Error(`${path} answered ${String(response.status)}`)
-
-        return (await response.json()) as {
-          conversations?: { sessionId: string; firstMessage?: string }[]
-        }
-      }
+      const api = (method: string, path: string) => call(stack, method, path)
 
       await newTask(page)
       await send(page, 'Keep working E2E_HOLD E2E_DELIVERY:solo-bot')
@@ -81,7 +93,7 @@ export const botWorkingDotsScenarios: Scenario[] = [
 
       await send(
         page,
-        `Summarise the release E2E_HOLD E2E_STEP:${first}| E2E_STEP:${long}| E2E_DELIVERY:bot-words`,
+        `Summarise the release E2E_HOLD E2E_STEP:${first}| E2E_STEP:${long}| E2E_PLAIN_STEP E2E_DELIVERY:bot-words`,
       )
       await until('the held turn to start', async () =>
         agentEvents(stack).includes('start E2E_DELIVERY:bot-words'),
@@ -101,7 +113,13 @@ export const botWorkingDotsScenarios: Scenario[] = [
       await page.waitForTimeout(3_000)
       await bubble.getByText(long).waitFor()
       if ((await dots()) > 0) throw new Error('The dots came back between two steps')
-      await page.locator('button[title="Stop"]:visible').click()
+      // A step the runtime does not describe is work of its own: the words it does
+      // not cover give way to the dots rather than standing for it.
+      await bubble.locator('.t-typing-dot').first().waitFor()
+      await shot('plain-step')
+      if (await bubble.getByText(long).isVisible())
+        throw new Error('The bubble kept the last words through an undescribed step')
+      await cancelBotTurn(stack, 'E2E Bot')
       await until('the held turn to stop', async () =>
         agentEvents(stack).includes('cancelled E2E_DELIVERY:bot-words'),
       )
