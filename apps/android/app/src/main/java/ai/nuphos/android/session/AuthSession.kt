@@ -38,6 +38,7 @@ class AuthSession(
     private val app: Application,
     private val tokenStore: TokenStore,
     private val launchConsent: LaunchConsent = LaunchConsent.preferences(app),
+    private val launchLists: LaunchLists = LaunchLists.preferences(app),
 ) {
     sealed class State {
         data object Restoring : State()
@@ -137,6 +138,7 @@ class AuthSession(
         saveAccounts(SavedAccounts.forget(savedAccounts, id))
         if (addingFrom == id) addingFrom = null
         account.token?.let { ended ->
+            launchLists.forget(ended)
             BackendOrigin.bind(ended, account.origin)
             scope.launch { AccountApi(ended).endSession() }
         }
@@ -667,6 +669,7 @@ class AuthSession(
         app.deleteSharedPreferences("nuphos.voice")
         composerDrafts.clear()
         launchConsent.clear()
+        token?.let(launchLists::forget)
         tokenStore.clear()
         token = null
     }
