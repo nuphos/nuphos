@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.BackHand
 import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.DesktopWindows
 import kotlin.math.roundToInt
 import android.graphics.Bitmap
@@ -46,6 +45,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -156,7 +156,7 @@ private fun DesktopScreen(
                 android.content.res.Configuration.ORIENTATION_LANDSCAPE
             var keyboard by remember(desktop, desktop.controlling) { mutableStateOf(false) }
             val close: @Composable () -> Unit = {
-                ViewerIcon(Icons.Outlined.Close, stringResource(R.string.shell_close), onClose)
+                ViewerIcon(Icons.Outlined.Close, stringResource(R.string.shell_close), circular = true, onClick = onClose)
             }
             val keyboardControl: @Composable () -> Unit = {
                 if (desktop.controlling) {
@@ -166,9 +166,9 @@ private fun DesktopScreen(
             val windowControl: @Composable () -> Unit = {
                 if (desktop.controlling && desktop.canFitWindow) {
                     ViewerIcon(
-                        if (desktop.showsWindow) Icons.Outlined.DesktopWindows else Icons.Outlined.CropFree,
+                        Icons.Outlined.DesktopWindows,
                         stringResource(if (desktop.showsWindow) R.string.desktop_show_whole else R.string.desktop_fit_window),
-                        desktop::toggleWindow,
+                        onClick = desktop::toggleWindow,
                     )
                 }
             }
@@ -259,11 +259,12 @@ private fun DesktopScreen(
 }
 
 @Composable
-private fun ViewerIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun ViewerIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, circular: Boolean = false, onClick: () -> Unit) {
     FilledIconButton(
         onClick = onClick,
-        modifier = Modifier.size(42.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xD9313131), contentColor = Color.White),
+        modifier = Modifier.size(if (circular) 36.dp else 40.dp, if (circular) 36.dp else 32.dp),
+        shape = RoundedCornerShape(if (circular) 18.dp else 8.dp),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0x33FFFFFF), contentColor = Color.White),
     ) { Icon(icon, label, Modifier.size(20.dp)) }
 }
 
@@ -386,7 +387,7 @@ private fun DesktopKeys(session: DesktopSession) {
                         } else session.key(code)
                     },
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall) }
+            ) { Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontSize = 14.sp)) }
         }
     }
 }

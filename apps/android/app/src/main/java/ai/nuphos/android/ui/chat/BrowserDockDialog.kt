@@ -127,7 +127,7 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.chat_dock_browser_tabs), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.shell_close))
+                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.shell_close), Modifier.size(14.dp))
                 }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -147,24 +147,25 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
                                 Row(
                                     Modifier.widthIn(max = 180.dp).clickable(enabled = !busy) {
                                         scope.launch { runAction { request("POST", tab.id, focus = true); selected = tab.id } }
-                                    }.padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
+                                    }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Icon(painterResource(R.drawable.dock_lucide_globe), null, Modifier.size(16.dp))
                                     Text(
                                         tab.title.ifBlank { stringResource(R.string.chat_dock_untitled_tab) },
-                                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                IconButton(enabled = !busy, onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } }) {
-                                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.chat_dock_close_tab), Modifier.size(16.dp))
+                                IconButton(enabled = !busy, modifier = Modifier.size(28.dp), onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } }) {
+                                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.chat_dock_close_tab), Modifier.size(12.dp))
                                 }
                             }
                         }
                     }
                 }
             }
+            if (tabs.isNotEmpty()) Spacer(Modifier.height(0.dp))
             androidx.compose.foundation.text.BasicTextField(
                 value = address,
                 onValueChange = { address = it },
@@ -176,7 +177,7 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
                 keyboardActions = KeyboardActions(onGo = { openAddress() }),
                 decorationBox = { content ->
                     Box(Modifier.fillMaxWidth().background(card, RoundedCornerShape(percent = 50)).padding(horizontal = 16.dp, vertical = 14.dp)) {
-                        if (address.isEmpty()) Text(stringResource(R.string.chat_dock_web_address), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        if (address.isEmpty()) Text(stringResource(R.string.chat_dock_web_address), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (light) 0.62f else 0.78f), style = MaterialTheme.typography.bodyMedium)
                         content()
                     }
                 },
@@ -188,7 +189,7 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(painterResource(R.drawable.dock_lucide_globe), null, Modifier.size(20.dp))
+                        Icon(painterResource(R.drawable.dock_lucide_globe), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(stringResource(R.string.chat_dock_open_address, address.trim()), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
