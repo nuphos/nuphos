@@ -62,6 +62,10 @@ test('the viewer has a Download button beside its close X that downloads the sho
   assert.equal(download.title, 'Download')
   assert.equal(download.className, close.className)
   assert.equal(download.nextElementSibling, close)
+  const labelled = [...dom.document.querySelectorAll('button')].filter(
+    (b) => b.title === 'Download' || b.textContent?.includes('Download'),
+  )
+  assert.equal(labelled.length, 1, 'the viewer has one Download control')
 
   await act(async () => download.click())
 

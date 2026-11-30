@@ -2,7 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { faImage } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, Download, FileSearch, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileSearch, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'
@@ -254,16 +254,6 @@ export function ImageLightbox({
                   <span className="flex-shrink-0 tabular-nums text-white/60">
                     {i + 1} / {count}
                   </span>
-                )}
-                {onDownload && (
-                  <button
-                    type="button"
-                    onClick={() => onDownload(i)}
-                    className="flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 hover:bg-white/10 hover:text-white"
-                  >
-                    <Download className="h-3 w-3" strokeWidth={2.2} />
-                    {t('Download')}
-                  </button>
                 )}
               </div>
             </>
