@@ -31,8 +31,37 @@ export const outOfUsageUntilReset = (error: unknown) =>
 const providerNotice = (error: unknown) =>
   error instanceof CodexTurnFailedError ? error.notice : claudeNotice(error)
 
-/** The provider still answered 429 after the agent's own retries: like a busy runtime, it passes. */
-export const providerRateLimited = (error: unknown) => /\b429\b/u.test(providerNotice(error) ?? '')
+/**
+ * The provider's own 429, in the form each adapter reports it: Claude Code's `API Error: <status>`
+ * and Codex's last retry status. Anchored, because a notice that merely quotes a 429 — an MCP
+ * server's upstream failure, a count — is a failure of the turn's work, not a refusal to run it.
+ */
+const PROVIDER_RATE_LIMIT = /^(?:API Error: 429\b|exceeded retry limit, last status: 429\b)/u
+
+/**
+ * The errors of turns that answered, thought or ran a tool before they failed. The queues above a
+ * turn see nothing but its error, so `resentAfter` remembers for them what the turn told it.
+ * Kept beside the error rather than on it, so nothing of this leaks into what a client is shown.
+ */
+const produced = new WeakSet<object>()
+
+const turnProduced = (error: unknown) =>
+  error !== null && typeof error === 'object' && produced.has(error)
+
+/** Exported for the tests that stand in for a turn; a turn says so through `resentAfter`. */
+export const markTurnProduced = (error: unknown) => {
+  if (error !== null && typeof error === 'object') produced.add(error)
+}
+
+/**
+ * The provider still answered 429 after the agent's own retries, and refused the turn rather than
+ * giving up on one of its calls: like a busy runtime, it passes. Claude Code reports a 429 from
+ * any model call in the turn, so one that arrives after the turn has already answered or run a
+ * tool is not a refusal to run it — sending that turn again replays its whole message and runs
+ * its tools a second time, so it is recorded like any other failure (#5115).
+ */
+export const providerRateLimited = (error: unknown) =>
+  !turnProduced(error) && PROVIDER_RATE_LIMIT.test(providerNotice(error) ?? '')
 
 /** A turn the runtime or its provider will take later: a busy runtime, or a provider rate limit. */
 export const refusedForNow = (error: unknown) =>
@@ -42,7 +71,9 @@ export const refusedForNow = (error: unknown) =>
  * Whether the queue sends this turn again, so it is not recorded: a refusal for a
  * client that resends, an agent host away or offline or a provider rate limit that the
  * conversation queue waits for, or an agent out of usage that a queued turn waits for.
- * A direct send says so at once.
+ * A direct send says so at once. `produced` is whatever the turn made before it failed, truthy if
+ * it made anything; only a provider rate limit reads it, because only that one claims the turn
+ * never ran.
  */
 export const resentAfter = (
   error: unknown,
@@ -52,11 +83,18 @@ export const resentAfter = (
     queued?: unknown
     direct?: boolean
   },
-) =>
-  ((turn.clientResendsRefusal || Boolean(turn.queued)) && isRuntimeRefusal(error)) ||
-  ((turn.waitsOutUsage || (Boolean(turn.queued) && !turn.direct)) && outOfUsageUntilReset(error)) ||
-  (Boolean(turn.clientResendsRefusal) &&
-    (agentHostAway(error) || turnFailureCause(error) === 'offline' || providerRateLimited(error)))
+  produced?: unknown,
+) => {
+  if (produced) markTurnProduced(error)
+
+  return (
+    ((turn.clientResendsRefusal || Boolean(turn.queued)) && isRuntimeRefusal(error)) ||
+    ((turn.waitsOutUsage || (Boolean(turn.queued) && !turn.direct)) &&
+      outOfUsageUntilReset(error)) ||
+    (Boolean(turn.clientResendsRefusal) &&
+      (agentHostAway(error) || turnFailureCause(error) === 'offline' || providerRateLimited(error)))
+  )
+}
 
 /**
  * What the client hears about a refused turn that came from, or went back to,
