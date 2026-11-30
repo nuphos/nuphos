@@ -1,4 +1,4 @@
-// #4960: a Task's to-do list and open Inbox questions ride on each later turn as one Pending line,
+// #4960: a Task's open notes and Inbox questions ride on each later turn as one Pending block,
 // written by the real backend and read by the agent, and the line goes once both are cleared.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -59,7 +59,8 @@ export const todoScenarios: Scenario[] = [
 
       writeFileSync(join(artifacts, 'todo-pending-line.txt'), next ?? '(none)')
       must(
-        next === 'Pending: inbox 1 (oldest <1h), todos 1 (oldest <1h).',
+        next ===
+          `Pending: inbox 1 (oldest <1h), todos 1 (oldest <1h).\n- ${String(todoId)} (<1h): Ship the E2E draft`,
         `the next turn to carry the Pending line, got ${String(next)}`,
       )
 

@@ -63,10 +63,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
 
     const { id } = await run(taskId, { action: 'add', title: 'waiting' })
 
-    expect(await turnPending(teamId, taskId)).toBe('Pending: todos 1 (oldest <1h).')
-    expect(await withPageContext('ctx', { teamId, sessionId: taskId })).toBe(
-      'ctx\n\nPending: todos 1 (oldest <1h).',
-    )
+    const block = `Pending: todos 1 (oldest <1h).\n- ${id} (<1h): waiting`
+
+    expect(await turnPending(teamId, taskId)).toBe(block)
+    expect(await withPageContext('ctx', { teamId, sessionId: taskId })).toBe(`ctx\n\n${block}`)
     await run(taskId, { action: 'done', id })
   })
 })
