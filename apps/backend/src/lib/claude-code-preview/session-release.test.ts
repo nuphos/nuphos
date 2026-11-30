@@ -7,6 +7,7 @@ import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRedis } from '@/lib/test/doubles/redis'
+import { agentRuns, createAgentRun, registerAgentRun } from '@/routes/agent/run-registry'
 
 const endpoint = { url: 'wss://runtime.invalid/acp', authKey: 'fixture' }
 // The conversations the store reports as archived.
@@ -55,7 +56,10 @@ beforeEach(() => {
   archived = []
   closes.length = 0
 })
-afterEach(() => sessionsByConversation.clear())
+afterEach(() => {
+  sessionsByConversation.clear()
+  agentRuns.clear()
+})
 
 // #5002: every conversation a replica opened stayed in this map until the backend
 // restarted, and the runtime kept a gateway entry and the session's meta — the
@@ -99,6 +103,21 @@ for (const [what, working] of [
     expect(closes).toEqual([])
   })
 
+// The runtime sets `activeTurn` at admission, and a turn reaches that only after
+// opening the session, loading it and packing its prompt. A sweep in that window
+// would close the session the turn is about to prompt, so the registered run is
+// what the sweep reads: a turn that unarchived its conversation and is on its way
+// to the runtime keeps the session it just took.
+test('keeps the session of an archived conversation a turn is starting on', async () => {
+  held('archived')
+  archived = ['archived']
+  registerAgentRun(createAgentRun('user', 'archived', 'run-starting'))
+  await sweepHeldSessions()
+
+  expect(sessionsByConversation.has('team:archived')).toBe(true)
+  expect(closes).toEqual([])
+})
+
 test('releases only the archived conversations among the sessions it holds', async () => {
   held('one')
   held('two')
@@ -107,5 +126,5 @@ test('releases only the archived conversations among the sessions it holds', asy
   await sweepHeldSessions()
 
   expect([...sessionsByConversation.keys()]).toEqual(['team:two'])
-  expect(closes.toSorted()).toEqual(['sess-one', 'sess-three'])
+  expect(closes).toEqual(['sess-one', 'sess-three'])
 })

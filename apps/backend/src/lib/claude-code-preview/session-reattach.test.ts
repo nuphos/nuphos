@@ -309,7 +309,8 @@ test('leaves a session alone once its attachment moved elsewhere', async () => {
 })
 
 // #5002: an archived conversation is not resumed on every reconnect, and its session goes
-// from the runtime too, not only from this map.
+// through the same release as the sweep's. The close here rides the transport that was just
+// lost, so it is best-effort: this fake is alive, a real one is not.
 test('does not resume an archived conversation, and releases its session', async () => {
   acquire = spyOn(registry, 'acquire').mockResolvedValue(fakeClient('replacement'))
   archived = true

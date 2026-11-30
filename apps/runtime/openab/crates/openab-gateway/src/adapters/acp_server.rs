@@ -909,6 +909,22 @@ fn remove_reply_sink_if_owner(registry: &AcpReplyRegistry, channel_id: &str, tur
     }
 }
 
+/// Drop `channel_id`'s connection-level route, unless a turn owns it.
+///
+/// The removal above leaves the entry behind between turns, because the next prompt of an
+/// idle session routes through it. A close says there is no next prompt — and the entry is
+/// what the binding's session cap reads as in use, so one left here holds a claim in the
+/// owner ledger that nothing can evict (#5002).
+fn remove_idle_reply_sink(registry: &AcpReplyRegistry, channel_id: &str) {
+    let mut reg = registry.lock().unwrap_or_else(|e| e.into_inner());
+    if reg
+        .get(channel_id)
+        .is_some_and(|sink| sink.turn_id.is_none())
+    {
+        reg.remove(channel_id);
+    }
+}
+
 /// Registry of open MCP-over-ACP tunnels: `(channel_id, server_id)` → `TunnelHandle`.
 ///
 /// The gateway inserts a handle once it has `mcp/connect`ed to a session's declared `type:acp`
@@ -3708,9 +3724,10 @@ async fn handle_session_resume(
 
 /// Hands a session's thread to the pool to be reset; the reply does not wait for it.
 ///
-/// The connection's own entry goes with it: one per conversation it served was kept
-/// until the connection closed, which is the growth #4986 measured (#5002). A close
-/// the pool could not take keeps it, so the session is still this connection's.
+/// The per-session state the gateway held goes with it: the connection's own entry, one
+/// per conversation it served until the connection closed, which is the growth #4986
+/// measured, and the idle reply route the binding's session cap counts as in use (#5002).
+/// A close the pool could not take keeps both, so the session is still this connection's.
 async fn handle_session_close(
     state: &crate::AppState,
     sessions: &Arc<tokio::sync::Mutex<HashMap<String, AcpSession>>>,
@@ -3732,6 +3749,9 @@ async fn handle_session_close(
     }
     if let Some(session_id) = session_id {
         sessions.lock().await.remove(session_id);
+    }
+    if let Some(registry) = &state.acp_reply_registry {
+        remove_idle_reply_sink(registry, &channel);
     }
     JsonRpcResponse::success(id, json!({}))
 }
@@ -12283,6 +12303,50 @@ mod session_close_tests {
 
         assert_eq!(full.error.unwrap().code, ACP_OVERLOADED);
         assert!(sessions.lock().await.contains_key(&sid));
+    }
+
+    /// An entry in the reply registry for `channel`, owning a turn or idle between two.
+    fn route(registry: &AcpReplyRegistry, channel: &str, turn_id: Option<&str>) {
+        let (out_tx, _) = mpsc::unbounded_channel::<String>();
+
+        registry.lock().unwrap().insert(
+            channel.to_string(),
+            ReplySink {
+                turn_id: turn_id.map(Into::into),
+                tx: None,
+                session_id: "sess_outer".into(),
+                out_tx,
+                owner: "acp_conn_1".into(),
+                generation: 1,
+                permission_relay: None,
+            },
+        );
+    }
+
+    // The idle route of a closed session is the last per-session state the gateway held, and
+    // the one with teeth: `SessionScope::claim` reads the registry as "in use", so an entry
+    // left behind pins the binding's claim in the owner ledger and its cap fills up with
+    // sessions nobody can prompt. A turn's own route is not the sweep's to take.
+    #[tokio::test]
+    async fn close_drops_an_idle_reply_route_and_leaves_a_turn_its_own() {
+        let (events, _) = tokio::sync::broadcast::channel(1);
+        let mut state = crate::AppState::test_default(events);
+        let (sessions, sid) = attached().await;
+        let channel = derive_channel_id(&sid).unwrap();
+        let registry = new_reply_registry();
+        let (tx, _rx) = mpsc::channel::<String>(2);
+
+        state.acp_pool_close = Some(tx);
+        state.acp_reply_registry = Some(registry.clone());
+        route(&registry, &channel, None);
+        let idle = handle_session_close(&state, &sessions, json!(1), Some(&sid)).await;
+        assert!(idle.error.is_none());
+        assert!(!registry.lock().unwrap().contains_key(&channel));
+
+        route(&registry, &channel, Some("evt_live"));
+        let mid_turn = handle_session_close(&state, &sessions, json!(2), Some(&sid)).await;
+        assert!(mid_turn.error.is_none());
+        assert!(registry.lock().unwrap().contains_key(&channel));
     }
 }
 
