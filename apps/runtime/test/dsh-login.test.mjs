@@ -64,6 +64,29 @@ test('an API key goes to DSH on stdin and keeps the shipped API-key route', asyn
   })
 })
 
+test('an OpenCode Go key goes to DSH on stdin and selects the pi-ai OpenCode Go route', async () => {
+  await withHome(async (dshHome) => {
+    const frames = []
+    const dsh = fakeDsh([{ type: 'done', phase: 'succeeded' }])
+    await runDshLogin({
+      lines: lines('opencode-go', 'sk-go-test'),
+      emit: (frame) => frames.push(frame),
+      start: dsh.start,
+      dshHome,
+    })
+    assert.deepEqual(frames[1], { type: 'input', message: 'OpenCode Go API key', secret: true })
+    assert.equal(frames.at(-1).type, 'authenticated')
+    assert.equal(dsh.seen.method, 'opencode-go')
+    assert.deepEqual(dsh.seen.written, ['sk-go-test'])
+    const patch = await profilePatch(dshHome)
+    assert.match(
+      patch,
+      /- id: llm-pi-ai\n {2}config:\n {4}providers:\n {6}opencode-go:\n {8}apiKeyEnv: OPENCODE_API_KEY\n/,
+    )
+    assert.match(patch, /provider: opencode-go\n {4}model: kimi-k3\n/)
+  })
+})
+
 test('an account signs in through the pasted loopback address and selects its route', async () => {
   await withHome(async (dshHome) => {
     const frames = []

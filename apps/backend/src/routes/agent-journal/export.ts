@@ -1,5 +1,5 @@
 import { agentConversations } from '@/lib/agent/db'
-import { fetchCachedUsers } from '@/lib/agent/directory'
+import { fetchDirectoryUsers } from '@/lib/agent/directory'
 import { MUTATING_TOOL_NAMES } from '@/lib/agent/journal-capture'
 import { skillAuditEvent } from '@/lib/agent/skill-audit-events'
 import { skillEvents } from '@/lib/agent/skill-store/metadata'
@@ -263,7 +263,7 @@ export function registerAgentJournalExportRoute(agentJournal: Hono<{ Variables: 
         .map((event) => event.actor.userId)
         .filter((id): id is string => Boolean(id)),
     ]
-    const users = await fetchCachedUsers(actorUserIds)
+    const users = await fetchDirectoryUsers(actorUserIds)
 
     const bundle: ComplianceExportBundle = {
       schemaVersion: COMPLIANCE_EXPORT_SCHEMA_VERSION,

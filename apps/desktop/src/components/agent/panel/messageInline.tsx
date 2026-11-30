@@ -1,19 +1,13 @@
 import { Dialog } from '@base-ui/react/dialog'
 import clsx from 'clsx'
-import {
-  Image as ImageIcon,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  FileSearch,
-  X,
-} from 'lucide-react'
+import { Image as ImageIcon, ChevronLeft, ChevronRight, FileSearch, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'
 import { renderMentionChip } from '../../../lib/atlasLinkMention'
 import { UiIcon } from '../../ui/ui-icon'
 
+import { LightboxCorner } from './LightboxCorner'
 import { PdfFrame } from './MediaPreview'
 import { fileNameFromPath } from './textUtils'
 import { MEDIA_BOX } from './transferDownloads'
@@ -260,25 +254,10 @@ export function ImageLightbox({
                     {i + 1} / {count}
                   </span>
                 )}
-                {onDownload && (
-                  <button
-                    type="button"
-                    onClick={() => onDownload(i)}
-                    className="flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 hover:bg-white/10 hover:text-white"
-                  >
-                    <Download className="h-3 w-3" strokeWidth={2.2} />
-                    {t('Download')}
-                  </button>
-                )}
               </div>
             </>
           )}
-          <Dialog.Close
-            className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-surface-sheet text-secondary shadow-lg hover:text-main"
-            aria-label={t('Close preview')}
-          >
-            <X className="h-3.5 w-3.5" strokeWidth={2.2} />
-          </Dialog.Close>
+          <LightboxCorner index={i} onDownload={onDownload} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

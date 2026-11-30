@@ -61,3 +61,25 @@ test('a turn the server starts from the queue is read again once it ends', async
   assert.deepEqual(reads, ['s'])
   assert.deepEqual(tabs[0].queueHeld, {})
 })
+
+test('a waiting queue is read again while idle, so a message taken back elsewhere leaves the strip', async () => {
+  mock.timers.enable({ apis: ['setInterval'] })
+  reads.length = 0
+  deps = undefined
+  try {
+    let tabs = [
+      { id: 'w', sessionId: 'w', streaming: false, queued: [{ id: 'q', text: 'later' }] } as Tab,
+    ]
+    const setTabs = (update: (tabs: Tab[]) => Tab[]) => {
+      tabs = update(tabs)
+    }
+
+    useQueueSync({ activeTab: tabs[0], setTabs: setTabs as never, teamId: 'team' })
+    assert.deepEqual(reads, ['w'])
+    // Another device takes it back; nothing tells this one.
+    mock.timers.tick(5_000)
+    assert.deepEqual(reads, ['w', 'w'])
+  } finally {
+    mock.timers.reset()
+  }
+})

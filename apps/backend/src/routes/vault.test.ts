@@ -4,10 +4,16 @@ import { Hono } from 'hono'
 import { hashDeviceSecret } from '@/lib/agent/devices/join-tokens'
 import { AppError, errorHandler } from '@/lib/errors'
 import { liveDevice } from '@/routes/agent/router'
-import { offerKeyFromComputer, readComputerItem } from '@/routes/vault'
+import {
+  listComputerItems,
+  offerKeyFromComputer,
+  ownComputerRoutes,
+  readComputerItem,
+} from '@/routes/vault'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { NuphosUser } from '@/lib/identity'
+import type { AuthVariables } from '@/middleware/auth'
 
 // Run with: cd apps/backend && bun test src/routes/vault.test.ts
 
@@ -119,5 +125,102 @@ describe('a computer offering its key when it joins', () => {
       expect((await offer(token, { publicKey: KEY })).status).toBe(401)
     expect((await offer(CREDENTIAL, { publicKey: 'short' })).status).toBe(400)
     expect(offered).toHaveLength(1)
+  })
+})
+
+describe('a computer listing what is shared with it', () => {
+  const asked: unknown[] = []
+  const root = new Hono()
+
+  root.get('/vault/computer/items', (c) =>
+    listComputerItems(c, {
+      liveDevice: live(),
+      shared: async (computer) => {
+        asked.push(computer)
+
+        return { vaults: [VAULT], items: [{ userId: VAULT, name: 'Alice', item: 'claude' }] }
+      },
+    }),
+  )
+  root.onError(errorHandler)
+  const list = (token: string | undefined) =>
+    root.request('/vault/computer/items', {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    })
+
+  test('its own device credential lists the items shared with that computer', async () => {
+    const res = await list(CREDENTIAL)
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      vaults: [VAULT],
+      items: [{ userId: VAULT, name: 'Alice', item: 'claude' }],
+    })
+    expect(asked).toEqual([{ userId: 'owner', deviceId: 'computer-1' }])
+  })
+
+  test('a session token or no token gets 401', async () => {
+    for (const token of ['session-token', undefined]) expect((await list(token)).status).toBe(401)
+    expect(asked).toHaveLength(1)
+  })
+})
+
+describe('Desktop reading as a computer of the person signed in', () => {
+  /** Bob's Mac is shared with by Alice; the session is `as`. */
+  function own(as: string) {
+    const asked: unknown[] = []
+    const root = new Hono<{ Variables: AuthVariables }>()
+
+    root.use('*', async (c, next) => {
+      c.set('userId', as)
+      await next()
+    })
+    root.route(
+      '/vault',
+      ownComputerRoutes({
+        shared: async (computer) => {
+          asked.push(computer)
+
+          return computer.userId === 'bob' && computer.deviceId === 'bob-mac'
+            ? { vaults: ['alice'], items: [{ userId: 'alice', name: 'Alice', item: 'token' }] }
+            : { vaults: [], items: [] }
+        },
+        getItem: async (user, computer, name) => {
+          asked.push(computer)
+          if (user !== 'alice' || computer.userId !== 'bob' || computer.deviceId !== 'bob-mac')
+            throw new AppError(404, 'not_found', 'Item not found')
+
+          return { deviceId: 'alice-device', item: { name } } as never
+        },
+      }),
+    )
+    root.onError(errorHandler)
+
+    return { root, asked }
+  }
+
+  test('its own computer lists what is shared with it and reads an item', async () => {
+    const { root } = own('bob')
+
+    expect(await (await root.request('/vault/computers/bob-mac/items')).json()).toEqual({
+      vaults: ['alice'],
+      items: [{ userId: 'alice', name: 'Alice', item: 'token' }],
+    })
+    expect((await root.request('/vault/computers/bob-mac/items/token?user=alice')).status).toBe(200)
+  })
+
+  test('someone else’s computer id names a computer of the caller: nothing listed, no item', async () => {
+    const { root, asked } = own('mallory')
+
+    expect(await (await root.request('/vault/computers/bob-mac/items')).json()).toEqual({
+      vaults: [],
+      items: [],
+    })
+    expect((await root.request('/vault/computers/bob-mac/items/token?user=alice')).status).toBe(404)
+    expect(asked).toEqual([
+      { userId: 'mallory', deviceId: 'bob-mac' },
+      { userId: 'mallory', deviceId: 'bob-mac' },
+    ])
+    expect((await root.request('/vault/computers/a%20b/items')).status).toBe(404)
   })
 })

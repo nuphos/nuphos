@@ -19,15 +19,19 @@ type AgentEntry = {
   history?: { chars: number; omitted: boolean; readConversation: boolean }
   /** Whether the system prompt a session opened with tells it to delegate work (#4156). */
   delegates?: boolean
+  /** Whether that system prompt says its computer has no screen to hand over (#5321). */
+  noScreen?: boolean
   /** A model discovery attempt, and whether the fixture refused it. */
   failed?: boolean
   /** The E2E_RULE:<name> the system prompt a session was loaded with names. */
   rule?: string
+  /** `start`: the E2E_RULE:<name> a standing-instructions update in the turn names. */
+  update?: string
   /** Each system prompt section's start and hash, as the session opened or loaded with it. */
   sections?: string[]
   /** The response language a turn's prompt names. */
   language?: string
-  /** `start`: the turn's `Pending:` line, if it carried one. */
+  /** `start`: the turn's `Pending:` block, if it carried one. */
   pending?: string
   /** `start`: the model the turn received. */
   model?: string

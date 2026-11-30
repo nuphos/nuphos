@@ -10,6 +10,8 @@ export type AgentInstance = { instanceId: string; provider: LocalAgentProvider; 
 export type AgentInstanceRecord = AgentInstance & {
   state?: 'pending' | 'ready'
   createdAt?: string
+  /** The Vault item a Claude Code agent signs in with, by reference: its value is never stored. */
+  vault?: { owner: string; item: string }
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 
@@ -34,11 +36,16 @@ function parseRecord(value: unknown): AgentInstanceRecord {
   const item = value as Partial<AgentInstanceRecord> | null
   const state = item?.state === 'pending' || item?.state === 'ready' ? item.state : undefined
   const createdAt = typeof item?.createdAt === 'string' ? item.createdAt : undefined
+  const vault =
+    typeof item?.vault?.owner === 'string' && typeof item.vault.item === 'string'
+      ? { owner: item.vault.owner, item: item.vault.item }
+      : undefined
 
   return {
     ...parseInstance(value),
     ...(state ? { state } : {}),
     ...(createdAt ? { createdAt } : {}),
+    ...(vault ? { vault } : {}),
   }
 }
 

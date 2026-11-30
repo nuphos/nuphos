@@ -7,7 +7,7 @@ import { test } from 'node:test'
 
 import { updateAgentCli } from './agent-cli-update.ts'
 import { openCodeConnected, openCodeCredentials } from './agent-cli-opencode.ts'
-import { parseCodexLoginStatus, probeAgentCli } from './agent-cli.ts'
+import { parseCodexLoginStatus, probeAgentCli, run } from './agent-cli.ts'
 import { logoutOpenCode } from './agent-credentials.ts'
 
 // Real child processes make sure the status command sees the runtime environment,
@@ -414,3 +414,18 @@ exit 1
     assert.ok(calls.every((line) => line.startsWith(`${home} `)))
   },
 )
+
+// A .cmd only runs through a shell, which splits an unquoted path at its spaces: DeepSeek
+// Harness ships dsh.cmd under "C:\Program Files", and probing it failed there (#5250).
+test('a .cmd in a directory with spaces still answers its probe', async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos agent cli-'))
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const cli = path.join(dir, 'dsh.cmd')
+  const script =
+    process.platform === 'win32' ? '@echo off\r\necho 2.1.0\r\n' : '#!/bin/sh\necho 2.1.0\n'
+
+  writeFileSync(cli, script, { mode: 0o700 })
+
+  assert.match(await run(cli, ['--version'], process.env), /^2\.1\.0$/mu)
+})

@@ -11,6 +11,8 @@ export const PATCH_SOURCES = [
   'adapter-patches.mjs',
   'box-desktop-mcp.mjs',
   'skills-sync.mjs',
+  'skills-plugin.mjs',
+  'skills-reload.mjs',
   'claude-session-env.mjs',
   'computer-use-permission.mjs',
 ]
@@ -32,6 +34,7 @@ export const RUNTIME_DIR = join(here, '../../runtime/image')
 export const OPENAB_DIR = join(here, '../../runtime/openab')
 export const RUNTIME_SOURCES = [
   'runtime-defaults.mjs',
+  'cmd-shell.mjs',
   'claude-login.mjs',
   'codex-login.mjs',
   'panel-job.mjs',

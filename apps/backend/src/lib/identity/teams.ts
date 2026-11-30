@@ -1,6 +1,5 @@
 import { ObjectId as MongoObjectId } from 'mongodb'
 
-import { upsertCachedTeam } from '@/lib/agent/directory'
 import { mapTeam, mapUser, teams, users } from '@/lib/identity/shared'
 import { inTokenTeamScope } from '@/lib/identity/token-team-scope'
 
@@ -112,11 +111,8 @@ export async function createTeamForUser(
   }
 
   await teams().insertOne(team, { session: importing?.session })
-  const mapped = mapTeam(team)
 
-  if (!importing) upsertCachedTeam(mapped)
-
-  return { ...mapped, role: creator.role }
+  return { ...mapTeam(team), role: creator.role }
 }
 
 export async function updateTeam(
@@ -157,11 +153,8 @@ export async function updateTeam(
   )
 
   if (!result) return null
-  const mapped = mapTeam(result)
 
-  upsertCachedTeam(mapped)
-
-  return mapped
+  return mapTeam(result)
 }
 
 export async function addUserToTeam(
@@ -281,9 +274,6 @@ async function getNuphosTeamMembership(
   const member = team.members.find((m) => m.userId.equals(userObjectId) && !m.deletedAt)
 
   if (!member) return null
-  const mapped = mapTeam(team)
 
-  upsertCachedTeam(mapped)
-
-  return { role: member.role, team: mapped }
+  return { role: member.role, team: mapTeam(team) }
 }

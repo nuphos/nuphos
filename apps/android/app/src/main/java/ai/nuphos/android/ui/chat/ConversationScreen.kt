@@ -81,7 +81,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.platform.testTag
@@ -98,7 +97,6 @@ import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.model.ChatRow
 import ai.nuphos.android.model.ChatTime
 import ai.nuphos.android.model.MessageAttribution
-import ai.nuphos.android.model.PlanLink
 import ai.nuphos.android.session.ChatSession
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.LocalAgentStore
@@ -130,7 +128,7 @@ fun ConversationScreen(
     }
     // A chat named by a link before the list knew it: show it as a chat once its detail says so.
     if (session.isChannel) {
-        ai.nuphos.android.ui.chats.ChannelScreen(sessionId = sessionId, onBack = onBack,
+        ai.nuphos.android.ui.chats.ChannelScreen(sessionId = sessionId, onBack = onBack, onLink = rememberLinkHandler(nav),
             onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
         return
     }
@@ -238,11 +236,13 @@ fun ConversationScreen(
         onDispose { session.bindLocalSender(null) { null } }
     }
     val rows = ChatRow.rows(session, ai.nuphos.android.ui.agent.rememberComputerPresence(auth.token, session.teamId, session.runtimeId))
-    val uriHandler = LocalUriHandler.current
+    val openLink = rememberLinkHandler(nav)
 
     var showTriggers by remember(sessionId) { mutableStateOf(false) }
+    // A Trigger's Edit starts a message to the agent; the composer below picks it up.
+    var triggerEditDraft by remember(sessionId) { mutableStateOf<String?>(null) }
     if (showTriggers && auth.token != null) {
-        ConversationTriggersSheet(auth.token!!, session.teamId, sessionId) { showTriggers = false }
+        ConversationTriggersSheet(auth.token!!, session.teamId, sessionId, onEdit = { triggerEditDraft = it }) { showTriggers = false }
     }
     var showSummary by remember(session, selectedTeamId) { mutableStateOf(false) }
     val summaryToken = auth.token
@@ -280,13 +280,11 @@ fun ConversationScreen(
                             val label = session.runtimeDeviceLabel
                             if (session.agentRuntime != null || label != null) {
                                 val runtimeLabel = stringResource(R.string.chat_runtime_description, ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label))
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (ai.nuphos.android.model.BotFaces.face(session.sessionId) != null) ai.nuphos.android.ui.components.RuntimeMark(session.agentRuntime)
-                                    Text(ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label), style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        modifier = Modifier.semantics { contentDescription = runtimeLabel })
-                                }
+                                // The avatar carries the runtime mark, so the line under the title is text only, as on iOS.
+                                Text(ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { contentDescription = runtimeLabel })
                             }
                         }
                     }
@@ -349,13 +347,7 @@ fun ConversationScreen(
                             ChatRowView(
                                 row = row,
                                 session = session,
-                                onLink = { url ->
-                                    val target = PlanLink.target(url)
-                                    val conversation = ai.nuphos.android.session.ConversationLink.parse(url)
-                                    if (target != null) nav.navigate("plan/${target.planId}")
-                                    else if (conversation != null) app.conversationLinks.offer(conversation)
-                                    else uriHandler.openUri(url)
-                                },
+                                onLink = openLink,
                                 onAlwaysAllow = {
                                     alwaysRule = it.authorization?.get("suggestedRule")?.stringValue.orEmpty()
                                     alwaysTarget = it
@@ -390,14 +382,7 @@ fun ConversationScreen(
                             Column(Modifier.padding(horizontal = 16.dp)) {
                                 Text(draft.text.ifBlank { stringResource(R.string.chat_attachment_message) }, maxLines = 2)
                                 Text(draft.attachments.joinToString(", ") { it.name }, maxLines = 2)
-                                session.uploadProgress?.let { progress ->
-                                    Text(when (progress.stage) {
-                                        ai.nuphos.android.data.AttachmentTransfers.Stage.Intent -> stringResource(R.string.chat_upload_preparing)
-                                        ai.nuphos.android.data.AttachmentTransfers.Stage.Uploading -> stringResource(R.string.chat_upload_progress, progress.bytesWritten, progress.totalBytes)
-                                        ai.nuphos.android.data.AttachmentTransfers.Stage.Finalizing -> stringResource(R.string.chat_upload_checking)
-                                        ai.nuphos.android.data.AttachmentTransfers.Stage.Ready -> stringResource(R.string.chat_upload_ready)
-                                    })
-                                }
+                                session.uploadProgress?.let { progress -> Text(uploadProgressText(progress)) }
                                 session.uploadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 Row {
                                     if (session.uploadBusy) TextButton(onClick = session::cancelUpload) { Text(stringResource(R.string.chat_upload_cancel)) }
@@ -432,6 +417,17 @@ fun ConversationScreen(
                             draftApp.incomingShares.drop(draft.key)
                             draft.write("")
                         }
+                    }
+                    LaunchedEffect(triggerEditDraft, draft) {
+                        val text = triggerEditDraft ?: return@LaunchedEffect
+                        if (draft != null) runCatching {
+                            // Put the request in front of what the person already typed instead of dropping it.
+                            val existing = draftApp.incomingShares.text(draft.key) ?: draft.text
+                            val merged = if (existing.startsWith(text)) existing else text + existing.trimStart()
+                            draftApp.incomingShares.writeText(draft.key, merged)
+                            draft.write(merged)
+                        }
+                        triggerEditDraft = null
                     }
                     val quotas = ai.nuphos.android.ui.agent.rememberRuntimeQuotas(draftAuth.token, session.teamId)
                     if (showAgent && draftAuth.token != null && draftAuth.aiAllowed) {
@@ -485,7 +481,7 @@ fun ConversationScreen(
                         }
                         onDispose { session.deactivateQueue() }
                     }
-                    LaunchedEffect(session, resumed, queueGeneration, queueWorkspace, queueConsent, session.loaded, session.isStreaming, session.queuedSends, session.sendQueues, session.runtimeObservation?.phase) {
+                    LaunchedEffect(session, resumed, queueGeneration, queueWorkspace, queueConsent, session.loaded, session.isStreaming, session.queuedSends, session.sendQueues, session.runtimeObservation?.phase, session.messages) {
                         if (resumed) while (true) {
                             session.serverQueue.refresh()
                             if (session.serverQueue.items.isEmpty() && !session.isStreaming && !session.sendQueues) break
@@ -628,7 +624,9 @@ private fun ChatRowView(
         is ChatRow.Reasoning -> ReasoningTile(row.part)
         is ChatRow.Tool -> {
             val reference = ai.nuphos.android.model.ThreadReference.from(row.part)
+            val card = remember(row.part) { ai.nuphos.android.model.ToolCard.from(row.part) }
             if (row.part.secretRequest != null) SecretCard(row.part, session.reply(after = row.messageId), session)
+            else if (card != null) ToolCardView(card)
             else if (reference == null) ToolCallRow(row.part, row.canDecide, session, onOpenTool, onAlwaysAllow)
             else {
                 val target = LocalAgentStore.current.conversations.firstOrNull { it.sessionId == reference.id }

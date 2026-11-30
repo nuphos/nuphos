@@ -35,10 +35,7 @@ const collections: Record<string, unknown> = {
 
 useDb({
   db: () => ({
-    // The team-directory cache and anything else that tags along get an inert
-    // collection; only users/teams answer with real fixtures.
-    collection: (name: string) =>
-      collections[name] ?? { updateOne: () => Promise.resolve({ acknowledged: true }) },
+    collection: (name: string) => collections[name],
   }),
 })
 

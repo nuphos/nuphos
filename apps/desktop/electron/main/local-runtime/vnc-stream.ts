@@ -3,12 +3,10 @@ import { connect } from 'node:net'
 import path from 'node:path'
 
 import type { SocketEvent, SocketLike } from './tunnel-client.ts'
-import type { Socket } from 'node:net'
+import type { Duplex } from 'node:stream'
 
 type Listener = (event: SocketEvent) => void
 
-/** Xvnc for display :N listens on this port plus N (desktop-session.mjs). */
-const VNC_BASE_PORT = 5900
 /** The computer-use proxy forgets a human owner 30 s after the last renewal. */
 const CONTROL_RENEW_MS = 20_000
 /** Well inside the reaper's grace for a desktop opened by hand (desktop-session.mjs). */
@@ -27,7 +25,7 @@ const WATCHING_MS = 60_000
 export class VncStream implements SocketLike {
   readyState = 0
   private readonly listeners = new Map<string, Set<Listener>>()
-  private socket: Socket | undefined
+  private socket: Duplex | undefined
   /** The display's control file, once the display is known. */
   private control = ''
   private viewer = ''
@@ -37,8 +35,11 @@ export class VncStream implements SocketLike {
   private lost = false
   private held = () => false
   private readonly pool: string
-  /** Where a display listens: Xvnc's TCP port, or a Mac's screen host socket. */
-  private readonly port: (display: number) => number | string
+  /**
+   * The display's RFB connection: a socket its Xvnc or a Mac's screen host listens on, or on
+   * Windows the app's own screen, which is served in this process (windows-screen.ts).
+   */
+  private readonly connectScreen: (display: number) => Duplex
 
   /** Told when the viewer takes the desktop over or hands it back. */
   private readonly handedOver?: (human: boolean) => void
@@ -47,12 +48,13 @@ export class VncStream implements SocketLike {
 
   constructor(
     pool: string,
-    port: (display: number) => number | string = (display) => VNC_BASE_PORT + display,
+    connectScreen: (display: number) => Duplex = (display) =>
+      connect(path.join(pool, `${String(display)}.xdg`, 'vnc')),
     handedOver?: (human: boolean) => void,
     owner?: () => string | null,
   ) {
     this.pool = pool
-    this.port = port
+    this.connectScreen = connectScreen
     this.handedOver = handedOver
     this.owner = owner
     queueMicrotask(() => {
@@ -128,8 +130,7 @@ export class VncStream implements SocketLike {
 
     touch()
     this.watching = setInterval(touch, WATCHING_MS)
-    const target = this.port(display)
-    const socket = typeof target === 'string' ? connect(target) : connect(target, '127.0.0.1')
+    const socket = this.connectScreen(display)
 
     this.socket = socket
     socket.on('data', (chunk: Buffer) => {
