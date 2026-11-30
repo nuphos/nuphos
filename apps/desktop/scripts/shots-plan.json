@@ -1,4 +1,6 @@
 [
   { "tool": "list_windows" },
-  { "tool": "get_guide", "arguments": { "topic": "workflow" } }
+  { "tool": "get_window_state", "window": "explorer.exe", "arguments": { "include_accessibility_tree": false } },
+  { "tool": "launch_app", "arguments": { "bundle_id": "notepad" } },
+  { "tool": "list_windows" }
 ]

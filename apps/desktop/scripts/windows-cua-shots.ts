@@ -8,7 +8,11 @@ import { localToolStreams } from '../electron/main/local-runtime/cua-stream.ts'
 
 type Part = { type: string; text?: string; data?: string }
 type Result = { isError?: boolean; content: Part[] }
-type Step = { tool: string; arguments?: Record<string, unknown> }
+type Step = { tool: string; arguments?: Record<string, unknown>; window?: string }
+
+/** `- explorer.exe (pid 1768) "Program Manager" [window_id: 65712]`, as list_windows prints it. */
+const WINDOW = /^- (\S+) \(pid (\d+)\).*\[window_id: (\d+)\]/gm
+let windows: { app: string; pid: number; id: number }[] = []
 
 const [bundle, plan, outDir] = process.argv.slice(2)
 const streams = localToolStreams(bundle, undefined, 'win32')
@@ -49,6 +53,15 @@ mkdirSync(outDir, { recursive: true })
 let shot = 0
 
 for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
+  if (step.window) {
+    const target = windows.find((window) => window.app === step.window)
+
+    if (!target) {
+      console.log(`!! no window of ${step.window} is open`)
+      continue
+    }
+    step.arguments = { ...step.arguments, pid: target.pid, window_id: target.id }
+  }
   console.log(`\n=== ${step.tool} ${JSON.stringify(step.arguments ?? {})}`)
   let result: Result
 
@@ -65,7 +78,17 @@ for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
 
       writeFileSync(file, Buffer.from(part.data, 'base64'))
       console.log(`[image ${String(part.data.length)} b64 chars] ${file}`)
-    } else console.log(part.text ?? `[${part.type}]`)
+    } else {
+      const text = part.text ?? `[${part.type}]`
+
+      if (step.tool === 'list_windows')
+        windows = [...text.matchAll(WINDOW)].map(([, app, pid, id]) => ({
+          app,
+          pid: Number(pid),
+          id: Number(id),
+        }))
+      console.log(text)
+    }
   }
 }
 process.exit(0)
