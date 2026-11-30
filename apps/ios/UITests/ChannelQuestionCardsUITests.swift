@@ -52,7 +52,7 @@ final class ChannelQuestionCardsUITests: XCTestCase {
         let app = launch(waitFor: "Status")
         let transcript = app.collectionViews["chat.transcript"]
         if mid {
-            let opened = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'I opened a card'")).firstMatch
+            let opened = post(app, "I opened a card")
             for _ in 0..<8 where !(opened.exists && opened.isHittable) { transcript.swipeDown() }
             XCTAssertTrue(opened.isHittable, "The posts that ask are not on screen")
         }
@@ -163,10 +163,15 @@ final class ChannelQuestionCardsUITests: XCTestCase {
         app.launch()
         app.staticTexts["release-planning"].firstMatch.tap()
         if let text {
-            let post = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-            XCTAssertTrue(post.waitForExistence(timeout: 15), "The chat did not open")
+            XCTAssertTrue(post(app, text).waitForExistence(timeout: 15), "The chat did not open")
         }
         return app
+    }
+
+    /// A post by its words: its text is a text view, read by value.
+    private func post(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR (elementType == %d AND value CONTAINS %@)", text, XCUIElement.ElementType.textView.rawValue, text)).firstMatch
     }
 
     private func settle(_ name: String, _ app: XCUIApplication) {
