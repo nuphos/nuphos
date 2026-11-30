@@ -126,8 +126,13 @@ export function turnFacts(text) {
       }
     : undefined
 
-  // The Pending line a turn carries while its Task has open Inbox questions or to-dos.
-  return { language: promptLanguage(text), history, pending: /^Pending: .*$/m.exec(text)?.[0] }
+  // The Pending block a turn carries while its Task has open Inbox questions or notes:
+  // the header line, then one line per listed note.
+  return {
+    language: promptLanguage(text),
+    history,
+    pending: /^Pending: .*(?:\n(?:- |… ).*)*/m.exec(text)?.[0],
+  }
 }
 
 /** The Claude Code settings a session was opened with that only a Bot's carry (#3970). */
