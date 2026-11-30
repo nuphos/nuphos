@@ -1,5 +1,8 @@
 package ai.nuphos.android
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -53,7 +56,9 @@ class ChannelTranscriptFixtureDeviceTest {
         val agents = ai.nuphos.android.session.AgentStore("synthetic-no-credentials", InstrumentationRegistry.getInstrumentation().targetContext)
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
-                androidx.compose.runtime.CompositionLocalProvider(ai.nuphos.android.ui.LocalAgentStore provides agents, transcript)
+                Surface(Modifier.fillMaxSize()) {
+                    androidx.compose.runtime.CompositionLocalProvider(ai.nuphos.android.ui.LocalAgentStore provides agents, transcript)
+                }
             }
         }
     }
