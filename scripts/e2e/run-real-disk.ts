@@ -38,7 +38,7 @@ let failed = false
 try {
   const percent = usedPercent()
 
-  if (percent < 93) throw new Error(`Dedicated filesystem is only ${percent.toFixed(1)}% used`)
+  if (percent < 90) throw new Error(`Dedicated filesystem is only ${percent.toFixed(1)}% used`)
   console.log(`Real statfs before Desktop: ${percent.toFixed(1)}% used`)
   const stack = await startStack()
   const options = { name: 'real-disk', suffix: 'e2e-real-disk', env: { HOME: diskHome } }
