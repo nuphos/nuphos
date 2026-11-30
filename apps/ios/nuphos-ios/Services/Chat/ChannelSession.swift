@@ -102,8 +102,8 @@ final class ChannelSession {
                 changePending = false
                 await refresh(force: true)
             case .tick:
-                // A pushed chat is read only when it changes; its links still run out.
-                if pushed { await resolveFiles(of: stored) } else { await refresh() }
+                // A pushed chat's posts are read only when it changes; who is here, and its links, still are.
+                await refresh(probe: !pushed)
                 await refreshQuestions()
             }
         }
@@ -140,21 +140,25 @@ final class ChannelSession {
         }
     }
 
-    /// The probe, then the full read when the chat changed; `force` skips the probe.
-    /// Either way, files whose links ran out are read again.
-    func refresh(force: Bool = false) async {
+    /// Who is here, then the probe and the full read when the chat changed; `force` reads
+    /// it without the probe, and no `probe` skips both. Files whose links ran out are read again.
+    func refresh(force: Bool = false, probe: Bool = true) async {
         do {
+            // Who is here is read every time: a computer coming back changes their
+            // presence but not the chat, so the probe would never see it.
+            async let listed = Self.listAgents(token: token, teamId: teamId, channelId: channelId)
             // The probe reads the newest post, so an open chat is read up to it: a
             // post's activity can land after the transcript change the probe compares.
             var changed = force || !loaded
-            if !changed {
+            if !changed, probe {
                 changed = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: 1).channelRevision != revision
             }
             if changed {
-                async let detail = NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
-                async let listed = Self.listAgents(token: token, teamId: teamId, channelId: channelId)
-                let (read, people) = try await (detail, listed)
-                apply(read, agents: people)
+                let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
+                apply(read, agents: try await listed)
+            } else {
+                let people = try await listed
+                if people != agents { agents = people }
             }
             await resolveFiles(of: stored)
         } catch {
@@ -276,6 +280,32 @@ final class ChannelSession {
                 replying = reply
             }
         }
+    }
+
+    // MARK: - Members
+
+    /// Who is in this chat: `agent/conversations/:id/participants`, as a Task's Share sheet reads it.
+    func access<B: Encodable>(_ method: String, _ path: String = "participants", body: B? = JSONValue?.none) async throws -> SessionAccess {
+        try await AgentChatAPI.access(method, path, body: body, token: token, teamId: teamId, sessionId: channelId)
+    }
+
+    func teamMembers() async throws -> [TeamMember] {
+        try await NuphosAPI.teamMembers(token: token, teamId: teamId, includeRemoved: false)
+    }
+
+    /// Brings one of the viewer's Bots in; the server answers with who is here now.
+    func addAgent(_ agentId: String) async throws {
+        let data = try await AgentChatAPI.send(
+            "POST", "agent/conversations/\(channelId)/agents",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: ["sessionId": agentId])
+        agents = try JSONDecoder().decode(AgentsEnvelope.self, from: data).agents
+    }
+
+    func removeAgent(_ agentId: String) async throws {
+        _ = try await AgentChatAPI.send(
+            "DELETE", "agent/conversations/\(channelId)/agents/\(agentId)",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue?.none)
+        agents.removeAll { $0.sessionId == agentId }
     }
 
     /// Retry after an agent could not reply: it reads again what it has not read yet.

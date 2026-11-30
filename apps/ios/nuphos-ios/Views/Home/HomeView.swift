@@ -163,11 +163,14 @@ struct HomeView: View {
             NavigationStack {
             ZStack {
                 if let channel = openChat?.channel {
-                    ChannelView(channel: channel) { task, title in
+                    ChannelView(channel: channel, openTask: { task, title in
                         guard let store else { return }
                         botTask = store.session(sessionId: task, title: title, teamId: channel.teamId)
                         showBotTask = true
-                    }
+                    }, onLeft: {
+                        openChat = nil
+                        Task { await store?.reload(afterChange: true) }
+                    })
                         .id(channel.channelId)
                         .toolbar { newAgentItem }
                 } else if let openChat, let chatSession = openChat.session {
@@ -252,7 +255,7 @@ struct HomeView: View {
             store?.follow(id == nil ? nil : openChat?.session)
         }
         .focusedSceneValue(\.newChat) {
-            page = .agent
+            show(.agent)
             showNewTask = true
         }
         // Tasks lists no chat (#2708), and compact opens one by selecting its row, so a chat
@@ -269,8 +272,6 @@ struct HomeView: View {
             showBotTask = false
             botTask = nil
             if autoPage { autoPage = false } else { pageChosen = true }
-            // A Bot's chat stays open on Bots, where the change above moves it.
-            if newPage != .chats || openChat?.channel == nil { openChat = nil }
             inbox?.selected = nil
             UIEventLog.pageTransition(from: oldPage.rawValue, to: newPage.rawValue)
             Analytics.shared.screen(newPage.rawValue, teamID: store?.selectedTeam?.id)
@@ -398,7 +399,7 @@ struct HomeView: View {
     private var homeActions: some View {
             Menu {
                 // The sheet lives on the Bots page, where the new Bot is listed (#3947).
-                Button { page = .chats; showNewBot = true } label: {
+                Button { show(.chats); showNewBot = true } label: {
                     Label("New Bot", image: "home-tab-bots")
                 }
                 Button { showNewTask = true } label: {
@@ -420,8 +421,15 @@ struct HomeView: View {
             .accessibilityLabel("Account")
     }
 
+    /// The viewer moving to another page closes the open chat, but a Bot's stays on Bots. A link
+    /// that moves the page sets it directly: it keeps the chat it opened, whichever lands first (#5389).
+    private func show(_ newPage: HomePage) {
+        if newPage != page, newPage != .chats || openChat?.channel == nil { openChat = nil }
+        page = newPage
+    }
+
     private var pageContent: some View {
-        TabView(selection: $page) {
+        TabView(selection: Binding(get: { page }, set: show)) {
             Tab("Bots", image: "home-tab-bots", value: HomePage.chats) {
                 withCoverHeader(homeList(.chats))
             }

@@ -769,11 +769,7 @@ final class ChatSession {
     }
 
     func access<B: Encodable>(_ method: String, _ path: String = "participants", body: B?) async throws -> SessionAccess {
-        let data = try await AgentChatAPI.send(
-            method, "agent/conversations/\(sessionId)/\(path)",
-            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: body, timeout: 12
-        )
-        return try JSONDecoder().decode(SessionAccess.self, from: data)
+        try await AgentChatAPI.access(method, path, body: body, token: token, teamId: teamId, sessionId: sessionId)
     }
 
     /// Asks whoever can sign this conversation's agent in; answers with whom it asked.
@@ -1195,8 +1191,9 @@ final class ChatSession {
             guard !Task.isCancelled else { return }
             receiveRuntime(detail.runtimeState, observedAt: observedAt)
             adoptRuntime(from: detail)
-            // A waiting message leaves the strip once its turn starts.
-            if !serverQueued.isEmpty { await refreshQueue() }
+            // A waiting message leaves the strip once its turn starts, and a usage hold once it lifts.
+            // A Trigger's turn can be held before it shows here, so a moved transcript reads it too.
+            if moved || !serverQueued.isEmpty || queueHold != nil { await refreshQueue() }
             if !pendingModelSettings.isEmpty { await refreshSessionConfig() }
             guard moved, !submitting, attachedStreamId == attached else { continue }
             let follow = RuntimeTranscript.runToFollow(active: detail.activeRun?.streamId, attached: attached, stopped: endedStreamId)

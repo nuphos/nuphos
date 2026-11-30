@@ -137,29 +137,78 @@ export async function takePendingUserMessages(
   return messages.filter((message) => taken.has(message.id))
 }
 
-/** Put messages a refused turn took back at the front, in their order. */
+/**
+ * Put messages a refused turn took back at the front, in their order. With
+ * `waiting`, the first one never left the queue: it is replaced where it waits,
+ * and not put back if it was taken back meanwhile.
+ */
 export async function requeuePendingAtHead(
   userId: string,
   sessionId: string,
   messages: readonly PendingUserMessage[],
+  waiting = false,
 ): Promise<void> {
   if (messages.length === 0) return
   const key = pendingKey(userId, sessionId)
+  const waitingId = waiting ? (messages[0]?.id ?? '') : ''
 
   if (!config.redis.enabled) {
-    localQueues.set(key, [...messages, ...(localQueues.get(key) ?? [])])
+    const queue = localQueues.get(key) ?? []
+    const rest = queue.filter((message) => message.id !== waitingId)
+    const back = waitingId && rest.length === queue.length ? messages.slice(1) : messages
+
+    if (back.length + rest.length > 0) localQueues.set(key, [...back, ...rest])
 
     return
   }
-  const raws = [...messages].reverse().map((message) => JSON.stringify(message))
+  const raws = messages.map((message) => JSON.stringify(message))
 
   await tryRedis((c) =>
-    c
-      .multi()
-      .lpush(key, ...raws)
-      .sadd(QUEUED_SESSIONS_KEY, queuedSession(userId, sessionId))
-      .exec(),
+    c.eval(
+      `
+        local first = 3
+        if ARGV[2] ~= '' then
+          first = 4
+          for _, raw in ipairs(redis.call('LRANGE', KEYS[1], 0, -1)) do
+            local ok, item = pcall(cjson.decode, raw)
+            if ok and type(item) == 'table' and item.id == ARGV[2] then
+              redis.call('LREM', KEYS[1], 1, raw)
+              first = 3
+              break
+            end
+          end
+        end
+        for i = #ARGV, first, -1 do redis.call('LPUSH', KEYS[1], ARGV[i]) end
+        if #ARGV >= first then redis.call('SADD', KEYS[2], ARGV[1]) end
+        return 1
+      `,
+      2,
+      key,
+      QUEUED_SESSIONS_KEY,
+      queuedSession(userId, sessionId),
+      waitingId,
+      ...raws,
+    ),
   )
+}
+
+/**
+ * A queued send's turn is over: it takes the message it ran, as it was launched.
+ * One the turn put back is stored anew, counted, and stays; one taken back is gone.
+ */
+export async function takeLaunched(
+  userId: string,
+  sessionId: string,
+  message: PendingUserMessage,
+): Promise<void> {
+  const key = pendingKey(userId, sessionId)
+  const value = JSON.stringify(message)
+  const queue = localQueues.get(key) ?? []
+  const rest = queue.filter((entry) => JSON.stringify(entry) !== value)
+
+  if (rest.length > 0) localQueues.set(key, rest)
+  else localQueues.delete(key)
+  await tryRedis((c) => c.lrem(key, 1, value))
 }
 
 /**

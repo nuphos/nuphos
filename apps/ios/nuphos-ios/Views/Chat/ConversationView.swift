@@ -13,6 +13,7 @@ struct ConversationView: View {
 
     @State private var draft = ""
     @State private var toolDetail: ChatPart.ToolPart?
+    @State private var openCard: ToolCard?
     /// A plan link tapped in the transcript.
     @State private var planLink: PlanLink.Target?
     @Environment(\.openURL) private var openURL
@@ -280,6 +281,7 @@ struct ConversationView: View {
             Button("OK") { session.stopNotice = nil }
         }
         .sheet(item: $toolDetail) { ToolDetailSheet(part: $0, session: session) }
+        .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
         .sheet(isPresented: $showTriggers) { ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
                                  onEdit: { draft = $0 }).presentationDetents([.large]) }
         .sheet(isPresented: $showShare) {
@@ -406,11 +408,11 @@ struct ConversationView: View {
                session.canSubmit, session.failedSubmission == nil {
                 SuggestionChip(text: suggestion) { draft = suggestion }
             }
-            if !session.queued.isEmpty || !session.serverQueued.isEmpty {
+            if !session.queued.isEmpty || !session.serverQueued.isEmpty || session.queueHold != nil {
                 QueuedStrip(
                     items: session.queued.enumerated().map { .init(id: "local.\($0.offset)", text: $0.element, steering: false) }
                         + session.serverQueued.map { .init(id: $0.id, text: $0.text, steering: session.steeringQueued.contains($0.id)) },
-                    hold: session.serverQueued.isEmpty ? nil : session.queueHold,
+                    hold: session.queueHold,
                     canSteer: session.canSteer,
                     onEdit: { id in
                         Task {
@@ -545,6 +547,8 @@ struct ConversationView: View {
                 SecretCard(part: part, reply: session.reply(after: messageId), session: session)
             } else if let reference = ThreadReference(part) {
                 AgentThreadBadge(reference: reference, teamId: session.teamId, agents: referencedAgents, onLink: open(link:))
+            } else if let card = ToolCard(part) {
+                ToolCardView(card: card) { openCard = card }
             } else {
                 ToolCallRow(
                     part: part,
@@ -1186,7 +1190,8 @@ struct SuggestionChip: View {
 
 /// This person's messages waiting in the session queue, in the order they
 /// run, as on Desktop: each can go into the running turn, come back to the
-/// composer to edit (tap), or be taken back.
+/// composer to edit (tap), or be taken back. A usage hold on turns from
+/// someone else (an agent or a Trigger) shows its status line alone.
 struct QueuedStrip: View {
     struct Item: Identifiable, Equatable {
         let id: String

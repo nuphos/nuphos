@@ -7,6 +7,7 @@ import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.BotFaces
+import ai.nuphos.android.model.BotPresence
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
 import ai.nuphos.android.model.ChannelPost
@@ -271,11 +272,26 @@ class ChannelTest {
         assertEquals("release-planning", session.title); assertEquals(1, session.posts.size); assertEquals(1L, session.activitySeq)
         session.refresh()
         assertEquals("An unchanged probe does not read again", listOf(ChannelSession.TAIL, 1), transport.details)
-        assertEquals(1, transport.agentsCalls)
+        assertEquals(2, transport.agentsCalls)
         transport.stamp = "t2"; transport.count = 2
         session.refresh()
         assertEquals(listOf(ChannelSession.TAIL, 1, 1, ChannelSession.TAIL), transport.details)
-        assertEquals(2, transport.agentsCalls); assertEquals(2L, session.activitySeq)
+        assertEquals(3, transport.agentsCalls); assertEquals(2L, session.activitySeq)
+    }
+
+    /** A computer coming back changes only who is here, not the posts: the chat shows it without a post. */
+    @Test fun presenceIsReadEvenWhenThePostsAreUnchanged() = runTest {
+        val transport = FakeTransport()
+        val offline = ChannelAgent("bot-1", "Release Lead", presence = BotPresence("offline", "computer_offline"))
+        transport.listed = listOf(offline)
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        assertNotNull(ChannelAgent.offlineStrip(session.agents, session.botId))
+        transport.listed = listOf(offline.copy(presence = BotPresence("online")))
+        session.refresh()
+        assertNull("Back online without a post", ChannelAgent.offlineStrip(session.agents, session.botId))
+        session.refresh(probe = false)
+        assertEquals("Neither read the posts again", listOf(ChannelSession.TAIL, 1), transport.details)
     }
 
     @Test fun aTeammatesBotPostsWithItsOwnFace() = runTest {
