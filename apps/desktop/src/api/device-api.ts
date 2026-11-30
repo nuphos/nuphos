@@ -8,6 +8,7 @@ import type {
   LocalShareInput,
   SleepPreferences,
   ShareTrustDuration,
+  VaultRef,
 } from './device-types.ts'
 
 export const deviceApi = {
@@ -88,6 +89,14 @@ export const deviceApi = {
   ) => window.api.boxCreateAgent(deviceId, teamId, provider, label),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     window.api.boxRemoveAgent(deviceId, teamId, instanceId, offline),
+  boxVaultTokens: (deviceId: string, teamId: string, instanceId?: string) =>
+    window.api.boxVaultTokens(deviceId, teamId, instanceId),
+  boxUseVaultToken: (
+    deviceId: string,
+    teamId: string,
+    instanceId: string,
+    token: VaultRef | null,
+  ) => window.api.boxUseVaultToken(deviceId, teamId, instanceId, token),
   boxRenameAgent: (deviceId: string, teamId: string, agent: string, label: string) =>
     window.api.boxRenameAgent(deviceId, teamId, agent, label),
   boxRename: (deviceId: string, teamId: string, label: string) =>

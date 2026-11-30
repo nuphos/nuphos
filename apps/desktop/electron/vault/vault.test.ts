@@ -37,7 +37,10 @@ function route(method: string, url: string, body: Record<string, unknown>) {
   if (kind === 'computers') {
     const owner = new URL(url, 'http://backend').searchParams.get('user')
 
-    return owner ? backend.shared.get(owner) : { owners: [...backend.shared.keys()] }
+    if (owner) return backend.shared.get(owner)
+    const vaults = [...backend.shared.keys()]
+
+    return { vaults, items: vaults.map((userId) => ({ userId, name: '', item: 'claude' })) }
   }
   if (action === 'computer') return {}
 
@@ -265,8 +268,11 @@ test('what another person shares with this computer opens with this device’s o
       updatedAt: tick(),
     },
   })
-  assert.deepEqual(await computer.sharers('claude-code-oauth-token', 'mac-1'), ['alice'])
-  await computer.sharers('claude-code-oauth-token', 'mac-1')
+  assert.deepEqual(await computer.sharedWithComputer('mac-1'), {
+    vaults: ['alice'],
+    items: [{ userId: 'alice', name: '', item: 'claude' }],
+  })
+  await computer.sharedWithComputer('mac-1')
   // Linked to its computer once, then only asked.
   assert.deepEqual(
     backend.calls.filter((c) => c.startsWith('PUT')),
