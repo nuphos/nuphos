@@ -140,12 +140,12 @@ export function ChannelMessage({
           )}
           {answered}
         </div>
-        <div className="w-7 shrink-0">
+        <div className="w-[33px] shrink-0">
           {first && (
             <Avatar
               src={trustedAvatarURL(sender.avatarURL)}
               name={sender.displayName}
-              size={28}
+              size={33}
               className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
             />
           )}
@@ -164,7 +164,7 @@ export function ChannelMessage({
   return (
     <>
       <div className="group/post flex w-full items-start gap-2.5">
-        <div className="w-7 shrink-0">
+        <div className="w-[33px] shrink-0">
           {first &&
             (agentId ? (
               // Your own agent's face and name open its session.
@@ -179,7 +179,7 @@ export function ChannelMessage({
               <Avatar
                 src={trustedAvatarURL(sender.avatarURL)}
                 name={sender.displayName}
-                size={28}
+                size={33}
                 className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
               />
             ))}

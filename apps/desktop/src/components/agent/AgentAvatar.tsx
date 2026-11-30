@@ -21,6 +21,7 @@ export function AgentAvatar({
   provider,
   size = 24,
   sidebar = false,
+  clustered = false,
   animated = false,
   face = true,
   showBadge = true,
@@ -34,6 +35,8 @@ export function AgentAvatar({
   provider?: AgentProvider | null
   size?: number
   sidebar?: boolean
+  /** Group chat faces are clipped to their individual circles. */
+  clustered?: boolean
   /** Loops the idle loop while this agent has a running turn. Message rows keep it off; hover still plays it once. */
   animated?: boolean
   /** False: only the Runtime icon, in main's sidebar box (a Tasks row). */
@@ -53,6 +56,13 @@ export function AgentAvatar({
   // A face takes the Bots list's 36px; a Runtime icon a Tasks row's 22px.
   const sidebarSize = face ? 36 : 22
   const box = sidebar ? sidebarSize : size
+  const badgeSize = runtimeBadgeSize(box) + 2
+  const backgroundRatio = 1.18
+  const discScale = !clustered && !uploaded ? backgroundRatio : 1
+  // A cluster's mask fixes its circle size, so inset the character instead.
+  const artworkScale = clustered ? 1 / backgroundRatio : 1
+  // Center the badge on the lower-right arc, including on uploaded circular photos.
+  const badgeInset = (box - badgeSize) / 2 - (box * discScale) / Math.sqrt(8)
   const runtime = (
     <AgentProviderIcon provider={provider} style={{ width: '100%', height: '100%' }} />
   )
@@ -78,18 +88,18 @@ export function AgentAvatar({
               <span
                 data-avatar-background={botAvatarBackground(background)}
                 className="absolute left-0 top-0 rounded-full"
-                style={{ width: box, height: box, background: tint }}
+                style={{ width: box, height: box, background: tint, scale: discScale }}
               />
               <BotAvatarImage
                 file={botAvatarFile(agentId, picked)}
                 looping={looping || (animated && running)}
                 className="absolute left-0 top-0 object-contain"
-                style={{ width: box, height: box }}
+                style={{ width: box, height: box, scale: artworkScale }}
               />
             </>
           )}
           {showBadge && provider && (
-            <AgentRuntimeBadge provider={provider} size={runtimeBadgeSize(box)} />
+            <AgentRuntimeBadge provider={provider} size={badgeSize} inset={badgeInset} />
           )}
         </>
       ) : (
@@ -108,12 +118,20 @@ function runtimeBadgeSize(face: number): number {
 }
 
 /** Decorative runtime disc on a Bot's face. */
-function AgentRuntimeBadge({ provider, size }: { provider: AgentProvider; size: number }) {
+function AgentRuntimeBadge({
+  provider,
+  size,
+  inset,
+}: {
+  provider: AgentProvider
+  size: number
+  inset: number
+}) {
   return (
     <span
       aria-hidden="true"
-      className="absolute bottom-0 right-0 flex items-center justify-center rounded-full bg-main p-px text-secondary"
-      style={{ width: size, height: size }}
+      className="absolute flex items-center justify-center rounded-full bg-main p-px text-secondary"
+      style={{ width: size, height: size, right: inset, bottom: inset }}
     >
       <AgentProviderIcon provider={provider} style={{ width: '100%', height: '100%' }} />
     </span>

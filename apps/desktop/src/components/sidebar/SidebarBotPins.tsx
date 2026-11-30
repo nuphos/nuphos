@@ -81,7 +81,7 @@ export function SidebarBotPins({
   const columns = Math.max(1, Math.min(displayPins.length, availableColumns))
   const rows = Math.max(1, Math.ceil(displayPins.length / columns))
   const faceSize = Math.min(56, cellWidth - 20)
-  const cellHeight = Math.max(cellWidth, faceSize + 44)
+  const cellHeight = Math.max(cellWidth, faceSize + 60)
 
   const dropBot = (data: DataTransfer) =>
     bots.find((bot) => bot.key === data.getData(BOT_PIN_DRAG_TYPE))
@@ -175,7 +175,7 @@ export function SidebarBotPins({
                 }}
                 style={{ height: cellHeight }}
                 className={clsx(
-                  'flex w-full flex-col items-center justify-center gap-1 rounded-xl hover:bg-state-hover focus-visible:outline focus-visible:outline-line-focus',
+                  'flex w-full flex-col items-center justify-start gap-2 rounded-xl py-2 hover:bg-state-hover focus-visible:outline focus-visible:outline-line-focus',
                   bot.active && 'bg-state-selected',
                 )}
               >
@@ -183,7 +183,7 @@ export function SidebarBotPins({
                   <BotPinFace item={bot} size={faceSize} />
                   <span className="absolute -right-1 top-0">{bot.trailing}</span>
                 </span>
-                <span className="line-clamp-2 w-full break-words px-1 text-center text-[12px] leading-4 text-secondary">
+                <span className="line-clamp-2 w-full shrink-0 break-words px-1 text-center text-[12px] leading-4 text-secondary">
                   {bot.label}
                 </span>
               </button>

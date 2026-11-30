@@ -77,7 +77,7 @@ export function ChatIcon({
               ...(mask && { maskImage: mask, maskComposite: 'intersect' }),
             }}
           >
-            <Face face={face} size={disc} showBadge={false} looping={index === 0 && looping} />
+            <Face face={face} size={disc} clustered looping={index === 0 && looping} />
           </span>
         )
       })}
@@ -122,13 +122,13 @@ function Face({
   face,
   size,
   sidebar,
-  showBadge = true,
+  clustered = false,
   looping,
 }: {
   face: ChannelFace
   size: number
   sidebar?: boolean
-  showBadge?: boolean
+  clustered?: boolean
   looping?: boolean
 }) {
   return face.agent ? (
@@ -139,7 +139,8 @@ function Face({
       provider={face.agent.provider}
       size={size}
       sidebar={sidebar}
-      showBadge={showBadge}
+      clustered={clustered}
+      showBadge={!clustered}
       looping={looping}
     />
   ) : (
