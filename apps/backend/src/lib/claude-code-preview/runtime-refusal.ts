@@ -24,9 +24,15 @@ const VERIFICATION_HOLD = /^(?:API Error: )?Your account can['’]t receive repl
 export const outOfUsageUntilReset = (error: unknown) =>
   Boolean(runtimeUsageExhaustedMessage(error)) && !VERIFICATION_HOLD.test(claudeNotice(error) ?? '')
 
+/**
+ * The provider's own words behind an adapter's refusal: Codex reports them as a failed
+ * turn, every other agent as the notice after `Internal error: `.
+ */
+const providerNotice = (error: unknown) =>
+  error instanceof CodexTurnFailedError ? error.notice : claudeNotice(error)
+
 /** The provider still answered 429 after the agent's own retries: like a busy runtime, it passes. */
-export const providerRateLimited = (error: unknown) =>
-  error instanceof CodexTurnFailedError && /\b429\b/u.test(error.notice)
+export const providerRateLimited = (error: unknown) => /\b429\b/u.test(providerNotice(error) ?? '')
 
 /** A turn the runtime or its provider will take later: a busy runtime, or a provider rate limit. */
 export const refusedForNow = (error: unknown) =>
