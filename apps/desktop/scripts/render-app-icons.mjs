@@ -138,6 +138,35 @@ function macGrid(png) {
     .toBuffer()
 }
 
+// electron-builder fills the 16 to 48 px slots of the .icns it makes (icp4 to icp6) with PNG
+// data that macOS draws as noise, and iconutil fills them with ARGB that macOS draws inside a
+// gray tile. This .icns leaves them out, so macOS scales the 32 px @2x image down instead.
+const ICNS_SLOTS = {
+  ic11: 32,
+  ic12: 64,
+  ic07: 128,
+  ic13: 256,
+  ic08: 256,
+  ic14: 512,
+  ic09: 512,
+  ic10: 1024,
+}
+
+function icnsChunk(type, data) {
+  const header = Buffer.alloc(8)
+  header.write(type, 'ascii')
+  header.writeUInt32BE(header.length + data.length, 4)
+  return Buffer.concat([header, data])
+}
+
+async function icns(png) {
+  const chunks = []
+  for (const [type, size] of Object.entries(ICNS_SLOTS)) {
+    chunks.push(icnsChunk(type, await sharp(png).resize(size).png().toBuffer()))
+  }
+  return icnsChunk('icns', Buffer.concat(chunks))
+}
+
 const json = (value) => JSON.stringify(value, null, 2) + '\n'
 const xcode = { author: 'xcode', version: 1 }
 
@@ -178,8 +207,11 @@ for (const [letter, file] of Object.entries(CHARACTERS)) {
     const desktopIcon = await macGrid(screenshot(page(file, layout, 0, true), SIZE))
 
     write(path.join(desktop, `public/app-icons/${id}.png`), desktopIcon)
-    // electron-builder makes the .icns (and the Windows and Linux icons) from this file.
-    if (id === BUNDLED) write(path.join(desktop, 'build/icon.png'), desktopIcon)
+    // electron-builder makes the Windows and Linux icons from this file.
+    if (id === BUNDLED) {
+      write(path.join(desktop, 'build/icon.png'), desktopIcon)
+      write(path.join(desktop, 'build/icon.icns'), await icns(desktopIcon))
+    }
     await writeIos(id, screenshot(page(file, layout, 0, false), SIZE))
     const bled = screenshot(page(file, layout, BLEED, false), SIZE + BLEED * 2)
 
