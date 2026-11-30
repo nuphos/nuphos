@@ -223,4 +223,9 @@
     <string name="chat_bot_instructions">Bot 指示</string>
     <string name="chat_bot_instructions_edit">編輯指示</string>
     <string name="chat_bot_instructions_none">尚無</string>
+    <string name="chat_dock_browser_tabs">Dock</string>
+    <string name="chat_dock_web_address">網址</string>
+    <string name="chat_dock_open_address">開啟 %1$s</string>
+    <string name="chat_dock_untitled_tab">未命名</string>
+    <string name="chat_dock_close_tab">關閉分頁</string>
 </resources>

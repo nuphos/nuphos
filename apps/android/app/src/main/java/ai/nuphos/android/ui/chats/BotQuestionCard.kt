@@ -134,6 +134,16 @@ internal fun BotQuestionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("bot-question-category"))
                 question.ownBody?.let { QuestionBody(question.id, it, onLink) }
                 }
+                val desktop = question.request.desktop?.takeIf {
+                    question.request.category == "computer" && it.display in 0..65535
+                }
+                if (desktop != null) {
+                    val store = ai.nuphos.android.ui.LocalAgentStore.current
+                    store.selectedTeam?.id?.let { teamId ->
+                        Text(desktop.title, style = MaterialTheme.typography.labelMedium)
+                        ai.nuphos.android.desktop.QuestionDesktop(teamId, question.sessionId, desktop.display, store)
+                    }
+                }
                 val form = question.form
                 val secret = question.secretPart
                 // Asked for Dismiss's reason: the field under the row, and Dismiss is its send button.

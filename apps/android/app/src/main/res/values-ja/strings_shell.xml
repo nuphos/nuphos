@@ -154,22 +154,15 @@
     <string name="shell_voice_reset_prompt">プロンプトをリセット</string>
     <string name="shell_desktop">デスクトップ</string>
     <string name="shell_desktop_decode_failed">このデスクトップをデコードできませんでした。再試行して新しい接続を開始してください。</string>
-    <string name="shell_desktop_connecting">接続中…</string>
-    <string name="shell_desktop_mac_shared">このコンピュータの画面を操作中です。エージェントも引き続き使用できます。</string>
-    <string name="shell_desktop_in_control">操作権はあなたにあります。返却すると、エージェントがこのデスクトップを使用できます。</string>
-    <string name="shell_desktop_watching">視聴中です。引き継ぐとポインターとキーボードを使用できます。</string>
     <string name="shell_desktop_failed">デスクトップへの接続に失敗しました。</string>
     <string name="shell_desktop_closed">デスクトップを閉じました。</string>
     <string name="shell_desktop_hand_back">返却</string>
     <string name="shell_desktop_take_over">引き継ぐ</string>
     <string name="shell_desktop_picture">リモートデスクトップの画面</string>
     <string name="shell_desktop_frame">リモートデスクトップのフレーム</string>
-    <string name="shell_desktop_keyboard_help">タップでクリック、長押しで右クリック、またはドラッグで操作します。下にテキストを入力し、「入力」をタップしてこのデスクトップに送信します。</string>
-    <string name="shell_desktop_scroll_up">上にスクロール</string>
-    <string name="shell_desktop_scroll_down">下にスクロール</string>
     <string name="shell_desktop_type_on">デスクトップに入力</string>
-    <string name="shell_desktop_typing">入力中…</string>
-    <string name="shell_desktop_type">入力</string>
     <string name="shell_inbox_snoozed">スヌーズ中</string>
     <string name="shell_inbox_unsnooze">スヌーズを解除</string>
+    <string name="desktop_fit_window">最前面のウインドウに合わせる</string>
+    <string name="desktop_show_whole">デスクトップ全体を表示</string>
 </resources>

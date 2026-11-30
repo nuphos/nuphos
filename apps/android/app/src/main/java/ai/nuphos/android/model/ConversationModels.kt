@@ -185,7 +185,11 @@ data class InputRequest(
     val questions: List<DecisionQuestion>? = null,
     /** ISO time its owner snoozed it until: out of their Inbox till then, still open where it was asked. */
     val snoozedUntil: String? = null,
+    val desktop: ComputerDesktop? = null,
 )
+
+@Serializable
+data class ComputerDesktop(val deviceId: String, val display: Int, val title: String)
 
 /** One input of a card that asks for a web form's details: its file name and what the person reads. */
 @Serializable

@@ -223,4 +223,9 @@
     <string name="chat_bot_instructions">봇 지침</string>
     <string name="chat_bot_instructions_edit">지침 편집</string>
     <string name="chat_bot_instructions_none">아직 없음</string>
+    <string name="chat_dock_browser_tabs">독</string>
+    <string name="chat_dock_web_address">웹 주소</string>
+    <string name="chat_dock_open_address">%1$s 열기</string>
+    <string name="chat_dock_untitled_tab">제목 없음</string>
+    <string name="chat_dock_close_tab">탭 닫기</string>
 </resources>
