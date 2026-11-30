@@ -137,14 +137,29 @@ export async function getConversationPreviewAttachment(
   return liveAttachment(doc)
 }
 
+/**
+ * Which of these conversations are archived: their sessions are released instead
+ * of resumed (#5002). One read, so a sweep over every session a replica holds
+ * costs one query and not one per conversation.
+ */
+export async function archivedConversations(
+  sessionIds: string[],
+  teamId: string,
+): Promise<Set<string>> {
+  if (sessionIds.length === 0) return new Set()
+  const docs = await agentConversations()
+    .find(
+      { sessionId: { $in: sessionIds }, teamId, archivedAt: { $exists: true } },
+      { projection: { sessionId: 1 } },
+    )
+    .toArray()
+
+  return new Set(docs.map((doc) => doc.sessionId))
+}
+
 /** Whether the conversation is archived: its runtime session is not resumed (#5002). */
 export async function isConversationArchived(sessionId: string, teamId: string): Promise<boolean> {
-  const doc = await agentConversations().findOne(
-    { sessionId, teamId, archivedAt: { $exists: true } },
-    { projection: { _id: 1 } },
-  )
-
-  return doc !== null
+  return (await archivedConversations([sessionId], teamId)).has(sessionId)
 }
 
 export async function setConversationPreviewAttachment(

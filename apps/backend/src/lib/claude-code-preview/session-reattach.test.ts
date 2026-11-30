@@ -87,9 +87,16 @@ function fakeClient(name: string, alive = true) {
   const closed = new Set<() => void>()
   const updates = new Set<(update: OpenAbSessionUpdate) => void>()
   const loads: unknown[][] = []
+  const closes: string[] = []
   const client = {
     name,
     loads,
+    closes,
+    closeSession: async (sessionId: string) => {
+      closes.push(sessionId)
+
+      return {}
+    },
     emit: (update: OpenAbSessionUpdate) => {
       for (const handler of [...updates]) handler(update)
     },
@@ -301,8 +308,10 @@ test('leaves a session alone once its attachment moved elsewhere', async () => {
   expect(session.client).toBe(lost)
 })
 
-// #5002: an archived conversation is not resumed on every reconnect, and its session goes.
-test('does not resume an archived conversation, and forgets its session', async () => {
+// #5002: an archived conversation is not resumed on every reconnect, and its session goes
+// through the same release as the sweep's. The close here rides the transport that was just
+// lost, so it is best-effort: this fake is alive, a real one is not.
+test('does not resume an archived conversation, and releases its session', async () => {
   acquire = spyOn(registry, 'acquire').mockResolvedValue(fakeClient('replacement'))
   archived = true
   let released = false
@@ -310,13 +319,14 @@ test('does not resume an archived conversation, and forgets its session', async 
   session.stopObserving = () => {
     released = true
   }
-  const lost = session.client
+  const lost = session.client as ReturnType<typeof fakeClient>
 
   expect(await reattachAfterTransportLoss(session, lost, [0], instant)).toBe(false)
   expect(acquire).not.toHaveBeenCalled()
   expect(session.client).toBe(lost)
   expect(released).toBe(true)
   expect(sessionsByConversation.has('team:conv')).toBe(false)
+  expect(lost.closes).toEqual(['sess-1'])
   expect(workLost).toBeNull()
 })
 
