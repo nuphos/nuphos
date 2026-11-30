@@ -5,6 +5,7 @@ import { sweepHeldSessions } from './session-holder'
 
 import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
 
+import { replicaId } from '@/lib/redis'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { agentRuns, createAgentRun, registerAgentRun } from '@/routes/agent/run-registry'
@@ -12,15 +13,26 @@ import { agentRuns, createAgentRun, registerAgentRun } from '@/routes/agent/run-
 const endpoint = { url: 'wss://runtime.invalid/acp', authKey: 'fixture' }
 // The conversations the store reports as archived.
 let archived: string[] = []
-// What the holder script answers: 1 while this replica still holds the session.
-let claim = 1
+// What the holder key says: this replica's id while it still holds the session.
+let holder: string | null = replicaId
+// The holder keys the sweep wrote, which for a session it releases should be none.
+const writes: string[] = []
 const closes: string[] = []
 
 useRedis({
   withRedis: (op) =>
     op({
-      set: async () => 'OK',
-      eval: async () => claim,
+      set: async (key: string) => {
+        writes.push(key)
+
+        return 'OK'
+      },
+      get: async () => holder,
+      eval: async (_script: string, _keys: number, key: string) => {
+        writes.push(key)
+
+        return 1
+      },
     } as never),
 })
 
@@ -56,7 +68,8 @@ const held = (conversationId: string, extra: Partial<TeamSession> = {}): TeamSes
 
 beforeEach(() => {
   archived = []
-  claim = 1
+  holder = replicaId
+  writes.length = 0
   closes.length = 0
 })
 afterEach(() => {
@@ -129,11 +142,25 @@ test('keeps the session of an archived conversation a turn is starting on', asyn
 test('leaves a session another replica holds the claim on', async () => {
   held('archived')
   archived = ['archived']
-  claim = 0
+  holder = 'other-replica'
   await sweepHeldSessions()
 
   expect(sessionsByConversation.has('team:archived')).toBe(true)
   expect(closes).toEqual([])
+})
+
+// Reading the claim is the whole of what the sweep needs: it is about to let the
+// session go, so taking the claim would leave this replica's id on a key nothing
+// renews, and the next replica to resume that session would be refused until the
+// key expired.
+test('does not take the claim of a session it releases', async () => {
+  held('archived')
+  archived = ['archived']
+  holder = null
+  await sweepHeldSessions()
+
+  expect(closes).toEqual(['sess-archived'])
+  expect(writes).toEqual([])
 })
 
 test('releases only the archived conversations among the sessions it holds', async () => {
