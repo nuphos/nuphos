@@ -290,6 +290,38 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("chat-bot-task").assertExists()
     }
 
+    // A way into the product from a Bot's chat (#4205), as HomeNavigationFixtureDeviceTest has for home.
+    // Where an entry sits is not asserted, only that it is there and opens what it names.
+
+    /** Waits for what [find] matches, failing with [missing] rather than a bare timeout. */
+    private fun reach(missing: String, find: () -> SemanticsNodeInteractionCollection) =
+        assertTrue(missing, runCatching { compose.waitUntil(8_000) { find().fetchSemanticsNodes().isNotEmpty() } }.isSuccess)
+
+    @Test fun botChatReachesItsOwnTask() {
+        render("chat-plain", taskNavigation = true)
+        val task = inst.targetContext.getString(R.string.chat_task_fallback_title)
+        val ownTask = "Release notes draft: Shared Bot Tasks keep the conversation and working context together."
+        fun opensOwnTask(entry: String) {
+            compose.onNodeWithTag(entry).performClick()
+            assertTrue("$entry did not leave the Bot's chat", runCatching {
+                compose.waitUntil(8_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
+            }.isSuccess)
+            reach("$entry did not open the Bot's own Task") { compose.onAllNodesWithText(ownTask) }
+            compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_back)).performClick()
+            reach("Back from the Bot's own Task did not return to its chat") { compose.onAllNodesWithTag("channel-transcript") }
+        }
+        // One tap from the title bar.
+        reach("The Bot's chat has no Task in its title bar") { compose.onAllNodesWithTag("chat-bot-task") }
+        compose.onNodeWithTag("chat-bot-task").assert(hasContentDescription(task) and hasClickAction())
+        opensOwnTask("chat-bot-task")
+        // And from Bot details, as on Desktop and iOS.
+        reach("The Bot's chat has no way into Bot details") { compose.onAllNodesWithTag("bot-details-entry") }
+        compose.onNodeWithTag("bot-details-entry").assertHasClickAction().performClick()
+        reach("Bot details offer no Task") { compose.onAllNodesWithTag("bot-task-entry") }
+        compose.onNodeWithTag("bot-task-entry").assert(hasText(task) and hasClickAction())
+        opensOwnTask("bot-task-entry")
+    }
+
     /** With Bot avatars on, the face's corner badge is the header's only runtime mark, as on iOS. */
     @Test fun botAvatarsOnShowTheRuntimeMarkOnceInTheHeader() = headerRuntimeMarks(avatars = true, shot = "12-header-bot-avatars-on")
 
