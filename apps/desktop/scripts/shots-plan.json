@@ -17,10 +17,11 @@
     "as": "before-typing"
   },
   {
-    "tool": "type_text",
+    "tool": "set_value",
     "window": "notepad.exe",
+    "token": 0,
     "arguments": {
-      "text": "Nuphos drove this Windows computer from a cloud conversation."
+      "value": "Nuphos drove this Windows computer from a cloud conversation."
     }
   },
   {

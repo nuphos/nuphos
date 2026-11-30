@@ -8,11 +8,14 @@ import { localToolStreams } from '../electron/main/local-runtime/cua-stream.ts'
 
 type Part = { type: string; text?: string; data?: string }
 type Result = { isError?: boolean; content: Part[] }
-type Step = { tool: string; arguments?: Record<string, unknown>; window?: string; as?: string }
+type Step = { tool: string; arguments?: Record<string, unknown>; window?: string; as?: string; token?: number }
 
 /** `- explorer.exe (pid 1768) "Program Manager" [window_id: 65712]`, as list_windows prints it. */
 const WINDOW = /^- (\S+) \(pid (\d+)\).*\[window_id: (\d+)\]/gm
 let windows: { app: string; pid: number; id: number }[] = []
+/** `snapshot_id=s00000001`, which a row's element_token is built from. */
+const SNAPSHOT = /snapshot_id=(\S+)/
+let snapshot = ''
 
 const [bundle, plan, outDir] = process.argv.slice(2)
 const streams = localToolStreams(bundle, undefined, 'win32')
@@ -62,6 +65,7 @@ for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
     }
     step.arguments = { ...step.arguments, pid: target.pid, window_id: target.id }
   }
+  if (step.token !== undefined) step.arguments = { ...step.arguments, element_token: `${snapshot}:${String(step.token)}` }
   console.log(`\n=== ${step.tool} ${JSON.stringify(step.arguments ?? {})}`)
   let result: Result
 
@@ -81,6 +85,7 @@ for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
     } else {
       const text = part.text ?? `[${part.type}]`
 
+      snapshot = SNAPSHOT.exec(text)?.[1] ?? snapshot
       if (step.tool === 'list_windows')
         windows = [...text.matchAll(WINDOW)].map(([, app, pid, id]) => ({
           app,
