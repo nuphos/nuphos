@@ -6,7 +6,7 @@ import { composerTextState } from '../../../lib/composerTextState'
 import { cssDurationMs } from '../../../lib/motion'
 
 import { isImageAttachmentPath } from './attachments'
-import { focusAtEnd, readEditorText, renumberImageRefs } from './composerSerialize'
+import { focusAtEndSoon, readEditorText, renumberImageRefs } from './composerSerialize'
 import { AGENT_COMPACT_PLACEHOLDER, AGENT_PLACEHOLDER_PROMPTS } from './constants'
 
 import type { LocalAgentSessionInfo, LocalSessionSource } from '../../../api'
@@ -229,16 +229,24 @@ export function useComposerState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEmpty, readOnly, streaming])
 
-  useEffect(() => {
-    if (!autoFocus || readOnly) return
-    // After the draft restore, so typing continues the draft rather than prefixing it.
-    const frame = window.requestAnimationFrame(() => {
-      if (ref.current) focusAtEnd(ref.current)
-    })
+  // Opened while its pane was hidden, as a chat is while its kind loads, it takes the caret
+  // once shown in front (#5447); a pane on screen that a click brings forward does not.
+  const openedHidden = useRef(false)
 
-    return () => window.cancelAnimationFrame(frame)
+  useEffect(() => {
+    // After the draft restore, so typing continues the draft rather than prefixing it.
+    if (autoFocus && !readOnly) return focusAtEndSoon(ref)
+    openedHidden.current = ref.current?.checkVisibility() === false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey])
+
+  useEffect(() => {
+    if (!autoFocus || readOnly || !openedHidden.current) return
+    openedHidden.current = false
+
+    return focusAtEndSoon(ref)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFocus])
 
   useEffect(() => {
     const next = readOnly
