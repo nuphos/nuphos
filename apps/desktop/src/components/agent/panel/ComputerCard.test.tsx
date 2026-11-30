@@ -34,6 +34,10 @@ mock.module('../../../views/useLiveDesktop', () => ({
     }
   },
 }))
+// The computer this window runs on.
+let here: { userId: string; deviceId: string } | null = null
+
+mock.module('../../../hooks/useThisComputer', () => ({ useThisComputer: () => here }))
 mock.module('../MessageResponse', () => ({
   MessageResponse: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }))
@@ -62,7 +66,7 @@ function setUpDom() {
 
 const desktop = { deviceId: 'box-1', display: 2, title: 'Studio Box' }
 
-async function renderCard(recorded?: RecordedAnswer, canAct = true) {
+async function renderCard(recorded?: RecordedAnswer, canAct = true, shown = desktop) {
   const dom = setUpDom()
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
@@ -94,7 +98,7 @@ async function renderCard(recorded?: RecordedAnswer, canAct = true) {
               toolCallId: 'call-1',
               question: 'Sign in to the staging dashboard',
               body: 'Use your own account; I will continue from there.',
-              desktop,
+              desktop: shown,
               canAct,
             }),
           ),
@@ -241,4 +245,32 @@ test('a desktop handed back reads in the conversation as who took it over, and f
   assert.match(line, /1m 24s/)
   assert.doesNotMatch(line, /handed back after/)
   await act(() => root.unmount())
+})
+
+test('a card for the screen this window is on streams nothing, and asks for the step there', async () => {
+  streams.length = 0
+  holds.length = 0
+  phase = { kind: 'connected' }
+  here = { userId: 'me', deviceId: 'mac-1' }
+  const card = await renderCard(undefined, true, { deviceId: 'mac-1', display: 0, title: 'My Mac' })
+
+  // Streaming it would draw this window inside itself without end.
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
+  assert.match(card.container.textContent ?? '', /This step is on this computer’s screen/)
+  assert.doesNotMatch(card.container.textContent ?? '', /Live/)
+  assert.equal(card.button('Take over'), undefined)
+
+  await card.click('I’m done')
+  assert.deepEqual(card.answers, [{ choices: ["I'm done"] }])
+  assert.deepEqual(holds, [])
+  await card.unmount()
+
+  // Another display on this machine, or the same display elsewhere, is still shown live.
+  streams.length = 0
+  const box = await renderCard(undefined, true, { deviceId: 'mac-1', display: 2, title: 'My Mac' })
+
+  assert.match(streams.at(-1)?.id ?? '', /^computer:call-1:/)
+  assert.ok(box.button('Take over'))
+  await box.unmount()
+  here = null
 })
