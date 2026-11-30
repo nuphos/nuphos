@@ -9,6 +9,8 @@ on:
     paths:
       - apps/desktop/electron/main/local-runtime/agent-cli-find.ts
       - apps/desktop/electron/main/local-runtime/agent-cli-apps.ts
+      - apps/desktop/electron/main/local-runtime/agent-cli.ts
+      - apps/desktop/electron/main/local-runtime/agent-cli.test.ts
       - apps/desktop/scripts/windows-npm-claude-spawn.ts
       - apps/desktop/scripts/windows-npm-opencode-turn.ts
       - apps/runtime/image/acp-shim.mjs
@@ -83,3 +85,22 @@ jobs:
         env:
           OPENCODE_MODEL: opencode/big-pickle
         run: node ../../../scripts/windows-npm-opencode-turn.ts agent-cli-find.ts ../../../../runtime/image/acp-shim.mjs
+
+  cmd-with-spaces:
+    name: A .cmd under a path with spaces probes on Windows
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      # On real cmd.exe, where DeepSeek Harness's "C:\Program Files\...\dsh.cmd"
+      # was split at its spaces and reported as not installed (#5250).
+      - name: Probe a .cmd whose directory has spaces
+        working-directory: apps/desktop
+        run: >
+          node --experimental-strip-types --test
+          --test-name-pattern "directory with spaces"
+          electron/main/local-runtime/agent-cli.test.ts

@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 import { stripVTControlCharacters } from 'node:util'
 
+import { cmdShell } from './agent-cli-apps.ts'
+
 import type { ChildProcess } from 'node:child_process'
 
 export type LocalAgentLoginState = {
@@ -186,12 +188,14 @@ export class LocalAgentLogin {
     this.update({ state: 'waiting' })
     let child: ChildProcess
 
+    const command = cmdShell(cli)
+
     try {
-      child = (this.deps.spawn ?? spawn)(cli, agentSignInArgs(codex ? 'codex' : 'claude-code'), {
-        env,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        shell: cli.endsWith('.cmd'),
-      })
+      child = (this.deps.spawn ?? spawn)(
+        command.file,
+        agentSignInArgs(codex ? 'codex' : 'claude-code'),
+        { env, stdio: ['pipe', 'pipe', 'pipe'], shell: command.shell },
+      )
     } catch {
       this.update({ state: 'failed', error: `Could not start ${name} sign-in. Please try again.` })
 

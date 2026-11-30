@@ -7,7 +7,7 @@ import path from 'node:path'
 import { antigravityStatus } from '../../../../runtime/image/antigravity-status.mjs'
 
 import { readAccountKey } from './agent-account.ts'
-import { appManagedCli, homeOf } from './agent-cli-apps.ts'
+import { appManagedCli, cmdShell, homeOf } from './agent-cli-apps.ts'
 import { locateAgentCli } from './agent-cli-find.ts'
 import { OPENCODE_AUTH_LIST, parseOpenCodeAuthList } from './agent-cli-opencode.ts'
 import { CODEX_MIN_VERSION, olderThan, versionOf } from './agent-cli-version.ts'
@@ -61,11 +61,13 @@ export function run(
   env: NodeJS.ProcessEnv,
   strict = false,
 ): Promise<string> {
+  const command = cmdShell(file)
+
   return new Promise((resolve, reject) => {
     execFile(
-      file,
+      command.file,
       args,
-      { env, timeout: PROBE_TIMEOUT_MS, shell: file.endsWith('.cmd') },
+      { env, timeout: PROBE_TIMEOUT_MS, shell: command.shell },
       (error, stdout, stderr) => {
         const output = `${stdout}${stderr}`
 
