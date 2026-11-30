@@ -17,6 +17,7 @@ import {
   usageHoldNotice,
   waitingMessages,
 } from './queuedAutoSend.ts'
+import { startUserTurn } from './turnBoundaries.ts'
 
 import type { Tab } from './model.ts'
 import type { RuntimeExecution } from '../../../lib/runtimeExecution.ts'
@@ -168,6 +169,13 @@ test('a message the server still lists as waiting is not in the transcript once 
   )
   // Nothing to drop keeps the transcript as it is, so the sync does not run again.
   assert.equal(syncQueued(idle, listed, {}).messages, idle.messages)
+  // Joining a turn that starts on it brings the bubble back from the turn's own input.
+  const joined = startUserTurn({ ...idle, streaming: true, streamId: 'run' }, 'run', [thread[1]])
+
+  assert.deepEqual(
+    syncQueued(joined, listed).messages.map((message) => message.id),
+    ['earlier', 'refused'],
+  )
 })
 
 // #4573: a queue held by the usage limit said "Runs after the turn ahead",
