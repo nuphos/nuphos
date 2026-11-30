@@ -48,6 +48,7 @@ final class ChannelQuestionCardsUITests: XCTestCase {
                       bot("p8", at: "2026-11-03T09:40:00Z", long(8)), bot("p9", at: "2026-11-03T09:41:00Z", long(9))]
         }
         let asked = mid ? ("2026-11-03T09:30:00Z", "2026-11-03T09:35:00Z") : ("2026-11-03T10:30:00Z", "2026-11-03T10:35:00Z")
+        writeChat()
         setQuestions([])
         let app = launch(waitFor: "Status")
         let transcript = app.collectionViews["chat.transcript"]
