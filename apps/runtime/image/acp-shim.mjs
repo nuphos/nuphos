@@ -18,7 +18,6 @@ import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import { openCodeEndpoint, openCodeRefusal } from './opencode-session.mjs'
@@ -273,16 +272,12 @@ export function runShim({
   input = process.stdin,
   output = process.stdout,
   runtimeEnv = process.env,
-  spawnAgent = (command, env) => {
-    const launch = cmdShell(command[0], command.slice(1))
-
-    return spawn(launch.file, launch.args, {
+  spawnAgent = (command, env) =>
+    spawn(command[0], command.slice(1), {
       env,
       stdio: ['pipe', 'pipe', 'inherit'],
-      shell: launch.shell,
       windowsHide: true,
-    })
-  },
+    }),
   onExit = (code) => process.exit(code),
   // How long a prompt's answer gets to close its turn upstream before the
   // turn the agent started next is released.
