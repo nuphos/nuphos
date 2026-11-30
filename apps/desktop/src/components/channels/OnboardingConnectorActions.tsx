@@ -106,7 +106,9 @@ function buttonLabel(name: OnboardingConnectorName, connecting: boolean, connect
 /**
  * The buttons under a new Bot's first chat: connect each tool its owner picked
  * during onboarding with the same flow as Connectors, give the Bot access, then
- * offer a first small task.
+ * offer a first small task. They float above the composer on the sheet's own
+ * color, and the chat keeps their height as bottom room (`data-composer-overlay`),
+ * so the newest post stays whole above them.
  */
 export function OnboardingConnectorActions({
   teamId,
@@ -194,14 +196,14 @@ export function OnboardingConnectorActions({
   const Dialog = binding ? connectors[binding].dialog : undefined
 
   return (
-    <div className="mb-2 flex flex-wrap gap-2">
+    <div data-composer-overlay="" className="mb-2 flex flex-wrap gap-2">
       {choosing
         ? choosing.choices.map((choice) => (
             <button
               key={choice.id}
               type="button"
               disabled={Boolean(active)}
-              className="rounded-full border border-main px-3 py-1 text-xs text-main transition-colors hover:bg-state-hover disabled:opacity-50"
+              className="rounded-full border border-main bg-surface-sheet px-3 py-1 text-xs text-main transition-colors hover:bg-[linear-gradient(var(--color-state-hover),var(--color-state-hover))] disabled:opacity-50"
               onClick={() => {
                 const { name } = choosing
 
@@ -222,7 +224,7 @@ export function OnboardingConnectorActions({
               key={name}
               type="button"
               disabled={Boolean(active ?? binding)}
-              className="rounded-full border border-main px-3 py-1 text-xs text-main transition-colors hover:bg-state-hover disabled:opacity-50"
+              className="rounded-full border border-main bg-surface-sheet px-3 py-1 text-xs text-main transition-colors hover:bg-[linear-gradient(var(--color-state-hover),var(--color-state-hover))] disabled:opacity-50"
               onClick={() => (connected.includes(name) ? tryConnector(name) : void connect(name))}
             >
               {buttonLabel(name, active === name, connected.includes(name))}
