@@ -509,6 +509,8 @@ describe('Live Activities for watched conversations', () => {
           'attributes-type': 'TurnActivityAttributes',
           attributes: {},
           'content-state': card([['session-5', 'Five', 'running']], 1),
+          // iOS drops a start without one; see `join` in live-activities.ts.
+          alert: { title: 'Five', body: 'Running' },
         },
       },
     })
