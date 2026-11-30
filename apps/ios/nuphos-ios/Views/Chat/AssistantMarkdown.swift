@@ -93,14 +93,14 @@ struct AssistantMarkdown: View {
     }
 
     /// A Bot's instructions in Bot details: the bubble layout in secondary text,
-    /// subheadline in the body colour, no larger than the card's title.
+    /// footnote in the body colour, as the plain text it replaced.
     static var instructionsTheme: MarkdownTheme {
         var theme = bubbleTheme
         #if canImport(UIKit)
         theme.colors.body = UIColor(Theme.body)
-        theme.fonts.body = Theme.Text.uiFont(.subheadline)
-        theme.fonts.bold = Theme.Text.uiFont(.subheadline, weight: .semibold)
-        theme.fonts.italic = Theme.Text.italicUIFont(.subheadline)
+        theme.fonts.body = Theme.Text.uiFont(.footnote)
+        theme.fonts.bold = Theme.Text.uiFont(.footnote, weight: .semibold)
+        theme.fonts.italic = Theme.Text.italicUIFont(.footnote)
         #endif
         return theme
     }
