@@ -4,11 +4,11 @@ import { prepareIsolatedAgentHome } from './agent-home.ts'
 import { userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
-import { serveVaultToken } from './vault-token.ts'
+import { readClaudeToken, serveVaultToken } from './vault-token.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
-import type { VaultToken } from './vault-token.ts'
+import type { VaultRef } from './vault-token.ts'
 
 /** An added agent's own install of its missing CLI: tried once, reported while it runs. */
 export type CliInstall = { tried?: true; installing?: true; error?: string }
@@ -30,12 +30,24 @@ export function instanceControllerDeps(
   }: {
     /** Present while the agent is being added: its missing CLI is installed. */
     install?: CliInstall
-    /** The token shared with this computer that this agent signs in with. */
-    vault?: VaultToken
+    /** The Vault item this agent signs in with now, if any: it is read at every start. */
+    vault?: () => VaultRef | undefined
   } = {},
 ): LocalRuntimeControllerDeps {
   const installCli = deps.installCli ?? installAgentCli
-  const token = vault && serveVaultToken(vault.read)
+  const read = () => {
+    const ref = vault?.()
+
+    return ref && deps.vault ? readClaudeToken(deps.vault, ref) : Promise.resolve(null)
+  }
+  let socket: Record<string, string> | undefined
+  // Only an agent with a token is told of one, since a socket in its environment means a token.
+  const tokenEnv = () => {
+    if (!vault?.()) return undefined
+    socket ??= serveVaultToken(read)
+
+    return socket
+  }
 
   return {
     ...deps,
@@ -44,8 +56,8 @@ export function instanceControllerDeps(
     probeCli: async (provider, env, home) => {
       const cli = await deps.probeCli(provider, env, home)
 
-      // Signed in with the shared token, which the adapter reads for each session.
-      if (token && cli.installed) return { ...cli, loggedIn: true }
+      // Signed in while the chosen token is shared with this computer; the adapter reads it too.
+      if (vault?.() && cli.installed) return { ...cli, loggedIn: (await read()) !== null }
       if (
         cli.installed ||
         cli.error ||
@@ -75,7 +87,7 @@ export function instanceControllerDeps(
     userEnv: async (fresh) => ({
       ...(await deps.userEnv(fresh)),
       ...secureStorageEnv(dir, userId),
-      ...token,
+      ...tokenEnv(),
     }),
     prepareAgentHome: prepareIsolatedAgentHome,
     readCliCache: () => ({}),

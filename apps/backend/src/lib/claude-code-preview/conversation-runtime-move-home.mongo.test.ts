@@ -20,8 +20,10 @@ import type { AgentConversation } from '@/lib/agent/db/shared'
 
 const owner = randomUUID()
 const team = randomUUID()
-// Three runtimes; `b` and `b2` stand for two agents on one computer.
-const runtimes = ['a', 'b', 'b2']
+// Three runtimes on three computers, and two agents on one person's computer.
+const claude = `local_${owner}_mini`
+const codex = `${claude}_codex`
+const runtimes = ['a', 'b', 'b2', claude, codex]
 
 useRedis({ redisEnabled: () => true })
 useAgentRunStore({
@@ -160,5 +162,20 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the home a move leaves (#5047)',
     ])
     await reclaimPendingArchiveHome(sessionId)
     expect(jobs.filter((job) => job.runtimeId === 'a')).toEqual([{ runtimeId: 'a', epoch: 0 }])
+  })
+
+  test('another agent on the same computer keeps the home, so nothing is queued (#5465)', async () => {
+    const sessionId = await conversation(claude)
+
+    await move(sessionId, codex)
+    await move(sessionId, claude)
+
+    expect((await row(sessionId))?.sessionHomeEpoch).toBeUndefined()
+    expect(await queued(sessionId)).toBeUndefined()
+    expect(await reclaimPendingArchiveHome(sessionId)).toBe(true)
+    expect(jobs).toEqual([])
+    // Leaving the computer still queues the home there, at the generation it used.
+    await move(sessionId, 'a')
+    expect(await queued(sessionId)).toEqual([[claude, 0]])
   })
 })

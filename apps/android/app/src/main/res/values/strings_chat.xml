@@ -41,6 +41,10 @@
     <string name="chat_trigger_no_upcoming_runs">No upcoming runs</string>
     <string name="chat_trigger_enable">Enable %1$s</string>
     <string name="chat_triggers_refresh">Refresh</string>
+    <string name="chat_trigger_edit">Edit</string>
+    <!-- Quoted so the trailing space after the colon survives. -->
+    <string name="chat_trigger_edit_draft">"Edit your trigger “%1$s”: "</string>
+    <string name="chat_trigger_ask_to_change">Ask here to change this trigger.</string>
     <string name="chat_image_preparing">Preparing image…</string>
     <string name="chat_image_share">Share image</string>
     <string name="chat_image_saved">Saved to Pictures/Nuphos</string>
@@ -226,4 +230,9 @@
     <string name="chat_bot_instructions">Bot instructions</string>
     <string name="chat_bot_instructions_edit">Edit instructions</string>
     <string name="chat_bot_instructions_none">None yet</string>
+    <string name="chat_dock_browser_tabs">Dock</string>
+    <string name="chat_dock_web_address">Web address</string>
+    <string name="chat_dock_open_address">Open %1$s</string>
+    <string name="chat_dock_untitled_tab">Untitled</string>
+    <string name="chat_dock_close_tab">Close tab</string>
 </resources>

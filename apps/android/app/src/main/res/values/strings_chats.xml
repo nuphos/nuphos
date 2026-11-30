@@ -22,7 +22,6 @@
     <string name="chats_question_heading_integration">Integration needed</string>
     <string name="chats_question_heading_tradeoff">Weigh the tradeoff</string>
     <string name="chats_question_heading_decision">Decision needed</string>
-    <string name="chats_file_open_failed">Couldn\'t open the file. Try again.</string>
     <string name="chats_file_save_failed">Couldn\'t save the file. Try again.</string>
     <string name="chats_retry_attachments">Retry attachments</string>
     <string name="chats_file_open">Open %1$s</string>
@@ -50,6 +49,7 @@
     <string name="chats_scroll_to_latest">Scroll to latest</string>
     <string name="chats_post_actions">Post actions</string>
     <string name="chats_select_text">Select Text</string>
+    <string name="chats_answered_in_inbox">Answered in Inbox</string>
     <string name="chats_reply">Reply</string>
     <string name="chats_copy">Copy</string>
     <string name="chats_usage_resets">Usage %1$s.</string>

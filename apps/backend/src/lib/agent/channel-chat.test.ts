@@ -15,12 +15,7 @@ import { portabilityDb } from '@/lib/test/runtime-portability-db'
 import { agentConversations, agentMessages } from './db'
 import { QUEUED_NOTICE_STEER, withChannelPosts } from './channel-wake'
 import { listChannelMentions, readChannelMessages } from './db/channels'
-import {
-  CHANNEL_AGENT_TURN_BUDGET,
-  postAsAgent,
-  postChannelMessage,
-  wakeAfterTurn,
-} from './channel-chat'
+import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
 import { wakeMissedPosts } from './channel-missed-posts'
@@ -573,7 +568,6 @@ describe('waking a channel’s agents', () => {
     expect(wokenSessions()).toEqual([])
     await wakeAfterTurn('agent-a')
     expect(wokenSessions()).toEqual(['agent-b'])
-    expect((await channel()).agentTurns).toBe(1)
     // The one notice carries all three posts; a second turn end wakes nobody.
     expect(
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
@@ -582,38 +576,37 @@ describe('waking a channel’s agents', () => {
     expect(wokenSessions()).toEqual(['agent-b'])
   })
 
-  test('agents stop waking each other once the budget is spent, until a person speaks', async () => {
-    for (let turn = 0; turn < CHANNEL_AGENT_TURN_BUDGET + 3; turn++) {
+  test('agents keep waking each other past ten turns, and the channel never says they paused', async () => {
+    for (let turn = 0; turn < 13; turn++) {
       await say('again', agentSpeaker('agent-a'), 'agent-a')
       await catchUp()
     }
-    expect(wokenSessions()).toHaveLength(CHANNEL_AGENT_TURN_BUDGET)
-    await say('keep going')
-    await catchUp()
-    await say('again', agentSpeaker('agent-a'), 'agent-a')
-    expect(wokenSessions()).toHaveLength(CHANNEL_AGENT_TURN_BUDGET + 3)
+    expect(wokenSessions()).toHaveLength(13)
+    const paused = (await channel()).timelineEvents?.filter((e) => e.kind === 'agents_paused')
+
+    expect(paused ?? []).toEqual([])
   })
 
-  test('a post that would wake several agents never overshoots the budget', async () => {
+  test('each agent post wakes every other agent, however long agents talk', async () => {
     await seed('agent-c')
     await agentConversations().updateOne(
       { sessionId: 'channel' },
       { $set: { agentSessionIds: ['agent-a', 'agent-b', 'agent-c'] } },
     )
-    for (let turn = 0; turn < CHANNEL_AGENT_TURN_BUDGET; turn++) {
+    for (let turn = 0; turn < 12; turn++) {
       await say('again', agentSpeaker('agent-a'), 'agent-a')
       await catchUp()
     }
-    expect(wokenSessions()).toHaveLength(CHANNEL_AGENT_TURN_BUDGET)
+    expect(wokenSessions()).toHaveLength(24)
+    expect(wokenSessions().filter((id) => id === 'agent-c')).toHaveLength(12)
   })
 
-  test('a busy agent gets one notice however much is said, and it costs one turn', async () => {
+  test('a busy agent gets one notice however much is said', async () => {
     await say('first')
     await say('second')
     await say('third', agentSpeaker('agent-a'), 'agent-a')
     // agent-b's notice from the first post still waits: nothing new for it.
     expect(wokenSessions()).toEqual(['agent-a', 'agent-b'])
-    expect((await channel()).agentTurns ?? 0).toBe(0)
   })
 
   type Notice = { id: string; source?: string; renderedText: string; metadata?: MessageMetadata }
@@ -899,7 +892,6 @@ describe('a person posting while an agent’s turn runs', () => {
     await say('done', agentSpeaker('agent-a'), 'agent-a')
     expect(steers).toEqual([])
     expect(wokenSessions()).toEqual(['agent-b'])
-    expect((await channel()).agentTurns).toBe(1)
   })
 
   test('a post while another conversation’s wake-up is still starting reaches that turn', async () => {
@@ -1029,6 +1021,13 @@ describe('reading a channel', () => {
     expect(read.note).toContain('You are the only agent in this channel')
   })
 
+  test('tells an agent with other agents in the channel that its posts wake them all', async () => {
+    await say('hi')
+    const read = await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')
+
+    expect(read.note).toContain('every post here, yours included, wakes all of them')
+  })
+
   test('a reply quotes a capped snapshot of its original, which agents read', async () => {
     await say(`deploy ${'x'.repeat(300)}`)
     const quote = await replyQuote(await channel(), 'm1')
@@ -1065,7 +1064,8 @@ describe('reading a channel', () => {
       sender: { type: 'user', id: 'owner', name: 'Owner' },
     })
     expect(first.more).toBe(false)
-    expect(first.note).toBe('')
+    // Two agents read it, so the note says each post wakes the other.
+    expect(first.note).toContain('wakes all of them')
     expect(
       (await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')).messages,
     ).toEqual([])
@@ -1296,20 +1296,7 @@ describe('reading a channel', () => {
   })
 })
 
-describe('the loop guard and mentions', () => {
-  test('the channel says once that agents paused, and a person resets it', async () => {
-    for (let turn = 0; turn < CHANNEL_AGENT_TURN_BUDGET + 3; turn++) {
-      await say('again', agentSpeaker('agent-a'), 'agent-a')
-      await catchUp()
-    }
-    const paused = (await channel()).timelineEvents?.filter((e) => e.kind === 'agents_paused')
-
-    expect(paused).toHaveLength(1)
-    expect(paused?.[0]).toMatchObject({ actorId: 'system', turns: CHANNEL_AGENT_TURN_BUDGET })
-    await say('keep going')
-    expect((await channel()).agentTurns).toBe(0)
-  })
-
+describe('mentions', () => {
   test('an @mention waits in the Inbox until that person posts here', async () => {
     await agentConversations().updateOne(
       { sessionId: 'channel' },

@@ -41,6 +41,9 @@
     <string name="chat_trigger_no_upcoming_runs">沒有即將執行的排程</string>
     <string name="chat_trigger_enable">啟用 %1$s</string>
     <string name="chat_triggers_refresh">重新整理</string>
+    <string name="chat_trigger_edit">編輯</string>
+    <string name="chat_trigger_edit_draft">"修改觸發條件「%1$s」："</string>
+    <string name="chat_trigger_ask_to_change">請在這裡要求修改此觸發條件。</string>
     <string name="chat_image_preparing">正在準備圖片…</string>
     <string name="chat_image_share">分享圖片</string>
     <string name="chat_image_saved">已儲存至 Pictures/Nuphos</string>
@@ -220,4 +223,9 @@
     <string name="chat_bot_instructions">Bot 指示</string>
     <string name="chat_bot_instructions_edit">編輯指示</string>
     <string name="chat_bot_instructions_none">尚無</string>
+    <string name="chat_dock_browser_tabs">Dock</string>
+    <string name="chat_dock_web_address">網址</string>
+    <string name="chat_dock_open_address">開啟 %1$s</string>
+    <string name="chat_dock_untitled_tab">未命名</string>
+    <string name="chat_dock_close_tab">關閉分頁</string>
 </resources>

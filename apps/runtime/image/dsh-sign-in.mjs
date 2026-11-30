@@ -1,6 +1,7 @@
 // A DeepSeek Harness plugin, loaded only by dsh-login.mjs through a `--patch` overlay
 // on the `acp` profile. DSH's own services do the work: `credentials` stores an API key
-// and `deepseekAccount` runs the browser sign-in (PKCE, code exchange, grant storage).
+// (DeepSeek's or OpenCode Go's) and `deepseekAccount` runs the browser sign-in (PKCE,
+// code exchange, grant storage).
 // Frames go to dsh-login.mjs on fd 3 and never carry a credential; the API key arrives
 // on stdin.
 import { createWriteStream } from 'node:fs'
@@ -10,24 +11,26 @@ export const name = 'nuphos-sign-in'
 export const inject = ['credentials', 'deepseekAccount']
 
 const TERMINAL = new Set(['succeeded', 'cancelled', 'expired', 'failed'])
+// The credential each API-key sign-in stores; dsh-login.mjs's profile patch refers to it.
+const KEYS = { 'api-key': 'DEEPSEEK_API_KEY', 'opencode-go': 'OPENCODE_API_KEY' }
 
 export function apply(ctx) {
   const out = createWriteStream('', { fd: 3 })
   const send = (frame) => out.write(`${JSON.stringify(frame)}\n`)
-  const run =
-    process.env.NUPHOS_DSH_SIGN_IN === 'account' ? () => account(ctx, send) : () => apiKey(ctx)
+  const method = process.env.NUPHOS_DSH_SIGN_IN
+  const run = method === 'account' ? () => account(ctx, send) : () => apiKey(ctx, KEYS[method])
   run().then(
     () => send({ type: 'done', phase: 'succeeded' }),
     (error) => send({ type: 'done', phase: error?.phase ?? 'failed' }),
   )
 }
 
-async function apiKey(ctx) {
+async function apiKey(ctx, name) {
   const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]()
   const { value } = await lines.next()
   const key = value?.trim()
   if (!key) throw new Error('No API key')
-  await ctx.credentials.set('DEEPSEEK_API_KEY', key)
+  await ctx.credentials.set(name, key)
 }
 
 async function account(ctx, send) {

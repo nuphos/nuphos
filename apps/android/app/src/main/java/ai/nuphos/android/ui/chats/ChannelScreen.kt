@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -104,6 +105,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import ai.nuphos.android.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
 /** A chat opened from the list, a link or a notification. It never runs an agent turn. */
@@ -201,12 +203,16 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             lead = {
                 BotDetailsCard(session, openTask = openBotTask?.let { open -> { detailsOpen = false; open() } })
                 BotRuntimeCard(session, bot, onSwitchAgent = { detailsOpen = false; switching = true })
-                BotInstructionsCard(bot.sessionId)
+                BotInstructionsCard(bot.sessionId, onLink = { link -> detailsOpen = false; onLink(link) })
             },
             canManage = bot.canManage)
     }
     var desktop by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     if (desktop && bot != null) ai.nuphos.android.desktop.DesktopScreen(bot, store) { desktop = false }
+    var dock by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
+    if (dock && bot != null && bot.isOwner && bot.canManage) {
+        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store) { dock = false }
+    }
     // Posts never carry the Bot's tool calls, so what it made comes from its own conversation,
     // already read and polled above, and only for a viewer who may open it.
     val botMessages = if (canOpenTask) bot?.messages.orEmpty() else emptyList()
@@ -249,6 +255,11 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
                     // One tap to the Bot's own Task, as on iOS.
                     if (openBotTask != null) IconButton(onClick = openBotTask, modifier = Modifier.testTag("chat-bot-task")) {
                         Icon(androidx.compose.ui.res.painterResource(R.drawable.bot_task), stringResource(R.string.chat_task_fallback_title))
+                    }
+                    if (bot != null && bot.isOwner && bot.canManage) {
+                        IconButton(onClick = { dock = true }) {
+                            Icon(Icons.Outlined.Language, stringResource(R.string.chat_dock_browser_tabs))
+                        }
                     }
                     if (bot?.canOpenDesktop == true) IconButton(onClick = { desktop = true }) { Icon(Icons.Outlined.DesktopWindows, stringResource(R.string.chats_desktop)) }
                 },
@@ -363,7 +374,7 @@ private fun BotRuntimeCard(session: ChannelSession, bot: ai.nuphos.android.sessi
 /** A Bot's standing instructions in full, as on Desktop and iOS (#4084). Only the owner sees them,
  *  and rewrites them in place; the server's refusal shows under the field. */
 @Composable
-private fun BotInstructionsCard(botId: String) {
+private fun BotInstructionsCard(botId: String, onLink: (String) -> Unit) {
     val store = LocalAgentStore.current
     if (!store.ownsBot(botId)) return
     val instructions = store.botRow(botId)?.instructions.orEmpty()
@@ -424,8 +435,10 @@ private fun BotInstructionsCard(botId: String) {
             }
             instructions.isEmpty() -> Text(stringResource(R.string.chat_bot_instructions_none),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Markdown, as Desktop shows them (#4697), each typed line kept as in a chat post.
             else -> androidx.compose.foundation.text.selection.SelectionContainer {
-                Text(instructions, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("bot-instructions-text"))
+                MarkdownText(instructions, Modifier.testTag("bot-instructions-text"), onLink = onLink, compact = true,
+                    bodyStyle = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -528,6 +541,7 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         is ChannelItem.Time -> TimeDivider(item.at)
                         is ChannelItem.Paused -> PausedLine(item.text)
                         is ChannelItem.Record -> RecordLine(item.text)
+                        is ChannelItem.AnsweredInInbox -> AnsweredInInboxLine(item.post.isMine(viewerId))
                         is ChannelItem.ReplyFailed -> {
                             val agentId = item.event.agentId
                             // Only an agent's owner can move it, and only when the agent itself was the cause.
@@ -688,6 +702,18 @@ private fun PausedLine(text: String) {
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Outlined.Pause, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** "Answered in Inbox" under a person's answers, on the side of their bubble, as iOS shows it. */
+@Composable
+private fun AnsweredInInboxLine(mine: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp, start = 4.dp, end = 4.dp).semantics(mergeDescendants = true) {}.testTag("channel-answered-in-inbox"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, if (mine) Alignment.End else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.home_tab_inbox), null, Modifier.size(10.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Regular 11 sp, as iOS caption2 and Desktop's 11 px line.
+        Text(stringResource(R.string.chats_answered_in_inbox), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

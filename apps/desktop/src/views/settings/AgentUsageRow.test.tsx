@@ -7,6 +7,12 @@ import { act, createElement } from 'react'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 
 mock.module('../../hooks/useThisComputer', () => ({ useThisComputer: () => null }))
+mock.module('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me' }) }))
+
+const token = { owner: 'riley', ownerName: 'Riley Chen', item: 'claude-work' }
+let vault: { current: { owner: string; item: string }; token?: typeof token } | null = null
+
+mock.module('./vaultTokens', () => ({ useRuntimeVaultToken: () => vault }))
 
 const dom = new Window()
 const browser: Record<string, unknown> = {
@@ -64,6 +70,7 @@ const hours = (values: number[]) => values.map((value, i) => ({ at: i * 3_600_00
 const row = (q: RuntimeQuota, peak?: ReturnType<typeof hours>) =>
   render(
     createElement(AgentUsageRow, {
+      teamId: 't',
       instance,
       quota: q,
       peak,
@@ -101,4 +108,45 @@ test('a used-up window reads Limit, and hours at a limit add up', async () => {
   assert.equal(fill, '100%')
   assert.match(text, /Limit/u)
   assert.match(text, /3 h$/u)
+})
+
+test('a runtime on a Vault token names whose it is, or that it is no longer shared', async () => {
+  const line = async (next: typeof vault) => {
+    vault = next
+
+    return (await row(quota)).text
+  }
+
+  try {
+    assert.match(await line({ current: token, token }), /Riley Chen’s Vault token/u)
+    assert.match(
+      await line({ current: token, token: { ...token, owner: 'me' } }),
+      /Your Vault token/u,
+    )
+    assert.match(await line({ current: token }), /Token no longer shared/u)
+    assert.doesNotMatch(await line(null), /Vault token|no longer shared/u)
+  } finally {
+    vault = null
+  }
+})
+
+test('a runtime on a Vault token says its usage is not reported', async () => {
+  const unreported = {
+    ...quota,
+    available: false,
+    windows: [],
+    reason: 'That computer has not reported usage yet',
+  }
+
+  try {
+    vault = { current: token, token }
+    const { text } = await row(unreported)
+
+    assert.match(text, /Not reported/u)
+    assert.doesNotMatch(text, /for Vault tokens|has not reported/u)
+    vault = null
+    assert.match((await row(unreported)).text, /has not reported usage yet/u)
+  } finally {
+    vault = null
+  }
 })
