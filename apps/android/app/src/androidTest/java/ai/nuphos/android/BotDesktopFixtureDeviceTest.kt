@@ -487,7 +487,9 @@ class BotDesktopFixtureDeviceTest {
         capture("3-desktop-button")
         compose.onNode(button).performClick()
         // The Task screen's own viewer, for the Bot's session.
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Close").fetchSemanticsNodes().isNotEmpty() }
+        val close = inst.targetContext.getString(R.string.shell_close)
+        compose.waitUntilExactlyOneExists(hasContentDescription(close), timeoutMillis = 5_000)
+        compose.onNodeWithContentDescription(close).assertHasClickAction()
         capture("4-desktop-viewer")
     }
 
