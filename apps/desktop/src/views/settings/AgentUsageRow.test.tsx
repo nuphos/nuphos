@@ -130,7 +130,7 @@ test('a runtime on a Vault token names whose it is, or that it is no longer shar
   }
 })
 
-test('a runtime on a Vault token says Claude does not report its usage', async () => {
+test('a runtime on a Vault token says its usage is not reported', async () => {
   const unreported = {
     ...quota,
     available: false,
@@ -140,7 +140,7 @@ test('a runtime on a Vault token says Claude does not report its usage', async (
 
   try {
     vault = { current: token, token }
-    assert.match((await row(unreported)).text, /doesn’t report usage for a token sign-in/u)
+    assert.match((await row(unreported)).text, /Not reported for Vault tokens/u)
     vault = null
     assert.match((await row(unreported)).text, /has not reported usage yet/u)
   } finally {

@@ -47,8 +47,15 @@ function limitRuns(peak: readonly MetricPoint[]): { left: number; width: number 
 function PlanUsed({ quota }: { quota: RuntimeQuota | undefined }) {
   const worst = mostConstrainedWindow(quota)
 
-  if (!worst)
-    return <span className="truncate text-[11px] text-tertiary">{quotaNote(quota) ?? '—'}</span>
+  if (!worst) {
+    const note = quotaNote(quota)
+
+    return (
+      <span title={note ?? undefined} className="truncate text-[11px] text-tertiary">
+        {note ?? '—'}
+      </span>
+    )
+  }
   // Rounded down, so only a used-up window reads Limit.
   const atLimit = worst.usedPercent >= 100
   const used = atLimit ? 100 : Math.floor(worst.usedPercent)

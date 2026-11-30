@@ -113,5 +113,5 @@ export function quotaDetailLines(
  */
 export const vaultUsage = (quota: RuntimeQuota | undefined, onVault: boolean) =>
   onVault && quota && !quota.available
-    ? { ...quota, reason: t('Claude doesn’t report usage for a token sign-in') }
+    ? { ...quota, reason: t('Not reported for Vault tokens') }
     : quota
