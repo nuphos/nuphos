@@ -28,15 +28,6 @@ export function powershellPath(env: NodeJS.ProcessEnv): string {
   return path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 }
 
-/**
- * How to run a CLI: a `.cmd` only starts through a shell, which Node hands the file and
- * arguments unquoted, so a path such as `C:\Program Files\DSH\dsh.cmd` would be split at
- * its spaces (#5250). Arguments stay as they are; none of ours carries a space.
- */
-export function cmdShell(file: string): { file: string; shell: boolean } {
-  return file.endsWith('.cmd') ? { file: `"${file}"`, shell: true } : { file, shell: false }
-}
-
 export function executable(file: string): boolean {
   try {
     accessSync(file, process.platform === 'win32' ? constants.F_OK : constants.X_OK)
