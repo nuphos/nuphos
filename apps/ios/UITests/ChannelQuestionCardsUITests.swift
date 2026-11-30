@@ -33,32 +33,23 @@ final class ChannelQuestionCardsUITests: XCTestCase {
         try changeTheChat(mid: true)
     }
 
+    /// The cards stay in their rows when the app leaves and comes back.
+    func testCardsKeepTheirRowsAfterTheAppReturnsAtTheBottom() throws {
+        try leaveAndReturn(mid: false, cardsArriveAway: false)
+        try leaveAndReturn(mid: false, cardsArriveAway: true)
+    }
+
+    func testCardsKeepTheirRowsAfterTheAppReturnsMidConversation() throws {
+        try leaveAndReturn(mid: true, cardsArriveAway: false)
+        try leaveAndReturn(mid: true, cardsArriveAway: true)
+    }
+
     /// Every change the chat goes through, checked and shot after each:
     /// a. the questions appear late, b. new posts and a reply growing as it streams,
     /// c. one card dismissed here and the other closed elsewhere.
     private func changeTheChat(mid: Bool) throws {
-        // Every step is shot, even after one overlaps.
-        continueAfterFailure = true
         let tag = mid ? "mid" : "bottom"
-        try load()
-        posts = (0..<8).map { bot("p\($0)", at: "2026-11-03T09:0\($0):00Z", long($0)) }
-        if mid {
-            posts += [bot("ask-merge", at: "2026-11-03T09:30:30Z", "The 1.4 branch is green. Merging needs your OK, so I opened a card."),
-                      bot("ask-key", at: "2026-11-03T09:35:30Z", "The smoke test checks the real staging service and needs a test API key. I opened a card."),
-                      bot("p8", at: "2026-11-03T09:40:00Z", long(8)), bot("p9", at: "2026-11-03T09:41:00Z", long(9))]
-        }
-        let asked = mid ? ("2026-11-03T09:31:00Z", "2026-11-03T09:36:00Z") : ("2026-11-03T10:30:00Z", "2026-11-03T10:35:00Z")
-        writeChat()
-        setQuestions([])
-        let app = launch(waitFor: "Status")
-        let transcript = app.collectionViews["chat.transcript"]
-        if mid {
-            // Read up to the first post that asks, so the chat is off its newest post as in the report.
-            let opened = post(app, "Merging needs your OK")
-            for _ in 0..<8 where !(opened.exists && opened.isHittable) { transcript.swipeDown() }
-            XCTAssertTrue(opened.isHittable, "The posts that ask are not on screen")
-        }
-        settle("\(tag)-0-before", app)
+        let (app, transcript, asked) = try openTheChat(mid: mid, tag: tag)
 
         // a. The questions appear while the posts are on screen.
         setQuestions([merge(at: asked.0), key(at: asked.1)])
@@ -90,9 +81,59 @@ final class ChannelQuestionCardsUITests: XCTestCase {
         settle("\(tag)-c2-cards-closed", app)
     }
 
+    /// Leaving the app and coming back, with the cards already open or arriving while it is away.
+    private func leaveAndReturn(mid: Bool, cardsArriveAway: Bool) throws {
+        let tag = "\(mid ? "mid" : "bottom")-\(cardsArriveAway ? "away" : "open")"
+        let (app, _, asked) = try openTheChat(mid: mid, tag: tag)
+        if !cardsArriveAway {
+            setQuestions([merge(at: asked.0), key(at: asked.1)])
+            XCTAssertTrue(app.secureTextFields["Paste the value"].waitForExistence(timeout: 15), "The secret card did not appear")
+            settle("\(tag)-a-cards-open", app)
+        }
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        if cardsArriveAway { setQuestions([merge(at: asked.0), key(at: asked.1)]) }
+        posts.append(bot("p10", at: "2026-11-03T11:00:00Z", long(10)))
+        writeChat()
+        sleep(6)
+        app.activate()
+        XCTAssertTrue(app.collectionViews["chat.transcript"].waitForExistence(timeout: 15), "The chat is gone after coming back")
+        sleep(2)
+        settle("\(tag)-b-back", app)
+        sleep(6)
+        settle("\(tag)-c-settled", app)
+    }
+
+    /// The Bot's chat open on the posts, read at its newest post or up at the posts that ask.
+    private func openTheChat(mid: Bool, tag: String) throws -> (XCUIApplication, XCUIElement, (String, String)) {
+        // Every step is shot, even after one overlaps.
+        continueAfterFailure = true
+        try load()
+        posts = (0..<8).map { bot("p\($0)", at: "2026-11-03T09:0\($0):00Z", long($0)) }
+        if mid {
+            posts += [bot("ask-merge", at: "2026-11-03T09:30:30Z", "The 1.4 branch is green. Merging needs your OK, so I opened a card."),
+                      bot("ask-key", at: "2026-11-03T09:35:30Z", "The smoke test checks the real staging service and needs a test API key. I opened a card."),
+                      bot("p8", at: "2026-11-03T09:40:00Z", long(8)), bot("p9", at: "2026-11-03T09:41:00Z", long(9))]
+        }
+        let asked = mid ? ("2026-11-03T09:31:00Z", "2026-11-03T09:36:00Z") : ("2026-11-03T10:30:00Z", "2026-11-03T10:35:00Z")
+        writeChat()
+        setQuestions([])
+        let app = launch(waitFor: "Status")
+        let transcript = app.collectionViews["chat.transcript"]
+        if mid {
+            // Read up to the first post that asks, so the chat is off its newest post as in the report.
+            let opened = post(app, "Merging needs your OK")
+            for _ in 0..<8 where !(opened.exists && opened.isHittable) { transcript.swipeDown() }
+            XCTAssertTrue(opened.isHittable, "The posts that ask are not on screen")
+        }
+        settle("\(tag)-0-before", app)
+        return (app, transcript, asked)
+    }
+
     // MARK: - Fixture
 
     private func load() throws {
+        if let live { try? FileManager.default.removeItem(at: live) }
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/channel-responses.json")
