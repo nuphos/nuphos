@@ -229,20 +229,23 @@ export function useComposerState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEmpty, readOnly, streaming])
 
-  // Opened while its pane was hidden, as a chat is while its kind loads, it takes the caret
-  // once shown in front (#5447); a pane on screen that a click brings forward does not.
-  const openedHidden = useRef(false)
-
   useEffect(() => {
     // After the draft restore, so typing continues the draft rather than prefixing it.
     if (autoFocus && !readOnly) return focusAtEndSoon(ref)
-    openedHidden.current = ref.current?.checkVisibility() === false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey])
 
+  // Hidden until shown in front, as a chat's pane is while its kind loads, it takes the caret
+  // then (#5447); a pane on screen that a click brings forward does not.
+  const wasHidden = useRef(false)
+
   useEffect(() => {
-    if (!autoFocus || readOnly || !openedHidden.current) return
-    openedHidden.current = false
+    if (!autoFocus) wasHidden.current = ref.current?.checkVisibility() === false
+  })
+
+  useEffect(() => {
+    if (!autoFocus || readOnly || !wasHidden.current) return
+    wasHidden.current = false
 
     return focusAtEndSoon(ref)
     // eslint-disable-next-line react-hooks/exhaustive-deps

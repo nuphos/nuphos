@@ -72,3 +72,14 @@ test('clicking into a pane in the background keeps what was clicked', async () =
   assert.equal(document.activeElement?.id, 'clicked')
   await pane.unmount()
 })
+
+test('a pane opened hidden, then shown in the background, keeps what a click focused', async () => {
+  const pane = mount()
+
+  await pane.render({ autoFocus: false, hidden: true })
+  await pane.render({ autoFocus: false, hidden: false })
+  ;(document.getElementById('clicked') as HTMLButtonElement).focus()
+  await pane.render({ autoFocus: true, hidden: false })
+  assert.equal(document.activeElement?.id, 'clicked')
+  await pane.unmount()
+})
