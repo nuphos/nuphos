@@ -1,5 +1,4 @@
 [
-  { "tool": "get_guide", "arguments": { "topic": "overview" } },
-  { "tool": "screenshot" },
-  { "tool": "list_apps" }
+  { "tool": "list_windows" },
+  { "tool": "get_guide", "arguments": { "topic": "workflow" } }
 ]

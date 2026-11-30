@@ -65,7 +65,7 @@ for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
 
       writeFileSync(file, Buffer.from(part.data, 'base64'))
       console.log(`[image ${String(part.data.length)} b64 chars] ${file}`)
-    } else console.log((part.text ?? `[${part.type}]`).slice(0, 4000))
+    } else console.log(part.text ?? `[${part.type}]`)
   }
 }
 process.exit(0)
