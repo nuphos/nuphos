@@ -47,13 +47,14 @@ final class ChannelQuestionCardsUITests: XCTestCase {
                       bot("ask-key", at: "2026-11-03T09:35:30Z", "The smoke test checks the real staging service and needs a test API key. I opened a card."),
                       bot("p8", at: "2026-11-03T09:40:00Z", long(8)), bot("p9", at: "2026-11-03T09:41:00Z", long(9))]
         }
-        let asked = mid ? ("2026-11-03T09:30:00Z", "2026-11-03T09:35:00Z") : ("2026-11-03T10:30:00Z", "2026-11-03T10:35:00Z")
+        let asked = mid ? ("2026-11-03T09:31:00Z", "2026-11-03T09:36:00Z") : ("2026-11-03T10:30:00Z", "2026-11-03T10:35:00Z")
         writeChat()
         setQuestions([])
         let app = launch(waitFor: "Status")
         let transcript = app.collectionViews["chat.transcript"]
         if mid {
-            let opened = post(app, "I opened a card")
+            // Read up to the first post that asks, so the chat is off its newest post as in the report.
+            let opened = post(app, "Merging needs your OK")
             for _ in 0..<8 where !(opened.exists && opened.isHittable) { transcript.swipeDown() }
             XCTAssertTrue(opened.isHittable, "The posts that ask are not on screen")
         }
@@ -77,7 +78,9 @@ final class ChannelQuestionCardsUITests: XCTestCase {
         }
 
         // c. A card dismissed here leaves at once; one answered elsewhere leaves with the listing.
-        let dismiss = app.buttons.matching(NSPredicate(format: "label == 'Dismiss'")).allElementsBoundByIndex.first { $0.isHittable }
+        let dismisses = app.buttons.matching(NSPredicate(format: "label == 'Dismiss'"))
+        for _ in 0..<4 where !dismisses.allElementsBoundByIndex.contains(where: \.isHittable) { transcript.swipeDown() }
+        let dismiss = dismisses.allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(dismiss, "No card's Dismiss on screen")
         dismiss?.tap()
         sleep(3)
