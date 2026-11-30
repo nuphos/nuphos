@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { spyOn, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, createElement } from 'react'
+import { act, createElement, useState } from 'react'
 
 // Run with: cd apps/desktop && bun test src/views/settings/RuntimeLoginBody.test.tsx
 
@@ -19,6 +19,7 @@ for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
 const { RuntimeLoginBody } = await import('./RuntimeLoginBody')
+const { methodChoice } = await import('./useRuntimeLogin')
 const { createRoot } = await import('react-dom/client')
 
 type Props = Parameters<typeof RuntimeLoginBody>[0]
@@ -26,6 +27,19 @@ type Login = Record<string, unknown> | null
 
 const instance = { provider: 'cursor', local: { deviceLabel: 'Atlas Studio' } }
 const COUNT = /\d:\d\d/
+
+/** The body with the hook's choice of method, and the footer's Back to it. */
+function Harness(props: Props) {
+  const [method, setMethod] = useState<Props['current'] | null>(props.current ?? null)
+  const choice = methodChoice(props.instance, props.state.login, method ?? null, setMethod)
+
+  return createElement(
+    'div',
+    null,
+    createElement(RuntimeLoginBody, { ...props, state: { ...props.state, ...choice } }),
+    choice.back && createElement('button', { type: 'button', onClick: choice.back }, 'Back'),
+  )
+}
 
 /** Renders the sign-in as its hook would report `login`, on a clock the test moves. */
 async function setup(extra: Record<string, unknown> = {}) {
@@ -40,7 +54,7 @@ async function setup(extra: Record<string, unknown> = {}) {
 
     return act(() =>
       root.render(
-        createElement(RuntimeLoginBody, {
+        createElement(Harness, {
           instance,
           ...extra,
           state: {

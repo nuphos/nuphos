@@ -45,8 +45,8 @@ export function RuntimeLoginBody({
   /** Signs out of the API key; `switching` when an account sign-in follows. */
   onSignOut?: (switching: boolean) => Promise<void>
 }) {
-  const { login, error, awaiting, authorizationUrl, verificationUri, failed } = state
-  const [method, setMethod] = useState<SignInMethod | null>(current ?? null)
+  const { login, error, awaiting, authorizationUrl, verificationUri, failed, keyable } = state
+  const { method, setMethod } = state
   // The attempt a key went to; a new attempt starts over.
   const [keyFor, setKeyFor] = useState<string | null>(null)
   const [ignoredFor, setIgnoredFor] = useState<string | null>(null)
@@ -56,11 +56,6 @@ export function RuntimeLoginBody({
   const [answers, setAnswers] = useState<{ attemptId: string; rows: Answered[] } | null>(null)
   const rows = answers && answers.attemptId === login?.attemptId ? answers.rows : []
   const { account } = agentProvider(instance.provider)
-  // The account sign-in waits; its own CLI can take an API key in its place.
-  const keyable =
-    awaiting && login && !login.step && signsInWithApiKey(instance.provider)
-      ? instance.provider
-      : null
 
   // A runtime from before API keys ignores one and keeps waiting for its account sign-in.
   useEffect(() => {
@@ -217,26 +212,19 @@ export function RuntimeLoginBody({
             vault={vault !== null}
             onChange={setMethod}
           />
+        ) : method === 'key' ? (
+          byKey(keyable)
+        ) : method === 'vault' && vault ? (
+          <VaultTokenPicker
+            teamId={teamId}
+            deviceId={vault.deviceId}
+            deviceLabel={vault.deviceLabel}
+            instanceId={vault.instanceId}
+            {...(device ? { device } : {})}
+            onUse={pickVault}
+          />
         ) : (
-          <>
-            {method === 'key' ? (
-              byKey(keyable)
-            ) : method === 'vault' && vault ? (
-              <VaultTokenPicker
-                teamId={teamId}
-                deviceId={vault.deviceId}
-                deviceLabel={vault.deviceLabel}
-                instanceId={vault.instanceId}
-                {...(device ? { device } : {})}
-                onUse={pickVault}
-              />
-            ) : (
-              byAccount()
-            )}
-            <Button size="sm" variant="secondary" onClick={() => setMethod(null)}>
-              {t('Back')}
-            </Button>
-          </>
+          byAccount()
         )}
       </>
     )

@@ -9,7 +9,7 @@ import { t } from '../../i18n'
 import { queryClient } from '../../lib/query/client'
 
 import { VaultTokenPicker } from './VaultTokenPicker'
-import { useVaultTokens, vaultTokensKey } from './vaultTokens'
+import { useRuntimeVaultToken, vaultTokensKey } from './vaultTokens'
 
 import type { VaultRef } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
@@ -28,21 +28,12 @@ export function VaultTokenSection({
   const { deviceId = '', deviceLabel = '', instanceId = '' } = instance.local ?? {}
 
   const me = useCurrentUser()?.id
-  const query = useVaultTokens(
-    teamId,
-    deviceId,
-    instanceId,
-    edit !== false && instance.provider === 'claude-code' && instanceId !== '',
-  )
+  const vault = useRuntimeVaultToken(teamId, instance, edit !== false)
   const [choosing, setChoosing] = useState(false)
   const [busy, setBusy] = useState(false)
-  const { data } = query
-  const current = data?.current
 
-  if (!data || !current) return null
-  const token = data.tokens.find(
-    (each) => each.owner === current.owner && each.item === current.item,
-  )
+  if (!vault) return null
+  const { current, token } = vault
 
   async function apply(next: VaultRef | null) {
     await api.boxUseVaultToken(deviceId, teamId, instanceId, next)

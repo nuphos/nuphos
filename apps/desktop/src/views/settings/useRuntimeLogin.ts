@@ -6,8 +6,10 @@ import { RUNTIME_INSTANCES_CHANGED } from '../../hooks/useRuntimeInstances'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { t } from '../../i18n'
 
+import { signsInWithApiKey } from './apiKeyProviders'
 import { authorizeUrl, devicePage } from './runtimeLogin'
 
+import type { SignInMethod } from './ApiKeyEntry'
 import type { RuntimeInstance, RuntimeLoginStatus } from '../../types/runtime'
 
 const activeStates = new Set(['starting', 'awaiting_authorization'])
@@ -23,8 +25,12 @@ export function useRuntimeLogin(
   immediate = false,
   /** The runtime removed its API key, as asked; `restart` starts a new sign-in instead of ending. */
   onSignedOut?: (restart: () => void) => void,
+  /** The sign-in method to show first, when the runtime is signed in with one. */
+  initialMethod: SignInMethod | null = null,
 ) {
   const [login, setLogin] = useState<RuntimeLoginStatus | null>(null)
+  // The chosen sign-in method; null shows the choice. The footer's Back returns to it.
+  const [method, setMethod] = useState(initialMethod)
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
   const [closing, setClosing] = useState(false)
@@ -142,9 +148,36 @@ export function useRuntimeLogin(
     verificationUri:
       awaiting && instance ? devicePage(instance.provider, login.verificationUri) : undefined,
     failed: login?.state === 'failed' || login?.state === 'cancelled' || (!login && Boolean(error)),
+    ...methodChoice(instance, login, method, setMethod),
     cancel,
     restart,
     submitCode,
+  }
+}
+
+/**
+ * The way to an API key or a Vault token beside an account sign-in that waits, whose CLI can
+ * take a key in its place, and Back to that choice while nothing was sent yet.
+ */
+export function methodChoice(
+  instance: RuntimeInstance | null,
+  login: RuntimeLoginStatus | null,
+  method: SignInMethod | null,
+  setMethod: (method: SignInMethod | null) => void,
+) {
+  const keyable =
+    instance &&
+    login?.state === 'awaiting_authorization' &&
+    !login.step &&
+    signsInWithApiKey(instance.provider)
+      ? instance.provider
+      : null
+
+  return {
+    keyable,
+    method,
+    setMethod,
+    back: keyable && method !== null && !login?.codeSubmitted ? () => setMethod(null) : null,
   }
 }
 
