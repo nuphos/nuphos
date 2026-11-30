@@ -37,7 +37,7 @@ final class ChannelQuestionCardsUITests: XCTestCase {
         try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
 
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent", "-AppleInterfaceStyle", "Light"]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-AppleInterfaceStyle", "Light"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         app.staticTexts["release-planning"].firstMatch.tap()
