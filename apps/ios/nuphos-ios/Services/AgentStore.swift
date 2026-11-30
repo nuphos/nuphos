@@ -189,6 +189,8 @@ final class AgentStore {
     /// The viewer's archived conversations, newest archived first, a page at a time.
     private(set) var archived: [AgentConversation] = []
     private(set) var archivedFailed = false
+    /// Whether the read that failed was a next page, so Retry repeats that read.
+    private var archivedFailedMore = false
     private var archivedCursor: String?
     var archivedHasMore: Bool { archivedCursor != nil }
 
@@ -206,7 +208,14 @@ final class AgentStore {
         } catch {
             guard team == selectedTeam?.id else { return }
             archivedFailed = true
+            archivedFailedMore = more
         }
+    }
+
+    /// Repeats the archived read that failed. Rows still shown after a failed reopen
+    /// do not make it a next page: that would append to them and keep them stale.
+    func retryArchived() async {
+        await loadArchived(more: archivedFailedMore)
     }
 
     func archive(sessionId: String, teamId: String?) async {
@@ -592,6 +601,7 @@ final class AgentStore {
         favorites = nil
         archived = []
         archivedFailed = false
+        archivedFailedMore = false
         archivedCursor = nil
         runtimes = []
         agentDevices = []
