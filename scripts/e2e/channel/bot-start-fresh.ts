@@ -236,9 +236,8 @@ const scenario: Scenario = {
       .first()
       .waitFor()
     await shoot(page, 'task')
-    await page.getByRole('tab', { name: /^Bots/ }).click()
-    await rows(page, NAME).first().click()
-    await page.locator(`[aria-placeholder="Message ${NAME}"]`).waitFor()
+    await page.getByText('Back to chat').click()
+    await page.getByText('Back to chat').waitFor({ state: 'hidden' })
     await setBotDetails(page, false)
 
     // The next reply runs in a session opened for it, which reads the summary, not the chat.
