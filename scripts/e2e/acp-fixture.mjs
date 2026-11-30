@@ -31,6 +31,7 @@ import {
   currentModel,
   heldDefaults,
   longReply,
+  reportDrift,
   turnFacts,
 } from './fixture-settings.mjs'
 import { discoveryFails, initialize, opening, updatedRule } from './fixture-session.mjs'
@@ -175,11 +176,15 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   if (text.includes('E2E_REPORT_BACK')) await reportBack({ log, sessionId, marker })
   if (text.includes('E2E_INSTRUCTION')) await instruction({ log, sessionId, marker })
   // Answers only once the scenario writes E2E_RELEASE (else `release` beside the ACP log, in
-  // the artifacts), so a turn can span what it does meanwhile.
+  // the artifacts), so a turn can span what it does meanwhile. Meanwhile the session moves to
+  // a model a `behind` file names, and reports that, as a runtime does.
   if (text.includes('E2E_WAIT_RELEASE')) {
     const release = process.env.E2E_RELEASE ?? join(dirname(process.env.E2E_ACP_LOG), 'release')
 
-    while (!existsSync(release)) await new Promise((resolve) => setTimeout(resolve, 100))
+    while (!existsSync(release)) {
+      reportDrift(send, sessionId)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
   }
   if (text.includes('E2E_RECHECK')) await recheck({ log, sessionId })
   if (text.includes('E2E_HOLD')) {

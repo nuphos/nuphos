@@ -332,6 +332,7 @@ struct ChannelView: View {
                let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
                 HintRow(text: away,
                         onSwitchRuntime: owns(channel.botId) && botSession != nil ? { switchingBot = botSession } : nil)
+                    .padding(.horizontal, 16)
             }
             if let reply = channel.replying { ReplyChip(reply: reply) { channel.replying = nil } }
             ChatComposerBar(

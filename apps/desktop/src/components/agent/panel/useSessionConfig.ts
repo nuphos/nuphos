@@ -14,6 +14,8 @@ export type ModelSession = {
   sessionId: string
   teamId: string
   runtimeId?: string
+  /** When the transcript last showed a settings change, by anyone. */
+  settingsAt?: string
 }
 
 export function useSessionConfig(session: ModelSession | undefined, streaming: boolean) {
@@ -21,6 +23,7 @@ export function useSessionConfig(session: ModelSession | undefined, streaming: b
   const sessionId = session?.sessionId
   const teamId = session?.teamId
   const runtimeId = session?.runtimeId
+  const settingsAt = session?.settingsAt
   const sync = useMemo(
     () =>
       new SessionConfigSync({
@@ -56,6 +59,11 @@ export function useSessionConfig(session: ModelSession | undefined, streaming: b
       window.removeEventListener('nuphos:conversation-runtime-moved', refresh)
     }
   }, [sync, sessionId])
+  // A change the session reports itself, as when it opens on a model of its own (#3789), shows
+  // in the transcript; the chip has no other word of it until the turn ends (#5407).
+  useEffect(() => {
+    if (settingsAt) void sync.refresh()
+  }, [sync, settingsAt])
   useEffect(() => {
     sync.setStreaming(streaming)
     if (open) void sync.refresh()
