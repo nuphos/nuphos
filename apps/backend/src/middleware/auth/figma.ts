@@ -13,8 +13,7 @@ export type FigmaIntegrationVariables = TeamAuthVariables & {
   figmaIntegrationId: string
   figmaIntegrationLabel: string
   figmaAccess?: BindingAccess
-  /** The full binding — the credentials route decrypts the token to hand it to
-   *  the agent sandbox. */
+  /** The binding used for server-side requests through Composio. */
   figmaBinding: FigmaIntegrationBinding
 }
 

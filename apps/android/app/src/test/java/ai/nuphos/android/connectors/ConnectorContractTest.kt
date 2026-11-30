@@ -35,9 +35,12 @@ class ConnectorContractTest {
         assertEquals("synthetic-org", rows.getValue("github").label)
         assertFalse(rows.toString().contains("do-not-retain"))
     }
-    @Test fun formsHaveExactlyFifteenSupportedProviders() {
+    @Test fun catalogExposesExpectedFormsAndOAuthProviders() {
         assertEquals(15, ConnectorCatalog.all.count { it.fields.isNotEmpty() })
-        assertEquals(6, ConnectorCatalog.all.count { it.oauth })
+        assertEquals(
+            setOf("asana", "figma", "jira", "linear", "plaud", "sentry", "trello"),
+            ConnectorCatalog.all.filter { it.oauth }.map { it.key }.toSet(),
+        )
         assertEquals(7, ConnectorCatalog.all.count { it.key in setOf("gcp","cloudflare","tencent","aliyun","volcengine","onprem","gitlab") && !it.canAdd })
     }
     @Test fun optionalTokensAndRawPasswordFollowServerContract() {

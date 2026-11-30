@@ -44,6 +44,8 @@ Figma keeps one token per app and user. Approving the app again revokes the
 earlier token, even when that later attempt is cancelled before it completes, and
 Composio still reports the old connection as ACTIVE. Calls through the old
 binding then fail with `403 figma_reconnect_required` until it is reconnected.
+If a second Nuphos member authorizes the same Figma account, this invalidates
+the first member's connection.
 Cancelling or timing out an attempt deletes its Composio connection, including
 one whose browser step already finished.
 
@@ -83,9 +85,12 @@ best-effort basis. Deleting a Composio connection is distinct from revoking the
 app in Figma's account settings; revoke it there if that is also required.
 
 Missing configuration, declined or expired authorization, inactive accounts,
-access-list denial and missing session selection fail closed. A failed upstream
-read returns `503 figma_tool_failed` with only Composio's log id, because upstream
-error text can echo request URLs. Figma and Composio both rate-limit requests;
+access-list denial and missing session selection fail closed. When Composio
+reports an unsuccessful tool result, Nuphos returns `503 figma_tool_failed`
+with a generic message and the Composio log id when available. An expired or
+revoked Figma token instead returns `403 figma_reconnect_required`. Some
+Composio HTTP 4xx responses can include Composio's error message.
+Figma and Composio both rate-limit requests;
 the skill stops on 429 and batches node ids instead of retrying.
 
 ## References
