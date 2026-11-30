@@ -69,10 +69,6 @@ test('a turn the server queued leaves the transcript for the strip; the tab foll
   }
 
   assert.deepEqual(waitingMessages(started), [])
-  // Held by the usage limit, nothing starts: the copy in the transcript is a refused try.
-  assert.deepEqual(waitingMessages({ ...started, queueHeld: {} }), [
-    { id: 'msg-1', text: 'and the arrow keys', filePaths: [] },
-  ])
 })
 
 test('a send from a tab showing another turn waits without taking that turn', () => {
@@ -143,6 +139,35 @@ test('the strip follows the server queue but keeps what is still being sent', ()
   // The local copy keeps its attachments.
   assert.deepEqual(synced.queued?.[0]?.filePaths, ['a.png'])
   takeSideSend('side-sync')
+})
+
+// #5430: a queued message the runtime refused was left in the thread as sent, then
+// "Request failed". The server keeps it out of the transcript while it waits.
+test('a message the server still lists as waiting is not in the transcript once the tab is idle', () => {
+  const thread = [
+    { id: 'earlier', role: 'assistant' as const, parts: [] },
+    { id: 'refused', role: 'user' as const, parts: [{ type: 'text' as const, text: 'compact' }] },
+  ]
+  const listed = [{ id: 'refused', mine: true, text: 'compact' }]
+  const idle = syncQueued(tab({ messages: thread }), listed, {})
+
+  assert.deepEqual(
+    idle.messages.map((message) => message.id),
+    ['earlier'],
+  )
+  assert.deepEqual(
+    waitingMessages(idle).map((item) => item.id),
+    ['refused'],
+  )
+  // A turn starting on it keeps it listed until the agent answers; its bubble stays.
+  const starting = syncQueued(tab({ messages: thread, streaming: true }), listed)
+
+  assert.deepEqual(
+    starting.messages.map((message) => message.id),
+    ['earlier', 'refused'],
+  )
+  // Nothing to drop keeps the transcript as it is, so the sync does not run again.
+  assert.equal(syncQueued(idle, listed, {}).messages, idle.messages)
 })
 
 // #4573: a queue held by the usage limit said "Runs after the turn ahead",

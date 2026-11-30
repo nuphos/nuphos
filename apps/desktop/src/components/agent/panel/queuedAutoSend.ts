@@ -1,5 +1,9 @@
 import { t } from '../../../i18n/index.ts'
-import { runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
+import {
+  runtimeAllows,
+  runtimeStateLabel,
+  runtimeTurnActive,
+} from '../../../lib/runtimeExecution.ts'
 import { formatResetsDuration } from '../../../lib/runtimeQuota.ts'
 
 import type { Message, QueuedMessage, Tab } from './model.ts'
@@ -67,9 +71,16 @@ export function syncQueued(
     .filter((item) => item.mine)
     .map((item) => local.get(item.id) ?? { id: item.id, text: item.text, filePaths: [] })
   const known = new Set(waiting.map((item) => item.id))
+  // What still waits did not run, so it is not in the transcript (#5430). A turn
+  // starting on it keeps it listed until the agent answers; that bubble stays.
+  const listed = new Set(server.map((item) => item.id))
+  const idle = !tab.streaming && !runtimeTurnActive(tab.runtimeState)
+  const stale = idle && tab.messages.some((message) => listed.has(message.id))
 
   return {
     ...tab,
+    // A new transcript reads the queue again (useQueueSync), so keep it unless one left.
+    messages: stale ? tab.messages.filter((message) => !listed.has(message.id)) : tab.messages,
     queueHeld: held,
     queued: [
       ...waiting,
@@ -158,15 +169,8 @@ export function adoptSideStream(tab: Tab, streamId: string, draftId: string | un
   }
 }
 
-/**
- * What still waits: a message whose turn started is in the transcript already.
- * A queue the usage limit holds starts nothing; a message there that the
- * transcript shows is from a refused try and still waits.
- */
-export function waitingMessages(
-  tab: Pick<Tab, 'queued' | 'messages' | 'queueHeld'>,
-): QueuedMessage[] {
-  if (tab.queueHeld) return tab.queued ?? []
+/** What still waits: a message whose turn started is in the transcript already. */
+export function waitingMessages(tab: Pick<Tab, 'queued' | 'messages'>): QueuedMessage[] {
   const started = new Set(tab.messages.map((message) => message.id))
 
   return (tab.queued ?? []).filter((item) => !started.has(item.id))
