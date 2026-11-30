@@ -148,6 +148,7 @@ async function main(): Promise<void> {
   const typed = await call('get_window_state', { pid: window.pid, window_id: window.windowId })
   const text = JSON.stringify(typed.structuredContent ?? typed.content)
 
+  console.log(`\nwhat the window holds now: ${text.slice(0, 2_000)}`)
   check(
     'the keys reached the window, backspace and all',
     text.includes('nupho') && !text.includes('nuphos'),

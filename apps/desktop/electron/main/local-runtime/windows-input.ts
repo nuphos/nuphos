@@ -151,7 +151,11 @@ export class WindowsInput {
         NEVER,
         DECLINE,
       )
-      // A refused or failed event is this viewer's to notice on screen; the next one still goes.
+      // The viewer sees a refused event as a click that did nothing, and nothing else would say
+      // why, so the computer it happened on says it. The next event still goes.
+      .then((result) => {
+        if (result.isError) console.error(`The screen's ${tool}: ${JSON.stringify(result.content)}`)
+      })
       .catch(() => null)
   }
 }
