@@ -33,9 +33,11 @@ import ai.nuphos.android.ui.chat.ImageLoad
 import ai.nuphos.android.ui.chat.MessageImageDecoder
 import ai.nuphos.android.ui.chat.MessageImageLoader
 import ai.nuphos.android.ui.chat.MessageImagePager
+import ai.nuphos.android.ui.chat.MessageVideo
 import ai.nuphos.android.ui.chat.imageLoad
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -186,21 +188,28 @@ internal fun ChannelFiles(
             finally { local?.delete(); busy = null }
         }
     }
-    /** A video fetched to this post's cache, or null when it can't be. With [again], the copy kept before is fetched anew. */
-    suspend fun video(key: String, again: Boolean): File? = try {
+    val copying = remember(directory) { ConcurrentHashMap<String, Job>() }
+    /**
+     * Where a video plays from: the copy kept in this post's cache or, until that arrives, the file
+     * itself, read as it plays, while the copy is fetched for the next time. Null when it can't be
+     * read. With [again], the copy kept before is fetched anew.
+     */
+    suspend fun video(key: String, again: Boolean): MessageVideo? = try {
         val file = byKey[key] ?: error("Unknown file")
-        if (again) cached.remove(key)?.delete()
-        cached[key]?.takeIf { it.isFile } ?: run {
+        if (again) { copying.remove(key)?.cancel(); cached.remove(key)?.delete() }
+        val local = cached[key]?.takeIf { it.isFile }
+        if (local != null) MessageVideo { it.setDataSource(local.absolutePath) }.takeIf { latestAllowed() }
+        else {
             val remote = fresh(file)
-            withContext(Dispatchers.IO) {
+            if (copying[key]?.isActive != true) copying[key] = scope.launch(Dispatchers.IO) {
                 val target = File.createTempFile("video-", ".${file.file.fileName.substringAfterLast('.', "mp4")}", directory)
                 try {
                     target.outputStream().use { downloads.copy(remote, it) { latestAllowed() } }
                     cached[key] = target
-                    target
-                } catch (error: Exception) { target.delete(); throw error }
+                } catch (_: Exception) { target.delete() }
             }
-        }.takeIf { latestAllowed() }
+            MessageVideo { it.setDataSource(RangedVideo(downloads, remote) { latestAllowed() }) }
+        }
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (_: Exception) { null }
     // A video's tile wears its first frame, as on iOS: read from the copy the viewer keeps, or else just the start of the file.
@@ -216,18 +225,6 @@ internal fun ChannelFiles(
             catch (_: Exception) { null }
         }
     }
-    var openFailed by remember(ids) { mutableStateOf(false) }
-    /** As on iOS, a video that can't be fetched leaves the viewer shut and says so here; tapping it again retries. */
-    fun open(file: PostFile) {
-        openFailed = false
-        if (file.file.isImage || cached[file.key]?.isFile == true) { pager = files.media.indexOf(file); return }
-        busy = file.key
-        scope.launch {
-            try {
-                if (video(file.key, again = false) != null) pager = files.media.indexOf(file) else openFailed = true
-            } finally { busy = null }
-        }
-    }
     val idle = busy == null && pendingSave == null
     Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.testTag("channel-files")) {
@@ -239,7 +236,7 @@ internal fun ChannelFiles(
                     Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
                         row.forEach { file ->
                             // A video opens in the viewer with the post's images, as on iOS.
-                            Tile(file, loader, frames, busy == file.key) { if (idle) open(file) }
+                            Tile(file, loader, frames, busy == file.key) { if (idle) pager = files.media.indexOf(file) }
                         }
                     }
                 }
@@ -249,7 +246,6 @@ internal fun ChannelFiles(
         // None could be read: the names the post carried, as iOS shows them.
         if (!loading && loaded.values.all { it.isEmpty() } && missing.isNotEmpty())
             groups.flatMap { it.names }.forEach { Chip(it, busy = false, enabled = false) {} }
-        if (openFailed) Text(stringResource(R.string.chats_file_open_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (failed) Text(stringResource(R.string.chats_file_save_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (!loading && missing.isNotEmpty()) TextButton(enabled = idle, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.chats_retry_attachments)) }
     }

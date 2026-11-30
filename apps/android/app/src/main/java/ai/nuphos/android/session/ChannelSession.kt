@@ -44,6 +44,8 @@ class ChannelSession(
         suspend fun attachment(groupId: String): TransferDownloadGroup
         /** Uploads a post's files to the transfer store and returns their group. */
         suspend fun upload(attachments: List<ComposerAttachment>): String
+        /** [upload], telling [onProgress] how far the files have gone. */
+        suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit): String = upload(attachments)
         /** `POST …/channel-messages` with `{text, id, upload, replyTo}`; a repeated id is not posted twice. */
         suspend fun post(text: String, id: String, upload: String?, replyTo: String?)
         /** Retry after an agent could not reply: it reads again what it has not read yet. */
@@ -61,9 +63,10 @@ class ChannelSession(
         override suspend fun agents() = NuphosApi.channelAgents(token, teamId, channelId)
         override suspend fun attachment(groupId: String) = NuphosApi.channelAttachment(token, teamId, channelId, groupId)
         private val transfers = AttachmentTransfers()
-        override suspend fun upload(attachments: List<ComposerAttachment>): String {
+        override suspend fun upload(attachments: List<ComposerAttachment>) = upload(attachments) {}
+        override suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit): String {
             val pending = transfers.retain(attachments)
-            return transfers.prepare(token, teamId, pending, allowed = { AiAccess.bind(token)() }).groupId
+            return transfers.prepare(token, teamId, pending, allowed = { AiAccess.bind(token)() }, onProgress = onProgress).groupId
         }
         override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
             val body = buildList {
@@ -139,6 +142,12 @@ class ChannelSession(
         private set
     /** What a sending post attached, drawn from the device until it is posted. */
     var sendingAttachments by mutableStateOf<Map<String, List<ComposerAttachment>>>(emptyMap())
+        private set
+    /**
+     * How far a sending post's files have uploaded, shown under it as in a Task's chat. Once they
+     * are all out it holds [AttachmentTransfers.Progress.filesSent] until the chat returns the post.
+     */
+    var sendingProgress by mutableStateOf<Map<String, AttachmentTransfers.Progress>>(emptyMap())
         private set
     /** A post that could not be sent goes back into the composer. */
     var unsent by mutableStateOf<ComposerSubmission?>(null)
@@ -216,10 +225,17 @@ class ChannelSession(
         fun drop() {
             sending = sending.filter { it.id != id }
             sendingAttachments = sendingAttachments - id
+            sendingProgress = sendingProgress - id
         }
         scope.launch {
             try {
-                val upload = if (submission.attachments.isEmpty()) null else transport.upload(submission.attachments)
+                val upload = if (submission.attachments.isEmpty()) null else transport.upload(submission.attachments) { progress ->
+                    // A post already dropped keeps no progress behind.
+                    if (sending.any { it.id == id }) sendingProgress = sendingProgress + (id to progress)
+                }
+                // The files are up; the post itself is on its way, and reads as sending until the chat has it.
+                if (upload != null && sending.any { it.id == id }) sendingProgress = sendingProgress +
+                    (id to AttachmentTransfers.Progress(AttachmentTransfers.Stage.Ready, filesSent = true))
                 // The account, workspace, consent or chat may have changed while files uploaded.
                 currentCoroutineContext().ensureActive()
                 if (!allowed() || readOnly) { drop(); return@launch }
@@ -241,21 +257,25 @@ class ChannelSession(
         return true
     }
 
-    /** The probe, then the full read when the chat changed; `force` skips the probe. False if it could not read. */
-    suspend fun refresh(force: Boolean = false): Boolean {
+    /**
+     * Who is here, then the full read when the chat changed: `force` reads it anyway, and without
+     * `probe` only a pushed change does. False if it could not read.
+     */
+    suspend fun refresh(force: Boolean = false, probe: Boolean = true): Boolean {
         try {
-            if (!force && loaded) {
-                val probe = transport.detail(1)
-                // The server bumps a post's activity after appending it, so the probe can see
-                // new activity under a stamp that has not changed.
-                noteActivity(probe)
-                if (stamp(probe) == revision) return true
-            }
             coroutineScope {
-                val detail = async { transport.detail(TAIL) }
+                // Presence changes without a post: a computer coming back changes only this list.
                 val listed = async { transport.agents() }
-                val read = detail.await()
-                apply(read, listed.await())
+                var changed = force || !loaded
+                if (!changed && probe) {
+                    val read = transport.detail(1)
+                    // The server bumps a post's activity after appending it, so the probe can see
+                    // new activity under a stamp that has not changed.
+                    noteActivity(read)
+                    changed = stamp(read) != revision
+                }
+                if (changed) apply(transport.detail(TAIL), listed.await())
+                else listed.await().let { if (it != agents) agents = it }
             }
             return true
         } catch (e: CancellationException) {
@@ -315,7 +335,8 @@ class ChannelSession(
                     Wake.UP -> { pushed = true; if (refresh(force = true)) returning = false }
                     Wake.DOWN -> pushed = false
                     Wake.CHANGED -> { changePending.set(false); if (refresh(force = true)) returning = false }
-                    Wake.TICK -> { if (!pushed && refresh(force = !loaded)) returning = false; refreshQuestions() }
+                    // A pushed chat's posts are read only when it changes; who is here still is.
+                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions() }
                 }
             }
         } finally {
@@ -364,6 +385,7 @@ class ChannelSession(
         stored = detail.messages.mapNotNull(ChannelPost::from)
         sending = ChannelPost.stillSending(stored, sending)
         sendingAttachments = sendingAttachments.filterKeys { id -> sending.any { it.id == id } }
+        sendingProgress = sendingProgress.filterKeys { id -> sending.any { it.id == id } }
         events = detail.timelineEvents
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.

@@ -72,6 +72,39 @@ test('Claude keeps the host home for Keychain access and filters the owner’s e
   assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined)
 })
 
+test('an agent sees a proxy its terminal sets only through ALL_PROXY', () => {
+  const proxy = 'socks5://127.0.0.1:7890'
+
+  for (const provider of ['claude-code', 'codex'] as const) {
+    const env = agentEnv({
+      ...launch,
+      provider,
+      env: { ...launch.env, ALL_PROXY: proxy, all_proxy: proxy },
+    })
+
+    assert.equal(env.ALL_PROXY, proxy)
+    assert.equal(env.all_proxy, proxy)
+  }
+})
+
+test('only Claude Code learns where its host hands over the vault’s Claude Code token', () => {
+  const vault = {
+    ...launch,
+    env: { ...launch.env, NUPHOS_VAULT_SOCKET: '/run/v/token.sock', NUPHOS_VAULT_KEY: 'k' },
+  }
+  const env = agentEnv(vault)
+
+  assert.equal(env.NUPHOS_VAULT_SOCKET, '/run/v/token.sock')
+  assert.equal(env.NUPHOS_VAULT_KEY, 'k')
+  assert.equal(agentEnv(launch).NUPHOS_VAULT_SOCKET, undefined)
+  for (const provider of ['codex', 'pi'] as const) {
+    const other = agentEnv({ ...vault, provider })
+
+    assert.equal(other.NUPHOS_VAULT_SOCKET, undefined)
+    assert.equal(other.NUPHOS_VAULT_KEY, undefined)
+  }
+})
+
 test('openab listens on loopback only, with a control key it cannot confuse with the password', () => {
   const env = openabEnv(launch)
 
@@ -239,6 +272,11 @@ test(
 
 test('an idle agent is reaped after an hour', () => {
   assert.match(openabConfigToml(launch), /^\[pool\]\nsession_ttl_hours = 1$/mu)
+})
+
+test('only Cursor keeps a warmed agent ready (#5158)', () => {
+  assert.doesNotMatch(openabConfigToml(launch), /prewarm/u)
+  assert.match(openabConfigToml({ ...launch, provider: 'cursor' }), /^prewarm = true$/mu)
 })
 
 test('Codex keeps an isolated home, never the owner’s CODEX_HOME', () => {

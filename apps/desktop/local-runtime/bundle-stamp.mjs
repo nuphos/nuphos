@@ -11,6 +11,8 @@ export const PATCH_SOURCES = [
   'adapter-patches.mjs',
   'box-desktop-mcp.mjs',
   'skills-sync.mjs',
+  'skills-plugin.mjs',
+  'skills-reload.mjs',
   'claude-session-env.mjs',
   'computer-use-permission.mjs',
 ]
@@ -49,6 +51,7 @@ export const RUNTIME_SOURCES = [
   'pi-session.mjs',
   'pi-acp/package.json',
   'pi-acp/package-lock.json',
+  'cursor-login.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'mcp-bridge-config.mjs',

@@ -30,12 +30,14 @@ export {
   consumeConversationWorkLost,
   forgetConversationPreviewSession,
   getConversationPreviewAttachment,
+  isConversationArchived,
   markConversationWorkLost,
   openConversationPromptSuggestion,
   setConversationPreviewAttachment,
   setConversationPromptSuggestion,
   stampConversationAgentRuntime,
   stampConversationRuntimeInstance,
+  setConversationInstructionsDigest,
 } from './db/conversations-runtime'
 export {
   buildEmptyContentFilteredReplyEvent,
@@ -86,7 +88,7 @@ export {
   setConversationArchived,
   setMemberArchived,
 } from './db/archive'
-export { backfillConversationWatchers, setConversationWatched } from './db/watch'
+export { setConversationWatched } from './db/watch'
 
 export type { AdminFilterOp, StatWindows } from './db/admin'
 export type { AdminFeedbackEntry } from './db/admin-feedback'

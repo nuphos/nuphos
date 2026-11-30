@@ -96,13 +96,19 @@ export async function readTeamTurns(
     )
     .map((c): TurnSession => c)
     .toArray()
+  // Answered from the { sessionId, createdAt, index, role } index alone: no message is
+  // fetched, and none older than the range is read. Messages saved in one write share
+  // a createdAt, so index keeps them in transcript order.
   const messages = await agentMessages()
     .find(
       {
         sessionId: { $in: sessions.map((c) => c.sessionId) },
         createdAt: { $gte: new Date(since - OPEN_TURN_LIMIT_MS) },
       },
-      { projection: { sessionId: 1, role: 1, createdAt: 1 }, sort: { sessionId: 1, index: 1 } },
+      {
+        projection: { _id: 0, sessionId: 1, role: 1, createdAt: 1 },
+        sort: { sessionId: 1, createdAt: 1, index: 1 },
+      },
     )
     .toArray()
   const bySession = new Map<string, TurnMessage[]>()
