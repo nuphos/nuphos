@@ -110,7 +110,7 @@ class ChannelVideoFixtureDeviceTest {
         compose.onNodeWithContentDescription("Video 2 of 2", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Save video").assertExists()
         compose.onNodeWithText("Reset zoom").assertDoesNotExist()
-        assertEquals("Fetched once for playing", 1, fetched["clip"]?.get())
+        assertEquals("Copied once, for the next open", 1, fetched["clip"]?.get())
     }
 
     // #5433: the viewer waited for the whole file before it opened.
@@ -182,16 +182,15 @@ class ChannelVideoFixtureDeviceTest {
         assertNull("Never downloaded whole for its tile", fetched["clip"])
     }
 
-    @Test fun aTappedVideoThatCantLoadKeepsTheViewerShutAndRetriesOnTheNextTap() {
+    @Test fun aTappedVideoThatCantLoadOpensTheViewerAndSaysSoThere() {
         videoFails = true
         render()
         compose.onNodeWithContentDescription("clip.mp4").performClick()
-        compose.waitUntil(8_000) { has("Couldn't open the file. Try again.") }
-        assertFalse("The viewer stays shut", has("2 / 2"))
+        // As on iOS, the viewer opens at once; the video's page says it couldn't load.
+        compose.waitUntil(5_000) { has("2 / 2") }
+        compose.waitUntil(8_000) { has("Couldn't load the video. Try again.") }
         videoFails = false
-        compose.onNodeWithContentDescription("clip.mp4").performClick()
-        compose.waitUntil(8_000) { has("2 / 2") }
+        compose.onNodeWithText("Couldn't load the video. Try again.").performClick()
         compose.waitUntil(8_000) { ready() }
-        assertFalse(has("Couldn't open the file. Try again."))
     }
 }

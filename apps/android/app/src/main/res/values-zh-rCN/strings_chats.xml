@@ -21,7 +21,6 @@
     <string name="chats_question_heading_integration">需要集成</string>
     <string name="chats_question_heading_tradeoff">权衡取舍</string>
     <string name="chats_question_heading_decision">需要决策</string>
-    <string name="chats_file_open_failed">无法打开文件，请重试。</string>
     <string name="chats_file_save_failed">无法保存文件，请重试。</string>
     <string name="chats_retry_attachments">重试附件</string>
     <string name="chats_file_open">打开 %1$s</string>
