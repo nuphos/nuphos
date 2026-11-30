@@ -970,6 +970,21 @@ final class AgentStore {
             if isFailed { phase = .loaded }
         }
         await chats
+        // A Box still coming up lists no selectable runtime yet, and a host
+        // that drops on its way can leave "getting ready" before any joins:
+        // keep reading until one is, so Home reaches a usable state untouched.
+        // A running Box counts whether or not its host is online, so a host
+        // that comes back is seen. With no Box on its way nothing is awaited.
+        // runtimesLoaded is not part of the check: a failed first load leaves
+        // it false forever, and the poll should retry that load too. A device
+        // list not loaded yet is read here, but only the devices: Home loads
+        // it only from its empty state, which a listed but unselectable
+        // runtime skips, and without a Box on its way there is nothing to wait for.
+        if RuntimeInstance.defaultPick(runtimes) == nil {
+            let waiting = agentDevices.contains(where: { ["creating", "connecting", "running"].contains($0.box?.state) })
+            if waiting { await loadRuntimes() }
+            if waiting || !agentDevicesLoaded { await loadAgentDevices(metrics: false) }
+        }
     }
 
     /// Search is server-backed; debounce like the desktop (250 ms).
