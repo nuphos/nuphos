@@ -7,8 +7,7 @@
 //   node apps/desktop/scripts/render-app-icons.mjs
 //
 // Needs Chrome or Chromium (set CHROME to its path if it is not found) and the desktop
-// dependencies (sharp). Rebuilding the macOS .icns needs macOS for iconutil. Rerun after
-// changing an avatar or a layout; commit the output.
+// dependencies (sharp). Rerun after changing an avatar or a layout; commit the output.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -139,24 +138,33 @@ function macGrid(png) {
     .toBuffer()
 }
 
-// electron-builder stores PNG data in the 16 to 48 px slots of the .icns it makes, and macOS
-// draws those slots as noise. iconutil stores the small sizes as ARGB instead.
-async function writeIcns(png) {
-  const file = path.join(desktop, 'build/icon.icns')
-  if (process.platform !== 'darwin') {
-    console.warn(`iconutil needs macOS; ${path.relative(repo, file)} was not rebuilt`)
-    return
+// electron-builder fills the 16 to 48 px slots of the .icns it makes (icp4 to icp6) with PNG
+// data that macOS draws as noise, and iconutil fills them with ARGB that macOS draws inside a
+// gray tile. This .icns leaves them out, so macOS scales the 32 px @2x image down instead.
+const ICNS_SLOTS = {
+  ic11: 32,
+  ic12: 64,
+  ic07: 128,
+  ic13: 256,
+  ic08: 256,
+  ic14: 512,
+  ic09: 512,
+  ic10: 1024,
+}
+
+function icnsChunk(type, data) {
+  const header = Buffer.alloc(8)
+  header.write(type, 'ascii')
+  header.writeUInt32BE(header.length + data.length, 4)
+  return Buffer.concat([header, data])
+}
+
+async function icns(png) {
+  const chunks = []
+  for (const [type, size] of Object.entries(ICNS_SLOTS)) {
+    chunks.push(icnsChunk(type, await sharp(png).resize(size).png().toBuffer()))
   }
-  const iconset = path.join(tmp, 'icon.iconset')
-  fs.mkdirSync(iconset, { recursive: true })
-  for (const size of [16, 32, 128, 256, 512]) {
-    for (const scale of [1, 2]) {
-      const name = `icon_${size}x${size}${scale === 2 ? '@2x' : ''}.png`
-      const resized = sharp(png).resize(size * scale)
-      fs.writeFileSync(path.join(iconset, name), await resized.png().toBuffer())
-    }
-  }
-  execFileSync('iconutil', ['-c', 'icns', iconset, '-o', file])
+  return icnsChunk('icns', Buffer.concat(chunks))
 }
 
 const json = (value) => JSON.stringify(value, null, 2) + '\n'
@@ -202,7 +210,7 @@ for (const [letter, file] of Object.entries(CHARACTERS)) {
     // electron-builder makes the Windows and Linux icons from this file.
     if (id === BUNDLED) {
       write(path.join(desktop, 'build/icon.png'), desktopIcon)
-      await writeIcns(desktopIcon)
+      write(path.join(desktop, 'build/icon.icns'), await icns(desktopIcon))
     }
     await writeIos(id, screenshot(page(file, layout, 0, false), SIZE))
     const bled = screenshot(page(file, layout, BLEED, false), SIZE + BLEED * 2)
