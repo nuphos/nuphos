@@ -105,7 +105,9 @@ export async function focused(page: Page, name: string) {
       })
       .catch((reason: unknown) => `focus unknown (${String(reason)})`)
 
-    throw new Error(`${error instanceof Error ? error.message : String(error)}; ${holder}`)
+    throw new Error(`${error instanceof Error ? error.message : String(error)}; ${holder}`, {
+      cause: error,
+    })
   }
 }
 
