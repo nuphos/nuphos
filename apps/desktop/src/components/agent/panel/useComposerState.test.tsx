@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act, createElement } from 'react'
+
+const dom = new Window()
+const browser: Record<string, unknown> = {
+  window: dom,
+  navigator: dom.navigator,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}
+
+for (const key of Object.getOwnPropertyNames(dom))
+  if (!(key in globalThis)) browser[key] = Reflect.get(dom, key)
+for (const [key, value] of Object.entries(browser))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+
+const { useComposerState } = await import('./useComposerState')
+const { createRoot } = await import('react-dom/client')
+
+/** A pane holding a button and the composer, shown or hidden as a workspace pane is. */
+function Pane({ autoFocus, hidden }: { autoFocus: boolean; hidden: boolean }) {
+  const state = useComposerState({
+    hero: false,
+    readOnly: false,
+    streaming: false,
+    autoFocus,
+    focusKey: 'chat-a',
+  })
+
+  return createElement(
+    'div',
+    { style: hidden ? { display: 'none' } : undefined },
+    createElement('button', { id: 'clicked' }, 'Clicked'),
+    createElement('div', { id: 'composer', ref: state.ref, contentEditable: true, tabIndex: 0 }),
+  )
+}
+
+function mount() {
+  const host = document.createElement('div')
+
+  document.body.append(host)
+  const root = createRoot(host)
+  const render = async (props: { autoFocus: boolean; hidden: boolean }) => {
+    await act(async () => {
+      root.render(createElement(Pane, props))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+  }
+
+  return { render, unmount: () => act(() => root.unmount()) }
+}
+
+// #5447: a chat opened from the sidebar mounts its composer in a pane still hidden while the
+// chat's kind loads; once the pane is shown in front, the composer takes the keyboard.
+test('a composer opened in a hidden pane takes the keyboard when the pane is shown', async () => {
+  const pane = mount()
+
+  await pane.render({ autoFocus: false, hidden: true })
+  await pane.render({ autoFocus: true, hidden: false })
+  assert.equal(document.activeElement?.id, 'composer')
+  await pane.unmount()
+})
+
+test('clicking into a pane in the background keeps what was clicked', async () => {
+  const pane = mount()
+
+  await pane.render({ autoFocus: false, hidden: false })
+  ;(document.getElementById('clicked') as HTMLButtonElement).focus()
+  await pane.render({ autoFocus: true, hidden: false })
+  assert.equal(document.activeElement?.id, 'clicked')
+  await pane.unmount()
+})
+
+test('a pane opened hidden, then shown in the background, keeps what a click focused', async () => {
+  const pane = mount()
+
+  await pane.render({ autoFocus: false, hidden: true })
+  await pane.render({ autoFocus: false, hidden: false })
+  ;(document.getElementById('clicked') as HTMLButtonElement).focus()
+  await pane.render({ autoFocus: true, hidden: false })
+  assert.equal(document.activeElement?.id, 'clicked')
+  await pane.unmount()
+})
