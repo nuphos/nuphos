@@ -307,6 +307,10 @@ fun HomeRoute(
                             onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
                             onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
                     }
+                    composable("archived") {
+                        if (membershipsLoading) SplashScreen()
+                        else ai.nuphos.android.ui.agent.ArchivedScreen(nav)
+                    }
                     composable("plan/{id}") { entry ->
                         val id = entry.arguments?.getString("id").orEmpty()
                         if (membershipsLoading) SplashScreen()

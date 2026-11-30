@@ -23,6 +23,7 @@
     <string name="agent_no_search_matches">没有符合搜索条件的任务。</string>
     <string name="agent_start_task_beside">在此列表旁的窗格中开始任务。</string>
     <string name="agent_load_more_tasks">加载更多任务</string>
+    <string name="agent_load_more">加载更多</string>
     <string name="agent_sub_agent_level">子 Agent 第 %1$d 层</string>
     <string name="agent_rename">重命名</string>
     <string name="agent_watch">关注</string>

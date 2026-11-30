@@ -144,6 +144,8 @@ class HomeNavigationFixtureDeviceTest {
                 if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !policy && !browsing && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
+                    // Nothing archived: these tests read the history list.
+                    history && request.url.queryParameter("sort") == "archived" -> """{"conversations":[],"hasMore":false}"""
                     runtimeCatalog -> {
                         check(runtimeCatalogHold?.await(15, TimeUnit.SECONDS) != false)
                         if (runtimeCatalogFailure) { code = 503; "{}" } else if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"managed"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"}]}"""
@@ -292,7 +294,9 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitForIdle()
     }
     private fun assertFixedListSelectors() = assertTrue(requests.filter { it.url.encodedPath == "/agent/conversations" }.all {
-        it.url.queryParameter("scope") == "mine" && it.url.queryParameter("sort") == "activity" && it.url.queryParameter("archived") == "exclude"
+        // The Archived list reads the same path: only archived rows, so it has nothing to exclude.
+        it.url.queryParameter("scope") == "mine" && if (it.url.queryParameter("sort") == "archived") it.url.queryParameter("archived") == null
+            else it.url.queryParameter("sort") == "activity" && it.url.queryParameter("archived") == "exclude"
     })
     private fun noWrites() = assertTrue(requests.none { it.method != "GET" })
     private fun shot(name: String) {
