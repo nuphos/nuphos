@@ -163,7 +163,7 @@
     <string name="shell_desktop_take_over">接管</string>
     <string name="shell_desktop_picture">遠端桌面畫面</string>
     <string name="shell_desktop_frame">遠端桌面影格</string>
-    <string name="shell_desktop_keyboard_help">點一下即可點擊，長按可按右鍵，或拖曳畫面。在下方輸入文字，再點「輸入」傳送到此桌面。</string>
+    <string name="shell_desktop_keyboard_help">點一下即可點擊，長按可按右鍵，或拖曳畫面。</string>
     <string name="shell_desktop_scroll_up">向上捲動</string>
     <string name="shell_desktop_scroll_down">向下捲動</string>
     <string name="shell_desktop_type_on">在桌面上輸入</string>
@@ -175,4 +175,6 @@
     <string name="shell_terms_of_service">服務條款</string>
     <string name="shell_privacy_policy">隱私權政策</string>
     <string name="shell_voice_prompt_help">提示詞會引導拼寫與書寫風格。錄音會透過 Nuphos 由 OpenAI 轉寫。</string>
+    <string name="desktop_fit_window">符合最前方的視窗</string>
+    <string name="desktop_show_whole">顯示整個桌面</string>
 </resources>

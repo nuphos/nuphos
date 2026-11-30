@@ -39,4 +39,5 @@
     <string name="deny">Tolak</string>
     <string name="auto_mode">Mode Otomatis</string>
     <string name="bypass_permissions">Lewati izin</string>
+    <string name="shell_desktop_trackpad">Trackpad · ketuk untuk mengeklik · gulir atau ketuk dengan dua jari untuk klik kanan</string>
 </resources>

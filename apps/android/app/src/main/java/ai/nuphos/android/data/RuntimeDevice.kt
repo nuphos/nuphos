@@ -37,7 +37,7 @@ sealed interface ComputerPresence {
 data class RuntimeHost(val deviceId: String?, val deviceLabel: String?, val online: Boolean?, val agentLabel: String? = null)
 /** `box`: present only for a Box. */
 data class RuntimeDevice(val id: String, val label: String, val online: Boolean, val box: Box?,
-    val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null) {
+    val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null) {
     val canAddRuntime get() = online && access in setOf("owner", "manage") && (box == null || box.state == "running")
     /** `state`: what instabox says of its machine, such as `paused`. */
     data class Box(val state: String?)
@@ -66,6 +66,7 @@ fun decodeRuntimeDevices(value: JsonObject): List<RuntimeDevice> {
         val box = (obj["box"] as? JsonObject)?.let { RuntimeDevice.Box((it["state"] as? JsonPrimitive)?.takeIf { state -> state.isString }?.content) }
         RuntimeDevice(id, text("label") ?: "Computer", online, box, status,
             (metrics?.get("cpuPercent") as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it in 0.0..100.0 },
-            capacity("memory"), capacity("disk"), text("access"))
+            capacity("memory"), capacity("disk"), text("access"),
+            text("desktopRuntimeId")?.takeIf { it.isNotBlank() })
     }.also { if (it.map(RuntimeDevice::id).distinct().size != it.size) throw NuphosApi.Failure.InvalidResponse }
 }

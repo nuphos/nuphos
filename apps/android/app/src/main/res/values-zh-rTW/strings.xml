@@ -39,4 +39,5 @@
     <string name="deny">拒絕</string>
     <string name="auto_mode">自動模式</string>
     <string name="bypass_permissions">略過權限檢查</string>
+    <string name="shell_desktop_trackpad">觸控板 · 輕點按左鍵 · 雙指捲動或輕點按右鍵</string>
 </resources>

@@ -727,6 +727,19 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
+    @Test fun computersSheetSurvivesSavedState() {
+        val restoration = StateRestorationTester(compose)
+        render(restoration = restoration)
+        select("runtimes")
+        compose.onNodeWithTag("home-runtimes-close").assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("home-runtimes-close").assertIsDisplayed()
+        compose.onNodeWithTag("home-runtimes-close").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("home-runtimes-close").assertDoesNotExist()
+        noWrites()
+    }
+
     @Test fun selectedPageSurvivesSavedStateAndOutsideDismisses() {
         val restoration = StateRestorationTester(compose)
         render(restoration = restoration); select("inbox")

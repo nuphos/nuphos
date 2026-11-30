@@ -39,4 +39,5 @@
     <string name="deny">ปฏิเสธ</string>
     <string name="auto_mode">โหมดอัตโนมัติ</string>
     <string name="bypass_permissions">ข้ามการขอสิทธิ์</string>
+    <string name="shell_desktop_trackpad">แทร็กแพด · แตะเพื่อคลิก · ใช้สองนิ้วเลื่อนหรือแตะเพื่อคลิกขวา</string>
 </resources>

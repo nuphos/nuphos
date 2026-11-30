@@ -65,6 +65,8 @@ class BotDesktopFixtureDeviceTest {
         Triple("task-run", "Collect merged PRs", """"lastActiveAt":"2026-11-03T09:00:00Z","activeRun":{"streamId":"s1"},"runtimeState":{"schemaVersion":2,"state":"active","phase":"turn"}"""),
         Triple("task-new", "Draft the changelog", """"lastActiveAt":"2026-11-07T09:00:00Z","runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle"}"""),
     )
+    private val dockWrites = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val dockOpen = java.util.concurrent.atomic.AtomicBoolean()
     private val botReads = java.util.concurrent.atomic.AtomicInteger()
     @Suppress("UNCHECKED_CAST") private fun access() = AiAccess::class.java.getDeclaredField("state")
         .also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
@@ -100,6 +102,8 @@ class BotDesktopFixtureDeviceTest {
             "runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle","actions":{"send":true}$desktop}}"""
     }
 
+    private val computerDesktopRequested = java.util.concurrent.atomic.AtomicBoolean()
+
     @Before fun before() {
         val target = inst.targetContext
         val context = object : ContextWrapper(target) {
@@ -127,6 +131,39 @@ class BotDesktopFixtureDeviceTest {
                     .body(reply.toResponseBody(Http.jsonMedia)).build()
             }
             val body = when {
+                path.endsWith("/agent-runtimes") -> """{"runtimes":[]}"""
+                path.endsWith("/agent-runtimes/quota") -> """{"quotas":[]}"""
+                path.endsWith("/agent/devices") -> """{"devices":[
+                    {"deviceId":"online","label":"Online fixture","online":true,"desktopRuntimeId":"fixture-host"},
+                    {"deviceId":"offline","label":"Offline fixture","online":false,"desktopRuntimeId":"offline-host"},
+                    {"deviceId":"unsupported","label":"Unsupported fixture","online":true}]}"""
+                path.endsWith("/runtime-desktop/runtime/fixture-host") && request.method == "POST" -> {
+                    computerDesktopRequested.set(true)
+                    "{}"
+                }
+
+                path.endsWith("/browser-tabs/bot-box") && request.method == "POST" -> {
+                    dockWrites.add("open")
+                    dockOpen.set(true)
+                    """{"id":"fixture-tab"}"""
+                }
+                path.endsWith("/browser-tabs/bot-box/fixture-tab/focus") && request.method == "POST" -> {
+                    dockWrites.add("focus")
+                    """{"ok":true}"""
+                }
+                path.endsWith("/browser-tabs/bot-box/fixture-tab/view") && request.header("Upgrade") == "websocket" -> {
+                    dockWrites.add("view")
+                    "{}"
+                }
+                path.endsWith("/browser-tabs/bot-box/fixture-tab") && request.method == "DELETE" -> {
+                    dockWrites.add("close")
+                    dockOpen.set(false)
+                    """{"ok":true}"""
+                }
+                path.endsWith("/browser-tabs/bot-box") -> if (dockOpen.get()) {
+                    """{"tabs":[{"id":"fixture-tab","title":"Fixture page","url":"https://example.com"}]}"""
+                } else """{"tabs":[]}"""
+
                 path.endsWith("/model-config") && composerFixture -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"sonnet","options":[{"value":"sonnet","name":"Sonnet"},{"value":"opus","name":"Opus"}]}]}"""
                 chatId != null -> chat(chatId, bots.getValue(chatId))
                 ofBot != null -> bot(ofBot)
@@ -214,6 +251,46 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(bots.getValue(chatId).answer).fetchSemanticsNodes().isNotEmpty() }
     }
     private val button = hasContentDescription("Desktop") and hasClickAction()
+
+    @Test fun computerPageOpensDirectDesktop() {
+        compose.setContent {
+            NuphosTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
+                    ai.nuphos.android.ui.agent.RuntimesPage()
+                }
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Desktop").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Desktop").performClick()
+        compose.waitUntil(5_000) { computerDesktopRequested.get() }
+    }
+
+    @Test fun browserDockListsOpensAndClosesTabs() {
+        render("chat-box", listBots = true)
+        compose.waitUntilExactlyOneExists(hasContentDescription("Dock"))
+        compose.onNodeWithContentDescription("Dock").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Web address"))
+        compose.onNodeWithText("Fixture page").assertDoesNotExist()
+        compose.onNodeWithText("Web address").performTextInput("https://example.com")
+        compose.onNodeWithContentDescription("New tab").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasText("Fixture page"))
+        compose.onNodeWithContentDescription("Close tab").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasText("Web address"))
+        compose.onNodeWithText("Fixture page").assertDoesNotExist()
+        assertEquals(listOf("open", "close"), dockWrites.toList())
+    }
+
+    @Test fun browserDockFocusesAndConnectsToSelectedTab() {
+        dockOpen.set(true)
+        render("chat-box", listBots = true)
+        val dock = compose.activity.getString(R.string.chat_dock_browser_tabs)
+        compose.waitUntilExactlyOneExists(hasContentDescription(dock))
+        compose.onNodeWithContentDescription(dock).performClick()
+        compose.waitUntilExactlyOneExists(hasText("Fixture page"))
+        compose.onNodeWithText("Fixture page").performClick()
+        compose.waitUntil(5_000) { "view" in dockWrites }
+        assertEquals(listOf("focus", "view"), dockWrites.toList())
+    }
 
     @Test fun channelMembershipDoesNotExposePrivateBotTask() {
         denyBotTask = true

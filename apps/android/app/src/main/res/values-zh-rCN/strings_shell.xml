@@ -163,7 +163,7 @@
     <string name="shell_desktop_take_over">接管</string>
     <string name="shell_desktop_picture">远程桌面画面</string>
     <string name="shell_desktop_frame">远程桌面帧</string>
-    <string name="shell_desktop_keyboard_help">轻点即可点击，长按可右键点击，或拖动画面。在下方输入文字，再点「输入」发送到此桌面。</string>
+    <string name="shell_desktop_keyboard_help">轻点即可点击，长按可右键点击，或拖动画面。</string>
     <string name="shell_desktop_scroll_up">向上滚动</string>
     <string name="shell_desktop_scroll_down">向下滚动</string>
     <string name="shell_desktop_type_on">在桌面上输入</string>
@@ -175,4 +175,6 @@
     <string name="shell_terms_of_service">服务条款</string>
     <string name="shell_privacy_policy">隐私政策</string>
     <string name="shell_voice_prompt_help">提示词会引导拼写和书写风格。录音会通过 Nuphos 由 OpenAI 转写。</string>
+    <string name="desktop_fit_window">适应最前面的窗口</string>
+    <string name="desktop_show_whole">显示整个桌面</string>
 </resources>
