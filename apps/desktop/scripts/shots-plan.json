@@ -11,20 +11,29 @@
   {
     "tool": "get_window_state",
     "window": "notepad.exe",
-    "as": "before-typing"
+    "as": "before-the-click"
   },
   {
-    "tool": "set_value",
+    "tool": "click",
     "window": "notepad.exe",
-    "token": 0,
+    "token": 12
+  },
+  {
+    "tool": "get_window_state",
+    "window": "notepad.exe",
+    "as": "after-the-click"
+  },
+  {
+    "tool": "type_text",
+    "window": "notepad.exe",
     "arguments": {
-      "value": "Nuphos drove this Windows computer from a cloud conversation."
+      "text": "Nuphos drove this Windows computer from a cloud conversation."
     }
   },
   {
     "tool": "get_window_state",
     "window": "notepad.exe",
-    "as": "after-typing"
+    "as": "after-the-typing"
   },
   {
     "tool": "get_window_state",
