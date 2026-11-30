@@ -77,6 +77,7 @@ test("a profile reads the provider keys the user keeps in the root's .env", () =
     const env = join(home, '.hermes', '.env')
     writeFileSync(env, 'OPENCODE_GO_API_KEY=sk-go-test\n')
     const profile = hermesProfile(home, home, '/workspace')
+    assert.ok(existsSync(join(profile, '.env')), 'the profile has no .env')
     assert.equal(readFileSync(join(profile, '.env'), 'utf8'), 'OPENCODE_GO_API_KEY=sk-go-test\n')
     assert.equal(statSync(join(profile, '.env')).mode & 0o777, 0o600)
     // A key removed from the root is gone from the profile the next time it starts.
