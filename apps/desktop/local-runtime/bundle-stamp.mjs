@@ -11,6 +11,8 @@ export const PATCH_SOURCES = [
   'adapter-patches.mjs',
   'box-desktop-mcp.mjs',
   'skills-sync.mjs',
+  'skills-plugin.mjs',
+  'skills-reload.mjs',
   'claude-session-env.mjs',
   'computer-use-permission.mjs',
 ]
