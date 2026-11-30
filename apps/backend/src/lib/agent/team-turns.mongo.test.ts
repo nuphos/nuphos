@@ -45,6 +45,16 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team activity on a long session'
   beforeAll(async () => {
     await connectDb()
     await setupAgentIndexes()
+    // Startup does not wait for the messages' index builds; the test does.
+    const built = async () =>
+      (await agentMessages().indexExists('sessionId_1_createdAt_1_index_1_role_1')) &&
+      (
+        await db()
+          .admin()
+          .command({ currentOp: 1, msg: /^Index Build/ })
+      ).inprog.length === 0
+
+    while (!(await built())) await Bun.sleep(50)
     await agentConversations().insertOne({
       sessionId: SESSION,
       userId: OWNER,
