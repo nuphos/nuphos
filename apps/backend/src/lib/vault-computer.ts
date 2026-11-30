@@ -79,11 +79,12 @@ export async function addComputerToVault(
     throw new AppError(409, 'runtime_offline', 'The computer did not answer. Open it, then retry.')
   const publicKey = outcome.result.stdout.trim()
 
+  // The CLI on its PATH, not Desktop: its Desktop can be up to date while that CLI is old or missing.
   if (outcome.result.exitCode !== 0 || !X25519_PUBLIC_KEY.test(publicKey))
     throw new AppError(
       409,
       'vault_keygen_failed',
-      'The computer could not make a vault key. Update Nuphos on it, then retry.',
+      'The computer could not make a vault key with `nuphos vault keygen`. Install or update the Nuphos CLI on it, then retry.',
     )
 
   return deps.addVaultDevice(actorId, deviceName(computer), publicKey, linkOf(computer))
