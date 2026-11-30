@@ -144,7 +144,6 @@ class ArchivedListFixtureDeviceTest {
                     val nav = rememberNavController()
                     NavHost(nav, startDestination = "home") {
                         composable("home") { AgentPage(false, {}, nav, showComposer = false) }
-                        composable("archived") { ai.nuphos.android.ui.agent.ArchivedScreen(nav) }
                         composable("conversation/{sessionId}") { back ->
                             val id = back.arguments!!.getString("sessionId")!!
                             // The title the real screen reads: the session the list retained for this row.
@@ -215,23 +214,28 @@ class ArchivedListFixtureDeviceTest {
         val before = archivedReads()
         compose.onNodeWithTag("tasks-archived").performClick()
         waitText("Migrate the old database")
-        // Opening reads the list again, and so does a pull.
+        // Each opening reads the list again; it has no pull of its own, as on iOS.
         compose.waitUntil(5_000) { archivedReads() >= before + 1 }
-        compose.onNodeWithTag("archived-refresh").performTouchInput { swipeDown() }
+        compose.onNodeWithTag("archived-refresh").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("archived-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("tasks-archived").performClick()
         compose.waitUntil(5_000) { archivedReads() >= before + 2 }
+        waitText("Migrate the old database")
         compose.onNodeWithText("Load more").assertDoesNotExist()
         compose.onNodeWithText("Retry").assertDoesNotExist()
         // The list has no restore of its own.
         compose.onNodeWithText("Restore").assertDoesNotExist()
         shot("list")
         compose.onNodeWithTag("archived-row:agent-old").assertHasClickAction().performClick()
+        // The sheet closes first, then the chat opens.
         waitText("Opened synthetic agent-old: Migrate the old database")
-        // Back returns to the list, which reads again.
+        compose.onNodeWithTag("archived-sheet").assertDoesNotExist()
+        // Back returns to Tasks, with the sheet still closed.
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        waitText("Archived")
-        compose.waitUntil(5_000) { archivedReads() >= before + 3 }
-        compose.onNodeWithContentDescription("Back").performClick()
         waitText("No tasks yet")
+        compose.waitForIdle()
+        compose.onNodeWithTag("archived-sheet").assertDoesNotExist()
         assertTrue(requests.none { it.method != "GET" })
     }
 
@@ -275,14 +279,17 @@ class ArchivedListFixtureDeviceTest {
         assertTrue(requests.none { it.method != "GET" })
     }
 
-    @Test fun syntheticFailedRefreshWithRowsShownRetriesTheFirstPage() {
+    @Test fun syntheticFailedReopenWithRowsShownRetriesTheFirstPage() {
         tasks = liveTasks
         archivedRows = manyArchived
         render("Ship the API")
         compose.onNodeWithTag("tasks-archived").performClick()
         waitText("Migrate the old database")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("archived-sheet").fetchSemanticsNodes().isEmpty() }
         archivedFails = true
-        compose.onNodeWithTag("archived-refresh").performTouchInput { swipeDown() }
+        // Opening again reads the first page, which fails: the rows read before stay.
+        compose.onNodeWithTag("tasks-archived").performClick()
         compose.waitUntil(5_000) { store.archivedFailed && !store.archivedLoading }
         compose.runOnIdle { assertEquals(30, store.archived.size) }
         compose.onNodeWithTag("archived-list").performScrollToNode(hasText("Retry"))

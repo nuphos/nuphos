@@ -14,26 +14,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,7 +39,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
 
 /** The entry to the Archived list: the last row of Tasks, and the same under an empty list (iOS #4993). */
@@ -66,58 +61,50 @@ internal fun ArchivedRow(onClick: () -> Unit, modifier: Modifier = Modifier, cen
     }
 }
 
-/** The user's archived conversations. Restore stays in the chat's own menu, as on iOS. */
+/**
+ * The user's archived conversations, over the Tasks list as on iOS. It reads them each time it opens,
+ * and opening a row closes it before the chat opens. Restore stays in the chat's own menu.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArchivedScreen(nav: NavHostController) {
+fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
-    var refreshing by remember { mutableStateOf(false) }
-    // Each time the list opens, and again when a chat opened from it is left.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     LaunchedEffect(store, store.selectedTeam?.id) { store.loadArchived() }
-    Scaffold(
-        // The same ground as the Tasks list this opens from.
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.agent_archived)) },
-                navigationIcon = {
-                    IconButton(onClick = { nav.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = {
-                scope.launch {
-                    refreshing = true
-                    try { store.loadArchived() } finally { refreshing = false }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // Full height whatever the row count, as iOS presents it.
+        Column(Modifier.fillMaxSize().testTag("archived-sheet")) {
+            Row(Modifier.padding(start = 20.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.agent_archived), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }) {
+                    Icon(Icons.Outlined.Close, stringResource(R.string.agent_close))
                 }
-            },
-            modifier = Modifier.fillMaxSize().padding(padding).testTag("archived-refresh"),
-        ) {
-            LazyColumn(Modifier.fillMaxSize().testTag("archived-list")) {
+            }
+            LazyColumn(Modifier.fillMaxWidth().testTag("archived-list")) {
+                // Every entry, Load more and Retry included, sits between hairlines as in the iOS list.
                 items(store.archived, key = { it.sessionId }) { row ->
+                    ArchivedDivider()
                     ArchivedConversationRow(row) {
                         // The chat reads its title from the row: the Tasks list does not hold archived rows.
                         store.session(row)
-                        nav.navigate("conversation/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
+                        scope.launch { sheetState.hide() }.invokeOnCompletion { onOpen(row) }
                     }
                 }
                 if (store.archivedFailed) {
                     item(key = "archived:retry") {
-                        TextButton(onClick = { scope.launch { store.loadArchived(more = store.archivedFailedMore) } },
-                            modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.shell_retry)) }
+                        ArchivedDivider()
+                        ArchivedActionRow(stringResource(R.string.shell_retry)) { scope.launch { store.loadArchived(more = store.archivedFailedMore) } }
                     }
                 } else if (store.archivedHasMore) {
                     item(key = "archived:more") {
-                        TextButton(onClick = { scope.launch { store.loadArchived(more = true) } }, enabled = !store.archivedLoading,
-                            modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.agent_load_more)) }
+                        ArchivedDivider()
+                        ArchivedActionRow(stringResource(R.string.agent_load_more), enabled = !store.archivedLoading) {
+                            scope.launch { store.loadArchived(more = true) }
+                        }
                     }
                 }
+                if (store.archived.isNotEmpty() || store.archivedFailed) item(key = "archived:end") { ArchivedDivider() }
             }
         }
     }
@@ -135,4 +122,16 @@ private fun ArchivedConversationRow(row: AgentConversation, onClick: () -> Unit)
         Text(HistoryTime.format(row.lastActiveAt), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
+}
+
+@Composable
+private fun ArchivedDivider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+/** Load more and Retry: a plain row in the list, as iOS shows them, not a centered button. */
+@Composable
+private fun ArchivedActionRow(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Text(label, style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 16.dp, vertical = 12.dp))
 }

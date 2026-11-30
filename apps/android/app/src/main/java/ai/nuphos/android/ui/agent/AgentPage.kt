@@ -226,7 +226,12 @@ fun AgentPage(
             }
         }
         val showsArchived = ArchivedList.showsEntry(store.archived, store.archivedFailed)
-        val openArchived = { nav.navigate("archived") { launchSingleTop = true } }
+        var showArchived by rememberSaveable { mutableStateOf(false) }
+        val openArchived = { showArchived = true }
+        if (showArchived) ArchivedSheet(onDismiss = { showArchived = false }) { row ->
+            showArchived = false
+            nav.navigate("conversation/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
+        }
         PullToRefreshBox(
             isRefreshing = store.isRefreshing && !showInitialLoading,
             onRefresh = store::refresh,
