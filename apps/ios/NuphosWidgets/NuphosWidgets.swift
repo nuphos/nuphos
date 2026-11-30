@@ -14,7 +14,7 @@ struct NuphosWidgets: WidgetBundle {
 struct TurnActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TurnActivityAttributes.self) { context in
-            TurnCard(card: context.state)
+            TurnActivityContent(card: context.state)
                 .activityBackgroundTint(.black)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(SessionLink.conversations)
@@ -37,6 +37,22 @@ struct TurnActivityWidget: Widget {
                 TurnCardCount(card: context.state)
             }
             .widgetURL(SessionLink.conversations)
+        }
+        // Without its own small layout, Apple Watch draws the compact Dynamic
+        // Island views instead (#5464).
+        .supplementalActivityFamilies([.small, .medium])
+    }
+}
+
+/// The Lock Screen card, or its small version on Apple Watch.
+private struct TurnActivityContent: View {
+    let card: TurnActivityAttributes.ContentState
+    @Environment(\.activityFamily) private var family
+
+    var body: some View {
+        switch family {
+        case .small: TurnSmallCard(card: card)
+        default: TurnCard(card: card)
         }
     }
 }
