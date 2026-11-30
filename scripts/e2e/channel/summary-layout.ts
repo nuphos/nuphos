@@ -118,11 +118,10 @@ const scenario: Scenario = {
     // This window hears nothing of the imports; a reload reads them.
     await page.reload()
     await showSummary(page)
-    const subtasks = region(page, 'Sub-tasks').getByRole('button', { name: /Release check/ })
-
-    await until('every sub-task listed', async () =>
-      (await subtasks.count()) >= SUBTASKS ? true : undefined,
-    )
+    // The list shows its first 10 rows; the button counts the rest.
+    await region(page, 'Sub-tasks')
+      .getByRole('button', { name: `Show ${SUBTASKS - 10} more`, exact: true })
+      .waitFor()
     await page.evaluate(() => {
       document.documentElement.classList.replace('dark', 'light')
       localStorage.setItem('theme', 'light')
