@@ -1,3 +1,5 @@
+import { DISPATCH_TOOL } from './preview-tools/antigravity-dispatcher'
+
 export type PreviewTextMetadata = {
   messageId?: string
   phase?: 'commentary' | 'final_answer'
@@ -128,15 +130,23 @@ export function nuphosToolName(mcpToolId: string | undefined): string | null {
 
 // codex-acp sends an MCP call as `mcp.<server>.<tool>` with its arguments
 // wrapped in `{ server, tool, arguments }`, and completes it with the wrapped
-// input again but no title; read both as Claude Code's `mcp__<server>__<tool>`
-// with the arguments as its input.
+// input again but no title. Antigravity, which can declare only one tool, runs
+// them all through a dispatcher that wraps them the same way, as
+// `{ tool, arguments }` (#5108). Read both as Claude Code's
+// `mcp__<server>__<tool>` with the arguments as its input, so what the agent
+// ran is what the unattended rules, the desktop's cards and the step title see.
 function asClaudeCodeMcpCall(payload: Record<string, unknown>): Record<string, unknown> {
   const input = payload.rawInput
 
   if (!input || typeof input !== 'object' || !('arguments' in input)) return payload
   const { server, tool, arguments: args } = input as Record<string, unknown>
 
-  if (typeof server !== 'string' || typeof tool !== 'string') return payload
+  if (typeof tool !== 'string') return payload
+  // The dispatcher's own id names its server. A call without `arguments` only read a
+  // schema and ran nothing, so it never gets here and stays the dispatcher's own call.
+  if (payload.title === `${NUPHOS_TOOLS_PREFIX}${DISPATCH_TOOL}`)
+    return { ...payload, title: `${NUPHOS_TOOLS_PREFIX}${tool}`, rawInput: args ?? {} }
+  if (typeof server !== 'string') return payload
   if (payload.title === undefined) return { ...payload, rawInput: args ?? {} }
   if (payload.title !== `mcp.${server}.${tool}`) return payload
 
