@@ -18,15 +18,17 @@ export function vaultRequest(
     : signInWithVault(instances, request, userId)
 }
 
-/** The Claude Code tokens shared with this computer, and the one `instanceId` signs in with. */
+/**
+ * The Claude Code tokens shared with this computer, and the one `instanceId` signs in with. A
+ * host that cannot read the Vault is in none, so nothing is shared with it.
+ */
 async function vaultTokens(instances: InstanceControllers, body: Body) {
   const { vault } = instances.deps
-
-  if (!vault) throw new Error('This computer cannot read the Vault')
   const entry =
     typeof body.instanceId === 'string' ? instances.entries.get(body.instanceId) : undefined
+  const shared = vault ? await claudeTokens(vault) : { vaults: [], tokens: [] }
 
-  return { vault: { ...(await claudeTokens(vault)), current: entry?.metadata.vault ?? null } }
+  return { vault: { ...shared, current: entry?.metadata.vault ?? null } }
 }
 
 /**

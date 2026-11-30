@@ -12,7 +12,7 @@ import type { AgentCliStatus } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 
 // An agent's controller as far as signing in goes: each refresh probes its login with its deps.
-function setup(t: { after: (fn: () => void) => void }) {
+function setup(t: { after: (fn: () => void) => void }, readsVault = true) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-instance-vault-'))
   const shared = new Map([['alice/claude', 'sk-ant-oat01-fictional']])
 
@@ -21,23 +21,25 @@ function setup(t: { after: (fn: () => void) => void }) {
     dataDir: () => root,
     userEnv: async () => ({}),
     probeCli: async () => ({ installed: true, loggedIn: false, path: '/mock' }) as AgentCliStatus,
-    vault: {
-      list: async () => ({
-        vaults: ['alice'],
-        items: [
-          { userId: 'alice', name: 'Alice', item: 'claude' },
-          { userId: 'alice', name: 'Alice', item: 'note' },
-        ],
-      }),
-      read: async ({ owner, item }: { owner: string; item: string }) => {
-        const value =
-          owner === 'alice' && item === 'note' ? 'hello' : shared.get(`${owner}/${item}`)
+    vault: readsVault
+      ? {
+          list: async () => ({
+            vaults: ['alice'],
+            items: [
+              { userId: 'alice', name: 'Alice', item: 'claude' },
+              { userId: 'alice', name: 'Alice', item: 'note' },
+            ],
+          }),
+          read: async ({ owner, item }: { owner: string; item: string }) => {
+            const value =
+              owner === 'alice' && item === 'note' ? 'hello' : shared.get(`${owner}/${item}`)
 
-        if (value === undefined) throw new Error('not shared')
+            if (value === undefined) throw new Error('not shared')
 
-        return value
-      },
-    },
+            return value
+          },
+        }
+      : undefined,
   } as unknown as LocalRuntimeControllerDeps
   const instances = new InstanceControllers(
     deps,
@@ -117,5 +119,15 @@ test('an added Claude Code agent signs in with a token chosen from what is share
   // Signing in with its own login instead forgets the token.
   await instances.request({ method: 'useVaultToken', instanceId, vault: null }, 'alice')
   assert.equal(inventory()[0]?.vault, undefined)
+  await instances.shutdown()
+})
+
+test('a host that cannot read the Vault has no token shared with it', async (t) => {
+  const { instances } = setup(t, false)
+
+  await instances.load('alice')
+  assert.deepEqual(await instances.request({ method: 'vaultTokens' }, 'alice'), {
+    vault: { vaults: [], tokens: [], current: null },
+  })
   await instances.shutdown()
 })
