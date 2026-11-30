@@ -3,10 +3,10 @@
 // surface is some 109 KB, so it used to be cut down to a hand-kept allowlist (#4517, #5021),
 // which left most of Nuphos uncallable there. It gets this one tool instead: it names the
 // others in its enum and runs them on request, for about a kilobyte of declaration (#5108).
+import { mergeToolHandlers } from '../preview-tool-context'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
-import type { ToolHandler } from '@/lib/mcp/protocol'
 
 type Definition = { name: string; description?: string; inputSchema?: unknown }
 
@@ -45,9 +45,7 @@ export function dispatcherModule(modules: readonly PreviewToolModule[]): Preview
       },
     ],
     handlers: (ctx: PreviewToolContext) => {
-      const handlers: Record<string, ToolHandler> = {}
-
-      for (const module of modules) Object.assign(handlers, module.handlers(ctx))
+      const handlers = mergeToolHandlers(modules, ctx)
 
       return {
         [DISPATCH_TOOL]: async (args) => {

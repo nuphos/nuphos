@@ -549,6 +549,13 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
         arguments: { channelId: 'woke-1', text: 'hi' },
       },
     },
+    // Antigravity reaches every tool through one dispatcher, which wraps it the same way.
+    {
+      title: 'mcp__nuphos-tools__nuphos_tool',
+      rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
+    },
+    // Reading that tool's schema first, which runs nothing, is how it gets to call it.
+    { title: 'mcp__nuphos-tools__nuphos_tool', rawInput: { tool: 'channel_post' } },
   ])('runs $title without asking', async (call) => {
     const { outcome, frames } = ask({ toolCallId: 'read-1', ...call })
 
@@ -565,6 +572,11 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     { title: 'mcp__nuphos-tools__memory_get', rawInput: { query: 'q' } },
     // Posting anywhere but the channel that woke the turn still needs a person.
     { title: 'mcp__nuphos-tools__channel_post', rawInput: { channelId: 'other-2', text: 'hi' } },
+    // A dispatched call is read as the tool it runs, this one to another channel.
+    {
+      title: 'mcp__nuphos-tools__nuphos_tool',
+      rawInput: { tool: 'channel_post', arguments: { channelId: 'other-2', text: 'hi' } },
+    },
   ])('fails $title at once, saying how to let it run', async (call) => {
     const { outcome, frames, tools } = ask({ toolCallId: 'act-1', ...call })
 

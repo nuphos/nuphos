@@ -3,6 +3,7 @@
 // channel delivery, …), served to the Claude Code runtime per conversation.
 import { createHash } from 'node:crypto'
 
+import { mergeToolHandlers } from './preview-tool-context'
 import { resolvePreviewToolContext } from './preview-tool-context-resolve'
 import { previewToolModules } from './preview-tools'
 import { DISPATCH_INSTRUCTIONS } from './preview-tools/antigravity-dispatcher'
@@ -55,22 +56,6 @@ export function nuphosToolsSurface(
         : NUPHOS_TOOLS_INSTRUCTIONS,
     toolDefinitions: modules.flatMap((module) => [...module.definitions]),
   }
-}
-
-export function mergeToolHandlers(
-  modules: readonly PreviewToolModule[],
-  ctx: PreviewToolContext,
-): Record<string, ToolHandler> {
-  const merged: Record<string, ToolHandler> = {}
-
-  for (const module of modules) {
-    for (const [name, handler] of Object.entries(module.handlers(ctx))) {
-      if (name in merged) throw new Error(`Duplicate preview tool name: ${name}`)
-      merged[name] = handler
-    }
-  }
-
-  return merged
 }
 
 /** Surface + handlers for one conversation's `nuphos-tools` MCP request. */
