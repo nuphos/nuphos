@@ -215,6 +215,26 @@ test('the bubble keeps the last words through the quiet between two calls', () =
   assert.equal(heldWords('', said, true), 'Reading the plan')
   // Between two calls nothing is running; the words stand rather than the dots.
   assert.equal(heldWords('Reading the plan', turn(), true), 'Reading the plan')
+  // A step that says nothing about itself is work of its own, not the last
+  // sentence still going: the dots say that honestly.
+  assert.equal(
+    heldWords(
+      'Reading the plan',
+      turn({ tools: [{ id: 'd', status: 'in_progress', title: 'Edit' }] }),
+      true,
+    ),
+    '',
+  )
+  assert.equal(
+    heldWords(
+      'Reading the plan',
+      turn({
+        tools: [{ id: 'd', terminal: { terminalId: 't', command: 'bun test', status: 'running' } }],
+      }),
+      true,
+    ),
+    '',
+  )
   // A question is not a step: its card in the chat answers it, so the dots return.
   assert.equal(
     heldWords(

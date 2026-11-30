@@ -55,10 +55,11 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /**
  * The words the chat's typing bubble shows: the step's own, and the last ones
- * while a step says nothing, so the quiet between two calls does not flash the
- * dots back. Empty is the dots: a bubble that is closed forgets what it said, so
- * the next turn starts over, and a turn blocked on a question is not running a
- * step any more — its card in the chat is what answers it.
+ * through the quiet between two calls, where nothing runs, so the dots do not
+ * flash back. Empty is the dots: a step that says nothing about itself is not
+ * the last sentence still going, a bubble that is closed forgets what it said,
+ * so the next turn starts over, and a turn blocked on a question is not running
+ * a step any more — its card in the chat is what answers it.
  */
 export function heldWords(
   previous: string,
@@ -68,7 +69,9 @@ export function heldWords(
   if (!open || runtimeState?.requests?.length) return ''
   const step = stepOf(runtimeState)
 
-  return step.kind === 'words' ? step.text : previous
+  if (step.kind === 'words') return step.text
+
+  return step.kind === 'thinking' ? previous : ''
 }
 
 /** The sub-agents still at work or asking, in their listed order. */
