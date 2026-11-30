@@ -23,7 +23,6 @@ const SESSION = 'nuphos-screen'
 const FOREGROUND = { delivery_mode: 'foreground' }
 /** Nothing a viewer does needs the driver's approval, so nothing is ever granted. */
 const DECLINE = () => Promise.resolve(false)
-const NEVER = new AbortController().signal
 
 /** The driver's names for the keys that type nothing. */
 const KEYS: Record<number, string> = {
@@ -61,7 +60,8 @@ export class WindowsInput {
   /** The bundled driver, or null where the bundle carries none. */
   private readonly driver: ServerConfig | null
   private host: CuaHost | undefined
-  private closed = false
+  /** The handover's own lifetime: aborted when it ends, which is every event's deadline. */
+  private readonly handover = new AbortController()
   private buttons = 0
   private press: { x: number; y: number } | undefined
   private lastMove = 0
@@ -72,8 +72,9 @@ export class WindowsInput {
     this.driver = cuaDriverConfig(path.dirname(driver), false, 'win32')
   }
 
+  /** The viewer is gone: events it already sent are cancelled, and no later one is sent. */
   close(): void {
-    this.closed = true
+    this.handover.abort()
     void this.host?.close()
   }
 
@@ -132,11 +133,16 @@ export class WindowsInput {
       this.act('drag', { ...FOREGROUND, from_x: from.x, from_y: from.y, to_x: x, to_y: y, button })
   }
 
-  /** One driver call on the whole screen. The driver starts at the first event and exits when idle. */
+  /**
+   * One driver call on the whole screen. The driver starts at the first event and exits when idle.
+   * Every call carries the handover's signal, so an event still waiting its turn when the viewer
+   * leaves is dropped rather than landing on the computer afterwards (CuaHost.runNow), and the one
+   * in flight is told it was cancelled.
+   */
   private act(tool: string, args: Record<string, unknown>): void {
     const driver = this.driver
 
-    if (!driver || this.closed) return
+    if (!driver || this.handover.signal.aborted) return
     this.host ??= new CuaHost(SESSION, driver, () => {
       this.host = undefined
     })
@@ -148,13 +154,15 @@ export class WindowsInput {
           tool,
           arguments: { scope: 'desktop', session: SESSION, ...args },
         },
-        NEVER,
+        this.handover.signal,
         DECLINE,
       )
       // The viewer sees a refused event as a click that did nothing, and nothing else would say
-      // why, so the computer it happened on says it. The next event still goes.
+      // why, so the computer it happened on says it. The next event still goes. An event the
+      // handover's end cancelled is not a refusal and has nobody left to tell.
       .then((result) => {
-        if (result.isError) console.error(`The screen's ${tool}: ${JSON.stringify(result.content)}`)
+        if (result.isError && !this.handover.signal.aborted)
+          console.error(`The screen's ${tool}: ${JSON.stringify(result.content)}`)
       })
       .catch(() => null)
   }
