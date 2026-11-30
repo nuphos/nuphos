@@ -152,13 +152,15 @@ export class WindowsScreen extends Duplex {
     this.looking = true
     try {
       while (this.wantsUpdate && !this.destroyed) {
+        // Looking first is what makes the answer this computer as it is now: a request that asks
+        // for the whole screen has everything to send before anything has been captured for it.
+        await this.look()
         if (this.screen.changed || this.resized) {
           await this.send()
 
           return
         }
-        await this.look()
-        if (!this.screen.changed && !this.resized) await wait(POLL_MS)
+        await wait(POLL_MS)
       }
     } catch {
       this.destroy()

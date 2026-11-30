@@ -124,7 +124,9 @@ async function main(): Promise<void> {
   console.log(`\nthe screen is ${String(viewer.width)}x${String(viewer.height)}`)
   check('the screen names itself this computer', viewer.name === 'This computer')
   check('the screen fits a viewer', viewer.width > 0 && viewer.width <= 1280)
-  save('01-screen.png', await viewer.frame())
+  const first = await viewer.frame()
+
+  save('01-screen.png', first)
   check('the first frame is a picture of this computer', viewer.colours() > 4)
 
   // Viewer coordinates are the capture's, which the screen scales back to Windows' own pixels.
@@ -153,7 +155,11 @@ async function main(): Promise<void> {
   await wait(ACTED_MS * 2)
   // The picture is taken before anything is asked of the driver again, so it holds the window as
   // the viewer left it rather than whatever a console process raised next.
-  save('02-typed.png', await viewer.frame())
+  const after = await viewer.frame()
+
+  save('02-typed.png', after)
+  // The keys landing is one thing; the viewer seeing what they did is the other half of a screen.
+  check('what the viewer sees moved on after it typed', !after.equals(first))
   const typed = await call('get_window_state', { pid: window.pid, window_id: window.windowId })
   const text = JSON.stringify(typed.structuredContent ?? typed.content)
 
