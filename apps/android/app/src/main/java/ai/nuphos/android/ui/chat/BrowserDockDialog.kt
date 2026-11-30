@@ -165,11 +165,10 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
                     }
                 }
             }
-            if (tabs.isNotEmpty()) Spacer(Modifier.height(0.dp))
             androidx.compose.foundation.text.BasicTextField(
                 value = address,
                 onValueChange = { address = it },
-                modifier = Modifier.fillMaxWidth().testTag("dock-web-address"),
+                modifier = Modifier.fillMaxWidth().padding(top = if (tabs.isNotEmpty()) 28.dp else 0.dp).testTag("dock-web-address"),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
@@ -183,7 +182,7 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
                 },
             )
             if (url != null) {
-                Surface(onClick = ::openAddress, enabled = !busy, shape = RoundedCornerShape(18.dp), color = card) {
+                Surface(onClick = ::openAddress, modifier = Modifier.padding(top = 12.dp), enabled = !busy, shape = RoundedCornerShape(18.dp), color = card) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,

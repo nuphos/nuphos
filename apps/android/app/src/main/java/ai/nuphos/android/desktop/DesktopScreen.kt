@@ -4,7 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.BackHand
 import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.DesktopWindows
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.WebAsset
 import kotlin.math.roundToInt
 import android.graphics.Bitmap
 import android.view.Surface
@@ -166,7 +167,7 @@ private fun DesktopScreen(
             val windowControl: @Composable () -> Unit = {
                 if (desktop.controlling && desktop.canFitWindow) {
                     ViewerIcon(
-                        Icons.Outlined.DesktopWindows,
+                        Icons.Outlined.WebAsset,
                         stringResource(if (desktop.showsWindow) R.string.desktop_show_whole else R.string.desktop_fit_window),
                         onClick = desktop::toggleWindow,
                     )
@@ -377,7 +378,7 @@ private fun DesktopKeys(session: DesktopSession) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         keys.forEachIndexed { index, (label, code) ->
             Box(
-                Modifier.weight(1f).height(36.dp)
+                Modifier.weight(1f).height(42.dp)
                     .background(if (code in modifiers) Color(0xFF636363) else Color(0xFF292929), RoundedCornerShape(8.dp))
                     .clickable {
                         if (index in 2..5) {
@@ -387,7 +388,16 @@ private fun DesktopKeys(session: DesktopSession) {
                         } else session.key(code)
                     },
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontSize = 14.sp)) }
+            ) {
+                if (label == "⌃") {
+                    Icon(Icons.Outlined.KeyboardArrowUp, label, Modifier.size(24.dp), tint = Color.White)
+                } else {
+                    Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = if (index in 2..5) 17.sp else 14.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    ))
+                }
+            }
         }
     }
 }
