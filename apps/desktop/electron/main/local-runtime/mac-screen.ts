@@ -15,6 +15,10 @@
 //
 // A Linux computer on an X11 session hands its own screen over the same way, with
 // TigerVNC's x0vncserver as the host (#5321). Wayland is not supported yet.
+//
+// Windows has no host to bundle, so the app serves its own screen from this process instead
+// (windows-screen.ts): there is no socket and nothing to start, and everything else here — the
+// lock, the owner check, the handover, the idle screen — is the same.
 
 import { spawn } from 'node:child_process'
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -23,6 +27,7 @@ import path from 'node:path'
 
 import { onPath, watchDesktops, withDesktopRequests } from './desktop-pool.ts'
 import { VncStream } from './vnc-stream.ts'
+import { WindowsScreen } from './windows-screen.ts'
 
 import type { ChildProcess } from 'node:child_process'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
@@ -52,6 +57,15 @@ export const linuxScreen = (env = process.env) =>
   Boolean(x11Host(env.PATH))
 
 /**
+ * Whether this computer has an own screen to hand over: a Mac, a Linux computer on X11, or
+ * Windows under the app, which serves its screen itself and so cannot do it from the CLI.
+ */
+const ownScreen = (platform: string, env: NodeJS.ProcessEnv, versions: NodeJS.ProcessVersions) =>
+  platform === 'darwin' ||
+  (platform === 'linux' && linuxScreen(env)) ||
+  (platform === 'win32' && Boolean(versions.electron))
+
+/**
  * The pool directory for this computer's own screen, or null where there is none
  * to hand over. `changed` runs when the screen changes hands or goes idle.
  */
@@ -60,8 +74,9 @@ export function enableMacScreen(
   changed: () => void,
   platform = process.platform,
   env = process.env,
+  versions = process.versions,
 ): string | null {
-  if (platform !== 'darwin' && !(platform === 'linux' && linuxScreen(env))) return null
+  if (!ownScreen(platform, env, versions)) return null
   const pool = path.join(dataDir, 'desktops')
 
   watchDesktops(pool, changed)
@@ -210,13 +225,18 @@ export async function openMacScreen(
   return SCREEN
 }
 
-/** The screen host: a Mac's bundled binary, or TigerVNC's on Linux. */
+/**
+ * The screen host: a Mac's bundled binary, TigerVNC's on Linux, or on Windows the bundled Cua
+ * Driver, which the app's own screen takes its viewer's pointer and keys to (windows-screen.ts).
+ */
 export const screenHost = (
   bundleRoot: string,
   platform = process.platform,
   PATH = process.env.PATH,
 ) =>
-  platform === 'linux' ? (x11Host(PATH) ?? 'x0vncserver') : path.join(bundleRoot, 'mac-screen-host')
+  platform === 'linux'
+    ? (x11Host(PATH) ?? 'x0vncserver')
+    : path.join(bundleRoot, platform === 'win32' ? 'cua-driver.exe' : 'mac-screen-host')
 
 /** The CLI's screen host: screenHost, a Mac's holding its own permissions, or e2e's stand-in. */
 export function cliMacScreenHost(
@@ -249,18 +269,29 @@ export function macScreenDeps(
     ask?: () => void
   },
   instances?: (request: unknown) => Promise<unknown>,
+  platform = process.platform,
 ) {
+  // Windows serves its screen in this process: there is no host to start, and a viewer's
+  // connection is that screen itself.
+  const windows = platform === 'win32'
+
   return {
     instances: withDesktopRequests(
       (sessionId) =>
         openMacScreen(pool, sessionId, () => {
           host.ask?.()
 
-          return startHost(pool, host.binary(), host.ownPermissions)
+          return windows ? Promise.resolve() : startHost(pool, host.binary(), host.ownPermissions)
         }),
       instances,
     ),
-    connectVnc: () => new VncStream(pool, () => screenSocket(pool), host.handOver, host.owner),
+    connectVnc: () =>
+      new VncStream(
+        pool,
+        () => (windows ? new WindowsScreen(host.binary()) : connect(screenSocket(pool))),
+        host.handOver,
+        host.owner,
+      ),
     status: () => ({ ...status(), ...macScreenStatus(pool) }),
   }
 }
