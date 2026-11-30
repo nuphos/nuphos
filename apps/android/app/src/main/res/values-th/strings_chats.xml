@@ -48,6 +48,7 @@
     <string name="chats_scroll_to_latest">เลื่อนไปที่ข้อความล่าสุด</string>
     <string name="chats_post_actions">การทำงานกับข้อความ</string>
     <string name="chats_select_text">เลือกข้อความ</string>
+    <string name="chats_answered_in_inbox">ตอบในกล่องข้อความ</string>
     <string name="chats_reply">ตอบกลับ</string>
     <string name="chats_copy">คัดลอก</string>
     <string name="chats_usage_resets">โควตาการใช้งาน%1$s</string>

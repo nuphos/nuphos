@@ -48,6 +48,7 @@
     <string name="chats_scroll_to_latest">滚动到最新消息</string>
     <string name="chats_post_actions">消息操作</string>
     <string name="chats_select_text">选择文本</string>
+    <string name="chats_answered_in_inbox">已在收件箱回答</string>
     <string name="chats_reply">回复</string>
     <string name="chats_copy">复制</string>
     <string name="chats_usage_resets">用量%1$s。</string>

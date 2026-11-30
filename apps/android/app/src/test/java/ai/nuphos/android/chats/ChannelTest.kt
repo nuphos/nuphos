@@ -89,6 +89,30 @@ class ChannelTest {
         assertEquals("Ann left. Bruce now owns this chat.", (items[1] as ChannelItem.Record).text)
     }
 
+    private fun answer(id: String, request: String?, answeredIn: String? = "inbox", at: String = "2026-11-03T09:30:00Z") = message(
+        """{"id":"$id","role":"user","metadata":{"version":1,"source":"nuphos","sender":{"type":"user","id":"diana","displayName":"Diana Prince"},"sentAt":"$at"""" +
+            (request?.let { ""","requestId":"$it"""" } ?: "") + (answeredIn?.let { ""","answeredIn":"$it"""" } ?: "") +
+            """},"parts":[{"type":"text","text":"Ship it"}]}""")
+
+    /** An answer given in the Inbox names its question card; one answered on the card, or without a card, does not. */
+    @Test fun anInboxAnswerReadsItsQuestionCard() {
+        assertEquals("q1", ChannelPost.from(answer("a1", "q1"))!!.inboxRequest)
+        assertNull("Answered on the card", ChannelPost.from(answer("a1", "q1", answeredIn = null))!!.inboxRequest)
+        assertNull("Answered somewhere else", ChannelPost.from(answer("a1", "q1", answeredIn = "slack"))!!.inboxRequest)
+        assertNull("No card to name", ChannelPost.from(answer("a1", null))!!.inboxRequest)
+        assertNull("An empty card id", ChannelPost.from(answer("a1", ""))!!.inboxRequest)
+        assertNull(ChannelPost.from(message(person))!!.inboxRequest)
+    }
+
+    /** "Answered in Inbox" goes under the last post of each card's answers only, as on Desktop and iOS. */
+    @Test fun answeredInInboxFollowsTheLastAnswerOfEachCard() {
+        val posts = listOf(answer("a1", "q1"), answer("a2", "q1"), answer("b1", "q2"), answer("c1", "q3", answeredIn = null)).map { ChannelPost.from(it)!! } +
+            ChannelPost.from(message(person))!!.copy(sentAt = Instant.parse("2026-11-03T09:31:00Z"))
+        val items = ChannelPost.items(posts, emptyList(), emptyList())
+        assertEquals(listOf("time.a1", "post.a1", "post.a2", "answered.a2", "post.b1", "answered.b1", "post.c1", "post.m1"), items.map { it.key })
+        assertEquals("a2", (items[3] as ChannelItem.AnsweredInInbox).post.id)
+    }
+
     @Test fun runsPausedLineAndTypingAreOrdered() {
         val a = ChannelPost.from(message(person))!!
         val b = ChannelPost.from(message(agent))!!
