@@ -2,7 +2,7 @@ import { getAgentDevice } from '@/lib/agent/devices/store'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { AppError } from '@/lib/errors'
 
-import { CodexTurnFailedError } from './codex-turn-failure'
+import { CodexTurnFailedError, withoutFailureNotice } from './codex-turn-failure'
 import { hostUpdateHint } from './host-minimum-version'
 import { agentHostAway } from './openab-acp-connect'
 import { claudeNotice, runtimeUsageExhaustedMessage, turnFailureCause } from './openab-acp-errors'
@@ -48,6 +48,16 @@ const produced = new WeakSet<object>()
 const turnProduced = (error: unknown) =>
   error !== null && typeof error === 'object' && produced.has(error)
 
+/** What a turn made before it failed: its answer, its thinking, and how many tools it ran. */
+type TurnOutput = { text: string; reasoning: string; tools: number }
+
+/**
+ * Whether it made anything at all. The adapters stream their own failure notice as the turn's
+ * last text chunk, so a turn whose only text is that notice answered nothing.
+ */
+const turnMade = (error: unknown, made: TurnOutput) =>
+  Boolean(withoutFailureNotice(made.text, error) || made.reasoning || made.tools)
+
 /** Exported for the tests that stand in for a turn; a turn says so through `resentAfter`. */
 export const markTurnProduced = (error: unknown) => {
   if (error !== null && typeof error === 'object') produced.add(error)
@@ -71,9 +81,8 @@ export const refusedForNow = (error: unknown) =>
  * Whether the queue sends this turn again, so it is not recorded: a refusal for a
  * client that resends, an agent host away or offline or a provider rate limit that the
  * conversation queue waits for, or an agent out of usage that a queued turn waits for.
- * A direct send says so at once. `produced` is whatever the turn made before it failed, truthy if
- * it made anything; only a provider rate limit reads it, because only that one claims the turn
- * never ran.
+ * A direct send says so at once. `made` is what the turn made before it failed; only a provider
+ * rate limit reads it, because only that one claims the turn never ran.
  */
 export const resentAfter = (
   error: unknown,
@@ -83,9 +92,9 @@ export const resentAfter = (
     queued?: unknown
     direct?: boolean
   },
-  produced?: unknown,
+  made?: TurnOutput,
 ) => {
-  if (produced) markTurnProduced(error)
+  if (made && turnMade(error, made)) markTurnProduced(error)
 
   return (
     ((turn.clientResendsRefusal || Boolean(turn.queued)) && isRuntimeRefusal(error)) ||

@@ -246,7 +246,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       return 'connection-lost'
     }
     await noteOutdated(err, args.endpoint.local)
-    const resent = resentAfter(err, args, acc.text || acc.reasoning || toolLog.list().length > 0)
+    const resent = resentAfter(err, args, { ...acc, tools: toolLog.list().length })
     const requeued = resent && (await handOff.requeue(prepared.carried, steered, false, err))
 
     if (!resent) await persistInterrupted(err)
