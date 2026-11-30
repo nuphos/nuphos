@@ -11,6 +11,8 @@ struct ChannelView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Opens a Task over this chat by its id and title: the Bot's own, or one it dispatched.
     var openTask: (String, String) -> Void = { _, _ in }
+    /// After the viewer leaves the chat from its members.
+    var onLeft: () -> Void = {}
     @State private var canOpenTask = false
     /// The Bot's details, opened from its name (#2983).
     @State private var detailsOpen = false
@@ -27,6 +29,7 @@ struct ChannelView: View {
     @State private var desktop: DesktopSession?
     /// The Bot whose agent is being switched, after it could not reply.
     @State private var switchingBot: ChatSession?
+    @State private var openCard: ToolCard?
     @State private var switchError: String?
 
     /// Only an agent's owner can move it to another agent.
@@ -53,11 +56,11 @@ struct ChannelView: View {
         return store.stateLine(under: bot, team: channel.teamId)
     }
 
-    @State private var botsOpen = false
+    @State private var membersOpen = false
 
     /// A Bot's chat opens its details; a group chat lists its Bots.
     private func openDetails() {
-        if channel.botId != nil { detailsOpen = botSession != nil } else { botsOpen = !channel.agents.isEmpty }
+        if channel.botId != nil { detailsOpen = botSession != nil } else { membersOpen = channel.loaded }
     }
 
     /// The Bot's details: its card, then what its own Task's summary lists.
@@ -86,8 +89,21 @@ struct ChannelView: View {
 
     private var rows: [ChatRow] {
         ChannelPost.items(posts: channel.posts, events: channel.events, typing: typing,
-                          questions: channel.questions.list)
+                          questions: channel.questions.list, cards: cards)
             .map { ChatRow.channel(id: $0.id, item: $0.item) }
+    }
+
+    /// What the Bot made in its own conversation, which its posts here never carry (#5272).
+    /// Only for a viewer who may open that conversation, as the Task entry is.
+    private var cards: [(at: Date, card: ToolCard)] {
+        guard canOpenTask, let botSession else { return [] }
+        return botSession.messages.flatMap { message in
+            message.parts.compactMap { part -> (at: Date, card: ToolCard)? in
+                guard case .tool(let tool) = part, let card = ToolCard(tool) else { return nil }
+                let at = tool.completedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? message.createdAt ?? .distantPast
+                return (at, card)
+            }
+        }
     }
 
     /// The chat's agents in a turn that answers this chat, as far as this device
@@ -157,8 +173,9 @@ struct ChannelView: View {
                 }
             }
             .desktop($desktop)
-            .sheet(isPresented: $botsOpen) {
-                ChannelBotsList(agents: channel.agents)
+            .sheet(isPresented: $membersOpen) {
+                // Tall enough for every row, with the chat still showing above it.
+                ChannelMembersSheet(channel: channel, onLeft: onLeft).presentationDetents([.fraction(0.85), .large])
             }
             .sheet(isPresented: Binding(get: { switchingBot != nil }, set: { if !$0 { switchingBot = nil } })) {
                 RuntimePickerSheet(session: switchingBot) { runtime in
@@ -169,6 +186,7 @@ struct ChannelView: View {
                     }
                 }
             }
+            .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
             .alert("Couldn't switch runtime", isPresented: Binding(
                 get: { switchError != nil }, set: { if !$0 { switchError = nil } })) {
                 Button("OK") { switchError = nil }
@@ -189,6 +207,8 @@ struct ChannelView: View {
                 }
             }
             .onChange(of: channel.loaded ? channel.posts.count : -1, initial: true) { showPendingPost() }
+            // The Bot posts after its turn's work, so a new post is when a new card may exist.
+            .onChange(of: channel.posts.count) { if canOpenTask { Task { await botSession?.load() } } }
             .onChange(of: draft) { _, text in ComposerDrafts.set(text, team: channel.teamId, session: channel.channelId, identity: store.token) }
             .alert("Couldn't send the message", isPresented: Binding(
                 get: { channel.sendError != nil }, set: { if !$0 { channel.sendError = nil } })) {
@@ -233,7 +253,7 @@ struct ChannelView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(channel.botId == nil && channel.agents.isEmpty)
+        .disabled(channel.botId == nil && !channel.loaded)
         .accessibilityIdentifier("bot-details-entry")
     }
 
@@ -289,6 +309,7 @@ struct ChannelView: View {
             if let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
                 HintRow(text: away, isError: true,
                         onSwitchRuntime: owns(channel.botId) && botSession != nil ? { switchingBot = botSession } : nil)
+                    .padding(.horizontal, 16)
             }
             if let reply = channel.replying { ReplyChip(reply: reply) { channel.replying = nil } }
             ChatComposerBar(
@@ -413,6 +434,8 @@ struct ChannelView: View {
                     onRetry: actionable ? event.agentId.map { id in { channel.wake(agent: id) } } : nil)
             case .typing(let agents):
                 TypingRow(agents: agents)
+            case .card(let card):
+                ToolCardView(card: card) { openCard = card }
             case .question(let question):
                 BotQuestionCard(
                     question: question,
@@ -550,7 +573,7 @@ private struct ChannelPostRow: View {
                 }
                 if let upload { localAttachments(upload.attachments) }
                 if !post.text.isEmpty || post.replyTo != nil { bubble }
-                if let upload { UploadProgressLabel(progress: upload.progress) }
+                if let upload { UploadProgressBar(progress: upload.progress) }
                 if !downloads.isEmpty {
                     TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
                 }

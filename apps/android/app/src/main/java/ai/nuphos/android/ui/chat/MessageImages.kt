@@ -47,11 +47,14 @@ import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 
 internal typealias MessageImageLoader = suspend (String, Int) -> ImageBitmap?
+/** Where a video plays from: a copy on the phone or, while that is fetched, the file itself, read as it plays. */
+internal fun interface MessageVideo { fun into(player: android.media.MediaPlayer) }
+
 /**
- * Fetches a video to a local file for the viewer to play, or null when it can't be read. With
- * `again`, a copy kept from before is dropped and fetched anew: it may be the file that failed.
+ * Where the viewer plays a video from, or null when it can't be read. With `again`, a copy kept
+ * from before is dropped and read anew: it may be the file that failed.
  */
-internal typealias MessageVideoLoader = suspend (key: String, again: Boolean) -> java.io.File?
+internal typealias MessageVideoLoader = suspend (key: String, again: Boolean) -> MessageVideo?
 private val inlineImageLoader: MessageImageLoader = { source, edge -> MessageImageDecoder.decode(source, edge) }
 
 /** No URL fetching: conversation File parts currently contain inline data images.
@@ -291,12 +294,12 @@ private fun ZoomImage(source: String, index: Int, count: Int, zoomed: Boolean, l
 private sealed interface VideoLoad {
     data object Loading : VideoLoad
     data object Failed : VideoLoad
-    /** [attempt]: which try fetched it, so a file from an earlier try (perhaps since deleted) is never played. */
-    data class Ready(val file: java.io.File, val attempt: Int) : VideoLoad
+    /** [attempt]: which try found it, so a source from an earlier try (perhaps since deleted) is never played. */
+    data class Ready(val video: MessageVideo, val attempt: Int) : VideoLoad
 }
 
 /**
- * A video in the viewer, as on iOS: fetched when its page shows, waiting with its controls rather
+ * A video in the viewer, as on iOS: read as it plays when its page shows, waiting with its controls rather
  * than playing on its own, and stopped when the page goes. One that can't load says so and retries.
  */
 @Composable
@@ -326,19 +329,9 @@ private fun VideoPage(source: String, index: Int, count: Int, loader: MessageVid
                         Text(stringResource(R.string.chat_video_load_failed), color = Color.White)
                     }
                 }
-                ready != null -> key(ready.file.absolutePath) { androidx.compose.ui.viewinterop.AndroidView(
-                    factory = { context ->
-                        android.widget.VideoView(context).apply {
-                            val controls = android.widget.MediaController(context)
-                            controls.setAnchorView(this)
-                            setMediaController(controls)
-                            // The first frame, still, until it's played.
-                            setOnPreparedListener { seekTo(1); controls.show(0); prepared = true }
-                            setOnErrorListener { _, _, _ -> broken = true; true }
-                            setVideoPath(ready.file.absolutePath)
-                        }
-                    },
-                    onRelease = { it.stopPlayback() },
+                ready != null -> key(ready) { androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { context -> VideoSurface(context, ready.video, onPrepared = { prepared = true }, onError = { broken = true }) },
+                    onRelease = { it.release() },
                     modifier = Modifier.fillMaxSize().semantics { this.testTag = "video-player" },
                 ) }
             }

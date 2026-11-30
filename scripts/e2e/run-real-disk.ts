@@ -1,4 +1,5 @@
 // Runs on a disposable mounted filesystem, with the real Electron device metrics and backend.
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -36,10 +37,6 @@ let desktop: Desktop | undefined
 let failed = false
 
 try {
-  const percent = usedPercent()
-
-  if (percent < 93) throw new Error(`Dedicated filesystem is only ${percent.toFixed(1)}% used`)
-  console.log(`Real statfs before Desktop: ${percent.toFixed(1)}% used`)
   const stack = await startStack()
   const options = { name: 'real-disk', suffix: 'e2e-real-disk', env: { HOME: diskHome } }
 
@@ -79,6 +76,13 @@ try {
   await pickAgent(page, 'E2E fixture agent')
   await send(page, 'Prepare the fictional release E2E_DELIVERY:disk-first')
   await page.getByText('ACK E2E_DELIVERY:disk-first').waitFor({ timeout: 60_000 })
+  // Fill only now: what Desktop and the fixture install write under HOME varies by
+  // hundreds of MB, and filling before them ran the disk out of space (#5448).
+  const fs = statfsSync(diskHome)
+  const fillBytes = Math.floor((0.92 * fs.blocks - (fs.blocks - fs.bfree)) * fs.bsize)
+
+  execFileSync('fallocate', ['-l', String(fillBytes), fill])
+  console.log(`Real statfs after filling: ${usedPercent().toFixed(1)}% used`)
   await chooseLocal(page)
   await page
     .getByText('moved this task from E2E fixture agent to')

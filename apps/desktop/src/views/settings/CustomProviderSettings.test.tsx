@@ -121,16 +121,14 @@ test('this computer’s own Codex sets up, shows and removes its custom provider
   try {
     assert.ok(container.textContent?.includes('Custom provider'))
     await act(async () => button(container, 'Set up')?.click())
-    // Codex takes one model ID, so its field is a single line (#5214).
-    assert.equal(container.querySelector('textarea'), null)
-    const [baseUrl, apiKey, model] = container.querySelectorAll(
-      'input',
-    ) as unknown as HTMLInputElement[]
+    const baseUrl = container.querySelector('input[type="url"]') as unknown as HTMLInputElement
+    const apiKey = container.querySelector('input[type="password"]') as unknown as HTMLInputElement
+    const models = container.querySelector('textarea') as unknown as HTMLTextAreaElement
 
     await act(async () => {
-      type(dom, baseUrl!, 'https://gateway.example.com/v1')
-      type(dom, apiKey!, 'sk-fictional')
-      type(dom, model!, 'model-a')
+      type(dom, baseUrl, 'https://gateway.example.com/v1')
+      type(dom, apiKey, 'sk-fictional')
+      type(dom, models, 'model-a\nmodel-b')
     })
     await act(async () => {
       container
@@ -142,13 +140,13 @@ test('this computer’s own Codex sets up, shows and removes its custom provider
         'codex',
         {
           baseUrl: 'https://gateway.example.com/v1',
-          models: ['model-a'],
+          models: ['model-a', 'model-b'],
           apiKey: 'sk-fictional',
         },
       ],
     ])
     // Saved: the row now reads the broadcast state.
-    assert.ok(container.textContent?.includes('gateway.example.com · model-a'))
+    assert.ok(container.textContent?.includes('gateway.example.com · model-a, model-b'))
     await act(async () => button(container, 'Remove')?.click())
     assert.deepEqual(calls[1], ['codex', null])
     assert.ok(button(container, 'Set up'))
@@ -175,7 +173,7 @@ test('a saved provider whose key cannot be read says so', async () => {
   }
 })
 
-test('only this computer’s default Claude Code or Codex has one', async () => {
+test('only a runtime this computer lists has one', async () => {
   broadcast(HERE)
   for (const instance of [
     codex({ deviceId: 'elsewhere' }),
@@ -204,15 +202,15 @@ test('the form checks the URL as it is typed, tests it, and keeps a refusal in p
 
   try {
     await act(async () => button(container, 'Edit')?.click())
-    // The saved key is not a field until it is replaced: only the URL and the model ID are.
-    assert.equal(container.querySelectorAll('input').length, 2)
+    // The saved key is not a field until it is replaced.
+    assert.equal(container.querySelector('input[type="password"]'), null)
     assert.ok(container.textContent?.includes('•••• saved'))
-    const [baseUrl] = container.querySelectorAll('input') as unknown as HTMLInputElement[]
+    const baseUrl = container.querySelector('input[type="url"]') as unknown as HTMLInputElement
 
-    await act(async () => type(dom, baseUrl!, 'http://gw.example/v1'))
+    await act(async () => type(dom, baseUrl, 'http://gw.example/v1'))
     assert.ok(container.textContent?.includes('The base URL must use https://'))
     assert.equal(button(container, 'Test connection')?.disabled, true)
-    await act(async () => type(dom, baseUrl!, 'https://gw.example/v1'))
+    await act(async () => type(dom, baseUrl, 'https://gw.example/v1'))
     check = { host: 'gw.example', reached: false }
     await act(async () => button(container, 'Test connection')?.click())
     assert.deepEqual(calls.at(-1), [

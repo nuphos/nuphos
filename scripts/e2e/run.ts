@@ -20,6 +20,7 @@ import { botTurnScenarios } from './bot-turn-scenarios.ts'
 import { botImportModeScenarios } from './bot-import-mode-scenarios.ts'
 import { cliBrowserScenarios } from './cli-browser-scenarios.ts'
 import { commandScenarios } from './command-scenarios.ts'
+import { computerCardScenarios } from './computer-card-scenarios.ts'
 import { computerScenarios } from './computer-scenarios.ts'
 import { connectorSharingFlow } from './connector-sharing-scenarios.ts'
 import { computersEntryScenarios } from './computers-entry-scenarios.ts'
@@ -55,6 +56,8 @@ import { memberStreamScenarios } from './member-stream-scenarios.ts'
 import { mentionScenarios } from './mention-scenarios.ts'
 import { newTaskGreetingScenario } from './new-task-greeting-scenario.ts'
 import { offlineScenarios } from './offline-scenarios.ts'
+import { opencodeProviderScenarios } from './opencode-provider-scenarios.ts'
+import { agentProviderScenarios } from './agent-provider-scenarios.ts'
 import { outdatedTurnScenarios } from './outdated-turn-scenarios.ts'
 import { personalAccountScenarios } from './personal-accounts-scenarios.ts'
 import { personalConnectScenarios } from './personal-connect-scenarios.ts'
@@ -174,6 +177,8 @@ const scenarios: Scenario[] = [
   ...usageQueueScenarios,
   ...moveMidTurnScenarios,
   ...customProviderScenarios,
+  ...opencodeProviderScenarios,
+  ...agentProviderScenarios,
   ...runtimeSettingsScenarios,
   ...botTurnScenarios,
   ...providerUnreachableScenarios,
@@ -205,7 +210,7 @@ const later: Scenario[] = [
   ...mcpFileScenarios,
   ...mcpArchiveScenarios,
   ...desktopScreenScenarios,
-  // computerCardScenarios returns with the computer card gate (COMPUTER_CARDS).
+  ...computerCardScenarios,
   ...commandScenarios,
   ...threadScenarios,
   ...settingsHistoryScenarios,

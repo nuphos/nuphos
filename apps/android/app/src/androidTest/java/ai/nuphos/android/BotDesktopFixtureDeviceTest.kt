@@ -59,6 +59,9 @@ class BotDesktopFixtureDeviceTest {
     /** The Bot's instructions save is refused with the server's reason (#4084). */
     @Volatile private var refuseInstructions = false
     @Volatile private var sentInstructions: String? = null
+    /** The Bot's own read is held until released, or fails, while the Bots list already names its runtime. */
+    @Volatile private var holdBotRead: java.util.concurrent.CountDownLatch? = null
+    @Volatile private var failBotRead = false
     private val tasks = listOf(
         Triple("task-old", "Prune stale branches", """"lastActiveAt":"2026-11-01T09:00:00Z","runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle"}"""),
         Triple("task-wait", "Confirm the release date", """"lastActiveAt":"2026-11-02T09:00:00Z","inputRequests":[{"id":"q1","question":"Ship 0.26 on Friday?"}]"""),
@@ -119,6 +122,9 @@ class BotDesktopFixtureDeviceTest {
             val ofTask = tasks.firstOrNull { path.endsWith("/agent/conversations/${it.first}") }
             if (ofBot != null) {
                 botReads.incrementAndGet()
+                holdBotRead?.await(30, java.util.concurrent.TimeUnit.SECONDS)
+                if (failBotRead) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(500).message("fixture").body("""{"error":{"message":"internal"}}""".toResponseBody(Http.jsonMedia)).build()
                 if (denyBotTask) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
                     .code(403).message("fixture").body("""{"error":{"message":"Session access denied"}}""".toResponseBody(Http.jsonMedia)).build()
             }
@@ -361,6 +367,64 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("chat-bot-task").assertExists()
     }
 
+    // A way into the product from a Bot's chat (#4205), as HomeNavigationFixtureDeviceTest has for home.
+    // Where an entry sits is not asserted, only that it is there and opens what it names.
+
+    /** Waits for what [find] matches, failing with [missing] rather than a bare timeout. */
+    private fun reach(missing: String, find: () -> SemanticsNodeInteractionCollection) =
+        assertTrue(missing, runCatching { compose.waitUntil(8_000) { find().fetchSemanticsNodes().isNotEmpty() } }.isSuccess)
+
+    @Test fun botChatReachesItsOwnTask() {
+        render("chat-plain", taskNavigation = true)
+        val task = inst.targetContext.getString(R.string.chat_task_fallback_title)
+        val ownTask = "Release notes draft: Shared Bot Tasks keep the conversation and working context together."
+        fun opensOwnTask(entry: String) {
+            compose.onNodeWithTag(entry).performClick()
+            assertTrue("$entry did not leave the Bot's chat", runCatching {
+                compose.waitUntil(8_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
+            }.isSuccess)
+            reach("$entry did not open the Bot's own Task") { compose.onAllNodesWithText(ownTask) }
+            compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_back)).performClick()
+            reach("Back from the Bot's own Task did not return to its chat") { compose.onAllNodesWithTag("channel-transcript") }
+        }
+        // One tap from the title bar.
+        reach("The Bot's chat has no Task in its title bar") { compose.onAllNodesWithTag("chat-bot-task") }
+        compose.onNodeWithTag("chat-bot-task").assert(hasContentDescription(task) and hasClickAction())
+        opensOwnTask("chat-bot-task")
+        // And from Bot details, as on Desktop and iOS.
+        reach("The Bot's chat has no way into Bot details") { compose.onAllNodesWithTag("bot-details-entry") }
+        compose.onNodeWithTag("bot-details-entry").assertHasClickAction().performClick()
+        reach("Bot details offer no Task") { compose.onAllNodesWithTag("bot-task-entry") }
+        compose.onNodeWithTag("bot-task-entry").assert(hasText(task) and hasClickAction())
+        opensOwnTask("bot-task-entry")
+    }
+
+    /** With Bot avatars on, the face's corner badge is the header's only runtime mark, as on iOS. */
+    @Test fun botAvatarsOnShowTheRuntimeMarkOnceInTheHeader() = headerRuntimeMarks(avatars = true, shot = "12-header-bot-avatars-on")
+
+    /** With Bot avatars off, the avatar itself is the header's only runtime mark, as on iOS. */
+    @Test fun botAvatarsOffShowTheRuntimeMarkOnceInTheHeader() = headerRuntimeMarks(avatars = false, shot = "13-header-bot-avatars-off")
+
+    private fun headerRuntimeMarks(avatars: Boolean, shot: String) {
+        composerFixture = true
+        val app = inst.targetContext.applicationContext as NuphosApplication
+        val previous = app.botAvatarsEnabled
+        try {
+            inst.runOnMainSync { app.updateBotAvatars(avatars) }
+            render("chat-plain", taskNavigation = true)
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-bot-task").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("chat-bot-task").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Fixture Box", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            capture(shot)
+            val marks = compose.onAllNodesWithTag("runtime-provider-mark", useUnmergedTree = true).fetchSemanticsNodes().size
+            assertEquals("With Bot avatars ${if (avatars) "on" else "off"} the header shows the runtime mark once", 1, marks)
+        } finally {
+            inst.runOnMainSync { app.updateBotAvatars(previous) }
+        }
+    }
+
     @Test fun aBotWithoutADesktopHasNoButton() {
         render("chat-plain")
         // Long enough for the Bot's own read to land.
@@ -453,6 +517,44 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithText("Claude Code · Fixture Box").assertIsDisplayed()
         compose.onNodeWithText("Only the owner can change model settings.").assertIsDisplayed()
         captureComposer("bot-details-android-member")
+    }
+
+    /** A Bot whose own read is slow still shows what it runs and its model while that read is on its way. */
+    @Test fun runtimeShowsWhileBotLoads() {
+        composerFixture = true
+        val hold = java.util.concurrent.CountDownLatch(1).also { holdBotRead = it }
+        try {
+            render("chat-plain", listBots = true)
+            compose.onNodeWithTag("bot-details-entry").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-runtime").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            assertTrue("The runtime read as unset", compose.onAllNodesWithText("Claude Code · Fixture Box").fetchSemanticsNodes().isNotEmpty())
+            val model = runCatching { compose.waitUntil(6_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() } }
+            assertTrue("The Bot's model did not show while it loads", model.isSuccess)
+            assertFalse("The Bot's read landed before the check", store.session("bot-plain", "Release notes").loaded)
+            captureComposer("bot-details-android-loading")
+        } finally { hold.countDown() }
+        compose.waitUntil(10_000) { store.session("bot-plain", "Release notes").loaded }
+        compose.waitForIdle()
+        compose.onNodeWithTag("bot-details-runtime").assertHasClickAction()
+        captureComposer("bot-details-android-loaded")
+    }
+
+    /** A Bot whose own read fails still shows what it runs and its model. */
+    @Test fun runtimeAndModelShowWhenBotReadFails() {
+        composerFixture = true
+        failBotRead = true
+        render("chat-plain", listBots = true)
+        compose.waitUntil(5_000) { store.session("bot-plain", "Release notes").loadError != null }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-runtime").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertTrue("The Bot's runtime is missing", compose.onAllNodesWithText("Claude Code · Fixture Box").fetchSemanticsNodes().isNotEmpty())
+        val model = runCatching { compose.waitUntil(10_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() } }
+        assertTrue("The Bot's model never showed", model.isSuccess)
+        assertTrue("The runtime picker opens for a Bot whose read failed",
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("bot-details-runtime") and hasClickAction()).fetchSemanticsNodes().isEmpty())
+        captureComposer("bot-details-android-failed")
     }
 
     /** The owner rewrites a Bot's instructions in Bot details (#4084): Edit opens them in place,

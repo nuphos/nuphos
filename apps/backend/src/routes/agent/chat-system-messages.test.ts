@@ -2,14 +2,14 @@ import { expect, test } from 'bun:test'
 
 import { buildTurnRulesMessage } from './chat-system-messages'
 
-test('a user request stays a to-do until the user closes it', () => {
+test('every user request is a to-do, and one left waiting on the person is checked at turn end', () => {
   const rules = buildTurnRulesMessage()
 
+  expect(rules).toContain('add every piece of work a person asks of you to it first;')
+  expect(rules).toContain('trigger fires, agent or system messages and standing preferences')
+  expect(rules).not.toContain('unless it is a simple topic you can finish within this turn')
   expect(rules).toContain(
-    'add every request from the user to it first, unless it is a simple topic you can finish within this turn',
-  )
-  expect(rules).toContain(
-    'Keep it open until the user explicitly says the task is done or no longer needs following up; only then mark it done.',
+    'Before ending a turn that leaves a request from the user waiting on the person (their login, information, or approval), make sure it is in todos.',
   )
   expect(rules).not.toContain('tidy it as a turn ends')
 })
