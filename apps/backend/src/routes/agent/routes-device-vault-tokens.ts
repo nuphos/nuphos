@@ -4,6 +4,7 @@ import {
   listLocalVaultTokens,
   useLocalVaultToken,
 } from '@/lib/agent/devices/local-runtime/instances'
+import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 
 import type { HostDevice } from './routes-device-agents'
@@ -38,12 +39,18 @@ export function vaultTokenRoutes(
   },
 ) {
   // Only the computer can open what is shared with it, so it is asked each time; `agent`
-  // adds the one that agent signs in with now.
+  // adds the one that agent signs in with now. A computer that cannot add agents has none on
+  // a Vault token, so nothing is shared with them.
   routes.get('/devices/:deviceId/agents/vault-tokens', async (c) => {
     const agent = z.string().uuid().optional().safeParse(c.req.query('agent'))
-    const { target } = await deps.hostDevice(c, 'manage')
+    const host = await deps.hostDevice(c, 'manage').catch((error: unknown) => {
+      if (error instanceof AppError && error.code === 'agent_instances_unavailable') return null
+      throw error
+    })
 
-    return c.json(await deps.vaultTokens(target, agent.success ? agent.data : undefined))
+    if (!host) return c.json({ vaults: [], tokens: [] })
+
+    return c.json(await deps.vaultTokens(host.target, agent.success ? agent.data : undefined))
   })
 
   // Managers, or whoever is still adding this agent, as for removal. Only an added agent has

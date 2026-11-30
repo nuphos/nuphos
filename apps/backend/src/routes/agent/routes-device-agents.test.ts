@@ -413,3 +413,14 @@ test('without manage access a computer neither lists its Vault tokens nor signs 
   expect((await useToken(id, { owner: 'owner', item: 'claude' })).status).toBe(403)
   expect(calls).toEqual([])
 })
+
+test('a computer that cannot add agents has no Vault token shared with its agents', async () => {
+  const { tokens, calls } = app({
+    getPresence: async () => ({ conn: 'c1', seenAt: Date.now(), status: { agents: {} } }),
+  })
+  const response = await tokens(`&agent=${id}`)
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ vaults: [], tokens: [] })
+  expect(calls).toEqual([])
+})
