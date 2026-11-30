@@ -222,6 +222,7 @@
     <string name="chat_bot_instructions_none">暂无</string>
     <string name="chat_dock_browser_tabs">Dock</string>
     <string name="chat_dock_web_address">网址</string>
-    <string name="chat_dock_open_tab">新建标签页</string>
+    <string name="chat_dock_open_address">打开 %1$s</string>
+    <string name="chat_dock_untitled_tab">无标题</string>
     <string name="chat_dock_close_tab">关闭标签页</string>
 </resources>

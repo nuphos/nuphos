@@ -272,16 +272,19 @@ class BotDesktopFixtureDeviceTest {
     }
 
     @Test fun browserDockListsOpensAndClosesTabs() {
+        val openLabel = compose.activity.getString(R.string.chat_dock_open_address, "https://example.com/")
         render("chat-box", listBots = true)
         compose.waitUntilExactlyOneExists(hasContentDescription("Dock"))
         compose.onNodeWithContentDescription("Dock").performClick()
-        compose.waitUntilExactlyOneExists(hasText("Web address"))
+        compose.waitUntilExactlyOneExists(hasTestTag("dock-web-address"), timeoutMillis = 5_000)
         compose.onNodeWithText("Fixture page").assertDoesNotExist()
-        compose.onNodeWithText("Web address").performTextInput("https://example.com")
-        compose.onNodeWithContentDescription("New tab").performScrollTo().performClick()
+        compose.onNodeWithTag("dock-web-address").performClick().performTextReplacement("https://example.com")
+        compose.waitUntilExactlyOneExists(hasText(openLabel), timeoutMillis = 5_000)
+        compose.onNodeWithText(openLabel).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("dock-web-address").performImeAction()
         compose.waitUntilExactlyOneExists(hasText("Fixture page"))
-        compose.onNodeWithContentDescription("Close tab").performScrollTo().performClick()
-        compose.waitUntilExactlyOneExists(hasText("Web address"))
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.chat_dock_close_tab)).onFirst().performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("dock-web-address"), timeoutMillis = 5_000)
         compose.onNodeWithText("Fixture page").assertDoesNotExist()
         assertEquals(listOf("open", "close"), dockWrites.toList())
     }

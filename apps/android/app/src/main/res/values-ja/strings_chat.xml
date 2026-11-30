@@ -222,6 +222,7 @@
     <string name="chat_bot_instructions_none">まだなし</string>
     <string name="chat_dock_browser_tabs">ドック</string>
     <string name="chat_dock_web_address">ウェブアドレス</string>
-    <string name="chat_dock_open_tab">新規タブ</string>
+    <string name="chat_dock_open_address">%1$s を開く</string>
+    <string name="chat_dock_untitled_tab">無題</string>
     <string name="chat_dock_close_tab">タブを閉じる</string>
 </resources>

@@ -1,11 +1,20 @@
 package ai.nuphos.android.ui.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -29,6 +38,7 @@ private data class BrowserDockTab(val id: String, val title: String = "", val ur
 @Serializable
 private data class BrowserDock(val tabs: List<BrowserDockTab> = emptyList(), val dock: BrowserDock? = null)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose: () -> Unit) {
     val auth = LocalAuthSession.current
@@ -79,38 +89,84 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
         return
     }
 
+    val focusManager = LocalFocusManager.current
     val url = address.trim().toHttpUrlOrNull()
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.chat_dock_browser_tabs)) },
-        text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (error) TextButton(enabled = !busy, onClick = { scope.launch { runAction { refresh() } } }) { Text(stringResource(R.string.shell_retry)) }
+    fun openAddress() {
+        val destination = url ?: return
+        if (busy) return
+        val href = path.newBuilder().encodedPath("/").addPathSegment("teams").addPathSegment(session.teamId)
+            .addPathSegment("browser").addQueryParameter("url", destination.toString()).build()
+        focusManager.clearFocus()
+        scope.launch {
+            runAction {
+                request("POST", body = JsonValue.Obj(mapOf("href" to JsonValue.Str(href.encodedPath + "?" + href.encodedQuery))))
+                address = ""
+                refresh()
+            }
+        }
+    }
 
-                tabs.forEach { tab ->
-                    Row(Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { scope.launch { runAction { request("POST", tab.id, focus = true); selected = tab.id } } },
-                            enabled = !busy, modifier = Modifier.weight(1f)) { Text(tab.title.ifBlank { tab.url ?: tab.id }) }
-                        TextButton(onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } },
-                            enabled = !busy) { Icon(painterResource(R.drawable.dock_lucide_x),stringResource(R.string.chat_dock_close_tab)) }
-                    }
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.chat_dock_browser_tabs), style = MaterialTheme.typography.headlineSmall)
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (error) {
+                TextButton(enabled = !busy, onClick = { scope.launch { runAction { refresh() } } }) {
+                    Text(stringResource(R.string.shell_retry))
                 }
-                OutlinedTextField(value = address, onValueChange = { address = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.chat_dock_web_address)) })
-                TextButton(enabled = !busy && url != null, onClick = {
-                    val href = path.newBuilder().encodedPath("/").addPathSegment("teams").addPathSegment(session.teamId)
-                        .addPathSegment("browser").addQueryParameter("url", requireNotNull(url).toString()).build()
-                    scope.launch {
-                        runAction {
-                            request("POST", body = JsonValue.Obj(mapOf("href" to JsonValue.Str(href.encodedPath + "?" + href.encodedQuery))))
-                            address = ""
-                            refresh()
+            }
+            tabs.forEach { tab ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        Modifier.weight(1f).clickable(enabled = !busy) {
+                            scope.launch { runAction { request("POST", tab.id, focus = true); selected = tab.id } }
+                        }.padding(vertical = 10.dp),
+                    ) {
+                        Text(
+                            tab.title.ifBlank { stringResource(R.string.chat_dock_untitled_tab) },
+                            style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        tab.url?.takeIf { it.isNotBlank() }?.let {
+                            Text(
+                                it, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
-                }) { Icon(painterResource(R.drawable.dock_lucide_plus),stringResource(R.string.chat_dock_open_tab)) }
+                    IconButton(
+                        enabled = !busy,
+                        onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } },
+                    ) {
+                        Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.chat_dock_close_tab))
+                    }
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.shell_close)) } },
-    )
+            if (tabs.isNotEmpty()) HorizontalDivider()
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                modifier = Modifier.fillMaxWidth().testTag("dock-web-address"),
+                singleLine = true,
+                label = { Text(stringResource(R.string.chat_dock_web_address)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { openAddress() }),
+            )
+            if (url != null) {
+                Row(
+                    Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = ::openAddress).padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(painterResource(R.drawable.dock_lucide_globe), contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.chat_dock_open_address, url.toString()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }
