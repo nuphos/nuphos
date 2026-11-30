@@ -8,6 +8,7 @@
         <exclude domain="sharedpref" path="nuphos.voice.xml" />
         <exclude domain="sharedpref" path="nuphos.secure.fallback.xml" />
         <exclude domain="sharedpref" path="nuphos.composer-drafts.xml" />
+        <exclude domain="sharedpref" path="nuphos.launch-lists.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="nuphos.secure.xml" />
@@ -15,5 +16,6 @@
         <exclude domain="sharedpref" path="nuphos.voice.xml" />
         <exclude domain="sharedpref" path="nuphos.secure.fallback.xml" />
         <exclude domain="sharedpref" path="nuphos.composer-drafts.xml" />
+        <exclude domain="sharedpref" path="nuphos.launch-lists.xml" />
     </device-transfer>
 </data-extraction-rules>
