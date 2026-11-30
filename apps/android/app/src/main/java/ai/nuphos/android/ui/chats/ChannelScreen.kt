@@ -105,6 +105,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import ai.nuphos.android.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
 /** A chat opened from the list, a link or a notification. It never runs an agent turn. */
@@ -538,6 +539,7 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         is ChannelItem.Time -> TimeDivider(item.at)
                         is ChannelItem.Paused -> PausedLine(item.text)
                         is ChannelItem.Record -> RecordLine(item.text)
+                        is ChannelItem.AnsweredInInbox -> AnsweredInInboxLine(item.post.isMine(viewerId))
                         is ChannelItem.ReplyFailed -> {
                             val agentId = item.event.agentId
                             // Only an agent's owner can move it, and only when the agent itself was the cause.
@@ -698,6 +700,18 @@ private fun PausedLine(text: String) {
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Outlined.Pause, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** "Answered in Inbox" under a person's answers, on the side of their bubble, as iOS shows it. */
+@Composable
+private fun AnsweredInInboxLine(mine: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp, start = 4.dp, end = 4.dp).semantics(mergeDescendants = true) {}.testTag("channel-answered-in-inbox"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, if (mine) Alignment.End else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.home_tab_inbox), null, Modifier.size(10.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Regular 11 sp, as iOS caption2 and Desktop's 11 px line.
+        Text(stringResource(R.string.chats_answered_in_inbox), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

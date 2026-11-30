@@ -48,6 +48,7 @@
     <string name="chats_scroll_to_latest">최신 메시지로 스크롤</string>
     <string name="chats_post_actions">메시지 작업</string>
     <string name="chats_select_text">텍스트 선택</string>
+    <string name="chats_answered_in_inbox">받은 편지함에서 답변함</string>
     <string name="chats_reply">답장</string>
     <string name="chats_copy">복사</string>
     <string name="chats_usage_resets">사용량: %1$s.</string>
