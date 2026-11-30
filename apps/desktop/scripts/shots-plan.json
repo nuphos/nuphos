@@ -9,9 +9,6 @@
     }
   },
   {
-    "tool": "list_windows"
-  },
-  {
     "tool": "get_window_state",
     "window": "notepad.exe",
     "as": "before-typing"

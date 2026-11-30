@@ -13,6 +13,8 @@ type Step = { tool: string; arguments?: Record<string, unknown>; window?: string
 /** `- explorer.exe (pid 1768) "Program Manager" [window_id: 65712]`, as list_windows prints it. */
 const WINDOW = /^- (\S+) \(pid (\d+)\).*\[window_id: (\d+)\]/gm
 let windows: { app: string; pid: number; id: number }[] = []
+/** `✅ Launched notepad (pid 8380) in background.`, with its windows listed below it. */
+const LAUNCHED = /Launched (\S+) \(pid (\d+)\)/
 /** `snapshot_id=s00000001`, which a row's element_token is built from. */
 const SNAPSHOT = /snapshot_id=(\S+)/
 let snapshot = ''
@@ -92,6 +94,15 @@ for (const step of JSON.parse(readFileSync(plan, 'utf8')) as Step[]) {
           pid: Number(pid),
           id: Number(id),
         }))
+      // The window a launch opens is in its own answer; asking again races the app's startup.
+      const launched = LAUNCHED.exec(text)
+      const opened = /\[window_id: (\d+)\]/.exec(text)
+
+      if (launched && opened)
+        windows = [
+          { app: `${launched[1]}.exe`, pid: Number(launched[2]), id: Number(opened[1]) },
+          ...windows,
+        ]
       console.log(text)
     }
   }
