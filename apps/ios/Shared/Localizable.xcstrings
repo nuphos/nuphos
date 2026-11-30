@@ -22254,52 +22254,6 @@
         }
       }
     },
-    "Please update Nuphos to read the latest AI notice." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualiza Nuphos para leer el aviso de IA más reciente."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perbarui Nuphos untuk membaca pemberitahuan AI terbaru."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新の AI に関するお知らせを読むには Nuphos をアップデートしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최신 AI 안내를 읽으려면 Nuphos를 업데이트하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "โปรดอัปเดต Nuphos เพื่ออ่านประกาศ AI ล่าสุด"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请更新 Nuphos 以阅读最新的 AI 告知事项。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請更新 Nuphos 以閱讀最新的 AI 告知事項。"
-          }
-        }
-      }
-    },
     "Please wait…" : {
       "localizations" : {
         "es" : {

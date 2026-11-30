@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { updateConversationSettings } from '@/lib/agent/db/settings-history'
 import { agentConversations } from '@/lib/agent/db/shared'
-import { deliverWaitingAnswers } from '@/lib/agent/deliver-waiting-answers'
+import { deliverWaitingAnswers, wakeWhereReplyFailed } from '@/lib/agent/deliver-waiting-answers'
 import { claimAgentRunForSession } from '@/lib/agent/run-admission'
 import { AppError } from '@/lib/errors'
 
@@ -198,6 +198,8 @@ export async function moveConversationRuntime(
     }
   }
   if (retry) resendFailedPrompt(conversation.sessionId, retry)
+  // A Bot that could not reply in a chat answers there now, as Retry would.
+  if (!options.reason) void wakeWhereReplyFailed(conversation.sessionId)
   void deliverWaitingAnswers(conversation.sessionId)
 
   return { runtimeId: target.id, runtimeLabel: target.label, agentRuntime: target.provider }
