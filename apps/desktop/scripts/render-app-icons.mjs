@@ -7,7 +7,8 @@
 //   node apps/desktop/scripts/render-app-icons.mjs
 //
 // Needs Chrome or Chromium (set CHROME to its path if it is not found) and the desktop
-// dependencies (sharp). Rerun after changing an avatar or a layout; commit the output.
+// dependencies (sharp). Rebuilding the macOS .icns needs macOS for iconutil. Rerun after
+// changing an avatar or a layout; commit the output.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -138,6 +139,26 @@ function macGrid(png) {
     .toBuffer()
 }
 
+// electron-builder stores PNG data in the 16 to 48 px slots of the .icns it makes, and macOS
+// draws those slots as noise. iconutil stores the small sizes as ARGB instead.
+async function writeIcns(png) {
+  const file = path.join(desktop, 'build/icon.icns')
+  if (process.platform !== 'darwin') {
+    console.warn(`iconutil needs macOS; ${path.relative(repo, file)} was not rebuilt`)
+    return
+  }
+  const iconset = path.join(tmp, 'icon.iconset')
+  fs.mkdirSync(iconset, { recursive: true })
+  for (const size of [16, 32, 128, 256, 512]) {
+    for (const scale of [1, 2]) {
+      const name = `icon_${size}x${size}${scale === 2 ? '@2x' : ''}.png`
+      const resized = sharp(png).resize(size * scale)
+      fs.writeFileSync(path.join(iconset, name), await resized.png().toBuffer())
+    }
+  }
+  execFileSync('iconutil', ['-c', 'icns', iconset, '-o', file])
+}
+
 const json = (value) => JSON.stringify(value, null, 2) + '\n'
 const xcode = { author: 'xcode', version: 1 }
 
@@ -178,8 +199,11 @@ for (const [letter, file] of Object.entries(CHARACTERS)) {
     const desktopIcon = await macGrid(screenshot(page(file, layout, 0, true), SIZE))
 
     write(path.join(desktop, `public/app-icons/${id}.png`), desktopIcon)
-    // electron-builder makes the .icns (and the Windows and Linux icons) from this file.
-    if (id === BUNDLED) write(path.join(desktop, 'build/icon.png'), desktopIcon)
+    // electron-builder makes the Windows and Linux icons from this file.
+    if (id === BUNDLED) {
+      write(path.join(desktop, 'build/icon.png'), desktopIcon)
+      await writeIcns(desktopIcon)
+    }
     await writeIos(id, screenshot(page(file, layout, 0, false), SIZE))
     const bled = screenshot(page(file, layout, BLEED, false), SIZE + BLEED * 2)
 
