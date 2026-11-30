@@ -1,6 +1,8 @@
 import { nuphosBoxDesktopMcpServers } from './box-desktop-mcp.mjs'
 import { nuphosAuthorizeComputerUse } from './computer-use-permission.mjs'
 import { nuphosDesktopClaudeEnv } from './claude-session-env.mjs'
+import { nuphosOfferTeamSkills, nuphosSkillsTreeIntact } from './skills-plugin.mjs'
+import { nuphosReloadSkillPlugins } from './skills-reload.mjs'
 import { nuphosLocalSyncSkills } from './skills-sync.mjs'
 
 const CODEX_HANDOFF = /nuphosBridgeMcpServers\(request\.mcpServers( \?\? \[\])?\)/gu
@@ -72,6 +74,13 @@ export function patchDesktopAdapter(source, provider) {
       '...nuphosSessionHomeEnv(userProvidedOptions?.env),',
       '...nuphosDesktopClaudeEnv(nuphosSessionHomeEnv(userProvidedOptions?.env)),',
     )
+    // A turn that changed a team skill (skill_create) shows it in the `/` menu as it
+    // ends, not only once the next prompt re-syncs.
+    patched = replaceOnce(
+      patched,
+      'async prompt(params) {\n        await globalThis.nuphosRefreshSkills?.(this, params);',
+      'async prompt(params) {\n        try {\n            return await this.nuphos_promptTurn(params);\n        } finally {\n            void globalThis.nuphosRefreshSkills?.(this, params, true);\n        }\n    }\n    async nuphos_promptTurn(params) {\n        await globalThis.nuphosRefreshSkills?.(this, params);',
+    )
   }
   if (provider === 'codex') {
     patched = replaceOnce(
@@ -96,7 +105,7 @@ export function patchDesktopAdapter(source, provider) {
 
   const claudeEnv =
     provider === 'claude-code'
-      ? `import { constants as nuphosDesktopFs, mkdirSync as nuphosDesktopMkdir, writeFileSync as nuphosDesktopWrite } from 'node:fs';\nimport { join as nuphosDesktopJoin } from 'node:path';\n${nuphosDesktopClaudeEnv.toString()}\n${nuphosBoxDesktopMcpServers.toString()}\n`
+      ? `import { constants as nuphosDesktopFs, mkdirSync as nuphosDesktopMkdir, writeFileSync as nuphosDesktopWrite } from 'node:fs';\nimport { join as nuphosDesktopJoin } from 'node:path';\n${nuphosDesktopClaudeEnv.toString()}\n${nuphosBoxDesktopMcpServers.toString()}\n${nuphosSkillsTreeIntact.toString()}\n${nuphosOfferTeamSkills.toString()}\n${nuphosReloadSkillPlugins.toString()}\n`
       : ''
 
   const computerUse =
