@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { api } from '../../api'
+import { useThisComputer } from '../../hooks/useThisComputer'
+
+import { localSignIn } from './agentPresentation'
 
 import type { RuntimeInstance } from '../../types/runtime'
 
@@ -39,4 +42,15 @@ export function useRuntimeVaultToken(teamId: string, instance: RuntimeInstance, 
     current,
     token: data.tokens.find((each) => each.owner === current.owner && each.item === current.item),
   }
+}
+
+/**
+ * How the card of a runtime its viewer manages signs it in. A runtime on a Vault token uses that
+ * token alone, so its Vault token section offers the sign-in instead: it lets go of the token first.
+ */
+export function useCardSignIn(teamId: string, instance: RuntimeInstance, manages: boolean) {
+  const thisComputer = useThisComputer()
+  const vault = useRuntimeVaultToken(teamId, instance, manages)
+
+  return manages && !vault ? localSignIn(instance, thisComputer) : undefined
 }

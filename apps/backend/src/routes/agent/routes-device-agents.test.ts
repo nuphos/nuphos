@@ -401,3 +401,15 @@ test('the computer lists its Vault tokens, and an added agent signs in with one 
   expect((await useToken(id, { owner: 'owner', item: '../x' })).status).toBe(400)
   expect(calls).toHaveLength(2)
 })
+
+test('without manage access a computer neither lists its Vault tokens nor signs an agent in', async () => {
+  const { tokens, useToken, calls } = app({
+    requireAccess: async (_actorId, _teamId, _deviceId, level) => {
+      throw Object.assign(new Error(`No ${level} access`), { status: 403 })
+    },
+  })
+
+  expect((await tokens()).status).toBe(403)
+  expect((await useToken(id, { owner: 'owner', item: 'claude' })).status).toBe(403)
+  expect(calls).toEqual([])
+})
