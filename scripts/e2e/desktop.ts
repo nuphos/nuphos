@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 
 import { chromium } from 'playwright-core'
 
+import { AZURE_STAND_IN_PORT } from './agent-provider-stubs.ts'
 import { artifacts, freePorts, logPath, spawn, stop, until } from './processes.ts'
 
 import type { Page } from 'playwright-core'
@@ -58,6 +59,8 @@ export async function startDesktop(
     NUPHOS_E2E_SAVE_DIR: join(artifacts, 'saved'),
     // Adding an agent installs fixture-claude.mjs, never a vendor's CLI.
     NUPHOS_E2E_AGENT_INSTALLER: resolve(import.meta.dirname, 'fixture-install.sh'),
+    // Every Azure OpenAI resource is agent-provider-stubs.ts's, on loopback.
+    NUPHOS_E2E_AZURE_ORIGIN: `http://127.0.0.1:${String(AZURE_STAND_IN_PORT)}`,
   }
   const child = spawn(name, ['pnpm', 'exec', 'vite', '--port', String(vitePort), '--strictPort'], {
     cwd: DESKTOP_DIR,
@@ -84,6 +87,8 @@ export async function startDesktop(
 
     return page
   })
+  // A new dev server builds the whole renderer first, which can outlast a 30 s action (#4394).
+  await page!.waitForLoadState('load', { timeout: 180_000 })
 
   const tracing = page!.context().tracing
   let started = false

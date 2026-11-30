@@ -77,7 +77,17 @@ export function patchAdapter(source, helper) {
     withSteering.split(historyResult).length !== 2
   )
     throw new Error('Expected one Codex load history read and result handoff')
+  // A resume discards the history thread/resume returns. A long one in a single
+  // response line outgrows the longest string Node can read.
+  const resumeEnd =
+    '      threadId: request.sessionId\n    });\n    onSubscribed?.();\n    const codexModels'
+  if (withSteering.split(resumeEnd).length !== 2)
+    throw new Error('Expected one Codex resume without a history read')
   const resubscribing = withSteering
+    .replace(
+      resumeEnd,
+      resumeEnd.replace('request.sessionId\n', 'request.sessionId,\n      excludeTurns: true\n'),
+    )
     .replace(historyRead, '')
     .replace(historyResult, '      thread: response.thread,')
     .replaceAll(
@@ -149,8 +159,15 @@ export function patchAdapter(source, helper) {
     warning +
       '    if (event.message.startsWith("Codex couldn\'t save diagnostic logs")) return null;\n',
   )
+  // A prompt can carry changed standing instructions; see nuphosInjectInstructions.
+  const turn = '    return await this.codexClient.runTurn({'
+  if (quiet.split(turn).length !== 2) throw new Error('Expected one Codex turn start')
+  const instructed = quiet.replace(
+    turn,
+    '    await nuphosInjectInstructions(this.codexClient, request);\n' + turn,
+  )
   // request_user_input asks through Nuphos; see native-question.mjs.
-  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(quiet)))
+  const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(instructed)))
   const nativeQuestion = readFileSync(
     new URL('../native-question.mjs', import.meta.url),
     'utf8',
