@@ -776,7 +776,9 @@ jobs:
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
       - name: Run tests
-        timeout-minutes: 3
+        # The hosted Mac takes 2 to 3 minutes here, where the swiftc builds in
+        # mac-screen-host.test.mjs run; 3 minutes left no room for a slow runner.
+        timeout-minutes: 5
         working-directory: apps/desktop
         run: pnpm test
       # On macOS this also compiles the native addon (apps/desktop/native).
