@@ -10,11 +10,7 @@ export function BotPinFace({ item, size }: { item: Item; size: number }) {
   // Bots already wears its rows' faces (withChatSections), so a pin shows the same one.
   const face = item.iconNode
 
-  // The row can hold an older ChatIcon element after a Vite hot update.
-  if (
-    isValidElement<ComponentProps<typeof ChatIcon>>(face) &&
-    (face.type === ChatIcon || (face.props.sidebar && typeof face.props.title === 'string'))
-  )
+  if (isValidElement<ComponentProps<typeof ChatIcon>>(face) && face.type === ChatIcon)
     return <ChatIcon {...face.props} size={size} sidebar={false} />
 
   return (

@@ -80,7 +80,7 @@ export function SidebarBotPins({
   const displayPins = previewPinOrder(pins, draggedBot, preview)
   const columns = Math.max(1, Math.min(displayPins.length, availableColumns))
   const rows = Math.max(1, Math.ceil(displayPins.length / columns))
-  const faceSize = Math.min(56, cellWidth - 20)
+  const faceSize = Math.min(66, cellWidth - 10)
   const cellHeight = Math.max(cellWidth, faceSize + 60)
 
   const dropBot = (data: DataTransfer) =>

@@ -57,12 +57,9 @@ export function AgentAvatar({
   const sidebarSize = face ? 36 : 22
   const box = sidebar ? sidebarSize : size
   const badgeSize = runtimeBadgeSize(box) + 2
-  const backgroundRatio = 1.18
-  const discScale = !clustered && !uploaded ? backgroundRatio : 1
-  // A cluster's mask fixes its circle size, so inset the character instead.
-  const artworkScale = clustered ? 1 / backgroundRatio : 1
+  const artworkScale = 1 / 1.18
   // Center the badge on the lower-right arc, including on uploaded circular photos.
-  const badgeInset = (box - badgeSize) / 2 - (box * discScale) / Math.sqrt(8)
+  const badgeInset = (box - badgeSize) / 2 - box / Math.sqrt(8)
   const runtime = (
     <AgentProviderIcon provider={provider} style={{ width: '100%', height: '100%' }} />
   )
@@ -88,7 +85,7 @@ export function AgentAvatar({
               <span
                 data-avatar-background={botAvatarBackground(background)}
                 className="absolute left-0 top-0 rounded-full"
-                style={{ width: box, height: box, background: tint, scale: discScale }}
+                style={{ width: box, height: box, background: tint }}
               />
               <BotAvatarImage
                 file={botAvatarFile(agentId, picked)}
@@ -98,7 +95,7 @@ export function AgentAvatar({
               />
             </>
           )}
-          {showBadge && provider && (
+          {showBadge && !clustered && provider && (
             <AgentRuntimeBadge provider={provider} size={badgeSize} inset={badgeInset} />
           )}
         </>
@@ -130,6 +127,7 @@ function AgentRuntimeBadge({
   return (
     <span
       aria-hidden="true"
+      data-runtime-badge=""
       className="absolute flex items-center justify-center rounded-full bg-main p-px text-secondary"
       style={{ width: size, height: size, right: inset, bottom: inset }}
     >

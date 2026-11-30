@@ -170,10 +170,10 @@ export function ChannelMessage({
               // Your own agent's face and name open its session.
               open ? (
                 <button type="button" tabIndex={-1} onClick={open} className="rounded-full">
-                  <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={28} />
+                  <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={33} />
                 </button>
               ) : (
-                <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={28} />
+                <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={33} />
               )
             ) : (
               <Avatar

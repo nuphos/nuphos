@@ -178,6 +178,7 @@ function QuestionSourceIcon({ conversation, size = 16 }: { conversation: Source;
       avatar={conversation.avatar}
       provider={conversation.agentRuntime}
       size={size}
+      showBadge={false}
     />
   )
 }

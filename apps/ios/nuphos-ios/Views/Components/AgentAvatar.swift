@@ -7,6 +7,7 @@ struct AgentAvatar: View {
     var size: CGFloat = 24
     var showBadge = true
     var avatarBackground: String?
+    @Environment(\.layoutDirection) private var layoutDirection
     @AppStorage(BotAvatars.enabledKey, store: BotAvatars.defaults) private var enabled = true
 
     var body: some View {
@@ -37,7 +38,8 @@ struct AgentAvatar: View {
                     .overlay(alignment: .bottomTrailing) {
                         if showBadge, runtime != nil {
                             AgentRuntimeBadge(runtime: runtime, size: badgeSize)
-                                .offset(x: badgeOffset(badgeSize), y: badgeOffset(badgeSize))
+                                .offset(x: layoutDirection == .rightToLeft ? -badgeOffset(badgeSize) : badgeOffset(badgeSize),
+                                        y: badgeOffset(badgeSize))
                         }
                     }
                     .compositingGroup()
