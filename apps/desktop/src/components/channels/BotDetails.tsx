@@ -9,7 +9,6 @@ import {
   useBotDetailsOpen,
 } from '../../lib/botDetailsPanel'
 import { useChatSummaryDocked } from '../../lib/chatSummaryPanel'
-import { runtimeIsExecuting } from '../../lib/runtimeExecution'
 import { selectInboxQuestion } from '../../views/inbox/inboxSelection'
 import { useBypassControl } from '../agent/panel/sessionBypass'
 import { sessionDesktopsOf } from '../agent/panel/shells'
@@ -186,7 +185,6 @@ export function BotDetailsPanel({
               sessionDesktopsOf(teamId, { runtimeState: botState, foreign: !owned }).canOpen ===
               true
             }
-            replying={runtimeIsExecuting(botState)}
             onEdited={onEdited}
           />
         }
