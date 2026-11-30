@@ -112,10 +112,15 @@ export class Viewer {
 
     for (let ty = y; ty < y + height; ty += TILE)
       for (let tx = x; tx < x + width; tx += TILE)
-        at += this.tile(tiles, at, { x: tx, y: ty }, {
-          width: Math.min(TILE, x + width - tx),
-          height: Math.min(TILE, y + height - ty),
-        })
+        at += this.tile(
+          tiles,
+          at,
+          { x: tx, y: ty },
+          {
+            width: Math.min(TILE, x + width - tx),
+            height: Math.min(TILE, y + height - ty),
+          },
+        )
     if (at !== tiles.length) throw new Error(`${String(tiles.length - at)} bytes left over`)
   }
 

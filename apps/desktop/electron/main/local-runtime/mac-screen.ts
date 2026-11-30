@@ -281,9 +281,7 @@ export function macScreenDeps(
         openMacScreen(pool, sessionId, () => {
           host.ask?.()
 
-          return windows
-            ? Promise.resolve()
-            : startHost(pool, host.binary(), host.ownPermissions)
+          return windows ? Promise.resolve() : startHost(pool, host.binary(), host.ownPermissions)
         }),
       instances,
     ),

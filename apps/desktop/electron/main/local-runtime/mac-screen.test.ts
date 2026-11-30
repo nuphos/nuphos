@@ -49,13 +49,8 @@ test('a Mac, or a Linux computer on X11 with x0vncserver, shows its screen', () 
 // one to hand over: the CLI would advertise a screen it cannot serve.
 test('Windows shows its screen under the app and not from the CLI', () => {
   const windows = (versions: Partial<NodeJS.ProcessVersions>) =>
-    enableMacScreen(
-      newPool(),
-      () => undefined,
-      'win32',
-      {},
-      versions as NodeJS.ProcessVersions,
-    ) !== null
+    enableMacScreen(newPool(), () => undefined, 'win32', {}, versions as NodeJS.ProcessVersions) !==
+    null
 
   assert.equal(windows({ electron: '40.0.0' }), true)
   assert.equal(windows({}), false)
