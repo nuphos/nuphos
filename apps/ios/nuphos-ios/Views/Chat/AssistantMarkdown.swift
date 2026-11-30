@@ -91,6 +91,19 @@ struct AssistantMarkdown: View {
         theme.spacings.list = 4
         return theme
     }
+
+    /// A Bot's instructions in Bot details: the bubble layout in secondary text,
+    /// subheadline in the body colour, no larger than the card's title.
+    static var instructionsTheme: MarkdownTheme {
+        var theme = bubbleTheme
+        #if canImport(UIKit)
+        theme.colors.body = UIColor(Theme.body)
+        theme.fonts.body = Theme.Text.uiFont(.subheadline)
+        theme.fonts.bold = Theme.Text.uiFont(.subheadline, weight: .semibold)
+        theme.fonts.italic = Theme.Text.italicUIFont(.subheadline)
+        #endif
+        return theme
+    }
 }
 
 /// The user's own words in the same label, as typed: no Markdown, every line

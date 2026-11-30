@@ -160,7 +160,7 @@ struct BotInstructionsCard: View {
                     Text("None yet").foregroundStyle(Theme.muted)
                 } else {
                     // Markdown, as Desktop shows them (#4697), each typed line kept as in a chat post.
-                    AssistantMarkdown(text: instructions, theme: AssistantMarkdown.bubbleTheme, keepsLineBreaks: true, underlinesLinks: true, onLink: onLink)
+                    AssistantMarkdown(text: instructions, theme: AssistantMarkdown.instructionsTheme, keepsLineBreaks: true, underlinesLinks: true, onLink: onLink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("bot-instructions-text")

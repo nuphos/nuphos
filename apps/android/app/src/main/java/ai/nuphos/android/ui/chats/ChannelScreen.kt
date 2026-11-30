@@ -402,7 +402,8 @@ private fun BotInstructionsCard(botId: String, onLink: (String) -> Unit) {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Markdown, as Desktop shows them (#4697), each typed line kept as in a chat post.
             else -> androidx.compose.foundation.text.selection.SelectionContainer {
-                MarkdownText(instructions, Modifier.testTag("bot-instructions-text"), onLink = onLink, compact = true)
+                MarkdownText(instructions, Modifier.testTag("bot-instructions-text"), onLink = onLink, compact = true,
+                    bodyStyle = MaterialTheme.typography.bodyMedium)
             }
         }
     }
