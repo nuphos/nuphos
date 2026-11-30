@@ -24,7 +24,7 @@ import {
   desktopKey,
   getVaultItemForComputer,
   offerComputerKey,
-  vaultOwnersSharingWithComputer,
+  vaultItemsSharedWithComputer,
 } from '@/lib/vault-computer'
 
 const KEY = Buffer.alloc(32, 1).toString('base64')
@@ -294,7 +294,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     expect((await getVaultItemForComputer(user, box, 'token')).item.ciphertext).toBe('c3')
   })
 
-  test('a computer learns whose vaults share an item with it, and nothing more', async () => {
+  test('a computer lists the items shared with it, and nothing more', async () => {
     const box = { userId: randomUUID(), deviceId: randomUUID() }
     const sharing = async (shareIt: boolean) => {
       const user = randomUUID()
@@ -320,16 +320,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     await addVaultDevice(pending, 'box', KEY, box)
     await put(pending, 'token', 'c1', keysFor(laptop.id))
 
-    const owners = await vaultOwnersSharingWithComputer(box, 'token')
+    const { vaults, items: shared } = await vaultItemsSharedWithComputer(box)
 
     // Random ids are no users: who they are, with no name.
-    expect(owners).toHaveLength(2)
-    expect(owners).toContainEqual({ userId: alice, name: '' })
-    expect(owners).toContainEqual({ userId: bob, name: '' })
-    expect(await vaultOwnersSharingWithComputer(box, 'other')).toEqual([])
-    expect(
-      await vaultOwnersSharingWithComputer({ ...box, deviceId: randomUUID() }, 'token'),
-    ).toEqual([])
+    expect(shared).toHaveLength(2)
+    expect(shared).toContainEqual({ userId: alice, name: '', item: 'token' })
+    expect(shared).toContainEqual({ userId: bob, name: '', item: 'token' })
+    // The one that shares nothing is still a vault it is in; the pending one is not.
+    expect(vaults).toHaveLength(3)
+    expect(vaults).not.toContain(pending)
+    expect(await vaultItemsSharedWithComputer({ ...box, deviceId: randomUUID() })).toEqual({
+      vaults: [],
+      items: [],
+    })
   })
 
   test('Desktop reads what its owner and others share with its computer, with its one key', async () => {
@@ -356,9 +359,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     await approveVaultDevice(alice, cliDevice.id)
     expect(await desktopKey(cli)).toBeNull()
 
-    const owners = await vaultOwnersSharingWithComputer(mac, 'token')
+    const { items: shared } = await vaultItemsSharedWithComputer(mac)
 
-    expect(new Set(owners.map((owner) => owner.userId))).toEqual(new Set([alice, bob]))
+    expect(new Set(shared.map((entry) => entry.userId))).toEqual(new Set([alice, bob]))
     expect(await getVaultItemForComputer(bob, mac, 'token')).toMatchObject({
       deviceId: desktop.id,
       item: { ciphertext: 'bob', keys: keysFor(desktop.id) },

@@ -154,22 +154,15 @@
     <string name="shell_voice_reset_prompt">Restablecer prompt</string>
     <string name="shell_desktop">Escritorio</string>
     <string name="shell_desktop_decode_failed">No se pudo decodificar este escritorio. Reintenta para iniciar una conexión nueva.</string>
-    <string name="shell_desktop_connecting">Conectando…</string>
-    <string name="shell_desktop_mac_shared">Tienes la pantalla de esta computadora; el agente también puede seguir usándola.</string>
-    <string name="shell_desktop_in_control">Tienes el control. Devuélvelo para que el agente pueda usar este escritorio.</string>
-    <string name="shell_desktop_watching">Mirando. Toma el control para usar el puntero y el teclado.</string>
     <string name="shell_desktop_failed">Falló la conexión con el escritorio.</string>
     <string name="shell_desktop_closed">Escritorio cerrado.</string>
     <string name="shell_desktop_hand_back">Devolver</string>
     <string name="shell_desktop_take_over">Tomar el control</string>
     <string name="shell_desktop_picture">Imagen del escritorio remoto</string>
     <string name="shell_desktop_frame">Fotograma del escritorio remoto</string>
-    <string name="shell_desktop_keyboard_help">Toca para hacer clic, mantén pulsado para clic derecho o arrastra la imagen. Escribe el texto abajo y toca Escribir para enviarlo a este escritorio.</string>
-    <string name="shell_desktop_scroll_up">Desplazar arriba</string>
-    <string name="shell_desktop_scroll_down">Desplazar abajo</string>
     <string name="shell_desktop_type_on">Escribir en el escritorio</string>
-    <string name="shell_desktop_typing">Escribiendo…</string>
-    <string name="shell_desktop_type">Escribir</string>
     <string name="shell_inbox_snoozed">Pospuestas</string>
     <string name="shell_inbox_unsnooze">Dejar de posponer</string>
+    <string name="desktop_fit_window">Ajustar a la ventana delantera</string>
+    <string name="desktop_show_whole">Mostrar todo el escritorio</string>
 </resources>

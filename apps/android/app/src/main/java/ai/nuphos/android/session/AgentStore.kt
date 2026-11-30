@@ -120,9 +120,74 @@ class AgentStore(
         refreshRequests.start(storeScope) {
             if (selectedTeam == null) loadTeams()
             else kotlinx.coroutines.coroutineScope {
+                // First, so the list read below finds the archived rows already being read.
+                launch { loadArchived() }
                 launch { reload() }
                 launch { loadChannels() }
             }
+        }
+    }
+
+    // MARK: Archived (iOS #4993)
+
+    /** The user's own archived conversations, the most recently archived first. */
+    var archived by mutableStateOf<List<AgentConversation>>(emptyList())
+        private set
+    var archivedFailed by mutableStateOf(false)
+        private set
+    /** Whether the read that failed was a next page, so Retry repeats that read. */
+    var archivedFailedMore by mutableStateOf(false)
+        private set
+    var archivedLoading by mutableStateOf(false)
+        private set
+    private var archivedCursor by mutableStateOf<String?>(null)
+    val archivedHasMore get() = archivedCursor != null
+    private var archivedGeneration = 0
+    private var archivedTeam: String? = null
+
+    private fun clearArchived() {
+        archivedGeneration++
+        archivedTeam = null
+        archived = emptyList()
+        archivedFailed = false
+        archivedFailedMore = false
+        archivedLoading = false
+        archivedCursor = null
+    }
+
+    /** The first page again, or the next one. A failed read keeps the rows already shown. */
+    suspend fun loadArchived(more: Boolean = false) {
+        if (disposed || !hasAiAccess()) return
+        val team = selectedTeam?.id ?: return
+        if (more && (archivedLoading || archivedTeam != team)) return
+        if (archivedTeam != team) clearArchived()
+        archivedTeam = team
+        val generation = if (more) archivedGeneration else ++archivedGeneration
+        val workspace = workspaceRevision
+        fun current() = !disposed && hasAiAccess() && selectedTeam?.id == team && workspaceRevision == workspace && generation == archivedGeneration
+        archivedLoading = true
+        try {
+            val page = NuphosApi.conversations(
+                token = token,
+                teamId = team,
+                cursor = if (more) archivedCursor else null,
+                limit = pageSize,
+                scope = ConversationScope.Mine,
+                archived = true,
+            )
+            if (!current()) return
+            archived = ArchivedList.merge(archived, page.rows, team, more)
+            archivedCursor = if (page.hasMore) page.nextCursor else null
+            archivedFailed = false
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (current()) {
+                archivedFailed = true
+                archivedFailedMore = more
+            }
+        } finally {
+            if (generation == archivedGeneration) archivedLoading = false
         }
     }
 
@@ -456,6 +521,8 @@ class AgentStore(
 
     private fun resetHistory() {
         botPins.reset()
+        // A search clears the history as well, and the archived rows are not part of it.
+        if (archivedTeam != selectedTeam?.id) clearArchived()
         runtimesGeneration++
         runtimesListedFor = null
         hasRuntimes = null
@@ -511,6 +578,7 @@ class AgentStore(
         ConversationActions.archive(token, session.teamId, session.sessionId, archived)
         session.reloadFromServer()
         reload()
+        loadArchived()
     }
 
     var rowActionSessionId: String? by mutableStateOf(null)
@@ -582,7 +650,10 @@ class AgentStore(
             // A retained confirmation must not invert a concurrently changed archive state.
             require((detail.archivedAt != null) == row.isArchived)
             ConversationActions.archive(token, team, current.sessionId, archive)
-            if (valid()) reload()
+            if (valid()) {
+                reload()
+                loadArchived()
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -698,7 +769,7 @@ class AgentStore(
             val result = try { action(archive) } finally { if (archivingBotId == botId) archivingBotId = null }
             val quiet = result == BotArchive.Result.Archived || (result is BotArchive.Result.NotChanged && result.reason == null)
             if (!quiet) BotArchiveIssues.put(signedIn, BotArchiveIssues.Issue(team, botId, botTitle, result), signInEpoch)
-            if (allowed()) storeScope.launch { reload(); loadChannels() }
+            if (allowed()) storeScope.launch { reload(); loadChannels(); loadArchived() }
         }
     }
 
@@ -1037,6 +1108,8 @@ class AgentStore(
             return
         }
         listRuntimes(force = false)
+        // Once for each team: a list poll does not read the archived rows again.
+        if (archivedTeam != team.id) storeScope.launch { loadArchived() }
         loadGeneration += 1
         isLoadingMore = false
         val generation = loadGeneration
@@ -1187,6 +1260,7 @@ class AgentStore(
         unlinkingSessionId = null
         unlinkError = null
         resetHistory()
+        clearArchived()
         storeScope.coroutineContext[Job]?.cancel()
         sessions.values.forEach { it.disposeForConsent() }
         sessions.clear()

@@ -251,10 +251,9 @@ export function SidebarSectionList({
                           return rowSessionId ? (
                             <div
                               key={item.key}
-                              data-task-reflow-key={item.task && !item.bot ? item.key : undefined}
+                              data-task-reflow-key={item.key}
                               className={clsx(
                                 't-collapse t-sidebar-session t-stagger relative transition-opacity duration-150',
-                                item.task && !item.bot && !item.botNested && 't-task-row',
                                 item.taskDivider && 'mt-2 border-t border-line-control/60 pt-2',
                                 archivingIds.has(rowSessionId) ? 'is-hiding' : 'is-shown',
                               )}

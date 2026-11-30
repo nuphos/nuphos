@@ -107,6 +107,47 @@ test("the agent's commands are listed A to Z", () => {
   ])
 })
 
+test('a scoped skill matches past its scope and at each word, prefix matches first', () => {
+  const skills = [
+    { name: 'team:nuphos-api', description: '' },
+    { name: 'team:nuphos-visualize', description: '' },
+    { name: 'personal:video-notes', description: '' },
+    { name: 'team:k8s-monitoring', description: '' },
+    { name: 'visit', description: '' },
+  ]
+
+  assert.deepEqual(matchSlashOptions(skills, [], 'vi').map(label), [
+    'agent:visit',
+    'agent:personal:video-notes',
+    'agent:team:nuphos-visualize',
+  ])
+  assert.deepEqual(matchSlashOptions(skills, [], 'nu').map(label), [
+    'agent:team:nuphos-api',
+    'agent:team:nuphos-visualize',
+  ])
+  assert.deepEqual(matchSlashOptions(skills, [], 'team:nuphos-v').map(label), [
+    'agent:team:nuphos-visualize',
+  ])
+  assert.deepEqual(matchSlashOptions(skills, [], 'VI').map(label).length, 3)
+  // Usage orders within a tier, never across one.
+  assert.deepEqual(
+    matchSlashOptions(skills, [], 'vi', true, { 'team:nuphos-visualize': 9 }).map(label)[0],
+    'agent:visit',
+  )
+  // A word must start with the query; a letter inside one does not count.
+  assert.deepEqual(matchSlashOptions(skills, [], 'sual'), [])
+  assert.deepEqual(matchSlashOptions(skills, [], '-'), [])
+})
+
+test('/vi + Enter completes the scoped skill', () => {
+  const options = matchSlashOptions([{ name: 'team:nuphos-visualize', description: '' }], [], 'vi')
+
+  assert.equal(
+    label(slashEnterTarget(options, 'vi', { active: -1, armed: false })),
+    'agent:team:nuphos-visualize',
+  )
+})
+
 test('mid-message, the menu offers only the agent commands', () => {
   assert.deepEqual(matchSlashOptions(agent, commands, 'mo', false).map(label), ['agent:model'])
   assert.deepEqual(matchSlashOptions([], commands, 'f', false), [])

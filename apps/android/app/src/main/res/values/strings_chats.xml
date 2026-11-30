@@ -49,6 +49,7 @@
     <string name="chats_scroll_to_latest">Scroll to latest</string>
     <string name="chats_post_actions">Post actions</string>
     <string name="chats_select_text">Select Text</string>
+    <string name="chats_answered_in_inbox">Answered in Inbox</string>
     <string name="chats_reply">Reply</string>
     <string name="chats_copy">Copy</string>
     <string name="chats_usage_resets">Usage %1$s.</string>

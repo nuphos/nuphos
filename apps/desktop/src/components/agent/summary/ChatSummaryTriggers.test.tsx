@@ -49,7 +49,17 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
+const scrolled: Element[] = []
+
+Object.defineProperty(dom.HTMLElement.prototype, 'scrollIntoView', {
+  configurable: true,
+  value(this: Element) {
+    scrolled.push(this)
+  },
+})
+
 const { createRoot } = await import('react-dom/client')
+const { showBotTrigger } = await import('../../../lib/botDetailsPanel')
 const { ChatSummaryTriggers } = await import('./ChatSummaryTriggers')
 const { AdvancedPage } = await import('../EditBotPages')
 
@@ -65,11 +75,15 @@ const editBot = () =>
   })
 const summary = () => createElement(ChatSummaryTriggers, { teamId: 'team', sessionId: 'bot' })
 
+const roots: { unmount: () => void }[] = []
+
 async function mount(element = summary()) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
+
+  roots.push(root)
 
   await act(async () => {
     root.render(element)
@@ -117,6 +131,46 @@ test('a Task summary row asks here to change it, with no Edit', async () => {
   )
   assert.ok(container.textContent?.includes('Ask here to change this trigger.'))
   assert.ok(![...container.querySelectorAll('button')].some((b) => b.textContent === 'Edit'))
+})
+
+/** Lets the row's scroll, queued for the next frame, run. */
+const nextFrame = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+test('a chat line naming a Trigger opens and scrolls to its row, before or after it loads', async () => {
+  // Earlier lists are still drawn and would take the ask; only this one may.
+  await act(async () => roots.splice(0).forEach((root) => root.unmount()))
+  dom.document.body.replaceChildren()
+  scrolled.length = 0
+  // Asked before the list is drawn: the row opens once the Triggers load.
+  showBotTrigger('bot', 'trg-1')
+  const early = await mount()
+
+  await nextFrame()
+  const row = early.querySelector('#trigger-row-trg-1')
+
+  assert.ok(row, 'the Task summary row carries the id the chat line scrolls to')
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(scrolled, [row])
+
+  // Asked while the list is drawn: the closed row opens and scrolls into view again.
+  await act(async () => row.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click())
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'false')
+  await act(async () => showBotTrigger('bot', 'trg-1'))
+  await nextFrame()
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(scrolled, [row, row])
+
+  // A Trigger this chat does not have opens nothing.
+  await act(async () => showBotTrigger('bot', 'trg-other'))
+  await nextFrame()
+  assert.deepEqual(scrolled, [row, row])
+})
+
+test('Edit Bot draws the same row without the id', async () => {
+  const container = await mount(editBot())
+
+  assert.ok(container.querySelector('button[aria-expanded]'))
+  assert.equal(container.querySelector('#trigger-row-trg-1'), null)
 })
 
 test('a zoned schedule stays on one short line, and a paused row says nothing the switch does not', async () => {

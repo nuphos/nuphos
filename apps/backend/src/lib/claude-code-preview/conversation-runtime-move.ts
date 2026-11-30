@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { updateConversationSettings } from '@/lib/agent/db/settings-history'
+import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { deliverWaitingAnswers, wakeWhereReplyFailed } from '@/lib/agent/deliver-waiting-answers'
 import { claimAgentRunForSession } from '@/lib/agent/run-admission'
@@ -121,6 +122,11 @@ export async function moveConversationRuntime(
       ({ kept }) => kept,
       () => (sameProvider ? (saved ?? {}) : undefined),
     )
+    const from = parseLocalRuntimeId(conversation.runtimeId ?? '')
+    const to = parseLocalRuntimeId(target.id)
+    // Every agent on one computer works in the same home, so a move between them leaves none.
+    const sameComputer =
+      from !== undefined && from.userId === to?.userId && from.deviceId === to.deviceId
     const by: SettingsChangeBy = {
       ...(options.by ??
         (options.reason
@@ -152,14 +158,18 @@ export async function moveConversationRuntime(
         ...(sourceUrl ? { $addToSet: { previousRuntimeUrls: sourceUrl } } : {}),
         // The destination starts a new home generation, so the one left behind is
         // reclaimed from the archive queue on the runtime that holds it.
-        $inc: { sessionHomeEpoch: 1 },
-        $push: {
-          archiveHomePendingEpochs: {
-            epoch: latest?.sessionHomeEpoch ?? 0,
-            runtimeId: conversation.runtimeId ?? null,
-            provider,
-          },
-        },
+        ...(sameComputer
+          ? {}
+          : {
+              $inc: { sessionHomeEpoch: 1 },
+              $push: {
+                archiveHomePendingEpochs: {
+                  epoch: latest?.sessionHomeEpoch ?? 0,
+                  runtimeId: conversation.runtimeId ?? null,
+                  provider,
+                },
+              },
+            }),
         // A move leaves the conversation exactly where a brand-new one starts:
         // no session anywhere. It used to mint `openabSessionId: randomUUID()`
         // with forceNew, but that id is not in the runtime's namespace, and

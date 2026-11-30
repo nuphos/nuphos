@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.runtime.saveable.rememberSaveable
 import ai.nuphos.android.session.ConversationNesting
+import ai.nuphos.android.session.ArchivedList
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -224,6 +225,13 @@ fun AgentPage(
                 Button(onClick = { scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_retry_history)) }
             }
         }
+        val showsArchived = ArchivedList.showsEntry(store.archived, store.archivedFailed)
+        var showArchived by rememberSaveable { mutableStateOf(false) }
+        val openArchived = { showArchived = true }
+        if (showArchived) ArchivedSheet(onDismiss = { showArchived = false }) { row ->
+            showArchived = false
+            nav.navigate("conversation/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
+        }
         PullToRefreshBox(
             isRefreshing = store.isRefreshing && !showInitialLoading,
             onRefresh = store::refresh,
@@ -258,6 +266,10 @@ fun AgentPage(
                         body = stringResource(if (store.search.isNotEmpty()) R.string.agent_no_search_matches
                             else if (showComposer) R.string.no_chats_body
                             else R.string.agent_start_task_beside),
+                        // A search has no archived rows to offer, as on iOS.
+                        footer = if (store.search.isEmpty() && showsArchived) {
+                            { ArchivedRow(openArchived, Modifier.padding(top = 16.dp), centered = true) }
+                        } else null,
                     ) }
                 }
                 else -> {
@@ -305,6 +317,8 @@ fun AgentPage(
                                 }
                             }
                         }
+                        // Last, below Load more: archived rows are not part of the pages above.
+                        if (showsArchived) item(key = "tasks:archived") { ArchivedRow(openArchived, Modifier.fillMaxWidth()) }
                     }
                 }
             }
@@ -493,6 +507,7 @@ fun EmptyState(
     body: String,
     action: String? = null,
     onAction: (() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
@@ -507,6 +522,7 @@ fun EmptyState(
         if (action != null && onAction != null) {
             Button(onClick = onAction, modifier = Modifier.padding(top = 16.dp)) { Text(action) }
         }
+        footer?.invoke()
     }
 }
 

@@ -48,6 +48,7 @@
     <string name="chats_scroll_to_latest">捲動到最新訊息</string>
     <string name="chats_post_actions">訊息動作</string>
     <string name="chats_select_text">選取文字</string>
+    <string name="chats_answered_in_inbox">已在收件匣回答</string>
     <string name="chats_reply">回覆</string>
     <string name="chats_copy">複製</string>
     <string name="chats_usage_resets">用量%1$s。</string>

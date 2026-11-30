@@ -369,8 +369,10 @@ object AgentChatApi {
         token: String,
         query: List<Pair<String, String>> = emptyList(),
         body: JsonValue? = null,
+        encodedPath: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
-        val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().addPathSegments(path).apply {
+        val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().apply {
+            if (encodedPath) addEncodedPathSegments(path) else addPathSegments(path)
             query.forEach { (k, v) -> addQueryParameter(k, v) }
         }.build()
         val builder = Request.Builder()
