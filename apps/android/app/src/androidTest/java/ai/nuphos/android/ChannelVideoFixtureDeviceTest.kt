@@ -28,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -119,7 +120,17 @@ class ChannelVideoFixtureDeviceTest {
         render()
         compose.onNodeWithContentDescription("clip.mp4").performClick()
         compose.waitUntil(5_000) { has("2 / 2") }
+        capture("opened")
         compose.waitUntil(8_000) { ready() }
+        capture("ready")
+    }
+
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        val bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = File(inst.targetContext.applicationContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
+        File(dir, "video-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
     }
 
     @Test fun itPagesToTheImageBesideIt() {
