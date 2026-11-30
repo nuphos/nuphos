@@ -25,6 +25,10 @@ jobs:
           node-version: 24
       - name: Stage the win32-x64 bundle
         run: node local-runtime/prepare.mjs --targets win32-x64 --no-openab
+      - name: What the driver says a tool takes
+        run: |
+          ./build/local-runtime/win32-x64/cua-driver.exe describe set_value || true
+          ./build/local-runtime/win32-x64/cua-driver.exe describe type_text || true
       - name: Drive Computer Use on this desktop
         run: node scripts/windows-cua-shots.ts build/local-runtime/win32-x64 scripts/shots-plan.json shots
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
