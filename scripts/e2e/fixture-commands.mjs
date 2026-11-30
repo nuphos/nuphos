@@ -9,6 +9,38 @@ export function scriptedUpdates({ send, sessionId, text }) {
   const trigger = /E2E_TRIGGER_CARD:([\da-f]{24})/.exec(text)?.[1]
 
   if (trigger) triggerCard({ send, sessionId, trigger })
+  if (text.includes('E2E_STEP:')) workSteps({ send, sessionId, text })
+}
+
+// `E2E_STEP:<words>|` (#5087): MCP calls that say what they are for, one per part, each
+// running a while and ending before the next starts. Timed, so a held turn shows them pass.
+function workSteps({ send, sessionId, text }) {
+  for (const [index, match] of [...text.matchAll(/E2E_STEP:([^|]+)\|/g)].entries()) {
+    const toolCallId = randomUUID()
+    const update = (fields, at) =>
+      setTimeout(
+        () =>
+          send({
+            method: 'session/update',
+            params: { sessionId, update: { toolCallId, ...fields } },
+          }),
+        at,
+      )
+    const started = 4_000 + index * 3_000
+
+    update(
+      {
+        sessionUpdate: 'tool_call',
+        title: 'mcp__nuphos-tools__channel_read',
+        kind: 'other',
+        status: 'in_progress',
+        rawInput: { description: match[1].trim() },
+      },
+      started,
+    )
+    // Over before the next one starts: in that quiet the words it said stand.
+    update({ sessionUpdate: 'tool_call_update', status: 'completed' }, started + 1_800)
+  }
 }
 
 // E2E_TRIGGER_CARD:<id>: the agent changes that Trigger with the triggers skill's script,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { botWorkOf, runStartedAt, stepOf, workSince } from './botWork.ts'
+import { botWorkOf, heldWords, runStartedAt, stepOf, workSince } from './botWork.ts'
 
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 import type { Run } from '../sidebar/bot-activity.ts'
@@ -175,9 +175,58 @@ test('a question and background work show no time', () => {
 
 test('an active plan is shown as a step without inventing a tool', () => {
   assert.deepEqual(stepOf(turn({ phase: 'plan', label: 'Inspect fictional project', tools: [] })), {
-    kind: 'plan',
-    title: 'Inspect fictional project',
+    kind: 'words',
+    text: 'Inspect fictional project',
   })
+})
+
+test("the agent's own words for a call outrank the command and the tool's name", () => {
+  const running = {
+    id: 'call-1',
+    status: 'in_progress',
+    title: 'mcp__nuphos-tools__channel_post',
+    description: 'Checking how the\n  Bot list is filtered',
+    terminal: { terminalId: 't1', command: 'rg --files', status: 'running' as const },
+  }
+
+  assert.deepEqual(stepOf(turn({ tools: [running] })), {
+    kind: 'words',
+    text: 'Checking how the Bot list is filtered',
+  })
+  // A call that is over does not describe live work; the running shell does.
+  assert.deepEqual(stepOf(turn({ tools: [{ ...running, status: 'completed' }] })), {
+    kind: 'command',
+    command: 'rg --files',
+  })
+  // Without words, the raw title stands as it did before.
+  assert.deepEqual(
+    stepOf(turn({ tools: [{ id: 'c', status: 'in_progress', title: 'Terminal' }] })),
+    { kind: 'tool', title: 'Terminal' },
+  )
+})
+
+test('the bubble keeps the last words through the quiet between two calls', () => {
+  const said = turn({
+    tools: [
+      { id: 'c', status: 'in_progress', title: 'mcp__a__b', description: 'Reading the plan' },
+    ],
+  })
+
+  assert.equal(heldWords('', said, true), 'Reading the plan')
+  // Between two calls nothing is running; the words stand rather than the dots.
+  assert.equal(heldWords('Reading the plan', turn(), true), 'Reading the plan')
+  // A question is not a step: its card in the chat answers it, so the dots return.
+  assert.equal(
+    heldWords(
+      'Reading the plan',
+      turn({ requests: [{ waitId: 'w', kind: 'x', createdAt: 1 }] }),
+      true,
+    ),
+    '',
+  )
+  // The turn is over: the next one starts from the dots again.
+  assert.equal(heldWords('Reading the plan', said, false), '')
+  assert.equal(heldWords('', turn(), true), '')
 })
 
 test("a tool call the Bot's turn waits on asks its owner, by the tool's title", () => {

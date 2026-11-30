@@ -10,9 +10,10 @@ import type { Run } from '../sidebar/bot-activity.ts'
 
 /** What a run is doing right now, as specific as its runtime says. */
 export type Step =
+  /** The agent's own plain words: the step it described, or its plan entry. */
+  | { kind: 'words'; text: string }
   | { kind: 'command'; command: string }
   | { kind: 'tool'; title: string }
-  | { kind: 'plan'; title: string }
   | { kind: 'thinking' }
 
 /**
@@ -28,9 +29,16 @@ export type BotWork =
 
 const RUNNING = new Set(['running', 'in_progress', 'pending'])
 
-/** The run's current step: a command in a shell, then a tool. */
+/**
+ * The run's current step: the words the agent put on the call it is running,
+ * then the command in a shell, then the tool's own name.
+ */
 export function stepOf(runtimeState: RuntimeExecution | undefined): Step {
   const tools = [...(runtimeState?.tools ?? [])].reverse()
+  // Why the call was made outranks what it runs: a command says only the latter.
+  const said = tools.find((tool) => RUNNING.has(tool.status ?? '') && tool.description)
+
+  if (said?.description) return { kind: 'words', text: oneLine(said.description) }
   const shell = tools.find((tool) => tool.terminal?.status === 'running' && tool.terminal.command)
 
   if (shell?.terminal?.command) return { kind: 'command', command: oneLine(shell.terminal.command) }
@@ -38,12 +46,30 @@ export function stepOf(runtimeState: RuntimeExecution | undefined): Step {
 
   if (tool?.title) return { kind: 'tool', title: oneLine(tool.title) }
   if (runtimeState?.phase === 'plan' && runtimeState.label)
-    return { kind: 'plan', title: runtimeState.label }
+    return { kind: 'words', text: oneLine(runtimeState.label) }
 
   return { kind: 'thinking' }
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+/**
+ * The words the chat's typing bubble shows: the step's own, and the last ones
+ * while a step says nothing, so the quiet between two calls does not flash the
+ * dots back. Empty is the dots: a bubble that is closed forgets what it said, so
+ * the next turn starts over, and a turn blocked on a question is not running a
+ * step any more — its card in the chat is what answers it.
+ */
+export function heldWords(
+  previous: string,
+  runtimeState: RuntimeExecution | undefined,
+  open: boolean,
+): string {
+  if (!open || runtimeState?.requests?.length) return ''
+  const step = stepOf(runtimeState)
+
+  return step.kind === 'words' ? step.text : previous
+}
 
 /** The sub-agents still at work or asking, in their listed order. */
 export function activeKids(kids: Run[]): Run[] {

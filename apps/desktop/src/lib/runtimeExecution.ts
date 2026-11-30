@@ -26,6 +26,8 @@ export type RuntimeExecution = {
     id: string
     status?: string
     title?: string
+    /** What the agent said this call is for, where it attached a description. */
+    description?: string
     kind?: string
     terminal?: {
       terminalId: string

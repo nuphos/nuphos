@@ -60,4 +60,53 @@ export const botWorkingDotsScenarios: Scenario[] = [
       await page.locator('[data-post-id]:visible').first().waitFor()
     },
   },
+  {
+    // #5087: the dots said only that the Bot was working. A call that describes
+    // itself says what it is doing, in the Bot's own words, in their place.
+    name: 'a working Bot says what it is doing, in its own words, under the chat',
+    run: async (page, stack) => {
+      const first = 'Reading the release notes for the Northwind demo'
+      const long =
+        'Comparing those release notes against the changelog, so the weekly summary names every change the demo project shipped'
+      const bubble = page.locator('[role="status"].t-panel-slide:visible').first()
+      const dots = async () => bubble.locator('.t-typing-dot').count()
+      const shot = async (name: string) => {
+        await page.evaluate(() => {
+          document.documentElement.classList.remove('dark')
+          document.documentElement.classList.add('light')
+        })
+        await page.screenshot({ path: `${artifacts}/bot-typing-${name}-light.png` })
+        await bubble.screenshot({ path: `${artifacts}/bot-typing-${name}-bubble-light.png` })
+      }
+
+      await send(
+        page,
+        `Summarise the release E2E_HOLD E2E_STEP:${first}| E2E_STEP:${long}| E2E_DELIVERY:bot-words`,
+      )
+      await until('the held turn to start', async () =>
+        agentEvents(stack).includes('start E2E_DELIVERY:bot-words'),
+      )
+      // Nothing said yet: the dots stand, as they always did.
+      await bubble.locator('.t-typing-dot').first().waitFor()
+      await shot('dots')
+      // The call says what it is for, and those words take the dots' place.
+      await bubble.getByText(first).waitFor()
+      if ((await dots()) > 0) throw new Error('The dots stayed beside the words the Bot said')
+      await shot('words')
+      // A longer one follows, cut to the single line the bubble keeps.
+      await bubble.getByText(long).waitFor()
+      await shot('words-long')
+      // Both calls are over and nothing else runs: the last words stand rather than
+      // flashing the dots back between two steps.
+      await page.waitForTimeout(3_000)
+      await bubble.getByText(long).waitFor()
+      if ((await dots()) > 0) throw new Error('The dots came back between two steps')
+      await page.locator('button[title="Stop"]:visible').click()
+      await until('the held turn to stop', async () =>
+        agentEvents(stack).includes('cancelled E2E_DELIVERY:bot-words'),
+      )
+      // The turn is over: the bubble closes, and the next one starts from the dots.
+      await page.getByRole('status', { name: 'E2E Bot is thinking' }).waitFor({ state: 'hidden' })
+    },
+  },
 ]

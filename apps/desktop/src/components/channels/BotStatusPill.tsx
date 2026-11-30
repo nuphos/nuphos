@@ -13,9 +13,10 @@ import type { BotWork, Step } from './botWork'
 import type { RefObject } from 'react'
 
 function stepText(step: Step): string {
+  if (step.kind === 'words') return step.text
   if (step.kind === 'command') return t('Running: {command}', { command: step.command })
   // A step's title already says what it does ("Context compacting"), as the chat shows it.
-  if (step.kind === 'tool' || step.kind === 'plan') return step.title
+  if (step.kind === 'tool') return step.title
 
   return t('Thinking…')
 }
