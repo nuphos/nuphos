@@ -48,6 +48,7 @@
     <string name="chats_scroll_to_latest">最新のメッセージへスクロール</string>
     <string name="chats_post_actions">メッセージの操作</string>
     <string name="chats_select_text">テキストを選択</string>
+    <string name="chats_answered_in_inbox">受信トレイで回答</string>
     <string name="chats_reply">返信</string>
     <string name="chats_copy">コピー</string>
     <string name="chats_usage_resets">使用量は%1$s。</string>

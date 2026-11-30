@@ -2226,11 +2226,13 @@ html.platform-darwin:not(.window-fullscreen) .workspace-corner-titlebar {
   --stagger-distance: 4px;
   --stagger-stagger: 0ms;
 }
+/* A row that slides on reorder has no entrance: React re-inserts the rows a move passes, and
+   each would replay it. */
 @starting-style {
-  .t-sidebar-session:not(.t-task-row)[data-open='true'] {
+  .t-sidebar-session:not([data-task-reflow-key])[data-open='true'] {
     grid-template-rows: 0fr;
   }
-  .t-sidebar-session:not(.t-task-row).is-shown > .t-stagger-line {
+  .t-sidebar-session:not([data-task-reflow-key]).is-shown > .t-stagger-line {
     opacity: 0;
     transform: translateY(var(--stagger-distance));
   }
