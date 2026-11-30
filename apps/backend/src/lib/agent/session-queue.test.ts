@@ -973,6 +973,76 @@ test('with Redis, the backstop finds a waiting queue without scanning the keyspa
 const realRedis = process.env.TEST_REDIS_URL ? new Redis(process.env.TEST_REDIS_URL) : null
 
 test.skipIf(!realRedis)(
+  'with Redis, a refused send is counted in place, one taken back stays gone, and a turn takes only what it ran',
+  async () => {
+    const client = realRedis!
+    const session = 'redis-requeue'
+    const key = `atlas:agentrun-pending:${OWNER}:${session}`
+    const stored = async () =>
+      (await listPendingUserMessages(OWNER, session)).map((m) => [m.renderedText, m.attempts])
+    const launch = async () => {
+      const [head] = await listPendingUserMessages(OWNER, session)
+
+      return { ...head!, chat: head!.chat! }
+    }
+    const enabled = config.redis.enabled
+
+    fakeRedis = client
+    config.redis.enabled = true
+    installQueuedTurnStarter(async () => {})
+    try {
+      // A take removes exactly its own message.
+      const victim = { ...human('victim', 'teammate'), id: 'victim' }
+      const attacker = { ...human('mine'), id: 'x|victim|' }
+
+      await enqueuePendingUserMessage(OWNER, session, victim)
+      await enqueuePendingUserMessage(OWNER, session, attacker)
+      expect((await takePendingUserMessages(OWNER, session, [attacker])).map((m) => m.id)).toEqual([
+        'x|victim|',
+      ])
+      expect(await stored()).toEqual([['victim', undefined]])
+      await client.del(key)
+
+      await enqueuePendingUserMessage(OWNER, session, human('sent'))
+      await enqueuePendingUserMessage(OWNER, session, human('behind'))
+      const sent = await launch()
+
+      // Refused while still listed: counted in place, ahead of what waited behind it.
+      await requeueTurnQueue(OWNER, session, [], sent, undefined, true)
+      expect(await stored()).toEqual([
+        ['sent', 1],
+        ['behind', undefined],
+      ])
+      // The refused turn's end leaves the counted copy; the retry's end takes it.
+      await takeLaunched(OWNER, session, sent)
+      expect(await stored()).toEqual([
+        ['sent', 1],
+        ['behind', undefined],
+      ])
+      await takeLaunched(OWNER, session, await launch())
+      expect(await stored()).toEqual([['behind', undefined]])
+
+      // Taken back while it started, then refused: not put back.
+      const head = await launch()
+
+      await takePendingUserMessages(OWNER, session, [head])
+      await requeueTurnQueue(OWNER, session, [], head, undefined, true)
+      expect(await stored()).toEqual([])
+
+      // A requeue sets no expiry.
+      await requeuePendingAtHead(OWNER, session, [human('alone')])
+      expect(await client.ttl(key)).toBe(-1)
+    } finally {
+      installQueuedTurnStarter(startQueuedTurn)
+      fakeRedis = null
+      config.redis.enabled = enabled
+      await client.del(key)
+      await client.srem(QUEUED_SESSIONS_KEY, `${OWNER}:${session}`)
+    }
+  },
+)
+
+test.skipIf(!realRedis)(
   'a queue and its index entry are stored in one write, so nothing between them can hide the queue',
   async () => {
     const client = realRedis!
