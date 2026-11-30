@@ -37,11 +37,12 @@ export function holdSession(session: TeamSession): void {
 
 /**
  * This replica's pass over the sessions it holds: it lets go of the ones nothing
- * will prompt again, then renews its claim on the rest.
+ * will prompt again — only the ones still claimed here, so a session another
+ * replica resumed for a turn of its own is left to it — then renews the rest.
  */
 export async function sweepHeldSessions(): Promise<void> {
   try {
-    await releaseArchivedSessions()
+    await releaseArchivedSessions(claimSession)
   } catch (error) {
     logError('agent.openab_session.release_failed', error, {})
   }

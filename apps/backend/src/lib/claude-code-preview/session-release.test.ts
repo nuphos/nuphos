@@ -12,13 +12,15 @@ import { agentRuns, createAgentRun, registerAgentRun } from '@/routes/agent/run-
 const endpoint = { url: 'wss://runtime.invalid/acp', authKey: 'fixture' }
 // The conversations the store reports as archived.
 let archived: string[] = []
+// What the holder script answers: 1 while this replica still holds the session.
+let claim = 1
 const closes: string[] = []
 
 useRedis({
   withRedis: (op) =>
     op({
       set: async () => 'OK',
-      eval: async () => 0,
+      eval: async () => claim,
     } as never),
 })
 
@@ -54,6 +56,7 @@ const held = (conversationId: string, extra: Partial<TeamSession> = {}): TeamSes
 
 beforeEach(() => {
   archived = []
+  claim = 1
   closes.length = 0
 })
 afterEach(() => {
@@ -112,6 +115,21 @@ test('keeps the session of an archived conversation a turn is starting on', asyn
   held('archived')
   archived = ['archived']
   registerAgentRun(createAgentRun('user', 'archived', 'run-starting'))
+  await sweepHeldSessions()
+
+  expect(sessionsByConversation.has('team:archived')).toBe(true)
+  expect(closes).toEqual([])
+})
+
+// The registered run only speaks for this replica. A turn that unarchived the
+// conversation may have resumed the same session on another one while the read of
+// the store ran, and `session/close` would take that turn's session down — the
+// holder claim is where that shows. The stale entry stays until a sweep finds the
+// claim free again.
+test('leaves a session another replica holds the claim on', async () => {
+  held('archived')
+  archived = ['archived']
+  claim = 0
   await sweepHeldSessions()
 
   expect(sessionsByConversation.has('team:archived')).toBe(true)

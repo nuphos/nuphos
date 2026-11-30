@@ -15,8 +15,15 @@ import type { TeamSession } from './team-openab-runtime'
  * An archived conversation is where that is safe to say: archiving reclaims the
  * session home, so the agent's own session is gone either way, and an unarchived
  * conversation's next prompt opens a session from the store.
+ *
+ * `holdsSession` is the same question across replicas: a turn that unarchived the
+ * conversation may have resumed this very session elsewhere while the read ran,
+ * and the holder claim is where that shows. Passed in because the claim's own
+ * sweep is what calls this.
  */
-export async function releaseArchivedSessions(): Promise<number> {
+export async function releaseArchivedSessions(
+  holdsSession: (session: TeamSession) => Promise<boolean>,
+): Promise<number> {
   const byTeam = new Map<string, TeamSession[]>()
 
   for (const session of sessionsByConversation.values()) {
@@ -33,6 +40,7 @@ export async function releaseArchivedSessions(): Promise<number> {
 
     for (const session of sessions) {
       if (!archived.has(session.conversationId)) continue
+      if (!(await holdsSession(session))) continue
       if (releaseSession(session)) released += 1
     }
   }
