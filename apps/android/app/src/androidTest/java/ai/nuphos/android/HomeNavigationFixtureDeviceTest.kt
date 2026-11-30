@@ -73,6 +73,8 @@ class HomeNavigationFixtureDeviceTest {
     private lateinit var savedConfiguration: Configuration
     private lateinit var savedMetrics: DisplayMetrics
     @Volatile private var archiveFailure = false
+    @Volatile private var computerNotificationsFixture = false
+    @Volatile private var subscribedComputer = false
     @Volatile private var archived = false
     @Volatile private var historyFailure = false
     @Volatile private var historyFamilies = false
@@ -81,6 +83,7 @@ class HomeNavigationFixtureDeviceTest {
     @Volatile private var runtimeRemoved = false
     @Volatile private var runtimeReplaced = false
     @Volatile private var signedInAgain = false
+    private val createdBots = CopyOnWriteArrayList<String>()
     private lateinit var plansStore: PlansStore
     private lateinit var app: NuphosApplication
     private lateinit var agent: AgentStore
@@ -115,6 +118,10 @@ class HomeNavigationFixtureDeviceTest {
                 val runtimeCatalog = request.method == "GET" && path in setOf("/teams/${a.id}/agent-runtimes", "/teams/${b.id}/agent-runtimes")
                 val runtimeQuotas = request.method == "GET" && path in setOf("/teams/${a.id}/agent-runtimes/quota", "/teams/${b.id}/agent-runtimes/quota")
                 val devices = request.method == "GET" && path == "/agent/devices" && request.url.queryParameter("teamId") in setOf(a.id,b.id)
+                val subscriptions = computerNotificationsFixture && path == "/push/computer-subscriptions" &&
+                    request.method == "GET"
+                val updateSubscription = computerNotificationsFixture && path == "/push/computer-subscriptions/fixture-mac" &&
+                    request.method == "PUT"
                 val teamRead = request.method == "GET" && path == "/teams"
                 val discovery = request.method == "GET" && path == "/teams/discoverable"
                 val favorites = request.method == "GET" && path in setOf("/teams/${a.id}/favorites", "/teams/${b.id}/favorites")
@@ -127,10 +134,14 @@ class HomeNavigationFixtureDeviceTest {
                 val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members")
                 val browsing = request.method == "GET" && path in setOf("/teams/${a.id}/monitoring/overview", "/teams/${b.id}/monitoring/overview")
+                val policy = request.method == "GET" && path == "/agent/plan-approval-policy" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val mfa = request.method == "GET" && path == "/auth/mfa"
                 val mfaSetup = request.method == "POST" && path == "/auth/mfa/totp/setup"
                 val endSession = request.method == "DELETE" && path == "/auth/sessions/current"
-                if (!mfa && !mfaSetup && !endSession && !runtimeCatalog && !runtimeQuotas && !devices && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !browsing && !credentials && !archive && !detail) unexpected += request
+                val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
+                val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
+                    path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !policy && !browsing && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     runtimeCatalog -> {
@@ -138,7 +149,16 @@ class HomeNavigationFixtureDeviceTest {
                         if (runtimeCatalogFailure) { code = 503; "{}" } else if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"managed"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"}]}"""
                     }
                     runtimeQuotas -> """{"quotas":[]}"""
-                    devices -> """{"devices":[]}"""
+                    subscriptions -> if (subscribedComputer) """{"deviceIds":["fixture-mac"]}""" else """{"deviceIds":[]}"""
+                    updateSubscription -> {
+                        val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+                        subscribedComputer = JsonValue.parse(body)?.get("enabled")?.boolValue
+                            ?: error("Missing subscription preference")
+                        """{"ok":true}"""
+                    }
+                    devices -> if (computerNotificationsFixture)
+                        """{"devices":[{"deviceId":"fixture-mac","label":"Fixture Mac","online":true},{"deviceId":"fixture-other","label":"Other computer","online":false}]}"""
+                    else """{"devices":[]}"""
                     teamRead -> { """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
                     discovery -> "{\"teams\":[]}"
                     archive -> {
@@ -148,8 +168,8 @@ class HomeNavigationFixtureDeviceTest {
                     }
                     detail -> """{"sessionId":"fixture-chat","title":"Synthetic active conversation","archivedAt":${if (archived) "\"2026-01-02T00:00:00Z\"" else "null"},"canManage":true,"isOwner":true,"messages":[]}"""
                     credentials -> "{}"
-                    consent -> """{"version":"2026-09-28","accepted":true}"""
-                    connectors -> "{}"
+                    consent -> """{"version":"2026-11-23","accepted":true}"""
+                    connectors -> if (accountConnectorFixture) """{"github":[{"id":"fixture-github","accountLogin":"synthetic-org","accountType":"Organization"}]}""" else "{}"
                     favorites -> """{"entries":[],"revision":0}"""
                     history -> {
                         if (request.url.queryParameter("pendingDecision") == "true")
@@ -175,6 +195,11 @@ class HomeNavigationFixtureDeviceTest {
                     mfaSetup -> if (signedInAgain) """{"secret":"JBSWY3DPEHPK3PXP","otpauthUrl":"otpauth://totp/Nuphos:fixture?secret=JBSWY3DPEHPK3PXP"}"""
                         else { code = 403; """{"error":{"code":"reauth_required","message":"Sign in again","details":{"method":"sign_in"}}}""" }
                     endSession -> "{}"
+                    newBot -> {
+                        createdBots += okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+                        """{"sessionId":"fixture-bot"}"""
+                    }
+                    newBotChat -> """{"sessionId":"fixture-bot-chat"}"""
                     else -> { code = 500; "{}" }
                 }
                 Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
@@ -206,6 +231,8 @@ class HomeNavigationFixtureDeviceTest {
     private fun waitText(text: String) {
         compose.waitUntil(8_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
+    private var accountConnectorFixture = false
+
     private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false) {
         memberships = listOf(a, b)
         compose.runOnIdle {
@@ -231,6 +258,9 @@ class HomeNavigationFixtureDeviceTest {
                     NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") { Box(if (compact) Modifier.width(320.dp) else Modifier) {
                         // As in the app, home leaves on sign-out and comes back fresh on the next sign-in.
                         if (auth.state !is AuthSession.State.SignedIn) return@Box
+                        if (accountConnectorFixture) {
+                            LaunchedEffect(agent.selectedTeam) { connectors.select(agent.selectedTeam) }
+                        }
                         val nav = rememberNavController()
                         if (newTask) NavHost(nav, startDestination = "fixture-home") {
                             composable("fixture-home") {
@@ -240,6 +270,7 @@ class HomeNavigationFixtureDeviceTest {
                             composable("conversation/{id}?fresh={fresh}") {
                                 androidx.compose.material3.Text("Synthetic task destination")
                             }
+                            composable("channel/{id}") { androidx.compose.material3.Text("Synthetic Bot chat") }
                         } else HomeScreen(NuphosUser.preview, nav, showComposer = false)
                     } }
                 }
@@ -469,6 +500,60 @@ class HomeNavigationFixtureDeviceTest {
         shot("bottom-tabs-tasks")
     }
 
+    @Test fun computerNotificationsDefaultOffAndPersistPerComputer() {
+        computerNotificationsFixture = true
+        render()
+        compose.onNodeWithContentDescription(app.getString(ai.nuphos.android.R.string.home_toolbar_account)).performClick()
+        compose.onNodeWithText(app.getString(ai.nuphos.android.R.string.account_computer_alerts)).performScrollTo().performClick()
+        waitText("Fixture Mac")
+        val mac = compose.onNodeWithTag("computer-notifications.fixture-mac")
+        val other = compose.onNodeWithTag("computer-notifications.fixture-other")
+        mac.assertIsOff()
+        other.assertIsOff()
+        mac.performClick()
+        compose.waitUntil(8_000) { subscribedComputer }
+        mac.assertIsOn()
+        other.assertIsOff()
+        mac.performClick()
+        compose.waitUntil(8_000) { !subscribedComputer }
+        mac.assertIsOff()
+        assertEquals(2, requests.count { it.method == "PUT" && it.url.encodedPath == "/push/computer-subscriptions/fixture-mac" })
+    }
+
+    @Test fun accountShowsIntegrationsAndPersistsAvatarPreference() {
+        accountConnectorFixture = true
+        render()
+        val previous = app.botAvatarsEnabled
+        try {
+            compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
+            compose.onNodeWithText(app.getString(R.string.account_connectors)).performScrollTo().performClick()
+            compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
+            compose.onNodeWithTag("connector-inventory-list").assertIsDisplayed()
+            waitText("synthetic-org")
+            shot("account-connectors")
+            compose.onNodeWithTag("connector-catalog").performClick()
+            compose.onNodeWithTag("connector-catalog-panel").assertIsDisplayed()
+            compose.onNodeWithTag("connector-search").performTextInput("Linear")
+            compose.onNodeWithTag("connector-add-linear").assertIsDisplayed()
+            shot("account-connector-catalog")
+            compose.onNode(hasText(app.getString(R.string.done)) and
+                hasAnyAncestor(hasTestTag("connector-catalog-panel"))).performClick()
+            compose.onNode(hasText(app.getString(R.string.done)) and
+                hasAnySibling(hasTestTag("account-connectors-title"))).performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("account-connectors-title").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag("account-bot-avatars").performScrollTo().performClick()
+            compose.runOnIdle { assertEquals(!previous, app.botAvatarsEnabled) }
+            compose.onNodeWithText(app.getString(R.string.account_bot_avatars_help)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(app.getString(R.string.profile_group_app_icon)).performScrollTo()
+            shot("account-appearance")
+            compose.onNodeWithTag("account-version").performScrollTo().assertIsDisplayed()
+            shot("account-version")
+            noWrites()
+        } finally {
+            compose.runOnIdle { app.updateBotAvatars(previous) }
+        }
+    }
+
     @Test fun emptyBotsTabSaysWhatABotIsAndOffersTheFirstOne() {
         render()
         select("chats")
@@ -496,8 +581,9 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun staleRuntimeChoiceOnlyDisablesNewBotInSharedMenu() {
-        render()
+    /** #3947: New Bot was greyed out here. Now Create asks for a runtime, then makes the Bot on the one picked. */
+    @Test fun staleRuntimeChoiceAsksForARuntimeBeforeMakingABot() {
+        render(newTask = true)
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         compose.runOnIdle {
             val selection = auth.runtimeSelections.bind(NuphosUser.preview.id, a.id)
@@ -507,9 +593,30 @@ class HomeNavigationFixtureDeviceTest {
         }
         compose.waitUntil(8_000) { agent.creationRuntimes?.singleOrNull()?.id == "replacement" }
         compose.onNodeWithTag("home-create").assertIsEnabled().performClick()
-        compose.onNodeWithText(app.getString(R.string.home_toolbar_new_bot)).assertIsNotEnabled()
-        compose.onNodeWithText(app.getString(R.string.home_toolbar_new_task)).assertIsEnabled()
-        noWrites()
+        shot("stale-runtime-create-menu")
+        compose.onNodeWithText(app.getString(R.string.home_toolbar_new_bot)).assertIsEnabled().performClick()
+        compose.onNodeWithTag("new-bot-name").performTextInput("Atlas")
+        val create = app.getString(R.string.chats_new_bot_create)
+        compose.onNodeWithText(create).assertIsEnabled().performClick()
+
+        val use = app.getString(R.string.agent_use_runtime_named, "Other Cloud")
+        reach("Create did not ask for a runtime") { compose.onAllNodesWithContentDescription(use) }
+        compose.onNodeWithText(app.getString(R.string.agent_choose_runtime)).assertIsDisplayed()
+        assertTrue("A Bot was made before a runtime was picked", createdBots.isEmpty())
+        // Closing the picker keeps the sheet and the name, and still makes nothing.
+        pressSystemBack()
+        compose.onNodeWithTag("new-bot-sheet").assertExists()
+        compose.onNodeWithText("Atlas").assertExists()
+        assertTrue(createdBots.isEmpty())
+
+        compose.onNodeWithText(create).performClick()
+        reach("Create did not ask again") { compose.onAllNodesWithContentDescription(use) }
+        compose.onNodeWithContentDescription(use).performScrollTo().performClick()
+        reach("The Bot's chat did not open after picking a runtime") { compose.onAllNodesWithText("Synthetic Bot chat") }
+        val sent = JsonValue.parse(createdBots.single())
+        assertEquals("Atlas", sent?.get("title")?.stringValue)
+        assertEquals("replacement", sent?.get("runtimeId")?.stringValue)
+        compose.runOnIdle { assertEquals("replacement", auth.runtimeSelections.bind(NuphosUser.preview.id, a.id).selectedId) }
     }
 
     @Test fun sharedTaskWhileToolbarSheetIsOpenHasOnlyOneSheetAndKeepsDraft() {

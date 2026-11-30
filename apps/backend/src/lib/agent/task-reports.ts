@@ -20,6 +20,8 @@ export type TaskReport = {
   reportId: string
   status: TaskStatus
   summary: string
+  /** The caller's own structured fields, passed through unread. */
+  data?: Record<string, unknown>
   createdAt: Date
   enqueuedAt?: Date
   deliveryError?: string
@@ -46,11 +48,56 @@ export function taskReportKey(userId: string, teamId: string, sessionId: string,
     .digest('hex')
 }
 
+type ReportFields = Pick<TaskReport, 'status' | 'summary' | 'data'>
+
+const REUSED_ID = 'A report id cannot be reused for a different report. Use a new id.'
+const sameReport = (saved: ReportFields, report: ReportFields) =>
+  saved.status === report.status &&
+  saved.summary === report.summary &&
+  JSON.stringify(saved.data) === JSON.stringify(report.data)
+
+/** No parent to wake: the report reaches only its session's webhook, once per report id. */
+async function recordSessionReport(
+  userId: string,
+  teamId: string,
+  sessionId: string,
+  id: string,
+  report: Pick<TaskReport, 'reportId' | 'status' | 'summary' | 'data'>,
+) {
+  const recorded = await agentConversations().updateOne(
+    { sessionId, userId, teamId, 'taskReport.id': { $ne: id } },
+    {
+      $set: {
+        taskReport: {
+          id,
+          status: report.status,
+          summary: report.summary,
+          ...(report.data ? { data: report.data } : {}),
+          at: new Date(),
+        },
+      },
+    },
+  )
+
+  if (recorded.matchedCount) queueWebhookEvents(sessionId, 'task.reported')
+  else {
+    const latest = await agentConversations().findOne(
+      { sessionId, userId, teamId },
+      { projection: { taskReport: 1 } },
+    )
+
+    if (latest?.taskReport?.id === id && !sameReport(latest.taskReport, report))
+      throw new Error(REUSED_ID)
+  }
+
+  return { report_id: report.reportId, status: report.status, delivery: 'recorded' }
+}
+
 export async function reportTask(
   userId: string,
   teamId: string,
   sessionId: string,
-  report: { reportId: string; status: TaskStatus; summary: string },
+  report: Pick<TaskReport, 'reportId' | 'status' | 'summary' | 'data'>,
 ) {
   const child = await getConversationBySessionId(sessionId)
   const parent = child?.parentSessionId
@@ -59,20 +106,22 @@ export async function reportTask(
 
   if (
     !child ||
-    !parent ||
+    (child.parentSessionId && !parent) ||
     child.userId !== userId ||
-    parent.userId !== userId ||
+    (parent && parent.userId !== userId) ||
     child.teamId !== teamId ||
-    parent.teamId !== teamId ||
+    (parent && parent.teamId !== teamId) ||
     child.kind === 'channel' ||
-    parent.kind === 'channel' ||
+    parent?.kind === 'channel' ||
     child.archivedAt ||
-    parent.archivedAt ||
+    parent?.archivedAt ||
     !(await getTeamMembership(userId, teamId))
   )
-    throw new Error('Report only from an active Task to its parent owned by you in this team.')
+    throw new Error('Report only from an active session owned by you in this team.')
 
   const id = taskReportKey(userId, teamId, sessionId, report.reportId)
+
+  if (!parent) return recordSessionReport(userId, teamId, sessionId, id, report)
   const entry: TaskReport = {
     _id: id,
     userId,
@@ -86,13 +135,8 @@ export async function reportTask(
   await taskReports().updateOne({ _id: id }, { $setOnInsert: entry }, { upsert: true })
   const saved = await taskReports().findOne({ _id: id })
 
-  if (
-    !saved ||
-    saved.parentSessionId !== parent.sessionId ||
-    saved.status !== report.status ||
-    saved.summary !== report.summary
-  )
-    throw new Error('A report id cannot be reused for a different report. Use a new id.')
+  if (!saved || saved.parentSessionId !== parent.sessionId || !sameReport(saved, report))
+    throw new Error(REUSED_ID)
 
   // An old report retried later must not replace the worker's newer state.
   await agentConversations().updateOne(
@@ -108,7 +152,13 @@ export async function reportTask(
     },
     {
       $set: {
-        taskReport: { id, status: saved.status, summary: saved.summary, at: saved.createdAt },
+        taskReport: {
+          id,
+          status: saved.status,
+          summary: saved.summary,
+          ...(saved.data ? { data: saved.data } : {}),
+          at: saved.createdAt,
+        },
       },
     },
   )
