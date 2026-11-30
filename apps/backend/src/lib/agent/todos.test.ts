@@ -44,6 +44,14 @@ test('notes past the ones shown are counted, not listed', () => {
   )
 })
 
+test('a title spread over several lines stays on its own line', () => {
+  const multi = note('fix\n  the  draft', 2)
+
+  expect(pendingLine(none, [multi], 1, now)).toBe(
+    `Pending: todos 1 (oldest 2h).\n- ${multi._id.toHexString()} (2h): fix the draft`,
+  )
+})
+
 test('a conversation outside a team gets no to-do tool', () => {
   expect(createTodoTools('u', 's', null)).toEqual({})
   expect(Object.keys(createTodoTools('u', 's', 't'))).toEqual(['todos'])

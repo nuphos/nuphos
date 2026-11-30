@@ -70,7 +70,10 @@ export function pendingLine(
 
   return [
     `Pending: ${parts.join(', ')}.`,
-    ...notes.map((note) => `- ${note._id.toHexString()} (${age(note.createdAt)}): ${note.title}`),
+    ...notes.map(
+      (note) =>
+        `- ${note._id.toHexString()} (${age(note.createdAt)}): ${note.title.replace(/\s+/g, ' ')}`,
+    ),
     ...(total > notes.length ? [`… and ${String(total - notes.length)} more in todos list.`] : []),
   ].join('\n')
 }
