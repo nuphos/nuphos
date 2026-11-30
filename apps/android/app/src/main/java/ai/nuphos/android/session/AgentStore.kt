@@ -135,6 +135,9 @@ class AgentStore(
         private set
     var archivedFailed by mutableStateOf(false)
         private set
+    /** Whether the read that failed was a next page, so Retry repeats that read. */
+    var archivedFailedMore by mutableStateOf(false)
+        private set
     var archivedLoading by mutableStateOf(false)
         private set
     private var archivedCursor by mutableStateOf<String?>(null)
@@ -147,6 +150,7 @@ class AgentStore(
         archivedTeam = null
         archived = emptyList()
         archivedFailed = false
+        archivedFailedMore = false
         archivedLoading = false
         archivedCursor = null
     }
@@ -178,7 +182,10 @@ class AgentStore(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
-            if (current()) archivedFailed = true
+            if (current()) {
+                archivedFailed = true
+                archivedFailedMore = more
+            }
         } finally {
             if (generation == archivedGeneration) archivedLoading = false
         }

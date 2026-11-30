@@ -13,7 +13,4 @@ object ArchivedList {
         val seen = kept.map { it.sessionId }.toMutableSet()
         return kept + page.filter { (it.teamId ?: teamId) == teamId && seen.add(it.sessionId) }
     }
-
-    /** Retry reads the page that failed: the next one when rows are already shown. */
-    fun retriesNextPage(rows: List<AgentConversation>) = rows.isNotEmpty()
 }

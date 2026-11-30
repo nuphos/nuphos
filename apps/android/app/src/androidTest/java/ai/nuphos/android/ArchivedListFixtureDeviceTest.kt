@@ -274,4 +274,29 @@ class ArchivedListFixtureDeviceTest {
         assertEquals(2, archivedReads("page-2"))
         assertTrue(requests.none { it.method != "GET" })
     }
+
+    @Test fun syntheticFailedRefreshWithRowsShownRetriesTheFirstPage() {
+        tasks = liveTasks
+        archivedRows = manyArchived
+        render("Ship the API")
+        compose.onNodeWithTag("tasks-archived").performClick()
+        waitText("Migrate the old database")
+        archivedFails = true
+        compose.onNodeWithTag("archived-refresh").performTouchInput { swipeDown() }
+        compose.waitUntil(5_000) { store.archivedFailed && !store.archivedLoading }
+        compose.runOnIdle { assertEquals(30, store.archived.size) }
+        compose.onNodeWithTag("archived-list").performScrollToNode(hasText("Retry"))
+        // Meanwhile one conversation was restored and another archived.
+        val fresh = AgentConversation("fresh", "A", "Archive the old dashboards", lastActiveAt = ago(2), archivedAt = ago(1), isOwner = true)
+        archivedRows = listOf(fresh) + manyArchived.drop(1)
+        archivedFails = false
+        val before = requests.count { it.url.queryParameter("sort") == "archived" }
+        compose.onNodeWithText("Retry").performClick()
+        compose.waitUntil(5_000) { requests.count { it.url.queryParameter("sort") == "archived" } > before && !store.archivedLoading && !store.archivedFailed }
+        // The read that failed was the first page: Retry replaces the rows instead of appending page 2.
+        assertEquals(0, archivedReads("page-2"))
+        compose.runOnIdle { assertEquals(archivedRows.take(30).map { it.sessionId }, store.archived.map { it.sessionId }) }
+        compose.onNodeWithText("Retry").assertDoesNotExist()
+        assertTrue(requests.none { it.method != "GET" })
+    }
 }

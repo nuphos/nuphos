@@ -28,9 +28,4 @@ class ArchivedListTest {
         val merged = ArchivedList.merge(listOf(row("c"), row("b")), listOf(row("b"), row("a"), row("a"), row("x", team = "B"), row("n", team = null)), "A", more = true)
         assertEquals(listOf("c", "b", "a", "n"), merged.map { it.sessionId })
     }
-
-    @Test fun retryReadsThePageThatFailed() {
-        assertFalse(ArchivedList.retriesNextPage(emptyList()))
-        assertTrue(ArchivedList.retriesNextPage(listOf(row("old"))))
-    }
 }

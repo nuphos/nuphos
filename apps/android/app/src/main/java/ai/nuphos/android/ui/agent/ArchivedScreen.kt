@@ -3,7 +3,6 @@ package ai.nuphos.android.ui.agent
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.HistoryTime
-import ai.nuphos.android.session.ArchivedList
 import ai.nuphos.android.ui.LocalAgentStore
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +109,7 @@ fun ArchivedScreen(nav: NavHostController) {
                 }
                 if (store.archivedFailed) {
                     item(key = "archived:retry") {
-                        TextButton(onClick = { scope.launch { store.loadArchived(more = ArchivedList.retriesNextPage(store.archived)) } },
+                        TextButton(onClick = { scope.launch { store.loadArchived(more = store.archivedFailedMore) } },
                             modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.shell_retry)) }
                     }
                 } else if (store.archivedHasMore) {
