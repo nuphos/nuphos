@@ -110,7 +110,6 @@ test('crossing the read boundary preserves real task rows, focus and the running
     assert.equal(container.querySelector('[data-task-reflow-key="agent-session:a"]'), a)
     assert.equal(container.querySelector('[data-task-reflow-key="agent-session:b"]'), b)
     assert.equal(dom.document.activeElement, focused)
-    assert.ok(a.classList.contains('t-task-row'))
     assert.equal(moves, 2)
     await render('b')
     assert.equal(moves, 2)

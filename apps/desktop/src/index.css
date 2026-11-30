@@ -2226,15 +2226,6 @@ html.platform-darwin:not(.window-fullscreen) .workspace-corner-titlebar {
   --stagger-distance: 4px;
   --stagger-stagger: 0ms;
 }
-@starting-style {
-  .t-sidebar-session:not(.t-task-row)[data-open='true'] {
-    grid-template-rows: 0fr;
-  }
-  .t-sidebar-session:not(.t-task-row).is-shown > .t-stagger-line {
-    opacity: 0;
-    transform: translateY(var(--stagger-distance));
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .t-sidebar-session > .t-stagger-line {
     transform: none !important;
