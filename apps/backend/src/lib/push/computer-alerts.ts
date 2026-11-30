@@ -10,7 +10,13 @@ import { sendIos } from './ios'
 import type { PushDeviceStore } from './devices'
 import type { IosSender } from './ios'
 
-export type ComputerChange = { deviceId: string; online: boolean; title: string; body: string }
+export type ComputerChange = {
+  deviceId: string
+  /** What changed, and the alert's key: a sign-out is not held back by a recent offline alert. */
+  state: 'online' | 'offline' | 'signed_out'
+  title: string
+  body: string
+}
 
 export type ComputerAlertDeps = IosSender & {
   devices: PushDeviceStore
@@ -51,7 +57,7 @@ export function createComputerAlerts(deps: ComputerAlertDeps = defaults) {
 
     if (
       ios.length + android.length === 0 ||
-      !admit(userId, `computer:${change.deviceId}:${change.online ? 'on' : 'off'}`)
+      !admit(userId, `computer:${change.deviceId}:${change.state}`)
     )
       return
 

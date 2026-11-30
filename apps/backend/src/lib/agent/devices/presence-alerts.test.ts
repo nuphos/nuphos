@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
-import { OFFLINE_GRACE_MS, alertRecipients, presenceChanged } from './presence-alerts'
+import {
+  OFFLINE_GRACE_MS,
+  agentSignedOut,
+  alertRecipients,
+  presenceChanged,
+} from './presence-alerts'
 
 import type { PresenceAlertDeps } from './presence-alerts'
 import type { AgentDevice } from './store'
+import type { ComputerChange } from '@/lib/push/computer-alerts'
 
 const mac: AgentDevice = {
   userId: 'owner',
@@ -18,7 +24,7 @@ const mac: AgentDevice = {
 let online: boolean
 let marked: Set<string>
 let scheduled: { work: () => void; delayMs: number }[]
-let sent: { userIds: string[]; online: boolean; title: string }[]
+let sent: { userIds: string[]; state: ComputerChange['state']; title: string; body: string }[]
 
 const deps: PresenceAlertDeps = {
   online: async () => online,
@@ -27,7 +33,7 @@ const deps: PresenceAlertDeps = {
   markOffline: async (_userId, deviceId) => !marked.has(deviceId) && Boolean(marked.add(deviceId)),
   clearOffline: async (_userId, deviceId) => marked.delete(deviceId),
   notify: (userIds, change) => {
-    sent.push({ userIds, online: change.online, title: change.title })
+    sent.push({ userIds, state: change.state, title: change.title, body: change.body })
   },
   schedule: (work, delayMs) => {
     scheduled.push({ work, delayMs })
@@ -55,7 +61,14 @@ describe('presence alerts', () => {
     await presenceChanged('owner', 'mac-1', false, deps)
     await runScheduled()
 
-    expect(sent).toEqual([{ userIds: ['owner'], online: false, title: 'MacBook Pro is offline' }])
+    expect(sent).toEqual([
+      {
+        userIds: ['owner'],
+        state: 'offline',
+        title: 'MacBook Pro is offline',
+        body: "Agents can't run on it until it reconnects to Nuphos.",
+      },
+    ])
   })
 
   test('a computer back inside the grace period sends nothing', async () => {
@@ -78,6 +91,41 @@ describe('presence alerts', () => {
       'MacBook Pro is offline',
       'MacBook Pro is back online',
     ])
+  })
+})
+
+// #4489: a lost sign-in reaches the people who can end it, before a turn fails.
+describe('agent sign-out alerts', () => {
+  test('the same people hear it, with what is waiting', async () => {
+    await agentSignedOut('owner', 'mac-1', { label: 'Claude Code', conversations: 3 }, deps)
+
+    expect(sent).toEqual([
+      {
+        userIds: ['owner'],
+        state: 'signed_out',
+        title: 'Claude Code is signed out on MacBook Pro',
+        body: "3 conversations on it can't run until you sign it in again on that computer.",
+      },
+    ])
+  })
+
+  test('an unknown count still says what to do', async () => {
+    await agentSignedOut('owner', 'mac-1', { label: 'Codex', conversations: null }, deps)
+
+    expect(sent[0]?.body).toBe(
+      "Conversations on it can't run until you sign it in again on that computer.",
+    )
+  })
+
+  test('a computer that is gone alerts nobody', async () => {
+    await agentSignedOut(
+      'owner',
+      'mac-1',
+      { label: 'Codex', conversations: 1 },
+      { ...deps, getDevice: async () => null },
+    )
+
+    expect(sent).toEqual([])
   })
 })
 

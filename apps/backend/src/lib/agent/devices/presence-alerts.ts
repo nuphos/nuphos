@@ -48,11 +48,37 @@ export async function alertRecipients(
 async function announce(device: AgentDevice, online: boolean, deps: PresenceAlertDeps) {
   deps.notify(await alertRecipients(device, deps.memberIds), {
     deviceId: device.deviceId,
-    online,
+    state: online ? 'online' : 'offline',
     title: online ? `${device.label} is back online` : `${device.label} is offline`,
     body: online
       ? 'Agents can run on it again.'
       : "Agents can't run on it until it reconnects to Nuphos.",
+  })
+}
+
+/**
+ * An agent on a computer lost its sign-in, such as an expired login: it runs nothing until
+ * someone signs it in there again, so the people who hear the computer is offline hear this
+ * too. The registry reports one sign-out once, so this is announced once as well (#4489).
+ */
+export async function agentSignedOut(
+  userId: string,
+  deviceId: string,
+  agent: { label: string; conversations: number | null },
+  deps: PresenceAlertDeps = presenceAlertDeps,
+): Promise<void> {
+  const device = await deps.getDevice(userId, deviceId)
+
+  if (!device) return
+  const count = agent.conversations ?? 0
+  const plural = count === 1 ? '' : 's'
+  const waiting = count > 0 ? `${String(count)} conversation${plural} on it` : 'Conversations on it'
+
+  deps.notify(await alertRecipients(device, deps.memberIds), {
+    deviceId,
+    state: 'signed_out',
+    title: `${agent.label} is signed out on ${device.label}`,
+    body: `${waiting} can't run until you sign it in again on that computer.`,
   })
 }
 
