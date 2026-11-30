@@ -1,11 +1,11 @@
-// Replace in Bot details starts the same Bot fresh: its next reply runs in a new session that
+// Start fresh in Bot details starts the same Bot fresh: its next reply runs in a new session that
 // reads a short summary instead of the chat so far, and the chat marks where that happened.
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 import { agentEvents, agentLog } from '../agent-log.ts'
 import { artifacts, until } from '../processes.ts'
-import { setBotDetails } from '../ui.ts'
+import { openBotTask, setBotDetails } from '../ui.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
@@ -75,11 +75,11 @@ async function idle(page: Page, stack: Stack, marker: string) {
   await page.getByRole('status', { name: `${NAME} is thinking` }).waitFor({ state: 'hidden' })
 }
 
-/** Once its last turn is over, Replace can be pressed. */
-async function replaceReady(page: Page, stack: Stack, replace: Locator) {
-  await replace.waitFor()
+/** Once its last turn is over, Start fresh can be pressed. */
+async function startReady(page: Page, stack: Stack, start: Locator) {
+  await start.waitFor()
   await idle(page, stack, OLD.at(-1)!)
-  await until('Replace to be enabled', () => replace.isEnabled())
+  await until('Start fresh to be enabled', () => start.isEnabled())
 }
 
 /** The link its sidebar row's Copy link puts on the clipboard. */
@@ -117,7 +117,7 @@ async function copyLink(page: Page) {
 /** The face its chat header shows. */
 const face = (page: Page) => header(page).locator('img').first().getAttribute('src')
 
-/** Its chat's link and face before Replace, to compare with once it has started fresh. */
+/** Its chat's link and face before Start fresh, to compare with once it has started fresh. */
 async function linkAndFace(page: Page) {
   const link = await copyLink(page)
   const shown = await face(page)
@@ -179,7 +179,7 @@ function turn(stack: Stack, marker: string) {
 }
 
 const scenario: Scenario = {
-  name: 'Replace starts a Bot fresh: the same Bot, a new session that reads only a summary',
+  name: 'Start fresh keeps the same Bot: a new session that reads only a summary',
   run: async (page, stack) => {
     const created = await fetch(`${stack.apiUrl}/agent/bots`, {
       method: 'POST',
@@ -196,24 +196,26 @@ const scenario: Scenario = {
     const before = stored(stack, bot.sessionId)
     const oldSession = turn(stack, OLD.at(-1)!).sessionId
 
-    // Its owner's card: Replace beside Task and Desktop, in the same style.
+    // Its owner's card: Start fresh beside Task and Desktop, in the same style.
     await setBotDetails(page, true)
     const card = details(page).getByRole('region', { name: NAME })
-    const replace = card.getByRole('button', { name: 'Replace', exact: true })
+    const start = card.getByRole('button', { name: 'Start fresh', exact: true })
 
-    await replaceReady(page, stack, replace)
+    await startReady(page, stack, start)
     await shoot(page, 'card')
     const shared = await linkAndFace(page)
 
-    await replace.click()
+    // Copy link's toast is gone, so the dialog is shown on its own.
+    await page.getByText('Link copied', { exact: true }).waitFor({ state: 'hidden' })
+    await start.click()
     const dialog = page.getByRole('alertdialog')
 
     await dialog.getByText(`Start ${NAME} fresh?`).waitFor()
     await dialog
-      .getByText(/keeps its name, instructions, connections, sharing and helper Bots/)
+      .getByText(`${NAME} keeps its name, instructions, connections, sharing and helper Bots.`)
       .waitFor()
     await shoot(page, 'confirm')
-    await dialog.getByRole('button', { name: 'Replace', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Start fresh', exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
     await setBotDetails(page, false)
 
@@ -227,18 +229,30 @@ const scenario: Scenario = {
     })
     await shoot(page, 'divider')
 
+    // Its Task view has the same point as a line.
+    await openBotTask(page)
+    await page
+      .getByText(/ started this Bot fresh$/)
+      .first()
+      .waitFor()
+    await shoot(page, 'task')
+    await page.getByRole('tab', { name: /^Bots/ }).click()
+    await rows(page, NAME).first().click()
+    await page.locator(`[aria-placeholder="Message ${NAME}"]`).waitFor()
+    await setBotDetails(page, false)
+
     // The next reply runs in a session opened for it, which reads the summary, not the chat.
     await post(page, 'fresh-new')
     const next = turn(stack, 'fresh-new')
 
     if (next.sessionId === oldSession)
-      throw new Error('The turn after Replace ran in the session from before it')
+      throw new Error('The turn after Start fresh ran in the session from before it')
     if (
       !agentLog(stack).some(
         (entry) => entry.event === 'session' && entry.sessionId === next.sessionId,
       )
     )
-      throw new Error('No new session was opened for the turn after Replace')
+      throw new Error('No new session was opened for the turn after Start fresh')
     if (next.markers?.includes(`E2E_DELIVERY:${OLD[0]!}`))
       throw new Error(
         `The new session was given the first message: ${JSON.stringify(next.markers)}`,
@@ -255,7 +269,7 @@ const scenario: Scenario = {
       after.title !== before.title ||
       after.avatar !== before.avatar
     )
-      throw new Error(`Replace changed the Bot: ${JSON.stringify({ before, after })}`)
+      throw new Error(`Start fresh changed the Bot: ${JSON.stringify({ before, after })}`)
     if (!after.inner || after.inner === before.inner)
       throw new Error('The next turn did not record a session of its own')
 

@@ -10,6 +10,7 @@ import {
   useBotDetailsOpen,
 } from '../../lib/botDetailsPanel'
 import { useChatSummaryDocked } from '../../lib/chatSummaryPanel'
+import { runtimeIsExecuting } from '../../lib/runtimeExecution'
 import { selectInboxQuestion } from '../../views/inbox/inboxSelection'
 import { EditableConversationTitle } from '../agent/panel/ConversationTitleEditor'
 import { useBypassControl } from '../agent/panel/sessionBypass'
@@ -218,6 +219,7 @@ export function BotDetailsPanel({
                 sessionDesktopsOf(teamId, { runtimeState: botState, foreign: !owned }).canOpen ===
                 true
               }
+              replying={runtimeIsExecuting(botState)}
               onEdited={onEdited}
               onEditTrigger={onEditTrigger}
               onClose={() => setBotDetailsOpen(bot, false)}

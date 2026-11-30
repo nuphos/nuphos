@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Monitor, Pencil, X } from 'lucide-react'
+import { Monitor, Pencil, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -8,14 +8,74 @@ import { t } from '../../i18n'
 import { AgentAvatar } from '../agent/AgentAvatar'
 import { EditBotDialog } from '../agent/EditBotDialog'
 import { AgentProviderIcon } from '../agent/panel/icons'
+import { announceTimelineChange } from '../agent/panel/timelineEvents'
 import { sectionClass } from '../agent/summary/ChatSummaryRows'
+import { ConfirmDialog } from '../ConfirmDialog'
 import { Button } from '../ui/button'
 import { IconButton } from '../ui/icon-button'
 import { toast } from '../ui/toast'
+import { Tooltip } from '../ui/tooltip'
 
 import type { AgentFace } from '../../api/agent-types'
 
-/** The Bot itself, first in its chat's details: who it is, and its Task and Desktop. */
+/** Its owner starts the Bot fresh: the same Bot, whose next reply opens a new conversation. */
+function StartFreshButton({
+  teamId,
+  bot,
+  title,
+  replying,
+  onStarted,
+}: {
+  teamId: string
+  bot: string
+  title: string
+  replying: boolean
+  onStarted: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <>
+      <Tooltip
+        content={t('Wait for {bot} to finish replying', { bot: title })}
+        disabled={!replying}
+      >
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={replying}
+          focusableWhenDisabled
+          onClick={() => setConfirming(true)}
+        >
+          <RefreshCw className="size-3.5" />
+          {t('Start fresh')}
+        </Button>
+      </Tooltip>
+      <ConfirmDialog
+        open={confirming}
+        title={t('Start {bot} fresh?', { bot: title })}
+        description={t(
+          '{bot} keeps its name, instructions, connections, sharing and helper Bots. Its next reply starts from a clean context that carries over only the last few messages, so it reads less and costs less. Earlier messages stay here.',
+          { bot: title },
+        )}
+        confirmLabel={t('Start fresh')}
+        icon={<RefreshCw className="h-4 w-4" strokeWidth={2} />}
+        onConfirm={async () => {
+          try {
+            await api.agentStartBotFresh(bot, teamId)
+            announceTimelineChange(bot)
+            onStarted()
+          } catch (error) {
+            toast.apiError(t('Could not start {bot} fresh', { bot: title }), error)
+          }
+        }}
+        onClose={() => setConfirming(false)}
+      />
+    </>
+  )
+}
+
+/** The Bot itself, first in its chat's details: who it is, its Task and Desktop, and Start fresh. */
 export function BotDetailsCard({
   teamId,
   bot,
@@ -25,6 +85,7 @@ export function BotDetailsCard({
   owned,
   onOpenTask,
   canOpenDesktop,
+  replying,
   onEdited,
   onEditTrigger,
   onClose,
@@ -37,6 +98,8 @@ export function BotDetailsCard({
   owned: boolean
   onOpenTask?: () => void
   canOpenDesktop: boolean
+  /** Its turn is running: Start fresh waits for it. */
+  replying?: boolean
   onEdited: () => void
   /** Starts this message to the Bot in the chat's composer. */
   onEditTrigger?: (message: string) => void
@@ -75,7 +138,7 @@ export function BotDetailsCard({
       <p className="mt-2.5 max-w-full truncate px-16 text-[15px] font-semibold text-main">
         {title}
       </p>
-      {(onOpenTask !== undefined || canOpenDesktop) && (
+      {(onOpenTask !== undefined || canOpenDesktop || owned) && (
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           {onOpenTask && (
             <Button variant="secondary" size="sm" title={t('Open session')} onClick={onOpenTask}>
@@ -96,6 +159,15 @@ export function BotDetailsCard({
               <Monitor className="size-3.5" />
               {t('Desktop')}
             </Button>
+          )}
+          {owned && (
+            <StartFreshButton
+              teamId={teamId}
+              bot={bot}
+              title={title}
+              replying={Boolean(replying)}
+              onStarted={onEdited}
+            />
           )}
         </div>
       )}
