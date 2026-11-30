@@ -219,7 +219,6 @@ async function join(deps: LiveActivityDeps, session: LiveActivitySession): Promi
               environment,
               pushType: 'liveactivity',
               priority: 5,
-              // No `alert`: it would expand the Dynamic Island on every turn.
               payload: {
                 aps: {
                   timestamp: Math.floor(deps.now() / 1000),
@@ -227,6 +226,11 @@ async function join(deps: LiveActivityDeps, session: LiveActivitySession): Promi
                   'attributes-type': 'TurnActivityAttributes',
                   attributes: {},
                   'content-state': liveActivityCard([{ ...session, ...row }]),
+                  // A start without an alert is dropped: iOS logs "Received
+                  // start without an alert configuration" and no card appears.
+                  // Only a start carries one; the card now stays up between
+                  // turns, so this does not alert on every turn.
+                  alert: { title: row.title, body: 'Running' },
                 },
               },
             })

@@ -29,7 +29,7 @@ import { localProviders, withProviderKey, withProviderStatus } from './custom-pr
 import { PROVIDER_KEYCHAIN_SERVICE } from './custom-provider.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
-import { desktopVaultTokens } from './desktop-vault-tokens.ts'
+import { desktopVault } from './desktop-vault-tokens.ts'
 import { watchDevBundle } from './dev-bundle.ts'
 import { tunnelUrlFor } from './device-credential.ts'
 import { startDiskMaintenance } from './disk-usage.ts'
@@ -100,7 +100,7 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
     return apiUrl()
   },
   userEnv,
-  vaultTokens: desktopVaultTokens(() => readDeviceIdentity().deviceId),
+  vault: desktopVault(() => readDeviceIdentity().deviceId),
   probeCli: withProviderStatus(probeAgentCli, providerKeys),
   readUsage: readAgentUsage,
   readCliCache: (userId) => readCliCache(dataDir(), userId),
