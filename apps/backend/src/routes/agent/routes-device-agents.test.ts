@@ -368,7 +368,7 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect(await released.json()).toEqual({
     error: 'Nuphos on this computer is too old to add CodeBuddy. Update it there, then try again.',
   })
-  expect((await host('nuphos-cli/0.32.3').create({ provider: 'codebuddy' })).status).toBe(409)
+  expect((await host('nuphos-cli/0.33.0').create({ provider: 'codebuddy' })).status).toBe(409)
   expect((await host('nuphos-desktop/0.146.0').create({ provider: 'codebuddy' })).status).toBe(201)
-  expect((await host('nuphos-cli/0.33.0').create({ provider: 'codebuddy' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.33.1').create({ provider: 'codebuddy' })).status).toBe(201)
 })
