@@ -1,21 +1,39 @@
 [
-  { "tool": "list_windows" },
-  { "tool": "launch_app", "arguments": { "bundle_id": "notepad" } },
-  { "tool": "list_windows" },
-  { "tool": "get_window_state", "window": "notepad.exe", "as": "before-typing" },
+  {
+    "tool": "list_windows"
+  },
+  {
+    "tool": "launch_app",
+    "arguments": {
+      "bundle_id": "notepad"
+    }
+  },
+  {
+    "tool": "list_windows"
+  },
+  {
+    "tool": "get_window_state",
+    "window": "notepad.exe",
+    "as": "before-typing"
+  },
   {
     "tool": "type_text",
     "window": "notepad.exe",
     "arguments": {
-      "text": "Nuphos drove this Windows computer from a cloud conversation.",
-      "delivery_mode": "foreground"
+      "text": "Nuphos drove this Windows computer from a cloud conversation."
     }
   },
-  { "tool": "get_window_state", "window": "notepad.exe", "as": "after-typing" },
+  {
+    "tool": "get_window_state",
+    "window": "notepad.exe",
+    "as": "after-typing"
+  },
   {
     "tool": "get_window_state",
     "window": "explorer.exe",
     "as": "the-whole-desktop",
-    "arguments": { "include_accessibility_tree": false }
+    "arguments": {
+      "include_accessibility_tree": false
+    }
   }
 ]
