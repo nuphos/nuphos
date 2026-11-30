@@ -42,6 +42,8 @@ class ChannelVideoFixtureDeviceTest {
     @Volatile private var videoFails = false
     /** Served whole, with a 200, but not a video: the player is what fails. */
     @Volatile private var videoBroken = false
+    /** How long the whole file takes to answer; its Range reads answer at once. */
+    @Volatile private var wholeDelay = 0L
     // The repository's own two-second sample, served from this test's assets.
     private val clip: ByteArray = inst.context.assets.open("clip.mp4").use { it.readBytes() }
     private val image: ByteArray = run {
@@ -65,7 +67,10 @@ class ChannelVideoFixtureDeviceTest {
                 if (from >= bytes.size) builder.code(416).body(ByteArray(0).toResponseBody(null)).build()
                 else builder.code(206).body(bytes.copyOfRange(from, to + 1).toResponseBody(null)).build()
             }
-            else -> builder.code(200).body(bytes.toResponseBody(null)).build()
+            else -> {
+                if (name == "clip") Thread.sleep(wholeDelay)
+                builder.code(200).body(bytes.toResponseBody(null)).build()
+            }
         }
     }.build())
     private fun file(id: String, name: String, type: String) = TransferDownloadFile(id, name, "ready", type, "https://fixture.invalid/$id")
@@ -106,6 +111,15 @@ class ChannelVideoFixtureDeviceTest {
         compose.onNodeWithText("Save video").assertExists()
         compose.onNodeWithText("Reset zoom").assertDoesNotExist()
         assertEquals("Fetched once for playing", 1, fetched["clip"]?.get())
+    }
+
+    // #5433: the viewer waited for the whole file before it opened.
+    @Test fun aTappedVideoOpensWithoutWaitingForItsDownload() {
+        wholeDelay = 20_000
+        render()
+        compose.onNodeWithContentDescription("clip.mp4").performClick()
+        compose.waitUntil(5_000) { has("2 / 2") }
+        compose.waitUntil(8_000) { ready() }
     }
 
     @Test fun itPagesToTheImageBesideIt() {
