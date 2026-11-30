@@ -35,7 +35,7 @@ uses. A pending authorization expires after 10 minutes.
 
 ## Connecting and using an account
 
-A team administrator chooses **Figma** in Add connector, clicks **Authorize
+A team administrator chooses **Figma** under **Design** in Add connector, clicks **Authorize
 Figma** and approves Composio's hosted consent screen. Reconnecting the same
 Figma account as the same member updates the existing binding instead of
 adding a second one.

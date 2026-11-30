@@ -26,6 +26,8 @@ swiftc nuphos-ios/Views/Home/NewBox.swift tests/NewBoxTests.swift -o "$test_dir/
 "$test_dir/new-box-tests"
 swiftc nuphos-ios/Services/PushTarget.swift tests/PushTargetTests.swift -o "$test_dir/push-target-tests"
 "$test_dir/push-target-tests"
+swiftc nuphos-ios/Models/Connector.swift nuphos-ios/Services/Chat/JSONValue.swift tests/ConnectorCategoryTests.swift -o "$test_dir/connector-category-tests"
+"$test_dir/connector-category-tests"
 swiftc tests/StringCatalogTests.swift -o "$test_dir/string-catalog-tests"
 "$test_dir/string-catalog-tests" Shared/Localizable.xcstrings
 "$test_dir/string-catalog-tests" nuphos-ios/InfoPlist.xcstrings

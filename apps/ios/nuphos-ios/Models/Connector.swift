@@ -7,7 +7,7 @@ import Foundation
 struct Connector: Identifiable, Hashable, Sendable {
     enum Category: String, CaseIterable, Sendable {
         case infrastructure, observability, networking, compliance
-        case sourceControl, projectManagement, document, email
+        case sourceControl, projectManagement, document, design, email
 
         /// Mirrors the desktop's `CONNECTOR_CATEGORIES` labels and order.
         var title: String {
@@ -19,6 +19,7 @@ struct Connector: Identifiable, Hashable, Sendable {
             case .sourceControl: "Source control"
             case .projectManagement: "Project management"
             case .document: "Document"
+            case .design: String(localized: "Design")
             case .email: "Email"
             }
         }
@@ -236,8 +237,6 @@ extension Connector {
             ]),
             detailKeys: ["workspaceName"]
         ),
-        .init(key: "figma", title: "Figma", logo: "logo-figma", category: .document,
-              bind: .oauth(path: "figma-integrations", callbackHost: "figma-callback"), detailKeys: ["handle"]),
         .init(
             key: "upstash", title: "Upstash", logo: "logo-upstash", category: .document,
             bind: .form(path: "upstash-accounts", fields: [
@@ -247,6 +246,10 @@ extension Connector {
             ]),
             detailKeys: ["email"]
         ),
+
+        // MARK: Design
+        .init(key: "figma", title: "Figma", logo: "logo-figma", category: .design,
+              bind: .oauth(path: "figma-integrations", callbackHost: "figma-callback"), detailKeys: ["handle"]),
 
         // MARK: Email
         .init(

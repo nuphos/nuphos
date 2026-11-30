@@ -43,6 +43,16 @@ class ConnectorContractTest {
         )
         assertEquals(7, ConnectorCatalog.all.count { it.key in setOf("gcp","cloudflare","tencent","aliyun","volcengine","onprem","gitlab") && !it.canAdd })
     }
+    @Test fun figmaAppearsInDesignInTheCatalogAndBoundInventory() {
+        val design = ConnectorCatalog.all.filter { it.category == "Design" }
+        assertEquals(listOf("figma"), design.map { it.key })
+        assertTrue("Design" in ConnectorCatalog.categoryOrder)
+
+        val inventory = ConnectorInventory.decode(
+            JsonValue.parse("""{"figma":[{"id":"figma-fixture","label":"Figma fixture"}]}""")!!,
+        )
+        assertEquals("Design", ConnectorCatalog.named(inventory.rows.single().provider)?.category)
+    }
     @Test fun optionalTokensAndRawPasswordFollowServerContract() {
         val better = ConnectorCatalog.named("betterstack")!!
         assertFalse(better.validate(mapOf("label" to "test")).valid)

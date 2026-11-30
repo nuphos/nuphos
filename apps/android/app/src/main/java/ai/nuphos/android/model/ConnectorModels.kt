@@ -36,7 +36,8 @@ data class ConnectorProvider(
         "vanta", "secureframe", "sonarqube" -> "Compliance"
         "github", "gitlab" -> "Source control"
         "linear", "jira", "asana", "trello" -> "Project management"
-        "notion", "figma", "plaud" -> "Document"
+        "notion", "plaud" -> "Document"
+        "figma" -> "Design"
         "upstash" -> "Databases"
         "resend" -> "Email"
         else -> "Messaging"
@@ -117,7 +118,7 @@ fun validHttpUrl(value: String): Boolean = runCatching {
 }.getOrDefault(false)
 
 object ConnectorCatalog {
-    val categoryOrder = listOf("Infrastructure", "Observability", "Databases", "Networking", "Compliance", "Source control", "Project management", "Document", "Email", "Messaging", "Other")
+    val categoryOrder = listOf("Infrastructure", "Observability", "Databases", "Networking", "Compliance", "Source control", "Project management", "Document", "Design", "Email", "Messaging", "Other")
     val arrayKeys = listOf("aws", "gcp", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "azure", "huawei", "vanta", "secureframe", "sonarqube", "notion", "onprem", "upstash", "resend", "posthog", "betterstack", "uptimeKuma", "tailscale", "zeabur", "github", "gitlab", "grafana", "linear", "jira", "asana", "trello", "sentry", "plaud", "figma")
     private fun label() = ConnectorField("label", R.string.connectors_field_label, max = 100)
     private fun secret(key: String, @StringRes title: Int, max: Int = Int.MAX_VALUE, required: Boolean = true, trim: Boolean = true) = ConnectorField(key, title, ConnectorFieldKind.Secret, required, max, trim)

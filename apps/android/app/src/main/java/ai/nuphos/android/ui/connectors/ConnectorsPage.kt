@@ -217,6 +217,7 @@ private fun ConnectorCategoryTitle(category: String) {
         "Source control" -> R.string.connectors_category_source_control
         "Project management" -> R.string.connectors_category_project_management
         "Document" -> R.string.connectors_category_document
+        "Design" -> R.string.connectors_category_design
         "Email" -> R.string.connectors_category_email
         "Messaging" -> R.string.connectors_category_messaging
         else -> R.string.connectors_category_other
