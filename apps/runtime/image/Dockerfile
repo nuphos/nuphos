@@ -45,12 +45,13 @@ RUN chmod -R a+rX /opt/nuphos-runtime \
 COPY --chmod=755 sync-skills.sh /usr/local/bin/nuphos-sync-skills
 COPY --chmod=755 seed-codex-auth.sh /usr/local/bin/nuphos-seed-codex-auth
 COPY reply-image-stream.mjs reply-images.mjs runtime-defaults.mjs mcp-bridge-config.mjs session-home.mjs \
-     process-death.mjs acp-shim.mjs agent-adopt.mjs hermes-session.mjs opencode-session.mjs pi-session.mjs native-question.mjs /opt/
+     process-death.mjs acp-shim.mjs agent-adopt.mjs hermes-session.mjs opencode-session.mjs pi-session.mjs native-question.mjs \
+     cmd-shell.mjs /opt/
 # Sourced via BASH_ENV, so it is read, never executed.
 COPY --chmod=644 runtime-guard.sh /opt/nuphos-runtime/runtime-guard.sh
 COPY codex-login.mjs claude-login.mjs mcp-http-bridge.mjs panel-job.mjs /opt/nuphos-runtime/
 COPY grok-login.mjs antigravity-login.mjs antigravity-status.mjs antigravity-status-cli.mjs opencode-login.mjs \
-     hermes-login.mjs hermes-providers.json dsh-login.mjs dsh-sign-in.mjs /opt/nuphos-runtime/
+     hermes-login.mjs hermes-providers.json dsh-login.mjs dsh-sign-in.mjs cmd-shell.mjs /opt/nuphos-runtime/
 # COPY --chmod also affects newly created destination directories.
 # Runtime helpers must be traversable by the non-root init and agent containers.
 RUN chmod 755 /opt/nuphos-runtime \
@@ -312,4 +313,7 @@ RUN test -x /opt/nuphos-runtime \
  && test -x /usr/local/bin/nuphos-runtime-start \
  && test -w /workspace \
  && openab --version \
- && command -v "${OPENAB_AGENT_COMMAND%% *}"
+ && command -v "${OPENAB_AGENT_COMMAND%% *}" \
+ # Loading them resolves what they import, so a module left out of a COPY above fails the
+ # build instead of the first turn. Both only act when started as the program.
+ && node --input-type=module -e "await import('/opt/acp-shim.mjs'); await import('/opt/nuphos-runtime/dsh-login.mjs')"

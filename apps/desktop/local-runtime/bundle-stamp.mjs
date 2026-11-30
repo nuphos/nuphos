@@ -34,6 +34,7 @@ export const RUNTIME_DIR = join(here, '../../runtime/image')
 export const OPENAB_DIR = join(here, '../../runtime/openab')
 export const RUNTIME_SOURCES = [
   'runtime-defaults.mjs',
+  'cmd-shell.mjs',
   'claude-login.mjs',
   'codex-login.mjs',
   'panel-job.mjs',

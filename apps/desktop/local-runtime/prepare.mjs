@@ -69,9 +69,10 @@ export const ADAPTERS = {
   pi: { shim: true, dir: 'pi-acp', entry: 'index.mjs', version: 'pi-acp@0.0.34' },
 }
 /** The shim and the modules it imports, as the image ships them. */
-const SHIM_SOURCES = [
+export const SHIM_SOURCES = [
   'acp-shim.mjs',
   'agent-adopt.mjs',
+  'cmd-shell.mjs',
   'hermes-session.mjs',
   'opencode-session.mjs',
   'pi-session.mjs',
@@ -303,6 +304,8 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'hermes-providers.json'), join(out, 'hermes-providers.json'))
     cpSync(join(RUNTIME_DIR, 'pi-login.mjs'), join(out, 'pi-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'pi-session.mjs'), join(out, 'pi-session.mjs'))
+    // How Pi's and DSH's wrappers launch a `.cmd` on Windows.
+    cpSync(join(RUNTIME_DIR, 'cmd-shell.mjs'), join(out, 'cmd-shell.mjs'))
     cpSync(join(RUNTIME_DIR, 'cursor-login.mjs'), join(out, 'cursor-login.mjs'))
     // The `panel` job a machine Nuphos made offers, the one the runtime image runs.
     cpSync(join(RUNTIME_DIR, 'panel-job.mjs'), join(out, 'panel-job.mjs'))
