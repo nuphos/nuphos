@@ -13,6 +13,8 @@ import type {
   CustomProviderInput,
   DeviceAgentInstance,
   InstaboxAccount,
+  VaultRef,
+  VaultTokens,
   SleepPreferences,
   SshHost,
   SshJoinResult,
@@ -100,6 +102,13 @@ export type WindowDeviceApi = {
     teamId: string,
     instanceId: string,
     offline?: boolean,
+  ): Promise<void>
+  boxVaultTokens(deviceId: string, teamId: string, instanceId?: string): Promise<VaultTokens>
+  boxUseVaultToken(
+    deviceId: string,
+    teamId: string,
+    instanceId: string,
+    token: VaultRef | null,
   ): Promise<void>
   boxRenameAgent(
     deviceId: string,

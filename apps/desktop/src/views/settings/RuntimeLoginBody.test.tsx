@@ -236,9 +236,12 @@ test('an API key is entered from the sign-in step, its prefix only a hint', asyn
   try {
     await view.show(waiting)
     await view.wait(700)
-    assert.match(view.text(), /Claude account/)
+    assert.match(view.text(), /Select login method:/)
+    assert.doesNotMatch(view.text(), /Use a token from Vault/)
+    click(view.container, 'Claude account with subscriptionPro, Max, Team, or Enterprise')
     assert.match(view.text(), /ABCD–1234/)
-    click(view.container, 'API key')
+    click(view.container, 'Back')
+    click(view.container, 'API keyAPI usage billing')
     assert.match(view.text(), /Anthropic API key/)
     assert.match(view.text(), /Get a key in the Anthropic Console/)
     type(view.container, 'not-a-key')
@@ -274,7 +277,8 @@ test('a saved key is removed after a confirmation, or swapped for the account', 
     click(view.container, 'Remove key')
     assert.deepEqual(calls, [false])
 
-    click(view.container, 'Claude account')
+    click(view.container, 'Back')
+    click(view.container, 'Claude account with subscriptionPro, Max, Team, or Enterprise')
     assert.match(view.text(), /The key is removed from the runtime first/)
     assert.doesNotMatch(view.text(), /ABCD–1234/)
     click(view.container, 'Continue with Claude')
@@ -291,9 +295,25 @@ test('a key in place of an account says what it signs out of', async () => {
     await view.show(waiting)
     await view.wait(700)
     assert.match(view.text(), /Signed inClaude account/)
-    click(view.container, 'API key')
+    click(view.container, 'Back')
+    click(view.container, 'API keyAPI usage billing')
     assert.match(view.text(), /signs Claude Code out of its Claude account/)
     assert.match(view.text(), /Use this key/)
+  } finally {
+    await view.done()
+  }
+})
+
+test('a Claude Code runtime offers a Vault token only where it can use one', async () => {
+  const view = await setup({
+    instance: { ...claude, local: { ...claude.local, deviceId: 'd', instanceId: 'i' } },
+    onVault: () => {},
+  })
+
+  try {
+    await view.show(waiting)
+    await view.wait(700)
+    assert.match(view.text(), /Use a token from VaultYours or shared with this computer/)
   } finally {
     await view.done()
   }

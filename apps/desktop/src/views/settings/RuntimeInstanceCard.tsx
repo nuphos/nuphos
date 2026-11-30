@@ -15,15 +15,15 @@ import { useRuntimeStatusQuery } from '../../lib/query/runtime'
 import { agentProvider } from '../../types/runtime'
 
 import { AgentAddedBy, AgentSignedInBy } from './AgentAddedBy'
-import { CustomProviderSettings } from './CustomProviderSettings'
 import { agentName, localSignIn, managesRuntime, ownSignedInCli } from './agentPresentation'
+import { CustomProviderSettings } from './CustomProviderSettings'
 import { LocalAgentSignInRow } from './LocalAgentSignInRow'
+import { PreviewTag } from './PreviewTag'
 import { RuntimeActionsMenu } from './RuntimeActionsMenu'
 import { editsRuntime } from './runtimeFallback'
 import { RuntimeFallbackPicker } from './RuntimeFallbackPicker'
 import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { RuntimeMetricsCharts } from './RuntimeMetricsCharts'
-import { PreviewTag } from './PreviewTag'
 import { RuntimeOverview, RuntimeUsageSection } from './RuntimeOverview'
 import { STATUS_DOT, runtimeRemovalDescription, runtimeStatusView } from './runtimePresentation'
 import { removeRuntime } from './runtimeRemoval'
@@ -33,6 +33,7 @@ import { RuntimeUpdateNotice } from './RuntimeUpdateNotice'
 import { runtimeUpdatePresentation } from './runtimeUpdatePresentation'
 import { RuntimeUsageBar } from './RuntimeUsageBar'
 import { useAgentDevices } from './useAgentDevices'
+import { VaultTokenSection } from './VaultTokenSection'
 
 import type { PolledRuntimeStatus } from '../../lib/query/runtime'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
@@ -221,6 +222,7 @@ export function RuntimeInstanceCard({
         ) : (
           <>
             <CustomProviderSettings instance={instance} />
+            <VaultTokenSection teamId={teamId} instance={instance} edit={canEdit && setSigningIn} />
             {runtime?.credentialRevoked ? (
               <p className="px-4 py-4 text-xs leading-relaxed text-secondary">
                 {t(

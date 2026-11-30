@@ -109,6 +109,14 @@ export const deviceApi = {
   ) => ipcRenderer.invoke('box:createAgent', deviceId, teamId, provider, label),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     ipcRenderer.invoke('box:removeAgent', deviceId, teamId, instanceId, offline),
+  boxVaultTokens: (deviceId: string, teamId: string, instanceId?: string) =>
+    ipcRenderer.invoke('box:vaultTokens', deviceId, teamId, instanceId),
+  boxUseVaultToken: (
+    deviceId: string,
+    teamId: string,
+    instanceId: string,
+    token: { owner: string; item: string } | null,
+  ) => ipcRenderer.invoke('box:useVaultToken', deviceId, teamId, instanceId, token),
   boxRenameAgent: (deviceId: string, teamId: string, agent: string, label: string) =>
     ipcRenderer.invoke('box:renameAgent', deviceId, teamId, agent, label),
   boxRename: (deviceId: string, teamId: string, label: string) =>

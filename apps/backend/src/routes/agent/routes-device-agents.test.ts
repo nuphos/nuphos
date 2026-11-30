@@ -35,6 +35,14 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     removeInstance: async (target, agent) => {
       calls.push({ target, removed: agent })
     },
+    vaultTokens: async (_target, agent) => ({
+      ...(agent && { current: { owner: 'owner', item: 'claude' } }),
+      vaults: ['owner'],
+      tokens: [{ owner: 'owner', ownerName: 'Owner', item: 'claude' }],
+    }),
+    useVaultToken: async (target, instanceId, token) => {
+      calls.push({ target, instanceId, token })
+    },
     forgetAgent: async (userId, deviceId, agent, options) => {
       calls.push({ forgot: [userId, deviceId, agent, ...(options ? [options] : [])] })
     },
@@ -82,7 +90,16 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
       body: JSON.stringify({ teamId: '69e989027ab63e8d6a0ffcb6', label }),
     })
 
-  return { create, remove, rename, calls }
+  const tokens = (agent = '') =>
+    server.request(`/devices/box/agents/vault-tokens?teamId=69e989027ab63e8d6a0ffcb6${agent}`)
+  const useToken = (agent: string, token: unknown) =>
+    server.request(`/devices/box/agents/${agent}/vault-token?teamId=69e989027ab63e8d6a0ffcb6`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    })
+
+  return { create, remove, rename, tokens, useToken, calls }
 }
 
 test('create dispatches exact retry id and provider and returns a usable runtime id', async () => {
@@ -361,4 +378,26 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-desktop/0.137.0').create({ provider: 'cursor' })).status).toBe(201)
   expect((await host('nuphos-cli/0.30.0').create({ provider: 'cursor' })).status).toBe(201)
   expect((await host('nuphos-desktop/dev').create({ provider: 'cursor' })).status).toBe(201)
+})
+
+test('the computer lists its Vault tokens, and an added agent signs in with one by reference', async () => {
+  const { tokens, useToken, calls } = app()
+
+  expect(await (await tokens()).json()).toEqual({
+    vaults: ['owner'],
+    tokens: [{ owner: 'owner', ownerName: 'Owner', item: 'claude' }],
+  })
+  expect(await (await tokens(`&agent=${id}`)).json()).toMatchObject({
+    current: { owner: 'owner', item: 'claude' },
+  })
+  expect((await useToken(id, { owner: 'owner', item: 'claude' })).status).toBe(204)
+  expect((await useToken(id, null)).status).toBe(204)
+  expect(calls).toMatchObject([
+    { instanceId: id, token: { owner: 'owner', item: 'claude' } },
+    { instanceId: id, token: null },
+  ])
+  // The computer's own agent is its CLI login, and names are only what the computer listed.
+  expect((await useToken('claude-code', null)).status).toBe(404)
+  expect((await useToken(id, { owner: 'owner', item: '../x' })).status).toBe(400)
+  expect(calls).toHaveLength(2)
 })

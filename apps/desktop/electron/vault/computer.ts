@@ -9,19 +9,19 @@ import { checkName, fail, itemKey, loadDevice } from './vault.ts'
 
 import type { Item } from './vault.ts'
 
-type Owner = { userId: string; name: string }
+type Shared = { vaults: string[]; items: { userId: string; name: string; item: string }[] }
 
 let linked: string | null = null
 
 /**
- * Who shares `name` with the computer this app runs on, `computer` its device id: its owner
+ * What is shared with the computer this app runs on, `computer` its device id: by its owner
  * too, once this device is in their vault. This device is linked to that computer first, so
  * what another person shares with the computer opens with the key this device holds.
  */
-export async function sharers(name: string, computer: string): Promise<Owner[]> {
+export async function sharedWithComputer(computer: string): Promise<Shared> {
   const device = await loadDevice()
 
-  if (!device) return []
+  if (!device) return { vaults: [], items: [] }
   const link = `${device.deviceId}:${computer}`
 
   if (linked !== link) {
@@ -33,9 +33,8 @@ export async function sharers(name: string, computer: string): Promise<Owner[]> 
     )
     linked = link
   }
-  const path = `/vault/computers/${encodeURIComponent(computer)}/items?name=${checkName(name)}`
 
-  return (await call<{ owners: Owner[] }>('GET', path)).owners
+  return call<Shared>('GET', `/vault/computers/${encodeURIComponent(computer)}/items`)
 }
 
 /** `name` as `owner` shared it with this computer, opened with this device's key. */

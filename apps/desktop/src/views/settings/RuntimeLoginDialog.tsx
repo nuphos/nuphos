@@ -109,9 +109,14 @@ export function RuntimeLoginDialog({
         aria-live="polite"
       >
         <RuntimeLoginBody
+          teamId={teamId}
           instance={instance}
           state={state}
           {...(current ? { current } : {})}
+          onVault={() => {
+            toast.success(t('{name} is now signed in.', { name: instance.label }))
+            onClose(true)
+          }}
           onSignOut={async (next) => {
             switching.current = next
             try {
