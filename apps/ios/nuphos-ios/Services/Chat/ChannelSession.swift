@@ -248,6 +248,11 @@ final class ChannelSession {
         let runtimeId: String
     }
 
+    /// How often, and how many times, a waking computer is asked whether it is up: about 90 s.
+    /// Variables only so `tests/ChannelWakeTests.swift` can shorten them.
+    static var wakeCheckInterval: Duration = .seconds(2)
+    static var wakeChecks = 45
+
     private(set) var wakingPostId: String?
     private(set) var wakeFailed = false
     private var waitingPost: (id: String, text: String, reply: ChannelReply?, box: BoxWake)?
@@ -295,8 +300,8 @@ final class ChannelSession {
                 } catch AgentChatAPI.Conflict.runtimeOffline {
                     // A waking computer can still report offline until its runtime reconnects.
                 }
-                for _ in 0..<45 {
-                    try await Task.sleep(for: .seconds(2))
+                for _ in 0..<Self.wakeChecks {
+                    try await Task.sleep(for: Self.wakeCheckInterval)
                     let current: Status? = try? await WorkspaceAPI.request(path, token: token)
                     if current?.online == true {
                         waitingPost = nil

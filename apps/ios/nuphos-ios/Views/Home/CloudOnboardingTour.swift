@@ -1232,9 +1232,6 @@ private struct PoweredByInstaBox: View {
 /// account's free computer: the first owned workspace, or "My workspace" when it has
 /// none, then the OpenCode runtime on the Box that workspace starts.
 private struct ClaimFlow: View {
-    /// The label the backend gives the free Box when it creates a user's first team.
-    /// It is data from the server, not copy, so it is matched as written and never localized.
-    private static let freeComputerLabel = "Computer 1"
     private static let ideas: [LocalizedStringKey] = ["Sort my inbox", "Plan my week", "Prep a meeting"]
     @Environment(\.locale) private var locale
     @State private var overflows = false
@@ -1676,23 +1673,10 @@ private struct ClaimFlow: View {
                 )
                 let boxes = listed.devices.filter { $0.box != nil }
                 let runtimes = boxes.isEmpty ? [] : try await NuphosAPI.runtimeInstances(token: token, teamId: teamId)
-                let openCode = { (box: AgentDevice) -> RuntimeInstance? in
-                    guard box.box?.state != "error" else { return nil }
-                    return runtimes.first {
-                        $0.provider == .opencode && $0.isSelectable && $0.local?.deviceId == box.deviceId
-                    }
-                }
-                // The free computer is the Box the backend names "Computer 1". Wait on that one,
-                // so another computer's runtime is not taken while it is still starting.
-                if let computer = boxes.first(where: { $0.label == Self.freeComputerLabel }) {
-                    if computer.box?.state == "error" { throw ClaimFailure.noComputer }
-                    if let match = openCode(computer) { return match }
-                } else if let match = boxes.compactMap({ openCode($0) }).first {
-                    return match
-                } else if boxes.isEmpty && Date().timeIntervalSince(started) >= 180 {
-                    throw ClaimFailure.noComputer
-                } else if !boxes.isEmpty && boxes.allSatisfy({ $0.box?.state == "error" }) {
-                    throw ClaimFailure.noComputer
+                switch FreeComputerClaim.step(devices: boxes, runtimes: runtimes, elapsed: Date().timeIntervalSince(started)) {
+                case .ready(let match): return match
+                case .failed: throw ClaimFailure.noComputer
+                case .wait: break
                 }
             } catch is CancellationError {
                 throw CancellationError()
@@ -1701,7 +1685,7 @@ private struct ClaimFlow: View {
             } catch is ClaimFailure {
                 throw ClaimFailure.noComputer
             } catch {
-                if Date().timeIntervalSince(started) >= 180 { throw error }
+                if Date().timeIntervalSince(started) >= FreeComputerClaim.noComputerLimit { throw error }
             }
             try await Task.sleep(for: .seconds(3))
         }
