@@ -23,6 +23,7 @@
     <string name="agent_no_search_matches">검색과 일치하는 작업이 없습니다.</string>
     <string name="agent_start_task_beside">이 목록 옆 창에서 작업을 시작하세요.</string>
     <string name="agent_load_more_tasks">작업 더 불러오기</string>
+    <string name="agent_load_more">더 불러오기</string>
     <string name="agent_sub_agent_level">하위 에이전트 %1$d단계</string>
     <string name="agent_rename">이름 변경</string>
     <string name="agent_watch">구독</string>
