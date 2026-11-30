@@ -141,11 +141,20 @@ test(
   },
 )
 
+/** The display lookup's program, built once: each swiftc build takes seconds on CI's Mac. */
+let finder
+
 /**
  * The host's display lookup, as it ships, run against a display that is asleep for `asleep` lookups,
  * each taking `lookupMs`; lookup number `hangAt` never returns, not even when cancelled.
  */
 function findDisplay(asleep, lookupMs = 0, hangAt = 0) {
+  finder ??= buildFinder()
+
+  return execFileSync(finder, [asleep, lookupMs, hangAt].map(String), { encoding: 'utf8' }).trim()
+}
+
+function buildFinder() {
   const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
   const program = path.join(dir, 'main.swift')
 
@@ -154,15 +163,17 @@ function findDisplay(asleep, lookupMs = 0, hangAt = 0) {
     [
       'import Foundation',
       source.slice(source.indexOf('// MARK: - Display'), source.indexOf('// MARK: - Main')),
+      'let args = CommandLine.arguments.dropFirst().map { Int($0)! }',
+      'let asleep = args[0], lookupMs = UInt64(args[1]), hangAt = args[2]',
       'nonisolated(unsafe) var lookups = 0',
       'nonisolated(unsafe) var wakes = 0',
-      `let found = try await awakeDisplay(wake: { wakes += 1 }, find: { lookups += 1; if lookups == ${String(hangAt)} { await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in } }; try await Task.sleep(nanoseconds: ${String(lookupMs)} * 1_000_000); return lookups > ${String(asleep)} ? "display" : nil })`,
+      'let found = try await awakeDisplay(wake: { wakes += 1 }, find: { lookups += 1; if lookups == hangAt { await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in } }; try await Task.sleep(nanoseconds: lookupMs * 1_000_000); return lookups > asleep ? "display" : nil })',
       'print("\\(found ?? "none") \\(wakes) \\(lookups)")',
     ].join('\n'),
   )
   execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'find'), program], { stdio: 'inherit' })
 
-  return execFileSync(path.join(dir, 'find'), { encoding: 'utf8' }).trim()
+  return path.join(dir, 'find')
 }
 
 test(
