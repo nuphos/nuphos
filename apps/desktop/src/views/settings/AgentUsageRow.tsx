@@ -4,7 +4,12 @@ import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
-import { mostConstrainedWindow, quotaNote, quotaWindowLine } from '../../lib/runtimeQuota'
+import {
+  mostConstrainedWindow,
+  quotaNote,
+  quotaWindowLine,
+  vaultUsage,
+} from '../../lib/runtimeQuota'
 
 import { agentDisplayName, agentOffline, agentRunsOn } from './agentPresentation'
 import { STATUS_DOT } from './runtimePresentation'
@@ -164,7 +169,7 @@ export function AgentUsageRow({
           </span>
         </span>
       </span>
-      <PlanUsed quota={quota} />
+      <PlanUsed quota={vaultUsage(quota, vault !== null)} />
       <span className="relative hidden h-2 overflow-hidden rounded-sm bg-surface-sunken @3xl:block">
         {peak &&
           limitRuns(peak).map((run) => (

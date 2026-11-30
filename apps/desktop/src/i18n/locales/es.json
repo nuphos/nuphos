@@ -792,6 +792,7 @@
   "Classic": "Clásico",
   "Claude Code session": "Sesión de Claude Code",
   "Claude Code sessions": "Sesiones de Claude Code",
+  "Claude doesn’t report usage for a token sign-in": "Claude no informa del uso cuando se inicia sesión con un token",
   "Clear all": "Borrar todo",
   "Clear caches": "Borrar cachés",
   "Clear caches on {boxLabel}?": "¿Borrar las cachés de {boxLabel}?",

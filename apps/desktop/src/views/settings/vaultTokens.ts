@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 
 import { api } from '../../api'
 import { useThisComputer } from '../../hooks/useThisComputer'
+import { vaultUsage } from '../../lib/runtimeQuota'
 
 import { localSignIn } from './agentPresentation'
 
-import type { RuntimeInstance } from '../../types/runtime'
+import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 
 export const vaultTokensKey = (deviceId: string, instanceId: string) =>
   ['device', deviceId, 'vault-tokens', instanceId] as const
@@ -45,12 +46,21 @@ export function useRuntimeVaultToken(teamId: string, instance: RuntimeInstance, 
 }
 
 /**
- * How the card of a runtime its viewer manages signs it in. A runtime on a Vault token uses that
- * token alone, so its Vault token section offers the sign-in instead: it lets go of the token first.
+ * How the card of a runtime its viewer manages signs it in, and its usage. A runtime on a Vault
+ * token uses that token alone, so its Vault token section offers the sign-in instead: it lets go
+ * of the token first.
  */
-export function useCardSignIn(teamId: string, instance: RuntimeInstance, manages: boolean) {
+export function useVaultCard(
+  teamId: string,
+  instance: RuntimeInstance,
+  manages: boolean,
+  quota: RuntimeQuota | undefined,
+) {
   const thisComputer = useThisComputer()
   const vault = useRuntimeVaultToken(teamId, instance, manages)
 
-  return manages && !vault ? localSignIn(instance, thisComputer) : undefined
+  return {
+    signIn: manages && !vault ? localSignIn(instance, thisComputer) : undefined,
+    usage: vaultUsage(quota, vault !== null),
+  }
 }

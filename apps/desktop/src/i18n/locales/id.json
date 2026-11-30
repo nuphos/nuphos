@@ -792,6 +792,7 @@
   "Classic": "Klasik",
   "Claude Code session": "Sesi Claude Code",
   "Claude Code sessions": "Sesi Claude Code",
+  "Claude doesn’t report usage for a token sign-in": "Claude tidak melaporkan penggunaan untuk login dengan token",
   "Clear all": "Hapus semua",
   "Clear caches": "Hapus cache",
   "Clear caches on {boxLabel}?": "Hapus cache di {boxLabel}?",

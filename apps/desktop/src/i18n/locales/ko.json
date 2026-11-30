@@ -792,6 +792,7 @@
   "Classic": "클래식",
   "Claude Code session": "Claude Code 세션",
   "Claude Code sessions": "Claude Code 세션",
+  "Claude doesn’t report usage for a token sign-in": "토큰으로 로그인하면 Claude가 사용량을 보고하지 않습니다",
   "Clear all": "모두 해제",
   "Clear caches": "캐시 지우기",
   "Clear caches on {boxLabel}?": "{boxLabel}의 캐시를 지울까요?",

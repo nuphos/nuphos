@@ -792,6 +792,7 @@
   "Classic": "クラシック",
   "Claude Code session": "Claude Code セッション",
   "Claude Code sessions": "Claude Code セッション",
+  "Claude doesn’t report usage for a token sign-in": "トークンでサインインしている場合、Claude は使用量を報告しません",
   "Clear all": "すべてクリア",
   "Clear caches": "キャッシュを消去",
   "Clear caches on {boxLabel}?": "{boxLabel} のキャッシュを消去しますか？",

@@ -792,6 +792,7 @@
   "Classic": "คลาสสิก",
   "Claude Code session": "เซสชัน Claude Code",
   "Claude Code sessions": "เซสชัน Claude Code",
+  "Claude doesn’t report usage for a token sign-in": "Claude ไม่รายงานการใช้งานเมื่อลงชื่อเข้าใช้ด้วยโทเค็น",
   "Clear all": "ล้างทั้งหมด",
   "Clear caches": "ล้างแคช",
   "Clear caches on {boxLabel}?": "ล้างแคชบน {boxLabel} ใช่ไหม",

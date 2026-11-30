@@ -792,6 +792,7 @@
   "Classic": "經典",
   "Claude Code session": "Claude Code 工作階段",
   "Claude Code sessions": "Claude Code 工作階段",
+  "Claude doesn’t report usage for a token sign-in": "使用 token 登入時，Claude 不會回報用量",
   "Clear all": "全部清除",
   "Clear caches": "清除快取",
   "Clear caches on {boxLabel}?": "要清除 {boxLabel} 上的快取嗎？",

@@ -32,7 +32,7 @@ import { RuntimeUpdateNotice } from './RuntimeUpdateNotice'
 import { runtimeUpdatePresentation } from './runtimeUpdatePresentation'
 import { RuntimeUsageBar } from './RuntimeUsageBar'
 import { useAgentDevices } from './useAgentDevices'
-import { useCardSignIn } from './vaultTokens'
+import { useVaultCard } from './vaultTokens'
 import { VaultTokenSection } from './VaultTokenSection'
 
 import type { PolledRuntimeStatus } from '../../lib/query/runtime'
@@ -57,7 +57,7 @@ export function RuntimeInstanceCard({
     enabled: instance.local !== undefined,
   }).list?.devices.find((device) => device.deviceId === instance.local?.deviceId)
   const manages = managesRuntime(instance, computer, isAdmin)
-  const signIn = useCardSignIn(teamId, instance, manages)
+  const { signIn, usage } = useVaultCard(teamId, instance, manages, quota)
   const [editing, setEditing] = useState(false)
   const [confirmRemoval, setConfirmRemoval] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -250,7 +250,7 @@ export function RuntimeInstanceCard({
               )
             )}
             <div className="px-5 py-6">
-              <RuntimeUsageSection quota={quota} />
+              <RuntimeUsageSection quota={usage} />
             </div>
             <div className="px-5 py-6">
               <RuntimeFallbackPicker teamId={teamId} instance={instance} canEdit={canEdit} />
