@@ -66,6 +66,7 @@ export const ADAPTERS = {
   hermes: { shim: true, entry: 'index.mjs', version: 'hermes@acp-shim' },
   // Pi speaks its own RPC: the shim runs it through the pi-acp adapter, installed beside it.
   cursor: { shim: true, entry: 'index.mjs', version: 'cursor@acp-shim' },
+  codebuddy: { shim: true, entry: 'index.mjs', version: 'codebuddy@acp-shim' },
   pi: { shim: true, dir: 'pi-acp', entry: 'index.mjs', version: 'pi-acp@0.0.34' },
 }
 /** The shim and the modules it imports, as the image ships them. */
@@ -303,6 +304,7 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'pi-login.mjs'), join(out, 'pi-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'pi-session.mjs'), join(out, 'pi-session.mjs'))
     cpSync(join(RUNTIME_DIR, 'cursor-login.mjs'), join(out, 'cursor-login.mjs'))
+    cpSync(join(RUNTIME_DIR, 'codebuddy-login.mjs'), join(out, 'codebuddy-login.mjs'))
     // The `panel` job a machine Nuphos made offers, the one the runtime image runs.
     cpSync(join(RUNTIME_DIR, 'panel-job.mjs'), join(out, 'panel-job.mjs'))
     // A desktop per session on a Linux Box: the MCP wrapper Claude runs there.

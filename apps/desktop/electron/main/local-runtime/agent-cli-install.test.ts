@@ -31,6 +31,11 @@ test(
         '-g',
         '@deepseek-ai/dsh@latest',
       ])
+      assert.deepEqual(installCommand('codebuddy', { PATH: dir })?.args, [
+        'install',
+        '-g',
+        '@tencent-ai/codebuddy-code',
+      ])
       // Without Node.js there is nothing to install Pi with.
       assert.equal(installCommand('pi', { PATH: path.join(dir, 'none') }), null)
     } finally {

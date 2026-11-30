@@ -9,6 +9,7 @@ export const AGENT_PROVIDERS = [
   'dsh',
   'pi',
   'cursor',
+  'codebuddy',
 ] as const
 
 export type AgentProvider = (typeof AGENT_PROVIDERS)[number]
@@ -27,6 +28,7 @@ export const AGENT_PROVIDER: Record<
   dsh: { label: 'DeepSeek Harness', account: 'a model provider', preview: true },
   pi: { label: 'Pi', account: 'a model provider', preview: true },
   cursor: { label: 'Cursor', account: 'Cursor', preview: true },
+  codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
 }
 
 /**

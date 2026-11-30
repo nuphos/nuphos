@@ -206,6 +206,33 @@ test('cursor runs `cursor-agent acp` with its file login shared from the runtime
   })
 })
 
+test('codebuddy runs `codebuddy --acp` with its login file shared from the runtime home', async () => {
+  await withShim('codebuddy', async ({ call, children, home }) => {
+    await call('initialize', { protocolVersion: 1 })
+    const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+    assert.deepEqual(children[1].command, ['codebuddy', '--acp'])
+    assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
+    const auth = join(
+      process.platform === 'darwin'
+        ? join('Library', 'Application Support')
+        : join('.local', 'share'),
+      'CodeBuddyExtension',
+      'Data',
+      'Public',
+      'auth',
+    )
+    assert.equal(await realpath(join(seen.env.HOME, auth)), await realpath(join(home, auth)))
+    // No system prompt over ACP: the instructions lead the first prompt.
+    assert.equal(seen.params._meta?.rules, undefined)
+    const prompt = (
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+    ).result.seen.params.prompt
+    assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
+    assert.equal(prompt[1].text, 'hi')
+  })
+})
+
 test('a link the OS refuses never fails the turn, and Windows gets a junction', async () => {
   // Windows refuses a symlink to a user without Developer Mode or an administrator.
   const links = []
