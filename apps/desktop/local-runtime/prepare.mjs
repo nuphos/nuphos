@@ -207,6 +207,13 @@ const CUA_DRIVER = {
   },
 }
 
+/** The tar that reads a .zip: the one Windows ships beside its shell, and elsewhere the one on PATH. */
+function bsdtar() {
+  return process.platform === 'win32'
+    ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+    : 'tar'
+}
+
 /** Downloads one pinned Cua Driver archive once, verifies its digest, and returns its directory. */
 function cuaDriverRelease(flavour) {
   const { ext, sha256 } = CUA_DRIVER.archives[flavour]
@@ -229,7 +236,9 @@ function cuaDriverRelease(flavour) {
 
   if (digest !== sha256) throw new Error(`${name}.${ext} has sha256 ${digest}`)
   // bsdtar, the tar macOS and Windows ship, reads the .zip too; a Windows bundle is built there.
-  run('tar', ['-xf', archive, '-C', partial])
+  // Windows is named by its full path: on PATH a Git Bash GNU tar can come first, and that one
+  // reads neither a .zip nor the `C:` a Windows path starts with.
+  run(bsdtar(), ['-xf', archive, '-C', partial])
   renameSync(join(partial, name), dir)
   rmSync(partial, { recursive: true })
   rmSync(archive)
