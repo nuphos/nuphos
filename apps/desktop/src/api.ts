@@ -21,9 +21,6 @@ import { instructionsApi } from './api/instructions-api.ts'
 import { integrationsApi } from './api/integrations-api.ts'
 import { k8sApi } from './api/k8s-api.ts'
 import { monitoringApi } from './api/monitoring-api.ts'
-import { figmaApi } from './api/figma-api.ts'
-import { supabaseApi } from './api/supabase-api.ts'
-import { vercelApi } from './api/vercel-api.ts'
 import { plaudApi } from './api/plaud-api.ts'
 import { posthogApi } from './api/posthog-api.ts'
 import { providerAccessApi } from './api/provider-access-api.ts'
@@ -51,9 +48,6 @@ import type { WindowInstructionsApi } from './api/window-instructions.ts'
 import type { WindowIntegrationsApi } from './api/window-integrations.ts'
 import type { WindowK8sApi } from './api/window-k8s.ts'
 import type { WindowMonitoringApi } from './api/window-monitoring.ts'
-import type { WindowFigmaApi } from './api/window-figma.ts'
-import type { WindowSupabaseApi } from './api/window-supabase.ts'
-import type { WindowVercelApi } from './api/window-vercel.ts'
 import type { WindowPlaudApi } from './api/window-plaud.ts'
 import type { WindowPosthogApi } from './api/window-posthog.ts'
 import type { WindowProviderAccessApi } from './api/window-provider-access.ts'
@@ -89,9 +83,6 @@ declare global {
       WindowIntegrationsApi &
       WindowPosthogApi &
       WindowPlaudApi &
-      WindowFigmaApi &
-      WindowSupabaseApi &
-      WindowVercelApi &
       WindowBindingAccessApi &
       WindowSessionAccessApi &
       WindowChannelsApi &
@@ -120,9 +111,6 @@ const rawApi = {
   ...integrationsApi,
   ...posthogApi,
   ...plaudApi,
-  ...figmaApi,
-  ...supabaseApi,
-  ...vercelApi,
   ...bindingAccessApi,
   ...awsApi,
   ...gcpClustersApi,

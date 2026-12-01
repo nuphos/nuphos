@@ -32,9 +32,6 @@ export const CONNECTABLE_PROVIDERS = {
   sentry: 'sentryAccountIds',
   posthog: 'posthogIntegrationIds',
   plaud: 'plaudAccountIds',
-  figma: 'figmaIntegrationIds',
-  supabase: 'supabaseIntegrationIds',
-  vercel: 'vercelIntegrationIds',
   grafana: 'grafanaInstanceIds',
   sonarqube: 'sonarqubeIntegrationIds',
   notion: 'notionIntegrationIds',
@@ -208,14 +205,16 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
             .min(1)
             .max(6)
             .optional()
-            .describe('With category `integration`: integrations or cloud accounts to connect.'),
+            .describe(
+              'With category `integration`: the integrations or cloud accounts to connect.',
+            ),
           credentials: z
             .array(PERSONAL_CREDENTIAL_REF)
             .min(1)
             .max(2)
             .optional()
             .describe(
-              "With category `integration`: the member's own credential: the (provider, id) pair list_credentials shows, e.g. {provider: 'personal', id: 'github'}.",
+              "With category `integration`: the member's own credential, as the (provider, id) pair list_credentials shows, e.g. {provider: 'personal', id: 'github'}.",
             ),
           ...secretSchema,
           about: aboutField.optional(),

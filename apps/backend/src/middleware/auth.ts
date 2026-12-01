@@ -10,6 +10,3 @@ export * from '@/middleware/auth/types'
 export * from '@/middleware/auth/workspaces'
 
 export * from '@/middleware/auth/trello'
-export * from '@/middleware/auth/figma'
-export * from '@/middleware/auth/supabase'
-export * from '@/middleware/auth/vercel'

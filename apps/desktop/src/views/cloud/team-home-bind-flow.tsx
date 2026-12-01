@@ -1,9 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 
 import { AddIntegrationModal } from '../AddIntegrationModal'
-import { BindFigmaDialog } from '../BindFigmaDialog'
-import { BindSupabaseDialog } from '../BindSupabaseDialog'
-import { BindVercelDialog } from '../BindVercelDialog'
 import { BindPlaudDialog } from '../BindPlaudDialog'
 import { BindTrelloDialog } from '../BindTrelloDialog'
 import { useResetOnKey } from '../useResetOnKey'
@@ -56,9 +53,6 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindJiraOpen, setBindJiraOpen] = useState(false)
   const [bindAsanaOpen, setBindAsanaOpen] = useState(false)
   const [bindTrelloOpen, setBindTrelloOpen] = useState(false)
-  const [bindFigmaOpen, setBindFigmaOpen] = useState(false)
-  const [bindSupabaseOpen, setBindSupabaseOpen] = useState(false)
-  const [bindVercelOpen, setBindVercelOpen] = useState(false)
   const [bindSentryOpen, setBindSentryOpen] = useState(false)
   const [bindPosthogOpen, setBindPosthogOpen] = useState(false)
   const [bindPlaudOpen, setBindPlaudOpen] = useState(false)
@@ -124,15 +118,6 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'trello':
         setBindTrelloOpen(true)
-        break
-      case 'figma':
-        setBindFigmaOpen(true)
-        break
-      case 'supabase':
-        setBindSupabaseOpen(true)
-        break
-      case 'vercel':
-        setBindVercelOpen(true)
         break
       case 'plaud':
         setBindPlaudOpen(true)
@@ -214,33 +199,6 @@ export const TeamHomeBindFlow = forwardRef<
         onClose={() => setBindTrelloOpen(false)}
         onBound={() => {
           setBindTrelloOpen(false)
-          onChanged()
-        }}
-      />
-      <BindFigmaDialog
-        open={bindFigmaOpen}
-        teamId={teamId}
-        onClose={() => setBindFigmaOpen(false)}
-        onBound={() => {
-          setBindFigmaOpen(false)
-          onChanged()
-        }}
-      />
-      <BindSupabaseDialog
-        open={bindSupabaseOpen}
-        teamId={teamId}
-        onClose={() => setBindSupabaseOpen(false)}
-        onBound={() => {
-          setBindSupabaseOpen(false)
-          onChanged()
-        }}
-      />
-      <BindVercelDialog
-        open={bindVercelOpen}
-        teamId={teamId}
-        onClose={() => setBindVercelOpen(false)}
-        onBound={() => {
-          setBindVercelOpen(false)
           onChanged()
         }}
       />

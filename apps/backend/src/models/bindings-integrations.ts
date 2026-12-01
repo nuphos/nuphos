@@ -202,25 +202,6 @@ export type ResendIntegrationBinding = {
   access?: BindingAccess
 }
 
-// A connector reached through Composio (Figma, Supabase, Vercel). Composio holds
-// the grant or token; the binding keeps only the connected account and the
-// provider user it was authorized as, from the profile read on the callback.
-type ComposioIntegrationBinding = {
-  id: ObjectId
-  label: string
-  handle: string
-  email: string | null
-  composioAccountId: string
-  composioUserId: string
-  authorizedBy: string
-  createdAt: Date
-  access?: BindingAccess
-}
-
-export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
-export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseUserId: string }
-export type VercelIntegrationBinding = ComposioIntegrationBinding & { vercelUserId: string }
-
 // A team's own instabox account, for Boxes billed to it instead of the deployment's
 // account. The API key is static (no expiry or refresh), so only it is stored.
 export type InstaboxAccountBinding = {

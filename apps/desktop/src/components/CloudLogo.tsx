@@ -35,9 +35,6 @@ type Props = {
     | 'secureframe'
     | 'sonarqube'
     | 'notion'
-    | 'figma'
-    | 'supabase'
-    | 'vercel'
     | 'upstash'
     | 'resend'
     | 'instabox'
@@ -90,9 +87,6 @@ const SRC = {
   // Notion's brand mark is monochrome; render white on the dark sidebar and
   // swap to black in light theme (same split as GitHub/Tailscale below).
   notion: '/notion-dark.svg',
-  figma: '/figma.svg',
-  supabase: '/supabase.svg',
-  vercel: '/vercel-dark.svg',
   upstash: 'https://cdn.simpleicons.org/upstash/00E9A3',
   // Resend's mark is monochrome; no local asset, keep the CDN source.
   resend: 'https://cdn.simpleicons.org/resend/FFFFFF',
@@ -121,7 +115,6 @@ const THEMED_SRC = {
   trello: { alt: 'Trello', dark: SRC.trello, light: 'https://cdn.simpleicons.org/trello/181717' },
   posthog: { alt: 'PostHog', dark: SRC.posthog, light: '/posthog-light.svg' },
   plaud: { alt: 'Plaud', dark: SRC.plaud, light: '/plaud-light.svg' },
-  vercel: { alt: 'Vercel', dark: SRC.vercel, light: '/vercel-light.svg' },
 } as const
 
 export function CloudLogo({ provider, size = 14, className = '' }: Props) {

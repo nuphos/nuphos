@@ -141,21 +141,6 @@ function selectedCredentialAccess(
       options.trelloIntegrations ?? [],
       byIntegrationId,
     ),
-    figmaIntegrationIds: keep(
-      selection.figmaIntegrationIds,
-      options.figmaIntegrations ?? [],
-      byIntegrationId,
-    ),
-    supabaseIntegrationIds: keep(
-      selection.supabaseIntegrationIds,
-      options.supabaseIntegrations ?? [],
-      byIntegrationId,
-    ),
-    vercelIntegrationIds: keep(
-      selection.vercelIntegrationIds,
-      options.vercelIntegrations ?? [],
-      byIntegrationId,
-    ),
     resendIntegrationIds: keep(
       selection.resendIntegrationIds,
       options.resendIntegrations,

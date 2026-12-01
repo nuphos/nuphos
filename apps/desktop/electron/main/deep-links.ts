@@ -9,9 +9,6 @@ import * as atlas from '../atlas'
 import { parseBotTemplateUrl } from '../bot-template-deeplink'
 import * as cloudflareInstall from '../cloudflare-install'
 import * as discordInstall from '../discord-install'
-import * as figmaInstall from '../figma-install'
-import * as supabaseInstall from '../supabase-install'
-import * as vercelInstall from '../vercel-install'
 import * as githubInstall from '../github-install'
 import * as gitlabInstall from '../gitlab-install'
 import * as jiraInstall from '../jira-install'
@@ -38,9 +35,6 @@ const CONNECTOR_CALLBACKS = [
   ['jira_callback', jiraInstall, 'Jira'],
   ['asana_callback', asanaInstall, 'Asana'],
   ['trello_callback', trelloInstall, 'Trello'],
-  ['figma_callback', figmaInstall, 'Figma'],
-  ['supabase_callback', supabaseInstall, 'Supabase'],
-  ['vercel_callback', vercelInstall, 'Vercel'],
   ['sentry_callback', sentryInstall, 'Sentry'],
   ['plaud_callback', plaudInstall, 'Plaud'],
   ['posthog_callback', posthogInstall, 'PostHog'],

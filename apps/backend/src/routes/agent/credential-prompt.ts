@@ -15,9 +15,6 @@ import {
 } from './credential-prompt-sections'
 import {
   appendCloudflareAccountLines,
-  appendFigmaIntegrationLines,
-  appendSupabaseIntegrationLines,
-  appendVercelIntegrationLines,
   appendGithubInstallationLines,
   appendGitlabBindingLines,
   appendGrafanaInstanceLines,
@@ -94,9 +91,6 @@ export function renderAgentCredentialPrompt(
   }
   appendPosthogIntegrationLines(lines, selected.posthogIntegrations, teamId)
   appendPlaudAccountLines(lines, selected.plaudAccounts, teamId)
-  appendFigmaIntegrationLines(lines, selected.figmaIntegrations, teamId)
-  appendSupabaseIntegrationLines(lines, selected.supabaseIntegrations, teamId)
-  appendVercelIntegrationLines(lines, selected.vercelIntegrations, teamId)
   appendGithubInstallationLines(lines, selected.githubInstallations, teamId)
   appendGitlabBindingLines(lines, selected.gitlabBindings, teamId)
   appendGrafanaInstanceLines(lines, selected.grafanaInstances, teamId)
