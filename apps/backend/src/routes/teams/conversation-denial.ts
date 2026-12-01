@@ -31,6 +31,8 @@ export const CONNECTOR_COLLECTIONS = new Set([
   'notion-integrations',
   'upstash-accounts',
   'figma-integrations',
+  'supabase-integrations',
+  'vercel-integrations',
   'slack-installations',
   'lark-installations',
 ])

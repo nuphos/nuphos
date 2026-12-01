@@ -30,6 +30,8 @@ export type AgentCredentialAccess = {
   trelloIntegrationIds?: string[]
   posthogIntegrationIds?: string[]
   figmaIntegrationIds?: string[]
+  supabaseIntegrationIds?: string[]
+  vercelIntegrationIds?: string[]
   plaudAccountIds?: string[]
   // Optional for docs written before these left self-discovery for selection.
   githubInstallationIds?: string[]

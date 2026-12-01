@@ -4,7 +4,9 @@ import { figmaScoped } from '@/routes/agent-sessions/figma'
 import { plaudScoped } from '@/routes/agent-sessions/plaud'
 import { posthogScoped } from '@/routes/agent-sessions/posthog'
 import { resendScoped, sentryScoped } from '@/routes/agent-sessions/resend-sentry'
+import { supabaseScoped } from '@/routes/agent-sessions/supabase'
 import { trelloScoped } from '@/routes/agent-sessions/trello'
+import { vercelScoped } from '@/routes/agent-sessions/vercel'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -19,3 +21,5 @@ sessionScopedConnectors.route('/sentry-accounts/:bindingId', sentryScoped)
 sessionScopedConnectors.route('/posthog-integrations/:integrationId', posthogScoped)
 sessionScopedConnectors.route('/plaud-accounts/:bindingId', plaudScoped)
 sessionScopedConnectors.route('/figma-integrations/:integrationId', figmaScoped)
+sessionScopedConnectors.route('/supabase-integrations/:integrationId', supabaseScoped)
+sessionScopedConnectors.route('/vercel-integrations/:integrationId', vercelScoped)

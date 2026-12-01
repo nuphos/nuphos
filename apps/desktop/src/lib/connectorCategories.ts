@@ -86,6 +86,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
       'huawei',
       'azure',
       'zeabur',
+      'vercel',
       'instabox',
       'onprem-k8s',
     ],
@@ -101,7 +102,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     id: 'databases',
     label: t('Databases'),
     foldedAtRest: true,
-    catalog: ['mongodb', 'upstash'],
+    catalog: ['mongodb', 'upstash', 'supabase'],
     sidebarOnly: ['postgresql'],
   },
   {

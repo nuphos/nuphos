@@ -39,3 +39,25 @@ test('Figma appears in the Design catalog only', () => {
   )
   assert.equal(groups[0].title, 'Design')
 })
+
+test('Supabase appears in the Databases catalog only', () => {
+  const groups = CATALOG.filter((category) =>
+    category.items.some((item) => item.key === 'supabase'),
+  )
+
+  assert.deepEqual(
+    groups.map((category) => category.id),
+    ['databases'],
+  )
+  assert.equal(groups[0].title, 'Databases')
+})
+
+test('Vercel appears in the Cloud catalog only', () => {
+  const groups = CATALOG.filter((category) => category.items.some((item) => item.key === 'vercel'))
+
+  assert.deepEqual(
+    groups.map((category) => category.id),
+    ['infrastructure'],
+  )
+  assert.equal(groups[0].title, 'Cloud')
+})

@@ -134,6 +134,10 @@ extension Connector {
             ]),
             labelKeys: ["name"], detailKeys: ["kind"]
         ),
+        .init(key: "supabase", title: "Supabase", logo: "logo-supabase", category: .infrastructure,
+              bind: .oauth(path: "supabase-integrations", callbackHost: "supabase-callback"), detailKeys: ["handle"]),
+        .init(key: "vercel", title: "Vercel", logo: "logo-vercel", category: .infrastructure,
+              bind: .oauth(path: "vercel-integrations", callbackHost: "vercel-callback"), detailKeys: ["handle"]),
         .init(key: "onprem", title: "Clusters", logo: "logo-kubernetes", category: .infrastructure, bind: .desktopOnly,
               detailKeys: ["contextName"]),
 

@@ -96,6 +96,8 @@ function oneOfEach(): AgentCredentialOptions {
     ],
     plaudAccounts: [{ bindingId: ID, label }],
     figmaIntegrations: [{ integrationId: ID, label, handle: 'fixture' }],
+    supabaseIntegrations: [{ integrationId: ID, label, handle: 'fixture' }],
+    vercelIntegrations: [{ integrationId: ID, label, handle: 'fixture' }],
     cloudflareAccounts: [{ accountId: ID, accountName: label }],
     instaboxAccounts: [{ accountId: ID, label }],
     personalCredentials: [{ id: 'c1', provider: 'github', login: label }],
