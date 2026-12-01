@@ -51,15 +51,11 @@ export function signInRoute({
   manages?: (deviceId: string) => boolean
 }): SignInRoute {
   if (!runtimeId) return { kind: 'none' }
-  // Grok Build, OpenCode, DSH, Hermes Agent, Pi, Cursor and CodeBuddy sign in with the runtime sign-in below, as
-  // in settings, not their own CLI here. An added agent has its own login, which only the runtime
-  // sign-in reaches too. One whose sign-in ended is renewed by the CLI's login like any other.
-  if (
-    onThisComputer &&
-    !instance?.local?.instanceId &&
-    !/_(grok|opencode|dsh|hermes|pi|cursor|codebuddy)$/u.test(runtimeId)
-  )
-    return { kind: 'cli', provider: runtimeId.endsWith('_codex') ? 'codex' : 'claude-code' }
+  // The default Claude Code ID has no provider suffix. Only it and default Codex share a CLI login.
+  const defaultCli = /^local_[^_]+_[^_]+(?:_(codex))?$/u.exec(runtimeId)
+
+  if (onThisComputer && !instance?.local?.instanceId && defaultCli)
+    return { kind: 'cli', provider: defaultCli[1] ? 'codex' : 'claude-code' }
   // A Box handed to someone else is theirs to sign in, though its id still names its first owner.
   const owner = instance?.local?.ownerUserId ?? localRuntimeOwner(runtimeId)
 

@@ -118,6 +118,20 @@ test("an ended sign-in on this computer is renewed by the CLI's own login, which
   })
 })
 
+test('local Antigravity opens its runtime sign-in and waits for the runtime to be listed', () => {
+  const runtimeId = 'local_u-editor_dev-1_antigravity'
+  const instance: RuntimeInstance = {
+    ...managed,
+    id: runtimeId,
+    kind: 'local',
+    provider: 'antigravity',
+  }
+  const input = { ...base, runtimeId, onThisComputer: true }
+
+  assert.deepEqual(signInRoute({ ...input, instance }), { kind: 'dialog', instance })
+  assert.deepEqual(signInRoute({ ...input, instance: undefined }), { kind: 'none' })
+})
+
 test('Grok Build on this computer signs in with the runtime sign-in, as in settings', () => {
   const runtimeId = 'local_u-editor_dev-1_grok'
   const instance = { ...managed, id: runtimeId, kind: 'local' as const }

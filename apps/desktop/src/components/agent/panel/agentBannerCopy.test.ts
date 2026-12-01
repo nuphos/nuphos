@@ -70,6 +70,19 @@ test("this computer's own signed-out agent signs in through its CLI, for members
   assert.deepEqual(copy.runs, [{ kind: 'cli', provider: 'claude-code' }])
 })
 
+test('the Sign in banner for local Antigravity opens that runtime’s sign-in', () => {
+  const instance: RuntimeInstance = {
+    ...agent('u-alex', {}),
+    id: 'local_u-alex_d1_antigravity',
+    provider: 'antigravity',
+    label: 'Antigravity',
+  }
+  const copy = banner(instance, { onThisComputer: () => true })
+
+  assert.equal(copy.action?.label, 'Sign in')
+  assert.deepEqual(copy.runs, [{ kind: 'signIn', instance }])
+})
+
 test('an unusable runtime shows its existing probe guidance instead of signed-out copy', () => {
   const guidance =
     "DeepSeek Harness couldn't start on this computer. Update Node.js, then try again."
