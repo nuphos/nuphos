@@ -38,6 +38,8 @@ export type LocalRuntimeState = {
 export type LocalRuntimeViewState = LocalRuntimeState & {
   detectionDisabled?: boolean
   deviceId: string
+  /** The ids this machine runs Nuphos as (device-identity.ts). */
+  machineDeviceIds: string[]
   sleepPrevention: SleepState
   /** This account's own model providers; the keys stay in the credential store. */
   customProviders?: Partial<Record<CustomProviderAgent, CustomProvider>>

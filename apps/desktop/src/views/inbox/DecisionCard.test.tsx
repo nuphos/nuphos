@@ -18,7 +18,7 @@ mock.module('../useLiveDesktop', () => ({
   }),
 }))
 // Another computer than the one this window runs on, so the card shows it live.
-mock.module('../../hooks/useThisComputer', () => ({ useThisComputer: () => null }))
+mock.module('../../hooks/useLocalRuntimeState', () => ({ useLocalRuntimeState: () => null }))
 mock.module('../../components/agent/MessageResponse', () => ({
   MessageResponse: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }))
