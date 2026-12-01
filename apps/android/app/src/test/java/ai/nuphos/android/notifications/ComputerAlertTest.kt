@@ -4,22 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ComputerAlertTest {
-    private fun push(collapseId: String?) = buildMap {
-        put("kind", "computer"); put("computerId", "mac-1"); put("title", "Mac")
-        if (collapseId != null) put("collapseId", collapseId)
+    private fun id(collapseId: String?) = LocalNotifications.computerAlertId("mac-1", collapseId)
+
+    @Test fun eachSignOutIsItsOwnAlert() {
+        val codex = id("computer:mac-1:signed_out:codex")
+        val claude = id("computer:mac-1:signed_out:claude-code")
+        assertEquals(3, setOf(codex, claude, id("computer:mac-1")).size)
     }
 
-    @Test fun eachSignOutIsItsOwnAlertAndPresenceIsOne() {
-        val codex = LocalNotifications.computerAlert(push("computer:mac-1:signed_out:codex"))
-        val claude = LocalNotifications.computerAlert(push("computer:mac-1:signed_out:claude-code"))
-        val online = LocalNotifications.computerAlert(push("computer:mac-1"))
-        val offline = LocalNotifications.computerAlert(push("computer:mac-1"))
-        assertEquals(3, setOf(codex, claude, online).size)
-        assertEquals(online, offline)
-    }
-
-    @Test fun anOlderBackendStillGetsOneAlertPerComputer() {
-        assertEquals("mac-1", LocalNotifications.computerAlert(push(null)))
-        assertNull(LocalNotifications.computerAlert(mapOf("kind" to "computer")))
+    @Test fun presenceKeepsTheComputersId() {
+        // Alerts already shown, and those from an older backend with no collapse ID, use this ID.
+        assertEquals("mac-1".hashCode(), id("computer:mac-1"))
+        assertEquals("mac-1".hashCode(), id(null))
+        assertEquals("mac-1".hashCode(), id("computer:mac-2:signed_out:codex"))
     }
 }

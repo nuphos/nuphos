@@ -166,9 +166,9 @@ class PushNotifications(private val app: NuphosApplication) : Application.Activi
                 return
             }
             if (data["kind"] == "computer") {
-                val alert = LocalNotifications.computerAlert(data) ?: return
+                val computerId = data["computerId"] ?: return
                 val title = data["title"] ?: return
-                app.localNotifications.postComputerAlert(alert, title, data["body"].orEmpty())
+                app.localNotifications.postComputerAlert(computerId, data["collapseId"], title, data["body"].orEmpty())
                 return
             }
             val target = LocalNotificationTarget.from(account, data["teamId"], data["sessionId"]) ?: return
