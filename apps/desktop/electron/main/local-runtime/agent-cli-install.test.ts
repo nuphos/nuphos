@@ -63,3 +63,14 @@ test(
     })
   },
 )
+
+test(
+  'Antigravity installs with Google’s own script, which needs no Node.js',
+  { skip: process.platform === 'win32' },
+  () => {
+    assert.deepEqual(installCommand('antigravity', { PATH: '' }), {
+      file: '/bin/bash',
+      args: ['-c', 'curl -fsSL https://antigravity.google/cli/install.sh | bash'],
+    })
+  },
+)
