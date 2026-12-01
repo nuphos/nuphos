@@ -58,7 +58,7 @@ export async function postChannelMessage(
   await bumpConversationActivity(channel.sessionId, channel.userId)
   await notePost({ ...channel, teamId }, post, authorSessionId !== undefined)
   if (authorSessionId) {
-    // It replied: its couldn't-reply line no longer says how it is.
+    // It replied: its couldn't-reply record no longer says how it is.
     await clearReplyFailed(channel.sessionId, authorSessionId)
     await agentConversations().updateOne(
       { sessionId: authorSessionId },

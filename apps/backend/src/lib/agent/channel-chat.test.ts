@@ -1390,7 +1390,7 @@ describe('a channel wake cut off by a runtime restart', () => {
     sessionsByConversation.delete(`${TEAM}:agent-a`)
   })
 
-  test('is not reported as a couldn’t-reply line: its posts wait for the next wake', async () => {
+  test('leaves no couldn’t-reply record: its posts wait for the next wake', async () => {
     await say('anyone there?')
     const [notice] = await listPendingUserMessages('agent-a-owner', 'agent-a')
 
