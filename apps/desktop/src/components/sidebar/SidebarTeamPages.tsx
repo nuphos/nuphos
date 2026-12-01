@@ -1,4 +1,6 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
+
+import { api } from '../../api'
 
 import { SidebarArchiveSection } from './SidebarArchiveSection'
 import { SidebarInboxPage } from './SidebarInboxPage'
@@ -39,6 +41,11 @@ export function SidebarTeamPages({
       .map((item) => item.key),
   ).size
   const inboxCount = useInboxBadge(listProps.scope.teamId)
+  const total = botCount + count + inboxCount
+
+  useEffect(() => {
+    api.appSetDockBadge(total).catch(() => {})
+  }, [total])
   const changePage = useSidebarModeNavigation(onPage, sections, listProps)
   const row = useRef<HTMLDivElement>(null)
   const content = (index: 0 | 1) => (
