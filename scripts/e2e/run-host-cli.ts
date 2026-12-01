@@ -21,8 +21,9 @@ const other = ['/usr/local/bin', '/opt/homebrew/bin']
   .find(existsSync)
 
 if (other) {
+  // CI must always run the check, so a runner with its own claude fails it instead.
   console.log(`SKIP ${other} exists, so this check cannot see whether the Desktop runs ours`)
-  process.exit(0)
+  process.exit(process.env.CI ? 1 : 0)
 }
 mkdirSync(hostBin, { recursive: true })
 writeFileSync(
