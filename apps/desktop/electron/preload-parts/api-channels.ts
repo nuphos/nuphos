@@ -1,12 +1,22 @@
 import { ipcRenderer } from 'electron'
 
-import type { BotImportSelection, BotImportTarget } from '../../src/api/bot-import-types'
+import type {
+  BotImportSelection,
+  BotImportTarget,
+  StarterBotOptions,
+} from '../../src/api/bot-import-types'
 
 export const channelsApi = {
   agentGetBotImportStatus: (target: BotImportTarget, id: string) =>
     ipcRenderer.invoke('agent:getBotImportStatus', target, id),
-  agentChooseBotImport: (target: BotImportTarget, newCopy?: boolean) =>
-    ipcRenderer.invoke('agent:chooseBotImport', target, newCopy),
+  agentPreviewStarterBot: (target: BotImportTarget, options: StarterBotOptions) =>
+    ipcRenderer.invoke('agent:previewStarterBot', target, options),
+  agentChooseBotImport: (
+    target: BotImportTarget,
+    newCopy?: boolean | string,
+    template?: { id: string; version: string },
+  ) => ipcRenderer.invoke('agent:chooseBotImport', target, newCopy, template),
+  agentListBotTemplates: () => ipcRenderer.invoke('agent:listBotTemplates'),
   agentApplyBotImport: (target: BotImportTarget, id: string, selection: BotImportSelection) =>
     ipcRenderer.invoke('agent:applyBotImport', target, id, selection),
   agentSaveGrokExportSkill: () => ipcRenderer.invoke('agent:saveGrokExportSkill'),

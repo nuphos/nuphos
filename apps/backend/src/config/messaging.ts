@@ -3,6 +3,10 @@ import { optional } from './env'
 // Chat surfaces the agent talks through, plus product analytics.
 export function messagingConfig() {
   return {
+    feedbackWebhook: {
+      url: optional('FEEDBACK_WEBHOOK_URL'),
+      secret: optional('FEEDBACK_WEBHOOK_SECRET'),
+    },
     posthog: {
       apiKey: optional('POSTHOG_API_KEY') ?? optional('POSTHOG_PROJECT_API_KEY'),
       host: process.env.POSTHOG_HOST ?? 'https://us.i.posthog.com',

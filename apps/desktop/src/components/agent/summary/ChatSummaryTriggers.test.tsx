@@ -49,30 +49,51 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-const { createRoot } = await import('react-dom/client')
-const { ChatSummaryTriggers } = await import('./ChatSummaryTriggers')
+const scrolled: Element[] = []
 
-async function mount() {
+Object.defineProperty(dom.HTMLElement.prototype, 'scrollIntoView', {
+  configurable: true,
+  value(this: Element) {
+    scrolled.push(this)
+  },
+})
+
+const { createRoot } = await import('react-dom/client')
+const { showBotTrigger } = await import('../../../lib/botDetailsPanel')
+const { ChatSummaryTriggers } = await import('./ChatSummaryTriggers')
+const { AdvancedPage } = await import('../EditBotPages')
+
+/** Edit Bot's list, where Edit hands the change to the chat; a Task summary asks here instead. */
+const editBot = () =>
+  createElement(AdvancedPage, {
+    teamId: 'team',
+    sessionId: 'bot',
+    name: 'Ledger',
+    instructions: '',
+    onInstructionsChange: () => {},
+    onEditTrigger: (message: string) => edits.push(message),
+  })
+const summary = () => createElement(ChatSummaryTriggers, { teamId: 'team', sessionId: 'bot' })
+
+const roots: { unmount: () => void }[] = []
+
+async function mount(element = summary()) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
 
+  roots.push(root)
+
   await act(async () => {
-    root.render(
-      createElement(ChatSummaryTriggers, {
-        teamId: 'team',
-        sessionId: 'bot',
-        onEdit: (name: string) => edits.push(name),
-      }),
-    )
+    root.render(element)
   })
 
   return container
 }
 
 test('a Trigger row opens its details, and its switch does not', async () => {
-  const container = await mount()
+  const container = await mount(editBot())
 
   assert.ok(container.textContent?.includes('Runs on day 1 of each month at 01:00 UTC'))
   assert.ok(!container.textContent?.includes('Schedule: 0 1 1 * *'))
@@ -100,4 +121,65 @@ test('a Trigger row opens its details, and its switch does not', async () => {
   await act(async () => toggle.click())
   assert.deepEqual(updates, [{ id: 'trg-1', patch: { enabled: false } }])
   assert.equal(row.getAttribute('aria-expanded'), 'false', 'the switch leaves the row closed')
+})
+
+test('a Task summary row asks here to change it, with no Edit', async () => {
+  const container = await mount()
+
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click(),
+  )
+  assert.ok(container.textContent?.includes('Ask here to change this trigger.'))
+  assert.ok(![...container.querySelectorAll('button')].some((b) => b.textContent === 'Edit'))
+})
+
+/** Lets the row's scroll, queued for the next frame, run. */
+const nextFrame = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+test('a chat line naming a Trigger opens and scrolls to its row, before or after it loads', async () => {
+  // Earlier lists are still drawn and would take the ask; only this one may.
+  await act(async () => roots.splice(0).forEach((root) => root.unmount()))
+  dom.document.body.replaceChildren()
+  scrolled.length = 0
+  // Asked before the list is drawn: the row opens once the Triggers load.
+  showBotTrigger('bot', 'trg-1')
+  const early = await mount()
+
+  await nextFrame()
+  const row = early.querySelector('#trigger-row-trg-1')
+
+  assert.ok(row, 'the Task summary row carries the id the chat line scrolls to')
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(scrolled, [row])
+
+  // Asked while the list is drawn: the closed row opens and scrolls into view again.
+  await act(async () => row.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click())
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'false')
+  await act(async () => showBotTrigger('bot', 'trg-1'))
+  await nextFrame()
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(scrolled, [row, row])
+
+  // A Trigger this chat does not have opens nothing.
+  await act(async () => showBotTrigger('bot', 'trg-other'))
+  await nextFrame()
+  assert.deepEqual(scrolled, [row, row])
+})
+
+test('Edit Bot draws the same row without the id', async () => {
+  const container = await mount(editBot())
+
+  assert.ok(container.querySelector('button[aria-expanded]'))
+  assert.equal(container.querySelector('#trigger-row-trg-1'), null)
+})
+
+test('a zoned schedule stays on one short line, and a paused row says nothing the switch does not', async () => {
+  trigger.cronExpression = '0 9 * * 1'
+  trigger.timeZone = 'Asia/Taipei'
+  trigger.enabled = false
+  const container = await mount()
+
+  assert.ok(container.textContent?.includes('Mon at 09:00 UTC+8'))
+  assert.ok(!container.textContent?.includes('Runs on schedule'))
+  assert.ok(!container.textContent?.includes('Turn it on to resume'))
 })

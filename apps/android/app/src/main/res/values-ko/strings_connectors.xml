@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">소스 제어</string>
     <string name="connectors_category_project_management">프로젝트 관리</string>
     <string name="connectors_category_document">문서</string>
+    <string name="connectors_category_design">디자인</string>
     <string name="connectors_category_email">이메일</string>
     <string name="connectors_category_messaging">메시징</string>
     <string name="connectors_category_other">기타</string>

@@ -5,12 +5,12 @@ import { agentSubjectId } from '@/lib/agents/identity'
 import { canMintCredentials, isCloudCredentialPath } from '@/lib/byos/credential-role'
 import { dashboardPanelIdFromSessionId } from '@/lib/dashboards/panel-principal'
 import { AppError } from '@/lib/errors'
-import { PERSONAL_CREDENTIAL_PROVIDERS, dashboardPanels } from '@/models'
-import { allCredentialAccessFromOptions } from '@/routes/agent/credential-access'
+import { dashboardPanels } from '@/models'
+import { allCredentialAccessFromOptions, withAllExpanded } from '@/routes/agent/credential-access'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
+import { normalizeCredentialAccess } from '@/routes/agent-sessions/credential-normalize'
 
 import type { AgentRef } from '@/lib/agents/identity'
-import type { PersonalCredentialProvider } from '@/models'
 import type {
   AuthVariables,
   AwsAccountVariables,
@@ -32,6 +32,8 @@ import type {
 } from '@/middleware/auth'
 import type { AgentCredentialOptions } from '@/routes/agent/types'
 import type { MiddlewareHandler } from 'hono'
+
+export { normalizeCredentialAccess }
 
 export type AgentVars = AuthVariables & {
   agent: AgentRef
@@ -96,7 +98,7 @@ async function dashboardPanelCredentialAccess(panelId: ObjectId, agent: AgentRef
 /**
  * The credentials a request may vend: the conversation's selection, narrowed
  * to an exchanged token's limit when it carries one. A field the conversation
- * leaves unset (team-wide reach) narrows to exactly the limit's ids.
+ * leaves unset (team-wide reach) narrows to exactly the limit's ids, and All is dropped.
  */
 export async function getAgentCredentialAccess(agent: AgentRef, teamId: string) {
   const access = await selectedCredentialAccess(agent, teamId)
@@ -118,6 +120,8 @@ export function limitCredentialAccess<T extends Record<string, unknown>>(
       ? (selected as string[]).filter((id) => allowed.includes(id))
       : [...allowed]
   }
+  delete limited.allCredentials
+  delete limited.allDevices
 
   return limited as T
 }
@@ -177,7 +181,10 @@ async function selectedCredentialAccess(agent: AgentRef, teamId: string) {
     )
   }
 
-  return credentialAccessForExecution(agent, conversation.credentialAccess)
+  return credentialAccessForExecution(
+    agent,
+    await withAllExpanded(conversation.credentialAccess, teamId, conversationOwnerUserId),
+  )
 }
 
 /** Pure policy seam used by the concurrency/security model tests. */
@@ -196,64 +203,6 @@ export function credentialAccessForExecution(
   return normalizeCredentialAccess(
     allCredentialAccessFromOptions(actorOptions, agent.userId, selectAll),
   )
-}
-
-/** A stored list that is not an array of ids (null, a scalar) reaches nothing. */
-function credentialIds(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
-}
-
-/** As `credentialIds`, but absent stays absent: for these connectors it means team-wide reach. */
-function optionalCredentialIds(value: unknown): string[] | undefined {
-  return value === undefined ? undefined : credentialIds(value)
-}
-
-/** The one boundary stored selections pass through: a malformed list fails closed, never wider. */
-export function normalizeCredentialAccess(
-  access:
-    Partial<Record<keyof ReturnType<typeof allCredentialAccessFromOptions>, unknown>> | undefined,
-) {
-  return {
-    awsRoleIds: credentialIds(access?.awsRoleIds),
-    gcpServiceAccountIds: credentialIds(access?.gcpServiceAccountIds),
-    linodeAccountIds: credentialIds(access?.linodeAccountIds),
-    hetznerAccountIds: credentialIds(access?.hetznerAccountIds),
-    tencentAccountIds: credentialIds(access?.tencentAccountIds),
-    aliyunAccountIds: credentialIds(access?.aliyunAccountIds),
-    volcengineAccountIds: credentialIds(access?.volcengineAccountIds),
-    azureAccountIds: credentialIds(access?.azureAccountIds),
-    huaweiAccountIds: credentialIds(access?.huaweiAccountIds),
-    onpremClusterIds: credentialIds(access?.onpremClusterIds),
-    betterStackIntegrationIds: credentialIds(access?.betterStackIntegrationIds),
-    uptimeKumaInstanceIds: credentialIds(access?.uptimeKumaInstanceIds),
-    linearWorkspaceIds: credentialIds(access?.linearWorkspaceIds),
-    jiraSiteIds: credentialIds(access?.jiraSiteIds),
-    asanaAccountIds: credentialIds(access?.asanaAccountIds),
-    sentryAccountIds: credentialIds(access?.sentryAccountIds),
-    tailscaleClientIds: credentialIds(access?.tailscaleClientIds),
-    zeaburIds: credentialIds(access?.zeaburIds),
-    vantaIntegrationIds: credentialIds(access?.vantaIntegrationIds),
-    secureframeIntegrationIds: credentialIds(access?.secureframeIntegrationIds),
-    resendIntegrationIds: credentialIds(access?.resendIntegrationIds),
-    trelloIntegrationIds: credentialIds(access?.trelloIntegrationIds),
-    posthogIntegrationIds: credentialIds(access?.posthogIntegrationIds),
-    plaudAccountIds: credentialIds(access?.plaudAccountIds),
-    // Left undefined when unset rather than defaulted to []: for these
-    // connectors an absent selection still means team-wide reach.
-    githubInstallationIds: optionalCredentialIds(access?.githubInstallationIds),
-    gitlabBindingIds: optionalCredentialIds(access?.gitlabBindingIds),
-    grafanaInstanceIds: optionalCredentialIds(access?.grafanaInstanceIds),
-    sonarqubeIntegrationIds: optionalCredentialIds(access?.sonarqubeIntegrationIds),
-    notionIntegrationIds: optionalCredentialIds(access?.notionIntegrationIds),
-    upstashAccountIds: optionalCredentialIds(access?.upstashAccountIds),
-    cloudflareAccountIds: optionalCredentialIds(access?.cloudflareAccountIds),
-    instaboxAccountIds: optionalCredentialIds(access?.instaboxAccountIds),
-    personalCredentialIds: optionalCredentialIds(access?.personalCredentialIds)?.filter(
-      (id): id is PersonalCredentialProvider =>
-        (PERSONAL_CREDENTIAL_PROVIDERS as readonly string[]).includes(id),
-    ),
-    deviceIds: credentialIds(access?.deviceIds),
-  }
 }
 
 /** Everyone a credential request acts for: the sender and the conversation owner. */

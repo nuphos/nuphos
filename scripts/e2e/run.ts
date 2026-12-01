@@ -17,11 +17,14 @@ import {
 } from './bot-chat-scenarios.ts'
 import { botTriggerRowScenarios } from './bot-trigger-row-scenarios.ts'
 import { botTurnScenarios } from './bot-turn-scenarios.ts'
+import { botImportModeScenarios } from './bot-import-mode-scenarios.ts'
 import { cliBrowserScenarios } from './cli-browser-scenarios.ts'
 import { commandScenarios } from './command-scenarios.ts'
+import { computerCardScenarios } from './computer-card-scenarios.ts'
 import { computerScenarios } from './computer-scenarios.ts'
 import { connectorSharingFlow } from './connector-sharing-scenarios.ts'
 import { computersEntryScenarios } from './computers-entry-scenarios.ts'
+import { computerSettingsScenarios } from './computer-settings-scenarios.ts'
 import { computerUpdateScenarios } from './computer-update-scenarios.ts'
 import { customProviderScenarios } from './custom-provider-scenarios.ts'
 import { mcpFileScenarios } from './mcp-file-scenarios.ts'
@@ -49,10 +52,13 @@ import { emailDomainScenarios } from './email-domain-scenarios.ts'
 import { fallbackScenarios } from './fallback-scenarios.ts'
 import { formScenario } from './form-scenario.ts'
 import { mcpNotificationScenarios } from './mcp-notification-scenarios.ts'
+import { mediaViewerScenarios } from './media-viewer-scenarios.ts'
 import { memberStreamScenarios } from './member-stream-scenarios.ts'
 import { mentionScenarios } from './mention-scenarios.ts'
 import { newTaskGreetingScenario } from './new-task-greeting-scenario.ts'
 import { offlineScenarios } from './offline-scenarios.ts'
+import { opencodeProviderScenarios } from './opencode-provider-scenarios.ts'
+import { agentProviderScenarios } from './agent-provider-scenarios.ts'
 import { outdatedTurnScenarios } from './outdated-turn-scenarios.ts'
 import { personalAccountScenarios } from './personal-accounts-scenarios.ts'
 import { personalConnectScenarios } from './personal-connect-scenarios.ts'
@@ -64,12 +70,14 @@ import { questionScenarios } from './question-scenarios.ts'
 import { replyFileScenarios } from './reply-file-scenarios.ts'
 import { runEndTraceScenario } from './run-end-trace-scenario.ts'
 import { runtimeScenarios } from './runtime-scenarios.ts'
+import { runtimeSettingsScenarios } from './runtime-settings-scenarios.ts'
 import { settingsHistoryScenarios } from './settings-history-scenarios.ts'
 import { sidebarPageScenarios } from './sidebar-page-scenarios.ts'
 import { sidebarPollScenarios } from './sidebar-poll-scenarios.ts'
 import { botFoldScenarios, sidebarScenarios } from './sidebar-scenarios.ts'
 import { signInScenarios } from './sign-in-scenarios.ts'
 import { skillScenarios } from './skill-scenarios.ts'
+import { subscriptionUsageScenarios } from './subscription-usage-scenarios.ts'
 import { splitPaneScenarios } from './split-pane-scenarios.ts'
 import { sessionResourceScenarios } from './session-resource-scenarios.ts'
 import { sessionRevokedScenario } from './session-revoked-scenario.ts'
@@ -84,6 +92,7 @@ import { instructionScenarios } from './instruction-scenarios.ts'
 import { triggerScenarios } from './trigger-scenarios.ts'
 import { usageQueueScenarios } from './usage-queue-scenarios.ts'
 import { triggerLinkScenarios } from './trigger-link-scenarios.ts'
+import { slowPsScenarios } from './slow-ps-scenarios.ts'
 import { tunnelScenarios } from './tunnel-scenarios.ts'
 import { turnScenarios } from './turn-scenarios.ts'
 import { voiceScenarios } from './voice-scenarios.ts'
@@ -144,6 +153,7 @@ const scenarios: Scenario[] = [
   // Before the Stop scenarios: a Stop while its turn was being saved was lost (#3403).
   ...longTranscriptScenarios,
   ...replyFileScenarios,
+  ...mediaViewerScenarios,
   ...agentWordScenarios,
   ...turnScenarios,
   ...questionScenarios,
@@ -169,6 +179,9 @@ const scenarios: Scenario[] = [
   ...usageQueueScenarios,
   ...moveMidTurnScenarios,
   ...customProviderScenarios,
+  ...opencodeProviderScenarios,
+  ...agentProviderScenarios,
+  ...runtimeSettingsScenarios,
   ...botTurnScenarios,
   ...providerUnreachableScenarios,
   // It needs the Bot the access scenarios create.
@@ -193,10 +206,13 @@ const scenarios: Scenario[] = [
 // A scenario that needs something created earlier in the run stays in its creator's part.
 const later: Scenario[] = [
   ...computerScenarios,
+  ...subscriptionUsageScenarios,
   ...computerUpdateScenarios,
+  ...computerSettingsScenarios,
   ...mcpFileScenarios,
   ...mcpArchiveScenarios,
   ...desktopScreenScenarios,
+  ...computerCardScenarios,
   ...commandScenarios,
   ...threadScenarios,
   ...settingsHistoryScenarios,
@@ -221,10 +237,13 @@ const later: Scenario[] = [
   ...modelRecoveryScenarios,
   // A second computer of its own, which it stops again.
   ...tunnelScenarios,
+  ...slowPsScenarios,
   // Another app of its own per proxy, reaching the backend only through it, which it quits again.
   ...proxyScenarios,
   ...terminalScenarios,
   ...cliBrowserScenarios,
+  // Imports a Bot of its own and makes another with "+".
+  ...botImportModeScenarios,
   // Last: this computer has Claude Code from then on.
   ...installScenarios,
   formScenario,

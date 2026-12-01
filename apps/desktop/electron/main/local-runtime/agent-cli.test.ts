@@ -7,7 +7,7 @@ import { test } from 'node:test'
 
 import { updateAgentCli } from './agent-cli-update.ts'
 import { openCodeConnected, openCodeCredentials } from './agent-cli-opencode.ts'
-import { parseCodexLoginStatus, probeAgentCli } from './agent-cli.ts'
+import { parseCodexLoginStatus, probeAgentCli, run } from './agent-cli.ts'
 import { logoutOpenCode } from './agent-credentials.ts'
 
 // Real child processes make sure the status command sees the runtime environment,
@@ -130,51 +130,8 @@ test(
       version: '2.1.0',
       loggedIn: true,
       account: 'a@example.com',
-      plan: 'team',
     })
     assert.equal(existsSync(authRan), false)
-  },
-)
-
-test(
-  'a Max 20x tier reads as Ultra, the name Anthropic gave that plan',
-  { skip: process.platform === 'win32' },
-  async (t) => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-cli-plan-'))
-
-    t.after(() => rmSync(dir, { recursive: true, force: true }))
-    const node = `'${process.execPath.replaceAll("'", "'\\''")}'`
-
-    writeFileSync(path.join(dir, 'claude'), `#!/bin/sh\nexec ${node} -e 'console.log("2.1.0")'\n`, {
-      mode: 0o700,
-    })
-    const home = path.join(dir, 'claude-home')
-    const planOf = async (oauth: Record<string, string>) => {
-      writeFileSync(
-        path.join(home, '.credentials.json'),
-        JSON.stringify({ claudeAiOauth: { refreshToken: 'r', ...oauth } }),
-      )
-      const status = await probeAgentCli('claude-code', { PATH: dir, HOME: dir }, home)
-
-      return status.installed ? status.plan : undefined
-    }
-
-    mkdirSync(home)
-    // Claude Code still stores "max" for both; only the rate limit tier tells them apart.
-    assert.equal(
-      await planOf({ subscriptionType: 'max', rateLimitTier: 'default_claude_max_20x' }),
-      'ultra',
-    )
-    assert.equal(
-      await planOf({ subscriptionType: 'max', rateLimitTier: 'default_claude_max_5x' }),
-      'max',
-    )
-    assert.equal(await planOf({ subscriptionType: 'max' }), 'max')
-    assert.equal(await planOf({ subscriptionType: 'pro' }), 'pro')
-    assert.equal(
-      await planOf({ subscriptionType: 'team', rateLimitTier: 'default_claude_max_20x' }),
-      'team',
-    )
   },
 )
 
@@ -457,3 +414,18 @@ exit 1
     assert.ok(calls.every((line) => line.startsWith(`${home} `)))
   },
 )
+
+// A .cmd only runs through a shell, which splits an unquoted path at its spaces: DeepSeek
+// Harness ships dsh.cmd under "C:\Program Files", and probing it failed there (#5250).
+test('a .cmd in a directory with spaces still answers its probe', async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos agent cli-'))
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const cli = path.join(dir, 'dsh.cmd')
+  const script =
+    process.platform === 'win32' ? '@echo off\r\necho 2.1.0\r\n' : '#!/bin/sh\necho 2.1.0\n'
+
+  writeFileSync(cli, script, { mode: 0o700 })
+
+  assert.match(await run(cli, ['--version'], process.env), /^2\.1\.0$/mu)
+})

@@ -116,6 +116,8 @@ enum AgentChatAPI {
         var bundleId: String
         var liveActivityStartToken: String?
         var computerAlerts: Bool
+        /// The picked app icon, which the Live Activity shows.
+        var appIcon: String
         var platform = "ios"
     }
 
@@ -135,6 +137,11 @@ enum AgentChatAPI {
     /// `PUT /push/live-activities` — puts the conversation on the phone's card.
     static func registerLiveActivity(token: String, activity: LiveActivityToken) async throws {
         try await send("PUT", "push/live-activities", token: token, body: activity, timeout: 15)
+    }
+
+    /// `DELETE /push/live-activities/:token`: the card was dismissed or ended.
+    static func unregisterLiveActivity(token: String, liveActivityToken: String) async throws {
+        try await send("DELETE", "push/live-activities/\(liveActivityToken)", token: token, body: Optional<Int>.none, timeout: 10)
     }
 
     /// `DELETE /push/devices/:token`.
@@ -188,6 +195,18 @@ enum AgentChatAPI {
         let channelId = try JSONDecoder().decode(Created.self, from: data).sessionId
         _ = try await send("POST", "agent/conversations/\(channelId)/agents", query: query, token: token, body: ["sessionId": botId])
         return channelId
+    }
+
+    /// `agent/conversations/:id/participants` and `…/access`, a Task's or a chat's:
+    /// every call answers with the whole access state.
+    static func access<B: Encodable>(
+        _ method: String, _ path: String, body: B?, token: String, teamId: String, sessionId: String
+    ) async throws -> SessionAccess {
+        let data = try await send(
+            method, "agent/conversations/\(sessionId)/\(path)",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: body, timeout: 12
+        )
+        return try JSONDecoder().decode(SessionAccess.self, from: data)
     }
 
     private struct Created: Decodable { let sessionId: String }
@@ -301,12 +320,52 @@ enum AgentChatAPI {
         let text: String
     }
 
+    /// The agent's usage limit holding the queue: the server retries it once
+    /// usage resets, at `until` when the reset is known (#4573).
+    struct QueueHold: Equatable, Sendable {
+        let until: Date?
+
+        /// The queued strip's status line while the hold lasts, as on Desktop.
+        func notice(now: Date = .now) -> String {
+            if let time = RuntimeQuota.resetsDuration(until, now: now) {
+                return String(localized: "Out of usage. These run when usage resets in \(time).")
+            }
+            return String(localized: "Out of usage. These run when usage resets.")
+        }
+    }
+
+    /// The session queue: its waiting messages, and the usage hold on them if any.
+    struct Queue: Equatable, Sendable {
+        let messages: [QueuedMessage]
+        let held: QueueHold?
+    }
+
     /// `GET /agent/conversations/:id/queue`: everyone's waiting messages.
-    static func queue(token: String, teamId: String, sessionId: String) async throws -> [QueuedMessage] {
-        struct Queue: Decodable { let messages: [QueuedMessage] }
+    static func queue(token: String, teamId: String, sessionId: String) async throws -> Queue {
         let data = try await send("GET", "agent/conversations/\(sessionId)/queue",
             query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: Optional<Int>.none)
-        return try JSONDecoder().decode(Queue.self, from: data).messages
+        return try decodeQueue(data)
+    }
+
+    /// Only a usage hold counts: any other reason the server may add later
+    /// leaves the strip as it is, and an unreadable reset reads as unknown.
+    static func decodeQueue(_ data: Data) throws -> Queue {
+        struct Wire: Decodable {
+            struct Held: Decodable { let reason: String?; let until: String? }
+            let messages: [QueuedMessage]
+            let held: Held?
+        }
+        let wire = try JSONDecoder().decode(Wire.self, from: data)
+        let held = wire.held.flatMap { held in
+            held.reason == "usage_limit" ? QueueHold(until: held.until.flatMap(instant)) : nil
+        }
+        return Queue(messages: wire.messages, held: held)
+    }
+
+    private static func instant(_ raw: String) -> Date? {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
     }
 
     /// `DELETE /agent/conversations/:id/queue/:messageId` takes one of the
@@ -503,15 +562,15 @@ enum AgentChatAPI {
     @discardableResult
     static func send<B: Encodable>(
         _ method: String, _ path: String, query: [URLQueryItem] = [], token: String, body: B?, encodeNulls: Bool = false,
-        timeout: TimeInterval = 30
+        timeout: TimeInterval = 30, zipBody: Data? = nil
     ) async throws -> Data {
         try await StepUp.retrying(token: token) {
-            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout)
+            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody)
         }
     }
 
     private static func sendOnce<B: Encodable>(
-        _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval
+        _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval, zipBody: Data?
     ) async throws -> Data {
         var components = URLComponents(url: NuphosAPI.baseURL(for: token).appending(path: path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { components.queryItems = query }
@@ -522,7 +581,10 @@ enum AgentChatAPI {
         request.setValue(clientVersion, forHTTPHeaderField: "x-atlas-client")
         request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = timeout
-        if let body {
+        if let zipBody {
+            request.setValue("application/zip", forHTTPHeaderField: "content-type")
+            request.httpBody = zipBody
+        } else if let body {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
             let data = try encoder.encode(body)
             if path.hasSuffix("/transcript") { try ChatPayload.check(data) }

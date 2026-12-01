@@ -24,6 +24,7 @@ export type AgentCredentialSelection = {
   resendIntegrationIds?: string[]
   trelloIntegrationIds?: string[]
   posthogIntegrationIds?: string[]
+  figmaIntegrationIds?: string[]
   plaudAccountIds?: string[]
   githubInstallationIds?: string[]
   gitlabBindingIds?: string[]
@@ -37,6 +38,8 @@ export type AgentCredentialSelection = {
   teamIdentity?: ('github' | 'linear')[]
   /** The owner's own Personal Credentials this conversation may use, without a team binding. */
   personalCredentialIds?: PersonalCredentialProvider[]
+  allCredentials?: boolean
+  allDevices?: boolean
 }
 
 export type AgentCredentialOptions = {
@@ -143,6 +146,7 @@ export type AgentCredentialOptions = {
     region: 'us' | 'uk'
   }[]
   trelloIntegrations?: { integrationId: string; label: string; username: string }[]
+  figmaIntegrations?: { integrationId: string; label: string; handle: string }[]
   resendIntegrations: {
     integrationId: string
     label: string

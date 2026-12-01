@@ -1,21 +1,18 @@
+/* eslint-disable max-lines -- the chat pane composes its rows; each row source lives in its own hook */
 import { clsx } from 'clsx'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 
 import { api } from '../../api'
 import { t } from '../../i18n'
-import { botIsOnboarding } from '../../lib/agentInputRequests'
 import { runtimeStateOf, subscribeRuntimeStates } from '../../lib/agentRuntimeStates'
 import { runtimeTurnActive } from '../../lib/runtimeExecution'
-import { forgetSessionDesktops, publishSessionDesktops } from '../../lib/sessionDesktops'
 import { makeAttachmentTurn } from '../agent/panel/attachments'
 import { ChatColumn } from '../agent/panel/ChatColumn'
 import { Composer } from '../agent/panel/Composer'
 import { composerDraftKey } from '../agent/panel/composerDrafts'
 import { FileDropZone } from '../agent/panel/FileDropZone'
-import { sessionDesktopsOf } from '../agent/panel/shells'
 import { useConversationRead } from '../agent/panel/useConversationRead'
 import { SessionParticipants } from '../agent/SessionParticipants'
-import { useAgentSessions } from '../sidebar/agentSessions'
 import { HeaderEdge } from '../ui/header-edge'
 import { toast } from '../ui/toast'
 
@@ -25,10 +22,14 @@ import { BotStatusPill } from './BotStatusPill'
 import { ChannelEmptyState } from './ChannelEmptyState'
 import { ChannelMessages } from './ChannelMessages'
 import { ReplyingBanner } from './channelParts'
+import { OnboardingConnectorActions } from './OnboardingConnectorActions'
 import { sendingPost, stillSending } from './sendingPosts'
+import { toolApprovalRows } from './toolApprovalRows'
+import { useBotChatCards } from './useBotChatCards'
 import { useBotChatQuestions } from './useBotChatQuestions'
 import { useBotComposerControls } from './useBotComposerControls'
-import { useBotTaskAccess } from './useBotTaskAccess'
+import { useBotDesktops } from './useBotDesktops'
+import { useBotTaskEntry } from './useBotTaskEntry'
 import { useChannel } from './useChannel'
 import { useStickToBottom } from './useStickToBottom'
 
@@ -86,20 +87,9 @@ export function ChannelPane({
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
   const lent = { manage: fixes?.onOpenAgentSettings, agents }
   const controls = useBotComposerControls(teamId, bot, botOwned, user, refresh, lent)
-  const sessions = useAgentSessions(teamId).data
-  const settingUp = sessions?.some((row) => row.sessionId === bot && botIsOnboarding(row))
-  const taskAccess = useBotTaskAccess(teamId, bot, botOwned)
-  const canOpenTask = taskAccess && !settingUp
+  const { canRead, canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
 
-  useEffect(() => {
-    if (!bot) return
-    publishSessionDesktops(bot, {
-      ...sessionDesktopsOf(teamId, { runtimeState: botState, foreign: !botOwned }),
-      dock: channelId,
-    })
-
-    return () => forgetSessionDesktops(bot, channelId)
-  }, [bot, teamId, botState, botOwned, channelId])
+  useBotDesktops(teamId, channelId, bot, botState, botOwned)
   const stored = detail?.messages ?? []
   const pending = stillSending(stored, sending)
 
@@ -107,6 +97,8 @@ export function ChannelPane({
   const messages = [...stored, ...pending]
   const stickToBottom = useStickToBottom(scrollRef, composer)
   const questions = useBotChatQuestions(teamId, bot, botOwned, onOpenSession, !messages.length)
+  const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
+  const cards = useBotChatCards(teamId, channelId, bot, canRead, onOpenNuphosLink)
   const send: ComposerSend = (text, filePaths, mentions, options) => {
     void postDraft(text, filePaths, mentions, options)
 
@@ -170,7 +162,7 @@ export function ChannelPane({
       >
         {titlebarLeading}
         <div className="titlebar-drag flex min-w-0 flex-1 self-stretch items-center gap-2 overflow-hidden text-[13px] font-medium text-secondary">
-          <ChannelHeading chat={chat} title={title} visible={visible} />
+          <ChannelHeading teamId={teamId} chat={chat} title={title} visible={visible} />
           <BotStatusPill
             teamId={teamId}
             botId={bot}
@@ -212,14 +204,17 @@ export function ChannelPane({
             {/* The column: one box, so its height says when anything below grows, and
             the one width every row takes, the composer's own. */}
             <ChatColumn>
-              {detail && messages.length === 0 && (
+              {/* A Bot already writing its first message needs no introduction. */}
+              {detail && messages.length === 0 && !preparingFirstReply && (
                 <ChannelEmptyState
                   faces={detail.faces}
                   title={title}
                   bot={Boolean(bot)}
-                  preparingFirstReply={preparingFirstReply}
                   firstReplyFailed={firstReplyFailed}
                   banner={questions.banner}
+                  onOpenEarlier={
+                    earlier && bot ? () => (onOpenTask ?? onOpenSession)(bot) : undefined
+                  }
                 />
               )}
               {detail && (
@@ -233,7 +228,7 @@ export function ChannelPane({
                   onOpenSession={onOpenSession}
                   onOpenNuphosLink={onOpenNuphosLink}
                   channelId={channelId}
-                  extraRows={questions.rows}
+                  extraRows={[...questions.rows, ...approvals, ...cards]}
                   fixes={fixes}
                   onReply={
                     detail.readOnly
@@ -257,7 +252,14 @@ export function ChannelPane({
               }}
             >
               <Composer
-                aboveStatus={replying && <ReplyingBanner reply={replying} onCancel={setReplying} />}
+                aboveStatus={
+                  replying ? (
+                    <ReplyingBanner reply={replying} onCancel={setReplying} />
+                  ) : (
+                    bot &&
+                    botOwned && <OnboardingConnectorActions {...{ teamId, channelId, bot, send }} />
+                  )
+                }
                 onSend={send}
                 onStop={() => {}}
                 readOnly={detail?.readOnly === true}

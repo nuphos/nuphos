@@ -513,6 +513,31 @@
                       },
                       "default": []
                     },
+                    "figmaIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "resendIntegrations": {
                       "type": "array",
                       "items": {
@@ -794,6 +819,14 @@
                         },
                         "default": []
                       },
+                      "figmaIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
                       "githubInstallationIds": {
                         "type": "array",
                         "items": {
@@ -880,6 +913,12 @@
                           "minLength": 1
                         },
                         "default": []
+                      },
+                      "allCredentials": {
+                        "type": "boolean"
+                      },
+                      "allDevices": {
+                        "type": "boolean"
                       }
                     },
                     "additionalProperties": false
@@ -1031,6 +1070,13 @@
                             "pattern": "^[a-f0-9]{24}$"
                           }
                         },
+                        "figmaIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
                         "githubInstallationIds": {
                           "type": "array",
                           "items": {
@@ -1116,6 +1162,12 @@
                             "type": "string",
                             "minLength": 1
                           }
+                        },
+                        "allCredentials": {
+                          "type": "boolean"
+                        },
+                        "allDevices": {
+                          "type": "boolean"
                         },
                         "updatedAt": {
                           "type": "string",
@@ -1604,6 +1656,31 @@
                             "additionalProperties": false
                           },
                           "default": []
+                        },
+                        "figmaIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "resendIntegrations": {
                           "type": "array",
@@ -16091,7 +16168,7 @@
           "Feedback"
         ],
         "summary": "Report a Nuphos bug or request a feature",
-        "description": "Public, unauthenticated. Any person or agent that hits a problem using Nuphos, or misses a capability, can file it here. Reports are recorded for the Nuphos team to triage by hand. Rate limited per client; 429 means retry later.",
+        "description": "Public, unauthenticated. Any person or agent that hits a problem using Nuphos, or misses a capability, can file it here. Reports are stored for triage. Deployments may notify a webhook with the saved report ID. Rate limited per client; 429 means retry later.",
         "requestBody": {
           "required": true,
           "content": {

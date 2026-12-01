@@ -43,6 +43,7 @@ export function normalizeCredentialAccess(
     grafanaInstanceIds: value?.grafanaInstanceIds ?? [],
     sonarqubeIntegrationIds: value?.sonarqubeIntegrationIds ?? [],
     notionIntegrationIds: value?.notionIntegrationIds ?? [],
+    figmaIntegrationIds: value?.figmaIntegrationIds ?? [],
     upstashAccountIds: value?.upstashAccountIds ?? [],
     cloudflareAccountIds: value?.cloudflareAccountIds ?? [],
     instaboxAccountIds: value?.instaboxAccountIds ?? [],
@@ -84,6 +85,7 @@ export function normalizeCredentialOptions(
     grafanaInstances: value?.grafanaInstances ?? [],
     sonarqubeIntegrations: value?.sonarqubeIntegrations ?? [],
     notionIntegrations: value?.notionIntegrations ?? [],
+    figmaIntegrations: value?.figmaIntegrations ?? [],
     upstashAccounts: value?.upstashAccounts ?? [],
     cloudflareAccounts: value?.cloudflareAccounts ?? [],
     instaboxAccounts: value?.instaboxAccounts ?? [],
@@ -127,12 +129,15 @@ export function credentialSelectionSignature(value: AgentCredentialSelection): s
     grafanaInstanceIds: sortedIds(value.grafanaInstanceIds),
     sonarqubeIntegrationIds: sortedIds(value.sonarqubeIntegrationIds),
     notionIntegrationIds: sortedIds(value.notionIntegrationIds),
+    figmaIntegrationIds: sortedIds(value.figmaIntegrationIds),
     upstashAccountIds: sortedIds(value.upstashAccountIds),
     cloudflareAccountIds: sortedIds(value.cloudflareAccountIds),
     instaboxAccountIds: sortedIds(value.instaboxAccountIds),
     deviceIds: sortedIds(value.deviceIds),
     teamIdentity: sortedIds(value.teamIdentity ?? []),
     personalCredentialIds: sortedIds(value.personalCredentialIds ?? []),
+    allCredentials: Boolean(value.allCredentials),
+    allDevices: Boolean(value.allDevices),
   })
 }
 
@@ -189,6 +194,7 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     notionIntegrationIds: (options.notionIntegrations ?? []).map(
       (integration) => integration.integrationId,
     ),
+    figmaIntegrationIds: (options.figmaIntegrations ?? []).map((item) => item.integrationId),
     upstashAccountIds: (options.upstashAccounts ?? []).map((account) => account.accountId),
     cloudflareAccountIds: (options.cloudflareAccounts ?? []).map((account) => account.accountId),
     instaboxAccountIds: (options.instaboxAccounts ?? []).map((account) => account.accountId),
@@ -197,27 +203,19 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
   }
 }
 
-// What a conversation starts with when the user hasn't chosen: everything they
-// may use, minus Resend. Mirrors `allCredentialAccessFromOptions` in the
-// backend's agent.ts — sending mail is irreversible and leaves the system, so a
-// Resend binding is enabled for a conversation on purpose or not at all. Keep
-// the two in step.
-//
-// Note this is deliberately NOT `allCredentialAccess` with a tweak: that one
-// means "every id that exists" and is what prune/select-all need.
+// What a conversation starts with when the user hasn't chosen: All, so ones
+// added later are included too. The ids are what All covers now.
 export function defaultCredentialAccess(options: AgentCredentialOptions): AgentCredentialSelection {
   return {
     ...allCredentialAccess(options),
-    resendIntegrationIds: [],
-    trelloIntegrationIds: [],
     deviceIds: usableDeviceIds(options.devices),
+    allCredentials: true,
+    allDevices: true,
   }
 }
 
 // Drop selected ids no longer in the options (e.g. a connector deleted since
-// this conversation last ran). `allCredentialAccess`, not the default, is the
-// source of valid ids, so an explicitly-enabled Resend binding survives a
-// refresh. teamIdentity is identity, not access, and is kept as is.
+// this conversation last ran). teamIdentity and All are not ids and are kept as is.
 export function pruneCredentialAccessToOptions(
   access: AgentCredentialSelection,
   options: AgentCredentialOptions,
@@ -241,9 +239,7 @@ export function reconcileStoredCredentialAccess(
   if (!credentialOptionsLoaded(options)) {
     return normalizeCredentialAccess(stored ?? EMPTY_CREDENTIAL_ACCESS)
   }
-  // For a dashboard panel, no stored selection means "whatever this team has", not "nothing" —
-  // but via `defaultCredentialAccess`, so Resend stays opt-in rather than being
-  // switched on for every conversation that never made a choice.
+  // No stored selection means the default (All), not "nothing".
   const normalized = normalizeCredentialAccess(stored ?? defaultCredentialAccess(options))
 
   return pruneCredentialAccessToOptions(normalized, options)
@@ -280,6 +276,7 @@ export function emptyCredentialAccess(): AgentCredentialSelection {
     grafanaInstanceIds: [],
     sonarqubeIntegrationIds: [],
     notionIntegrationIds: [],
+    figmaIntegrationIds: [],
     upstashAccountIds: [],
     cloudflareAccountIds: [],
     instaboxAccountIds: [],

@@ -1,0 +1,28 @@
+package ai.nuphos.android
+
+import android.content.Context
+import ai.nuphos.android.session.LaunchLists
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.runner.Description
+import org.junit.runner.notification.RunListener
+
+/**
+ * Every device test starts without the home lists an earlier test left on the device (#5221),
+ * as a fresh install would. A test that needs them writes its own before it launches.
+ */
+class FreshLaunchLists : RunListener() {
+    override fun testStarted(description: Description) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        // Fixtures that wrap the context keep the records in files of their own. Only a file that
+        // holds a record is opened: opening one keeps it in memory past a later deleteSharedPreferences.
+        val names = File(context.applicationInfo.dataDir, "shared_prefs").listFiles().orEmpty()
+            .filter { it.name.endsWith(".xml") && "name=\"${LaunchLists.KEY_PREFIX}" in it.readText() }
+            .map { it.name.removeSuffix(".xml") } + "nuphos.launch-lists"
+        names.toSet().forEach { name ->
+            val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+            val records = prefs.all.keys.filter { it.startsWith(LaunchLists.KEY_PREFIX) }
+            if (records.isNotEmpty()) prefs.edit().apply { records.forEach(::remove) }.commit()
+        }
+    }
+}

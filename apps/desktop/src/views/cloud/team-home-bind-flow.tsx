@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 
 import { AddIntegrationModal } from '../AddIntegrationModal'
+import { BindFigmaDialog } from '../BindFigmaDialog'
 import { BindPlaudDialog } from '../BindPlaudDialog'
 import { BindTrelloDialog } from '../BindTrelloDialog'
 import { useResetOnKey } from '../useResetOnKey'
@@ -53,6 +54,7 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindJiraOpen, setBindJiraOpen] = useState(false)
   const [bindAsanaOpen, setBindAsanaOpen] = useState(false)
   const [bindTrelloOpen, setBindTrelloOpen] = useState(false)
+  const [bindFigmaOpen, setBindFigmaOpen] = useState(false)
   const [bindSentryOpen, setBindSentryOpen] = useState(false)
   const [bindPosthogOpen, setBindPosthogOpen] = useState(false)
   const [bindPlaudOpen, setBindPlaudOpen] = useState(false)
@@ -118,6 +120,9 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'trello':
         setBindTrelloOpen(true)
+        break
+      case 'figma':
+        setBindFigmaOpen(true)
         break
       case 'plaud':
         setBindPlaudOpen(true)
@@ -199,6 +204,15 @@ export const TeamHomeBindFlow = forwardRef<
         onClose={() => setBindTrelloOpen(false)}
         onBound={() => {
           setBindTrelloOpen(false)
+          onChanged()
+        }}
+      />
+      <BindFigmaDialog
+        open={bindFigmaOpen}
+        teamId={teamId}
+        onClose={() => setBindFigmaOpen(false)}
+        onBound={() => {
+          setBindFigmaOpen(false)
           onChanged()
         }}
       />

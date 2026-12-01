@@ -31,12 +31,27 @@ object BotActions {
             listOf("teamId" to team), JsonValue.obj("sessionId" to JsonValue.Str(botId)))
     }
 
+    /** `DELETE …/agents/<id>`: the chat's owner, or the Bot's, takes it out of the chat. */
+    suspend fun removeBot(token: String, team: String, channel: String, botId: String, request: Request = AgentChatApi::send) {
+        request("DELETE", "agent/conversations/${ConversationActions.segment(channel)}/agents/${ConversationActions.segment(botId)}", token,
+            listOf("teamId" to team), null)
+    }
+
     /** Make a Task a Bot, which also asks it to name itself, or take the face away to turn it back. */
     suspend fun setBot(token: String, team: String, session: String, bot: Boolean, request: Request = AgentChatApi::send) {
         val conversation = "agent/conversations/${ConversationActions.segment(session)}"
         val query = listOf("teamId" to team)
         if (bot) request("POST", "$conversation/bot", token, query, JsonValue.obj())
         else request("PATCH", "$conversation/avatar", token, query, JsonValue.obj("avatar" to JsonValue.Null))
+    }
+
+    /** `PATCH …/instructions`: the owner rewrites a Bot's standing instructions; returns them as saved. */
+    suspend fun setInstructions(token: String, team: String, session: String, instructions: String,
+        request: Request = AgentChatApi::send,
+    ): String {
+        val response = request("PATCH", "agent/conversations/${ConversationActions.segment(session)}/instructions", token,
+            listOf("teamId" to team), JsonValue.obj("instructions" to JsonValue.Str(instructions)))
+        return JsonValue.parse(response)?.get("instructions")?.stringValue ?: throw NuphosApi.Failure.InvalidResponse
     }
 
     private fun sessionId(response: String): String =

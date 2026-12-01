@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 
+import { config } from '@/config'
 import { db } from '@/lib/db'
+import { pinnedFetch } from '@/lib/net/safe-outbound'
+import { logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
 
 import type { feedbackRequestSchema } from '@/lib/api/feedback'
@@ -57,7 +60,6 @@ export async function consumeFeedbackRateLimit(clientIp: string): Promise<Feedba
   return 'unavailable'
 }
 
-// Reports wait for a human: nothing leaves the database until triage.
 export async function saveFeedbackReport(
   report: FeedbackReport,
   ip: string,
@@ -65,4 +67,35 @@ export async function saveFeedbackReport(
   const { insertedId } = await reports().insertOne({ ...report, ip, createdAt: new Date() })
 
   return { id: insertedId.toHexString() }
+}
+
+export async function notifyFeedbackCreated(feedbackId: string): Promise<void> {
+  const { url, secret } = config.feedbackWebhook
+
+  if (!url && !secret) return
+  if (!url?.startsWith('https://') || !secret) {
+    logEvent('warn', 'feedback.webhook_misconfigured', { feedback_id: feedbackId })
+
+    return
+  }
+  try {
+    const response = await pinnedFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': secret },
+      body: JSON.stringify({ event: 'feedback.created', feedbackId }),
+      signal: AbortSignal.timeout(3_000),
+    })
+
+    await response.body?.cancel()
+    logEvent(
+      response.ok ? 'info' : 'warn',
+      response.ok ? 'feedback.webhook_delivered' : 'feedback.webhook_failed',
+      {
+        feedback_id: feedbackId,
+        status_code: response.status,
+      },
+    )
+  } catch {
+    logEvent('warn', 'feedback.webhook_failed', { feedback_id: feedbackId })
+  }
 }

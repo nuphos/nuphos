@@ -1,6 +1,6 @@
 import { t } from '../../i18n/index.ts'
 import { isThisComputer } from '../../lib/agentName.ts'
-import { AGENT_PROVIDER } from '../../types/runtime.ts'
+import { agentProvider } from '../../types/runtime.ts'
 
 import type { AgentDevice, LocalAgentProvider } from '../../api/device-types'
 import type { ThisComputer } from '../../lib/agentName.ts'
@@ -56,7 +56,7 @@ const RUNS_ON: Record<RuntimeInstance['kind'], string> = {
  */
 export function agentName(instance: RuntimeInstance): string {
   return instance.kind === 'local'
-    ? (instance.local?.agentLabel ?? AGENT_PROVIDER[instance.provider].label)
+    ? (instance.local?.agentLabel ?? agentProvider(instance.provider).label)
     : instance.label
 }
 
@@ -72,7 +72,7 @@ function agentNameOfPerson(agent: Pick<RuntimeInstance, 'provider' | 'local'>): 
   const label = agent.local?.agentLabel
 
   if (!label) return undefined
-  const base = AGENT_PROVIDER[agent.provider].label
+  const base = agentProvider(agent.provider).label
 
   if (label === base) return undefined
   if (label.startsWith(`${base} `) && NUMBERED_DEFAULT.test(label.slice(base.length + 1)))
@@ -98,7 +98,7 @@ export function agentDisplayName(
     agentNameOfPerson(instance) ??
     local.accountLabel ??
     local.agentLabel ??
-    AGENT_PROVIDER[instance.provider].label
+    agentProvider(instance.provider).label
   )
 }
 
@@ -164,12 +164,31 @@ export function localSignIn(
 
   if (!local || local.signedIn === true) return undefined
   if (instance.provider !== 'claude-code' && instance.provider !== 'codex') return 'runtime'
-  // An ended sign-in is renewed only through Nuphos, not by the CLI's own login.
-  if (local.signInEnded) return 'runtime'
 
+  // An ended sign-in too: the CLI's login here tells the backend it runs as this person now.
   return !local.instanceId && isThisComputer(thisComputer, computerOf(local))
     ? instance.provider
     : 'runtime'
+}
+
+/** The agents a custom provider can stand in for the sign-in of. */
+export const isCustomProviderAgent = (
+  provider: string,
+): provider is 'claude-code' | 'codex' | 'opencode' =>
+  provider === 'claude-code' || provider === 'codex' || provider === 'opencode'
+
+/**
+ * This Desktop's own Claude Code, Codex or OpenCode, an added one too: settings saved on this
+ * computer for that runtime, such as its custom provider.
+ */
+export function ownCliProvider(
+  instance: RuntimeInstance,
+  thisComputer: ThisComputer,
+): 'claude-code' | 'codex' | 'opencode' | undefined {
+  const local = instance.local
+
+  if (!local || !isThisComputer(thisComputer, computerOf(local))) return
+  if (isCustomProviderAgent(instance.provider)) return instance.provider
 }
 
 /**

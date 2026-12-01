@@ -1,0 +1,14 @@
+<resources>
+    <string name="chat_dock_new_tab">新規タブ</string>
+    <string name="chat_dock_recent">最近</string>
+    <string name="chat_dock_workspace">ワークスペース</string>
+    <string name="chat_dock_browser">ブラウザ</string>
+    <string name="chat_dock_files">ファイル</string>
+    <string name="chat_dock_local_terminal">ローカルターミナル</string>
+    <string name="chat_dock_runtime_terminal">ランタイムターミナル</string>
+    <string name="chat_dock_architecture">アーキテクチャ</string>
+    <string name="chat_dock_designs">デザイン</string>
+    <string name="chat_dock_dashboards">ダッシュボード</string>
+    <string name="chat_dock_monitoring">モニタリング</string>
+    <string name="chat_dock_opened_on_mac">Macで%1$sを開きました。</string>
+</resources>

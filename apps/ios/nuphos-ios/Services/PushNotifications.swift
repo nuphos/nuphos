@@ -5,29 +5,6 @@ import UserNotifications
 import UIKit
 #endif
 
-/// A conversation a notification or a session link points at.
-struct PushTarget: Equatable, Hashable, Identifiable {
-    let teamId: String
-    let sessionId: String
-    let title: String
-    var id: String { "\(teamId)/\(sessionId)" }
-
-    init(teamId: String, sessionId: String, title: String = String(localized: "Task")) {
-        self.teamId = teamId
-        self.sessionId = sessionId
-        self.title = title
-    }
-
-    nonisolated init?(userInfo: [AnyHashable: Any]) {
-        guard let teamId = userInfo["teamId"] as? String, !teamId.isEmpty,
-              let sessionId = userInfo["sessionId"] as? String, !sessionId.isEmpty else { return nil }
-        self.teamId = teamId
-        self.sessionId = sessionId
-        let alert = (userInfo["aps"] as? [String: Any])?["alert"] as? [String: Any]
-        title = alert?["title"] as? String ?? "Agent"
-    }
-}
-
 /// APNs registration and notification routing. The device token is sent to
 /// the backend once someone is signed in; a tapped notification or link
 /// becomes `pendingTarget` for the Agent page to open, or `pendingPlan`.
@@ -177,6 +154,11 @@ final class PushNotifications: NSObject, UNUserNotificationCenterDelegate {
         Task { await upload() }
     }
 
+    /// The Live Activity's mark follows the app icon.
+    func appIconChanged() {
+        Task { await upload() }
+    }
+
     func didRegister(liveActivityStartToken token: String) {
         liveActivityStartToken = token
         Task { await upload() }
@@ -191,7 +173,8 @@ final class PushNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     private func performUpload() async {
         guard let authToken, let deviceToken else { return }
-        let pair = "\(authToken)/\(deviceToken)/\(liveActivityStartToken ?? "")/\(Self.computerAlerts)"
+        let appIcon = AppIconPicker.current
+        let pair = "\(authToken)/\(deviceToken)/\(liveActivityStartToken ?? "")/\(Self.computerAlerts)/\(appIcon)"
         guard pair != registeredPair else { return }
         do {
             try await AgentChatAPI.registerPushDevice(
@@ -199,7 +182,7 @@ final class PushNotifications: NSObject, UNUserNotificationCenterDelegate {
                 device: .init(token: deviceToken, deviceId: Self.deviceId, environment: Self.environment,
                               bundleId: Bundle.main.bundleIdentifier ?? "",
                               liveActivityStartToken: liveActivityStartToken,
-                              computerAlerts: Self.computerAlerts)
+                              computerAlerts: Self.computerAlerts, appIcon: appIcon)
             )
             if self.authToken == authToken { registeredPair = pair }
         } catch {

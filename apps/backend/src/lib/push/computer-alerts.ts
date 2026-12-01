@@ -10,7 +10,17 @@ import { sendIos } from './ios'
 import type { PushDeviceStore } from './devices'
 import type { IosSender } from './ios'
 
-export type ComputerChange = { deviceId: string; online: boolean; title: string; body: string }
+export type ComputerChange = {
+  deviceId: string
+  /**
+   * What changed, and so which alert this one repeats or replaces. The computer's own presence is
+   * one alert, the later state replacing the earlier; each agent's sign-out is its own, named by
+   * its runtime, so neither a sibling agent's nor the computer coming back online takes its place.
+   */
+  state: 'online' | 'offline' | `signed_out:${string}`
+  title: string
+  body: string
+}
 
 export type ComputerAlertDeps = IosSender & {
   devices: PushDeviceStore
@@ -49,13 +59,13 @@ export function createComputerAlerts(deps: ComputerAlertDeps = defaults) {
         ? devices.filter((device) => device.platform === 'android' && device.projectId === project)
         : []
 
-    if (
-      ios.length + android.length === 0 ||
-      !admit(userId, `computer:${change.deviceId}:${change.online ? 'on' : 'off'}`)
-    )
-      return
+    const alert = `computer:${change.deviceId}:${change.state}`
 
-    const collapseId = `computer:${change.deviceId}`
+    if (ios.length + android.length === 0 || !admit(userId, alert)) return
+    // A sign-out stands until it is signed in again, so only its own agent's alert replaces it.
+    const collapseId = change.state.startsWith('signed_out:')
+      ? alert
+      : `computer:${change.deviceId}`
     const iosDelivery = sendIos(
       deps,
       ios,
@@ -69,7 +79,7 @@ export function createComputerAlerts(deps: ComputerAlertDeps = defaults) {
       project && sendFcm
         ? android.map(async (device) => {
             try {
-              const result = await sendFcm(project, device.token, userId, change)
+              const result = await sendFcm(project, device.token, userId, change, collapseId)
 
               if (result.deadToken) await deps.devices.removeToken(device.token)
               else if (result.status !== 200)

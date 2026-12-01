@@ -4,6 +4,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
 import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
@@ -81,6 +83,8 @@ fun MarkdownText(
     onLink: ((String) -> Unit)? = null,
     /** A chat bubble: a short gap between paragraphs, tight lists, and each typed line kept as a line. */
     compact: Boolean = false,
+    /** The body text in place of the chat's; with no colour set, it takes the surrounding content colour, as a Text does. */
+    bodyStyle: TextStyle? = null,
 ) {
     val fallbackHandler = LocalUriHandler.current
     val uriHandler = remember(onLink, fallbackHandler) {
@@ -98,15 +102,15 @@ fun MarkdownText(
     CompositionLocalProvider(LocalUriHandler provides uriHandler) {
         val documentModifier = modifier.fillMaxWidth()
         if (streamLatch.value) {
-            StreamingMarkdownDocument(text, documentModifier, compact)
+            StreamingMarkdownDocument(text, documentModifier, compact, bodyStyle)
         } else {
-            StaticMarkdownDocument(text, documentModifier, compact)
+            StaticMarkdownDocument(text, documentModifier, compact, bodyStyle)
         }
     }
 }
 
 @Composable
-private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact: Boolean) {
+private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?) {
     var generation by remember { mutableIntStateOf(0) }
     val latestText by rememberUpdatedState(text)
     key(generation) {
@@ -124,7 +128,7 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
                 }
             }
         }
-        NuphosMarkdown(compact) {
+        NuphosMarkdown(compact, bodyStyle) {
             Markdown(
                 streamingMarkdownState = state,
                 modifier = modifier,
@@ -141,9 +145,9 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
 }
 
 @Composable
-private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean) {
+private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?) {
     val markdownState = rememberMarkdownState(text, retainState = true)
-    NuphosMarkdown(compact) {
+    NuphosMarkdown(compact, bodyStyle) {
         Markdown(
             markdownState = markdownState,
             modifier = modifier,
@@ -169,9 +173,10 @@ private class MarkdownChrome(
 )
 
 @Composable
-private fun NuphosMarkdown(compact: Boolean, content: @Composable (MarkdownChrome) -> Unit) {
-    val body = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp)
-    val colors = markdownColor(text = MaterialTheme.colorScheme.onSurface)
+private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, content: @Composable (MarkdownChrome) -> Unit) {
+    val body = bodyStyle ?: MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp)
+    val textColor = if (bodyStyle == null) MaterialTheme.colorScheme.onSurface else bodyStyle.color.takeOrElse { LocalContentColor.current }
+    val colors = markdownColor(text = textColor)
     val linkStyles = TextLinkStyles(
         style = body.copy(
             color = MaterialTheme.colorScheme.primary,

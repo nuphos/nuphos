@@ -1,0 +1,17 @@
+import { figmaIntegrationsRoutes } from '@/routes/figma-integrations'
+import { notionIntegrationsRoutes } from '@/routes/notion-integrations'
+import { resendIntegrationsRoutes } from '@/routes/resend-integrations'
+import { upstashAccountsRoutes } from '@/routes/upstash-accounts'
+
+import type { TeamAuthVariables } from '@/middleware/auth'
+import type { Hono } from 'hono'
+
+/** Connectors bound with a pasted API key or token, mounted under a team. */
+export function registerTokenConnectorRoutes<V extends TeamAuthVariables>(
+  teamScoped: Hono<{ Variables: V }>,
+): void {
+  teamScoped.route('/notion-integrations', notionIntegrationsRoutes)
+  teamScoped.route('/upstash-accounts', upstashAccountsRoutes)
+  teamScoped.route('/resend-integrations', resendIntegrationsRoutes)
+  teamScoped.route('/figma-integrations', figmaIntegrationsRoutes)
+}

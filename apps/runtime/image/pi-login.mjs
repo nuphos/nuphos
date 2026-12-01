@@ -18,6 +18,7 @@ import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
+import { cmdShell } from './cmd-shell.mjs'
 import { MODEL_SETTINGS, readJson, writeJson } from './pi-session.mjs'
 
 const PI = process.env.NUPHOS_AGENT_EXECUTABLE || 'pi'
@@ -93,15 +94,17 @@ const piEnv = (agentDir) => ({
 
 /** Runs a Pi command in the agent's home and resolves with what it printed. */
 export function runPi(args, agentDir) {
+  const command = cmdShell(PI, args)
+
   return new Promise((resolve, reject) => {
     execFile(
-      PI,
-      args,
+      command.file,
+      command.args,
       {
         env: piEnv(agentDir),
         timeout: 60_000,
         windowsHide: true,
-        shell: PI.endsWith('.cmd'),
+        shell: command.shell,
       },
       (error, stdout) => (error ? reject(new LoginError('pi failed')) : resolve(stdout)),
     )
