@@ -189,7 +189,7 @@ fun ConversationScreen(
         store.pendingPrompt = null
         if (fresh && prompt != null) {
             session.send(prompt)
-        } else if (!session.loaded) {
+        } else if (session.needsLoad) {
             session.load()
         }
     }

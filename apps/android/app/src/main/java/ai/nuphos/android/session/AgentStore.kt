@@ -37,6 +37,7 @@ class AgentStore(
     private val token: String,
     context: Context,
     private val launchLists: LaunchLists = LaunchLists.preferences(context),
+    private val launchChats: LaunchChats = LaunchChats.cache(context),
 ) {
     enum class Phase { Idle, Loading, Loaded, Failed }
 
@@ -502,7 +503,7 @@ class AgentStore(
         if (channelSessions.size >= RETAINED_CHATS) channelSessions.remove(channelSessions.keys.first())
         return channelSessions.getOrPut(key) {
             ChannelSession(team.id, sessionId, title ?: channel(sessionId)?.displayTitle ?: strings.getString(R.string.shell_chat_fallback_title),
-                ChannelSession.Api(token, team.id, sessionId))
+                ChannelSession.Api(token, team.id, sessionId), launchChats.Login(token))
                 // The list row's icon shows at once; the chat's own load keeps it current.
                 .also { session ->
                     val row = channel(sessionId)
@@ -1212,6 +1213,7 @@ class AgentStore(
                 teamId = forConversation.teamId ?: selectedTeam?.id.orEmpty(),
                 sessionId = forConversation.sessionId,
                 title = forConversation.displayTitle,
+                kept = launchChats,
             )
         }
     }
@@ -1223,6 +1225,7 @@ class AgentStore(
                 teamId = selectedTeam?.id.orEmpty(),
                 sessionId = sessionId,
                 title = title,
+                kept = launchChats,
             )
         }
     }
