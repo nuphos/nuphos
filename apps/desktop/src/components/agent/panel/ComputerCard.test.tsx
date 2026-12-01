@@ -38,12 +38,14 @@ mock.module('../../../views/useLiveDesktop', () => ({
 let here: string[] | undefined
 
 mock.module('../../../hooks/useLocalRuntimeState', () => ({
-  useLocalRuntimeState: () => (here ? { machineDeviceIds: here } : null),
+  useLocalRuntimeState: () =>
+    here ? { userId: 'me', deviceId: here[0], machineDeviceIds: here } : null,
 }))
 mock.module('../MessageResponse', () => ({
   MessageResponse: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }))
 
+const { stableDeviceId } = await import('../../../../electron/main/device-identity-core')
 const { ComputerCard } = await import('./ComputerCard')
 const { CardConversationContext, ConnectCardContext } = await import('./connectCardContext')
 const { DecisionAnswersContext } = await import('./decisionAnswers')
@@ -277,5 +279,19 @@ test('a card for the screen this window is on streams nothing, and asks for the 
   assert.match(streams.at(-1)?.id ?? '', /^computer:call-1:/)
   assert.ok(box.button('Take over'))
   await box.unmount()
+  here = undefined
+})
+
+test('the screen of the CLI running on this machine is this window’s own too', async () => {
+  const cli = stableDeviceId('machine-key', 'cli')
+
+  streams.length = 0
+  phase = { kind: 'connected' }
+  here = ['mac-1', cli]
+  const card = await renderCard(undefined, true, { deviceId: cli, display: 0, title: 'My Mac' })
+
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
+  assert.match(card.container.textContent ?? '', /This step is on this computer’s screen/)
+  await card.unmount()
   here = undefined
 })
