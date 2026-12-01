@@ -1,17 +1,19 @@
+import clsx from 'clsx'
 import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { api } from '../../api'
 import { WizardCopyableBlock, WizardStepList } from '../../components/ConnectorWizard'
 import { t } from '../../i18n'
 
-import { persistentCredentialCommand } from './persistentCredential'
+import { layeredChecks } from './checks'
 
+import type { CheckLayer, CheckState } from './checks'
 import type { OnpremClusterAccess, OnpremClusterInstall } from '../../types'
 
 const POLL_INTERVAL_MS = 2000
 
 /** Splices nodes into a translated sentence in place of its `{name}` placeholders. */
-function splice(text: string, parts: Record<string, React.ReactNode>) {
+export function splice(text: string, parts: Record<string, React.ReactNode>) {
   return text
     .split(/(\{\w+\})/)
     .map((seg, i) => (
@@ -19,22 +21,43 @@ function splice(text: string, parts: Record<string, React.ReactNode>) {
     ))
 }
 
+export type ConnectionPath = 'direct' | 'relay'
+
+/** Direct needs a runtime-side check the backend cannot run yet, so the prototype only shows it. */
+const DIRECT_PATH_AVAILABLE = false
+
 export function NameStep({
   label,
   onChange,
+  path,
+  onPathChange,
   onSubmit,
 }: {
   label: string
   onChange: (value: string) => void
+  path: ConnectionPath
+  onPathChange: (value: ConnectionPath) => void
   onSubmit: () => void
 }) {
+  const paths: [ConnectionPath, string, string][] = [
+    [
+      'direct',
+      t('Directly from where Bots and tasks run'),
+      t(
+        'For a cluster the computer that runs them can already reach, for example over your VPN. Nothing is installed in the cluster.',
+      ),
+    ],
+    [
+      'relay',
+      t('Through the Nuphos relay'),
+      t(
+        'For a cluster with no reachable API server. You run one small pod in it; the pod dials out to Nuphos and nothing dials in. It needs no inbound port, no Service and no privileges.',
+      ),
+    ],
+  ]
+
   return (
     <div className="space-y-3">
-      <p className="text-secondary text-[12.5px] leading-relaxed">
-        {t(
-          'For a cluster with no reachable API server. You run one small pod in it; the pod dials out to Nuphos and nothing dials in. It needs no inbound port, no Service and no privileges.',
-        )}
-      </p>
       <label className="block">
         <div className="text-[12px] text-secondary mb-1">{t('Name')}</div>
         <input
@@ -53,7 +76,72 @@ export function NameStep({
           })}
         </div>
       </label>
+      <div className="text-[12px] text-secondary">{t('How Nuphos reaches the API server')}</div>
+      <div className="space-y-2">
+        {paths.map(([value, title, description]) => {
+          const disabled = value === 'direct' && !DIRECT_PATH_AVAILABLE
+
+          return (
+            <ChoiceCard
+              key={value}
+              name="onprem-path"
+              checked={path === value}
+              disabled={disabled}
+              onSelect={() => onPathChange(value)}
+              title={title}
+              description={description}
+              badge={disabled ? t('Not in this prototype') : undefined}
+            />
+          )
+        })}
+      </div>
     </div>
+  )
+}
+
+export function ChoiceCard({
+  name,
+  checked,
+  disabled,
+  onSelect,
+  title,
+  description,
+  badge,
+}: {
+  name: string
+  checked: boolean
+  disabled?: boolean
+  onSelect: () => void
+  title: string
+  description: string
+  badge?: string
+}) {
+  return (
+    <label
+      className={clsx(
+        'flex items-start gap-3 rounded-lg border px-3.5 py-2.5 transition-colors',
+        checked ? 'border-action-primary/60 bg-state-selected' : 'border-line-control',
+        disabled && 'opacity-60',
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        disabled={disabled}
+        onChange={onSelect}
+        className="mt-0.5"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-[12.5px] font-medium text-main">
+          {title}
+          {badge && <span className="text-[10.5px] font-normal text-tertiary">{badge}</span>}
+        </span>
+        <span className="mt-0.5 block text-[11.5px] leading-relaxed text-tertiary">
+          {description}
+        </span>
+      </span>
+    </label>
   )
 }
 
@@ -150,78 +238,73 @@ export function InstallStep({
   )
 }
 
-export function AccessStep({
-  kubeconfig,
-  onChange,
-  access,
-  namespace,
-}: {
-  kubeconfig: string
-  onChange: (value: string) => void
-  access: OnpremClusterAccess | null
-  namespace: string
-}) {
-  if (access) return <AccessReadout access={access} />
+const LAYER_TITLE: Record<CheckLayer, string> = {
+  reach: t('Reachable'),
+  tls: t('TLS'),
+  authn: t('Authentication'),
+  rbac: t('Permissions'),
+}
 
+const STATE_LABEL: Record<CheckState, string> = {
+  ok: t('Passed'),
+  warning: t('Limited'),
+  failed: t('Failed'),
+  skipped: t('Not checked'),
+}
+
+const STATE_DOT: Record<CheckState, string> = {
+  ok: 'bg-status-success',
+  warning: 'bg-status-warning',
+  failed: 'bg-status-danger',
+  skipped: 'bg-line-control',
+}
+
+const LAYER_FIX: Record<CheckLayer, string> = {
+  reach: t(
+    'Check that the relay pod is running and that the server address in the kubeconfig answers from inside the cluster.',
+  ),
+  tls: t(
+    'A certificate was not signed by a CA this check trusts. If the error is about the relay, not your API server, the problem is on the Nuphos side. Otherwise put the CA that signed the API server certificate, with any intermediates, in certificate-authority-data.',
+  ),
+  authn: t(
+    'The API server did not accept the credential. Create a new token Secret or paste a fresh kubeconfig.',
+  ),
+  rbac: t('The credential works, but some Nuphos features will not. See what it may do below.'),
+}
+
+/** One row per layer a request crosses, so a failure says where it broke and what to change. */
+export function ChecksReadout({ access }: { access: OnpremClusterAccess }) {
   return (
     <div className="space-y-3">
-      <p className="text-secondary text-[12.5px] leading-relaxed">
-        {t(
-          'The tunnel carries bytes; it does not authenticate to Kubernetes. Run this to create a persistent ServiceAccount credential with cluster-admin access, then paste the kubeconfig it prints. Full access is required for resource management, terminals, port forwarding, and actions by Bots and tasks. Nuphos still applies your permission and confirmation settings before privileged actions. Delete the ServiceAccount Secret to revoke access.',
-        )}
-      </p>
-      <WizardCopyableBlock value={persistentCredentialCommand(namespace)} />
-      <p className="text-[11px] text-tertiary leading-relaxed">
-        {splice(
-          t(
-            'Do not use {command} here: many clusters shorten its requested lifetime to one hour, which later causes HTTP 401 errors.',
-          ),
-          { command: <code>kubectl create token</code> },
-        )}
-      </p>
-      <label className="block">
-        <div className="text-[12px] text-secondary mb-1">kubeconfig</div>
-        <textarea
-          value={kubeconfig}
-          onChange={(event) => onChange(event.target.value)}
-          rows={8}
-          placeholder={`apiVersion: v1\nkind: Config\nclusters:\n  - name: ${namespace}\n    cluster:\n      server: https://10.0.0.1:6443\n      certificate-authority-data: …`}
-          className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-line-control text-main outline-none focus:border-line-focus font-mono text-[11.5px]"
-        />
-        <div className="text-[11px] text-tertiary mt-1">
-          {splice(
-            t(
-              'The server address is the one that works {inside} the cluster. It never has to be publicly resolvable.',
-            ),
-            { inside: <em>{t('inside')}</em> },
-          )}
-        </div>
-      </label>
+      <ol className="divide-y divide-line-control rounded-md border border-line-control">
+        {layeredChecks(access).map((check) => (
+          <li key={check.layer} className="px-3 py-2 text-[12.5px]">
+            <div className="flex items-center gap-2">
+              <span className={`h-2 w-2 rounded-full ${STATE_DOT[check.state]}`} />
+              <span className="flex-1 text-main">{LAYER_TITLE[check.layer]}</span>
+              <span className="text-[11.5px] text-tertiary">{STATE_LABEL[check.state]}</span>
+            </div>
+            {check.detail && (
+              <div className="mt-1 pl-4 font-mono text-[11px] text-secondary break-words">
+                {check.detail}
+              </div>
+            )}
+            {(check.state === 'failed' || check.state === 'warning') && (
+              <p className="mt-1 pl-4 text-[11.5px] leading-relaxed text-secondary">
+                {LAYER_FIX[check.layer]}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      {access.reachable && <AccessDetails access={access} />}
     </div>
   )
 }
 
-function AccessReadout({ access }: { access: OnpremClusterAccess }) {
-  if (!access.reachable) {
-    return (
-      <div className="space-y-2">
-        <div className="rounded-md border border-status-warning/60 bg-status-warning/30 px-3 py-2 text-[12.5px] text-status-warning">
-          {access.unreachableReason ?? t('Could not reach the API server through the relay.')}
-        </div>
-        <p className="text-[11px] text-tertiary">
-          {t('The cluster is saved. Fix the cause and re-check from its page.')}
-        </p>
-      </div>
-    )
-  }
-
+function AccessDetails({ access }: { access: OnpremClusterAccess }) {
   return (
     <div className="space-y-3">
-      <div className="rounded-md border border-status-success/60 bg-status-success/30 px-3 py-2 text-[12.5px] text-status-success">
-        {access.serverVersion
-          ? t('Connected to the API server · {version}.', { version: access.serverVersion })
-          : t('Connected to the API server.')}
-      </div>
       <dl className="space-y-2 text-[12.5px]">
         {access.identity && (
           <Row label={t('Identity')}>
@@ -268,6 +351,13 @@ function AccessReadout({ access }: { access: OnpremClusterAccess }) {
           </Row>
         )}
       </dl>
+      {access.permissions?.canWrite === false && (
+        <p className="text-[11.5px] leading-relaxed text-status-warning">
+          {t(
+            'Not available with these rights: changing resources, terminals, port forwarding, and Bot or task actions that change the cluster.',
+          )}
+        </p>
+      )}
       <p className="text-[11px] text-tertiary leading-relaxed">
         {t(
           'This is what Kubernetes says the credential can do, not what we claim. Widen or narrow it with RBAC in your cluster and re-check.',
