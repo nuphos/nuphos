@@ -107,6 +107,9 @@ export function conversationPrompt(value: string | null): string | null {
 
 // Harness tags are snake_case or kebab-case; plain HTML a person pastes is not.
 const LEADING_TAG_BLOCK = /^<([a-z]+[_-][\w-]*)>[\s\S]*?<\/\1>/u
+// Claude Desktop opens a side session with the parent's context ahead of its task.
+const SIDE_SESSION_HEADER =
+  /^(?:Background \(from the session that started this one\):\n[\s\S]*?\n\nTask:\n|Task \(from the session that started this one\):\n)/u
 
 export function cleanSessionTitle(value: string | null, fallback: string): string {
   const cleaned = value?.replace(/\s+/g, ' ').trim()
@@ -202,7 +205,7 @@ async function readSessionPreview(
       }
     }
 
-    const title = (aiTitle ?? firstUser)?.trim()
+    const title = (aiTitle ?? firstUser?.replace(SIDE_SESSION_HEADER, ''))?.trim()
 
     return title ? { title, subtitle: cwd } : null
   } finally {

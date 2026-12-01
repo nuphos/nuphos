@@ -118,3 +118,31 @@ test('Claude Code sub-agent transcripts are not listed', async () => {
     fs.rmSync(home, { recursive: true, force: true })
   }
 })
+
+test('Claude Desktop side sessions are titled by their task, not the shared background', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'local-sessions-'))
+  const previousHome = process.env.HOME
+
+  process.env.HOME = home
+  try {
+    writeClaudeSession(home, 'footer', [
+      [
+        false,
+        'Background (from the session that started this one):\nWe are building a demo site.\n\nTask:\nWrite the footer',
+      ],
+    ])
+    writeClaudeSession(home, 'header', [
+      [false, 'Task (from the session that started this one):\nWrite the header'],
+    ])
+
+    const sessions = await listLocalAgentSessions('claude-code')
+
+    assert.deepEqual(sessions.map((session) => session.title).sort(), [
+      'Write the footer',
+      'Write the header',
+    ])
+  } finally {
+    process.env.HOME = previousHome
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
