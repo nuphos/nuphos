@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import { api } from '../../../api.ts'
-import { runtimeTurnActive } from '../../../lib/runtimeExecution.ts'
+import { failureOf, runtimeTurnActive } from '../../../lib/runtimeExecution.ts'
 
 import { syncQueued } from './queuedAutoSend.ts'
 
@@ -30,6 +30,18 @@ export function useQueueSync({
   const transcript = activeTab?.messages
   const waiting = Boolean(activeTab?.queued?.length || activeTab?.queueHeld)
 
+  const runtime = activeTab?.runtimeState
+  const failure = failureOf(runtime)
+  // A taken-back refusal explains only that outcome; the runtime's next one shows.
+  const stale = activeTab?.withdrawnFailure !== undefined && activeTab.withdrawnFailure !== failure
+
+  useEffect(() => {
+    if (stale)
+      setTabs((tabs) =>
+        tabs.map((t) => (t.id === tabId ? { ...t, withdrawnFailure: undefined } : t)),
+      )
+  }, [stale, tabId, setTabs])
+
   useEffect(() => {
     if (!tabId || !sessionId || busy) return
     let current = true
@@ -38,7 +50,9 @@ export function useQueueSync({
         .agentListQueue(sessionId, teamId)
         .then(({ messages, held }) => {
           if (!current) return
-          setTabs((tabs) => tabs.map((t) => (t.id === tabId ? syncQueued(t, messages, held) : t)))
+          setTabs((tabs) =>
+            tabs.map((t) => (t.id === tabId ? syncQueued(t, messages, held, runtime) : t)),
+          )
         })
         .catch(() => {})
 
@@ -49,5 +63,5 @@ export function useQueueSync({
       current = false
       clearInterval(timer)
     }
-  }, [tabId, sessionId, busy, transcript, waiting, setTabs, teamId])
+  }, [tabId, sessionId, busy, transcript, waiting, failure, setTabs, teamId])
 }

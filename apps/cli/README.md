@@ -121,6 +121,12 @@ over SSH while someone is signed in (see below). On a Mac
 without a display, approve the two prompts once through the built-in Screen
 Sharing.
 
+On Linux, `nuphos agent` runs one desktop for the computer, shared by all of its
+conversations, when `Xvnc`, `xfce4-session` and `open-computer-use` are on
+`PATH`. Otherwise, on an X11 session with TigerVNC's `x0vncserver` on `PATH`, it
+hands this computer's own screen over the same way; Wayland is not supported
+yet. On Windows, only the desktop app hands the screen over, not `nuphos agent`.
+
 ### On a server
 
 A machine nobody signs in on, such as a VM, a Mac mini or a container, joins

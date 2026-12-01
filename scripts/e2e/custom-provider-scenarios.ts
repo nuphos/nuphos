@@ -2,10 +2,9 @@
 // `<base URL>/responses` is refused when it is saved, with the reason in plain words.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { artifacts, until } from './processes.ts'
+import { artifacts, home, until } from './processes.ts'
 import { openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -27,7 +26,7 @@ export const customProviderScenarios: Scenario[] = [
       const base = `http://127.0.0.1:${String((provider.address() as AddressInfo).port)}/v1`
 
       // This computer's own Codex, signed in: its runtime is what holds the custom provider.
-      const bin = join(homedir(), '.local', 'bin')
+      const bin = join(home, '.local', 'bin')
       const codex = join(bin, 'codex')
 
       mkdirSync(bin, { recursive: true })

@@ -2,7 +2,7 @@
 // the handover's end is the deadline for every event it sent — the one the driver is still acting
 // on is called off, and the ones queued behind it are never sent at all.
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -48,7 +48,8 @@ test('the viewer leaving calls off the event in flight and sends none of the res
     // Return goes first and the driver is busy with it; tab is still waiting its turn.
     input.key(true, 0xff0d)
     input.key(true, 0xff09)
-    await wait(80)
+    // Not a fixed wait: a driver slow to start would be stopped before it heard anything.
+    for (let i = 0; i < 500 && !existsSync(`${driver}.log`); i++) await wait(10)
     input.close()
     // Longer than the driver takes to answer the first event, so the queue would have moved on.
     await wait(1_000)

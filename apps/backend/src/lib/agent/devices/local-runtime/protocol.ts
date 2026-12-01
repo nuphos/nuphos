@@ -26,13 +26,16 @@ export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
 const controlChoicesSchema = z
   .array(
     z.object({
-      value: z.string().min(1).max(100),
+      value: z.string().max(100),
       name: z.string().max(200),
       // Claude names the level its "default" stands for here.
       description: z.string().max(200).optional(),
     }),
   )
   .max(100)
+  // DeepSeek Harness offers "Provider default" as an empty value, the same as setting none:
+  // nothing to pick, and one such choice must not cost the agent its whole model list.
+  .transform((choices) => choices.filter(({ value }) => value))
 
 /** Off and each speed the agent offers (Fast, Ultrafast). Older probes sent on/off as a boolean. */
 export const fastChoicesSchema = z.union([
@@ -159,11 +162,11 @@ export const localRuntimeStatusSchema = z.object({
     .catch(undefined),
   /** Whether this computer installs updates by itself when idle; `method: 'autoInstall'` sets it. */
   autoInstall: z.boolean().optional().catch(undefined),
-  /** Desktops this computer runs for conversations (a Box: one X display per session; a Mac: its screen, :0). */
+  /** Desktops this computer runs for conversations (a Box: its one X display; a Mac: its screen, :0), once per session using it. */
   desktops: z
     .array(
       z.object({
-        display: z.number().int().min(0).max(255),
+        display: z.number().int().min(0),
         sessionId: z.string().min(1).max(128),
       }),
     )

@@ -2,12 +2,11 @@ import { spawn } from 'node:child_process'
 
 import { agentEnv } from './config.ts'
 import { customProviderLaunch } from './custom-provider.ts'
-import { adapterRpc } from './model-probe-rpc.ts'
+import { adapterRpc, endTree } from './model-probe-rpc.ts'
 
 import type { LocalRuntimeBundle } from './config.ts'
 import type { ProbeModelsRun } from './controller-types.ts'
 import type { KeyStore } from './custom-provider.ts'
-import type { ChildProcess } from 'node:child_process'
 
 export type ModelControls = {
   effort: { value: string; name: string; description?: string }[]
@@ -119,6 +118,15 @@ function noModelControls(controls: Record<string, ModelControls>, custom?: strin
   return read.length > 1 && read.every(isBare)
 }
 
+/** The models but those refused: tried without controls. One not tried yet is kept. */
+function kept(
+  models: LocalModelCatalog['models'],
+  tried: number,
+  controls: Record<string, ModelControls>,
+) {
+  return models.filter(({ id }, index) => index >= tried || controls[id])
+}
+
 /** A runtime's settings when it lists no models, or null when it offers no choices. */
 function settingsOnlyCatalog(configOptions: ConfigOption[]): LocalModelCatalog | null {
   const controls = controlsOf(configOptions)
@@ -135,28 +143,6 @@ function settingsOnlyCatalog(configOptions: ConfigOption[]): LocalModelCatalog |
 }
 
 /**
- * Ends the adapter and the agent it started. Killing the adapter alone can orphan the
- * agent: cursor-agent keeps running after its stdin closes.
- */
-function endTree(child: ChildProcess) {
-  if (child.pid == null) return
-  if (process.platform === 'win32') {
-    const taskkill = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\taskkill.exe`
-
-    spawn(taskkill, ['/pid', String(child.pid), '/T', '/F']).on('error', () => {
-      // No taskkill: nothing else can end the tree.
-    })
-
-    return
-  }
-  try {
-    process.kill(-child.pid, 'SIGKILL')
-  } catch {
-    // Already gone.
-  }
-}
-
-/**
  * Opens one disposable session on the adapter, never prompts it, and reads the
  * models and per-model controls it advertises.
  */
@@ -169,6 +155,7 @@ export function probeLocalModels(options: {
   secretEnv?: Record<string, string>
   /** A custom provider's own model ids, offered instead of the adapter's list. */
   models?: string[]
+  timeoutMs?: number
 }): Promise<LocalModelCatalog> {
   return new Promise((resolve, reject) => {
     const child = spawn(options.nodeExecPath, [options.adapter], {
@@ -180,9 +167,12 @@ export function probeLocalModels(options: {
       detached: process.platform !== 'win32',
     })
     let settled = false
+    // Once listed, a long list (Hermes on OpenCode Go offers ~60, a set taking most of a
+    // second each) is reported when time runs out, those not yet read without controls.
+    let listed: (() => LocalModelCatalog) | undefined
     const timer = setTimeout(() => {
-      finish(new Error('Model discovery timed out'))
-    }, PROBE_TIMEOUT_MS)
+      finish(listed ? null : new Error('Model discovery timed out'), listed?.())
+    }, options.timeoutMs ?? PROBE_TIMEOUT_MS)
     // Every way the adapter can go away ends this probe, never the app.
     const rpc = adapterRpc(child, (error) => finish(error))
     const call = rpc.call
@@ -231,12 +221,16 @@ export function probeLocalModels(options: {
       }
       let tried = 0
 
+      listed = () => ({
+        models: kept(models, tried, controls),
+        defaultModel: defaultModel as string,
+        controls,
+      })
       for (const { id } of models) {
         // Cursor names each model's settings in its id and has no control to read, and a
         // set costs it half a second: across its ~50 models, longer than the probe may take.
         // So once two models show no control, the rest are listed as advertised.
         if (noModelControls(controls, options.models)) break
-        tried++
 
         // Claude validates full model ids with a network call that can fail
         // once; try again before reporting the model without its controls.
@@ -252,14 +246,11 @@ export function probeLocalModels(options: {
             // would fail the conversation's first message.
           }
         }
+        tried++
       }
       // Cursor keeps the last model set as its CLI default, so put the user's back.
       if (Object.keys(controls).length > 1) await set(model.currentValue).catch(() => undefined)
-      finish(null, {
-        models: models.filter(({ id }, index) => index >= tried || controls[id]),
-        defaultModel: defaultModel as string,
-        controls,
-      })
+      finish(null, listed())
     })().catch((error: unknown) => {
       finish(error instanceof Error ? error : new Error(String(error)))
     })

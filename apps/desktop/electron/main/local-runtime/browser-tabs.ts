@@ -262,7 +262,7 @@ export async function runBrowserCall(call: BrowserCall): Promise<CuaToolResult> 
   if (call.action === 'show') {
     show(contents)
 
-    return text(`Tab ${String(contents.id)} is on screen; closing it wakes you to continue.`)
+    return text(`Tab ${String(contents.id)} is on this computer's screen; closing it wakes you.`)
   }
   if (call.action === 'close') {
     tabs.get(contents)?.window.destroy()

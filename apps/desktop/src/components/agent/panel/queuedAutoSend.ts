@@ -1,5 +1,5 @@
 import { t } from '../../../i18n/index.ts'
-import { runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
+import { failureOf, runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
 import { formatResetsDuration } from '../../../lib/runtimeQuota.ts'
 
 import type { Message, QueuedMessage, Tab } from './model.ts'
@@ -60,6 +60,7 @@ export function syncQueued(
   tab: Tab,
   server: { id: string; mine: boolean; text: string }[],
   held?: { until?: string },
+  runtime?: RuntimeExecution,
 ): Tab {
   const sending = sendingDraftIds()
   const local = new Map((tab.queued ?? []).map((item) => [item.id, item]))
@@ -78,6 +79,8 @@ export function syncQueued(
     // A new transcript reads the queue again (useQueueSync), so keep it unless one left.
     messages: stale ? tab.messages.filter((message) => !waits.has(message.id)) : tab.messages,
     queueHeld: held,
+    // Taking back what the usage limit held leaves its refusal about nothing (#5430).
+    withdrawnFailure: tab.queueHeld && !held ? failureOf(runtime) : tab.withdrawnFailure,
     queued: [
       ...waiting,
       ...(tab.queued ?? []).filter((item) => sending.has(item.id) && !known.has(item.id)),

@@ -1,5 +1,6 @@
 import { InstanceStreams } from './instance-streams.ts'
 import { reportMetrics } from './metrics-report.ts'
+import { agentsInTurn } from './runtime-turn.ts'
 import { parseFrame } from './tunnel-protocol.ts'
 import { connectLocalStream } from './tunnel-streams.ts'
 
@@ -39,6 +40,7 @@ export class RuntimeTunnelClient {
   constructor(deps: TunnelClientDeps) {
     this.deps = deps
     this.instanceStreams = new InstanceStreams(deps.instances, (frame) => this.send(frame))
+    if (deps.activity) deps.activity.inTurn = () => agentsInTurn(deps)
   }
 
   start(): void {
@@ -226,7 +228,6 @@ export class RuntimeTunnelClient {
         if (this.instanceStreams.data(frame.s, frame.d)) return
         const stream = this.streams.get(frame.s)
 
-        if (stream) this.deps.activity?.data(frame.s, frame.d, true)
         if (stream?.runtime.readyState === OPEN) stream.runtime.send(frame.d)
         else stream?.pending.push(frame.d)
 
@@ -274,7 +275,6 @@ export class RuntimeTunnelClient {
     runtime.addEventListener('message', (event) => {
       if (this.streams.get(s) !== stream) return
       if (typeof event.data === 'string') {
-        this.deps.activity?.data(s, event.data, false)
         this.send({ t: 'data', s, d: event.data })
       }
     })

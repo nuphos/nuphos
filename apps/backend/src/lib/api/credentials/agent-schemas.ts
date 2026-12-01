@@ -39,8 +39,8 @@ export const agentCredentialSelectionSchema = z.object({
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
   deviceIds: z.array(z.string().min(1)).default([]),
-  // Everything the owner can use when read, including what is added later.
-  allCredentials: z.boolean().optional(),
+  mcpServerIds: z.array(objectIdStringSchema).optional(), // opt-in remote MCP servers
+  allCredentials: z.boolean().optional(), // everything the owner can use when read
   allDevices: z.boolean().optional(),
 })
 
@@ -77,6 +77,7 @@ const agentCredentialAccessSchema = z.object({
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
   deviceIds: z.array(z.string().min(1)).optional(),
+  mcpServerIds: z.array(objectIdStringSchema).optional(),
   allCredentials: z.boolean().optional(),
   allDevices: z.boolean().optional(),
   updatedAt: z.string().datetime().optional(),
@@ -231,6 +232,15 @@ export const agentCredentialOptionsSchema = z.object({
       available: z.boolean(),
     }),
   ),
+  mcpServers: z
+    .array(
+      z.object({
+        id: objectIdStringSchema,
+        name: z.string().min(1),
+        url: z.string().url().optional(),
+      }),
+    )
+    .default([]),
 })
 
 export const agentCredentialOptionsQuerySchema = z.object({

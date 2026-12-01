@@ -36,6 +36,12 @@ test('a finished sign-in reads the models of the agent it signed in, own or adde
       const id = signedIn ? 'azure/gpt' : 'free/model'
 
       reads.push({ home: agentHome, signedIn })
+      // A read after the sign-in outlasts the commit, as Hermes' long list does: the
+      // commit answers anyway, since the backend waits for it only seconds.
+      if (signedIn)
+        return new Promise(() => {
+          // Never answers.
+        })
 
       return { models: [{ id, name: id }], defaultModel: '', controls: {} }
     },
@@ -50,18 +56,18 @@ test('a finished sign-in reads the models of the agent it signed in, own or adde
 
   t.after(() => controller.shutdown())
   await controller.setUser('alice')
+  const readOf = async (match: (read: { home: string; signedIn: boolean }) => boolean) => {
+    for (let tries = 0; tries < 100 && !reads.some(match); tries++)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+    return reads.find(match)
+  }
   const signIn = async (home: string, commit: Record<string, string>) => {
     mkdirSync(home, { recursive: true })
     writeFileSync(path.join(home, 'signed-in'), '')
     await controller.instanceRequest({ method: 'commit', ...commit })
 
-    return reads.some((read) => read.home === home && read.signedIn)
-  }
-  const readOf = async (match: (home: string) => boolean) => {
-    for (let tries = 0; tries < 100 && !reads.some(({ home }) => match(home)); tries++)
-      await new Promise((resolve) => setTimeout(resolve, 10))
-
-    return reads.find(({ home }) => match(home))
+    return Boolean(await readOf((read) => read.home === home && read.signedIn))
   }
 
   assert.ok(await readOf(() => true), 'the computer’s own agent read its models when it started')
@@ -71,7 +77,7 @@ test('a finished sign-in reads the models of the agent it signed in, own or adde
 
   await controller.instanceRequest({ method: 'create', instanceId, provider: 'codex', label: 'A' })
   await controller.instanceRequest({ method: 'commit', instanceId })
-  const added = await readOf((home) => home.includes(instanceId))
+  const added = await readOf(({ home }) => home.includes(instanceId))
 
   assert.ok(added, 'the added agent read its models when it started')
   assert.equal(added.signedIn, false)

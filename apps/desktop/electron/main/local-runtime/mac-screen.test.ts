@@ -15,6 +15,7 @@ import {
   startHost,
   stopHost,
 } from './mac-screen.ts'
+import { sessionFile } from './desktop-pool.ts'
 
 const started = async () => undefined
 
@@ -207,36 +208,23 @@ test('the host starts once, and opening waits until it listens', async () => {
   stopHost()
 })
 
-test('another conversation gets the screen only once nobody watches it', async () => {
+test('every conversation opens the one screen, each until nobody watches through it', async () => {
   const pool = newPool()
 
   assert.equal(await openMacScreen(pool, 's1', started), 0)
   assert.equal(await openMacScreen(pool, 's1', started), 0)
-  await assert.rejects(openMacScreen(pool, 's2', started), /another agent/u)
+  assert.equal(await openMacScreen(pool, 's2', started), 0)
   assert.deepEqual(macScreenStatus(pool), {
-    desktops: [{ display: 0, sessionId: 's1' }],
+    desktops: [
+      { display: 0, sessionId: 's1' },
+      { display: 0, sessionId: 's2' },
+    ],
     desktopOpen: true,
     ownScreen: true,
   })
-  // The stream touches the lock every minute while someone watches; four idle minutes free it.
+  // The stream touches the record every minute while someone watches; four idle minutes drop it.
   const idle = new Date(Date.now() - 4 * 60_000)
 
-  utimesSync(path.join(pool, '0.lock'), idle, idle)
-  assert.deepEqual(macScreenStatus(pool).desktops, [])
-  assert.equal(await openMacScreen(pool, 's2', started), 0)
+  utimesSync(sessionFile(pool, 's1'), idle, idle)
   assert.deepEqual(macScreenStatus(pool).desktops, [{ display: 0, sessionId: 's2' }])
-})
-
-test('two conversations opening the screen at once: one gets it, the other is refused', async () => {
-  const pool = newPool()
-
-  const results = await Promise.allSettled([
-    openMacScreen(pool, 's1', started),
-    openMacScreen(pool, 's2', started),
-  ])
-
-  assert.deepEqual(results.map((result) => result.status).sort(), ['fulfilled', 'rejected'])
-  const winner = results[0].status === 'fulfilled' ? 's1' : 's2'
-
-  assert.deepEqual(macScreenStatus(pool).desktops, [{ display: 0, sessionId: winner }])
 })

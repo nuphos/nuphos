@@ -33,7 +33,6 @@ import { useBotTaskEntry } from './useBotTaskEntry'
 import { useChannel } from './useChannel'
 import { useStickToBottom } from './useStickToBottom'
 
-import type { ChannelFixes } from './ChannelReplyFix'
 import type { AgentMessageReply, AgentPersistedMessage } from '../../api'
 import type { UserInfo } from '../../types'
 import type { ComposerSend } from '../agent/panel/composerMentionChips'
@@ -52,7 +51,7 @@ export function ChannelPane({
   onOpenSession,
   onOpenTask,
   onOpenNuphosLink,
-  fixes,
+  onOpenAgentSettings,
 }: {
   teamId: string
   channelId: string
@@ -65,8 +64,8 @@ export function ChannelPane({
   onOpenSession: (sessionId: string) => void
   onOpenTask?: (sessionId: string) => void
   onOpenNuphosLink?: (href: string, beside?: boolean) => boolean
-  /** What the workspace lends to repair an agent that could not reply. */
-  fixes?: ChannelFixes
+  /** Opens the settings where the team's computers and their agents are kept. */
+  onOpenAgentSettings?: () => void
 }) {
   const { detail, chat, agents, refresh } = useChannel(teamId, channelId)
 
@@ -82,10 +81,8 @@ export function ChannelPane({
   const bot = botOfChannel(chat)
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   const preparingFirstReply = runtimeTurnActive(botState)
-  const firstReplyFailed =
-    detail?.timelineEvents?.some((event) => event.kind === 'agent_reply_failed') ?? false
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
-  const lent = { manage: fixes?.onOpenAgentSettings, agents }
+  const lent = { manage: onOpenAgentSettings, agents }
   const controls = useBotComposerControls(teamId, bot, botOwned, user, refresh, lent)
   const { canRead, canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
 
@@ -181,7 +178,7 @@ export function ChannelPane({
             title={title}
             currentUserId={user.id}
             canManage={detail?.isOwner === true || detail?.canManage === true}
-            onOpenComputers={fixes?.onOpenAgentSettings}
+            onOpenComputers={onOpenAgentSettings}
             channel={
               detail
                 ? {
@@ -195,9 +192,9 @@ export function ChannelPane({
         )}
         {grip}
       </div>
-      <div className="relative flex min-h-0 flex-1">
+      <HeaderEdge data-takeover-area className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <HeaderEdge
+          <div
             ref={scrollRef}
             className="min-h-0 flex-1 overflow-y-auto scrollbar-thin pt-8 selectable"
           >
@@ -210,7 +207,6 @@ export function ChannelPane({
                   faces={detail.faces}
                   title={title}
                   bot={Boolean(bot)}
-                  firstReplyFailed={firstReplyFailed}
                   banner={questions.banner}
                   onOpenEarlier={
                     earlier && bot ? () => (onOpenTask ?? onOpenSession)(bot) : undefined
@@ -229,7 +225,6 @@ export function ChannelPane({
                   onOpenNuphosLink={onOpenNuphosLink}
                   channelId={channelId}
                   extraRows={[...questions.rows, ...approvals, ...cards]}
-                  fixes={fixes}
                   onReply={
                     detail.readOnly
                       ? undefined
@@ -241,7 +236,7 @@ export function ChannelPane({
                 />
               )}
             </ChatColumn>
-          </HeaderEdge>
+          </div>
           <ChatColumn>
             {/* Inset the composer past the faces on both sides. */}
             <div
@@ -296,7 +291,7 @@ export function ChannelPane({
             runtime={controls.runtime}
           />
         )}
-      </div>
+      </HeaderEdge>
     </FileDropZone>
   )
 }

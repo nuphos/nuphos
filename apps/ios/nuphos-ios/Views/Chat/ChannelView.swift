@@ -248,12 +248,16 @@ struct ChannelView: View {
             #endif
     }
 
+    private var headerFaces: [ChatFace] {
+        store.channels.first(where: { $0.sessionId == channel.channelId })?.faces ?? channel.faces
+    }
+
     /// The chat's face and name on a floating capsule: a Bot's opens its
     /// details, a group chat's lists its Bots.
     private var header: some View {
         Button(action: openDetails) {
             HStack(spacing: 8) {
-                ChatIcon(faces: channel.faces, title: channel.title, size: 32)
+                ChatIcon(faces: headerFaces, title: channel.title, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(channel.title)
                         .font(Theme.Text.label.weight(.semibold))
@@ -270,7 +274,7 @@ struct ChannelView: View {
             .padding(.leading, 6)
             .padding(.trailing, 16)
             .frame(height: 44)
-            .glass(interactive: true, in: Capsule())
+            .background { Color.clear.glass(interactive: true, in: Capsule()) }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -477,14 +481,6 @@ struct ChannelView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .accessibilityIdentifier("channel.decisionRecord")
-            case .replyFailed(let event, let actionable):
-                ReplyFailedLine(
-                    event: event,
-                    onVerify: actionable && owns(event.agentId) ? event.verifyUrl.map { url in { openURL(url) } } : nil,
-                    onSwitch: actionable && owns(event.agentId) && ["usage_limit", "auth", "offline"].contains(event.cause ?? "")
-                        ? { if let id = event.agentId { switchingBot = store.session(sessionId: id, title: channel.title, teamId: channel.teamId) } }
-                        : nil,
-                    onRetry: actionable ? event.agentId.map { id in { channel.wake(agent: id) } } : nil)
             case .typing(let agents):
                 TypingRow(agents: agents)
             case .card(let card):
@@ -567,8 +563,14 @@ struct ChatIcon: View {
 
     @ViewBuilder
     private func face(_ face: ChatFace, size: CGFloat, showBadge: Bool = true) -> some View {
-        if face.agent != nil {
-            AgentAvatar(agentId: face.id, runtime: face.agent?.provider, size: size, showBadge: showBadge)
+        if let agent = face.agent {
+            AgentAvatar(
+                agentId: face.id,
+                runtime: agent.provider,
+                size: size,
+                showBadge: showBadge,
+                avatarBackground: agent.avatarBackground
+            )
         } else {
             person(id: face.id, name: face.name, avatarURL: face.avatarURL, size: size)
         }
@@ -736,54 +738,6 @@ private struct PausedLine: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .overlay(Capsule().strokeBorder(Theme.hairline))
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// An agent could not reply: what happened and why, when its usage returns, and the fixes: Verify, Switch runtime, Retry.
-private struct ReplyFailedLine: View {
-    let event: AgentConversationDetail.TimelineEvent
-    var onVerify: (() -> Void)?
-    var onSwitch: (() -> Void)?
-    var onRetry: (() -> Void)?
-
-    private var resets: String? {
-        guard event.cause == "usage_limit", let resets = RuntimeQuota.resetsIn(event.resetsAt) else { return nil }
-        return String(localized: "Usage \(resets).")
-    }
-
-    @ViewBuilder private var fixes: some View {
-        if let onVerify {
-            Button("Verify with Anthropic", action: onVerify).buttonStyle(.bordered).accessibilityIdentifier("chat.verifyAccount")
-        }
-        if let onSwitch {
-            Button("Switch runtime", action: onSwitch).buttonStyle(.bordered).accessibilityIdentifier("chat.switchAgent")
-        }
-        if let onRetry {
-            Button("Retry", action: onRetry).buttonStyle(.borderless).accessibilityIdentifier("chat.retryReply")
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                LucideIcon("circle-alert").font(.system(size: 11)).foregroundStyle(Theme.warning)
-                Text([event.text, resets].compactMap(\.self).joined(separator: " "))
-                    .font(Theme.Text.caption).foregroundStyle(Theme.body)
-            }
-            if onVerify != nil || onSwitch != nil || onRetry != nil {
-                // In one line when they fit, else one under another.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { fixes }
-                    VStack(alignment: .leading, spacing: 8) { fixes }
-                }
-                .font(Theme.Text.caption)
-                .padding(.leading, 17)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
         .frame(maxWidth: .infinity)
     }
 }
