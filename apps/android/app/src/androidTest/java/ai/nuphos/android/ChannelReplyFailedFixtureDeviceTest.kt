@@ -109,9 +109,10 @@ class ChannelReplyFailedFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         inst.waitForIdleSync()
-        File(inst.targetContext.getExternalFilesDir(null), name).outputStream().use {
-            inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
+        val shot = inst.uiAutomation.takeScreenshot()
+        // The additional test output is what CI uploads with the report.
+        listOfNotNull(inst.targetContext.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File))
+            .forEach { dir -> File(dir, name).outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
 
     @Test fun anOlderServersCouldntReplyRecordShowsNothing() {
