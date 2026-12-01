@@ -33,12 +33,14 @@ export function applyAppIcon(icon: string) {
 }
 
 /** Shows the number of unread Bots, unread Tasks and open Inbox items on the Dock tile. */
-export function setDockBadge(count: number) {
+export function setDockBadge(count: unknown) {
   if (process.platform !== 'darwin') return
   // A dev build keeps its instance label while nothing is unread.
   const idle = process.env.ATLAS_WT_BADGE || (isDev ? process.env.ATLAS_DEV_SUFFIX : '')
 
-  app.dock?.setBadge(count > 0 ? String(count) : (idle ?? ''))
+  app.dock?.setBadge(
+    Number.isSafeInteger(count) && Number(count) > 0 ? String(count) : (idle ?? ''),
+  )
 }
 
 export function setAppIcon(icon: string) {

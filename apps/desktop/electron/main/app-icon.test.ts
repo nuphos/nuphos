@@ -4,7 +4,7 @@ import { before, mock, test } from 'node:test'
 const icons: string[] = []
 const badges: string[] = []
 let applyAppIcon: (icon: string) => void
-let setDockBadge: (count: number) => void
+let setDockBadge: (count: unknown) => void
 
 before(async () => {
   mock.module('electron', {
@@ -37,5 +37,6 @@ test('shows the unread count on the Dock and clears it at zero', () => {
   badges.length = 0
   setDockBadge(3)
   setDockBadge(0)
-  assert.deepEqual(badges, ['3', ''])
+  setDockBadge(1.5)
+  assert.deepEqual(badges, ['3', '', ''])
 })
