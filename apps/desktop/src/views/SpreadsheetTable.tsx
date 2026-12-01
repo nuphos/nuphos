@@ -32,7 +32,7 @@ export function SpreadsheetTable({ sheet }: { sheet: XlsxSheet }) {
         aria-label={sheet.name}
       >
         <table
-          className="table-fixed border-separate border-spacing-0 font-mono text-xs text-secondary"
+          className="table-fixed border-separate border-spacing-0 text-xs text-secondary"
           style={{ width: `${String(6 + widths.reduce((a, b) => a + b, 0))}ch` }}
         >
           <colgroup>

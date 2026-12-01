@@ -7,6 +7,7 @@ import { rest } from './leave-helpers.ts'
 import { artifacts } from './processes.ts'
 
 import type { Scenario } from './ui.ts'
+import type { Page } from 'playwright-core'
 
 export const xlsxPreviewScenarios: Scenario[] = [
   {
@@ -72,12 +73,16 @@ export const xlsxPreviewScenarios: Scenario[] = [
       })
       await page.waitForTimeout(800)
       await page.screenshot({ path: `${artifacts}/xlsx-attachment-light.png` })
+      await page.getByRole('button', { name: 'Preview sample.xlsx', exact: true }).hover()
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: `${artifacts}/xlsx-card-hover-light.png` })
       await page.getByRole('button', { name: 'Preview sample.xlsx', exact: true }).click()
       await page.getByRole('cell', { name: '120', exact: true }).waitFor()
       await page.waitForTimeout(800)
       await page.screenshot({ path: `${artifacts}/xlsx-overview-light.png` })
       await page.getByRole('combobox', { name: 'Worksheet' }).click()
       await page.getByRole('option', { name: 'Details', exact: true }).click()
+      await menuClosed(page)
       await page
         .getByRole('cell', { name: '<script>globalThis.xlsxExecuted=true</script>', exact: true })
         .waitFor()
@@ -90,6 +95,7 @@ export const xlsxPreviewScenarios: Scenario[] = [
       await page.getByRole('combobox', { name: 'Worksheet' }).click()
       await page.getByRole('option', { name: 'Empty', exact: true }).click()
       await page.getByText('No data', { exact: true }).waitFor()
+      await menuClosed(page)
       await page.screenshot({ path: `${artifacts}/xlsx-empty-light.png` })
       console.log(
         'PASS: real transfer PUT/finalize/GET, Electron attachment card, dock, worksheet switching',
@@ -97,3 +103,9 @@ export const xlsxPreviewScenarios: Scenario[] = [
     },
   },
 ]
+
+/** Wait until the worksheet menu has finished its exit animation and left the page. */
+async function menuClosed(page: Page) {
+  await page.getByRole('listbox').waitFor({ state: 'detached' })
+  await page.waitForTimeout(300)
+}
