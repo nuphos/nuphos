@@ -32,14 +32,16 @@ beforeEach(() => {
 
 test("a computer card names the conversation's own display on its Box", async () => {
   const opened: unknown[] = []
-  const desktop = await computerDesktop('t1', 'conv-1', async (...args) => {
+  const desktop = await computerDesktop('t1', 'conv-1', undefined, async (...args) => {
     opened.push(args)
 
     return { display: 12 }
   })
 
   expect(desktop).toEqual({ deviceId: 'dev-1', display: 12, title: 'Box 1' })
-  expect(opened).toEqual([['t1', 'owner', 'conv-1']])
+  expect(opened).toEqual([
+    ['t1', 'owner', expect.objectContaining({ userId: 'owner', deviceId: 'dev-1' }), 'conv-1'],
+  ])
 })
 
 test('a conversation with no desktop to hand over is told so', async () => {
@@ -47,13 +49,19 @@ test('a conversation with no desktop to hand over is told so', async () => {
     throw new Error('no desktop pool')
   }
 
-  expect(await computerDesktop('t1', 'conv-1', none)).toBe(NO_DESKTOP)
+  expect(await computerDesktop('t1', 'conv-1', undefined, none)).toBe(NO_DESKTOP)
   runtimeId = undefined
-  expect(await computerDesktop('t1', 'conv-1', async () => ({ display: 1 }))).toBe(NO_DESKTOP)
-  expect(await computerDesktop('t1', 'gone', async () => ({ display: 1 }))).toBe(NO_DESKTOP)
+  expect(await computerDesktop('t1', 'conv-1', undefined, async () => ({ display: 1 }))).toBe(
+    NO_DESKTOP,
+  )
+  expect(await computerDesktop('t1', 'gone', undefined, async () => ({ display: 1 }))).toBe(
+    NO_DESKTOP,
+  )
   runtimeId = box
   device = null
-  expect(await computerDesktop('t1', 'conv-1', async () => ({ display: 1 }))).toBe(NO_DESKTOP)
+  expect(await computerDesktop('t1', 'conv-1', undefined, async () => ({ display: 1 }))).toBe(
+    NO_DESKTOP,
+  )
 })
 
 test('a computer other people own, use or manage still hands its desktop over', async () => {
@@ -67,10 +75,29 @@ test('a computer other people own, use or manage still hands its desktop over', 
     { access: [grant({ managerIds: ['other'] })] },
   ]) {
     device = { userId: 'owner', deviceId: 'dev-1', label: 'Box 1', ...shared }
-    expect(await computerDesktop('t1', 'conv-1', open)).toEqual({
+    expect(await computerDesktop('t1', 'conv-1', undefined, open)).toEqual({
       deviceId: 'dev-1',
       display: 12,
       title: 'Box 1',
     })
   }
+})
+
+test('a computer card hands over another computer the conversation may use, naming its owner', async () => {
+  const opened: unknown[] = []
+
+  device = { userId: 'member', deviceId: 'mac-1', label: 'MacBook' }
+  const desktop = await computerDesktop(
+    't1',
+    'conv-1',
+    { userId: 'member', deviceId: 'mac-1' },
+    async (...args) => {
+      opened.push(args)
+
+      return { display: 0 }
+    },
+  )
+
+  expect(desktop).toEqual({ deviceId: 'mac-1', display: 0, title: 'MacBook', userId: 'member' })
+  expect(opened).toEqual([['t1', 'owner', { userId: 'member', deviceId: 'mac-1' }, 'conv-1']])
 })

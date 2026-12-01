@@ -15,11 +15,12 @@ import {
   cardProblem,
 } from '@/lib/agent/tools-skilled/decision-tools'
 import { secretFieldsOf, withoutSecretCard } from '@/lib/agent/tools-skilled/decision-secrets'
-import { createLocalTools } from '@/lib/agent/tools-skilled/local-tools'
+import { createLocalTools, describeDevices } from '@/lib/agent/tools-skilled/local-tools'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError, logEvent } from '@/lib/observability'
 
 import { computerDesktop } from '../computer-desktop'
+import { defaultDeviceToolDeps } from './device-tool'
 import { registerPreviewWait } from '../decision-waiter'
 import { previewRunStreamId, publishPreviewFrame } from '../run-frame-bridge'
 
@@ -154,8 +155,7 @@ function requestHandler(
     const about = await aboutRefs(ctx, args.about)
 
     if (typeof about === 'string') return toolError(about)
-    const desktop =
-      args.category === 'computer' ? await computerDesktop(ctx.teamId, ctx.sessionId) : undefined
+    const desktop = args.category === 'computer' ? await cardDesktop(ctx, args.device) : undefined
 
     if (typeof desktop === 'string') return toolError(desktop)
 
@@ -201,6 +201,20 @@ function requestHandler(
   }
 
   return (call) => checkedCall(tool, call, handle)
+}
+
+/** The desktop a `computer` card hands over: the named computer's, else the conversation's own. */
+async function cardDesktop(ctx: PreviewToolContext, device: unknown) {
+  if (typeof device !== 'string') return computerDesktop(ctx.teamId, ctx.sessionId)
+  const devices = await defaultDeviceToolDeps.devices(ctx).catch(() => [])
+  const userId = devices.some((d) => d.deviceId === device)
+    ? await defaultDeviceToolDeps.owner(ctx, device)
+    : null
+
+  if (!userId)
+    return `Device ${device} is not available; pass device=<deviceId>, one of: ${describeDevices(devices)}.`
+
+  return computerDesktop(ctx.teamId, ctx.sessionId, { userId, deviceId: device })
 }
 
 function clientToolHandler(

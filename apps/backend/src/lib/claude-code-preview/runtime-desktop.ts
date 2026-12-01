@@ -27,7 +27,7 @@ import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 
-import { desktopInvitation, recheckInvitation } from './desktop-invitation'
+import { cardComputer, desktopInvitation, recheckInvitation } from './desktop-invitation'
 import { clientInputFilter } from './rfb-client-input'
 import { requireRuntimeInstance } from './runtime-catalog'
 
@@ -127,20 +127,20 @@ async function ownedDesktopHost(
   const ref = parseLocalRuntimeId(conversation.runtimeId)
 
   if (!ref) throw notFound()
+  const at = cardComputer(conversation, ref, display)
+
   if (conversation.userId !== userId) {
     const invited =
-      display === undefined
-        ? undefined
-        : await desktopInvitation(conversation, ref, display, userId)
+      display === undefined ? undefined : await desktopInvitation(conversation, at, display, userId)
 
     if (!invited) throw notFound()
 
-    return desktopHost(ref, owner, presence, invited)
+    return desktopHost(at, owner, presence, invited)
   }
   // The same access the runtime terminal requires; a local runtime admits only its owner.
   await requireRuntimeInstance(teamId, conversation.runtimeId, userId)
 
-  return desktopHost(ref, owner, presence)
+  return desktopHost(at, owner, presence)
 }
 
 /** The owner or an invited teammate, for a display the host reports as held by this conversation or computer. */

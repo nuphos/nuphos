@@ -44,7 +44,13 @@ export type InputRequest = ExplicitUserDecision & {
   status: 'open'
 }
 
-export type ComputerDesktop = { deviceId: string; display: number; title: string }
+export type ComputerDesktop = {
+  deviceId: string
+  display: number
+  title: string
+  /** The computer's owner, when the card hands over a computer other than the conversation's own. */
+  userId?: string
+}
 
 /** The questions a conversation document keeps for its owner. */
 export type ConversationInputRequests = {

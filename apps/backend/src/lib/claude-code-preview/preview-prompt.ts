@@ -104,7 +104,7 @@ async function runtimeWhere(runtimeId: string | null | undefined): Promise<strin
         : '; this computer has no screen to hand over, so a request_user_decision `computer` card is refused here: for a sign-in or human check only the user can do, ask for what they can type with a `credential` card, or tell them plainly it cannot be shown to them from this computer'
 
   const card = COMPUTER_CARDS
-    ? '; a sign-in or human check only the user can do goes on this desktop, handed to them with a request_user_decision `computer` card'
+    ? '; a sign-in or human check only the user can do is handed to them with a request_user_decision `computer` card for the computer its page is open on, this desktop or another'
     : ''
   const machineNote = device.box
     ? '; ignore MACHINE.md’s notes about display :1 and an instabox dashboard'

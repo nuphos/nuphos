@@ -35,6 +35,19 @@ export async function desktopInvitation(
   return asked ? 'control' : 'view'
 }
 
+/** The computer an open `computer` card hands over on `display`: another of the conversation's, else `ref`. */
+export function cardComputer(
+  conversation: AgentConversation,
+  ref: LocalRuntimeRef,
+  display: number | undefined,
+): LocalRuntimeRef {
+  const desktop = openInputRequests(conversation).find(
+    (r) => r.category === 'computer' && r.desktop?.userId && r.desktop.display === display,
+  )?.desktop
+
+  return desktop?.userId ? { ...ref, userId: desktop.userId, deviceId: desktop.deviceId } : ref
+}
+
 /**
  * Asks `invitedNow` every `ms` and hands the answer to `apply`; a refusal, a failure or no
  * answer within `wait` is no invitation. Tests shorten both; unset, they are the constants. One check at a time, so an older answer never

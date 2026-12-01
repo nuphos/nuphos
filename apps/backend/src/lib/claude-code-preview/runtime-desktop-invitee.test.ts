@@ -312,3 +312,22 @@ test('one recheck at a time, and one that never answers ends the stream', async 
   expect(state.closed).toEqual([1008, 'The invitation ended'])
   end()
 })
+
+test("a card for another of the conversation's computers streams that computer's display", async () => {
+  const mac = { display: 0, sessionId: 'chat' }
+
+  conversations.chat = conversation('chat', [
+    card({ desktop: { deviceId: 'mac', display: 0, title: 'MacBook', userId: 'owner' } }),
+  ])
+  await presence.claim('owner', 'mac', 'mac-conn')
+  await presence.put('owner', 'mac', {
+    conn: 'mac-conn',
+    status: { ...status, desktops: [mac] },
+    seenAt: Date.now(),
+  })
+
+  expect(await reach('owner', 'chat', '0')).toMatchObject({ deviceId: 'mac', display: 0 })
+  expect(await reach('mate', 'chat', '0')).toMatchObject({ deviceId: 'mac', invited: 'control' })
+  // The Box's own display is still the Box's.
+  expect(await reach('owner', 'chat', '2')).toMatchObject({ deviceId: 'box', display: 2 })
+})
