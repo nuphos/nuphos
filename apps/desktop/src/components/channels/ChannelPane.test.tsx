@@ -111,6 +111,44 @@ const row = (fields: Partial<AgentConversation> & { sessionId: string }): AgentC
   ...fields,
 })
 
+test('only a visible Bot chat in the active pane requests composer focus', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const render = (visible: boolean, focusComposerOnOpen: boolean) =>
+    act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(ChannelPane, {
+            teamId: 'team',
+            channelId: 'focus-chat',
+            user: { id: 'me', name: 'Me' } as UserInfo,
+            dockOpen: false,
+            visible,
+            focusComposerOnOpen,
+            onOpenSession: () => {},
+          }),
+        ),
+      ),
+    )
+
+  try {
+    await render(true, true)
+    assert.equal(frames.at(-1)?.autoFocus, true)
+    await render(true, false)
+    assert.equal(frames.at(-1)?.autoFocus, false)
+    await render(false, true)
+    assert.equal(frames.at(-1)?.autoFocus, false)
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+    frames.length = 0
+  }
+})
+
 test('a listed Bot chat opens with its name, runtime and credentials before it loads', async () => {
   // The sidebar has listed the Bot and its chat; the chat itself has never been opened.
   queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [

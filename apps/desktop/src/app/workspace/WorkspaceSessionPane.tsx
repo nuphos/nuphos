@@ -47,7 +47,8 @@ function TeamSessionPane({
   usePrefetchRecentChannels(teamId, bots.data)
   const sessionId = ws.selectedSessionId
   const channel = useIsChannel(teamId, sessionId)
-  const cornerPane = useWorkspacePane()?.cornerPane ?? false
+  const pane = useWorkspacePane()
+  const cornerPane = pane?.cornerPane ?? false
 
   const [retained, setRetained] = useState<RetainedSessionViews>({ teamId })
   const views = retainSessionViews(retained, {
@@ -102,6 +103,7 @@ function TeamSessionPane({
             teamId={teamId}
             channelId={views.channelId}
             visible={channelVisible && !ws.mainPageOpen && !workspaceExpanded}
+            focusComposerOnOpen={pane?.active ?? true}
             user={user}
             dockOpen={ws.dockOpen}
             grip={
