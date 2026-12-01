@@ -78,7 +78,6 @@ export function ComputerCard({
         data-decision-question={question}
         className="flex flex-col gap-2.5 rounded-[14px] border border-line-control bg-surface-raised px-4 pb-3 pt-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
       >
-        {ctx?.source && <div>{ctx.source}</div>}
         <div className="flex items-center gap-1.5 text-[12.5px] text-tertiary">
           <Monitor aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">{t('Computer · {name}', { name: desktop.title })}</span>

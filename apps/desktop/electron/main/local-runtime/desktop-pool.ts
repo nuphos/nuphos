@@ -1,17 +1,22 @@
-// A desktop per conversation on a Linux computer: the agents' env names the wrapper
-// Claude runs as each session's `nuphos-desktop` MCP server (desktop-session.mjs),
-// and a pool sized to the CPUs; a reaper frees displays whose session is gone.
+// One desktop per Linux computer (#5547): the agents' env names the wrapper Claude
+// runs as each session's `nuphos-desktop` MCP server (desktop-session.mjs), all on
+// the same display, which stays up until the computer restarts and starts again
+// on the next session's first desktop call.
 
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, watch } from 'node:fs'
-import os from 'node:os'
+import { existsSync, mkdirSync, readFileSync, watch } from 'node:fs'
 import path from 'node:path'
-
-const REAP_EVERY_MS = 60_000
 
 export type SessionDesktop = { display: number; sessionId: string }
 
-/** The desktops sessions hold right now, as the wrapper lists them from its lock files. */
+/** The display desktop-session.mjs runs the computer's desktop on; keep the two in step. */
+const DISPLAY = 1000
+
+/** The record that `sessionId` uses this computer's desktop (desktop-session.mjs, mac-screen.ts). */
+export const sessionFile = (pool: string, sessionId: string) =>
+  path.join(pool, `${encodeURIComponent(sessionId)}.session`)
+
+/** The desktop, once per session using it, as the wrapper lists them from its records. */
 export function listDesktops(wrapper: string, pool: string): SessionDesktop[] {
   const out = spawnSync(process.execPath, [wrapper, 'list', pool], {
     encoding: 'utf8',
@@ -31,37 +36,23 @@ export function listDesktops(wrapper: string, pool: string): SessionDesktop[] {
 const HUMAN_HOLD_MS = 30_000
 
 export const HELD =
-  'A person has taken over this conversation’s desktop, so the browser waits too. Do not retry now: end your turn, and continue when you are told they handed it back.'
+  'A person has taken over this computer’s desktop, so the browser waits too. Do not retry now: end your turn, and continue when you are told they handed it back.'
 
 /**
- * Whether a person holds one of `sessionId`'s displays right now, read from the
- * control file the desktop stream renews while they do (vnc-stream.ts). The
- * session's other input, its headless browser, waits for them as its desktop does.
+ * Whether a person holds the computer's desktop right now, read from the control file
+ * the desktop stream renews while they do (vnc-stream.ts). Every agent's other input,
+ * its headless browser, waits for them as the desktop does.
  */
-export function humanHolds(pool: string, sessionId: string, now = Date.now()): boolean {
-  const read = (file: string) => {
-    try {
-      return readFileSync(path.join(pool, file), 'utf8')
-    } catch {
-      return ''
-    }
-  }
-  const lockedBy = (lock: string) => {
-    try {
-      return (JSON.parse(read(lock)) as { sessionId?: string }).sessionId
-    } catch {
-      return
-    }
-  }
-
-  return (existsSync(pool) ? readdirSync(pool) : []).some((name) => {
-    if (!name.endsWith('.lock') || lockedBy(name) !== sessionId) return false
-    const [owner, , since] = read(`${name.slice(0, -5)}.xdg/instabox-control`)
-      .trim()
-      .split(' ')
+export function humanHolds(pool: string, now = Date.now()): boolean {
+  try {
+    const control = path.join(pool, `${String(DISPLAY)}.xdg`, 'instabox-control')
+    const [owner, , since] = readFileSync(control, 'utf8').trim().split(' ')
 
     return owner === 'human' && now - Number(since) * 1000 < HUMAN_HOLD_MS
-  })
+  } catch {
+    // No desktop, or it ended as we read.
+    return false
+  }
 }
 
 /** What the tunnel status says about this computer's desktops: who holds which, and that it opens them on request. */
@@ -69,10 +60,10 @@ export function desktopStatus(wrapper: string, pool: string) {
   return { desktops: listDesktops(wrapper, pool), desktopOpen: true }
 }
 
-/** Opens a desktop for `sessionId` by hand, held by this host; the session's own when it has one. */
+/** Opens the computer's desktop for `sessionId` by hand, or for a `computer` card. */
 export function openDesktop(wrapper: string, pool: string, sessionId: string): Promise<number> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [wrapper, 'open', pool, sessionId, String(process.pid)], {
+    const child = spawn(process.execPath, [wrapper, 'open', pool, sessionId], {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let out = ''
@@ -111,7 +102,7 @@ export function withDesktopRequests(
   }
 }
 
-/** What desktop-session.mjs runs on each display, and what to install for it. */
+/** What desktop-session.mjs runs the desktop with, and what to install for it. */
 const DESKTOP_NEEDS = {
   Xvnc: 'tigervnc-standalone-server',
   'xfce4-session': 'xfce4',
@@ -151,15 +142,11 @@ export function enableDesktopPool(bundleRoot: string, dataDir: string): string |
 
   process.env.NUPHOS_DESKTOP_SESSION = wrapper
   process.env.NUPHOS_DESKTOP_POOL = pool
-  process.env.NUPHOS_DESKTOP_POOL_SIZE = String(os.cpus().length)
-  setInterval(() => {
-    spawn(process.execPath, [wrapper, 'reap', pool], { stdio: 'ignore' }).on('error', () => {})
-  }, REAP_EVERY_MS).unref()
 
   return pool
 }
 
-/** Calls `changed` (debounced) whenever a session takes or frees a display. */
+/** Calls `changed` (debounced) whenever a session starts or stops using the desktop. */
 export function watchDesktops(pool: string, changed: () => void): void {
   let timer: ReturnType<typeof setTimeout> | undefined
 

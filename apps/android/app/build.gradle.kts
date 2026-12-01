@@ -44,6 +44,7 @@ android {
         versionName = releaseVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["listener"] = "ai.nuphos.android.FreshLaunchLists"
         manifestPlaceholders["contentInputFixtureAuthority"] = "ai.nuphos.content-input-fixture"
         buildConfigField("String", "PUSH_BASE_URL", "\"https://api.nuphos.ai\"")
         buildConfigField("String", "API_BASE_URL", "\"https://api.nuphos.ai\"")

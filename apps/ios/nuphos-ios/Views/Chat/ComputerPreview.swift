@@ -81,7 +81,9 @@ struct ComputerPreview: View {
                     .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
             }
         }
+        // Full screen even where wide: beside this card, the desktop would be laid out inside it (#5557).
         .desktop($held)
+        .environment(\.desktopBeside, nil)
     }
 
     private func takeOver() {

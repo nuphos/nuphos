@@ -18,6 +18,7 @@ import { awsAccountsView } from '@/routes/aws-accounts'
 import { azureAccountsView } from '@/routes/azure-accounts'
 import { publicView as betterStackIntegrationView } from '@/routes/betterstack-integrations'
 import { publicView as cloudflareAccountView } from '@/routes/cloudflare-accounts'
+import { publicView as figmaIntegrationView } from '@/routes/figma-integrations'
 import { gcpProjectsView } from '@/routes/gcp-projects'
 import { publicView as githubInstallationView } from '@/routes/github-installations'
 import { publicView as gitlabBindingView } from '@/routes/gitlab-bindings'
@@ -122,6 +123,7 @@ teamConnectorsRoutes.get('/', async (c) => {
     notion: connectorViews('notion', doc?.notionIntegrations, notionIntegrationView),
     onprem: connectorViews('onprem', doc?.onpremClusters, onpremClusterView),
     upstash: connectorViews('upstash', doc?.upstashAccounts, upstashAccountView),
+    figma: connectorViews('figma', doc?.figmaIntegrations, figmaIntegrationView),
     resend: connectorViews('resend', doc?.resendIntegrations, resendIntegrationView),
     trello: connectorViews('trello', doc?.trelloIntegrations, trelloIntegrationView),
     posthog: connectorViews('posthog', doc?.posthogIntegrations, posthogPublicView),

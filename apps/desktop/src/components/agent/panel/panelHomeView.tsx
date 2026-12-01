@@ -9,6 +9,7 @@ import { AgentHomePage } from './AgentHomePage'
 import { ChatColumn } from './ChatColumn'
 import { Composer } from './Composer'
 import { newChatDraftKey } from './composerDrafts'
+import { currentModel } from './creditNotice'
 import { Welcome } from './homeAnimation'
 import { useLocalSessionImport } from './importLocalSession'
 import { ModelSelector } from './ModelSelector'
@@ -64,12 +65,25 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
     ? () => openAgentSetup(teamId)
     : undefined
 
+  // A local agent still starting has no models to report yet.
+  const modelRuntimeId =
+    newConversationRuntime?.status === 'active' && !newConversationRuntime.starting
+      ? newConversationRuntime.id
+      : undefined
+  const modelControl = useRuntimeModelConfig(
+    teamId,
+    modelRuntimeId,
+    newConversationSessionConfig,
+    pickNewConversationSessionConfig,
+  )
   const runtimeControl = {
     teamId,
     canUpdateTeamAgents: isTeamAdmin,
     value: newConversationRuntime,
     options: runtimeInstances,
     quotas: runtimeQuotas,
+    // A new chat's banner warns about a Box's free model before the first message goes.
+    model: modelRuntimeId ? currentModel(modelControl.data) : undefined,
     onSelect: (runtimeId: string) => {
       const agent = runtimeInstances.find((instance) => instance.id === runtimeId)
 
@@ -82,17 +96,6 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
     ...addAgent.control,
     onConnectAgent,
   }
-  // A local agent still starting has no models to report yet.
-  const modelRuntimeId =
-    newConversationRuntime?.status === 'active' && !newConversationRuntime.starting
-      ? newConversationRuntime.id
-      : undefined
-  const modelControl = useRuntimeModelConfig(
-    teamId,
-    modelRuntimeId,
-    newConversationSessionConfig,
-    pickNewConversationSessionConfig,
-  )
   const newConversationModelControl = modelRuntimeId && (
     <ModelSelector control={modelControl} disabled={false} hero={variant === 'page'} />
   )

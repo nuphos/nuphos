@@ -6,10 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
 
 /** Guidance shown while the workspace has no runtime. A Box still coming up is awaited, not sent to Desktop. */
 @Composable
@@ -28,15 +24,8 @@ fun FirstRuntimePrompt() {
         )
         return
     }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(store, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                delay(5_000)
-                store.refreshRuntimes()
-            }
-        }
-    }
+    // Home's periodic refresh reads the runtimes and devices again while none is usable and a Box is
+    // creating, connecting or running, which covers every Box shown here, until its runtimes are listed.
     EmptyState(
         icon = Icons.Outlined.Memory,
         title = stringResource(R.string.agent_first_runtime_starting_title, box),

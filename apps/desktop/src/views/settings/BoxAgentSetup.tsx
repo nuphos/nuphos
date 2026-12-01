@@ -23,8 +23,8 @@ import { Field } from './shared'
 import { inputClasses } from './styles'
 import { useRuntimeLogin } from './useRuntimeLogin'
 
-import type { AgentDevice, DeviceAgentInstance, LocalAgentProvider } from '../../api/device-types'
 import type { CustomProviderAgent } from '../../api'
+import type { AgentDevice, DeviceAgentInstance, LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
 
 const FORM = 'box-agent-setup-form'
@@ -244,7 +244,13 @@ export function BoxAgentSetup({
           role="status"
           aria-live="polite"
         >
-          <RuntimeLoginBody instance={instance} state={login} />
+          <RuntimeLoginBody
+            teamId={teamId}
+            instance={instance}
+            state={login}
+            device={device}
+            onVault={() => setReady(true)}
+          />
         </div>
       ) : (
         <form

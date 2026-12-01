@@ -1,6 +1,6 @@
-// A `computer` request hands the conversation's own desktop to a person: the
-// Box opens it (or answers the one the agent already holds) as it does when
-// the owner opens it by hand, and the card names that display.
+// A `computer` request hands the computer's desktop, the one the conversation's
+// agent uses, to a person: the Box opens it as it does when the owner opens it
+// by hand, and the card names that display.
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { getAgentDevice } from '@/lib/agent/devices/store'

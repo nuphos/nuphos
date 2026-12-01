@@ -68,6 +68,15 @@ export function byosIntegrationsConfig() {
           'account-settings.read user-details.read memberships.read zone.read dns.write workers-scripts.write workers-routes.write workers-kv-storage.write d1.write page.write workers-r2.write offline_access',
       },
     },
+    customMcp: {
+      // Header values on a team's remote MCP servers. Falls back so an existing
+      // deployment can store them without a dedicated key.
+      encryptionKey:
+        optional('CUSTOM_MCP_BYOK_ENCRYPTION_KEY') ??
+        optional('LINODE_BYOK_ENCRYPTION_KEY') ??
+        optional('CLOUDFLARE_BYOK_ENCRYPTION_KEY'),
+      encryptionKeyId: 'default',
+    },
     linode: {
       encryptionKey:
         optional('LINODE_BYOK_ENCRYPTION_KEY') ?? optional('CLOUDFLARE_BYOK_ENCRYPTION_KEY'),
@@ -205,7 +214,7 @@ export function byosIntegrationsConfig() {
     connectorOAuthDeferredBind: bool('CONNECTOR_OAUTH_DEFERRED_BIND', false),
     composio: {
       // A Composio project's API key. When set, every Composio connector is on:
-      // Trello, and Gmail / Google Drive for teams without their own Google
+      // Trello, Figma, and Gmail / Google Drive for teams without their own Google
       // OAuth client. Each toolkit's Composio-managed auth config is found (or
       // created) in the project at first use.
       apiKey: optional('NUPHOS_COMPOSIO_API_KEY'),

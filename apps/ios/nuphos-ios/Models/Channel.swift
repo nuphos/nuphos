@@ -159,8 +159,6 @@ enum ChannelItem: Equatable, Sendable {
     case record(String)
     /// "Answered in Inbox", under the last answer of a question card.
     case answeredInInbox(ChannelPost)
-    /// An agent could not reply: why, and, on the newest line, the fix.
-    case replyFailed(AgentConversationDetail.TimelineEvent, actionable: Bool)
     /// Agents in a turn right now.
     case typing([ChannelAgent])
     /// In a Bot's chat: a question the Bot or an agent under it waits on (#1848).
@@ -199,15 +197,8 @@ extension ChannelPost {
                 rows.append((at: at, id: "answered.\(post.id)", item: ChannelItem.answeredInInbox(post)))
             }
         }
-        let lastPost = posts.compactMap(\.sentAt).max() ?? .distantPast
-        for event in events {
-            let id = "paused.\(event.at.timeIntervalSince1970)"
-            if event.kind == "agents_paused" { rows.append((at: event.at, id: id, item: ChannelItem.paused(event.text))) }
-            // Only the newest line offers the fix: anything after it moved past it.
-            if event.kind == "agent_reply_failed" {
-                let actionable = event == events.last && event.at >= lastPost
-                rows.append((at: event.at, id: id, item: ChannelItem.replyFailed(event, actionable: actionable)))
-            }
+        for event in events where event.kind == "agents_paused" {
+            rows.append((at: event.at, id: "paused.\(event.at.timeIntervalSince1970)", item: ChannelItem.paused(event.text)))
         }
         // A question sits where it was asked, as on the desktop.
         for question in questions {

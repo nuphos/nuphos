@@ -39,4 +39,5 @@
     <string name="deny">Denegar</string>
     <string name="auto_mode">Modo automático</string>
     <string name="bypass_permissions">Omitir permisos</string>
+    <string name="shell_desktop_trackpad">Arrastra para mover el puntero. Toca para hacer clic y desliza con dos dedos para desplazarte.</string>
 </resources>

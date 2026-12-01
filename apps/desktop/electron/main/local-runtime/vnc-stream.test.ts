@@ -1,21 +1,22 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test, { mock } from 'node:test'
 
+import { sessionFile } from './desktop-pool.ts'
 import { VncStream } from './vnc-stream.ts'
 
 import type { Socket } from 'node:net'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-test('bridges base64 frames to the display’s own RFB socket and holds the lock while a human has the desktop', async () => {
+test('bridges base64 frames to the display’s own RFB socket and holds the desktop while a human has it', async () => {
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
 
   mkdirSync(path.join(pool, '2.xdg'))
-  writeFileSync(path.join(pool, '2.lock'), JSON.stringify({ sessionId: 's1', pid: process.pid }))
+  writeFileSync(sessionFile(pool, 's1'), JSON.stringify({ sessionId: 's1', pid: process.pid }))
   const received: Buffer[] = []
   let client: Socket | undefined
   const server = createServer((socket) => {
@@ -56,20 +57,19 @@ test('bridges base64 frames to the display’s own RFB socket and holds the lock
   server.close()
 })
 
-test('a display another session holds, or an unknown frame first, ends the stream', async () => {
+test('a session not using the desktop, or an unknown frame first, ends the stream', async () => {
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
 
-  writeFileSync(path.join(pool, '2.lock'), JSON.stringify({ sessionId: 's2', pid: process.pid }))
+  writeFileSync(sessionFile(pool, 's2'), JSON.stringify({ sessionId: 's2', pid: process.pid }))
   for (const first of [
     JSON.stringify({ t: 'open', sessionId: 's1', display: 2, viewer: 'u1' }),
-    JSON.stringify({ t: 'open', sessionId: 's1', display: 3, viewer: 'u1' }),
     '{"t":"control","owner":"human"}',
   ]) {
     let connected = false
     const stream = new VncStream(pool, () => {
       connected = true
 
-      return path.join(pool, 'vnc.sock')
+      return connect(path.join(pool, 'vnc.sock'))
     })
     let closed = false
 
@@ -83,21 +83,21 @@ test('a display another session holds, or an unknown frame first, ends the strea
   }
 })
 
-test('a viewer whose display went to another session is cut off and leaves its lock and control alone', async () => {
+test('a viewer whose session stopped using the desktop is cut off and leaves its control alone', async () => {
   mock.timers.enable({ apis: ['setInterval'] })
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
-  const lock = path.join(pool, '0.lock')
+  const record = sessionFile(pool, 'a')
   const control = path.join(pool, '0.xdg', 'instabox-control')
 
   mkdirSync(path.join(pool, '0.xdg'))
-  writeFileSync(lock, JSON.stringify({ sessionId: 'a' }))
+  writeFileSync(record, JSON.stringify({ sessionId: 'a' }))
   let client: Socket | undefined
   const server = createServer((socket) => {
     client = socket
   })
 
   await new Promise<void>((resolve) => server.listen(path.join(pool, 'vnc.sock'), resolve))
-  const stream = new VncStream(pool, () => path.join(pool, 'vnc.sock'))
+  const stream = new VncStream(pool, () => connect(path.join(pool, 'vnc.sock')))
   let closed = false
 
   stream.addEventListener('close', () => {
@@ -107,19 +107,16 @@ test('a viewer whose display went to another session is cut off and leaves its l
   stream.send(JSON.stringify({ t: 'open', sessionId: 'a', display: 0, viewer: 'ua' }))
   stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
   await tick()
-  // The display changes hands while A still watches; B holds it.
-  const before = new Date(Date.now() - 30_000)
-
-  writeFileSync(lock, JSON.stringify({ sessionId: 'b' }))
-  utimesSync(lock, before, before)
+  // A stops using the desktop while its viewer still watches; B's viewer holds it.
+  rmSync(record)
   writeFileSync(control, 'human ub 1\n')
   mock.timers.tick(60_000)
   await tick()
   assert.equal(closed, true)
   assert.equal(client?.destroyed, true)
   assert.equal(readFileSync(control, 'utf8'), 'human ub 1\n')
-  // Not renewed: still about 30 s old (file times are not millisecond-exact).
-  assert.ok(Date.now() - statSync(lock).mtimeMs > 20_000)
+  // Not written back.
+  assert.equal(existsSync(record), false)
   // Nothing renews a human hold for A afterwards.
   mock.timers.tick(60_000)
   assert.equal(readFileSync(control, 'utf8'), 'human ub 1\n')
@@ -127,11 +124,11 @@ test('a viewer whose display went to another session is cut off and leaves its l
   server.close()
 })
 
-test('the moment the display goes to another session, no byte passes either way', async () => {
+test('the moment the session stops using the desktop, no byte passes either way', async () => {
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
-  const lock = path.join(pool, '0.lock')
+  const record = sessionFile(pool, 'a')
 
-  writeFileSync(lock, JSON.stringify({ sessionId: 'a' }))
+  writeFileSync(record, JSON.stringify({ sessionId: 'a' }))
   const received: Buffer[] = []
   let client: Socket | undefined
   const server = createServer((socket) => {
@@ -140,7 +137,7 @@ test('the moment the display goes to another session, no byte passes either way'
   })
 
   await new Promise<void>((resolve) => server.listen(path.join(pool, 'vnc.sock'), resolve))
-  const stream = new VncStream(pool, () => path.join(pool, 'vnc.sock'))
+  const stream = new VncStream(pool, () => connect(path.join(pool, 'vnc.sock')))
   const messages: string[] = []
   let closed = false
 
@@ -156,8 +153,8 @@ test('the moment the display goes to another session, no byte passes either way'
   await tick()
   assert.equal(Buffer.concat(received).toString(), 'a1')
   assert.deepEqual(messages, [Buffer.from('s1').toString('base64')])
-  // No timer runs: the next byte in either direction finds the lock is B's.
-  writeFileSync(lock, JSON.stringify({ sessionId: 'b' }))
+  // No timer runs: the next byte in either direction finds A's record gone.
+  rmSync(record)
   client?.write('s2')
   await tick()
   stream.send(Buffer.from('a2').toString('base64'))
@@ -168,21 +165,21 @@ test('the moment the display goes to another session, no byte passes either way'
   server.close()
 })
 
-test('a write from the viewer alone, with the server silent, is refused once the display moved', async () => {
+test('a write from the viewer alone, with the server silent, is refused once the session left', async () => {
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
-  const lock = path.join(pool, '0.lock')
+  const record = sessionFile(pool, 'a')
 
-  writeFileSync(lock, JSON.stringify({ sessionId: 'a' }))
+  writeFileSync(record, JSON.stringify({ sessionId: 'a' }))
   const received: Buffer[] = []
   const server = createServer((socket) => socket.on('data', (chunk) => received.push(chunk)))
 
   await new Promise<void>((resolve) => server.listen(path.join(pool, 'vnc.sock'), resolve))
-  const stream = new VncStream(pool, () => path.join(pool, 'vnc.sock'))
+  const stream = new VncStream(pool, () => connect(path.join(pool, 'vnc.sock')))
 
   await tick()
   stream.send(JSON.stringify({ t: 'open', sessionId: 'a', display: 0, viewer: 'ua' }))
   await tick()
-  writeFileSync(lock, JSON.stringify({ sessionId: 'b' }))
+  rmSync(record)
   stream.send(Buffer.from('a1').toString('base64'))
   await tick()
   assert.equal(stream.readyState, 3)

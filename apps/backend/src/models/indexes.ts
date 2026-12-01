@@ -13,17 +13,16 @@ import { dropOrphanedShareState } from '@/lib/agent/devices/local-share-orphans'
 import { setupShareApprovalIndexes } from '@/lib/agent/devices/local-share-store'
 import { setupShareTrustIndexes } from '@/lib/agent/devices/local-share-trust'
 import { setupAgentDeviceIndexes } from '@/lib/agent/devices/store'
-import { setupDirectoryIndexes } from '@/lib/agent/directory'
 import { runMemoryProviderSetup } from '@/lib/agent/memory-slots'
 import { setupMemoryAttributionIndexes } from '@/lib/agent/memory-slots/attribution-store'
 import { setupMemoryIngestEventIndexes } from '@/lib/agent/memory-slots/ingest-events'
 import { setupPreviewMemoryActivityIndexes } from '@/lib/agent/memory-slots/preview-activity-store'
 import { setupPlanIndexes } from '@/lib/agent/plans'
+import { setupReminderIndexes } from '@/lib/agent/reminders'
 import { setupSkillMetadataIndexes } from '@/lib/agent/skill-store/metadata'
 import { setupTodoIndexes } from '@/lib/agent/todos'
 import { setupTokenUsageIndexes } from '@/lib/agent/token-usage'
 import { setupTriggerIndexes } from '@/lib/agent/trigger-db'
-import { setupReminderIndexes } from '@/lib/agent/reminders'
 import { setupTriggerHistoryIndexes } from '@/lib/agent/trigger-history'
 import { setupRuntimeAuthRefusalIndexes } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { setupRuntimeImageAuditIndexes } from '@/lib/claude-code-preview/runtime-image-audit'
@@ -42,6 +41,7 @@ import { setupUserSessionIndexes } from '@/lib/identity/sessions'
 import { setupSocialAuthIndexes } from '@/lib/identity/social-store'
 import { setupTokenRevocationIndexes } from '@/lib/internal-token/revocation'
 import { setupLarkAgentIndexes } from '@/lib/lark/agent-bot'
+import { setupTeamMcpServerIndexes } from '@/lib/mcp/team-servers'
 import { setupNativeAuthIndexes } from '@/lib/native-auth'
 import { logEvent } from '@/lib/observability'
 import { setupPushDeviceIndexes } from '@/lib/push/devices'
@@ -50,6 +50,7 @@ import { setupSlackAgentIndexes } from '@/lib/slack/agent-bot'
 import { unwatchExternalChats } from '@/lib/slack/external-chats'
 import { setupVaultIndexes } from '@/lib/vault'
 import { setupWebhookIndexes } from '@/lib/webhooks/store'
+import { ensureBoardIndexes } from '@/models/boards'
 import { setupCoreIndexes } from '@/models/indexes-core'
 import { agentInstructions } from '@/models/instructions'
 import {
@@ -84,6 +85,7 @@ export async function tolerateIndexConflict(
 export async function setupIndexes(): Promise<void> {
   const groups: [string, () => Promise<unknown>][] = [
     ['core', setupCoreIndexes],
+    ['boards', ensureBoardIndexes],
     ['identity', setupIdentityIndexes],
     ['email-otp', setupEmailOtpIndexes],
     ['vault', setupVaultIndexes],
@@ -104,7 +106,6 @@ export async function setupIndexes(): Promise<void> {
     ['invitations', setupInvitationIndexes],
     ['agent', setupAgentIndexes],
     ['token-usage', setupTokenUsageIndexes],
-    ['directory', setupDirectoryIndexes],
     ['triggers', setupTriggerIndexes],
     ['trigger-history', setupTriggerHistoryIndexes],
     ['reminders', setupReminderIndexes],
@@ -143,6 +144,7 @@ export async function setupIndexes(): Promise<void> {
     ['agent-device-runtime-sessions', setupLocalRuntimeActivityIndexes],
     ['runtime-auth-refusals', setupRuntimeAuthRefusalIndexes],
     ['agent-instructions', setupAgentInstructionIndexes],
+    ['team-mcp-servers', setupTeamMcpServerIndexes],
     ['team-webhooks', setupWebhookIndexes],
     // Idempotent cleanup, not an index; remove once every deployment ran it.
     ['slack-external-chats-unwatched', unwatchExternalChats],

@@ -39,7 +39,7 @@ class LaunchConsent(private val store: Store) {
             })
         }
 
-        private fun fingerprint(token: String) = MessageDigest.getInstance("SHA-256")
+        internal fun fingerprint(token: String) = MessageDigest.getInstance("SHA-256")
             .digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 }

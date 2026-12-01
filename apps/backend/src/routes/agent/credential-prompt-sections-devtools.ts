@@ -136,6 +136,20 @@ export function appendPosthogIntegrationLines(
   }
 }
 
+export function appendFigmaIntegrationLines(
+  lines: string[],
+  figmaIntegrations: Options['figmaIntegrations'] = [],
+  teamId: string,
+) {
+  if (figmaIntegrations.length === 0) return
+  lines.push('', 'Figma integrations (read-only, via Composio):')
+  for (const integration of figmaIntegrations) {
+    lines.push(
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/figma/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the figma skill to read files, nodes, rendered images and comments. Never print credentials.`,
+    )
+  }
+}
+
 export function appendPlaudAccountLines(
   lines: string[],
   plaudAccounts: Options['plaudAccounts'],

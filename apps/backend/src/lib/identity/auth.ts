@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto'
 
 import { MongoServerError, ObjectId as MongoObjectId } from 'mongodb'
 
-import { upsertCachedUser } from '@/lib/agent/directory'
 import { AppError } from '@/lib/errors'
 import { getGoogleAccessToken, getGoogleProfile } from '@/lib/identity/google'
 import { findLiveSession, isSessionToken } from '@/lib/identity/sessions'
@@ -43,7 +42,6 @@ export async function authenticateToken(token: string): Promise<AuthenticatedIde
   const user = await getNuphosUserForCredential(credential.userId, credential.issuedAt)
 
   if (!user) return null
-  upsertCachedUser(user)
 
   return {
     user,
@@ -120,11 +118,7 @@ export async function signInWithGoogleCode(code: string, redirectUri: string): P
     }
   }
 
-  const nuphosUser = mapUser(user)
-
-  upsertCachedUser(nuphosUser)
-
-  return nuphosUser
+  return mapUser(user)
 }
 
 // Sign in (or sign up) with an email address whose ownership has already been
@@ -156,11 +150,7 @@ export async function signInWithVerifiedEmail(email: string): Promise<NuphosUser
     }
   }
 
-  const nuphosUser = mapUser(user)
-
-  upsertCachedUser(nuphosUser)
-
-  return nuphosUser
+  return mapUser(user)
 }
 
 /** Loads a live (non-deleted) user by id. */

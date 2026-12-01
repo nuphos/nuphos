@@ -26,6 +26,7 @@
     <string name="agent_no_search_matches">No tasks match your search.</string>
     <string name="agent_start_task_beside">Start a task in the pane beside this list.</string>
     <string name="agent_load_more_tasks">Load more tasks</string>
+    <string name="agent_load_more">Load more</string>
     <string name="agent_sub_agent_level">Sub-agent level %1$d</string>
     <string name="agent_rename">Rename</string>
     <string name="agent_watch">Watch</string>

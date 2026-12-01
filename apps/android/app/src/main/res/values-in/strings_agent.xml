@@ -23,6 +23,7 @@
     <string name="agent_no_search_matches">Tidak ada tugas yang cocok dengan pencarian.</string>
     <string name="agent_start_task_beside">Mulai tugas di panel di samping daftar ini.</string>
     <string name="agent_load_more_tasks">Muat tugas lainnya</string>
+    <string name="agent_load_more">Muat lagi</string>
     <string name="agent_sub_agent_level">Subagen tingkat %1$d</string>
     <string name="agent_rename">Ganti nama</string>
     <string name="agent_watch">Pantau</string>

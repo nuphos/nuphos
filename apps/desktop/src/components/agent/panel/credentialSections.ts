@@ -46,6 +46,7 @@ export type CredentialSection = {
     | 'grafana'
     | 'sonarqube'
     | 'notion'
+    | 'figma'
     | 'upstash'
     | 'cloudflare'
     | 'device'

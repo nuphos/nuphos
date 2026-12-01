@@ -12,6 +12,7 @@ export const LOCAL_AGENT_PROVIDERS = [
   'hermes',
   'pi',
   'cursor',
+  'codebuddy',
 ] as const
 
 export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]

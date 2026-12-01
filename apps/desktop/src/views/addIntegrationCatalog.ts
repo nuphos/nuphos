@@ -46,6 +46,7 @@ export type AddIntegrationKey =
   | 'trello'
   | 'plaud'
   | 'notion'
+  | 'figma'
   | 'upstash'
   | 'resend'
   | 'instabox'
@@ -105,6 +106,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   asana: { name: 'Asana', description: t('Tasks & projects.') },
   plaud: { name: 'Plaud', description: t('Recordings, transcripts & summaries.') },
   notion: { name: 'Notion', description: t('Pages, databases & docs.') },
+  figma: { name: 'Figma', description: t('Design files, frames & comments.') },
   resend: { name: 'Resend', description: t('Send transactional email.') },
   instabox: {
     name: 'instabox',
@@ -138,6 +140,7 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   sonarqube: 'sonar',
   posthog: 'hogql product analytics',
   plaud: 'meeting notes recordings transcripts notepin',
+  figma: 'design ui mockup prototype frames',
   github: 'git',
   gitlab: 'git',
   jira: 'atlassian',

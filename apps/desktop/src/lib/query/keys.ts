@@ -1,6 +1,8 @@
 /** Every query key starts with its scope, so one `invalidateQueries` on a prefix refreshes all
  *  of it. Build keys here, never inline. */
 export const queryKeys = {
+  /** The public Bot template catalog: the same for every team. */
+  botTemplates: () => ['bot-templates'] as const,
   team: (teamId: string) => ['team', teamId] as const,
   teamMembers: (teamId: string) => [...queryKeys.team(teamId), 'members'] as const,
   /** Under `teamMembers`, so refreshing the members refreshes this too. */
@@ -31,6 +33,9 @@ export const queryKeys = {
   /** Under `runtimeInstances`, so a change to the agents reads their status again too. */
   runtimeStatus: (teamId: string, runtimeId: string) =>
     [...queryKeys.runtimeInstances(teamId), runtimeId, 'status'] as const,
+  /** The model a runtime answers with by default. Under `runtimeInstances`, like its status. */
+  runtimeModel: (teamId: string, runtimeId: string) =>
+    [...queryKeys.runtimeInstances(teamId), runtimeId, 'model'] as const,
   runtimeMetrics: (teamId: string, runtimeId: string, hours: number) =>
     [...queryKeys.team(teamId), 'runtime-metrics', runtimeId, hours] as const,
   runtimeFallback: (teamId: string) => [...queryKeys.team(teamId), 'runtime-fallback'] as const,

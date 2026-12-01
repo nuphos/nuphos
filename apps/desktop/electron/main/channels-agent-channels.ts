@@ -2,15 +2,26 @@ import { BrowserWindow } from 'electron'
 
 import * as agent from '../agent'
 
-import type { BotImportSelection, BotImportTarget } from '../../src/api/bot-import-types'
+import type {
+  BotImportSelection,
+  BotImportTarget,
+  StarterBotOptions,
+} from '../../src/api/bot-import-types'
 import type { IpcMainInvokeEvent } from 'electron'
 
 // Channels: places where people and agents talk.
 export const agentChannelChannels = {
   'agent:getBotImportStatus': (_e: unknown, target: BotImportTarget, id: string) =>
     agent.getBotImportStatus(target, id),
-  'agent:chooseBotImport': (_e: unknown, target: BotImportTarget, newCopy?: boolean) =>
-    agent.chooseBotImport(target, newCopy),
+  'agent:previewStarterBot': (_e: unknown, target: BotImportTarget, options: StarterBotOptions) =>
+    agent.previewStarterBot(target, options),
+  'agent:chooseBotImport': (
+    _e: unknown,
+    target: BotImportTarget,
+    newCopy?: boolean | string,
+    template?: { id: string; version: string },
+  ) => agent.chooseBotImport(target, newCopy, template),
+  'agent:listBotTemplates': () => agent.listBotTemplates(),
   'agent:applyBotImport': (
     _e: unknown,
     target: BotImportTarget,
@@ -37,8 +48,6 @@ export const agentChannelChannels = {
     agent.addChannelAgent(channelId, teamId, agentId),
   'agent:removeChannelAgent': (_e: unknown, channelId: string, teamId: string, agentId: string) =>
     agent.removeChannelAgent(channelId, teamId, agentId),
-  'agent:wakeChannelAgent': (_e: unknown, channelId: string, teamId: string, agentId: string) =>
-    agent.wakeChannelAgent(channelId, teamId, agentId),
   'agent:postChannelMessage': (
     _e: unknown,
     channelId: string,

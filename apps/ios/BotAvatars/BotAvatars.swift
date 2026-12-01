@@ -103,6 +103,7 @@ enum BotAvatars {
         case "hermes": "logo-hermes"
         case "pi": "logo-pi"
         case "cursor": "logo-cursor"
+        case "codebuddy": "logo-codebuddy"
         default: nil
         }
     }

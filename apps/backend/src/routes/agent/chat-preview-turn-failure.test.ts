@@ -252,6 +252,37 @@ test('a queued turn whose agent is out of usage records nothing, so it waits in 
   expect(persisted).toHaveLength(before)
 })
 
+// Claude Code reports a 429 after its own retries on any model call in the turn, so one arrives
+// here, where the agent has already written a file. Sending that message again would write it twice.
+test('a provider 429 once the turn has run a tool is recorded, and its queued message stays drained', async () => {
+  const { drainPendingUserMessages } = await import('@/lib/agent/pending-messages')
+
+  cause = new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: API Error: 429 {"type":"error"}',
+    -32603,
+  )
+  carried = [
+    {
+      id: 'queued-429',
+      renderedText: 'also this',
+      source: 'app',
+      receivedAt: '2026-11-30T00:00:00Z',
+    },
+  ]
+  const before = persisted.length
+  const run = createAgentRun('user-failure', 'session-failure', 'run-rate-limited')
+
+  await expect(
+    runClaudeCodePreviewChatTurn({ ...turnArgs(run), clientResendsRefusal: true }),
+  ).rejects.toThrow('429')
+  carried = []
+  expect(persisted).toHaveLength(before + 1)
+  expect(persisted.at(-1)!.messages.at(-1)!.parts).toContainEqual(
+    expect.objectContaining({ type: 'turn-interrupted' }),
+  )
+  expect(await drainPendingUserMessages('user-failure', 'session-failure')).toEqual([])
+})
+
 test('a refused turn is still recorded when nobody resends it', async () => {
   const { AppError } = await import('@/lib/errors')
 

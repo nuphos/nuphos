@@ -1,3 +1,4 @@
+import { conversationTurnInFlight } from '@/lib/agent/run-admission'
 import { logEvent } from '@/lib/observability'
 
 import {
@@ -91,6 +92,22 @@ export type TeamSession = {
   reattached?: Promise<boolean>
   activeTurn?: { cancelled: boolean; client?: TeamPreviewClient }
 }
+
+/**
+ * Whether this session is in use: a turn of its conversation in flight here, a
+ * turn nobody has stopped, or an autonomous transcript waiting for its end. One
+ * definition, because "is this session still in use" is the same question at a
+ * reconnect and at the sweep that releases archived sessions (#5002).
+ *
+ * `activeTurn` alone is not that question: the runtime sets it at admission, and
+ * a turn spends everything before that opening the session and packing its
+ * prompt, which a 20-second sweep would otherwise close under it. The run is
+ * registered before any of it.
+ */
+export const sessionWorking = (session: TeamSession): boolean =>
+  session.activeTurn?.cancelled === false ||
+  session.autonomousTranscriptOpen === true ||
+  conversationTurnInFlight(session.conversationId)
 
 /**
  * Ends the autonomous transcript on a terminal update; false when there is

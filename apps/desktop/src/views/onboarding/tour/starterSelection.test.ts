@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  LocalStarterUnavailable,
+  pickLocalStarter,
+  plannedLocalProvider,
+  waitForLocalStarter,
+  withTimeout,
+} from './starterSelection.ts'
+
+import type { RuntimeInstance } from '../../../types/runtime.ts'
+
+const HERE = 'device-here'
+
+function runtime(
+  provider: string,
+  local: Partial<NonNullable<RuntimeInstance['local']>> = {},
+): RuntimeInstance {
+  return {
+    id: `${provider}@${local.deviceId ?? HERE}`,
+    provider,
+    label: provider,
+    status: 'active',
+    kind: 'local',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    local: { deviceId: HERE, online: true, signedIn: true, ...local },
+  } as RuntimeInstance
+}
+
+const pick = (...runtimes: RuntimeInstance[]) => pickLocalStarter(runtimes, HERE)?.agentRuntime
+
+test('Claude Code on this computer wins over Codex and Grok Build', () => {
+  assert.equal(pick(runtime('grok'), runtime('codex'), runtime('claude-code')), 'claude-code')
+})
+
+test('only Codex, then only Grok Build, start the Bot here', () => {
+  assert.equal(pick(runtime('codex'), runtime('opencode')), 'codex')
+  assert.equal(pick(runtime('grok'), runtime('pi')), 'grok')
+})
+
+test('with none of them usable here, the Bot goes to the Box', () => {
+  assert.equal(pick(), undefined)
+  assert.equal(pick(runtime('opencode'), runtime('hermes')), undefined)
+  assert.equal(pick(runtime('claude-code', { deviceId: 'box-1' })), undefined)
+})
+
+test('signed out, offline or failing its probe does not count as usable', () => {
+  assert.equal(pick(runtime('claude-code', { signedIn: false }), runtime('codex')), 'codex')
+  assert.equal(pick(runtime('claude-code', { online: false })), undefined)
+  assert.equal(pick(runtime('codex', { probeError: 'not found' })), undefined)
+})
+
+test('a signed-in state the computer cannot tell still counts', () => {
+  assert.equal(pick(runtime('claude-code', { signedIn: null })), 'claude-code')
+})
+
+test('withTimeout rejects a call that takes too long and passes a quick one', async () => {
+  assert.equal(await withTimeout(Promise.resolve(1), 50), 1)
+  await assert.rejects(
+    withTimeout(new Promise((resolve) => setTimeout(resolve, 200)), 10),
+    /Timed out/,
+  )
+})
+
+const cli = (loggedIn: boolean | null) => ({ installed: true, path: '/bin/x', loggedIn }) as const
+
+test('the planned runtime is the first starter installed and not signed out', () => {
+  const statuses: Record<string, ReturnType<typeof cli> | { installed: false }> = {
+    'claude-code': cli(false),
+    codex: cli(true),
+    grok: cli(null),
+  }
+
+  assert.equal(
+    plannedLocalProvider((provider) => statuses[provider]),
+    'codex',
+  )
+  statuses.codex = { installed: false }
+  assert.equal(
+    plannedLocalProvider((provider) => statuses[provider]),
+    'grok',
+  )
+  assert.equal(
+    plannedLocalProvider(() => ({ installed: false })),
+    null,
+  )
+  assert.equal(
+    plannedLocalProvider(() => null),
+    null,
+  )
+})
+
+test('a starter that comes back online within the wait is used', async () => {
+  let calls = 0
+  const list = async () =>
+    ++calls < 3 ? [runtime('claude-code', { online: false })] : [runtime('claude-code')]
+  const got = await waitForLocalStarter(list, HERE, { waitMs: 1_000, pollMs: 5 })
+
+  assert.deepEqual(got, { runtimeId: `claude-code@${HERE}`, agentRuntime: 'claude-code' })
+  assert.equal(calls, 3)
+})
+
+test('a starter still unusable after the wait fails instead of falling back', async () => {
+  let calls = 0
+  const list = async () => {
+    calls++
+    if (calls === 2) throw new Error('network')
+
+    return [runtime('codex', { online: false })]
+  }
+
+  await assert.rejects(
+    waitForLocalStarter(list, HERE, { waitMs: 40, pollMs: 10 }),
+    LocalStarterUnavailable,
+  )
+  assert.ok(calls >= 3)
+})
+
+test('waiting for the starter stops when cancelled', async () => {
+  await assert.rejects(
+    waitForLocalStarter(async () => [], HERE, { waitMs: 1_000, pollMs: 5, cancelled: () => true }),
+    /Cancelled/,
+  )
+})

@@ -177,8 +177,10 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       resendIntegrationIds: [],
       trelloIntegrationIds: [],
       posthogIntegrationIds: [],
+      figmaIntegrationIds: [],
       plaudAccountIds: [],
       deviceIds: [],
+      mcpServerIds: [],
     }
   }
   const raw = input as Record<string, unknown>
@@ -220,7 +222,10 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'posthogIntegrationIds',
     ),
     plaudAccountIds: normalizeObjectIdList(raw.plaudAccountIds, 'plaudAccountIds'),
+    figmaIntegrationIds: normalizeObjectIdList(raw.figmaIntegrationIds, 'figmaIntegrationIds'),
     deviceIds: normalizeStringList(raw.deviceIds, 'deviceIds'),
+    // Opt-in. Absent and [] both select nothing; this is not a team-wide connector.
+    mcpServerIds: normalizeObjectIdList(raw.mcpServerIds, 'mcpServerIds'),
     // Absent stays absent for these: undefined is team-wide reach, unlike an explicit empty list.
     githubInstallationIds: normalizeOptionalStringList(
       raw.githubInstallationIds,

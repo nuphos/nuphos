@@ -85,13 +85,19 @@ function toPublic(doc: ClaudeCodeRuntimeDoc): ClaudeCodeRuntime {
   }
 }
 
+/** `all` reads every provider's runtimes in one query, so callers never loop over providers. */
+export type RuntimeProviderFilter = OpenAbProvider | 'all'
+
+const ofProvider = (provider: RuntimeProviderFilter) => (doc: ClaudeCodeRuntimeDoc) =>
+  provider === 'all' || runtimeProvider(doc.provider) === provider
+
 export async function listTeamRuntimes(
   teamId: string,
-  provider: OpenAbProvider = 'claude-code',
+  provider: RuntimeProviderFilter = 'claude-code',
 ): Promise<ClaudeCodeRuntime[]> {
   const docs = await runtimes().find({ teamId }).sort({ createdAt: 1, _id: 1 }).toArray()
 
-  return docs.filter((doc) => runtimeProvider(doc.provider) === provider).map(toPublic)
+  return docs.filter(ofProvider(provider)).map(toPublic)
 }
 
 export async function registerTeamRuntime(args: {
@@ -175,7 +181,7 @@ export async function renameTeamRuntime(teamId: string, id: string, label: strin
 /** Eligible endpoints, oldest first. Callers select an explicit instance or the first endpoint. */
 export async function resolveTeamRuntimeEndpoints(
   teamId: string,
-  provider: OpenAbProvider = 'claude-code',
+  provider: RuntimeProviderFilter = 'claude-code',
   purpose: 'transport' | 'control' = 'transport',
 ): Promise<TeamRuntimeEndpoint[]> {
   const docs = await runtimes()
@@ -184,8 +190,8 @@ export async function resolveTeamRuntimeEndpoints(
     .toArray()
   const endpoints: TeamRuntimeEndpoint[] = []
 
-  for (const doc of docs) {
-    if (runtimeProvider(doc.provider) !== provider) continue
+  for (const doc of docs.filter(ofProvider(provider))) {
+    const docProvider = runtimeProvider(doc.provider)
     const stored =
       purpose === 'transport'
         ? storedAuthKey(doc.authKeyEnvelope)
@@ -197,7 +203,7 @@ export async function resolveTeamRuntimeEndpoints(
         url: doc.url,
         authKey,
         runtimeId: doc._id,
-        ...(provider === 'claude-code' ? {} : { provider }),
+        ...(docProvider === 'claude-code' ? {} : { provider: docProvider }),
         // Reachability decides the backend address a runtime is handed, not who runs it.
         ...(isInternalRuntimeUrl(doc.url) ? {} : { external: true }),
       })

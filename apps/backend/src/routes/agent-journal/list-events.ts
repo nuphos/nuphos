@@ -1,5 +1,5 @@
 import { agentConversations } from '@/lib/agent/db'
-import { fetchCachedUsers } from '@/lib/agent/directory'
+import { fetchDirectoryUsers } from '@/lib/agent/directory'
 import {
   AUDIT_CURSOR_KIND,
   auditCursorClause,
@@ -122,19 +122,19 @@ export async function listAuditEventsView(
     ...journalDocs.map((doc) => ({
       kind: 'agent' as const,
       ts: doc.ts,
-      id: doc._id!,
+      id: doc._id,
       doc,
     })),
     ...skillDocs.map((doc) => ({
       kind: 'skill' as const,
       ts: doc.createdAt.toISOString(),
-      id: doc._id!,
+      id: doc._id,
       doc,
     })),
     ...runtimeDocs.map((doc) => ({
       kind: 'runtime' as const,
       ts: doc.createdAt.toISOString(),
-      id: doc._id!,
+      id: doc._id,
       doc,
     })),
   ].sort((a, b) => {
@@ -191,7 +191,7 @@ export async function listAuditEventsView(
         { projection: JOURNAL_CONVERSATION_PROJECTION },
       )
       .toArray(),
-    fetchCachedUsers([...new Set(actorUserIds)]),
+    fetchDirectoryUsers([...new Set(actorUserIds)]),
   ])
 
   return c.json({

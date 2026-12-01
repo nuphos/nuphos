@@ -66,10 +66,9 @@ const AGENT_ENV_PASSTHROUGH = [
   'SystemRoot',
   'ComSpec',
   'PATHEXT',
-  // A Linux Box with a desktop pool: the adapter adds a per-session nuphos-desktop server.
+  // A Linux Box with a desktop: the adapter adds each session a nuphos-desktop server on it.
   'NUPHOS_DESKTOP_SESSION',
   'NUPHOS_DESKTOP_POOL',
-  'NUPHOS_DESKTOP_POOL_SIZE',
 ]
 // Claude Code alone also learns where its host hands over the vault's token (vault-token.ts).
 const CLAUDE_ENV = [...AGENT_ENV_PASSTHROUGH, 'NUPHOS_VAULT_SOCKET', 'NUPHOS_VAULT_KEY']
@@ -145,7 +144,7 @@ export function openabConfigToml(launch: LocalRuntimeLaunch): string {
     '[agent.env]',
     ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${tomlString(value)}`),
     '',
-    '[pool]\nsession_ttl_hours = 1\n', // idle agents (~250 MB each) exit after 1 h, not 4
+    `[pool]\nsession_ttl_hours = 1\n${launch.provider === 'cursor' ? 'prewarm = true\n' : ''}`, // idle agents (~250 MB each) exit after 1 h, not 4; Cursor keeps one warm (#5158)
   ].join('\n')
 }
 

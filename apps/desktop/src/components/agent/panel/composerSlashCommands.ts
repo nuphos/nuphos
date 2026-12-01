@@ -50,8 +50,26 @@ export function matchSlashCommands(commands: readonly SlashCommand[], query: str
 }
 
 /**
- * The agent's commands first, the most used ahead (A to Z among equals), then
- * the Nuphos actions (only for a leading `/`).
+ * How well a command name answers `needle` (lowercase), lower is better, or -1
+ * for no match: 0 when the name starts with it (`/team:nu`), 1 when the name
+ * past its scope does (`/nu` for `team:nuphos-visualize`), 2 when a later word
+ * of the name does (`/vi`). Words split at `:`, `-`, `_`, `.` and `/`.
+ */
+export function slashNameRank(name: string, needle: string): number {
+  const lower = name.toLowerCase()
+
+  if (lower.startsWith(needle)) return 0
+  if (lower.slice(lower.lastIndexOf(':') + 1).startsWith(needle)) return 1
+  if (/^[:\-_./]+$/u.test(needle)) return -1
+
+  return lower.split(/[:\-_./]+/u).some((word) => word.startsWith(needle)) ? 2 : -1
+}
+
+/**
+ * The agent's commands first: names that start with the query, then those whose
+ * name past a scope such as `team:` does, then those with a later word that
+ * does; the most used ahead within each (A to Z among equals). Then the Nuphos
+ * actions (only for a leading `/`).
  */
 export function matchSlashOptions(
   agent: readonly AgentCommand[],
@@ -65,12 +83,15 @@ export function matchSlashOptions(
 
   return [
     ...agent
-      .filter((command) => command.name.toLowerCase().startsWith(needle))
+      .map((command) => ({ command, rank: slashNameRank(command.name, needle) }))
+      .filter(({ rank }) => rank >= 0)
       .sort(
         (a, b) =>
-          uses(b) - uses(a) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+          a.rank - b.rank ||
+          uses(b.command) - uses(a.command) ||
+          a.command.name.localeCompare(b.command.name, undefined, { sensitivity: 'base' }),
       )
-      .map((command) => ({ kind: 'agent' as const, command })),
+      .map(({ command }) => ({ kind: 'agent' as const, command })),
     ...(leading ? matchSlashCommands(actions, query) : []).map((action) => ({
       kind: 'nuphos' as const,
       action,

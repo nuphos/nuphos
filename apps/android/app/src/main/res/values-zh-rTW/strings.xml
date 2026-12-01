@@ -39,4 +39,5 @@
     <string name="deny">拒絕</string>
     <string name="auto_mode">自動模式</string>
     <string name="bypass_permissions">略過權限檢查</string>
+    <string name="shell_desktop_trackpad">拖曳可移動游標。點一下可按一下，雙指滑動可捲動。</string>
 </resources>

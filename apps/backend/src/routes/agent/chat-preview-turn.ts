@@ -21,6 +21,7 @@ import { noteOutdated, queuedRefusal, resentAfter } from '@/lib/claude-code-prev
 import { steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
 import { createTurnDiagnostics } from '@/lib/claude-code-preview/turn-diagnostics'
 import { RunHandoff } from '@/lib/lifecycle'
+import { appendMcpServerNotices } from '@/lib/mcp/declaration-budget'
 
 import { previewTurnAccess, renewPreviewTurnEnv } from './chat-preview-access'
 import {
@@ -125,7 +126,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       onDecision: adopt,
       run,
     })
-
+  const systemPrompt = appendMcpServerNotices(prepared.systemPrompt, access.notices)
   const promptOnce = () =>
     runClaudeCodePreviewPrompt({
       teamId,
@@ -141,7 +142,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       mcpServers: access.mcpServers,
       runtime: { provider: args.endpoint.provider ?? 'claude-code', env: access.runtimeEnv },
       renewRuntimeEnv: renewPreviewTurnEnv(args, prepared),
-      ...(prepared.systemPrompt ? { systemPrompt: prepared.systemPrompt } : {}),
+      ...(systemPrompt ? { systemPrompt } : {}),
       signal: state.signal,
       onTextDelta: (delta, metadata) => {
         diagnostic.progress()
@@ -246,7 +247,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       return 'connection-lost'
     }
     await noteOutdated(err, args.endpoint.local)
-    const resent = resentAfter(err, args)
+    const resent = resentAfter(err, args, { ...acc, tools: toolLog.list().length })
     const requeued = resent && (await handOff.requeue(prepared.carried, steered, false, err))
 
     if (!resent) await persistInterrupted(err)
@@ -274,9 +275,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     return
   }
   pauses.abort()
-
   await prepared.openPromptSuggestion()
-
   try {
     await finishPreviewTurn({
       ...args,

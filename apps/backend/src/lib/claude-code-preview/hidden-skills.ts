@@ -22,6 +22,7 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   grafana: ['grafana'],
   jira: ['jira'],
   linear: ['linear'],
+  figma: ['figma'],
   notion: ['notion'],
   plaud: ['plaud'],
   posthog: ['posthog'],

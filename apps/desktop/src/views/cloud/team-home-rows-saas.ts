@@ -7,6 +7,7 @@ import type {
   AzureAccount,
   HuaweiAccount,
   InstaboxAccount,
+  FigmaIntegration,
   NotionIntegration,
   ResendIntegration,
   TrelloIntegration,
@@ -24,6 +25,7 @@ export function buildSaasConnectorRows({
   secureframeIntegrations,
   sonarqubeIntegrations,
   notionIntegrations,
+  figmaIntegrations,
   upstashAccounts,
   resendIntegrations,
   trelloIntegrations,
@@ -40,6 +42,7 @@ export function buildSaasConnectorRows({
   secureframeIntegrations: SecureframeIntegration[]
   sonarqubeIntegrations: SonarqubeIntegration[]
   notionIntegrations: NotionIntegration[]
+  figmaIntegrations: FigmaIntegration[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
@@ -124,6 +127,20 @@ export function buildSaasConnectorRows({
           name: integration.label,
         }),
       onDelete: () => api.atlasUnbindNotionIntegration(teamId, integration.id),
+    })),
+    ...figmaIntegrations.map((integration) => ({
+      key: `figma:${integration.id}`,
+      provider: 'figma' as const,
+      account: integration.label,
+      principal: integration.email || integration.handle || t('Figma account'),
+      status: t('Figma account'),
+      onAction: () =>
+        onOpenConnectorInfo({
+          provider: 'figma',
+          connectorId: integration.id,
+          name: integration.label,
+        }),
+      onDelete: () => api.atlasUnbindFigmaIntegration(teamId, integration.id),
     })),
     ...upstashAccounts.map((account) => ({
       key: `upstash:${account.id}`,

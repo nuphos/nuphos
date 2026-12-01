@@ -1,5 +1,6 @@
 import { agentConversations } from '@/lib/agent/db/shared'
-import { logEvent } from '@/lib/observability'
+import { runtimeLabel, runtimeProvider } from '@/lib/claude-code-preview/runtime-provider'
+import { logError, logEvent } from '@/lib/observability'
 
 import {
   goneAdditions,
@@ -10,6 +11,7 @@ import {
   signedOutAgents,
 } from './agent-registry'
 import { localRuntimeId } from './local-runtime/address'
+import { agentSignedOut } from './presence-alerts'
 import { agentDevices } from './store'
 
 import type { AgentAddition, PendingRemoval, PendingReset, RegisteredAgent } from './agent-registry'
@@ -61,14 +63,15 @@ export async function recordDeviceAgents(
   )
 
   for (const agent of next ? signedOutAgents(before?.agents ?? [], next) : [])
-    await logSignedOut(userId, deviceId, agent)
+    await reportSignedOut(userId, deviceId, agent)
 }
 
 /**
- * An agent whose sign-in ended, such as an expired login: every conversation on it waits to
- * fail its next turn, so an operator can alert on this once rather than on each failure (#4489).
+ * An agent whose sign-in ended, such as an expired login: every conversation on it waits to fail
+ * its next turn. An operator hears it once rather than on each failure, and so does the person
+ * who can sign it in again, before the first of those turns fails (#4489).
  */
-async function logSignedOut(userId: string, deviceId: string, agent: RegisteredAgent) {
+async function reportSignedOut(userId: string, deviceId: string, agent: RegisteredAgent) {
   const runtimeId = localRuntimeId({ userId, deviceId, ...agent })
   const conversationCount = await agentConversations()
     .countDocuments({ runtimeId, archivedAt: { $exists: false } })
@@ -80,6 +83,13 @@ async function logSignedOut(userId: string, deviceId: string, agent: RegisteredA
     device_id: deviceId,
     provider: agent.provider,
     conversation_count: conversationCount,
+  })
+  await agentSignedOut(userId, deviceId, {
+    runtimeId,
+    label: agent.label ?? runtimeLabel(runtimeProvider(agent.provider)),
+    conversations: conversationCount,
+  }).catch((error: unknown) => {
+    logError('push.agent_signed_out_failed', error)
   })
 }
 

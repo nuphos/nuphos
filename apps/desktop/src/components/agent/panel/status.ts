@@ -1,5 +1,5 @@
 import { t } from '../../../i18n/index.ts'
-import { runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
+import { failureOf, runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
 
 import { AGENT_PHASE_LABELS } from './agentPhase.ts'
 import { isAgentMemoryIngestEventItem } from './memoryIngestEvent.ts'
@@ -84,7 +84,8 @@ export function parseAgentPhase(value: unknown): AgentPhase | null {
 
 /**
  * The failed turn already says why: inline, or in the queue strip when the usage
- * limit refused it and holds its message. A runtime ready for the next message is not broken.
+ * limit refused it and holds its message. Once that message is taken back, the
+ * refusal was about nothing left (#5430). A runtime ready for the next message is not broken.
  */
 function failedTurnExplained(tab: Tab, lastMsg: Message | undefined): boolean {
   const snapshot = tab.runtimeState
@@ -93,6 +94,7 @@ function failedTurnExplained(tab: Tab, lastMsg: Message | undefined): boolean {
     ['interrupted', 'failed'].includes(snapshot?.phase ?? '') &&
     runtimeAllows(snapshot, 'send') &&
     (Boolean(tab.queueHeld) ||
+      (tab.withdrawnFailure !== undefined && tab.withdrawnFailure === failureOf(snapshot)) ||
       (lastMsg?.role === 'assistant' &&
         lastMsg.parts.some((part) => part.type === 'turn-interrupted')))
   )

@@ -60,7 +60,11 @@ export function reboundAccess(
  * OAuth connectors that stay private to the member who connects them whatever
  * the team default, like the cloud accounts.
  */
-export const HIGH_PRIVILEGE_PROVIDERS: ReadonlySet<string> = new Set(['cloudflare', 'trello'])
+export const HIGH_PRIVILEGE_PROVIDERS: ReadonlySet<string> = new Set([
+  'cloudflare',
+  'trello',
+  'figma',
+])
 
 const READY_TTL_MS = 10 * 60_000
 

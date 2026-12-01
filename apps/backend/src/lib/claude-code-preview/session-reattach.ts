@@ -15,7 +15,8 @@ import { markBackgroundWorkLost } from './background-work'
 import { publishLostSessionHandoff } from './runtime-handoff-store'
 import { forgetRuntimeState, holdRuntimeState } from './runtime-state-store'
 import { claimSession, holdSession } from './session-holder'
-import { closeAutonomousTranscript, RUNTIME_CWD } from './team-openab-runtime'
+import { releaseSession } from './session-release'
+import { closeAutonomousTranscript, RUNTIME_CWD, sessionWorking } from './team-openab-runtime'
 
 import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
 
@@ -192,15 +193,12 @@ async function stillOwned(session: TeamSession, transport: TeamPreviewClient): P
   if (sessionsByConversation.get(key) !== session) return false
   // An idle archived conversation's session goes instead of coming back on each reconnect: its
   // next prompt after an unarchive opens one from the store. One still working comes back.
-  const working =
-    session.activeTurn?.cancelled === false || session.autonomousTranscriptOpen === true
-
-  if (!working && (await isConversationArchived(session.conversationId, session.teamId))) {
+  if (
+    !sessionWorking(session) &&
+    (await isConversationArchived(session.conversationId, session.teamId))
+  ) {
     // A turn that unarchived it may have taken the session over while this read ran.
-    if (session.client === transport && sessionsByConversation.get(key) === session) {
-      session.stopObserving?.()
-      sessionsByConversation.delete(key)
-    }
+    if (session.client === transport) releaseSession(session)
 
     return false
   }
