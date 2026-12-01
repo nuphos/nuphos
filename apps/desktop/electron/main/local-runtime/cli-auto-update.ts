@@ -51,8 +51,8 @@ export type CliAutoUpdateDeps = {
   version: string
   home: string
   latest: () => Promise<string | null>
-  /** A task runs here now (RuntimeTaskActivity). */
-  busy: () => boolean
+  /** A task runs here now, the agents asked (RuntimeTaskActivity.refresh). */
+  busy: () => Promise<boolean>
   /** Starts `nuphos update`; false when it could not start. */
   update: () => Promise<boolean>
 }
@@ -70,7 +70,7 @@ export async function checkCliUpdate(deps: CliAutoUpdateDeps): Promise<string | 
       enabled: readCliAutoInstall(deps.home).enabled,
       ready: newerRelease(latest, deps.version),
       failedBefore,
-      busy: deps.busy(),
+      busy: await deps.busy(),
       idleSeconds: 0,
     },
     // Between turns is enough: no idle wait.
@@ -200,7 +200,7 @@ export function cliAutoUpdate(apiUrl: () => string, changed: () => void, env = p
         version,
         home,
         latest: () => latestCliRelease(apiUrl()),
-        busy: () => activity.busy(),
+        busy: () => activity.refresh(),
         update: () => runCliUpdate(exe),
       },
       checkInterval(env),
