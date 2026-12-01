@@ -26,6 +26,8 @@ swiftc nuphos-ios/Views/Home/NewBox.swift tests/NewBoxTests.swift -o "$test_dir/
 "$test_dir/new-box-tests"
 swiftc nuphos-ios/Services/PushTarget.swift tests/PushTargetTests.swift -o "$test_dir/push-target-tests"
 "$test_dir/push-target-tests"
+swiftc nuphos-ios/Models/Connector.swift nuphos-ios/Services/Chat/JSONValue.swift tests/ConnectorCategoryTests.swift -o "$test_dir/connector-category-tests"
+"$test_dir/connector-category-tests"
 swiftc BotAvatars/BotAvatars.swift nuphos-ios/Models/SelectorBox.swift nuphos-ios/Models/AgentRuntime.swift nuphos-ios/Views/Home/FreeComputerClaim.swift tests/FreeComputerClaimTests.swift -o "$test_dir/free-computer-claim-tests"
 "$test_dir/free-computer-claim-tests"
 swiftc tests/StringCatalogTests.swift -o "$test_dir/string-catalog-tests"
