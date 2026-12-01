@@ -15,6 +15,13 @@ const hostBin = join(hostHome, '.local', 'bin')
 const ran = join(artifacts, 'host-claude-ran')
 let failed = false
 
+// The Desktop also looks in these folders, and would find and run a claude there instead of ours.
+const other = ['/usr/local/bin', '/opt/homebrew/bin'].map((dir) => join(dir, 'claude')).find(existsSync)
+
+if (other) {
+  console.log(`SKIP ${other} exists, so this check cannot see whether the Desktop runs ours`)
+  process.exit(0)
+}
 mkdirSync(hostBin, { recursive: true })
 writeFileSync(
   join(hostBin, 'claude'),
