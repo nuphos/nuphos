@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
-import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
+import { useSelectedComputer } from '@/lib/test/doubles/selected-computer'
 
 let runtimeId: string | undefined
 let device: Record<string, unknown> | null
@@ -16,7 +16,7 @@ useAgentDeviceStore({ getAgentDevice: async () => device })
 // The computers selected for the conversation besides its own, with their owners.
 const selected: Record<string, string> = { 'mac-1': 'member' }
 
-useConversationComputer({
+useSelectedComputer({
   selectedComputer: async (_conversation, deviceId) =>
     selected[deviceId] ? { userId: selected[deviceId], deviceId } : undefined,
 })

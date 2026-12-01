@@ -1,15 +1,12 @@
 import { canReply, conversationAccess } from '@/lib/agent/db/access'
 import { AppError } from '@/lib/errors'
-import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
 import { allows, deviceAccess, deviceAccessDeps, requireDeviceAccess } from './box-access'
 import { parseLocalRuntimeId } from './local-runtime/address'
-import { requireShellAccess } from './manage-access'
 
 import type { DeviceAccessDeps } from './box-access'
-import type { LocalRuntimeRef } from './local-runtime/address'
-import type { AgentDevice } from './store'
 import type { ConversationAccess, ReadGrants } from '@/lib/agent/db/access'
+import type { AgentDevice } from './store'
 
 /** What deciding a viewer's access reads of a conversation. */
 export type ConversationAccessFields = ReadGrants & {
@@ -127,21 +124,4 @@ export async function resolveConversationAccessList(
       return conversationAccess(conversation, viewerId, await uses)
     }),
   )
-}
-
-/**
- * Another computer selected for the conversation, with its owner, while the conversation's
- * owner may still run things on it; undefined once it is deselected or they lose it.
- */
-export async function selectedComputer(
-  conversation: ConversationAccessFields & { sessionId: string },
-  deviceId: string,
-): Promise<LocalRuntimeRef | undefined> {
-  const { userId, sessionId, teamId } = conversation
-  const { deviceIds } = await getAgentCredentialAccess({ userId, sessionId }, teamId ?? '')
-
-  if (!deviceIds.includes(deviceId)) return undefined
-  const device = await requireShellAccess(userId, teamId, deviceId, 'exec').catch(() => null)
-
-  return device ? { userId: device.userId, deviceId } : undefined
 }

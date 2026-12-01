@@ -10,6 +10,7 @@ import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+import { useSelectedComputer } from '@/lib/test/doubles/selected-computer'
 
 import { openRuntimeDesktop, runtimeDesktopTarget } from './runtime-desktop'
 import { runtimeDesktopEvents } from './runtime-desktop-stream'
@@ -57,6 +58,8 @@ let selected: Record<string, string>
 useConversationComputer({
   canReplyIn: (async (found: Record<string, unknown>, viewer: string) =>
     replies(found, viewer)) as never,
+})
+useSelectedComputer({
   selectedComputer: async (_found, deviceId) =>
     selected[deviceId] ? { userId: selected[deviceId], deviceId } : undefined,
 })

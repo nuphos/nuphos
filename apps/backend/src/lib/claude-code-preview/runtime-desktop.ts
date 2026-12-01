@@ -30,7 +30,6 @@ import { requireRuntimeInstance } from './runtime-catalog'
 import type { Invited } from './desktop-invitation'
 import type { LocalRuntimeRef } from '@/lib/agent/devices/local-runtime/address'
 
-/** A client-to-server RFB message in base64 (a few bytes; a clipboard paste at most), or a control frame. */
 export type RuntimeDesktopTarget = {
   userId: string
   deviceId: string

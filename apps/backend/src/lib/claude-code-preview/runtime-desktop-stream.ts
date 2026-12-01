@@ -15,6 +15,7 @@ import type { RuntimeDesktopTarget } from './runtime-desktop'
 import type { DeviceRuntimeSocketDeps } from '@/lib/agent/devices/local-runtime/socket'
 import type { WSEvents } from 'hono/ws'
 
+/** A client-to-server RFB message in base64 (a few bytes; a clipboard paste at most), or a control frame. */
 const MAX_FRAME_CHARS = 64 * 1024
 
 /** Relays the client's frames to one `vnc` stream on the Box's tunnel and back. */

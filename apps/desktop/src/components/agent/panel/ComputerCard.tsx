@@ -43,17 +43,17 @@ export function ComputerCard({
   const ctx = useContext(ConnectCardContext)
   const conversation = useContext(CardConversationContext)
   const recorded = useContext(DecisionAnswersContext).get(toolCallId)
-  const options = [...COMPUTER_OPTIONS]
   const { chosen, failed, submit } = useDecisionSubmit(
     ctx,
-    { toolCallId, question, options },
+    { toolCallId, question, options: [...COMPUTER_OPTIONS] },
     recorded?.option,
   )
   // One stream per card on screen: the same card may be drawn in the transcript and among open questions.
   const live = useLiveDesktop(`computer:${toolCallId}:${useId()}`, {
     teamId: conversation?.teamId ?? '',
     sessionId: conversation?.sessionId,
-    ...desktop,
+    display: desktop.display,
+    deviceId: desktop.deviceId,
   })
   const interactive = Boolean(ctx?.answer) && canAct && !chosen
   const outcome = computerOutcome(recorded?.option)

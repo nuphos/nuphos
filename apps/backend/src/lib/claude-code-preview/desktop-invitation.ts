@@ -3,7 +3,9 @@
 // display. Nothing is stored: once the card is answered they keep watching, read-only, and
 // once they can no longer reply their stream ends.
 import { openInputRequests } from '@/lib/agent/db/pending-decision'
-import { canReplyIn, selectedComputer } from '@/lib/agent/devices/conversation-computer'
+import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
+
+import { selectedComputer } from './selected-computer'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { LocalRuntimeRef } from '@/lib/agent/devices/local-runtime/address'
@@ -97,7 +99,5 @@ export function recheckInvitation(
       })
   }, ms ?? INVITE_RECHECK_MS)
 
-  return () => {
-    clearInterval(timer)
-  }
+  return () => clearInterval(timer)
 }

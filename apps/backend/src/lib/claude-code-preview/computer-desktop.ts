@@ -3,11 +3,11 @@
 // page was opened on. It opens as it does when the owner opens it by hand, and the card
 // names that computer and display.
 import { getConversationBySessionId } from '@/lib/agent/db'
-import { selectedComputer } from '@/lib/agent/devices/conversation-computer'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 
 import { openRuntimeDesktop } from './runtime-desktop'
+import { selectedComputer } from './selected-computer'
 
 import type { ComputerDesktop } from '@/lib/agent/db/pending-decision'
 
