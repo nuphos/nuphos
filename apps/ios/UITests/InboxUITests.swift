@@ -868,6 +868,8 @@ final class InboxUITests: XCTestCase {
         takeOver.tap()
         XCTAssertTrue(app.descendants(matching: .any)["desktop.handOffStatus"].waitForExistence(timeout: 10), "Take over did not hand the desktop over")
         XCTAssertTrue(app.buttons["desktop.done"].exists, "No I'm done while in control")
+        // It takes the screen, wide too: not laid out inside the card, off the top (#5557).
+        XCTAssertTrue(app.buttons["Close desktop"].isHittable, "The desktop is not on screen")
         sleep(3) // its first frame, for the picture
         shot("computer-in-control")
         // Closing it hands it back unanswered: the card shows the desktop live again, and for how long it was held.
