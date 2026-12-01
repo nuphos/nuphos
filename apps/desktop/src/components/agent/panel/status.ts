@@ -1,5 +1,5 @@
 import { t } from '../../../i18n/index.ts'
-import { runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
+import { failureOf, runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
 
 import { AGENT_PHASE_LABELS } from './agentPhase.ts'
 import { isAgentMemoryIngestEventItem } from './memoryIngestEvent.ts'
@@ -83,15 +83,20 @@ export function parseAgentPhase(value: unknown): AgentPhase | null {
 }
 
 /**
- * The interrupted turn already says why with its notice. A runtime ready for the
- * next message is not broken.
+ * The failed turn already says why: inline, or in the queue strip when the usage
+ * limit refused it and holds its message. Once that message is taken back, the
+ * refusal was about nothing left (#5430). A runtime ready for the next message is not broken.
  */
-function interruptedTurnExplained(tab: Tab, lastMsg: Message | undefined): boolean {
+function failedTurnExplained(tab: Tab, lastMsg: Message | undefined): boolean {
+  const snapshot = tab.runtimeState
+
   return (
-    tab.runtimeState?.phase === 'interrupted' &&
-    runtimeAllows(tab.runtimeState, 'send') &&
-    lastMsg?.role === 'assistant' &&
-    lastMsg.parts.some((part) => part.type === 'turn-interrupted')
+    ['interrupted', 'failed'].includes(snapshot?.phase ?? '') &&
+    runtimeAllows(snapshot, 'send') &&
+    (Boolean(tab.queueHeld) ||
+      (tab.withdrawnFailure !== undefined && tab.withdrawnFailure === failureOf(snapshot)) ||
+      (lastMsg?.role === 'assistant' &&
+        lastMsg.parts.some((part) => part.type === 'turn-interrupted')))
   )
 }
 
@@ -104,16 +109,15 @@ export function computeStatus(tab: Tab, lastMsg: Message | undefined): AgentStat
   const snapshot = tab.runtimeState
 
   // Only the runtime's own words are shown. Whether the agent can be reached is
-  // the dot beside its name, never a line here. A failed request is the last turn's
-  // own notice, or the queue strip's when the launch was refused (#5430), never a line.
+  // the dot beside its name, never a line here.
   if (
     snapshot?.schemaVersion !== 2 ||
-    ['idle', 'dormant', 'cancelled', 'failed'].includes(snapshot.phase ?? snapshot.state)
+    ['idle', 'dormant', 'cancelled'].includes(snapshot.phase ?? snapshot.state)
   )
     return null
   // Stop was asked for here; say so before the runtime reports it.
   if (tab.streaming && tab.phase === 'stopping') return { label: AGENT_PHASE_LABELS.stopping }
-  if (interruptedTurnExplained(tab, lastMsg)) return null
+  if (failedTurnExplained(tab, lastMsg)) return null
   // Running background work already shows as the composer's chip; one place says so.
   if (snapshot.phase === 'background_tools' && shellsFromRuntimeState(snapshot).length > 0)
     return null

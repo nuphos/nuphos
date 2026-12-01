@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { syncQueued } from './queuedAutoSend.ts'
 import { computeStatus } from './status.ts'
 
 import type { Message, Tab } from './model.ts'
@@ -96,7 +97,7 @@ test('running shells are left to the composer chip instead of a transcript line'
   ]
   assert.equal(computeStatus(current, message), null)
 })
-test('an interrupted turn that explains itself does not also claim the session was interrupted', () => {
+test('a failed turn that explains itself does not also claim the session was interrupted', () => {
   const failed = {
     role: 'assistant',
     parts: [
@@ -104,24 +105,30 @@ test('an interrupted turn that explains itself does not also claim the session w
       { type: 'turn-interrupted', id: 'i', reason: 'error', message: 'blocked', createdAt: '' },
     ],
   } as Message
-  const current = tab('Session interrupted', 'idle')
 
-  current.runtimeState = {
-    ...current.runtimeState!,
-    state: 'interrupted',
-    phase: 'interrupted',
-    actions: { send: true, cancel: false, steer: false },
+  // An interrupted session and a failed request both end the turn with that notice.
+  for (const [phase, label] of [
+    ['interrupted', 'Session interrupted'],
+    ['failed', 'Request failed'],
+  ]) {
+    const current = tab(label, 'idle')
+
+    current.runtimeState = {
+      ...current.runtimeState!,
+      state: phase === 'failed' ? 'idle' : 'interrupted',
+      phase,
+      actions: { send: true, cancel: false, steer: false },
+    }
+    current.messages = [failed]
+    assert.equal(computeStatus(current, failed), null, phase)
+    assert.equal(computeStatus(current, message)?.label, label)
+
+    current.runtimeState.actions = { send: false, cancel: false, steer: false }
+    assert.equal(computeStatus(current, failed)?.label, label)
   }
-  current.messages = [failed]
-  assert.equal(computeStatus(current, failed), null)
-  assert.equal(computeStatus(current, message)?.label, 'Session interrupted')
-
-  current.runtimeState.actions = { send: false, cancel: false, steer: false }
-  assert.equal(computeStatus(current, failed)?.label, 'Session interrupted')
 })
-// #5430: a failed request says why in its turn's notice, or in the queue strip while the usage
-// limit holds the refused message. Taken back, the refused launch leaves nothing to say.
-test('a failed request shows no line of its own, also after a refused message is taken back', () => {
+// #4816: the usage limit refused a queued message; the queue strip says why and that it waits.
+test('a refused turn the usage limit holds is left to the queue strip', () => {
   const current = tab('Request failed', 'idle')
 
   current.runtimeState = {
@@ -130,7 +137,41 @@ test('a failed request shows no line of its own, also after a refused message is
     actions: { send: true, cancel: false, steer: false },
   }
   assert.equal(computeStatus({ ...current, queueHeld: {} }, message), null)
-  assert.equal(computeStatus(current, message), null)
+})
+// #5430: the refused message was taken back, so its refusal is about nothing left.
+const refused = {
+  schemaVersion: 2,
+  state: 'idle' as const,
+  phase: 'failed',
+  label: 'Request failed',
+  lastOutcome: { result: null, error: { message: 'Out of usage' } },
+  actions: { send: true, cancel: false, steer: false },
+  epoch: 'e',
+  revision: 1,
+}
+
+function takenBack(): Tab {
+  return {
+    ...syncQueued({ ...tab('unused'), queueHeld: {} }, [], undefined, refused),
+    runtimeState: refused,
+  }
+}
+test('a refusal whose held message was taken back shows no failed request', () => {
+  assert.equal(computeStatus(takenBack(), message), null)
+})
+test('a failed request nothing explains still shows, as a failure in the background does', () => {
+  assert.equal(
+    computeStatus({ ...tab('unused'), runtimeState: refused }, message)?.label,
+    'Request failed',
+  )
+})
+test('the next failed request shows even after an earlier one was taken back', () => {
+  const next = { ...refused, lastOutcome: { result: null, error: { message: 'boom' } } }
+
+  assert.equal(
+    computeStatus({ ...takenBack(), runtimeState: next }, message)?.label,
+    'Request failed',
+  )
 })
 test('a stop asked for here says so before the runtime does, until the turn ends', () => {
   const current = { ...tab('Running a command…'), phase: 'stopping' } as Tab
