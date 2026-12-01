@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Nuphos layer for agents that ship their own ACP server (Grok Build, Google
-// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor), and for Pi behind the pi-acp
+// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy), and for Pi behind the pi-acp
 // adapter. Claude Code and Codex get this layer by patching their Node adapters;
 // a native binary cannot be patched, so this process sits in front of it instead and
 // passes every frame through, except where a Nuphos session needs something:
@@ -134,6 +134,25 @@ export const PROVIDERS = {
     serialPrompts: true,
     // Its first session/new in a process waits seconds on Cursor's backend, the next ones do not.
     warm: true,
+  },
+  codebuddy: {
+    name: 'CodeBuddy',
+    command: ['codebuddy', '--acp'],
+    home: () => ({}),
+    // Its login file (codebuddy-login.mjs), always under the OS home, never XDG's directories.
+    shared: [
+      join(
+        process.platform === 'darwin'
+          ? join('Library', 'Application Support')
+          : join('.local', 'share'),
+        'CodeBuddyExtension',
+        'Data',
+        'Public',
+        'auth',
+      ),
+    ],
+    instruct: null,
+    serialPrompts: true,
   },
   pi: {
     name: 'Pi',

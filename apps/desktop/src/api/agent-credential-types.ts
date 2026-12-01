@@ -32,6 +32,7 @@ export type AgentCredentialSelection = {
   grafanaInstanceIds: string[]
   sonarqubeIntegrationIds: string[]
   notionIntegrationIds: string[]
+  figmaIntegrationIds: string[]
   upstashAccountIds: string[]
   cloudflareAccountIds: string[]
   instaboxAccountIds: string[]
@@ -194,6 +195,7 @@ export type AgentCredentialOptions = {
     label: string
     workspaceName: string | null
   }[]
+  figmaIntegrations: { integrationId: string; label: string; handle: string }[]
   upstashAccounts: {
     accountId: string
     label: string

@@ -17,10 +17,11 @@ export const LOCAL_AGENT_NAMES: Record<LocalAgentProvider, string> = {
   hermes: 'Hermes Agent',
   pi: 'Pi',
   cursor: 'Cursor',
+  codebuddy: 'CodeBuddy',
 }
 
 /**
- * Grok Build, Antigravity, OpenCode, DeepSeek Harness, Hermes Agent, Pi and Cursor run behind the image's
+ * Grok Build, Antigravity, OpenCode, DeepSeek Harness, Hermes Agent, Pi, Cursor and CodeBuddy run behind the image's
  * ACP shim, whose /home/node this home stands in for. openab runs their login wrapper under its own
  * HOME, so the shim and the wrapper are both told the CLI and the home.
  */
@@ -49,7 +50,7 @@ export function prepareShimHome(provider: LocalAgentProvider, userDir: string): 
 export const agentHomeName = (provider: LocalAgentProvider) =>
   provider === 'claude-code' ? 'claude-home' : `${provider}-home`
 
-/** Grok Build, DeepSeek Harness, Hermes Agent, Pi and Cursor are asked for no status:
+/** Grok Build, DeepSeek Harness, Hermes Agent, Pi, Cursor and CodeBuddy are asked for no status:
  *  their login is this file, as in the cloud runtime. */
 export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
   grok: '.grok/auth.json',
@@ -58,6 +59,8 @@ export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
   pi: '.pi/agent/auth.json',
   // Its file store (cursor-login.mjs): ~/.cursor on macOS, XDG's config directory elsewhere.
   cursor: process.platform === 'darwin' ? '.cursor/auth.json' : '.config/cursor/auth.json',
+  // codebuddy-login.mjs: its data directory under the OS home.
+  codebuddy: `${process.platform === 'darwin' ? 'Library/Application Support' : '.local/share'}/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`,
 }
 
 /** Whether the agent's home holds its login; undefined for an agent its CLI reports on. */
@@ -84,6 +87,7 @@ export const AGENT_HOME_UNAVAILABLE: Record<LocalAgentProvider, string> = {
   hermes: 'Nuphos could not prepare a separate Hermes Agent home on this computer.',
   pi: 'Nuphos could not prepare a separate Pi home on this computer.',
   cursor: 'Nuphos could not prepare a separate Cursor home on this computer.',
+  codebuddy: 'Nuphos could not prepare a separate CodeBuddy home on this computer.',
 }
 
 export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
@@ -99,4 +103,6 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
   pi: 'Install Pi with `npm install -g @earendil-works/pi-coding-agent` (Node.js 22.19 or newer) to run it as a local runtime.',
   cursor:
     'Install the Cursor CLI with `curl https://cursor.com/install -fsS | bash` to run it as a local runtime.',
+  codebuddy:
+    'Install CodeBuddy Code with `npm install -g @tencent-ai/codebuddy-code` to run it as a local runtime.',
 }

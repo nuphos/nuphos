@@ -31,6 +31,7 @@ const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   dsh: 'Sign-in did not complete. Start again and paste the full address the browser ends on.',
   pi: 'Sign-in did not complete. Start again and check the API key you entered.',
   cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
+  codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
 }
 
 async function controlEndpoint(teamId: string, runtimeId: string, userId?: string) {
@@ -254,7 +255,7 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    ['opencode', 'hermes', 'dsh', 'pi', 'cursor'].includes(provider),
+    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy'].includes(provider),
   )
 }
 

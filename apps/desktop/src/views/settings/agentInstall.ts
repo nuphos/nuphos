@@ -31,5 +31,6 @@ export const AGENT_INSTALL: Partial<
   cursor: { maker: 'cursor.com', install: 'curl -fsSL https://cursor.com/install | bash' },
   opencode: { maker: 'npmjs.com', install: 'npm install -g opencode-ai' },
   pi: { maker: 'npmjs.com', install: 'npm install -g @earendil-works/pi-coding-agent' },
+  codebuddy: { maker: 'npmjs.com', install: 'npm install -g @tencent-ai/codebuddy-code' },
   dsh: { maker: 'npmjs.com', install: 'npm install -g @deepseek-ai/dsh@latest' },
 }

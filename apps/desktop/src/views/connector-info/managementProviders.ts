@@ -27,6 +27,7 @@ export const ACCESS_EDITABLE_PROVIDERS: Partial<
   asana: 'asana',
   sentry: 'sentry',
   notion: 'notion',
+  figma: 'figma',
   resend: 'resend',
   sonarqube: 'sonarqube',
   vanta: 'vanta',

@@ -36,6 +36,7 @@ export function allCredentialAccessFromOptions(
       (integration) => integration.integrationId,
     ),
     trelloIntegrationIds: (options.trelloIntegrations ?? []).map((entry) => entry.integrationId),
+    figmaIntegrationIds: (options.figmaIntegrations ?? []).map((entry) => entry.integrationId),
     resendIntegrationIds: options.resendIntegrations.map((entry) => entry.integrationId),
     // Offline and long-gone registrations are listed too; a default takes only usable ones.
     deviceIds: options.devices
@@ -168,6 +169,7 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       options.secureframeIntegrations.length +
       options.resendIntegrations.length +
       (options.trelloIntegrations?.length ?? 0) +
+      (options.figmaIntegrations?.length ?? 0) +
       options.githubInstallations.length +
       options.gitlabBindings.length +
       options.grafanaInstances.length +
@@ -210,6 +212,7 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
       (access.secureframeIntegrationIds?.length ?? 0) +
       (access.resendIntegrationIds?.length ?? 0) +
       (access.trelloIntegrationIds?.length ?? 0) +
+      (access.figmaIntegrationIds?.length ?? 0) +
       (access.githubInstallationIds?.length ?? 0) +
       (access.gitlabBindingIds?.length ?? 0) +
       (access.grafanaInstanceIds?.length ?? 0) +
@@ -231,6 +234,7 @@ export function credentialAccessResponse(access: AgentCredentialAccess) {
     resendIntegrationIds: access.resendIntegrationIds ?? [],
     trelloIntegrationIds: access.trelloIntegrationIds ?? [],
     posthogIntegrationIds: access.posthogIntegrationIds ?? [],
+    figmaIntegrationIds: access.figmaIntegrationIds ?? [],
     plaudAccountIds: access.plaudAccountIds ?? [],
     deviceIds: access.deviceIds ?? [],
     updatedAt: access.updatedAt.toISOString(),
