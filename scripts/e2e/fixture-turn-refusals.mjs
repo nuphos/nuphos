@@ -1,10 +1,6 @@
 // Turns the fixture refuses, worded as OpenAB reports Claude Code's refusals.
 import { existsSync, writeFileSync } from 'node:fs'
 
-/** #3926: Claude Code's refusal for an account Anthropic holds for verification, as production logged it. */
-export const VERIFICATION_HOLD =
-  "API Error: Your account can't receive replies from Claude right now. You can find the next step in the Anthropic Verification Portal: https://portal.anthropic.com/verify?org=00000000-0000-4000-8000-000000000000"
-
 export function refuse(text, outOfUsage, turn) {
   // A session limit after the answer began, as Claude Code's adapter ends such a turn.
   if (text.includes('E2E_SESSION_LIMIT') && process.env.E2E_AGENT !== 'second') {
@@ -19,15 +15,6 @@ export function refuse(text, outOfUsage, turn) {
       { code: -32603 },
     )
   }
-  // While a scenario holds the account, a new Bot's setup turn is refused for verification.
-  if (
-    text.includes('The person just created you') &&
-    existsSync(`${process.env.E2E_ACP_LOG}.verification-hold`)
-  )
-    throw Object.assign(
-      new Error(`Internal error: ${VERIFICATION_HOLD}\n> {"errorKind":"verification_required"}`),
-      { code: -32603 },
-    )
   // #4873: the usage limit stopping Claude Code's automatic compaction, as production logged it.
   if (text.includes('E2E_COMPACTION_LIMIT'))
     throw Object.assign(
@@ -37,11 +24,7 @@ export function refuse(text, outOfUsage, turn) {
       { code: -32603 },
     )
   // A computer's own Codex, a broken npm install: codex-acp's startup error, its CLI's stderr.
-  if (
-    text.includes('E2E_CODEX_BROKEN') ||
-    (text.includes('The person just created you') &&
-      existsSync(`${process.env.E2E_ACP_LOG}.codex-broken-onboarding`))
-  )
+  if (text.includes('E2E_CODEX_BROKEN'))
     throw Object.assign(
       new Error(
         'Codex process has exited with code 1:\nError: spawn /Users/e2e/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex/codex ENOENT',
