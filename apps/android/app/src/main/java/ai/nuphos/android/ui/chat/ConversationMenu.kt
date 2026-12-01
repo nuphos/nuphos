@@ -21,7 +21,7 @@ import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 
 @Composable
-fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> Unit, onOpenDesktop: () -> Unit, onOpenConversation: (String) -> Unit, onChooseRuntime: (() -> Unit)? = null) {
+fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> Unit, onOpenDesktop: () -> Unit, onOpenConversation: (String) -> Unit, onOpenConnectors: () -> Unit, onChooseRuntime: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var open by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var share by remember(session, store.workspaceRevision) { mutableStateOf(false) }
@@ -74,7 +74,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
                 enabled = !busy && (!session.isBot || store.canArchiveBot(session.sessionId)), onClick = { open = false; archive = true })
     }
     }
-    if (dock && session.isOwner && session.canManage) BrowserDockDialog(session, store, onOpenDesktop, onOpenConversation) { dock = false }
+    if (dock && session.isOwner && session.canManage) BrowserDockDialog(session, store, onOpenDesktop, onOpenConversation, onOpenConnectors) { dock = false }
     if (share && session.shareable) {
         val sharing = remember(session) { session.sharingState() }
         ShareSessionSheet(sharing, ConversationActions.shareUrl(session.teamId, session.sessionId)) { share = false }

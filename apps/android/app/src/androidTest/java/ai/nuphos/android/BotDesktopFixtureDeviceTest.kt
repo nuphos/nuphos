@@ -71,6 +71,7 @@ class BotDesktopFixtureDeviceTest {
         Triple("task-new", "Draft the changelog", """"lastActiveAt":"2026-11-07T09:00:00Z","runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle"}"""),
     )
     private var dockHistory = false
+    private var dockSources = false
     private val dockOpenedTargets = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val dockWrites = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val dockOpen = java.util.concurrent.atomic.AtomicBoolean()
@@ -141,6 +142,12 @@ class BotDesktopFixtureDeviceTest {
                     .body(reply.toResponseBody(Http.jsonMedia)).build()
             }
             val body = when {
+                dockSources && path.endsWith("/favorites") ->
+                    """{"entries":[{"label":"Pinned release chat","key":"agent-session:chat-plain"},
+                        {"label":"Pinned Files","key":"team.files"}],"revision":1}"""
+                dockSources && path.endsWith("/connectors") ->
+                    """{"github":[{"id":"demo-source","accountLogin":"Preview Engineering"}],
+                        "notion":[{"id":"demo-notes","label":"Preview Notes"}]}"""
                 path.endsWith("/agent-runtimes") -> """{"runtimes":[]}"""
                 path.endsWith("/agent-runtimes/quota") -> """{"quotas":[]}"""
                 path.endsWith("/agent/devices") -> """{"devices":[
@@ -237,7 +244,13 @@ class BotDesktopFixtureDeviceTest {
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
     }
 
-    private fun render(chatId: String, taskNavigation: Boolean = false, listBots: Boolean = false) {
+    private fun render(
+        chatId: String,
+        taskNavigation: Boolean = false,
+        listBots: Boolean = false,
+        onLink: (String) -> Unit = {},
+        onOpenConnectors: () -> Unit = {},
+    ) {
         // As Home loads it: where a Bot's face and runtime come from.
         if (listBots) {
             inst.runOnMainSync { store.refresh() }
@@ -248,7 +261,8 @@ class BotDesktopFixtureDeviceTest {
         compose.setContent {
             NuphosTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    if (!taskNavigation) ChannelScreen(chatId, onBack = { fail("The chat closed itself") }, onLink = {})
+                    if (!taskNavigation) ChannelScreen(chatId, onBack = { fail("The chat closed itself") }, onLink = onLink,
+                        onOpenConnectors = onOpenConnectors)
                     else {
                         val nav = rememberNavController()
                         NavHost(nav, startDestination = "chat") {
@@ -322,6 +336,30 @@ class BotDesktopFixtureDeviceTest {
         val href = org.json.JSONObject(dockOpenedTargets.last()).getString("href")
         assertTrue(href.endsWith("?url=https%3A%2F%2Fexample.com%2F1"))
         assertEquals(listOf("open", "focus", "open", "focus", "view"), dockWrites.toList())
+    }
+
+    @Test fun browserDockListsFavoritesAndBoundSourcesAndOpensTheirDestinations() {
+        dockSources = true
+        val openedConnectors = java.util.concurrent.atomic.AtomicInteger()
+        val openedConversation = java.util.concurrent.atomic.AtomicReference<String>()
+        render("chat-box", listBots = true, onLink = { openedConversation.set(it) },
+            onOpenConnectors = { openedConnectors.incrementAndGet() })
+        val dock = compose.onNodeWithContentDescription("Dock")
+        dock.performClick()
+        compose.waitUntilExactlyOneExists(hasText("Pinned release chat"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Favorites").assertIsDisplayed()
+        capture("dock-favorites")
+        compose.onNodeWithText("Pinned release chat").performClick()
+        assertEquals("https://nuphos.ai/teams/${team.id}/agent/chat-plain", openedConversation.get())
+        dock.performClick()
+        compose.waitUntilExactlyOneExists(hasText("Preview Engineering"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Preview Notes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Source control").assertIsDisplayed()
+        compose.onNodeWithText("GitHub").assertIsDisplayed()
+        capture("dock-connected-sources")
+        compose.onNodeWithText("Preview Engineering").performClick()
+        assertEquals(1, openedConnectors.get())
+        assertTrue(dockWrites.isEmpty())
     }
 
     @Test fun browserDockFocusesAndConnectsToSelectedTab() {

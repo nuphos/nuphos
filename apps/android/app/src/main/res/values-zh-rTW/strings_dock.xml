@@ -11,4 +11,5 @@
     <string name="chat_dock_dashboards">儀表板</string>
     <string name="chat_dock_monitoring">監控</string>
     <string name="chat_dock_opened_on_mac">已在 Mac 上開啟 %1$s。</string>
+    <string name="chat_dock_favorites">我的最愛</string>
 </resources>

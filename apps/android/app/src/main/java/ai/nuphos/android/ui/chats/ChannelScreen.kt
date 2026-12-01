@@ -111,7 +111,7 @@ import androidx.compose.ui.res.stringResource
 /** A chat opened from the list, a link or a notification. It never runs an agent turn. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Unit, onOpenTask: ((String) -> Unit)? = null) {
+fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Unit, onOpenTask: ((String) -> Unit)? = null, onOpenConnectors: () -> Unit = {}) {
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
     val teamId = store.selectedTeam?.id
@@ -210,7 +210,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
     var desktop by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     var dock by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     if (dock && bot != null && bot.isOwner && bot.canManage) {
-        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store, onOpenDesktop = { desktop = true }, onOpenConversation = onLink) { dock = false }
+        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store, onOpenDesktop = { desktop = true }, onOpenConversation = onLink, onOpenConnectors = onOpenConnectors) { dock = false }
     }
     // Posts never carry the Bot's tool calls, so what it made comes from its own conversation,
     // already read and polled above, and only for a viewer who may open it.

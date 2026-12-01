@@ -182,7 +182,7 @@ class ConversationWatchFixtureDeviceTest {
                             androidx.compose.runtime.LaunchedEffect(session) { session.load() }
                             androidx.compose.foundation.layout.Column {
                                 androidx.compose.material3.Text("Synthetic shared conversation")
-                                ai.nuphos.android.ui.chat.ConversationMenu(session, store, {}, onOpenDesktop = {}, onOpenConversation = {})
+                                ai.nuphos.android.ui.chat.ConversationMenu(session, store, {}, onOpenDesktop = {}, onOpenConversation = {}, onOpenConnectors = {})
                             }
                         }
                     }
