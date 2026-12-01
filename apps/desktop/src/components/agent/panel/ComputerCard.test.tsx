@@ -129,7 +129,10 @@ test('the card shows the desktop live, takes it over full screen, and hands it b
   assert.equal(card.container.querySelector('img'), null)
   assert.match(card.container.textContent ?? '', /Computer · Studio Box/)
   assert.match(card.container.textContent ?? '', /Live/)
-  assert.match(card.container.textContent ?? '', /You sign in on Studio Box, and it stays signed in there\./)
+  assert.match(
+    card.container.textContent ?? '',
+    /You sign in on Studio Box, and it stays signed in there\./,
+  )
   assert.ok(card.button('Take over') && card.button('I’m done') && card.button('Skip'))
 
   await card.click('Take over')
