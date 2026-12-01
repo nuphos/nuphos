@@ -3,7 +3,7 @@ import { Check, CircleCheck, Monitor, MousePointer2, ShieldCheck } from 'lucide-
 import { useContext, useId } from 'react'
 
 import { COMPUTER_OPTIONS } from '../../../api/agent-input-request'
-import { useThisComputer } from '../../../hooks/useThisComputer'
+import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { isOwnScreen } from '../../../lib/ownScreen'
 import { DesktopScreen } from '../../../views/DesktopFrame'
@@ -51,7 +51,7 @@ export function ComputerCard({
     { toolCallId, question, options: [...COMPUTER_OPTIONS] },
     recorded?.option,
   )
-  const own = isOwnScreen(useThisComputer(), desktop)
+  const own = isOwnScreen(useLocalRuntimeState()?.machineDeviceIds, desktop)
   // One stream per card on screen: the same card may be drawn in the transcript and among open questions.
   const streamId = `computer:${toolCallId}:${useId()}`
   const live = useLiveDesktop(own ? undefined : streamId, {

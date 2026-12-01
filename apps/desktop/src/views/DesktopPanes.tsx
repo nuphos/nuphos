@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { api } from '../api'
 import { parseAtlasError } from '../api/errors'
-import { useThisComputer } from '../hooks/useThisComputer'
+import { useLocalRuntimeState } from '../hooks/useLocalRuntimeState'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
 import { isOwnScreen } from '../lib/ownScreen'
@@ -52,7 +52,10 @@ export function SessionDesktopView({
   const device = useSyncExternalStore(subscribeSessionDesktops, () =>
     conversationId ? sessionDesktopDevice(conversationId, display) : undefined,
   )
-  const own = isOwnScreen(useThisComputer(), { deviceId: deviceId ?? device, display })
+  const own = isOwnScreen(useLocalRuntimeState()?.machineDeviceIds, {
+    deviceId: deviceId ?? device,
+    display,
+  })
   const { host, phase, holding, hold, retry } = useLiveDesktop(own ? undefined : tabId, {
     teamId,
     sessionId: conversationId,

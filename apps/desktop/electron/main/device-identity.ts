@@ -72,6 +72,21 @@ export function readDeviceIdentity(): DeviceIdentity {
   return cached
 }
 
+let machine: string[] | undefined
+
+/**
+ * Every id this machine runs Nuphos as: this app's, and `nuphos agent`'s (cli-host.ts) when it
+ * runs here too. Their screen is the same one, so a card for either is this window's own screen.
+ */
+export function machineDeviceIds(): string[] {
+  if (machine) return machine
+  const key = readMachineKey()
+
+  machine = [readDeviceIdentity().deviceId, ...(key ? [stableDeviceId(key, 'cli')] : [])]
+
+  return machine
+}
+
 export function setDeviceLabel(label: string): DeviceIdentity {
   const trimmed = label.trim()
   const current = readDeviceIdentity()
