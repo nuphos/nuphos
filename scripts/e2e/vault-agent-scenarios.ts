@@ -41,10 +41,10 @@ export const vaultAgentScenarios: Scenario[] = [
       await newTask(page)
       await send(page, `List it E2E_CALL vault_list {"label":"List"} E2E_DELIVERY:vault-listed`)
       await page.getByText('ACK E2E_DELIVERY:vault-listed').waitFor()
-      const listed = answerOf<{ shared?: { items: { userId: string; item: string }[] } }>(
+      const listed = answerOf<{ items?: { userId: string; item: string }[] }>(
         await calledTool(stack, 'vault_list'),
       )
-      const owner = listed.shared?.items.find((entry) => entry.item === 'agent-token')?.userId
+      const owner = listed.items?.find((entry) => entry.item === 'agent-token')?.userId
 
       if (!owner) throw new Error(`vault_list did not list the item: ${JSON.stringify(listed)}`)
       const args = JSON.stringify({ label: 'Open', owner, item: 'agent-token' })
