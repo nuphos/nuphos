@@ -9,8 +9,6 @@ struct ComputerPreview: View {
     /// The conversation that asked: its display is reached through it.
     let sessionId: String
     let desktop: AgentConversation.ComputerDesktop
-    /// The Bot whose computer it is, named in the sign-in note.
-    let bot: String
     /// Answers the question with I'm done.
     let done: () -> Void
 
@@ -60,7 +58,7 @@ struct ComputerPreview: View {
             .disabled(live?.phase != .live)
             .opacity(live?.phase == .live ? 1 : 0.45)
             .accessibilityIdentifier("computer.takeOver")
-            Label(String(localized: "You sign in on \(desktop.title), \(bot)’s computer, and it stays signed in there. The site may email you about a sign-in from a new device."),
+            Label(String(localized: "You sign in on \(desktop.title), and it stays signed in there. The site may email you about a sign-in from a new device."),
                   systemImage: "checkmark.shield")
                 .font(Theme.Text.caption)
                 .foregroundStyle(Theme.muted)

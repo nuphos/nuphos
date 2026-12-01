@@ -5602,7 +5602,7 @@
   "You haven't started any tasks yet.": "คุณยังไม่ได้เริ่มงานใดเลย",
   "You mentioned {names}, but they are not in this task yet.": "คุณกล่าวถึง {names} แต่ยังไม่ได้อยู่ในงานนี้",
   "You pay for the vCPU of running computers; each computer counts at its own size.": "คุณจ่ายตาม vCPU ของคอมพิวเตอร์ที่กำลังทำงาน โดยคิดตามขนาดของแต่ละเครื่อง",
-  "You sign in on {computer}, {bot}’s computer, and it stays signed in there. The site may email you about a sign-in from a new device.": "คุณลงชื่อเข้าใช้บน {computer} ซึ่งเป็นคอมพิวเตอร์ของ {bot} และจะยังคงลงชื่อเข้าใช้อยู่ที่นั่น เว็บไซต์อาจส่งอีเมลแจ้งการลงชื่อเข้าใช้จากอุปกรณ์ใหม่",
+  "You sign in on {computer}, and it stays signed in there. The site may email you about a sign-in from a new device.": "คุณลงชื่อเข้าใช้บน {computer} และจะยังคงลงชื่อเข้าใช้อยู่ที่นั่น เว็บไซต์อาจส่งอีเมลแจ้งการลงชื่อเข้าใช้จากอุปกรณ์ใหม่",
   "You stay signed in to the others, and can switch back any time.": "บัญชีอื่นยังคงลงชื่อเข้าใช้อยู่ และสลับกลับได้ทุกเมื่อ",
   "You'll lose access until someone invites you back.": "คุณจะเสียสิทธิ์เข้าถึงจนกว่าจะมีคนเชิญคุณกลับมา",
   "You're all caught up": "คุณจัดการทุกอย่างเรียบร้อยแล้ว",
