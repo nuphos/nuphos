@@ -1,12 +1,11 @@
 // One desktop per Linux computer (#5547): the agents' env names the wrapper Claude
 // runs as each session's `nuphos-desktop` MCP server (desktop-session.mjs), all on
-// the same display, and a reaper ends it once no session uses it.
+// the same display, which stays up until the computer restarts and starts again
+// on the next session's first desktop call.
 
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, watch } from 'node:fs'
 import path from 'node:path'
-
-const REAP_EVERY_MS = 60_000
 
 export type SessionDesktop = { display: number; sessionId: string }
 
@@ -61,10 +60,10 @@ export function desktopStatus(wrapper: string, pool: string) {
   return { desktops: listDesktops(wrapper, pool), desktopOpen: true }
 }
 
-/** Opens the computer's desktop for `sessionId` by hand, held by this host until nobody watches it. */
+/** Opens the computer's desktop for `sessionId` by hand, or for a `computer` card. */
 export function openDesktop(wrapper: string, pool: string, sessionId: string): Promise<number> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [wrapper, 'open', pool, sessionId, String(process.pid)], {
+    const child = spawn(process.execPath, [wrapper, 'open', pool, sessionId], {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let out = ''
@@ -143,9 +142,6 @@ export function enableDesktopPool(bundleRoot: string, dataDir: string): string |
 
   process.env.NUPHOS_DESKTOP_SESSION = wrapper
   process.env.NUPHOS_DESKTOP_POOL = pool
-  setInterval(() => {
-    spawn(process.execPath, [wrapper, 'reap', pool], { stdio: 'ignore' }).on('error', () => {})
-  }, REAP_EVERY_MS).unref()
 
   return pool
 }
