@@ -27,7 +27,8 @@ export async function computerDesktop(
   if (!conversation) return NO_DESKTOP
   // A Task in the cloud has no computer of its own, but may still hand over a selected one.
   const own = conversation.runtimeId ? parseLocalRuntimeId(conversation.runtimeId) : undefined
-  const ref = device && device !== own?.deviceId ? await selectedComputer(conversation, device) : own
+  const ref =
+    device && device !== own?.deviceId ? await selectedComputer(conversation, device) : own
 
   if (!ref)
     return device

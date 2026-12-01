@@ -126,7 +126,7 @@ async function ownedDesktopHost(
 
     return desktopHost(other.ref, owner, presence, other.invited)
   }
-  if (!ref) throw notFound()
+  if (!ref || !conversation.runtimeId) throw notFound()
   if (conversation.userId !== userId) {
     const invited =
       display === undefined
