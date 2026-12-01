@@ -22,6 +22,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let dsh = Self(rawValue: "dsh")
         static let pi = Self(rawValue: "pi")
         static let cursor = Self(rawValue: "cursor")
+        static let codebuddy = Self(rawValue: "codebuddy")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -129,6 +130,7 @@ extension RuntimeInstance.Provider {
         case "dsh": "DeepSeek Harness"
         case "pi": "Pi"
         case "cursor": "Cursor"
+        case "codebuddy": "CodeBuddy"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
         }

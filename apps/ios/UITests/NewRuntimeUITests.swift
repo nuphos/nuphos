@@ -58,7 +58,7 @@ final class NewRuntimeUITests: XCTestCase {
         app.buttons["new-runtime-device:macbook"].tap()
 
         // Antigravity's sign-in is the computer's own, so there is none to add.
-        let order = ["claude-code", "codex", "grok", "opencode", "dsh", "hermes", "pi", "cursor"]
+        let order = ["claude-code", "codex", "grok", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy"]
         for provider in order {
             XCTAssertTrue(app.buttons["provider-\(provider)"].waitForExistence(timeout: 15),
                           "\(provider) is missing from the New runtime list")

@@ -18,6 +18,7 @@ export const LOCAL_AGENT_PROVIDERS = [
   'hermes',
   'pi',
   'cursor',
+  'codebuddy',
 ] as const
 
 export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
@@ -178,6 +179,7 @@ export const localRuntimeStatusSchema = z.object({
     hermes: localAgentStatusSchema.optional(),
     pi: localAgentStatusSchema.optional(),
     cursor: localAgentStatusSchema.optional(),
+    codebuddy: localAgentStatusSchema.optional(),
   }),
   backendUrl: z.string().url().max(500).optional(),
 })

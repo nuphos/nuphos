@@ -10,6 +10,7 @@ import {
  *  invalid instance, which says nothing about updating (#5082). */
 const FIRST_HOST: Partial<Record<LocalAgentProvider, { desktop: string; cli: string }>> = {
   cursor: { desktop: '0.137.0', cli: '0.30.0' },
+  codebuddy: { desktop: '0.147.0', cli: '0.33.1' },
 }
 
 const below = (running: string | undefined, floor: string) =>
