@@ -5602,7 +5602,7 @@
   "You haven't started any tasks yet.": "你还没有启动过任何任务。",
   "You mentioned {names}, but they are not in this task yet.": "你提到了 {names}，但对方尚未加入此任务。",
   "You pay for the vCPU of running computers; each computer counts at its own size.": "按运行中电脑的 vCPU 计费，每台电脑按其自身规格计算。",
-  "You sign in on {computer}, {bot}’s computer, and it stays signed in there. The site may email you about a sign-in from a new device.": "你在 {bot} 的电脑 {computer} 上登录，登录状态会保留在那里。该网站可能会发邮件通知你有新设备登录。",
+  "You sign in on {computer}, and it stays signed in there. The site may email you about a sign-in from a new device.": "你在 {computer} 上登录，登录状态会保留在那里。该网站可能会发邮件通知你有新设备登录。",
   "You stay signed in to the others, and can switch back any time.": "其他账号会保持登录，随时可以切换回去。",
   "You'll lose access until someone invites you back.": "在有人重新邀请你之前，你将无法访问。",
   "You're all caught up": "你已处理完所有事项",

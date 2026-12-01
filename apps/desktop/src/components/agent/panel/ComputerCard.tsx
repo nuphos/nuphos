@@ -147,8 +147,8 @@ export function ComputerCard({
         <p className="flex gap-1.5 px-1 text-[12px] leading-[17px] text-tertiary">
           <ShieldCheck aria-hidden className="mt-0.5 size-[13px] shrink-0" />
           {t(
-            'You sign in on {computer}, {bot}’s computer, and it stays signed in there. The site may email you about a sign-in from a new device.',
-            { computer: desktop.title, bot },
+            'You sign in on {computer}, and it stays signed in there. The site may email you about a sign-in from a new device.',
+            { computer: desktop.title },
           )}
         </p>
       )}

@@ -5602,7 +5602,7 @@
   "You haven't started any tasks yet.": "Todavía no has iniciado ninguna tarea.",
   "You mentioned {names}, but they are not in this task yet.": "Mencionaste a {names}, pero aún no están en esta tarea.",
   "You pay for the vCPU of running computers; each computer counts at its own size.": "Pagas por las vCPU de las computadoras en ejecución; cada computadora cuenta según su tamaño.",
-  "You sign in on {computer}, {bot}’s computer, and it stays signed in there. The site may email you about a sign-in from a new device.": "Inicias sesión en {computer}, la computadora de {bot}, y la sesión queda iniciada allí. El sitio puede enviarte un correo sobre un inicio de sesión desde un dispositivo nuevo.",
+  "You sign in on {computer}, and it stays signed in there. The site may email you about a sign-in from a new device.": "Inicias sesión en {computer} y la sesión queda iniciada allí. El sitio puede enviarte un correo sobre un inicio de sesión desde un dispositivo nuevo.",
   "You stay signed in to the others, and can switch back any time.": "Seguirás con la sesión iniciada en las demás y podrás volver cuando quieras.",
   "You'll lose access until someone invites you back.": "Perderás el acceso hasta que alguien vuelva a invitarte.",
   "You're all caught up": "Estás al día",

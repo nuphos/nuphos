@@ -847,7 +847,7 @@ final class InboxUITests: XCTestCase {
         let title = app.descendants(matching: .any)["computer.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "The question did not open")
         XCTAssertEqual(title.label, "Computer · Northwind Box")
-        XCTAssertTrue(app.descendants(matching: .any)["computer.signInNote"].label.hasPrefix("You sign in on Northwind Box, Avery’s computer"))
+        XCTAssertTrue(app.descendants(matching: .any)["computer.signInNote"].label.hasPrefix("You sign in on Northwind Box, and it stays signed in there."))
         for option in ["I'm done", "Skip"] { XCTAssertTrue(app.buttons[option].exists, "No \(option)") }
         let takeOver = app.buttons["computer.takeOver"]
         guard server != nil else {
