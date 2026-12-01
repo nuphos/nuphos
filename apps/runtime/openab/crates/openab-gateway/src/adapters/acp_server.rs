@@ -236,7 +236,7 @@ pub struct AcpConfig {
     /// browser-set `Origin` is rejected; non-browser clients (no `Origin`) are unaffected.
     pub allowed_origins: Vec<String>,
     /// Command `_openab/runtime/login` runs to drive a provider's interactive sign-in
-    /// (`OPENAB_RUNTIME_LOGIN_COMMAND`, whitespace-separated argv). Unset → the method
+    /// (`OPENAB_RUNTIME_LOGIN_COMMAND`, whitespace-separated or a JSON array). Unset → the method
     /// reports that this runtime has no sign-in.
     pub login_command: Option<LoginCommand>,
     /// Files, `:`-separated, any one of whose presence means the provider CLI in this
