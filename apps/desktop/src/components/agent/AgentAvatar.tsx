@@ -21,7 +21,6 @@ export function AgentAvatar({
   provider,
   size = 24,
   sidebar = false,
-  clustered = false,
   animated = false,
   face = true,
   showBadge = true,
@@ -35,8 +34,6 @@ export function AgentAvatar({
   provider?: AgentProvider | null
   size?: number
   sidebar?: boolean
-  /** Group chat faces are clipped to their individual circles. */
-  clustered?: boolean
   /** Loops the idle loop while this agent has a running turn. Message rows keep it off; hover still plays it once. */
   animated?: boolean
   /** False: only the Runtime icon, in main's sidebar box (a Tasks row). */
@@ -95,7 +92,7 @@ export function AgentAvatar({
               />
             </>
           )}
-          {showBadge && !clustered && provider && (
+          {showBadge && provider && (
             <AgentRuntimeBadge provider={provider} size={badgeSize} inset={badgeInset} />
           )}
         </>

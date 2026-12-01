@@ -45,6 +45,7 @@ export function ChatIcon({
   className?: string
 }) {
   const override = useContext(ChatIconSize)
+  // The pin shelf draws faces larger than a sidebar row's 36px, so its explicit size turns that off.
   const sidebar = inSidebar && override === undefined
   const size = override ?? (sidebar ? 36 : given)
   const members = (faces ?? []).slice(0, CHAT_CLUSTER.length)
@@ -82,7 +83,7 @@ export function ChatIcon({
               ...(mask && { maskImage: mask, maskComposite: 'intersect' }),
             }}
           >
-            <Face face={face} size={disc} clustered looping={index === 0 && looping} />
+            <Face face={face} size={disc} showBadge={false} looping={index === 0 && looping} />
           </span>
         )
       })}
@@ -127,13 +128,14 @@ function Face({
   face,
   size,
   sidebar,
-  clustered = false,
+  showBadge,
   looping,
 }: {
   face: ChannelFace
   size: number
   sidebar?: boolean
-  clustered?: boolean
+  /** False inside a group chat's cluster, whose faces carry no badge. */
+  showBadge?: boolean
   looping?: boolean
 }) {
   return face.agent ? (
@@ -144,8 +146,7 @@ function Face({
       provider={face.agent.provider}
       size={size}
       sidebar={sidebar}
-      clustered={clustered}
-      showBadge={!clustered}
+      showBadge={showBadge}
       looping={looping}
     />
   ) : (
