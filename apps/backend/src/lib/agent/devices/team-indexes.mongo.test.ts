@@ -28,6 +28,11 @@ async function indexUses(name: string): Promise<number> {
 describe.skipIf(!process.env.TEST_MONGODB_URI)('agent device team indexes', () => {
   beforeAll(async () => {
     await connectDb()
+    // The first boot of a new deployment: the collection does not exist yet.
+    await agentDevices()
+      .drop()
+      .catch(() => {})
+    await Promise.all([setupAgentDeviceIndexes(), setupDeviceGrantIndexes()])
     // What an older release leaves behind: partial indexes a team filter never matches.
     await agentDevices().createIndex(
       { 'shares.teamId': 1 },
@@ -37,8 +42,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('agent device team indexes', () =
       { 'access.teamId': 1 },
       { partialFilterExpression: { 'access.0': { $exists: true } }, name: 'agent_device_access' },
     )
-    await setupAgentDeviceIndexes()
-    await setupDeviceGrantIndexes()
+    await Promise.all([setupAgentDeviceIndexes(), setupDeviceGrantIndexes()])
 
     const now = new Date()
     const grant = { teamId: TEAM, everyone: true, userIds: [], managerIds: [] }
@@ -74,8 +78,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('agent device team indexes', () =
   })
 
   test('setup drops the partial indexes and is safe to run again', async () => {
-    await setupAgentDeviceIndexes()
-    await setupDeviceGrantIndexes()
+    await Promise.all([setupAgentDeviceIndexes(), setupDeviceGrantIndexes()])
     const names = (await agentDevices().indexes()).map((index) => index.name)
 
     expect(names).toContain('agent_device_access_team')

@@ -21,12 +21,13 @@ export { teamGrant }
 
 /** Indexes grants, then moves access stored the old way into them, before any request reads it. */
 export async function setupDeviceGrantIndexes(): Promise<void> {
+  // Created first, so the collection exists for the drops below on a fresh database.
+  await agentDevices().createIndex({ 'access.teamId': 1 }, { name: 'agent_device_access_team' })
   // A filter on 'access.teamId' never implies the old partial filter on 'access.0', so the
   // planner never used that index and every grant lookup scanned the collection.
   await dropIndexIfPresent('agent_device_access')
   // Left by the per-team shares that grants replaced; nothing writes or reads 'shares' now.
   await dropIndexIfPresent('agent_device_shares')
-  await agentDevices().createIndex({ 'access.teamId': 1 }, { name: 'agent_device_access_team' })
   const migrated = await migrateDeviceAccessGrants()
 
   if (migrated > 0)
