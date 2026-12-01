@@ -30,12 +30,9 @@ import {
 import { cnCloudScoped } from '@/routes/agent-sessions/cn-clouds'
 import { projectScoped } from '@/routes/agent-sessions/gcp'
 import { asanaScoped, jiraScoped, linearScoped } from '@/routes/agent-sessions/issue-trackers'
-import { plaudScoped } from '@/routes/agent-sessions/plaud'
-import { posthogScoped } from '@/routes/agent-sessions/posthog'
-import { resendScoped, sentryScoped } from '@/routes/agent-sessions/resend-sentry'
 import { requireCloudCredentialRole } from '@/routes/agent-sessions/shared'
 import { tailscaleScoped } from '@/routes/agent-sessions/tailscale'
-import { trelloScoped } from '@/routes/agent-sessions/trello'
+import { sessionScopedConnectors } from '@/routes/agent-sessions/token-connectors'
 import { uptimeKumaScoped } from '@/routes/agent-sessions/uptime-kuma'
 import { zeaburScoped } from '@/routes/agent-sessions/zeabur'
 import { fileTransfersRoutes } from '@/routes/file-transfers'
@@ -235,11 +232,7 @@ teamScoped.route('/uptime-kuma-instances/:instanceId', uptimeKumaScoped)
 teamScoped.route('/linear-workspaces/:bindingId', linearScoped)
 teamScoped.route('/jira-sites/:bindingId', jiraScoped)
 teamScoped.route('/asana-accounts/:bindingId', asanaScoped)
-teamScoped.route('/resend-integrations/:integrationId', resendScoped)
-teamScoped.route('/trello-integrations/:integrationId', trelloScoped)
-teamScoped.route('/sentry-accounts/:bindingId', sentryScoped)
-teamScoped.route('/posthog-integrations/:integrationId', posthogScoped)
-teamScoped.route('/plaud-accounts/:bindingId', plaudScoped)
+teamScoped.route('/', sessionScopedConnectors)
 teamScoped.route('/tailscale-clients/:clientId', tailscaleScoped)
 teamScoped.route('/zeabur-providers/:zeaburId', zeaburScoped)
 

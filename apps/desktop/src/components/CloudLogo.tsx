@@ -35,6 +35,7 @@ type Props = {
     | 'secureframe'
     | 'sonarqube'
     | 'notion'
+    | 'figma'
     | 'upstash'
     | 'resend'
     | 'instabox'
@@ -87,6 +88,7 @@ const SRC = {
   // Notion's brand mark is monochrome; render white on the dark sidebar and
   // swap to black in light theme (same split as GitHub/Tailscale below).
   notion: '/notion-dark.svg',
+  figma: '/figma.svg',
   upstash: 'https://cdn.simpleicons.org/upstash/00E9A3',
   // Resend's mark is monochrome; no local asset, keep the CDN source.
   resend: 'https://cdn.simpleicons.org/resend/FFFFFF',

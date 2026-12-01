@@ -36,6 +36,7 @@ import type {
   SecureframeIntegration,
   SentryAccount,
   PlaudAccount,
+  FigmaIntegration,
   PosthogIntegration,
   SlackInstallation,
   SlackLinkedChannelsSummary,
@@ -93,6 +94,7 @@ export type AccountSet = {
   sentry: SentryAccount[]
   posthog: PosthogIntegration[]
   plaud: PlaudAccount[]
+  figma: FigmaIntegration[]
   discordConnection?: DiscordConnection | null
   slackInstallation: SlackInstallation | null
   slackLinkedChannels: SlackLinkedChannelsSummary | null

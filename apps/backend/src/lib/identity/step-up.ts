@@ -47,6 +47,7 @@ const CONNECTORS = [
   'tencent-accounts',
   'trello-integrations',
   'upstash-accounts',
+  'figma-integrations',
   'uptime-kuma-instances',
   'vanta-integrations',
   'volcengine-accounts',
