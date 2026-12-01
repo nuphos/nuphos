@@ -12,4 +12,6 @@
     <string name="chat_dock_monitoring">モニタリング</string>
     <string name="chat_dock_opened_on_mac">Macで%1$sを開きました。</string>
     <string name="chat_dock_favorites">お気に入り</string>
+    <string name="chat_dock_search_destinations">移動先または履歴を検索</string>
+    <string name="chat_dock_search_for">「%1$s」を検索</string>
 </resources>

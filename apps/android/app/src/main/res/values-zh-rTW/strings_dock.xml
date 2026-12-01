@@ -12,4 +12,6 @@
     <string name="chat_dock_monitoring">監控</string>
     <string name="chat_dock_opened_on_mac">已在 Mac 上開啟 %1$s。</string>
     <string name="chat_dock_favorites">我的最愛</string>
+    <string name="chat_dock_search_destinations">搜尋頁面或記錄</string>
+    <string name="chat_dock_search_for">搜尋「%1$s」</string>
 </resources>

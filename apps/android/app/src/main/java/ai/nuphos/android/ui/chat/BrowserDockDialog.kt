@@ -114,7 +114,7 @@ internal fun BrowserDockDialog(
         val response = Http.json.decodeFromString<BrowserDock>(request("GET"))
         val dock = response.dock ?: response
         tabs = dock.tabs.filter { it.kind == "team.browser" }
-        recent = dock.recent.take(6)
+        recent = dock.recent
     }
     suspend fun runAction(action: suspend () -> Unit) {
         busy = true
@@ -161,7 +161,11 @@ internal fun BrowserDockDialog(
 
     val focusManager = LocalFocusManager.current
     val addressFocus = remember { FocusRequester() }
-    val url = address.trim().toHttpUrlOrNull()
+    val query = address.trim()
+    val searchAction = remember(query) { dockSearchAction(query) }
+    val searchTerms = remember(query) { dockSearchTerms(query) }
+    val workspaceLabel = stringResource(R.string.chat_dock_workspace)
+    val workspace = DockWorkspaceItem.entries.filter { it != DockWorkspaceItem.Desktop || session.canOpenDesktop }
 
     fun teamPath(page: String, segment: String? = null, url: HttpUrl? = null): String {
         val target = path.newBuilder().encodedPath("/").addPathSegment("teams")
@@ -172,21 +176,16 @@ internal fun BrowserDockDialog(
         return target.encodedPath + (target.encodedQuery?.let { "?$it" } ?: "")
     }
 
-    fun openAddress(destination: HttpUrl, showViewer: Boolean) {
+    fun openAddress(destination: HttpUrl) {
         if (busy) return
         focusManager.clearFocus()
         scope.launch {
             runAction {
                 val body = JsonValue.obj("href" to JsonValue.Str(teamPath("browser", url = destination)))
-                val response = request("POST", body = body)
-                if (showViewer) {
-                    val tab = Http.json.decodeFromString<OpenedDockTab>(response).id
-                    request("POST", tab, focus = true)
-                    selected = tab
-                } else {
-                    address = ""
-                    refresh()
-                }
+                val tab = Http.json.decodeFromString<OpenedDockTab>(request("POST", body = body)).id
+                request("POST", tab, focus = true)
+                address = ""
+                selected = tab
             }
         }
     }
@@ -218,7 +217,7 @@ internal fun BrowserDockDialog(
         val address = if (page == "browser") target?.queryParameter("url") else null
         val web = (url ?: address)?.toHttpUrlOrNull()
         if (web != null) {
-            openAddress(web, showViewer = true)
+            openAddress(web)
             return
         }
         when {
@@ -231,6 +230,27 @@ internal fun BrowserDockDialog(
             page == "browser" && address == null -> addressFocus.requestFocus()
             href != null -> openOnMac(title, "href", href)
             key != null -> openOnMac(title, "page", key)
+        }
+    }
+
+    @Composable
+    fun RecentRow(entry: DockRecent) {
+        val title = entry.title.ifBlank { entry.url ?: entry.href }
+        val page = path.resolve(entry.href)?.pathSegments?.getOrNull(2)
+        val icon = DockWorkspaceItem.entries.firstOrNull { it.page == page }?.icon
+            ?: if (entry.url != null) R.drawable.dock_lucide_globe else R.drawable.dock_lucide_monitor
+        DockDestinationRow(title, entry.url, icon, !busy) { openDestination(title, entry.href, entry.url) }
+    }
+
+    @Composable
+    fun WorkspaceRow(item: DockWorkspaceItem, title: String, detail: String? = null) {
+        DockDestinationRow(title, detail, item.icon, !busy) {
+            when (item) {
+                DockWorkspaceItem.Browser -> addressFocus.requestFocus()
+                DockWorkspaceItem.Desktop -> { onClose(); onOpenDesktop() }
+                DockWorkspaceItem.RuntimeTerminal -> openOnMac(title, "href", teamPath(item.page, "runtime"))
+                else -> openOnMac(title, "page", "team.${item.page}")
+            }
         }
     }
 
@@ -298,40 +318,41 @@ internal fun BrowserDockDialog(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { url?.let { openAddress(it, showViewer = false) } }),
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Text, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { searchAction?.let { openAddress(it.url) } }),
                 decorationBox = { content ->
                     Box(Modifier.fillMaxWidth().background(card, RoundedCornerShape(percent = 50)).padding(horizontal = 16.dp, vertical = 14.dp)) {
-                        if (address.isEmpty()) Text(stringResource(R.string.chat_dock_web_address), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (light) 0.62f else 0.78f), style = MaterialTheme.typography.bodyMedium)
+                        if (address.isEmpty()) Text(stringResource(R.string.chat_dock_search_destinations), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (light) 0.62f else 0.78f), style = MaterialTheme.typography.bodyMedium)
                         content()
                     }
                 },
             )
-            if (url != null) {
-                Surface(onClick = { openAddress(url, showViewer = false) }, modifier = Modifier.padding(top = 12.dp), enabled = !busy, shape = RoundedCornerShape(18.dp), color = card) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.dock_lucide_globe), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(stringResource(R.string.chat_dock_open_address, address.trim()), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
             openedOnMac?.let { title ->
                 Text(stringResource(R.string.chat_dock_opened_on_mac, title), style = MaterialTheme.typography.bodyMedium)
             }
-            if (address.isBlank()) {
+            if (searchAction != null) {
+                Surface(shape = RoundedCornerShape(16.dp), color = card) {
+                    Column {
+                        val actionLabel = if (searchAction.isAddress) {
+                            stringResource(R.string.chat_dock_open_address, searchAction.url.toString())
+                        } else {
+                            stringResource(R.string.chat_dock_search_for, query)
+                        }
+                        DockDestinationRow(actionLabel, null, R.drawable.dock_lucide_globe, !busy) {
+                            openAddress(searchAction.url)
+                        }
+                        recent.filter { matchesDockSearch(searchTerms, "${it.title} ${it.url.orEmpty()}") }
+                            .forEach { RecentRow(it) }
+                        workspace.forEach { item ->
+                            val title = stringResource(item.title)
+                            if (matchesDockSearch(searchTerms, title)) WorkspaceRow(item, title, workspaceLabel)
+                        }
+                    }
+                }
+            } else {
                 if (recent.isNotEmpty()) {
                     DockSection(stringResource(R.string.chat_dock_recent), card) {
-                        recent.forEach { entry ->
-                            val title = entry.title.ifBlank { entry.url ?: entry.href }
-                            val page = path.resolve(entry.href)?.pathSegments?.getOrNull(2)
-                            val icon = DockWorkspaceItem.entries.firstOrNull { it.page == page }?.icon
-                                ?: if (entry.url != null) R.drawable.dock_lucide_globe else R.drawable.dock_lucide_monitor
-                            DockDestinationRow(title, entry.url, icon, !busy) { openDestination(title, entry.href, entry.url) }
-                        }
+                        recent.take(6).forEach { RecentRow(it) }
                     }
                 }
                 if (favorites.isNotEmpty()) {
@@ -347,20 +368,8 @@ internal fun BrowserDockDialog(
                         }
                     }
                 }
-                DockSection(stringResource(R.string.chat_dock_workspace), card) {
-                    DockWorkspaceItem.entries.forEach { item ->
-                        if (item != DockWorkspaceItem.Desktop || session.canOpenDesktop) {
-                            val title = stringResource(item.title)
-                            DockDestinationRow(title, null, item.icon, !busy) {
-                                when (item) {
-                                    DockWorkspaceItem.Browser -> addressFocus.requestFocus()
-                                    DockWorkspaceItem.Desktop -> { onClose(); onOpenDesktop() }
-                                    DockWorkspaceItem.RuntimeTerminal -> openOnMac(title, "href", teamPath(item.page, "runtime"))
-                                    else -> openOnMac(title, "page", "team.${item.page}")
-                                }
-                            }
-                        }
-                    }
+                DockSection(workspaceLabel, card) {
+                    workspace.forEach { item -> WorkspaceRow(item, stringResource(item.title)) }
                 }
                 val bindingsByProvider = sources.rows.groupBy { it.provider }
                 ConnectorCatalog.categoryOrder.forEach { category ->

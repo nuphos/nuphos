@@ -12,4 +12,6 @@
     <string name="chat_dock_monitoring">การตรวจสอบ</string>
     <string name="chat_dock_opened_on_mac">เปิด %1$s บน Mac ของคุณแล้ว</string>
     <string name="chat_dock_favorites">รายการโปรด</string>
+    <string name="chat_dock_search_destinations">ค้นหาปลายทางหรือประวัติ</string>
+    <string name="chat_dock_search_for">ค้นหา “%1$s”</string>
 </resources>
