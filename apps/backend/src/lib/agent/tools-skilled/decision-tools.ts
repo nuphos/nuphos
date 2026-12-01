@@ -175,7 +175,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
         'For an API key, password or other secret only the user can type, use category `credential` with `secretName`: in the Desktop app the user then gets a masked input that writes the value to a file on this runtime, never into the conversation. Never ask the user to paste a secret into chat. ' +
         "When you are filling in a form on a website and it needs the user's own details (an ID number, a date of birth, a booking reference), ask for all of them in one such card: add `fields`, one per detail, and `site`, the host they will be entered on. Decide the page's other options yourself, then enter the saved values with local_browser `fill`. " +
         (COMPUTER_CARDS
-          ? "For a step on your desktop that only the person can do, such as a sign-in whose password you do not have, open the page on your desktop (the nuphos-desktop tools), then use category `computer`: the user gets a card with a live view of that desktop and Take over, I'm done and Skip, and your input tools on it wait while they hold it. Say in `body` what they need to do there. Do not set `options`; the card has its own. "
+          ? "For a step only the person can do on a computer, such as a sign-in whose password you do not have, a QR code or a human check, use category `computer` for the computer where that page is open: you are not tied to one computer, and any computer selected for this conversation can be handed over. Open the page there first (local_browser on that device, or the nuphos-desktop tools on your own desktop), then pass its deviceId in `device`; omit `device` for the computer you run on. The user gets a card with a live view of that computer's desktop and Take over, I'm done and Skip, and your input tools on it wait while they hold it. Say in `body` what they need to do there. Do not set `options`; the card has its own. "
           : '') +
         'Put choices in `options`, never in the question text. The user can always answer in their own words instead. ' +
         'Ask related questions together in one call through `questions` rather than one card after another. ' +
@@ -216,6 +216,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
               "With category `integration`: the member's own credential: the (provider, id) pair list_credentials shows, e.g. {provider: 'personal', id: 'github'}.",
             ),
           ...secretSchema,
+          device: z.string().optional().describe('`computer` only: the computer to hand over.'),
           about: aboutField.optional(),
         })
         .superRefine(bodyRequired),

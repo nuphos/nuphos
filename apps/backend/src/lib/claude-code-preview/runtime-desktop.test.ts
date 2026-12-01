@@ -10,10 +10,10 @@ import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
 import {
   openRuntimeDesktop,
-  runtimeDesktopEvents,
   runtimeDesktopSessionId,
   runtimeDesktopTarget,
 } from './runtime-desktop'
+import { runtimeDesktopEvents } from './runtime-desktop-stream'
 import { ownComputer } from './session-desktops'
 
 import type { HolderMessage, LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
