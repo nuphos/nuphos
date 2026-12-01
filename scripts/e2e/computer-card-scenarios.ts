@@ -147,21 +147,42 @@ export const computerCardScenarios: Scenario[] = [
         )
         await botCard.getByRole('button', { name: 'Take over' }).click()
         await page.getByText('You’re in control').waitFor()
-        const fit = await botCard.locator('canvas').evaluate((canvas) => {
-          const area = canvas.closest('[data-takeover-area]')?.getBoundingClientRect()
-          const held = canvas.getBoundingClientRect()
-
-          return (
-            !!area &&
-            held.left >= area.left &&
-            held.right <= area.right &&
-            held.top >= area.top &&
-            held.bottom <= area.bottom
+        // The held desktop is exactly the pane, with its bar and I'm done inside it.
+        const misfit = await botCard.evaluate((card) => {
+          const area = card.closest('[data-takeover-area]')?.getBoundingClientRect()
+          const bar = [...card.querySelectorAll('span')].find(
+            (each) => each.textContent === 'You’re in control',
           )
+          const held = bar?.closest('.fixed')?.getBoundingClientRect()
+          const done = [...card.querySelectorAll('.fixed button')].find(
+            (each) => each.textContent === 'I’m done',
+          )
+          const inside = (box: DOMRect | undefined) =>
+            !!box &&
+            !!area &&
+            box.left >= area.left &&
+            box.right <= area.right &&
+            box.top >= area.top &&
+            box.bottom <= area.bottom
+          const near = (a: number, b: number) => Math.abs(a - b) <= 1
+
+          if (!area) return `the held desktop ${JSON.stringify(held)} has no take over area to fill`
+          if (
+            !held ||
+            !near(held.left, area.left) ||
+            !near(held.top, area.top) ||
+            !near(held.width, area.width) ||
+            !near(held.height, area.height)
+          )
+            return `the held desktop ${JSON.stringify(held)} is not the pane ${JSON.stringify(area)}`
+          if (!inside(bar?.getBoundingClientRect())) return 'the bar is outside the pane'
+          if (!inside(done?.getBoundingClientRect())) return 'I’m done is outside the pane'
+
+          return ''
         })
 
         await page.screenshot({ path: join(artifacts, 'computer-card-4-bot-in-control.png') })
-        if (!fit) throw new Error('The held desktop in a Bot chat does not fill that chat’s pane')
+        if (misfit) throw new Error(`Take over in a Bot chat does not fill its pane: ${misfit}`)
         await page.getByRole('button', { name: 'I’m done' }).first().click()
         await page.getByText(/I.m done \(handed back after \S+\)/u).waitFor({ timeout: 30_000 })
 
