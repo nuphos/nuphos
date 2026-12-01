@@ -264,43 +264,7 @@ export function reconcileStoredCredentialAccess(
 }
 
 export function emptyCredentialAccess(): AgentCredentialSelection {
-  return {
-    awsRoleIds: [],
-    gcpServiceAccountIds: [],
-    linodeAccountIds: [],
-    hetznerAccountIds: [],
-    tencentAccountIds: [],
-    aliyunAccountIds: [],
-    volcengineAccountIds: [],
-    huaweiAccountIds: [],
-    azureAccountIds: [],
-    onpremClusterIds: [],
-    betterStackIntegrationIds: [],
-    uptimeKumaInstanceIds: [],
-    linearWorkspaceIds: [],
-    jiraSiteIds: [],
-    asanaAccountIds: [],
-    sentryAccountIds: [],
-    posthogIntegrationIds: [],
-    plaudAccountIds: [],
-    tailscaleClientIds: [],
-    zeaburIds: [],
-    vantaIntegrationIds: [],
-    secureframeIntegrationIds: [],
-    resendIntegrationIds: [],
-    trelloIntegrationIds: [],
-    githubInstallationIds: [],
-    gitlabBindingIds: [],
-    grafanaInstanceIds: [],
-    sonarqubeIntegrationIds: [],
-    notionIntegrationIds: [],
-    figmaIntegrationIds: [],
-    upstashAccountIds: [],
-    cloudflareAccountIds: [],
-    instaboxAccountIds: [],
-    deviceIds: [],
-    mcpServerIds: [],
-  }
+  return normalizeCredentialAccess(null)
 }
 
 export function credentialOptionsCount(options: AgentCredentialOptions): number {
