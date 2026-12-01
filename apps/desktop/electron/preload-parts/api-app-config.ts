@@ -9,6 +9,10 @@ import type { LoginItemState } from '../main/login-item'
 // URL inside link-rendering paths that cannot await.
 export const appConfigApi = {
   claimFirstLaunchIntro: (): Promise<boolean> => ipcRenderer.invoke('app:claimFirstLaunchIntro'),
+  appRequestNotifications: () => ipcRenderer.invoke('app:requestNotifications'),
+  appOpenNotificationSettings: () => ipcRenderer.invoke('app:openNotificationSettings'),
+  authAIConsent: () => ipcRenderer.invoke('auth:aiConsent'),
+  authSetAIConsent: (accepted: boolean) => ipcRenderer.invoke('auth:setAIConsent', accepted),
   // "Send crash reports and usage data" (main process owns the setting).
   sendDiagnostics: (): boolean => ipcRenderer.sendSync('diagnostics:enabled') === true,
   // Whether usage data is sent: the setting is on and the backend is Nuphos Cloud.
