@@ -147,8 +147,8 @@ export async function driveControlRuntimeLogin(
 
 export type ControlLoginTarget = Awaited<ReturnType<typeof controlEndpoint>>
 
-/** An agent added a moment ago is still starting: its sign-in waits for it, briefly, and for
- *  as long as its computer is installing its CLI. */
+/** An agent added a moment ago is still starting: its sign-in waits for it, briefly, and any
+ *  agent on a computer waits for as long as that computer is installing its CLI. */
 export async function acquireStarting(
   teamId: string,
   endpoint: ControlLoginTarget,
@@ -161,14 +161,14 @@ export async function acquireStarting(
   installing: () => Promise<boolean> = () => localAgentInstalling(endpoint.runtimeId),
   onInstalling?: () => void,
 ) {
-  const added = parseLocalRuntimeId(endpoint.runtimeId ?? '')?.instanceId !== undefined
-  let deadline = Date.now() + (added ? waitMs : 0)
+  const local = parseLocalRuntimeId(endpoint.runtimeId ?? '')
+  let deadline = Date.now() + (local?.instanceId !== undefined ? waitMs : 0)
 
   for (;;) {
     try {
       return await acquire(teamId, endpoint)
     } catch (error) {
-      if (signal.aborted || !added) throw error
+      if (signal.aborted || !local) throw error
       if (await installing().catch(() => false)) {
         onInstalling?.()
         deadline = Date.now() + waitMs
@@ -178,7 +178,7 @@ export async function acquireStarting(
   }
 }
 
-/** The computer is installing the added agent's CLI right now. */
+/** The computer is installing the agent's CLI right now. */
 async function localAgentInstalling(
   runtimeId: string | undefined,
   presence: Pick<LocalRuntimePresenceStore, 'get'> = runtimePresenceStore(),
@@ -215,13 +215,10 @@ export async function localAgentNotInstalled(
 
   const name = runtimeLabel(ref.provider)
 
-  // Nuphos installs every agent it adds but Antigravity, which comes only as a desktop app.
   return new AppError(
     409,
     'runtime_not_installed',
-    ref.provider === 'antigravity'
-      ? `${name} isn't installed on this runtime's computer. Install the ${name} app there from https://antigravity.google, then try again.`
-      : `${name} isn't installed on this runtime's computer. Update Nuphos there so it can install ${name}, then try again.`,
+    `${name} isn't installed on this runtime's computer. Update Nuphos there so it can install ${name}, then try again.`,
   )
 }
 

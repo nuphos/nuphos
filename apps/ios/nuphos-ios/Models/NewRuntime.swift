@@ -27,14 +27,15 @@ enum NewRuntime {
     }
 
     /// Sign in this computer's signed-out runtime of that provider first, so a lapsed
-    /// sign-in never turns into a second runtime; else add one. An older host is the
-    /// backend's to refuse: the runtimes a computer lists say nothing about what its host
-    /// can do. Nothing for Antigravity otherwise, so the list leaves it out.
+    /// sign-in never turns into a second runtime; else add one, which for Antigravity has
+    /// the computer install its own. An older host is the backend's to refuse: the runtimes
+    /// a computer lists say nothing about what its host can do. Nothing for a signed-in
+    /// Antigravity, so the list leaves it out.
     static func action(_ runtimes: [RuntimeInstance], _ provider: RuntimeInstance.Provider) -> Action? {
         if let idle = runtimes.first(where: { $0.provider == provider && $0.local?.signedIn != true }) {
             return .signIn(idle.id)
         }
         // Native keyring sign-in is shared; another home does not create another account.
-        return provider == .antigravity ? nil : .create
+        return provider == .antigravity && runtimes.contains { $0.provider == provider } ? nil : .create
     }
 }
