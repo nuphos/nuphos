@@ -14,9 +14,7 @@ Composio has no managed Vercel OAuth app, so the deployment brings its own:
 
 1. Create a Vercel integration in the Integrations Console with the Redirect URL
    `https://backend.composio.dev/api/v1/auth-apps/add` and Read access for the
-   user, team, project, deployment and domain scopes. Users install it through
-   `https://vercel.com/integrations/<slug>/new`, a page that has returned 404
-   for a private integration.
+   user, team, project, deployment and domain scopes.
 2. In the Composio project, create a Vercel auth config with the OAuth2 scheme
    and your own developer credentials: the integration's client ID, client
    secret and URL slug.
