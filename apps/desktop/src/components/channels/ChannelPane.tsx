@@ -192,9 +192,9 @@ export function ChannelPane({
         )}
         {grip}
       </div>
-      <div className="relative flex min-h-0 flex-1">
+      <HeaderEdge data-takeover-area className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <HeaderEdge
+          <div
             ref={scrollRef}
             className="min-h-0 flex-1 overflow-y-auto scrollbar-thin pt-8 selectable"
           >
@@ -236,7 +236,7 @@ export function ChannelPane({
                 />
               )}
             </ChatColumn>
-          </HeaderEdge>
+          </div>
           <ChatColumn>
             {/* Inset the composer past the faces on both sides. */}
             <div
@@ -291,7 +291,7 @@ export function ChannelPane({
             runtime={controls.runtime}
           />
         )}
-      </div>
+      </HeaderEdge>
     </FileDropZone>
   )
 }
