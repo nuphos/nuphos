@@ -1,25 +1,25 @@
 #!/usr/bin/env node
-// A desktop per conversation on a Linux computer. Claude Code runs this as the
+// One desktop per Linux computer (#5547). Claude Code runs this as every
 // session's `nuphos-desktop` MCP server (see box-desktop-mcp.mjs), relaying to
 // the computer-use MCP (open-computer-use: through the Box's proxy, else on PATH). Agents start
 // every MCP server with the session, so the desktop waits for the first tool
 // call: until then the server runs without a display, which is enough to list
-// its tools. That call takes a display from the pool, brings up Xvnc + XFCE on
-// it under the session's HOME and restarts the server there, so screenshots,
-// input and the browser profile are the session's own. When the agent ends the
-// session the server dies with it and the display is torn down. `reap` (run by
-// the host) removes displays whose owner is gone. Display :1 is instabox's own and is never touched.
+// its tools. That call records the session as one using the computer's desktop,
+// brings up Xvnc + XFCE on DISPLAY if nobody has yet, and restarts the server
+// there. Every session shares that screen and its browser profile, so a page one
+// agent opened, or a sign-in a person did there, is there for all of them. When
+// the agent ends the session its record goes; `reap` (run by the host) tears the
+// desktop down once no session uses it. Display :1 is instabox's own and is never touched.
 //
-//   desktop-session.mjs serve            env: NUPHOS_SESSION_ID, NUPHOS_DESKTOP_POOL, NUPHOS_DESKTOP_POOL_SIZE, HOME
+//   desktop-session.mjs serve            env: NUPHOS_SESSION_ID, NUPHOS_DESKTOP_POOL
 //   desktop-session.mjs reap <pool>
-//   desktop-session.mjs list <pool>      JSON [{display, sessionId, since}]
+//   desktop-session.mjs list <pool>      JSON [{display, sessionId, since}], one per session using it
 //   desktop-session.mjs open <pool> <sessionId> <pid>   prints the display
 //
-// `open` is a desktop the conversation's owner asked for by hand. Its lock
-// names the host's pid and is marked manual: it lives while someone watches it
-// (vnc-stream.ts touches the lock) and `reap` frees it after MANUAL_IDLE_MS
-// without a viewer. The session's own `serve` adopts it, so from then on it
-// follows the agent like any other.
+// `open` is the desktop opened for a person (by hand, or for a `computer` card).
+// Its record names the host's pid and is marked manual: it lasts while someone
+// watches (vnc-stream.ts touches it) and `reap` drops it after MANUAL_IDLE_MS
+// without a viewer. The session's own `serve` adopts it.
 
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -38,11 +38,11 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
-// Every display runs as the Box's one Unix user. Its X server takes only clients
+// The desktop runs as the Box's one Unix user, as every session does. Its X server takes only clients
 // with its cookie and its RFB is served only on a 0600 socket, both in the
-// display's own 0700 dir, with no network listener. Nuphos hands a display to a
+// display's own 0700 dir, with no network listener. Nuphos hands it to a
 // person through the backend's desktop stream (computer-desktop.ts in the backend).
-const FIRST_DISPLAY = 2
+export const DISPLAY = 2
 const GEOMETRY = '1280x800'
 export const MANUAL_IDLE_MS = 10 * 60_000
 // The tools that only look at the desktop; every other one waits while a person holds it.
@@ -67,7 +67,9 @@ export function humanHolds(xdg, now = Date.now()) {
   return owner === 'human' && now - Number(since) * 1000 < HUMAN_HOLD_MS
 }
 
-export const lockFile = (pool, display) => path.join(pool, `${String(display)}.lock`)
+/** The record that `sessionId` uses the desktop; desktop-pool.ts and vnc-stream.ts read the same name. */
+export const sessionFile = (pool, sessionId) =>
+  path.join(pool, `${encodeURIComponent(sessionId)}.session`)
 export const xdgDir = (pool, display) => path.join(pool, `${String(display)}.xdg`)
 /** The display's RFB socket, the only way to its screen besides X (vnc-stream.ts). */
 export const vncSocket = (pool, display) => path.join(xdgDir(pool, display), 'vnc')
@@ -134,81 +136,105 @@ export function alive(pid) {
   }
 }
 
-export function readLock(pool, display) {
+export function readSession(pool, sessionId) {
   try {
-    return JSON.parse(readFileSync(lockFile(pool, display), 'utf8'))
+    return JSON.parse(readFileSync(sessionFile(pool, sessionId), 'utf8'))
   } catch {
     return null
   }
 }
 
-/** Every display in the pool that still has a live owner. */
-export function listDesktops(pool) {
+/** The records of the sessions using the desktop, with when each was last touched. */
+function sessions(pool) {
   if (!existsSync(pool)) return []
 
   return readdirSync(pool)
-    .filter((name) => name.endsWith('.lock'))
-    .map((name) => ({
-      display: Number(name.slice(0, -5)),
-      ...readLock(pool, Number(name.slice(0, -5))),
-    }))
-    .filter((entry) => entry.sessionId && alive(entry.pid))
-    .map(({ display, sessionId, since }) => ({ display, sessionId, since }))
+    .filter((name) => name.endsWith('.session'))
+    .flatMap((name) => {
+      try {
+        const file = path.join(pool, name)
+
+        return [
+          { file, mtimeMs: statSync(file).mtimeMs, ...JSON.parse(readFileSync(file, 'utf8')) },
+        ]
+      } catch {
+        return []
+      }
+    })
 }
 
-const lockEntry = (sessionId, pid, manual) =>
-  JSON.stringify({ sessionId, pid, since: new Date().toISOString(), ...(manual && { manual }) })
+/** One entry per session using the desktop, while its owner lives. */
+export function listDesktops(pool) {
+  return sessions(pool)
+    .filter((entry) => entry.sessionId && alive(entry.pid))
+    .map(({ sessionId, since }) => ({ display: DISPLAY, sessionId, since }))
+}
 
 /**
- * The session's display: its own if it already holds one, else the lowest free
- * one. Slots are files created atomically; one whose owner died stays taken
- * until `reap` frees it, so two sessions starting together cannot tear down
- * each other's fresh claim.
+ * Records that `sessionId` uses the desktop. The agent's own server takes over a
+ * record opened by hand or left by a run that died; opening by hand leaves the
+ * agent's alone.
  */
-export function claimDisplay(pool, sessionId, size, pid = process.pid, manual = false) {
+export function join(pool, sessionId, pid = process.pid, manual = false) {
   mkdirSync(pool, { recursive: true, mode: 0o700 })
-  for (let display = FIRST_DISPLAY; display < FIRST_DISPLAY + size; display++) {
-    const held = readLock(pool, display)
+  const held = readSession(pool, sessionId)
 
-    if (held?.sessionId === sessionId) {
-      // Its own slot, perhaps from a run that died or opened by hand: the agent's
-      // server takes it over. (A reap that read the dead pid just before may still
-      // clear it; rare, and the next claim takes a fresh slot.)
-      if (!alive(held.pid) || (held.manual && !manual))
-        writeFileSync(lockFile(pool, display), lockEntry(sessionId, pid))
+  if (held && alive(held.pid) && !(held.manual && !manual)) return
+  writeFileSync(
+    sessionFile(pool, sessionId),
+    JSON.stringify({ sessionId, pid, since: new Date().toISOString(), ...(manual && { manual }) }),
+    { mode: 0o600 },
+  )
+}
 
-      return display
-    }
-    try {
-      const fd = openSync(lockFile(pool, display), 'wx', 0o600)
-
-      writeFileSync(fd, lockEntry(sessionId, pid, manual))
-      closeSync(fd)
-
-      return display
-    } catch {
-      // Taken meanwhile: by this same session (two opens at once), it is ours; else try the next one.
-      if (readLock(pool, display)?.sessionId === sessionId) return display
-    }
-  }
-
-  return null
+/** Drops `sessionId`'s record if `pid` still owns it; the desktop stays for the others. */
+export function leave(pool, sessionId, pid = process.pid) {
+  if (readSession(pool, sessionId)?.pid === pid)
+    rmSync(sessionFile(pool, sessionId), { force: true })
 }
 
 const kill = (pattern) => spawnSync('pkill', ['-TERM', '-f', pattern], { stdio: 'ignore' })
 
-/** Ends everything on a display and frees its slot. */
-export function teardown(pool, display) {
+/** Ends everything on a display; also a per-session one left from before #5547. */
+export function teardown(pool, display = DISPLAY) {
   const xdg = xdgDir(pool, display)
 
   kill(`^Xvnc :${String(display)} `)
   // The session bus, by its address; xfce4-session and its clients end with Xvnc.
   kill(`${xdg}/bus`)
-  rmSync(lockFile(pool, display), { force: true })
+  rmSync(path.join(pool, `${String(display)}.lock`), { force: true })
   rmSync(xdg, { recursive: true, force: true })
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Longer than a desktop takes to start; a start lock older than this was left by one that died. */
+const START_LOCK_MS = 60_000
+
+/** Runs `start` with no other session starting the desktop at once, as both would restart Xvnc. */
+export async function exclusively(pool, start) {
+  const lock = path.join(pool, 'start.lock')
+
+  mkdirSync(pool, { recursive: true, mode: 0o700 })
+  for (;;) {
+    try {
+      closeSync(openSync(lock, 'wx', 0o600))
+      break
+    } catch {
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > START_LOCK_MS) rmSync(lock, { force: true })
+      } catch {
+        // Freed meanwhile.
+      }
+      await sleep(200)
+    }
+  }
+  try {
+    return await start()
+  } finally {
+    rmSync(lock, { force: true })
+  }
+}
 
 /**
  * Xvnc on `display`, unless it already runs with its own RFB socket. One an older
@@ -232,7 +258,7 @@ export async function startXvnc(pool, display, env) {
 }
 
 /** Xvnc, a session bus and XFCE on `display`, detached, under `home`; idempotent. */
-export async function startDisplay(pool, display, home) {
+export async function startDisplay(pool, display = DISPLAY, home = path.join(pool, 'home')) {
   const xdg = xdgDir(pool, display)
 
   mkdirSync(xdg, { recursive: true, mode: 0o700 })
@@ -478,15 +504,14 @@ export function computerUse(env, proxy = BOX_PROXY) {
 }
 
 async function serve() {
-  const { NUPHOS_SESSION_ID: sessionId, NUPHOS_DESKTOP_POOL: pool, HOME: home } = process.env
-  const size = Number(process.env.NUPHOS_DESKTOP_POOL_SIZE) || os.cpus().length
+  const { NUPHOS_SESSION_ID: sessionId, NUPHOS_DESKTOP_POOL: pool } = process.env
 
-  if (!sessionId || !pool || !home)
-    throw new Error('desktop-session: NUPHOS_SESSION_ID, NUPHOS_DESKTOP_POOL and HOME are required')
+  if (!sessionId || !pool)
+    throw new Error('desktop-session: NUPHOS_SESSION_ID and NUPHOS_DESKTOP_POOL are required')
   let relay
   const end = () => {
     relay?.server().kill()
-    if (relay?.display != null) teardown(pool, relay.display)
+    leave(pool, sessionId)
     process.exit(0)
   }
   const watched = (env) => {
@@ -501,16 +526,11 @@ async function serve() {
     send: (message) => process.stdout.write(`${JSON.stringify(message)}\n`),
     start: watched,
     desktop: async () => {
-      const display = claimDisplay(pool, sessionId, size)
-
-      if (display === null)
-        throw new Error(
-          `All ${String(size)} desktops on this computer are in use; one frees when its agent ends.`,
-        )
+      join(pool, sessionId)
       try {
-        return { display, env: await startDisplay(pool, display, home) }
+        return { display: DISPLAY, env: await exclusively(pool, () => startDisplay(pool)) }
       } catch (error) {
-        teardown(pool, display)
+        leave(pool, sessionId)
         throw error
       }
     },
@@ -518,49 +538,58 @@ async function serve() {
   lines(process.stdin, (message) => {
     void relay.receive(message)
   })
-  // The agent closing stdin ends the session's desktop.
+  // The agent closing stdin ends the session's use of the desktop.
   process.stdin.on('end', end)
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, end)
 }
 
-/** Displays whose session is gone, ones opened by hand nobody watched lately, and Xvnc servers (:2 and up) that no session holds. */
+/**
+ * Drops records whose session is gone or, opened by hand, nobody watched lately. Tears the
+ * desktop down once no session uses it, and any other Xvnc (:2 and up) or display left from
+ * when each session had its own, once that session ends.
+ */
 export function reap(pool, now = Date.now()) {
-  const held = new Set()
+  let used = false
+
+  for (const entry of sessions(pool)) {
+    const idle = entry.manual && now - entry.mtimeMs > MANUAL_IDLE_MS
+
+    if (entry.sessionId && alive(entry.pid) && !idle) used = true
+    else rmSync(entry.file, { force: true })
+  }
+  const running = spawnSync('pgrep', ['-a', '-x', 'Xvnc'], { encoding: 'utf8' }).stdout ?? ''
+  const displays = new Set([...running.matchAll(/Xvnc :(\d+) /gu)].map((match) => Number(match[1])))
 
   if (existsSync(pool))
     for (const name of readdirSync(pool)) {
-      if (!name.endsWith('.lock')) continue
-      const display = Number(name.slice(0, -5))
-      const lock = readLock(pool, display)
+      const old = /^(\d+)\.(?:lock|xdg)$/u.exec(name)
 
-      const idle = lock?.manual && now - statSync(lockFile(pool, display)).mtimeMs > MANUAL_IDLE_MS
-
-      if (lock && alive(lock.pid) && !idle) held.add(display)
-      else teardown(pool, display)
+      if (old) displays.add(Number(old[1]))
     }
-  const running = spawnSync('pgrep', ['-a', '-x', 'Xvnc'], { encoding: 'utf8' }).stdout ?? ''
+  for (const display of displays)
+    if (display >= DISPLAY && !oldHeld(pool, display) && (display !== DISPLAY || !used))
+      teardown(pool, display)
+}
 
-  for (const match of running.matchAll(/Xvnc :(\d+) /gu)) {
-    const display = Number(match[1])
-
-    if (display >= FIRST_DISPLAY && !held.has(display)) teardown(pool, display)
+/** Whether a session from before #5547 still runs on its own `display`; it keeps it until it ends. */
+function oldHeld(pool, display) {
+  try {
+    return alive(JSON.parse(readFileSync(path.join(pool, `${String(display)}.lock`), 'utf8')).pid)
+  } catch {
+    return false
   }
 }
 
 /**
- * A desktop for `sessionId` held by `pid` (the host): the session's own if it has one.
- * If the backend stops waiting, or Xvnc fails after the lock is written, the slot
- * stays manual and unwatched, so `reap` frees it after MANUAL_IDLE_MS.
+ * The desktop for `sessionId`, held by `pid` (the host) until nobody watches it.
+ * If the backend stops waiting, or Xvnc fails after the record is written, it
+ * stays manual and unwatched, so `reap` drops it after MANUAL_IDLE_MS.
  */
 export async function open(pool, sessionId, pid) {
-  const size = Number(process.env.NUPHOS_DESKTOP_POOL_SIZE) || os.cpus().length
-  const display = claimDisplay(pool, sessionId, size, pid, true)
+  join(pool, sessionId, pid, true)
+  await exclusively(pool, () => startDisplay(pool))
 
-  if (display === null)
-    throw new Error(`This computer has no free desktop (${String(size)} in use).`)
-  await startDisplay(pool, display, path.join(xdgDir(pool, display), 'home'))
-
-  return display
+  return DISPLAY
 }
 
 const [command, argument, ...rest] = process.argv.slice(2)

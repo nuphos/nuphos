@@ -17,15 +17,17 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import {
+  DISPLAY,
   HELD,
   MANUAL_IDLE_MS,
-  claimDisplay,
   computerUse,
   desktopRelay,
+  join,
+  leave,
   listDesktops,
-  lockFile,
-  readLock,
+  readSession,
   reap,
+  sessionFile,
   startXvnc,
   vncSocket,
   writeXauthority,
@@ -34,70 +36,93 @@ import {
   xvncArgs,
 } from './desktop-session.mjs'
 
-test('each session gets its own display, the lowest free one, and keeps it', () => {
+/** `reap` without reaching this machine's real displays: no pgrep or pkill on PATH. */
+function reapHere(pool, now) {
+  const { PATH } = process.env
+
+  process.env.PATH = mkdtempSync(path.join(os.tmpdir(), 'no-tools-'))
+  try {
+    reap(pool, now)
+  } finally {
+    process.env.PATH = PATH
+  }
+}
+
+const gone = 2 ** 22 - 1
+
+test('every session uses the one desktop, listed once per session', () => {
   const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
 
-  assert.equal(claimDisplay(pool, 's1', 3), 2)
-  assert.equal(claimDisplay(pool, 's2', 3), 3)
-  assert.equal(claimDisplay(pool, 's1', 3), 2)
-  assert.equal(claimDisplay(pool, 's3', 3), 4)
-  assert.equal(claimDisplay(pool, 's4', 3), null)
+  join(pool, 's1')
+  join(pool, 's2')
+  join(pool, 's1')
   assert.deepEqual(
     listDesktops(pool).map((d) => [d.display, d.sessionId]),
     [
-      [2, 's1'],
-      [3, 's2'],
-      [4, 's3'],
+      [DISPLAY, 's1'],
+      [DISPLAY, 's2'],
     ],
   )
-  assert.equal(readLock(pool, 2)?.pid, process.pid)
+  // Leaving drops only the session's own record, and only for the pid that wrote it.
+  leave(pool, 's1', process.ppid)
+  assert.equal(readSession(pool, 's1')?.pid, process.pid)
+  leave(pool, 's1')
+  assert.deepEqual(
+    listDesktops(pool).map((d) => d.sessionId),
+    ['s2'],
+  )
 })
 
-test('a slot whose owner died is skipped until the reaper frees it', () => {
+test('a session whose run died is not listed, and gets its record back under its new pid', () => {
   const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
 
-  writeFileSync(
-    lockFile(pool, 2),
-    JSON.stringify({ sessionId: 'gone', pid: 2 ** 22 - 1, since: 'x' }),
-  )
+  writeFileSync(sessionFile(pool, 'gone'), JSON.stringify({ sessionId: 'gone', pid: gone }))
+  writeFileSync(sessionFile(pool, 's3'), JSON.stringify({ sessionId: 's3', pid: gone }))
   assert.deepEqual(listDesktops(pool), [])
-  assert.equal(claimDisplay(pool, 's1', 2), 3)
-  reap(pool)
-  assert.equal(readLock(pool, 2), null)
-  assert.equal(claimDisplay(pool, 's2', 2), 2)
-  // A session whose earlier run died gets its own slot back, under its new pid.
-  writeFileSync(
-    lockFile(pool, 3),
-    JSON.stringify({ sessionId: 's3', pid: 2 ** 22 - 1, since: 'x' }),
-  )
-  assert.equal(claimDisplay(pool, 's3', 2), 3)
-  assert.equal(readLock(pool, 3)?.pid, process.pid)
+  join(pool, 's3')
+  assert.equal(readSession(pool, 's3')?.pid, process.pid)
+  reapHere(pool)
+  assert.deepEqual(readdirSync(pool), [path.basename(sessionFile(pool, 's3'))])
 })
 
-test('a desktop opened by hand is one slot, adopted by the session and freed when unwatched', () => {
+test('a desktop opened by hand is adopted by the session and dropped when unwatched', () => {
   const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
 
-  // Opening twice claims one display, held by the host and marked manual.
-  assert.equal(claimDisplay(pool, 's1', 3, process.pid, true), 2)
-  assert.equal(claimDisplay(pool, 's1', 3, process.pid, true), 2)
-  assert.deepEqual(readdirSync(pool), ['2.lock'])
-  assert.equal(readLock(pool, 2)?.manual, true)
-  // The session's own server takes it over; it is no longer manual.
-  assert.equal(claimDisplay(pool, 's1', 3, process.ppid), 2)
-  assert.equal(readLock(pool, 2)?.pid, process.ppid)
-  assert.equal(readLock(pool, 2)?.manual, undefined)
+  join(pool, 's1', process.pid, true)
+  assert.equal(readSession(pool, 's1')?.manual, true)
+  // The session's own server takes it over; it is no longer manual, and opening by hand leaves it so.
+  join(pool, 's1', process.ppid)
+  join(pool, 's1', process.pid, true)
+  assert.equal(readSession(pool, 's1')?.pid, process.ppid)
+  assert.equal(readSession(pool, 's1')?.manual, undefined)
 
-  // A manual desktop nobody watched for MANUAL_IDLE_MS is freed; a watched one stays.
-  assert.equal(claimDisplay(pool, 's2', 3, process.pid, true), 3)
-  assert.equal(claimDisplay(pool, 's3', 3, process.pid, true), 4)
+  // One opened by hand that nobody watched for MANUAL_IDLE_MS goes; a watched one stays.
+  join(pool, 's2', process.pid, true)
+  join(pool, 's3', process.pid, true)
   const stale = (Date.now() - MANUAL_IDLE_MS - 1_000) / 1000
 
-  utimesSync(lockFile(pool, 3), stale, stale)
-  reap(pool)
+  utimesSync(sessionFile(pool, 's2'), stale, stale)
+  reapHere(pool)
   assert.deepEqual(
     listDesktops(pool).map((d) => d.sessionId),
     ['s1', 's3'],
   )
+})
+
+test('a display left from before one desktop per computer stays until its session ends', () => {
+  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
+  const old = (display, pid) => {
+    writeFileSync(
+      path.join(pool, `${String(display)}.lock`),
+      JSON.stringify({ sessionId: 'old', pid }),
+    )
+    mkdirSync(xdgDir(pool, display))
+  }
+
+  old(3, process.pid)
+  old(4, gone)
+  reapHere(pool)
+  assert.deepEqual(readdirSync(pool).sort(), ['3.lock', '3.xdg'])
 })
 
 /** A stand-in computer-use server: answers the handshake and tool list, echoes calls with its display. */
@@ -185,23 +210,23 @@ test('the desktop waits for the first tool call; listing tools needs none', asyn
   )
 })
 
-test('a full pool answers the call that needs a desktop, and the next call tries again', async () => {
+test('a desktop that fails to start answers the call, and the next call tries again', async () => {
   const { start } = fakeServers()
   const sent = []
-  let free = false
+  let up = false
   const relay = desktopRelay({
     send: (message) => sent.push(message),
     start,
     desktop: () =>
-      free
+      up
         ? Promise.resolve({ display: 2, env: { DISPLAY: ':2' } })
-        : Promise.reject(new Error('All 4 desktops on this computer are in use')),
+        : Promise.reject(new Error('Xvnc :2 did not start')),
   })
 
   await relay.receive({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'click' } })
   assert.equal(sent[0].result.isError, true)
-  assert.match(sent[0].result.content[0].text, /All 4 desktops/u)
-  free = true
+  assert.match(sent[0].result.content[0].text, /did not start/u)
+  up = true
   await relay.receive({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'click' } })
   assert.equal(sent[1].result.content[0].text, ':2')
 })

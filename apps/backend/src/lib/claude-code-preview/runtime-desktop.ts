@@ -1,10 +1,10 @@
-// A conversation's own desktop on its Box, streamed to the conversation's owner:
+// The desktop of a conversation's Box, streamed to the conversation's owner:
 // the client's WebSocket carries RFB bytes as base64 text frames, which the
 // device tunnel relays to the host's VNC server for that display: a Box's Xvnc,
 // or a Mac's own screen from the bundle's mac-screen-host (see the host's
 // mac-screen.ts and vnc-stream.ts). The first frame tells the host the session,
-// the display and the viewer; the host connects only if that display's lock is
-// the session's. The viewer only watches until a control frame hands the desktop
+// the display and the viewer; the host connects only if the desktop is open
+// for that session. The viewer only watches until a control frame hands the desktop
 // to them: this route drops their input messages until then, whatever their
 // client does, and on a Box the host turns the frame into the lock that pauses
 // the agent's input tools on that display. The stream closing hands it back.
