@@ -36,6 +36,7 @@ import ai.nuphos.android.model.CredentialDraft
 class AgentStore(
     private val token: String,
     context: Context,
+    private val launchLists: LaunchLists = LaunchLists.preferences(context),
 ) {
     enum class Phase { Idle, Loading, Loaded, Failed }
 
@@ -120,6 +121,8 @@ class AgentStore(
         refreshRequests.start(storeScope) {
             if (selectedTeam == null) loadTeams()
             else kotlinx.coroutines.coroutineScope {
+                // A list opened from the device keeps its team while the memberships could not be read.
+                if (teamsPhase == Phase.Failed) launch { loadTeams() }
                 // First, so the list read below finds the archived rows already being read.
                 launch { loadArchived() }
                 launch { reload() }
@@ -429,6 +432,7 @@ class AgentStore(
             BotFaces.learn(channels)
             channelsLoaded = true
             rememberHasChats()
+            if (query.isEmpty()) rememberLists(team, channels = channels, bots = bots)
             if (current()) loadFavorites()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -532,6 +536,7 @@ class AgentStore(
         channels = emptyList()
         bots = emptyList()
         channelsLoaded = false
+        listsFromCache = false
         unfinishedBotChats.clear()
         openingBotId = null
         clearBotChatError()
@@ -985,7 +990,11 @@ class AgentStore(
             teamsPhase = Phase.Loaded
             val remembered = prefs.getString(LAST_TEAM_KEY, null)
             val pick = loaded.firstOrNull { it.id == remembered } ?: loaded.firstOrNull()
-            if (pick != selectedTeam) {
+            if (listsFromCache && pick != null && pick.id == selectedTeam?.id) {
+                // The team the device's lists showed is still a membership: refresh them in place.
+                selectedTeam = pick
+                reload()
+            } else if (pick != selectedTeam) {
                 workspaceRevision++
                 rowActionSessionId = null
                 rowActionError = null
@@ -1006,7 +1015,8 @@ class AgentStore(
             if (e is NuphosApi.Failure.Unauthorized) onExpired()
             teamsPhase = Phase.Failed
             phaseError = e.message
-            if (teams.isEmpty()) {
+            // Lists opened from the device stay; Try again reads the memberships with them.
+            if (teams.isEmpty() && selectedTeam == null) {
                 phase = Phase.Failed
             }
         }
@@ -1137,6 +1147,8 @@ class AgentStore(
             hasMore = page.hasMore
             phase = Phase.Loaded
             phaseError = null
+            listsFromCache = false
+            if (search.isEmpty()) rememberLists(team, conversations = conversations)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1266,6 +1278,44 @@ class AgentStore(
         sessions.clear()
         pendingPrompt?.attachments?.forEach { it.releaseOwnedCopy() }
         pendingPrompt = null
+    }
+
+    // MARK: Launch lists (#5221): the lists this account last read, shown before the first read answers.
+
+    /** Whether the shown lists came from the device and have not been read from the server since. */
+    private var listsFromCache = false
+    /** The record last read from or written to the device, so a poll that changed nothing writes nothing. */
+    private var savedLists: LaunchLists.Lists? = null
+
+    private fun rememberLists(team: Team, conversations: List<AgentConversation>? = null,
+        channels: List<AgentConversation>? = null, bots: List<AgentConversation>? = null) {
+        if (disposed || !hasAiAccess()) return
+        val kept = savedLists?.takeIf { it.team.id == team.id }
+        val next = LaunchLists.Lists(team, conversations ?: kept?.conversations, channels ?: kept?.channels,
+            bots ?: kept?.bots).bounded()
+        if (next == kept?.copy(savedAt = 0)) return
+        savedLists = next
+        launchLists.remember(token, next)
+    }
+
+    init {
+        // Paint what this account last read; the first listing then refreshes it in place.
+        launchLists.read(token)?.takeIf { hasAiAccess() }?.let { cached ->
+            savedLists = cached.copy(savedAt = 0)
+            selectedTeam = cached.team
+            listsFromCache = true
+            cached.conversations?.let { rows ->
+                conversations = rows
+                BotFaces.learn(rows)
+                phase = Phase.Loaded
+            }
+            if (cached.channels != null && cached.bots != null) {
+                channels = cached.channels
+                bots = cached.bots
+                BotFaces.learn(cached.channels)
+                channelsLoaded = true
+            }
+        }
     }
 
     companion object {
