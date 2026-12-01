@@ -34,7 +34,6 @@ export type AgentCredentialSelection = {
   notionIntegrationIds: string[]
   figmaIntegrationIds: string[]
   supabaseIntegrationIds: string[]
-  vercelIntegrationIds: string[]
   upstashAccountIds: string[]
   cloudflareAccountIds: string[]
   instaboxAccountIds: string[]
@@ -199,7 +198,6 @@ export type AgentCredentialOptions = {
   }[]
   figmaIntegrations: { integrationId: string; label: string; handle: string }[]
   supabaseIntegrations: { integrationId: string; label: string; handle: string }[]
-  vercelIntegrations: { integrationId: string; label: string; handle: string }[]
   upstashAccounts: {
     accountId: string
     label: string

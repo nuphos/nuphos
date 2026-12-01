@@ -25,7 +25,6 @@ export const agentCredentialSelectionSchema = z.object({
   trelloIntegrationIds: z.array(objectIdStringSchema).default([]),
   figmaIntegrationIds: z.array(objectIdStringSchema).default([]),
   supabaseIntegrationIds: z.array(objectIdStringSchema).default([]),
-  vercelIntegrationIds: z.array(objectIdStringSchema).default([]),
   // Left optional on purpose: undefined means "not narrowed", which for these
   // connectors is still team-wide reach, unlike an explicit empty list.
   githubInstallationIds: z.array(z.string().min(1)).optional(),
@@ -65,7 +64,6 @@ const agentCredentialAccessSchema = z.object({
   trelloIntegrationIds: z.array(objectIdStringSchema).optional(),
   figmaIntegrationIds: z.array(objectIdStringSchema).optional(),
   supabaseIntegrationIds: z.array(objectIdStringSchema).optional(),
-  vercelIntegrationIds: z.array(objectIdStringSchema).optional(),
   githubInstallationIds: z.array(z.string().min(1)).optional(),
   gitlabBindingIds: z.array(objectIdStringSchema).optional(),
   grafanaInstanceIds: z.array(objectIdStringSchema).optional(),
@@ -216,7 +214,6 @@ export const agentCredentialOptionsSchema = z.object({
     .default([]),
   figmaIntegrations: composioIntegrationOptions,
   supabaseIntegrations: composioIntegrationOptions,
-  vercelIntegrations: composioIntegrationOptions,
   resendIntegrations: z.array(
     z.object({
       integrationId: objectIdStringSchema,

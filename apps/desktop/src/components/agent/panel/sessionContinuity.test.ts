@@ -47,7 +47,6 @@ const baseTab = (overrides: Partial<Tab> = {}): Tab => ({
     notionIntegrationIds: [],
     figmaIntegrationIds: [],
     supabaseIntegrationIds: [],
-    vercelIntegrationIds: [],
     upstashAccountIds: [],
     cloudflareAccountIds: [],
   },

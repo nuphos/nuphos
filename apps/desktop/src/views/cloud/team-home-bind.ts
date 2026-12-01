@@ -38,7 +38,6 @@ export const BIND_DIALOG_KEYS = [
   'trello',
   'figma',
   'supabase',
-  'vercel',
   'grafana',
   'sonarqube',
   'onprem-k8s',
@@ -67,7 +66,6 @@ export type IntegrationPlatformRow = {
     | 'trello'
     | 'figma'
     | 'supabase'
-    | 'vercel'
     | 'sentry'
     | 'posthog'
     | 'plaud'

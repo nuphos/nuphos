@@ -8,7 +8,6 @@ const COLLECTIONS = new Set([
   'cloudflare-accounts',
   'figma-integrations',
   'supabase-integrations',
-  'vercel-integrations',
   'github-installations',
   'gitlab-bindings',
   'grafana-instances',

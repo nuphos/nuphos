@@ -32,7 +32,6 @@ const PROVIDERS: Record<string, string> = {
   trelloIntegrations: 'trello',
   figmaIntegrations: 'figma',
   supabaseIntegrations: 'supabase',
-  vercelIntegrations: 'vercel',
   instaboxAccounts: 'instabox',
   tencentAccounts: 'tencent',
   aliyunAccounts: 'aliyun',

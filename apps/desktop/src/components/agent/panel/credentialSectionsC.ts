@@ -136,25 +136,6 @@ export function buildSupabaseCredentialSections(
   ]
 }
 
-export function buildVercelCredentialSections(
-  integrations: AgentCredentialOptions['vercelIntegrations'],
-): CredentialSection[] {
-  if (integrations.length === 0) return []
-
-  return [
-    {
-      id: 'vercel',
-      provider: 'vercel' as const,
-      title: 'Vercel',
-      items: integrations.map((integration) => ({
-        id: integration.integrationId,
-        label: integration.label,
-        sublabel: integration.handle,
-      })),
-    },
-  ]
-}
-
 export function buildUpstashCredentialSections(
   accounts: AgentCredentialOptions['upstashAccounts'],
 ): CredentialSection[] {

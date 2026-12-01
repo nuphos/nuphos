@@ -29,7 +29,6 @@ const CREDENTIAL_ARRAY_KEYS = [
   'plaudAccountIds',
   'figmaIntegrationIds',
   'supabaseIntegrationIds',
-  'vercelIntegrationIds',
   'tailscaleClientIds',
   'zeaburIds',
   'vantaIntegrationIds',

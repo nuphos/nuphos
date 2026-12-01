@@ -48,7 +48,6 @@ export type CredentialSection = {
     | 'notion'
     | 'figma'
     | 'supabase'
-    | 'vercel'
     | 'upstash'
     | 'cloudflare'
     | 'device'

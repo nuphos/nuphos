@@ -49,7 +49,6 @@ const CONNECTORS = [
   'upstash-accounts',
   'figma-integrations',
   'supabase-integrations',
-  'vercel-integrations',
   'uptime-kuma-instances',
   'vanta-integrations',
   'volcengine-accounts',

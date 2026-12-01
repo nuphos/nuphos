@@ -4,7 +4,6 @@ import { POSTHOG_REGION_LABELS } from '../../types/posthog'
 
 import { loadFigmaInfo } from './figmaLoader'
 import { loadSupabaseInfo } from './supabaseLoader'
-import { loadVercelInfo } from './vercelLoader'
 import { loadTrelloInfo } from './trelloLoader'
 
 import type { ConnectorInfoLoaders } from './types'
@@ -94,7 +93,6 @@ export const devToolLoaders: ConnectorInfoLoaders = {
   trello: loadTrelloInfo,
   figma: loadFigmaInfo,
   supabase: loadSupabaseInfo,
-  vercel: loadVercelInfo,
   linear: async (teamId, connectorId) => {
     const item = (await api.atlasListLinearWorkspaces(teamId)).find((row) => row.id === connectorId)
 

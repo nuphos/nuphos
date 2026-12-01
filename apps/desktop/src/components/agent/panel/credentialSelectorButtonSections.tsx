@@ -255,12 +255,6 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, supabaseIntegrationIds: ids })}
       />
       <CredentialSectionGroup
-        sections={sections.vercelSections}
-        selectedIds={value.vercelIntegrationIds}
-        newIds={unseen?.vercelIntegrationIds}
-        onChangeIds={(ids) => onChange({ ...value, vercelIntegrationIds: ids })}
-      />
-      <CredentialSectionGroup
         sections={sections.upstashSections}
         selectedIds={value.upstashAccountIds}
         newIds={unseen?.upstashAccountIds}

@@ -32,7 +32,6 @@ export const CONNECTOR_COLLECTIONS = new Set([
   'upstash-accounts',
   'figma-integrations',
   'supabase-integrations',
-  'vercel-integrations',
   'slack-installations',
   'lark-installations',
 ])

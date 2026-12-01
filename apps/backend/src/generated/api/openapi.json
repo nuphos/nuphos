@@ -563,31 +563,6 @@
                         "additionalProperties": false
                       }
                     },
-                    "vercelIntegrations": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "integrationId": {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{24}$"
-                          },
-                          "label": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "handle": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "integrationId",
-                          "label",
-                          "handle"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
                     "resendIntegrations": {
                       "type": "array",
                       "items": {
@@ -911,14 +886,6 @@
                         },
                         "default": []
                       },
-                      "vercelIntegrationIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^[a-f0-9]{24}$"
-                        },
-                        "default": []
-                      },
                       "githubInstallationIds": {
                         "type": "array",
                         "items": {
@@ -1177,13 +1144,6 @@
                           }
                         },
                         "supabaseIntegrationIds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{24}$"
-                          }
-                        },
-                        "vercelIntegrationIds": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -1803,31 +1763,6 @@
                           }
                         },
                         "supabaseIntegrations": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "integrationId": {
-                                "type": "string",
-                                "pattern": "^[a-f0-9]{24}$"
-                              },
-                              "label": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "handle": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "integrationId",
-                              "label",
-                              "handle"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "vercelIntegrations": {
                           "type": "array",
                           "items": {
                             "type": "object",

@@ -15,7 +15,6 @@ type ConnectorKeys =
   | 'trelloIntegrations'
   | 'figmaIntegrations'
   | 'supabaseIntegrations'
-  | 'vercelIntegrations'
   | 'cloudflareAccounts'
   | 'instaboxAccounts'
 
@@ -34,7 +33,6 @@ export type ConnectorCredentialOptions = Pick<
   | 'trelloIntegrations'
   | 'figmaIntegrations'
   | 'supabaseIntegrations'
-  | 'vercelIntegrations'
   | 'cloudflareAccounts'
   | 'instaboxAccounts'
 >
@@ -51,7 +49,6 @@ export const emptyConnectorCredentialOptions = (): ConnectorCredentialOptions =>
   trelloIntegrations: [],
   figmaIntegrations: [],
   supabaseIntegrations: [],
-  vercelIntegrations: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
 })
@@ -68,7 +65,6 @@ export const connectorCredentialOptionsProjection = {
   trelloIntegrations: 1,
   figmaIntegrations: 1,
   supabaseIntegrations: 1,
-  vercelIntegrations: 1,
   cloudflareAccounts: 1,
   instaboxAccounts: 1,
 } as const
@@ -150,13 +146,6 @@ export function connectorCredentialOptions(
       label: binding.label,
       handle: binding.handle,
     }))
-  const vercelIntegrations = (doc?.vercelIntegrations ?? [])
-    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
-    .map((binding) => ({
-      integrationId: binding.id.toHexString(),
-      label: binding.label,
-      handle: binding.handle,
-    }))
   const plaudAccounts = (doc?.plaudAccounts ?? [])
     .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
     .map((binding) => ({ bindingId: binding.id.toHexString(), label: binding.label }))
@@ -186,7 +175,6 @@ export function connectorCredentialOptions(
     trelloIntegrations,
     figmaIntegrations,
     supabaseIntegrations,
-    vercelIntegrations,
     cloudflareAccounts,
     instaboxAccounts,
   }

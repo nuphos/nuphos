@@ -36,7 +36,6 @@ function selection(partial: Partial<AgentCredentialSelection>): AgentCredentialS
     notionIntegrationIds: [],
     figmaIntegrationIds: [],
     supabaseIntegrationIds: [],
-    vercelIntegrationIds: [],
     upstashAccountIds: [],
     cloudflareAccountIds: [],
     deviceIds: [],
