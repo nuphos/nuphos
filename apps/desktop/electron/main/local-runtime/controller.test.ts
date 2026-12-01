@@ -250,7 +250,7 @@ test('installing the computer’s own agent answers at once, says it is installi
   const cli: Partial<Record<LocalAgentProvider, AgentCliStatus>> = { codex: { installed: false } }
   const installs: LocalAgentProvider[] = []
   let finish = () => {}
-  const { controller, events, status } = harness(
+  const { controller, events, status, stream } = harness(
     cli,
     true,
     {},
@@ -279,6 +279,15 @@ test('installing the computer’s own agent answers at once, says it is installi
   // A second request while it installs starts no second install.
   await controller.instanceRequest({ method: 'install', provider: 'codex' })
   assert.deepEqual(installs, ['codex'])
+  // A sign-in asking for it while the installer is still writing the CLI does not run that
+  // half-written file, and the computer goes on saying it is installing.
+  cli.codex = { installed: true, path: '/bin/codex', loggedIn: false }
+  assert.equal(stream('codex'), null)
+  await settled()
+  assert.deepEqual(events, [])
+  assert.deepEqual(status()?.agents.codex, {
+    cli: { installed: false, loggedIn: false, installing: true },
+  })
   finish()
   await settled()
 
