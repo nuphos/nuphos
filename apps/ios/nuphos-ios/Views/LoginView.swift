@@ -12,12 +12,9 @@ struct LoginView: View {
         #if DEBUG
         if CommandLine.arguments.contains("-mobile-onboarding") ||
             UserDefaults.standard.bool(forKey: "previewMobileOnboarding") { return true }
-        let anyServer = UserDefaults.standard.bool(forKey: "onboardingAnyServer")
-        #else
-        let anyServer = false
         #endif
         return onClose == nil && !session.addingAccount && session.savedAccounts.accounts.isEmpty
-            && (anyServer || NuphosAPI.baseURL == NuphosAPI.defaultBaseURL)
+            && (MobileOnboardingGate.anyServer() || NuphosAPI.baseURL == NuphosAPI.defaultBaseURL)
     }
     #endif
     /// Set when the login is presented as a sheet that can be dismissed.

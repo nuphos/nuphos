@@ -25,10 +25,12 @@ struct MobileOnboardingEntry: View {
         Group {
             switch phase {
             case .checking:
-                SplashView()
+                SplashView().accessibilityIdentifier("onboarding.checking")
             case .onboarding:
                 CloudOnboardingTour(more: { moreMenu }, onFinish: { finish(nil) }, session: session,
                                     onOpenBot: { finish($0) })
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("onboarding.tour")
                     .transformEnvironment(\.locale) { locale in
                         if let picked = OnboardingLanguage.picked(onboardingLanguage) { locale = picked }
                     }
@@ -50,7 +52,7 @@ struct MobileOnboardingEntry: View {
     private static func knownPhase(user: NuphosUser, token: String?) -> Phase? {
         guard let token else { return .home }
         let origin = NuphosAPI.baseURL(for: token)
-        guard origin == NuphosAPI.defaultBaseURL || anyServer else { return .home }
+        guard origin == NuphosAPI.defaultBaseURL || MobileOnboardingGate.anyServer() else { return .home }
         let account = MobileOnboardingGate.account(origin: origin, userId: user.id)
         if MobileOnboardingGate.isSettled(account) { return .home }
         if let cached = LaunchCache.read(LaunchCache.Agents.self),
@@ -59,16 +61,6 @@ struct MobileOnboardingEntry: View {
             return .home
         }
         return nil
-    }
-
-    /// The free computer exists only on Nuphos Cloud. A Debug build can allow a local server, so the
-    /// flow can be tried against a development backend: `-onboardingAnyServer YES`.
-    private static var anyServer: Bool {
-        #if DEBUG
-        UserDefaults.standard.bool(forKey: "onboardingAnyServer")
-        #else
-        false
-        #endif
     }
 
     private var account: String? {

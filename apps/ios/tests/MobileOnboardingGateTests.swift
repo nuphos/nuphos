@@ -5,7 +5,7 @@ private func check(_ condition: Bool, _ message: String) {
 }
 
 /// Who is taken through the mobile onboarding after sign-in (#5585): only an account in no
-/// workspace with no pending invitation, and never one whose check did not complete.
+/// workspace with no pending invitation, and never one whose teams could not be read.
 @main
 enum MobileOnboardingGateTests {
     static func main() {
@@ -23,10 +23,15 @@ enum MobileOnboardingGateTests {
               "An invited account goes Home to answer the invitation, and is checked again later")
         check(Gate.decide(teams: nil, pendingInvitations: 0) == .home(settle: false),
               "Teams that could not be read go Home, unsettled")
-        check(Gate.decide(teams: [], pendingInvitations: nil) == .home(settle: false),
-              "Invitations that could not be read go Home, unsettled")
+        check(Gate.decide(teams: [], pendingInvitations: nil) == .onboard,
+              "Invitations that could not be read count as none, as on Desktop")
         check(Gate.decide(teams: nil, pendingInvitations: nil) == .home(settle: false),
               "Offline goes Home, unsettled")
+
+        let emptyDefaults = UserDefaults(suiteName: "MobileOnboardingGateTests.any.\(UUID().uuidString)")!
+        check(!Gate.anyServer(environment: [:], defaults: emptyDefaults), "Only Nuphos Cloud is onboarded by default")
+        check(Gate.anyServer(environment: ["NUPHOS_ONBOARDING_ANY_SERVER": "1"], defaults: emptyDefaults),
+              "A launcher can allow a local server, for the release UI test")
 
         let cloud = URL(string: "https://api.nuphos.ai")!
         let selfHosted = URL(string: "https://nuphos.example.com")!
