@@ -62,7 +62,6 @@ export type WindowChannelsApi = {
     agentSessionId: string,
   ): Promise<{ agents: ChannelAgent[] }>
   agentRemoveChannelAgent(channelId: string, teamId: string, agentSessionId: string): Promise<void>
-  agentWakeChannelAgent(channelId: string, teamId: string, agentSessionId: string): Promise<void>
   agentNotifyMention(args: {
     messageId: string
     title: string
