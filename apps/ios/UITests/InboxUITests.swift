@@ -507,14 +507,14 @@ final class InboxUITests: XCTestCase {
     }
 
     /// Opens the release chat as a Bot's 1:1, where the Bot's questions and those under it show.
-    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?") throws {
+    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?", extra: [String] = []) throws {
         var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-release"] as? [String: Any])
         var body = try XCTUnwrap(detail["body"] as? [String: Any])
         body["faces"] = [["id": "bot-release", "name": "Release Lead", "agent": ["avatar": "05"]]]
         detail["body"] = body
         responses["GET /agent/conversations/chat-release"] = detail
         try listQuestions(listing)
-        app = launch()
+        app = launch(extra: extra)
         app.staticTexts["release-planning"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts[question].waitForExistence(timeout: 15), "The question is not in the Bot's chat")
     }
@@ -838,12 +838,7 @@ final class InboxUITests: XCTestCase {
     /// Offline, no desktop answers, so Take over waits for the picture. With `NUPHOS_DESKTOP_URL` set
     /// to a desktop server, the run shows it live instead.
     func testAComputerQuestionShowsItsDesktop() throws {
-        let ask: [String: Any] = [
-            "id": "q-sign-in", "category": "computer", "question": "Sign in to analytics.northwind.example",
-            "body": "The dashboard asks for your own account. Sign in on the desktop, then choose I’m done.",
-            "options": ["I'm done", "Skip"], "askedAt": "2026-11-03T09:40:00Z", "status": "open",
-            "desktop": ["deviceId": "box-demo", "display": 2, "title": "Northwind Box"]]
-        try listQuestions([InboxUITests.row("agent-avery", "Avery", ask)])
+        try listQuestions([InboxUITests.row("agent-avery", "Avery", signIn)])
         let server = ProcessInfo.processInfo.environment["NUPHOS_DESKTOP_URL"]
         app = launch(page: "agent", extra: ["-AppleInterfaceStyle", "Light"] + (server.map { ["-apiBaseURL", $0] } ?? []))
         app.tabBars.buttons["Inbox"].firstMatch.tap()
@@ -868,8 +863,6 @@ final class InboxUITests: XCTestCase {
         takeOver.tap()
         XCTAssertTrue(app.descendants(matching: .any)["desktop.handOffStatus"].waitForExistence(timeout: 10), "Take over did not hand the desktop over")
         XCTAssertTrue(app.buttons["desktop.done"].exists, "No I'm done while in control")
-        // It takes the screen, wide too: not laid out inside the card, off the top (#5557).
-        XCTAssertTrue(app.buttons["Close desktop"].isHittable, "The desktop is not on screen")
         sleep(3) // its first frame, for the picture
         shot("computer-in-control")
         // Closing it hands it back unanswered: the card shows the desktop live again, and for how long it was held.
@@ -883,6 +876,31 @@ final class InboxUITests: XCTestCase {
         app.buttons["desktop.done"].tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 10), "I'm done did not answer the question")
     }
+
+    /// Take over in a Bot's chat opens the desktop full screen on an iPad too: beside the card,
+    /// it was laid out inside it, off the top of the screen (#5557). Needs `NUPHOS_DESKTOP_URL`, as above.
+    func testTakeOverInABotChatTakesTheScreen() throws {
+        guard let server = ProcessInfo.processInfo.environment["NUPHOS_DESKTOP_URL"],
+              UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("Needs a desktop server and an iPad")
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", signIn)],
+                        asking: "Sign in to analytics.northwind.example",
+                        extra: ["-page", "chats", "-AppleInterfaceStyle", "Light", "-apiBaseURL", server])
+        XCTAssertTrue(app.descendants(matching: .any)["computer.liveMark"].waitForExistence(timeout: 20), "The desktop did not go live")
+        app.buttons["computer.takeOver"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["desktop.handOffStatus"].waitForExistence(timeout: 10), "Take over did not hand the desktop over")
+        XCTAssertTrue(app.buttons["Close desktop"].isHittable, "The desktop is not on screen")
+        shot("computer-in-control-wide")
+    }
+
+    private let signIn: [String: Any] = [
+        "id": "q-sign-in", "category": "computer", "question": "Sign in to analytics.northwind.example",
+        "body": "The dashboard asks for your own account. Sign in on the desktop, then choose I’m done.",
+        "options": ["I'm done", "Skip"], "askedAt": "2026-11-03T09:40:00Z", "status": "open",
+        "desktop": ["deviceId": "box-demo", "display": 2, "title": "Northwind Box"]]
 
     /// Its row by its words, whatever it is to accessibility: wide, a row is a button.
     /// A question asked before the one-line limit is its card's one line, cut with an ellipsis,
