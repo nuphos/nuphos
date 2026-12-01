@@ -163,7 +163,12 @@ export function onConversationChange(teamId: string, listener: Listener): () => 
 type StreamDeps = {
   teamId: string
   viewerId: string
-  subscribe: (teamId: string, listener: Listener) => () => void
+  subscribe?: (teamId: string, listener: Listener) => () => void
+  subscribeBoards?: (
+    teamId: string,
+    listener: (boardId: string) => void,
+    end: () => void,
+  ) => () => void
   isMember: () => Promise<boolean>
   heartbeatMs: number
   now?: () => number
@@ -177,12 +182,15 @@ export function conversationChangesBody({
   teamId,
   viewerId,
   subscribe,
+  subscribeBoards,
   isMember,
   heartbeatMs,
   now = Date.now,
 }: StreamDeps): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   let unsubscribe: (() => void) | undefined
+  let unsubscribeBoards: (() => void) | undefined
+  let pendingMembership: Promise<boolean> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let closed = false
   let checkedAt = now()
@@ -190,6 +198,7 @@ export function conversationChangesBody({
   const stop = () => {
     closed = true
     unsubscribe?.()
+    unsubscribeBoards?.()
     clearInterval(timer)
   }
 
@@ -210,16 +219,22 @@ export function conversationChangesBody({
       }
       // A member removed since the last check hears nothing more.
       const stillMember = async () => {
+        if (pendingMembership) return pendingMembership
         if (now() - checkedAt < MEMBERSHIP_RECHECK_MS) return true
-        checkedAt = now()
-        const member = await isMember().catch(() => false)
+        pendingMembership = isMember()
+          .catch(() => false)
+          .then((member) => {
+            checkedAt = now()
+            pendingMembership = undefined
+            if (!member) end()
 
-        if (!member) end()
+            return member
+          })
 
-        return member
+        return pendingMembership
       }
 
-      unsubscribe = subscribe(teamId, (conversation) => {
+      unsubscribe = subscribe?.(teamId, (conversation) => {
         if (!seesChange(conversation, teamId, viewerId)) return
         const change: ConversationChange = {
           sessionId: conversation.sessionId,
@@ -230,6 +245,15 @@ export function conversationChangesBody({
           if (member) send(`data: ${JSON.stringify(change)}\n\n`)
         })
       })
+      unsubscribeBoards = subscribeBoards?.(
+        teamId,
+        (boardId) => {
+          void stillMember().then((member) => {
+            if (member) send(`event: board-change\ndata: ${JSON.stringify({ boardId })}\n\n`)
+          })
+        },
+        end,
+      )
       send(': ready\n\n')
       timer = setInterval(() => {
         send(': heartbeat\n\n')

@@ -34,6 +34,8 @@ describe('Claude runtime skills route', () => {
     expect(bundle.revision).toHaveLength(64)
     expect(paths.has('architecture-diagram/SKILL.md')).toBe(true)
     expect(paths.has('nuphos-dashboards/SKILL.md')).toBe(true)
+    expect(paths.has('nuphos-boards/SKILL.md')).toBe(true)
+    expect(paths.has('nuphos-boards/scripts/boards-api.sh')).toBe(true)
     expect(paths.has('plan/SKILL.md')).toBe(false)
   })
 
