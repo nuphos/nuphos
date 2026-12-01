@@ -23,13 +23,17 @@ export async function computerDesktop(
   open = openRuntimeDesktop,
 ): Promise<ComputerDesktop | string> {
   const conversation = await getConversationBySessionId(sessionId)
-  const own = conversation?.runtimeId ? parseLocalRuntimeId(conversation.runtimeId) : undefined
 
-  if (!conversation || !own) return NO_DESKTOP
-  const ref = device && device !== own.deviceId ? await selectedComputer(conversation, device) : own
+  if (!conversation) return NO_DESKTOP
+  // A Task in the cloud has no computer of its own, but may still hand over a selected one.
+  const own = conversation.runtimeId ? parseLocalRuntimeId(conversation.runtimeId) : undefined
+  const ref =
+    device && device !== own?.deviceId ? await selectedComputer(conversation, device) : own
 
   if (!ref)
-    return `Computer ${device} is not selected for this conversation; pass the deviceId of a selected computer in \`device\`, or omit it for your own.`
+    return device
+      ? `Computer ${device} is not selected for this conversation; pass the deviceId of a selected computer in \`device\`, or omit it for your own.`
+      : NO_DESKTOP
   const found = await getAgentDevice(ref.userId, ref.deviceId)
 
   if (!found) return NO_DESKTOP

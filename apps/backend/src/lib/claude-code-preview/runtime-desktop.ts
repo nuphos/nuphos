@@ -116,17 +116,17 @@ async function ownedDesktopHost(
   }
   const conversation = await getReadableConversation(owner, userId, teamId)
 
-  if (!conversation?.runtimeId || conversation.teamId !== teamId) throw notFound()
-  const ref = parseLocalRuntimeId(conversation.runtimeId)
+  if (!conversation || conversation.teamId !== teamId) throw notFound()
+  const ref = conversation.runtimeId ? parseLocalRuntimeId(conversation.runtimeId) : undefined
 
-  if (!ref) throw notFound()
-  if (device && device !== ref.deviceId) {
+  if (device && device !== ref?.deviceId) {
     const other = await cardComputer(conversation, device, display, userId)
 
     if (!other) throw notFound()
 
     return desktopHost(other.ref, owner, presence, other.invited)
   }
+  if (!ref || !conversation.runtimeId) throw notFound()
   if (conversation.userId !== userId) {
     const invited =
       display === undefined
