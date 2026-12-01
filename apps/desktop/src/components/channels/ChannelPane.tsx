@@ -46,6 +46,7 @@ export function ChannelPane({
   user,
   dockOpen,
   visible = true,
+  focusComposerOnOpen = false,
   grip,
   titlebarLeading,
   titlebarClassName,
@@ -59,6 +60,7 @@ export function ChannelPane({
   user: UserInfo
   dockOpen: boolean
   visible?: boolean
+  focusComposerOnOpen?: boolean
   grip?: ReactNode
   titlebarLeading?: ReactNode
   titlebarClassName?: string
@@ -263,6 +265,7 @@ export function ChannelPane({
                 aboveStatus={replying && <ReplyingBanner reply={replying} onCancel={setReplying} />}
                 onSend={send}
                 onStop={() => {}}
+                autoFocus={visible && focusComposerOnOpen}
                 readOnly={detail?.readOnly === true}
                 pendingSeed={restore}
                 onSeedConsumed={() => setRestore(null)}
