@@ -37,6 +37,7 @@ import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.ui.LocalConnectorsStore
 import kotlinx.coroutines.launch
 import ai.nuphos.android.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -208,20 +209,24 @@ private fun errorText(error: ConnectorError, field: ConnectorField) = when (erro
 
 @Composable
 private fun ConnectorCategoryTitle(category: String) {
-    Text(stringResource(when (category) {
-        "Infrastructure" -> R.string.connectors_category_infrastructure
-        "Observability" -> R.string.connectors_category_observability
-        "Databases" -> R.string.connectors_category_databases
-        "Networking" -> R.string.connectors_category_networking
-        "Compliance" -> R.string.connectors_category_compliance
-        "Source control" -> R.string.connectors_category_source_control
-        "Project management" -> R.string.connectors_category_project_management
-        "Document" -> R.string.connectors_category_document
-        "Design" -> R.string.connectors_category_design
-        "Email" -> R.string.connectors_category_email
-        "Messaging" -> R.string.connectors_category_messaging
-        else -> R.string.connectors_category_other
-    }), Modifier.padding(start = 12.dp, top = 20.dp, bottom = 8.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(connectorCategoryLabel(category)), Modifier.padding(start = 12.dp, top = 20.dp, bottom = 8.dp),
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@StringRes
+internal fun connectorCategoryLabel(category: String): Int = when (category) {
+    "Infrastructure" -> R.string.connectors_category_infrastructure
+    "Observability" -> R.string.connectors_category_observability
+    "Databases" -> R.string.connectors_category_databases
+    "Networking" -> R.string.connectors_category_networking
+    "Compliance" -> R.string.connectors_category_compliance
+    "Source control" -> R.string.connectors_category_source_control
+    "Project management" -> R.string.connectors_category_project_management
+    "Document" -> R.string.connectors_category_document
+    "Design" -> R.string.connectors_category_design
+    "Email" -> R.string.connectors_category_email
+    "Messaging" -> R.string.connectors_category_messaging
+    else -> R.string.connectors_category_other
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

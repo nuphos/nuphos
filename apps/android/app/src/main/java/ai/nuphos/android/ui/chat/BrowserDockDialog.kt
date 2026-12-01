@@ -27,6 +27,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.R
 import ai.nuphos.android.data.AgentChatApi
+import ai.nuphos.android.data.ConnectorApi
+import ai.nuphos.android.data.SidebarFavorites
+import ai.nuphos.android.data.SidebarFavoritesApi
+import ai.nuphos.android.model.ConnectorCatalog
+import ai.nuphos.android.model.ConnectorInventory
+import ai.nuphos.android.ui.connectors.connectorCategoryLabel
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.desktop.BrowserTabDesktop
@@ -74,6 +80,7 @@ internal fun BrowserDockDialog(
     store: AgentStore,
     onOpenDesktop: () -> Unit,
     onOpenConversation: (String) -> Unit,
+    onOpenConnectors: () -> Unit,
     onClose: () -> Unit,
 ) {
     val auth = LocalAuthSession.current
@@ -82,6 +89,8 @@ internal fun BrowserDockDialog(
 
     val scope = rememberCoroutineScope()
     var tabs by remember(session, token) { mutableStateOf<List<BrowserDockTab>>(emptyList()) }
+    var favorites by remember(session, token) { mutableStateOf<List<SidebarFavorites.Entry>>(emptyList()) }
+    var sources by remember(session, token) { mutableStateOf(ConnectorInventory()) }
     var recent by remember(session, token) { mutableStateOf<List<DockRecent>>(emptyList()) }
     var openedOnMac by remember(session, token) { mutableStateOf<String?>(null) }
     var selected by remember(session, token) { mutableStateOf<String?>(null) }
@@ -122,6 +131,24 @@ internal fun BrowserDockDialog(
         }
     }
     LaunchedEffect(session, token) { runAction { refresh() } }
+    LaunchedEffect(session, token) {
+        try {
+            favorites = SidebarFavoritesApi.read(token, session.teamId).entries
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Favorites are supplemental. The Dock still opens when they cannot be fetched.
+        }
+    }
+    LaunchedEffect(session, token) {
+        try {
+            sources = ConnectorInventory.decode(ConnectorApi(token).request("GET", session.teamId, "connectors", null, emptyMap()))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The tab strip and workspace work without the connector inventory.
+        }
+    }
 
     val activeTab = selected
     if (activeTab != null) {
@@ -178,24 +205,32 @@ internal fun BrowserDockDialog(
         }
     }
 
-    fun openRecent(entry: DockRecent) {
-        val target = entry.href.takeIf { it.startsWith("/teams/") }?.let(path::resolve)
-        val pathUrl = target?.takeIf { it.pathSegments.getOrNull(2) == "browser" }?.queryParameter("url")
-        val web = (entry.url ?: pathUrl)?.toHttpUrlOrNull()
+    fun openConnectors() {
+        onClose()
+        onOpenConnectors()
+    }
+
+    fun openDestination(title: String, href: String?, url: String? = null, key: String? = null) {
+        val target = href?.takeIf { it.startsWith("/teams/") }?.let(path::resolve)
+        val parts = target?.pathSegments
+        if (href != null && (parts == null || parts.size < 3 || parts[1] != session.teamId)) return
+        val page = parts?.get(2) ?: key?.takeIf { it.startsWith("team.") }?.removePrefix("team.")
+        val address = if (page == "browser") target?.queryParameter("url") else null
+        val web = (url ?: address)?.toHttpUrlOrNull()
         if (web != null) {
             openAddress(web, showViewer = true)
             return
         }
-        val parts = target?.pathSegments ?: return
-        if (parts.size < 3 || parts[1] != session.teamId) return
         when {
-            parts[2] == "desktop" && session.canOpenDesktop -> { onClose(); onOpenDesktop() }
-            parts[2] == "agent" && parts.getOrNull(3)?.isNotBlank() == true -> {
+            page == "desktop" && session.canOpenDesktop -> { onClose(); onOpenDesktop() }
+            page == "agent" && parts?.getOrNull(3)?.isNotBlank() == true -> {
                 onClose()
                 onOpenConversation(target.toString())
             }
-            parts[2] == "browser" && pathUrl == null -> addressFocus.requestFocus()
-            else -> openOnMac(entry.title, "href", entry.href)
+            page == "integrations" -> openConnectors()
+            page == "browser" && address == null -> addressFocus.requestFocus()
+            href != null -> openOnMac(title, "href", href)
+            key != null -> openOnMac(title, "page", key)
         }
     }
 
@@ -295,7 +330,20 @@ internal fun BrowserDockDialog(
                             val page = path.resolve(entry.href)?.pathSegments?.getOrNull(2)
                             val icon = DockWorkspaceItem.entries.firstOrNull { it.page == page }?.icon
                                 ?: if (entry.url != null) R.drawable.dock_lucide_globe else R.drawable.dock_lucide_monitor
-                            DockDestinationRow(title, entry.url, icon, !busy) { openRecent(entry) }
+                            DockDestinationRow(title, entry.url, icon, !busy) { openDestination(title, entry.href, entry.url) }
+                        }
+                    }
+                }
+                if (favorites.isNotEmpty()) {
+                    DockSection(stringResource(R.string.chat_dock_favorites), card) {
+                        favorites.forEach { entry ->
+                            val href = entry.href ?: entry.sessionId?.let { teamPath("agent", it) }
+                            val page = href?.let(path::resolve)?.pathSegments?.getOrNull(2) ?: entry.key?.removePrefix("team.")
+                            val icon = DockWorkspaceItem.entries.firstOrNull { it.page == page }?.icon
+                                ?: R.drawable.dock_lucide_star
+                            DockDestinationRow(entry.label, null, icon, !busy) {
+                                openDestination(entry.label, href, key = entry.key)
+                            }
                         }
                     }
                 }
@@ -309,6 +357,19 @@ internal fun BrowserDockDialog(
                                     DockWorkspaceItem.Desktop -> { onClose(); onOpenDesktop() }
                                     DockWorkspaceItem.RuntimeTerminal -> openOnMac(title, "href", teamPath(item.page, "runtime"))
                                     else -> openOnMac(title, "page", "team.${item.page}")
+                                }
+                            }
+                        }
+                    }
+                }
+                val bindingsByProvider = sources.rows.groupBy { it.provider }
+                ConnectorCatalog.categoryOrder.forEach { category ->
+                    val providers = ConnectorCatalog.all.filter { it.category == category && it.key in bindingsByProvider }
+                    if (providers.isNotEmpty()) {
+                        DockSection(stringResource(connectorCategoryLabel(category)), card) {
+                            providers.forEach { provider ->
+                                bindingsByProvider.getValue(provider.key).forEach { binding ->
+                                    DockDestinationRow(binding.label, provider.title, R.drawable.dock_lucide_link, !busy, ::openConnectors)
                                 }
                             }
                         }

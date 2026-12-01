@@ -11,4 +11,5 @@
     <string name="chat_dock_dashboards">대시보드</string>
     <string name="chat_dock_monitoring">모니터링</string>
     <string name="chat_dock_opened_on_mac">Mac에서 %1$s을(를) 열었습니다.</string>
+    <string name="chat_dock_favorites">즐겨찾기</string>
 </resources>
