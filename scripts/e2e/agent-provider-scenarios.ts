@@ -12,11 +12,11 @@ import {
   rmSync,
   symlinkSync,
 } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
-import { artifacts, until } from './processes.ts'
+import { artifacts, home, until } from './processes.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
@@ -25,7 +25,7 @@ import type { Page } from 'playwright-core'
 
 /** A vendor's CLI from npm where this computer looks for it; whatever was there comes back after. */
 function install(bin: string, pkg: string): () => void {
-  const link = join(homedir(), '.local', 'bin', bin)
+  const link = join(home, '.local', 'bin', bin)
   const aside = `${link}.e2e-aside`
   const dir = mkdtempSync(join(tmpdir(), `nuphos-e2e-${bin}-`))
 
