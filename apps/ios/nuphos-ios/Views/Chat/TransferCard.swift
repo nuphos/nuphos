@@ -110,7 +110,7 @@ struct TransferCard: View {
     private var media: [TransferDownloadGroup.File] { files.filter { $0.isImage || $0.isVideo } }
     /// Images and videos with a link show as thumbnails; without one, as a chip
     /// with their name, which a thumbnail's square has no room for.
-    private var thumbnails: [TransferDownloadGroup.File] { media.filter { $0.downloadUrl != nil } }
+    private var thumbnails: [TransferDownloadGroup.File] { media.filter { $0.downloadUrl.flatMap(URL.init(string:)) != nil } }
     private var others: [TransferDownloadGroup.File] { files.filter { !thumbnails.contains($0) } }
 
     /// The lone image's widest and tallest.
@@ -125,7 +125,7 @@ struct TransferCard: View {
 
     @ViewBuilder
     private func label(_ file: TransferDownloadGroup.File, lone: Bool = false) -> some View {
-        if lone, file.downloadUrl.flatMap(URL.init(string:)) != nil {
+        if lone {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             FitWithin(side: Self.loneSide) {
                 CopiedImage(file: file) { image in
