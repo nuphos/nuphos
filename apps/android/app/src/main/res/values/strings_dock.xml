@@ -12,4 +12,6 @@
     <string name="chat_dock_monitoring">Monitoring</string>
     <string name="chat_dock_opened_on_mac">%1$s is open on your Mac.</string>
     <string name="chat_dock_favorites">Favorites</string>
+    <string name="chat_dock_search_destinations">Search destinations or history</string>
+    <string name="chat_dock_search_for">Search for “%1$s”</string>
 </resources>

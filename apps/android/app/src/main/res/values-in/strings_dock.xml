@@ -12,4 +12,6 @@
     <string name="chat_dock_monitoring">Pemantauan</string>
     <string name="chat_dock_opened_on_mac">%1$s terbuka di Mac Anda.</string>
     <string name="chat_dock_favorites">Favorit</string>
+    <string name="chat_dock_search_destinations">Cari tujuan atau riwayat</string>
+    <string name="chat_dock_search_for">Cari “%1$s”</string>
 </resources>

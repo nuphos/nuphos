@@ -302,7 +302,7 @@ class BotDesktopFixtureDeviceTest {
     }
 
     @Test fun browserDockListsOpensAndClosesTabs() {
-        val openLabel = compose.activity.getString(R.string.chat_dock_open_address, "https://example.com")
+        val openLabel = compose.activity.getString(R.string.chat_dock_open_address, "https://example.com/")
         render("chat-box", listBots = true)
         compose.waitUntilExactlyOneExists(hasContentDescription("Dock"))
         compose.onNodeWithContentDescription("Dock").performClick()
@@ -312,11 +312,14 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntilExactlyOneExists(hasText(openLabel), timeoutMillis = 5_000)
         compose.onNodeWithText(openLabel).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("dock-web-address").performImeAction()
+        compose.waitUntil(5_000) { "view" in dockWrites }
+        val close = compose.activity.getString(R.string.shell_close)
+        compose.onNodeWithContentDescription(close).performClick()
         compose.waitUntilExactlyOneExists(hasText("Fixture page"))
         compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.chat_dock_close_tab)).onFirst().performScrollTo().performClick()
         compose.waitUntilExactlyOneExists(hasTestTag("dock-web-address"), timeoutMillis = 5_000)
         compose.onNodeWithText("Fixture page").assertDoesNotExist()
-        assertEquals(listOf("open", "close"), dockWrites.toList())
+        assertEquals(listOf("open", "focus", "view", "close"), dockWrites.toList())
     }
 
     @Test fun browserDockNewTabShowsSixRecentPagesAndOpensWorkspaceDestinations() {
@@ -380,6 +383,35 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntilExactlyOneExists(hasText("Recent agent page is open on your Mac."), timeoutMillis = 5_000)
         assertEquals("/teams/${team.id}/agent", org.json.JSONObject(dockOpenedTargets.last()).getString("href"))
         assertEquals(listOf("open", "focus", "open", "focus"), dockWrites.toList())
+    }
+
+    @Test fun browserDockSearchesBeyondRecentPreviewAndOpensSearchOrWorkspace() {
+        dockHistory = true
+        dockSources = true
+        render("chat-box", listBots = true)
+        compose.onNodeWithContentDescription("Dock").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Recent page 6"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Recent page 7").assertDoesNotExist()
+        val search = compose.onNodeWithTag("dock-web-address")
+        search.performClick().performTextReplacement("RECENT 7")
+        compose.onNodeWithText("Search for “RECENT 7”").assertIsDisplayed()
+        compose.onNodeWithText("Recent page 7").assertIsDisplayed()
+        compose.onNodeWithText("Recent page 6").assertDoesNotExist()
+        compose.onNodeWithText("Favorites").assertDoesNotExist()
+        capture("dock-history-search")
+
+        search.performTextReplacement("runtime terminal")
+        compose.onNodeWithText("Runtime terminal").assertIsDisplayed()
+        compose.onNodeWithText("Local terminal").assertDoesNotExist()
+        capture("dock-workspace-search")
+
+        search.performTextReplacement("preview & notes")
+        compose.onNodeWithText("Search for “preview & notes”").performClick()
+        compose.waitUntil(5_000) { "view" in dockWrites }
+        val href = org.json.JSONObject(dockOpenedTargets.single()).getString("href")
+        val encodedSearch = android.net.Uri.parse(href).getQueryParameter("url")
+        assertEquals("preview & notes", android.net.Uri.parse(requireNotNull(encodedSearch)).getQueryParameter("q"))
+        assertEquals(listOf("open", "focus", "view"), dockWrites.toList())
     }
 
     @Test fun browserDockFocusesAndConnectsToSelectedTab() {
