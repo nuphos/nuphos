@@ -60,7 +60,10 @@ export const channelRestartScenarios: Scenario[] = [
         )
 
       // Pictured either way, at the newest of the post and its answer.
-      await page.getByText(/E2E_DELIVERY:hold-restarted/).last().scrollIntoViewIfNeeded()
+      await page
+        .getByText(/E2E_DELIVERY:hold-restarted/)
+        .last()
+        .scrollIntoViewIfNeeded()
       await page.waitForTimeout(1_000)
       await page.screenshot({ path: `${artifacts}/bot-restart-answered-light.png` })
       if (!answered) throw new Error('The Bot did not answer the post once its host was back')

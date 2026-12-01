@@ -31,9 +31,7 @@ export function ChannelEmptyState({
               { name: title },
             )}
           </p>
-          <p>
-            {t('You can start by telling {name} what you would like to do.', { name: title })}
-          </p>
+          <p>{t('You can start by telling {name} what you would like to do.', { name: title })}</p>
           {onOpenEarlier && (
             <p>
               <button
