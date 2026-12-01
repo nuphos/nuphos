@@ -8,6 +8,7 @@ import {
   defaultDeviceLabel,
   desktopDeviceId,
   parseDeviceIdentity,
+  machineDeviceIds,
   readMachineKey,
   stableDeviceId,
 } from './device-identity-core.ts'
@@ -74,15 +75,9 @@ export function readDeviceIdentity(): DeviceIdentity {
 
 let machine: string[] | undefined
 
-/**
- * Every id this machine runs Nuphos as: this app's, and `nuphos agent`'s (cli-host.ts) when it
- * runs here too. Their screen is the same one, so a card for either is this window's own screen.
- */
-export function machineDeviceIds(): string[] {
-  if (machine) return machine
-  const key = readMachineKey()
-
-  machine = [readDeviceIdentity().deviceId, ...(key ? [stableDeviceId(key, 'cli')] : [])]
+/** machineDeviceIds for this machine, read once. */
+export function thisMachineDeviceIds(): string[] {
+  machine ??= machineDeviceIds(readDeviceIdentity().deviceId, readMachineKey())
 
   return machine
 }

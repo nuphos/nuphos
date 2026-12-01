@@ -122,7 +122,6 @@ export type LocalRuntimeState = {
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string
-  /** Every id this machine runs Nuphos as: this app's and the CLI's. */
   machineDeviceIds?: string[]
 }
 
