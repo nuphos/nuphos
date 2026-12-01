@@ -163,7 +163,7 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
           channelId: 'chat',
           user: { id: 'me', name: 'Me' } as UserInfo,
           dockOpen: false,
-          fixes: { onOpenAgentSettings: () => settingsOpened++ },
+          onOpenAgentSettings: () => settingsOpened++,
           onOpenSession: () => {},
         }),
       ),

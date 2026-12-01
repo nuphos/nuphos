@@ -51,8 +51,8 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
 }
 
 /**
- * Retry, for an agent its owner just moved: each chat still showing its
- * couldn't-reply line wakes it once. Never throws.
+ * For an agent its owner just moved: each chat still holding its
+ * couldn't-reply record wakes it once. Never throws.
  */
 export async function wakeWhereReplyFailed(agentSessionId: string): Promise<void> {
   try {

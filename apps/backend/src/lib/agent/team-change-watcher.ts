@@ -65,19 +65,11 @@ export function teamChangeWatcher<Doc extends Document, Change>(
     listeners.set(teamId, team)
     watch()
 
+    // The cursor stays open once nobody listens: closing it while its first aggregate was
+    // still in flight left that server-side cursor open (#5577).
     return () => {
       if (!team.delete(listener)) return
       if (!team.size) listeners.delete(teamId)
-      if (listeners.size) return
-      clearTimeout(retry)
-      retry = undefined
-      failures = 0
-      if (cursor) {
-        const stream = cursor
-
-        cursor = undefined
-        close(stream)
-      }
     }
   }
 }

@@ -33,13 +33,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Synthetic chat only (#3967): a Bot whose Claude account Anthropic holds offers its owner
- * Verify with Anthropic first, then Switch runtime, then Retry. Never touches a live API. */
+/** Synthetic chat only: an older server still sends the couldn't-reply record a chat once showed
+ * with Verify, Switch runtime and Retry. The chat shows its post and nothing for the record. */
 @RunWith(AndroidJUnit4::class)
-class ChannelVerifyAccountFixtureDeviceTest {
+class ChannelReplyFailedFixtureDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val inst = InstrumentationRegistry.getInstrumentation()
-    private val token = "synthetic-verify-account"
+    private val token = "synthetic-reply-failed"
     private val team = Team("aaaaaaaaaaaaaaaaaaaaaaaa", "Fixture A")
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
@@ -55,7 +55,7 @@ class ChannelVerifyAccountFixtureDeviceTest {
     @Before fun before() {
         val target = inst.targetContext
         val context = object : ContextWrapper(target) {
-            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("verify-account-fixture", mode)
+            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("reply-failed-fixture", mode)
         }
         val field = Http::class.java.getDeclaredField("client").also { it.isAccessible = true }
         original = field.get(null) as OkHttpClient
@@ -78,7 +78,7 @@ class ChannelVerifyAccountFixtureDeviceTest {
         val app = target.applicationContext as NuphosApplication
         val authContext = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
-            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("verify_account_fixture_$name", mode)
+            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("reply_failed_fixture_$name", mode)
         }
         tokens = TokenStore(authContext)
         tokens.write(token)
@@ -109,12 +109,13 @@ class ChannelVerifyAccountFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         inst.waitForIdleSync()
-        File(inst.targetContext.getExternalFilesDir(null), name).outputStream().use {
-            inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
+        val shot = inst.uiAutomation.takeScreenshot()
+        // The additional test output is what CI uploads with the report.
+        listOfNotNull(inst.targetContext.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File))
+            .forEach { dir -> File(dir, name).outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
 
-    @Test fun aHeldAccountOffersVerifyFirst() {
+    @Test fun anOlderServersCouldntReplyRecordShowsNothing() {
         compose.setContent {
             NuphosTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
@@ -122,14 +123,9 @@ class ChannelVerifyAccountFixtureDeviceTest {
                 }
             }
         }
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Verify with Anthropic").fetchSemanticsNodes().isNotEmpty() }
-        capture("verify-account-light.png")
-        val verify = compose.onNodeWithText("Verify with Anthropic").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val switch = compose.onNodeWithText("Switch runtime").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val retry = compose.onNodeWithText("Retry").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        // In reading order: the row wraps on a narrow phone.
-        fun before(a: androidx.compose.ui.geometry.Rect, b: androidx.compose.ui.geometry.Rect) =
-            a.top < b.top - 1 || (kotlin.math.abs(a.top - b.top) <= 1 && a.left < b.left)
-        assertTrue("Verify, then Switch runtime, then Retry", before(verify, switch) && before(switch, retry))
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Can you check the release notes?").fetchSemanticsNodes().isNotEmpty() }
+        capture("reply-failed-hidden-light.png")
+        compose.onNodeWithText("couldn’t reply", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Retry").assertDoesNotExist()
     }
 }

@@ -3,7 +3,6 @@ import { useState } from 'react'
 
 import { runtimeAllows } from '../../../lib/runtimeExecution'
 
-import { clearAgentMenuRequest, useAgentMenuRequested } from './agentMenuRequest'
 import { AttachmentChips } from './composerAttachments'
 import { ComposerEditor, ComposerSendControls, ComposerTools } from './composerControls'
 import { ComposerOverlays } from './ComposerOverlays'
@@ -120,7 +119,6 @@ export function Composer({
   const agentSendBlock = runtimeControlSendBlock(runtimeControl)
   const ownAgentMenu = useState(false) // the banner can open it
   const [agentMenuOpen, setAgentMenuOpen] = agentMenu ?? ownAgentMenu
-  const agentMenuRequested = useAgentMenuRequested(runtimeControl?.sessionId)
   const switchAgent =
     newChat || (!runtimeControl?.statusOnly && shouldSwitchAgent(runtimeControl))
       ? () => setAgentMenuOpen(true)
@@ -260,11 +258,8 @@ export function Composer({
               {runtimeControl && !runtimeControl.statusOnly && (
                 <RuntimeSelector
                   {...runtimeControl}
-                  menuOpen={agentMenuOpen || agentMenuRequested}
-                  onMenuOpenChange={(open) => {
-                    setAgentMenuOpen(open)
-                    if (!open) clearAgentMenuRequest()
-                  }}
+                  menuOpen={agentMenuOpen}
+                  onMenuOpenChange={setAgentMenuOpen}
                   hero={hero}
                 />
               )}
