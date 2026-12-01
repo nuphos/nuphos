@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { AUTO_INSTALL_IDLE_SECONDS, shouldAutoInstall } from '../auto-update.ts'
 
-import { checkCliUpdate } from './cli-auto-update.ts'
 import { askInTurn } from './runtime-turn.ts'
 import { RuntimeTaskActivity } from './sleep-prevention.ts'
 import { RuntimeTunnelClient, TUNNEL_IDLE_TIMEOUT_MS } from './tunnel-client.ts'
@@ -587,7 +583,7 @@ function openab(turn: () => boolean) {
   return socket
 }
 
-test("a turn still running across a tunnel reconnect holds off both hosts' updates (#5543)", async (t) => {
+test('a turn still running across a tunnel reconnect holds off the Desktop update (#5543)', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let turn = true
   const backends: FakeSocket[] = []
@@ -613,7 +609,7 @@ test("a turn still running across a tunnel reconnect holds off both hosts' updat
   })
   const receive = (frame: object) =>
     backends.at(-1)?.emit('message', { data: JSON.stringify(frame) })
-  // What the Desktop (auto-update-electron.ts) and the CLI host (cli-auto-update.ts) decide.
+  // What the Desktop decides (auto-update-electron.ts); the CLI host: update-across-reconnect.test.ts.
   const desktopInstalls = async () =>
     shouldAutoInstall({
       enabled: true,
@@ -622,14 +618,6 @@ test("a turn still running across a tunnel reconnect holds off both hosts' updat
       busy: await activity.refresh(),
       idleSeconds: AUTO_INSTALL_IDLE_SECONDS,
     })
-  let cliUpdates = 0
-  const cli = {
-    version: '0.30.0',
-    home: mkdtempSync(join(tmpdir(), 'cli-auto-update-')),
-    latest: async () => '0.31.0',
-    busy: () => activity.refresh(),
-    update: async () => Boolean(++cliUpdates),
-  }
 
   try {
     client.start()
@@ -645,14 +633,11 @@ test("a turn still running across a tunnel reconnect holds off both hosts' updat
     receive({ t: 'data', s: 'b', d: '{"id":1,"method":"session/resume"}' })
     assert.equal(activity.busy(), true)
     assert.equal(await desktopInstalls(), false)
-    assert.equal(await checkCliUpdate(cli), null)
     // The turn ends: the next check installs.
     turn = false
     assert.equal(await desktopInstalls(), true)
-    assert.equal(await checkCliUpdate(cli), '0.31.0')
-    assert.equal(cliUpdates, 1)
     // Each check asks every agent running here, the added ones too.
-    assert.deepEqual(asked, Array(5).fill(['claude-code', 'second']).flat())
+    assert.deepEqual(asked, Array(3).fill(['claude-code', 'second']).flat())
   } finally {
     client.stop()
   }
