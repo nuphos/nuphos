@@ -13,10 +13,10 @@ import type { Server } from 'node:net'
 export const artifacts = process.env.E2E_ARTIFACTS ?? mkdtempSync(join(tmpdir(), 'nuphos-e2e-'))
 // Kept out of artifacts, which CI uploads: these hold a copy of node and the signed-in profile.
 const scratch = mkdtempSync(join(tmpdir(), 'nuphos-e2e-host-'))
+
 // The Desktop's home. The agent CLIs it finds there are the fixtures scenarios put there, never
 // this computer's own, and nothing a scenario adds or deletes there is a developer's (#5599).
 export const home = join(scratch, 'home')
-
 export const bin = join(scratch, 'bin')
 const children: ChildProcess[] = []
 
