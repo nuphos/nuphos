@@ -966,7 +966,7 @@
   "Connect a Kubernetes cluster": "连接 Kubernetes 集群",
   "Connect a Kubernetes cluster through an outbound-only tunnel.": "通过仅出站连接的隧道连接 Kubernetes 集群。",
   "Connect a channel": "连接频道",
-  "Connect a cloud, observability, networking, compliance, source-control, project, document, or messaging tool to this team.": "将云、可观测性、网络、合规、源代码管理、项目、文档或消息工具连接到此团队。",
+  "Connect a cloud, observability, networking, compliance, source-control, project, document, design, or messaging tool to this team.": "将云、可观测性、网络、合规、源代码管理、项目、文档、设计或消息工具连接到此团队。",
   "Connect a runtime": "连接 runtime",
   "Connect a runtime in Settings → Computers to get started.": "请前往“设置 → 电脑”连接运行环境后开始使用。",
   "Connect a runtime to get started": "连接运行环境以开始使用",

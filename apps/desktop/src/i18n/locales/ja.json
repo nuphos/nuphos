@@ -966,7 +966,7 @@
   "Connect a Kubernetes cluster": "Kubernetes クラスターを接続",
   "Connect a Kubernetes cluster through an outbound-only tunnel.": "アウトバウンド専用のトンネルを介して Kubernetes クラスターを接続します。",
   "Connect a channel": "チャンネルを接続",
-  "Connect a cloud, observability, networking, compliance, source-control, project, document, or messaging tool to this team.": "クラウド、オブザーバビリティ、ネットワーク、コンプライアンス、ソース管理、プロジェクト、ドキュメント、メッセージングのツールをこのチームに接続します。",
+  "Connect a cloud, observability, networking, compliance, source-control, project, document, design, or messaging tool to this team.": "クラウド、オブザーバビリティ、ネットワーク、コンプライアンス、ソース管理、プロジェクト、ドキュメント、デザイン、メッセージングのツールをこのチームに接続します。",
   "Connect a runtime": "ランタイムを接続",
   "Connect a runtime in Settings → Computers to get started.": "［設定］→［コンピュータ］でランタイムを接続して始めましょう。",
   "Connect a runtime to get started": "ランタイムを接続して始めましょう",

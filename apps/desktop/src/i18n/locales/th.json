@@ -966,7 +966,7 @@
   "Connect a Kubernetes cluster": "เชื่อมต่อคลัสเตอร์ Kubernetes",
   "Connect a Kubernetes cluster through an outbound-only tunnel.": "เชื่อมต่อคลัสเตอร์ Kubernetes ผ่านทันเนลที่ใช้การเชื่อมต่อขาออกเท่านั้น",
   "Connect a channel": "เชื่อมต่อช่อง",
-  "Connect a cloud, observability, networking, compliance, source-control, project, document, or messaging tool to this team.": "เชื่อมต่อเครื่องมือด้านคลาวด์ การสังเกตการณ์ระบบ เครือข่าย การปฏิบัติตามข้อกำหนด การควบคุมซอร์สโค้ด โปรเจกต์ เอกสาร หรือการส่งข้อความเข้ากับทีมนี้",
+  "Connect a cloud, observability, networking, compliance, source-control, project, document, design, or messaging tool to this team.": "เชื่อมต่อเครื่องมือด้านคลาวด์ การสังเกตการณ์ระบบ เครือข่าย การปฏิบัติตามข้อกำหนด การควบคุมซอร์สโค้ด โปรเจกต์ เอกสาร การออกแบบ หรือการส่งข้อความเข้ากับทีมนี้",
   "Connect a runtime": "เชื่อมต่อรันไทม์",
   "Connect a runtime in Settings → Computers to get started.": "เชื่อมต่อรันไทม์ที่การตั้งค่า → คอมพิวเตอร์ เพื่อเริ่มต้นใช้งาน",
   "Connect a runtime to get started": "เชื่อมต่อรันไทม์เพื่อเริ่มต้นใช้งาน",
