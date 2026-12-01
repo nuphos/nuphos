@@ -29,11 +29,14 @@ test('the xs size is a 24px button with 8px padding and 12px text, and nothing l
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
 
-  await act(() => root.render(createElement(Button, { size: 'xs', variant: 'ghost' }, 'Free space')))
+  await act(() =>
+    root.render(createElement(Button, { size: 'xs', variant: 'ghost' }, 'Free space')),
+  )
   const classes = new Set(container.querySelector('button')?.className.split(/\s+/))
 
   for (const wanted of ['h-6', 'px-2', 'text-[12px]']) assert.ok(classes.has(wanted), wanted)
-  for (const unwanted of ['h-8', 'px-2.5', 'text-[13px]']) assert.ok(!classes.has(unwanted), unwanted)
+  for (const unwanted of ['h-8', 'px-2.5', 'text-[13px]'])
+    assert.ok(!classes.has(unwanted), unwanted)
 
   await act(() => root.unmount())
 })
