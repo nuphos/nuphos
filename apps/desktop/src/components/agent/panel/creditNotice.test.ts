@@ -12,6 +12,9 @@ import {
   creditUsedUp,
   formatCredit,
   freeCredit,
+  giftQuotas,
+  onGiftModel,
+  quotaCredit,
 } from './creditNotice.ts'
 import { dismissCredit } from './creditSnooze.ts'
 import { dismissDisk } from './diskSnooze.ts'
@@ -186,7 +189,7 @@ function agent(id: string, deviceLabel: string, onBox: boolean) {
   } as RuntimeInstance
 }
 
-test('Billing lists each Box OpenCode that reports free credit, whatever model it is on', () => {
+test('Billing lists each Box OpenCode whose usage still reports free credit', () => {
   const quotas = new Map([
     ['b', { ...quota(10, 0.9), runtimeId: 'b' }],
     ['a', { ...quota(100, 0), runtimeId: 'a' }],
@@ -215,4 +218,56 @@ test('the credit’s tone is the banner’s: plenty, running low, used up', () =
   assert.equal(creditTone({ remainingUsd: 0.73, usedPercent: 27 }), 'ok')
   assert.equal(creditTone({ remainingUsd: 0.2, usedPercent: 80 }), 'warning')
   assert.equal(creditTone({ remainingUsd: 0.009, usedPercent: 99.1 }), 'exhausted')
+})
+
+test('the free model and its variants spend the credit; another model or none does not', () => {
+  assert.equal(onGiftModel(GIFT_MODEL), true)
+  assert.equal(onGiftModel(`${GIFT_MODEL}/high`), true)
+  assert.equal(onGiftModel(`${GIFT_MODEL}-pro`), false)
+  assert.equal(onGiftModel('anthropic/claude-sonnet-5'), false)
+  assert.equal(onGiftModel(undefined), false)
+})
+
+test('the picker, the ranking and Billing keep the free credit only on the free model', () => {
+  const claude = {
+    runtimeId: 'c',
+    provider: 'claude-code',
+    fetchedAt: '2026-12-01T00:00:00Z',
+    available: true,
+    windows: [{ id: 'five_hour', label: '5h', usedPercent: 40, resetsAt: null }],
+  } as RuntimeQuota
+  const quotas = new Map([
+    ['gift', { ...quota(100, 0), runtimeId: 'gift' }],
+    ['moved', { ...quota(100, 0), runtimeId: 'moved' }],
+    ['unknown', { ...quota(100, 0), runtimeId: 'unknown' }],
+    ['c', claude],
+  ])
+  const models: Record<string, string> = { gift: GIFT_MODEL, moved: 'anthropic/claude-sonnet-5' }
+  const gated = giftQuotas(quotas, (runtimeId) => models[runtimeId])
+
+  assert.equal(quotaCredit(gated.get('gift'))?.usedPercent, 100)
+  // Moved to a model of its own, or not yet known: nothing exhausted, nothing to rank down.
+  assert.deepEqual(gated.get('moved')?.windows, [])
+  assert.deepEqual(gated.get('unknown')?.windows, [])
+  assert.equal(gated.get('c'), claude)
+  // Nothing to gate: the same map, so nothing re-renders.
+  const plain = new Map([['c', claude]])
+
+  assert.equal(
+    giftQuotas(plain, (runtimeId) => models[runtimeId]),
+    plain,
+  )
+})
+
+test('the credit carries the key’s limit when the backend sends one', () => {
+  const reading = quota(40, 0.18)
+  const window = reading.windows[0]
+
+  assert.ok(window)
+  assert.deepEqual(quotaCredit({ ...reading, windows: [{ ...window, limitUsd: 0.3 }] }), {
+    remainingUsd: 0.18,
+    usedPercent: 40,
+    limitUsd: 0.3,
+  })
+  assert.equal(quotaCredit(reading)?.limitUsd, undefined)
 })

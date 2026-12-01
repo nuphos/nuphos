@@ -11,6 +11,8 @@ export type RuntimeQuotaWindow = {
   resetsAt: string | null
   /** A window measured in money, as a Box's free credit is: what is left of it, in US dollars. */
   remainingUsd?: number
+  /** What that money window started at, so clients need not assume it. */
+  limitUsd?: number
 }
 
 export type RuntimeQuota = {

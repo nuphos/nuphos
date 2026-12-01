@@ -74,13 +74,30 @@ const boxAgent = (box: boolean): RuntimeInstance => ({
   },
   createdAt: '2026-01-01T00:00:00.000Z',
 })
-const creditQuota = (remainingUsd: number, usedPercent: number): RuntimeQuota => ({
+const creditQuota = (
+  remainingUsd: number,
+  usedPercent: number,
+  limitUsd?: number,
+): RuntimeQuota => ({
   runtimeId: 'oc',
   provider: 'opencode',
   fetchedAt: '2026-01-01T00:00:00.000Z',
   available: true,
-  windows: [{ id: 'free_credit', label: 'Free credit', usedPercent, resetsAt: null, remainingUsd }],
+  windows: [
+    {
+      id: 'free_credit',
+      label: 'Free credit',
+      usedPercent,
+      resetsAt: null,
+      remainingUsd,
+      ...(limitUsd === undefined ? {} : { limitUsd }),
+    },
+  ],
 })
+const GIFT = 'openrouter/deepseek/deepseek-v4.1-flash'
+/** The model the Box's OpenCode answers with, as its model settings say. */
+const answersWith = (model: string | null) =>
+  queryClient.setQueryData(queryKeys.runtimeModel('team', 'oc'), model)
 
 test('#5562: no Box with free credit, or no reading yet, shows no card at all', async () => {
   for (const [instances, quotas] of [
@@ -104,12 +121,39 @@ test('#5562: no Box with free credit, or no reading yet, shows no card at all', 
 test('#5562: a Box with free credit gets its card, read from the usage the picker reads', async () => {
   queryClient.setQueryData(queryKeys.runtimeInstances('team'), [boxAgent(true)])
   queryClient.setQueryData(queryKeys.runtimeQuotas('team'), [creditQuota(0.734, 26.6)])
+  answersWith(GIFT)
   const view = await render(createElement(FreeCreditCards, { teamId: 'team', isAdmin: true }))
 
+  // An older backend sends no limit: the gift's dollar.
   assert.ok(view.text().startsWith('Free model credit$0.73 of $1.00 left'))
   assert.ok(view.text().includes(HELPER))
   await view.unmount()
   queryClient.clear()
+})
+
+test('#5562: the total is the key’s own limit when the backend sends it', async () => {
+  queryClient.setQueryData(queryKeys.runtimeInstances('team'), [boxAgent(true)])
+  queryClient.setQueryData(queryKeys.runtimeQuotas('team'), [creditQuota(0.18, 40, 0.3)])
+  answersWith(GIFT)
+  const view = await render(createElement(FreeCreditCards, { teamId: 'team', isAdmin: true }))
+
+  assert.ok(view.text().startsWith('Free model credit$0.18 of $0.30 left'))
+  await view.unmount()
+  queryClient.clear()
+})
+
+test('#5562: a Box whose OpenCode left the free model, or has not said, shows no card', async () => {
+  for (const model of ['anthropic/claude-sonnet-4.6', null, undefined]) {
+    queryClient.setQueryData(queryKeys.runtimeInstances('team'), [boxAgent(true)])
+    // Even used up: the credit no longer matters to that Box.
+    queryClient.setQueryData(queryKeys.runtimeQuotas('team'), [creditQuota(0, 100)])
+    if (model !== undefined) answersWith(model)
+    const view = await render(createElement(FreeCreditCards, { teamId: 'team', isAdmin: true }))
+
+    assert.equal(view.container.innerHTML, '', String(model))
+    await view.unmount()
+    queryClient.clear()
+  }
 })
 
 test('#5562: plenty left: the amount and the bar, with nothing to do', async () => {

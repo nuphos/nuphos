@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
+import { useRuntimeQuotasQuery } from '../../../lib/query/runtime'
 import { useAgentDevices } from '../../../views/settings/useAgentDevices'
 
 import { computerNotice } from './computerNotice'
@@ -24,9 +25,8 @@ export function useComputerNotice({
   teamId,
   value,
   options,
-  quotas,
   model,
-}: Pick<RuntimeControl, 'teamId' | 'value' | 'options' | 'quotas' | 'model'>): {
+}: Pick<RuntimeControl, 'teamId' | 'value' | 'options' | 'model'>): {
   notice: ComputerNotice | null
   device: AgentDevice | undefined
   reload: () => void
@@ -46,6 +46,8 @@ export function useComputerNotice({
   // Dismissing a warning quiets it in every open chat at once, not only the one dismissed.
   useSyncExternalStore(subscribeDiskSnooze, diskSnoozeRevision, diskSnoozeRevision)
   useSyncExternalStore(subscribeCreditSnooze, creditSnoozeRevision, creditSnoozeRevision)
+  // The chat's own model decides, not the agent's default, so this reads usage ungated.
+  const { data: quotas } = useRuntimeQuotasQuery(teamId)
   const credit = freeCredit(selected, value?.id ? quotas?.get(value.id) : undefined, model)
   // The runtime list already carries the Box's state, so this is said without the device read.
   const notice: ComputerNotice | null =

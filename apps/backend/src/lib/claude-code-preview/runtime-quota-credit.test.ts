@@ -63,6 +63,7 @@ test('a Box’s OpenCode reports its free credit as a window in dollars that nev
           usedPercent: 82,
           resetsAt: null,
           remainingUsd: 0.18,
+          limitUsd: 1,
         },
       ],
     },
@@ -106,4 +107,12 @@ test('spending past the limit reads as all used', async () => {
   const [quota] = await withBoxCredit([noUsage(instance)], [instance], d)
 
   expect(quota?.windows[0]).toMatchObject({ usedPercent: 100, remainingUsd: 0 })
+})
+
+test('the window carries the key’s own limit', async () => {
+  const instance = box('r1')
+  const { deps: d } = deps(() => Promise.resolve({ usage: 0.12, limit: 0.3, remaining: 0.18 }))
+  const [quota] = await withBoxCredit([noUsage(instance)], [instance], d)
+
+  expect(quota?.windows[0]).toMatchObject({ usedPercent: 40, remainingUsd: 0.18, limitUsd: 0.3 })
 })

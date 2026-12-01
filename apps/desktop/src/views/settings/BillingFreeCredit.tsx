@@ -98,7 +98,7 @@ export function FreeCreditCard({
           <span className={clsx('font-semibold', QUOTA_LABEL_CLASS[tone] || 'text-main')}>
             {amount}
           </span>{' '}
-          {t('of {total} left', { total: formatCredit(GIFT_USD) })}
+          {t('of {total} left', { total: formatCredit(credit.limitUsd ?? GIFT_USD) })}
         </span>
       </div>
       <div

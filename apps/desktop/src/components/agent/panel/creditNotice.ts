@@ -9,7 +9,7 @@ import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 export const GIFT_MODEL = 'openrouter/deepseek/deepseek-v4.1-flash'
 /** GIFT_MODEL as OpenCode names it, for pages with no session of that model to ask. */
 export const GIFT_MODEL_NAME = 'DeepSeek V4.1 Flash'
-/** What each Box's key is capped at: the backend's GIFT_USD (box-openrouter). */
+/** What a Box's key is capped at when its usage does not say: the backend's GIFT_USD. */
 export const GIFT_USD = 1
 export const FREE_CREDIT_WINDOW = 'free_credit'
 /** Under a cent left buys no reply: it is used up. */
@@ -18,7 +18,38 @@ const USED_UP_USD = 0.01
 const LOW_USD = 0.2
 const LOW_PERCENT = 80
 
-export type FreeCredit = { remainingUsd: number; usedPercent: number }
+export type FreeCredit = { remainingUsd: number; usedPercent: number; limitUsd?: number }
+
+/** Whether this model spends the free credit: the gift model, or one of its variants. */
+export function onGiftModel(model: string | undefined): boolean {
+  return Boolean(model) && (model === GIFT_MODEL || Boolean(model?.startsWith(`${GIFT_MODEL}/`)))
+}
+
+/** Whether a runtime's usage reports free credit at all. */
+export function reportsFreeCredit(quota: RuntimeQuota | undefined): boolean {
+  return Boolean(quota?.windows.some((window) => window.id === FREE_CREDIT_WINDOW))
+}
+
+/**
+ * A runtime's usage as the picker, the agent ranking and Billing read it: the free credit only
+ * while the runtime still answers with the gift model. A Box whose OpenCode moved to a model of
+ * its own no longer spends the credit, so an empty one says nothing about it. Unknown: dropped.
+ */
+export function giftQuotas(
+  quotas: ReadonlyMap<string, RuntimeQuota>,
+  modelOf: (runtimeId: string) => string | undefined,
+): ReadonlyMap<string, RuntimeQuota> {
+  if (![...quotas.values()].some(reportsFreeCredit)) return quotas
+
+  return new Map(
+    [...quotas].map(([runtimeId, quota]) => [
+      runtimeId,
+      reportsFreeCredit(quota) && !onGiftModel(modelOf(runtimeId))
+        ? { ...quota, windows: quota.windows.filter((window) => window.id !== FREE_CREDIT_WINDOW) }
+        : quota,
+    ]),
+  )
+}
 
 /**
  * What is left of the free credit while the selected agent spends it: the Box's own OpenCode
@@ -30,7 +61,7 @@ export function freeCredit(
   model: string | undefined,
 ): FreeCredit | null {
   if (instance?.provider !== 'opencode' || !instance.local?.box) return null
-  if (!model || (model !== GIFT_MODEL && !model.startsWith(`${GIFT_MODEL}/`))) return null
+  if (!onGiftModel(model)) return null
 
   return quotaCredit(quota)
 }
@@ -43,7 +74,11 @@ export function quotaCredit(quota: RuntimeQuota | undefined): FreeCredit | null 
 
   if (window?.remainingUsd === undefined) return null
 
-  return { remainingUsd: window.remainingUsd, usedPercent: window.usedPercent }
+  return {
+    remainingUsd: window.remainingUsd,
+    usedPercent: window.usedPercent,
+    ...(window.limitUsd === undefined ? {} : { limitUsd: window.limitUsd }),
+  }
 }
 
 /** Each Box OpenCode whose usage reports free credit, with what is left, by Box name. */

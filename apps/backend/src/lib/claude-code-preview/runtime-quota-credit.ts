@@ -78,6 +78,7 @@ export function creditQuota(
         usedPercent: clampPercent((usage / limit) * 100),
         resetsAt: null,
         remainingUsd: remaining,
+        limitUsd: limit,
       },
     ],
   }

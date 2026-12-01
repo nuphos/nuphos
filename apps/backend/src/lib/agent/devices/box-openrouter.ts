@@ -20,6 +20,13 @@ export const GIFT_MODEL = 'openrouter/deepseek/deepseek-v4.1-flash'
 const KEYS_URL = 'https://openrouter.ai/api/v1/keys'
 const TIMEOUT_MS = 10_000
 
+/**
+ * Reading a key's spending only decorates the usage every composer polls, so a slow OpenRouter
+ * must not hold that answer for long. Shorter than TIMEOUT_MS on purpose: instabox's
+ * QUICK_TIMEOUT_MS is 30 s, which would make this read slower, not quicker.
+ */
+const READ_TIMEOUT_MS = 3_000
+
 function managementKey(): string | undefined {
   return config.box.openRouterManagementKey
 }
@@ -81,7 +88,7 @@ export async function readOpenRouterKey(hash: string): Promise<OpenRouterKeyUsag
   if (!management) return undefined
   const response = await fetch(`${KEYS_URL}/${encodeURIComponent(hash)}`, {
     headers: { authorization: `Bearer ${management}` },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
   })
 
   if (!response.ok)
