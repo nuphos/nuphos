@@ -162,7 +162,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
         ((viewerId != null && session.agents.any { it.sessionId == botFace.id && it.ownerId == viewerId }) || bot?.readAllowed == true)
     LaunchedEffect(bot, lifecycle) {
         if (bot == null) return@LaunchedEffect
-        if (!bot.loaded) bot.load()
+        if (bot.needsLoad) bot.load()
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { bot.pollWhileIdle() }
     }
     // Opens a Task over this chat, so Back returns here.
@@ -512,10 +512,10 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
             if (flashed == reply.id) flashed = null
         }
     }
-    // Opened from a wake-up's line: once loaded, go to the post it named. A post no longer
-    // loaded leaves the transcript at its newest post.
-    LaunchedEffect(session.loaded, reversed.size) {
-        if (!session.loaded) return@LaunchedEffect
+    // Opened from a wake-up's line: once read in this launch, go to the post it named (a kept read
+    // may not have it yet). A post no longer loaded leaves the transcript at its newest post.
+    LaunchedEffect(session.needsLoad, reversed.size) {
+        if (session.needsLoad) return@LaunchedEffect
         ChannelPostJump.pending.remove(session.channelId)?.let { id -> jump(ChannelReply(id, "", "")) }
     }
     // Your own send returns the transcript to the end.

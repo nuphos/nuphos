@@ -161,6 +161,46 @@ class ChannelTest {
         assertEquals(listOf("time.m1", "post.m1", "question.bot:q2", "post.m2", "question.bot:q3"), items.map { it.key })
     }
 
+    /** #5221 step 3: a chat read in an earlier launch opens on that read, posts and members, then reads again. */
+    @Test fun aChatOpensOnItsLastReadThenReadsItAgain() = runTest {
+        val dir = java.nio.file.Files.createTempDirectory("launch-chats").toFile()
+        try {
+            val chats = ai.nuphos.android.session.LaunchChats(dir)
+            val kept = Http.json.decodeFromString<AgentConversationDetail>(
+                "{\"kind\":\"channel\",\"title\":\"kept-title\",\"transcriptUpdatedAt\":\"t1\",\"messageCount\":1,\"messages\":[" + FakeTransport.POST + "]}")
+            chats.keep("token-a", "chat-release", kept)
+            chats.keep("token-a", "chat-release", listOf(ChannelAgent("agent-kept", "Kept ops")))
+            val transport = FakeTransport().apply { stamp = "t1"; count = 1 }
+            val session = ChannelSession("team", "chat-release", "Chat", transport, chats.Login("token-a"))
+
+            assertTrue("a chat read before waited on its read", session.loaded && session.loadError == null)
+            assertEquals(listOf("m1"), session.stored.map { it.id })
+            assertEquals(listOf("agent-kept"), session.agents.map { it.sessionId })
+            assertEquals("kept-title", session.title)
+            assertNull("only a read in this launch marks the chat read", session.activitySeq)
+            assertTrue(session.needsLoad)
+
+            // Even a chat whose changes are pushed, which reads only on a change, reads a kept one in full.
+            assertTrue(session.refresh(force = false, probe = false))
+            assertEquals(listOf(ChannelSession.TAIL), transport.details)
+            assertEquals("release-planning", session.title)
+            assertEquals(listOf("agent-ops"), session.agents.map { it.sessionId })
+            assertFalse(session.needsLoad)
+            assertEquals("release-planning", chats.detail("token-a", "chat-release")?.title)
+            assertEquals(listOf("agent-ops"), chats.agents("token-a", "chat-release")?.map { it.sessionId })
+            assertNull("another account must not open on this read", chats.detail("token-b", "chat-release"))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun aChatNeverReadOpensAsBefore() {
+        val dir = java.nio.file.Files.createTempDirectory("launch-chats").toFile()
+        try {
+            val session = ChannelSession("team", "chat-release", "Chat", FakeTransport(), ai.nuphos.android.session.LaunchChats(dir).Login("token-a"))
+            assertFalse(session.loaded)
+            assertTrue(session.needsLoad)
+        } finally { dir.deleteRecursively() }
+    }
+
     private class FakeTransport : ChannelSession.Transport {
         companion object {
             const val POST = """{"id":"m1","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"d","displayName":"D"},"sentAt":"2026-11-03T09:20:00Z"},"parts":[{"type":"text","text":"hi"}]}"""
