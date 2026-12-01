@@ -42,7 +42,11 @@ import path from 'node:path'
 // with its cookie and its RFB is served only on a 0600 socket, both in the
 // display's own 0700 dir, with no network listener. Nuphos hands it to a
 // person through the backend's desktop stream (computer-desktop.ts in the backend).
-export const DISPLAY = 2
+// Before #5547 each session took its own display from OLD_FIRST up, one per CPU; this
+// one is far above them, so a session still on its old display keeps it until it ends.
+// desktop-pool.ts keeps the same number.
+export const DISPLAY = 1000
+const OLD_FIRST = 2
 const GEOMETRY = '1280x800'
 export const MANUAL_IDLE_MS = 10 * 60_000
 // The tools that only look at the desktop; every other one waits while a person holds it.
@@ -209,9 +213,12 @@ export function teardown(pool, display = DISPLAY) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Longer than a desktop takes to start; a start lock older than this was left by one that died. */
-const START_LOCK_MS = 60_000
+export const START_LOCK_MS = 60_000
 
-/** Runs `start` with no other session starting the desktop at once, as both would restart Xvnc. */
+/**
+ * Runs `start` with nothing else starting or reaping the desktop at once: two starts
+ * would restart Xvnc, and a reap could end the desktop a session just joined.
+ */
 export async function exclusively(pool, start) {
   const lock = path.join(pool, 'start.lock')
 
@@ -222,6 +229,8 @@ export async function exclusively(pool, start) {
       break
     } catch {
       try {
+        // Two waiters could both find it stale; only between these two calls could the
+        // first take it before the second removes it, after a crash during a start.
         if (Date.now() - statSync(lock).mtimeMs > START_LOCK_MS) rmSync(lock, { force: true })
       } catch {
         // Freed meanwhile.
@@ -526,9 +535,14 @@ async function serve() {
     send: (message) => process.stdout.write(`${JSON.stringify(message)}\n`),
     start: watched,
     desktop: async () => {
-      join(pool, sessionId)
       try {
-        return { display: DISPLAY, env: await exclusively(pool, () => startDisplay(pool)) }
+        const env = await exclusively(pool, () => {
+          join(pool, sessionId)
+
+          return startDisplay(pool)
+        })
+
+        return { display: DISPLAY, env }
       } catch (error) {
         leave(pool, sessionId)
         throw error
@@ -545,10 +559,13 @@ async function serve() {
 
 /**
  * Drops records whose session is gone or, opened by hand, nobody watched lately. Tears the
- * desktop down once no session uses it, and any other Xvnc (:2 and up) or display left from
- * when each session had its own, once that session ends.
+ * desktop down once no session uses it, and any display of this pool left from when each
+ * session had its own, once that session ends. Holds the start lock, so no
+ * session joins between the check and the teardown.
  */
-export function reap(pool, now = Date.now()) {
+export const reap = (pool, now = Date.now()) => exclusively(pool, () => sweep(pool, now))
+
+function sweep(pool, now) {
   let used = false
 
   for (const entry of sessions(pool)) {
@@ -557,17 +574,17 @@ export function reap(pool, now = Date.now()) {
     if (entry.sessionId && alive(entry.pid) && !idle) used = true
     else rmSync(entry.file, { force: true })
   }
-  const running = spawnSync('pgrep', ['-a', '-x', 'Xvnc'], { encoding: 'utf8' }).stdout ?? ''
-  const displays = new Set([...running.matchAll(/Xvnc :(\d+) /gu)].map((match) => Number(match[1])))
+  // Only displays this pool started: another pool on the same computer (a test, a second
+  // host) must never end this one's, nor this one end its.
+  const displays = new Set()
 
-  if (existsSync(pool))
-    for (const name of readdirSync(pool)) {
-      const old = /^(\d+)\.(?:lock|xdg)$/u.exec(name)
+  for (const name of existsSync(pool) ? readdirSync(pool) : []) {
+    const old = /^(\d+)\.(?:lock|xdg)$/u.exec(name)
 
-      if (old) displays.add(Number(old[1]))
-    }
+    if (old) displays.add(Number(old[1]))
+  }
   for (const display of displays)
-    if (display >= DISPLAY && !oldHeld(pool, display) && (display !== DISPLAY || !used))
+    if (display === DISPLAY ? !used : display >= OLD_FIRST && !oldHeld(pool, display))
       teardown(pool, display)
 }
 
@@ -586,8 +603,11 @@ function oldHeld(pool, display) {
  * stays manual and unwatched, so `reap` drops it after MANUAL_IDLE_MS.
  */
 export async function open(pool, sessionId, pid) {
-  join(pool, sessionId, pid, true)
-  await exclusively(pool, () => startDisplay(pool))
+  await exclusively(pool, () => {
+    join(pool, sessionId, pid, true)
+
+    return startDisplay(pool)
+  })
 
   return DISPLAY
 }
@@ -595,7 +615,7 @@ export async function open(pool, sessionId, pid) {
 const [command, argument, ...rest] = process.argv.slice(2)
 
 if (command === 'serve') await serve()
-else if (command === 'reap') reap(argument ?? process.env.NUPHOS_DESKTOP_POOL)
+else if (command === 'reap') await reap(argument ?? process.env.NUPHOS_DESKTOP_POOL)
 else if (command === 'open')
   process.stdout.write(`${String(await open(argument, rest[0], Number(rest[1])))}\n`)
 else if (command === 'list')

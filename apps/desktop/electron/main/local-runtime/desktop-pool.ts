@@ -10,8 +10,8 @@ const REAP_EVERY_MS = 60_000
 
 export type SessionDesktop = { display: number; sessionId: string }
 
-/** The display desktop-session.mjs runs the computer's desktop on. */
-const DISPLAY = 2
+/** The display desktop-session.mjs runs the computer's desktop on; keep the two in step. */
+const DISPLAY = 1000
 
 /** The record that `sessionId` uses this computer's desktop (desktop-session.mjs, mac-screen.ts). */
 export const sessionFile = (pool: string, sessionId: string) =>
@@ -45,12 +45,15 @@ export const HELD =
  * its headless browser, waits for them as the desktop does.
  */
 export function humanHolds(pool: string, now = Date.now()): boolean {
-  const control = path.join(pool, `${String(DISPLAY)}.xdg`, 'instabox-control')
-  const [owner, , since] = existsSync(control)
-    ? readFileSync(control, 'utf8').trim().split(' ')
-    : []
+  try {
+    const control = path.join(pool, `${String(DISPLAY)}.xdg`, 'instabox-control')
+    const [owner, , since] = readFileSync(control, 'utf8').trim().split(' ')
 
-  return owner === 'human' && now - Number(since) * 1000 < HUMAN_HOLD_MS
+    return owner === 'human' && now - Number(since) * 1000 < HUMAN_HOLD_MS
+  } catch {
+    // No desktop, or it ended as we read.
+    return false
+  }
 }
 
 /** What the tunnel status says about this computer's desktops: who holds which, and that it opens them on request. */

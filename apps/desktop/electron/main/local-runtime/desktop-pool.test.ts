@@ -11,8 +11,8 @@ function pool(control?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'desktop-pool-'))
 
   if (control !== undefined) {
-    mkdirSync(join(dir, '2.xdg'))
-    writeFileSync(join(dir, '2.xdg', 'instabox-control'), control)
+    mkdirSync(join(dir, '1000.xdg'))
+    writeFileSync(join(dir, '1000.xdg', 'instabox-control'), control)
   }
 
   return dir

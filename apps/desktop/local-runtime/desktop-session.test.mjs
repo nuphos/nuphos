@@ -20,8 +20,10 @@ import {
   DISPLAY,
   HELD,
   MANUAL_IDLE_MS,
+  START_LOCK_MS,
   computerUse,
   desktopRelay,
+  exclusively,
   join,
   leave,
   listDesktops,
@@ -36,17 +38,39 @@ import {
   xvncArgs,
 } from './desktop-session.mjs'
 
-/** `reap` without reaching this machine's real displays: no pgrep or pkill on PATH. */
-function reapHere(pool, now) {
+/**
+ * `reap` without reaching this machine's real displays: a pgrep that reports another
+ * desktop on :7, and a pkill that only records what it was asked to end.
+ */
+async function reapHere(pool, now) {
   const { PATH } = process.env
+  const bin = mkdtempSync(path.join(os.tmpdir(), 'tools-'))
+  const log = path.join(bin, 'killed')
 
-  process.env.PATH = mkdtempSync(path.join(os.tmpdir(), 'no-tools-'))
+  writeFileSync(path.join(bin, 'pgrep'), '#!/bin/sh\necho "7 Xvnc :7 -rfbport 0"\n', {
+    mode: 0o755,
+  })
+  writeFileSync(path.join(bin, 'pkill'), `#!/bin/sh\necho "$3" >> ${log}\n`, { mode: 0o755 })
+  process.env.PATH = bin
   try {
-    reap(pool, now)
+    await reap(pool, now)
   } finally {
     process.env.PATH = PATH
   }
+
+  return existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
 }
+
+test('a reap ends only displays its own pool started', async () => {
+  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
+
+  assert.deepEqual(await reapHere(pool), [])
+  mkdirSync(xdgDir(pool, DISPLAY))
+  assert.deepEqual(await reapHere(pool), [
+    `^Xvnc :${String(DISPLAY)} `,
+    `${xdgDir(pool, DISPLAY)}/bus`,
+  ])
+})
 
 const gone = 2 ** 22 - 1
 
@@ -73,7 +97,7 @@ test('every session uses the one desktop, listed once per session', () => {
   )
 })
 
-test('a session whose run died is not listed, and gets its record back under its new pid', () => {
+test('a session whose run died is not listed, and gets its record back under its new pid', async () => {
   const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
 
   writeFileSync(sessionFile(pool, 'gone'), JSON.stringify({ sessionId: 'gone', pid: gone }))
@@ -81,11 +105,11 @@ test('a session whose run died is not listed, and gets its record back under its
   assert.deepEqual(listDesktops(pool), [])
   join(pool, 's3')
   assert.equal(readSession(pool, 's3')?.pid, process.pid)
-  reapHere(pool)
+  await reapHere(pool)
   assert.deepEqual(readdirSync(pool), [path.basename(sessionFile(pool, 's3'))])
 })
 
-test('a desktop opened by hand is adopted by the session and dropped when unwatched', () => {
+test('a desktop opened by hand is adopted by the session and dropped when unwatched', async () => {
   const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
 
   join(pool, 's1', process.pid, true)
@@ -102,14 +126,14 @@ test('a desktop opened by hand is adopted by the session and dropped when unwatc
   const stale = (Date.now() - MANUAL_IDLE_MS - 1_000) / 1000
 
   utimesSync(sessionFile(pool, 's2'), stale, stale)
-  reapHere(pool)
+  await reapHere(pool)
   assert.deepEqual(
     listDesktops(pool).map((d) => d.sessionId),
     ['s1', 's3'],
   )
 })
 
-test('a display left from before one desktop per computer stays until its session ends', () => {
+test('a display left from before one desktop per computer stays until its session ends', async () => {
   const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
   const old = (display, pid) => {
     writeFileSync(
@@ -119,10 +143,68 @@ test('a display left from before one desktop per computer stays until its sessio
     mkdirSync(xdgDir(pool, display))
   }
 
+  // Old sessions took their displays from :2 up; the shared one never lands on theirs.
+  old(2, process.pid)
   old(3, process.pid)
   old(4, gone)
-  reapHere(pool)
-  assert.deepEqual(readdirSync(pool).sort(), ['3.lock', '3.xdg'])
+  join(pool, 's1')
+  mkdirSync(xdgDir(pool, DISPLAY))
+  assert.ok(DISPLAY > 2 + os.cpus().length)
+  await reapHere(pool)
+  assert.deepEqual(readdirSync(pool).sort(), [
+    `${String(DISPLAY)}.xdg`,
+    '2.lock',
+    '2.xdg',
+    '3.lock',
+    '3.xdg',
+    path.basename(sessionFile(pool, 's1')),
+  ])
+})
+
+test('starts run one at a time, and a start that throws or died frees the lock', async () => {
+  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
+  const ran = []
+  const slow = (name) => async () => {
+    ran.push(`${name} in`)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    ran.push(`${name} out`)
+  }
+
+  await Promise.all([exclusively(pool, slow('a')), exclusively(pool, slow('b'))])
+  assert.deepEqual(ran, ['a in', 'a out', 'b in', 'b out'])
+  await assert.rejects(
+    exclusively(pool, () => Promise.reject(new Error('no Xvnc'))),
+    /no Xvnc/u,
+  )
+  assert.equal(await exclusively(pool, () => 'next'), 'next')
+  // A lock left by a start that died is taken over once it is older than any start takes.
+  const lock = path.join(pool, 'start.lock')
+  const old = (Date.now() - START_LOCK_MS - 1_000) / 1000
+
+  writeFileSync(lock, '')
+  utimesSync(lock, old, old)
+  assert.equal(await exclusively(pool, () => 'after a crash'), 'after a crash')
+  assert.equal(existsSync(lock), false)
+})
+
+test('a reap waits for a start, so the session that just joined keeps the desktop', async () => {
+  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
+  let reaped = false
+
+  mkdirSync(xdgDir(pool, DISPLAY), { recursive: true })
+  await Promise.all([
+    exclusively(pool, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      assert.equal(reaped, false)
+      join(pool, 's1')
+    }),
+    new Promise((resolve) => setTimeout(resolve, 50))
+      .then(() => reapHere(pool))
+      .then(() => {
+        reaped = true
+      }),
+  ])
+  assert.equal(existsSync(xdgDir(pool, DISPLAY)), true)
 })
 
 /** A stand-in computer-use server: answers the handshake and tool list, echoes calls with its display. */
@@ -453,6 +535,80 @@ test(
     } finally {
       old.kill()
       spawnSync('pkill', ['-TERM', '-f', `^Xvnc :${String(display)} `])
+    }
+  },
+)
+
+// #5547: two conversations using the desktop, and a `computer` card raised from a third,
+// all show one desktop. Runs the real wrapper, Xvnc and XFCE, so only where they are
+// installed, not on CI.
+test(
+  'two conversations and a card opened for a third all get the one desktop',
+  {
+    skip: ['Xvnc', 'xfce4-session'].some((command) => spawnSync('which', [command]).status !== 0)
+      ? 'needs Xvnc and XFCE'
+      : false,
+    timeout: 120_000,
+  },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'desktop-e2e-'))
+    const pool = path.join(dir, 'pool')
+    const wrapper = new URL('desktop-session.mjs', import.meta.url).pathname
+    const list = () =>
+      JSON.parse(spawnSync(process.execPath, [wrapper, 'list', pool], { encoding: 'utf8' }).stdout)
+        .map(({ sessionId, display }) => [sessionId, display])
+        .sort()
+    const sessions = []
+
+    // Stands in for `open-computer-use mcp`; the desktop under it is real.
+    writeFileSync(
+      path.join(dir, 'open-computer-use'),
+      '#!/bin/sh\nwhile read -r line; do :; done\n',
+    )
+    chmodSync(path.join(dir, 'open-computer-use'), 0o755)
+    try {
+      for (const sessionId of ['a', 'b']) {
+        const session = spawn(process.execPath, [wrapper, 'serve'], {
+          env: {
+            ...process.env,
+            PATH: `${dir}:${String(process.env.PATH)}`,
+            HOME: path.join(dir, sessionId),
+            NUPHOS_SESSION_ID: sessionId,
+            NUPHOS_DESKTOP_POOL: pool,
+          },
+          stdio: ['pipe', 'ignore', 'inherit'],
+        })
+
+        sessions.push(session)
+        session.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_apps' } })}\n`,
+        )
+        for (const deadline = Date.now() + 60_000; Date.now() < deadline;) {
+          if (list().some(([id]) => id === sessionId)) break
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        }
+      }
+      const card = spawnSync(
+        process.execPath,
+        [wrapper, 'open', pool, 'card', String(process.pid)],
+        {
+          encoding: 'utf8',
+        },
+      )
+      const display = Number(card.stdout)
+
+      assert.deepEqual(list(), [
+        ['a', display],
+        ['b', display],
+        ['card', display],
+      ])
+    } finally {
+      const displays = list()
+
+      for (const session of sessions) session.stdin.end()
+      for (const [, display] of displays)
+        spawnSync('pkill', ['-TERM', '-f', `^Xvnc :${String(display)} `])
+      spawnSync('pkill', ['-TERM', '-f', `--address=unix:path=${pool}/`])
     }
   },
 )
