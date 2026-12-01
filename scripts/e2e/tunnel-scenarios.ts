@@ -1,8 +1,7 @@
 // A real `nuphos agent` host whose Claude Code runtime runs the fixture agent, so its turns go
 // through its tunnel: one whose path goes silent mid-turn and redials (#3366), one whose path is
-// reset as a turn starts (#3648), one updated from its card mid-turn, which restarts at once, and
-// one updating itself, which waits for a turn that outlived a backend restart (#5543).
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// reset as a turn starts (#3648), and one updated from its card mid-turn, which restarts at once.
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -22,8 +21,6 @@ const LABEL = 'E2E patchy mini'
 const RESET = 'E2E reset mini'
 const UPDATED = 'E2E office mini'
 const CLONED = 'E2E cloned mini'
-const SELF_UPDATING = 'E2E self-updating mini'
-const SELF_UPDATE_RELEASE = join(artifacts, 'self-update-release')
 const UPDATE_RELEASE = join(artifacts, 'update-release')
 const RELEASE = join(artifacts, 'tunnel-release')
 
@@ -289,65 +286,6 @@ export const tunnelScenarios: Scenario[] = [
       } finally {
         await computer.stop()
         // Gone again, so a later Task's "Select all" finds only the computers it did before.
-        forgetComputer(stack.mongoUri, computer.deviceId)
-      }
-    },
-  },
-  {
-    // #5543: a backend restart moved the turn to a new tunnel stream, so the host no longer saw
-    // it, and its own update stopped the agent mid-turn. Its CLI is older than the e2e release
-    // (cli-release-stub.ts); its `nuphos update` only notes when it started.
-    name: 'a computer updating itself waits for a turn that outlives a backend restart',
-    run: async (page, stack) => {
-      const started = join(artifacts, 'self-update-started')
-      const update = join(artifacts, 'self-update.sh')
-      const at = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').trim() : '')
-
-      writeFileSync(update, `#!/bin/sh\ndate -u +%FT%T.%3NZ > ${JSON.stringify(started)}\n`)
-      chmodSync(update, 0o755)
-      const computer = await startSecondComputer(stack, SELF_UPDATING, {
-        runtimeDir: fixtureBundle(stack, 'self-update', SELF_UPDATE_RELEASE),
-        env: {
-          NUPHOS_CLI_VERSION: '0.0.1',
-          NUPHOS_CLI_EXE: update,
-          NUPHOS_AUTO_UPDATE_CHECK_SECONDS: '5',
-        },
-        // Off until the turn runs, so it does not update before there is one.
-        prepare: (_home, agentHome) => {
-          writeFileSync(join(agentHome, 'auto-update.json'), '{"enabled":false}')
-        },
-      })
-      const switchOn = () =>
-        writeFileSync(join(computer.home, '.nuphos-agent', 'auto-update.json'), '{"enabled":true}')
-
-      try {
-        await newTaskOn(page, SELF_UPDATING)
-        await send(page, 'A long turn E2E_WAIT_RELEASE E2E_DELIVERY:self-update-during')
-        await until('the long turn to start on the computer', async () =>
-          agentEvents(stack).includes('start E2E_DELIVERY:self-update-during'),
-        )
-        const from = backendLines()
-
-        await stack.restartBackend()
-        await until('the computer to dial the restarted backend', async () =>
-          about(computer.deviceId, from).some((line) => line.includes('tunnel_opened')),
-        )
-        switchOn()
-        // Three checks at least, each finding the turn still running.
-        await new Promise((resolve) => setTimeout(resolve, 20_000))
-        await page.screenshot({ path: join(artifacts, 'self-update-waits-light.png') })
-        if (at(started)) throw new Error(`It updated mid-turn, at ${at(started)}`)
-
-        const ended = new Date().toISOString()
-
-        writeFileSync(SELF_UPDATE_RELEASE, '')
-        await page.getByText('ACK E2E_DELIVERY:self-update-during').waitFor({ timeout: 60_000 })
-        await until('the update to start once the turn ended', async () => Boolean(at(started)))
-        if (at(started) < ended)
-          throw new Error(`The update started at ${at(started)}, before the turn ended at ${ended}`)
-        await page.screenshot({ path: join(artifacts, 'self-update-after-light.png') })
-      } finally {
-        await computer.stop()
         forgetComputer(stack.mongoUri, computer.deviceId)
       }
     },
