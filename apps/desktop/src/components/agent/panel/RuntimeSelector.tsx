@@ -43,6 +43,8 @@ export type RuntimeControl = {
   shareApproval?: 'pending' | 'denied' | null
   /** Provider usage per runtime id, for the trigger and the list. */
   quotas?: ReadonlyMap<string, RuntimeQuota>
+  /** The model the selected agent answers with, once known: a Box's free one is warned about. */
+  model?: string
   /** Picks the agent: the one a new conversation starts on, or — for an open
    *  conversation — the one it moves to. Absent, the list still shows each agent's
    *  state and fixes, with nothing to pick. */
