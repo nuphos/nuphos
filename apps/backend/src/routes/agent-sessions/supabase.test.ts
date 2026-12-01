@@ -33,7 +33,7 @@ useModels({
                 id: BINDING,
                 label: 'Fixture account',
                 handle: 'fixture',
-                supabaseUserId: 'user',
+                supabaseOrgId: 'org',
                 email: null,
                 authorizedBy: MEMBER,
                 composioAccountId: 'ca_fixture',

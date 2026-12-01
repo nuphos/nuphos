@@ -26,7 +26,6 @@ Arguments are JSON on stdin. A project ref is the 20 lowercase letters in
 
 | Tool                                            | Required                     | Optional                                                                 |
 | ----------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------ |
-| `SUPABASE_GET_PROFILE`                          | —                            | —                                                                        |
 | `SUPABASE_LIST_ALL_ORGANIZATIONS`               | —                            | —                                                                        |
 | `SUPABASE_LIST_ALL_PROJECTS`                    | —                            | —                                                                        |
 | `SUPABASE_GET_PROJECT`                          | `ref`                        | —                                                                        |

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { supabaseUser } from '@/routes/supabase-app'
+import { supabaseOrganization } from '@/routes/supabase-app'
 
 import { SUPABASE_TOOLS, supabaseTokenRevoked, supabaseToolArguments } from './supabase'
 
@@ -8,7 +8,6 @@ describe('Supabase tool allow-list', () => {
   test('offers only read tools', () => {
     expect([...SUPABASE_TOOLS].toSorted((a, b) => a.localeCompare(b))).toEqual([
       'SUPABASE_GET_PERFORMANCE_ADVISORS',
-      'SUPABASE_GET_PROFILE',
       'SUPABASE_GET_PROJECT',
       'SUPABASE_GET_PROJECT_LOGS',
       'SUPABASE_GET_SECURITY_ADVISORS',
@@ -34,7 +33,7 @@ describe('Supabase tool allow-list', () => {
     ['SUPABASE_GET_PROJECT', {}],
     ['SUPABASE_GET_PROJECT', { ref: '../v1/projects' }],
     ['SUPABASE_GET_TABLE_SCHEMAS', { project_ref: 'abcdefghijklmnopqrst', table_names: [] }],
-    ['SUPABASE_GET_PROFILE', { user: 'someone-else' }],
+    ['SUPABASE_LIST_ALL_PROJECTS', { user: 'someone-else' }],
     ['SUPABASE_BETA_RUN_SQL_QUERY', { ref: 'abcdefghijklmnopqrst', query: 'drop table x' }],
   ])('refuses %s with %j', (tool, args) => {
     expect(() => supabaseToolArguments(tool, args)).toThrow()
@@ -53,21 +52,20 @@ describe('supabaseTokenRevoked', () => {
   )
 })
 
-describe('supabaseUser', () => {
-  test('reads the profile', () => {
-    expect(
-      supabaseUser({ gotrue_id: 'u1', username: 'ada', primary_email: 'ada@example.com' }),
-    ).toEqual({ id: 'u1', handle: 'ada', email: 'ada@example.com' })
-  })
-  test('falls back when the handle is missing', () => {
-    expect(supabaseUser({ id: '123', primary_email: 'a@example.com' })).toEqual({
-      id: '123',
-      handle: 'a@example.com',
-      email: 'a@example.com',
+describe('supabaseOrganization', () => {
+  test('reads the one granted organization', () => {
+    expect(supabaseOrganization({ details: [{ id: 'o1', name: 'Acme', slug: 'acme' }] })).toEqual({
+      id: 'o1',
+      name: 'Acme',
     })
   })
-  test('rejects a profile without an id', () => {
-    expect(() => supabaseUser({ username: 'x' })).toThrow()
-    expect(() => supabaseUser(null)).toThrow()
+  test('falls back to the id when the name is missing', () => {
+    expect(supabaseOrganization({ details: [{ id: 'o1' }] })).toEqual({ id: 'o1', name: 'o1' })
+  })
+  test('rejects anything but exactly one organization with an id', () => {
+    expect(() => supabaseOrganization({ details: [] })).toThrow()
+    expect(() => supabaseOrganization({ details: [{ id: 'a' }, { id: 'b' }] })).toThrow()
+    expect(() => supabaseOrganization({ details: [{ name: 'x' }] })).toThrow()
+    expect(() => supabaseOrganization(null)).toThrow()
   })
 })

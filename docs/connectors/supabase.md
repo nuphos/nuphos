@@ -17,7 +17,7 @@ config, and creates one when the project has none. Without the key, connecting r
 The backend needs a public HTTPS origin, resolved like the other OAuth
 connectors: `NUPHOS_PUBLIC_BACKEND_URL`, or `NUPHOS_BACKEND_URL` when that is
 public. The Connect Link returns to `<origin>/supabase-app/setup?state=…`, which
-reads the connected Supabase account and then opens the `nuphos://supabase-callback`
+reads the organization the grant covers and then opens the `nuphos://supabase-callback`
 application link. Completion requires the initiating administrator's
 authenticated session and a one-time code, the same deferred completion Trello
 uses. A pending authorization expires after 10 minutes.
@@ -26,10 +26,12 @@ uses. A pending authorization expires after 10 minutes.
 
 A team administrator chooses **Supabase** under **Databases** in Add
 connector, clicks **Authorize Supabase** and approves Composio's hosted consent
-screen. Composio's managed Supabase app requests the `all` scope, which cannot
-be narrowed, so the tool list below is what keeps the connection read-only.
-Reconnecting the same Supabase account as the same member updates the existing
-binding instead of adding a second one.
+screen. Supabase scopes the grant to the one organization picked there, so a
+binding is one organization; connect again to add another. Composio's managed
+Supabase app requests the `all` scope, which cannot be narrowed, so the tool
+list below is what keeps the connection read-only. Reconnecting the same
+organization as the same member updates the existing binding instead of adding
+a second one.
 
 The binding starts with an allow-list containing only the authorizing member.
 Administrators can change the list in the connector's access editor. An allowed
@@ -47,7 +49,6 @@ Only these tools are forwarded, with strict argument schemas:
 
 | Tool                                            | Purpose                            |
 | ----------------------------------------------- | ---------------------------------- |
-| `SUPABASE_GET_PROFILE`                          | The connected Supabase account     |
 | `SUPABASE_LIST_ALL_ORGANIZATIONS`               | Organizations                      |
 | `SUPABASE_LIST_ALL_PROJECTS`                    | Projects                           |
 | `SUPABASE_GET_PROJECT`                          | One project                        |

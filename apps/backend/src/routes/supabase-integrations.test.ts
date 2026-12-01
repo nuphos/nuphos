@@ -10,7 +10,7 @@ import type { SupabaseIntegrationBinding } from '@/models'
 
 installSupabaseHarness()
 const draft = {
-  supabaseUserId: 'supabase-user',
+  supabaseOrgId: 'supabase-org',
   handle: 'Fixture',
   email: null,
   authorizedBy: MEMBER,
@@ -70,7 +70,7 @@ describe('Supabase bindings', () => {
     const view = publicView({
       id: new ObjectId(),
       label: 'Fixture',
-      supabaseUserId: 'user',
+      supabaseOrgId: 'org',
       handle: 'fixture',
       email: null,
       authorizedBy: MEMBER,

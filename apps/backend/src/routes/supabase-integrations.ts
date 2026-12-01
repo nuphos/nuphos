@@ -138,7 +138,7 @@ supabaseIntegrationsRoutes.route('/:integrationId', integrationScoped)
 
 type Draft = Pick<
   SupabaseIntegrationBinding,
-  'supabaseUserId' | 'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy'
+  'supabaseOrgId' | 'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy'
 >
 
 export async function persistSupabaseBinding(
@@ -152,8 +152,7 @@ export async function persistSupabaseBinding(
   )
   const existing = doc?.supabaseIntegrations?.find(
     (binding) =>
-      binding.supabaseUserId === draft.supabaseUserId &&
-      binding.authorizedBy === draft.authorizedBy,
+      binding.supabaseOrgId === draft.supabaseOrgId && binding.authorizedBy === draft.authorizedBy,
   )
   const binding: SupabaseIntegrationBinding = {
     ...draft,

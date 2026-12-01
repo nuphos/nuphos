@@ -11,24 +11,21 @@ import { persistSupabaseBinding } from '@/routes/supabase-integrations'
 
 export const supabaseAppRoutes = new Hono()
 
-/** The Supabase account the grant belongs to, from GET /v1/profile through Composio. */
-export function supabaseUser(data: unknown): { id: string; handle: string; email: string | null } {
-  const me = (data ?? {}) as {
-    gotrue_id?: unknown
+/**
+ * The organization the grant covers. A Supabase OAuth grant is scoped to the one organization
+ * picked on consent, and GET /v1/profile refuses OAuth tokens, so the organization is the identity.
+ */
+export function supabaseOrganization(data: unknown): { id: string; name: string } {
+  const orgs = (data as { details?: unknown } | null)?.details
+  const org = (Array.isArray(orgs) && orgs.length === 1 ? orgs[0] : {}) as {
     id?: unknown
-    username?: unknown
-    primary_email?: unknown
+    name?: unknown
   }
-  const id = [me.gotrue_id, me.id].find((v) => typeof v === 'string' && v) as string | undefined
-  const email = typeof me.primary_email === 'string' && me.primary_email ? me.primary_email : null
 
-  if (!id) throw new AppError(502, 'supabase_invalid_profile', 'Supabase profile is unavailable')
+  if (typeof org.id !== 'string' || !org.id)
+    throw new AppError(502, 'supabase_invalid_organization', 'Supabase organization is unavailable')
 
-  return {
-    id,
-    handle: typeof me.username === 'string' && me.username ? me.username : (email ?? id),
-    email,
-  }
+  return { id: org.id, name: typeof org.name === 'string' && org.name ? org.name : org.id }
 }
 
 supabaseAppRoutes.get('/setup', async (c) => {
@@ -52,13 +49,13 @@ supabaseAppRoutes.get('/setup', async (c) => {
   if (c.req.query('status') !== 'success') return fail('access_denied')
   try {
     const userId = composioUserId(pending.teamId.toHexString(), pending.requesterUserId)
-    const profile = await executeSupabaseTool(
+    const orgs = await executeSupabaseTool(
       pending.composioAccountId,
       userId,
-      'SUPABASE_GET_PROFILE',
+      'SUPABASE_LIST_ALL_ORGANIZATIONS',
       {},
     )
-    const user = supabaseUser(profile.data)
+    const org = supabaseOrganization(orgs.data)
 
     return back(
       await finishConnectorOAuth({
@@ -69,9 +66,9 @@ supabaseAppRoutes.get('/setup', async (c) => {
         requesterUserId: pending.requesterUserId,
         share: pending.share,
         draft: {
-          supabaseUserId: user.id,
-          handle: user.handle,
-          email: user.email,
+          supabaseOrgId: org.id,
+          handle: org.name,
+          email: null,
           authorizedBy: pending.requesterUserId,
           composioAccountId: pending.composioAccountId,
           composioUserId: userId,

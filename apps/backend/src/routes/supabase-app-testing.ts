@@ -160,7 +160,7 @@ export function installSupabaseHarness() {
         : path.includes('/tools/execute/')
           ? {
               successful: !s.profileFails,
-              data: { gotrue_id: 'supabase-user', username: 'Fixture', primary_email: null },
+              data: { details: [{ id: 'supabase-org', name: 'Fixture', slug: 'fixture' }] },
             }
           : {
               status: 'ACTIVE',

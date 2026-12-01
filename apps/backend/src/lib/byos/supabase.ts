@@ -23,7 +23,6 @@ const isoTime = z.string().datetime({ offset: true })
 // supabase_read_only_user. Tools that return API keys, signing keys or secrets
 // are refused with every write tool.
 const TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
-  SUPABASE_GET_PROFILE: z.object({}).strict(),
   SUPABASE_LIST_ALL_ORGANIZATIONS: z.object({}).strict(),
   SUPABASE_LIST_ALL_PROJECTS: z.object({}).strict(),
   SUPABASE_GET_PROJECT: z.object({ ref }).strict(),

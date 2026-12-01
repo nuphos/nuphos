@@ -63,18 +63,18 @@ describe('Supabase managed OAuth start and callback', () => {
     expect(s.staged).toHaveLength(0)
     expect(s.writes).toBe(0)
   })
-  test('the callback reads the profile with the profile tool only', async () => {
+  test('the callback reads the granted organization with the organizations tool only', async () => {
     const { state } = await start()
 
     await app().request(`/supabase-app/setup?state=${state}&status=success`)
     expect(s.calls.filter((path) => path.includes('/tools/execute/'))).toEqual([
-      '/api/v3.1/tools/execute/SUPABASE_GET_PROFILE',
+      '/api/v3.1/tools/execute/SUPABASE_LIST_ALL_ORGANIZATIONS',
     ])
     expect(s.staged[0]).toMatchObject({
-      binding: { supabaseUserId: 'supabase-user', handle: 'Fixture' },
+      binding: { supabaseOrgId: 'supabase-org', handle: 'Fixture', email: null },
     })
   })
-  test('a failed profile lookup deletes the pending connection without staging it', async () => {
+  test('a failed organization lookup deletes the pending connection without staging it', async () => {
     const { state } = await start()
 
     s.profileFails = true
