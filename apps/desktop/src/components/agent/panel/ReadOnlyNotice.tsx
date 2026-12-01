@@ -216,9 +216,9 @@ export function AgentStatusBanner({
               {action && (
                 <Button
                   type="button"
-                  size="sm"
+                  size="xs"
                   variant="ghost"
-                  className="h-6 shrink-0 px-2 text-[12px]"
+                  className="shrink-0"
                   onClick={action.run}
                 >
                   {action.label}
