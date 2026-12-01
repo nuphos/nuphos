@@ -61,8 +61,33 @@ import androidx.compose.ui.res.stringResource
 import ai.nuphos.android.R
 
 @Composable
-internal fun DesktopScreen(chat: ChatSession, store: AgentStore, onClose: () -> Unit) {
-    DesktopScreen(chat.teamId, chat.sessionId, store, runtimeTarget = false, eligible = { chat.canOpenDesktop }, onClose = onClose)
+private fun DesktopScreen(chat: ChatSession, store: AgentStore, embedded: Boolean, onClose: () -> Unit) {
+    DesktopScreen(chat.teamId, chat.sessionId, store, runtimeTarget = false, eligible = { chat.canOpenDesktop }, onClose = onClose, embedded = embedded)
+}
+
+/** The viewer stays in one composition slot when the width changes, so its relay stays connected. */
+@Composable
+internal fun ConversationDesktopLayout(
+    chat: ChatSession?,
+    store: AgentStore,
+    desktopOpen: Boolean,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val visible = desktopOpen && chat != null
+        val beside = visible && maxWidth >= 600.dp
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+            if (beside) VerticalDivider()
+            Box(if (beside) Modifier.weight(1f).fillMaxHeight() else Modifier.size(0.dp)) {
+                if (visible && chat != null) {
+                    androidx.activity.compose.BackHandler(enabled = beside, onBack = onClose)
+                    DesktopScreen(chat, store, embedded = beside, onClose = onClose)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -89,6 +114,7 @@ private fun DesktopScreen(
     teamId: String, targetId: String, store: AgentStore, runtimeTarget: Boolean,
     eligible: () -> Boolean, onClose: () -> Unit, existingDisplay: Int? = null,
     preview: Boolean = false, onTakeOver: () -> Unit = {}, browserTab: String? = null,
+    embedded: Boolean = false,
 ) {
     val auth=LocalAuthSession.current; val scope=rememberCoroutineScope(); val lifecycle=LocalLifecycleOwner.current.lifecycle
     val token=auth.token ?: return; val account=auth.user?.id ?: return
@@ -148,13 +174,8 @@ private fun DesktopScreen(
         }, enabled = phase == DesktopSession.Phase.Live) { Text(stringResource(R.string.shell_desktop_take_over)) }
         return
     }
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
+    val viewer: @Composable () -> Unit = {
         MaterialTheme(colorScheme = darkColorScheme(background = Color.Black, surface = Color(0xFF212121))) {
-            val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
-                android.content.res.Configuration.ORIENTATION_LANDSCAPE
             var keyboard by remember(desktop, desktop.controlling) { mutableStateOf(false) }
             val close: @Composable () -> Unit = {
                 ViewerIcon(Icons.Outlined.Close, stringResource(R.string.shell_close), circular = true, onClick = onClose)
@@ -201,6 +222,7 @@ private fun DesktopScreen(
             }
             val ratio = if (desktop.width > 0 && desktop.height > 0) desktop.width.toFloat() / desktop.height else 16f / 9f
             BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+                val landscape = maxWidth > maxHeight
                 if (landscape) {
                     val fit = desktop.canFitWindow && desktop.showsWindow && desktop.controlling
                     val width = if (fit) maxWidth else minOf(maxWidth, maxHeight * ratio)
@@ -256,6 +278,15 @@ private fun DesktopScreen(
                 }
             }
         }
+    }
+    if (embedded) {
+        viewer()
+    } else {
+        Dialog(
+            onDismissRequest = onClose,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+            content = viewer,
+        )
     }
 }
 
