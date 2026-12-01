@@ -13,6 +13,7 @@
     "e2e:trigger-filters": "bun scripts/e2e/run-trigger-filters.ts",
     "e2e:trigger-secret": "bun scripts/e2e/run-trigger-secret.ts",
     "e2e:entry-points": "bun scripts/e2e/run-entry-points.ts",
+    "e2e:host-cli": "bun scripts/e2e/run-host-cli.ts",
     "e2e:trigger-hold": "bun scripts/e2e/run-trigger-hold.ts",
     "e2e:session-homes": "bun scripts/e2e/run-session-homes.ts",
     "e2e:agent-reset": "bun scripts/e2e/run-agent-reset.ts",
