@@ -117,7 +117,7 @@ export async function runTurn(
 ): Promise<string | undefined> {
   let taken = pending
   let started = false
-  let unmarkRead: (() => Promise<void>) | undefined
+  let unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined
 
   try {
     pending = await liveTriggerMessages(data.targetSessionId, pending)
@@ -214,15 +214,15 @@ export async function runTurn(
 
 async function reportIfRestarted(
   data: DeliveredTo,
-  messages: readonly PendingUserMessage[],
-  unmarkRead: (() => Promise<void>) | undefined,
+  messages: PendingUserMessage[],
+  unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined,
 ): Promise<void> {
   try {
     if (!(await runtimeRestarted(data))) return
-    // A wake or a Trigger's fire it cut off has nobody to tell (#5370): it is queued again.
-    await unmarkRead?.()
+    // A wake or a Trigger's fire it cut off has nobody to tell (#5370): it is queued again,
+    // unless the wake's chat has the answer it posted before the restart (#5554).
     const unanswered = (m: PendingUserMessage) => channelIdOf(m) ?? triggerIdOf(m)
-    const [head, ...rest] = messages.filter(unanswered)
+    const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(unanswered)
 
     await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
     // The runtime took the turn, so an answer in it was delivered: it stays answered (#5109).

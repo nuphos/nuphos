@@ -54,6 +54,28 @@ export async function remindUnanswered(
     })
 }
 
+/**
+ * Whether the agent posted in the chat at `index` or later: given the chat's
+ * post count as a turn began, whether that turn answered there.
+ */
+export async function postedSince(
+  channel: Pick<AgentConversation, 'sessionId' | 'userId'>,
+  agentSessionId: string,
+  index: number,
+): Promise<boolean> {
+  const post = await agentMessages().findOne(
+    {
+      sessionId: channel.sessionId,
+      userId: channel.userId,
+      index: { $gte: index },
+      'metadata.sender.id': agentSessionId,
+    },
+    { projection: { _id: 1 } },
+  )
+
+  return post !== null
+}
+
 /** channelIdOf: channel-wake re-exports this module, so this cannot import it from there. */
 const wokenBy = (m: Pick<PendingUserMessage, 'source' | 'metadata'>) =>
   m.source === 'agent.resource' ? noticeChannelId(m.metadata?.sender?.id) : undefined
