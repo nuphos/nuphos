@@ -20,6 +20,7 @@ import { shareNoticeScenarios } from './share-notice-scenarios.ts'
 import { threadRuntimeScenarios } from './thread-runtime-scenarios.ts'
 import { transferLimitScenarios } from './transfer-limit-scenarios.ts'
 import { transferRefundScenarios } from './transfer-refund-scenarios.ts'
+import { vaultAgentScenarios } from './vault-agent-scenarios.ts'
 import { newTask, openComputers, send } from './ui.ts'
 
 import type { Stack } from './stack.ts'
@@ -266,4 +267,5 @@ export const computerScenarios: Scenario[] = [
   ...threadRuntimeScenarios,
   ...shareNoticeScenarios,
   ...chatComputerUseScenarios,
+  ...vaultAgentScenarios,
 ]
