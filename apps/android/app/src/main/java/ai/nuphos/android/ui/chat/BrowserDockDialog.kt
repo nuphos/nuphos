@@ -12,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
@@ -41,17 +43,47 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 private data class BrowserDockTab(val id: String, val title: String = "", val url: String? = null, val kind: String = "team.browser")
 
 @Serializable
-private data class BrowserDock(val tabs: List<BrowserDockTab> = emptyList(), val dock: BrowserDock? = null)
+private data class BrowserDock(
+    val tabs: List<BrowserDockTab> = emptyList(),
+    val dock: BrowserDock? = null,
+    val recent: List<DockRecent> = emptyList(),
+)
+
+@Serializable
+private data class DockRecent(val href: String, val title: String = "", val url: String? = null)
+
+@Serializable
+private data class OpenedDockTab(val id: String)
+
+private enum class DockWorkspaceItem(val page: String, val title: Int, val icon: Int) {
+    Browser("browser", R.string.chat_dock_browser, R.drawable.dock_lucide_globe),
+    Files("files", R.string.chat_dock_files, R.drawable.dock_lucide_folder),
+    LocalTerminal("terminal", R.string.chat_dock_local_terminal, R.drawable.dock_lucide_terminal),
+    RuntimeTerminal("terminal", R.string.chat_dock_runtime_terminal, R.drawable.dock_lucide_server),
+    Architecture("architecture", R.string.chat_dock_architecture, R.drawable.dock_lucide_network),
+    Designs("designs", R.string.chat_dock_designs, R.drawable.dock_lucide_palette),
+    Dashboards("dashboards", R.string.chat_dock_dashboards, R.drawable.dock_lucide_chart),
+    Monitoring("monitoring", R.string.chat_dock_monitoring, R.drawable.dock_lucide_activity),
+    Desktop("desktop", R.string.chat_menu_desktop, R.drawable.dock_lucide_monitor),
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose: () -> Unit) {
+internal fun BrowserDockDialog(
+    session: ChatSession,
+    store: AgentStore,
+    onOpenDesktop: () -> Unit,
+    onOpenConversation: (String) -> Unit,
+    onClose: () -> Unit,
+) {
     val auth = LocalAuthSession.current
     val token = auth.token ?: return
     if (!auth.aiAllowed || store.selectedTeam?.id != session.teamId) return
 
     val scope = rememberCoroutineScope()
     var tabs by remember(session, token) { mutableStateOf<List<BrowserDockTab>>(emptyList()) }
+    var recent by remember(session, token) { mutableStateOf<List<DockRecent>>(emptyList()) }
+    var openedOnMac by remember(session, token) { mutableStateOf<String?>(null) }
     var selected by remember(session, token) { mutableStateOf<String?>(null) }
     var address by remember(session, token) { mutableStateOf("") }
     var busy by remember(session, token) { mutableStateOf(true) }
@@ -71,11 +103,14 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
     }
     suspend fun refresh() {
         val response = Http.json.decodeFromString<BrowserDock>(request("GET"))
-        tabs = (response.dock ?: response).tabs.filter { it.kind == "team.browser" }
+        val dock = response.dock ?: response
+        tabs = dock.tabs.filter { it.kind == "team.browser" }
+        recent = dock.recent.take(6)
     }
     suspend fun runAction(action: suspend () -> Unit) {
         busy = true
         error = false
+        openedOnMac = null
         try {
             action()
         } catch (e: CancellationException) {
@@ -90,24 +125,77 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
 
     val activeTab = selected
     if (activeTab != null) {
-        BrowserTabDesktop(session, activeTab, store) { selected = null }
+        BrowserTabDesktop(session, activeTab, store) {
+            selected = null
+            scope.launch { runAction { refresh() } }
+        }
         return
     }
 
     val focusManager = LocalFocusManager.current
+    val addressFocus = remember { FocusRequester() }
     val url = address.trim().toHttpUrlOrNull()
-    fun openAddress() {
-        val destination = url ?: return
+
+    fun teamPath(page: String, segment: String? = null, url: HttpUrl? = null): String {
+        val target = path.newBuilder().encodedPath("/").addPathSegment("teams")
+            .addPathSegment(session.teamId).addPathSegment(page).apply {
+                if (segment != null) addPathSegment(segment)
+                if (url != null) addQueryParameter("url", url.toString())
+            }.build()
+        return target.encodedPath + (target.encodedQuery?.let { "?$it" } ?: "")
+    }
+
+    fun openAddress(destination: HttpUrl, showViewer: Boolean) {
         if (busy) return
-        val href = path.newBuilder().encodedPath("/").addPathSegment("teams").addPathSegment(session.teamId)
-            .addPathSegment("browser").addQueryParameter("url", destination.toString()).build()
         focusManager.clearFocus()
         scope.launch {
             runAction {
-                request("POST", body = JsonValue.Obj(mapOf("href" to JsonValue.Str(href.encodedPath + "?" + href.encodedQuery))))
-                address = ""
+                val body = JsonValue.obj("href" to JsonValue.Str(teamPath("browser", url = destination)))
+                val response = request("POST", body = body)
+                if (showViewer) {
+                    val tab = Http.json.decodeFromString<OpenedDockTab>(response).id
+                    request("POST", tab, focus = true)
+                    selected = tab
+                } else {
+                    address = ""
+                    refresh()
+                }
+            }
+        }
+    }
+
+    fun openOnMac(title: String, field: String, value: String) {
+        if (busy) return
+        focusManager.clearFocus()
+        scope.launch {
+            runAction {
+                val response = request("POST", body = JsonValue.obj(field to JsonValue.Str(value)))
+                val tab = Http.json.decodeFromString<OpenedDockTab>(response).id
+                request("POST", tab, focus = true)
+                openedOnMac = title
                 refresh()
             }
+        }
+    }
+
+    fun openRecent(entry: DockRecent) {
+        val target = entry.href.takeIf { it.startsWith("/teams/") }?.let(path::resolve)
+        val pathUrl = target?.takeIf { it.pathSegments.getOrNull(2) == "browser" }?.queryParameter("url")
+        val web = (entry.url ?: pathUrl)?.toHttpUrlOrNull()
+        if (web != null) {
+            openAddress(web, showViewer = true)
+            return
+        }
+        val parts = target?.pathSegments ?: return
+        if (parts.size < 3 || parts[1] != session.teamId) return
+        when {
+            parts[2] == "desktop" && session.canOpenDesktop -> { onClose(); onOpenDesktop() }
+            parts[2] == "agent" && parts.getOrNull(3)?.isNotBlank() == true -> {
+                onClose()
+                onOpenConversation(target.toString())
+            }
+            parts[2] == "browser" && pathUrl == null -> addressFocus.requestFocus()
+            else -> openOnMac(entry.title, "href", entry.href)
         }
     }
 
@@ -136,44 +224,47 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
                     Text(stringResource(R.string.shell_retry))
                 }
             }
-            if (tabs.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    tabs.forEach { tab ->
-                        Surface(shape = RoundedCornerShape(percent = 50), color = card) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Row(
-                                    Modifier.widthIn(max = 180.dp).clickable(enabled = !busy) {
-                                        scope.launch { runAction { request("POST", tab.id, focus = true); selected = tab.id } }
-                                    }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Icon(painterResource(R.drawable.dock_lucide_globe), null, Modifier.size(16.dp))
-                                    Text(
-                                        tab.title.ifBlank { stringResource(R.string.chat_dock_untitled_tab) },
-                                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                IconButton(enabled = !busy, modifier = Modifier.size(28.dp), onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } }) {
-                                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.chat_dock_close_tab), Modifier.size(12.dp))
-                                }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                tabs.forEach { tab ->
+                    Surface(shape = RoundedCornerShape(percent = 50), color = card) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.widthIn(max = 180.dp).clickable(enabled = !busy) {
+                                    scope.launch { runAction { request("POST", tab.id, focus = true); selected = tab.id } }
+                                }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.dock_lucide_globe), null, Modifier.size(16.dp))
+                                Text(
+                                    tab.title.ifBlank { stringResource(R.string.chat_dock_untitled_tab) },
+                                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            IconButton(enabled = !busy, modifier = Modifier.size(28.dp), onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } }) {
+                                Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.chat_dock_close_tab), Modifier.size(12.dp))
                             }
                         }
+                    }
+                }
+                Surface(shape = RoundedCornerShape(percent = 50), color = card) {
+                    IconButton(onClick = { addressFocus.requestFocus() }, modifier = Modifier.size(40.dp)) {
+                        Icon(painterResource(R.drawable.dock_lucide_plus), stringResource(R.string.chat_dock_new_tab), Modifier.size(16.dp))
                     }
                 }
             }
             androidx.compose.foundation.text.BasicTextField(
                 value = address,
                 onValueChange = { address = it },
-                modifier = Modifier.fillMaxWidth().padding(top = if (tabs.isNotEmpty()) 28.dp else 0.dp).testTag("dock-web-address"),
+                modifier = Modifier.fillMaxWidth().focusRequester(addressFocus).testTag("dock-web-address"),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { openAddress() }),
+                keyboardActions = KeyboardActions(onGo = { url?.let { openAddress(it, showViewer = false) } }),
                 decorationBox = { content ->
                     Box(Modifier.fillMaxWidth().background(card, RoundedCornerShape(percent = 50)).padding(horizontal = 16.dp, vertical = 14.dp)) {
                         if (address.isEmpty()) Text(stringResource(R.string.chat_dock_web_address), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (light) 0.62f else 0.78f), style = MaterialTheme.typography.bodyMedium)
@@ -182,7 +273,7 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
                 },
             )
             if (url != null) {
-                Surface(onClick = ::openAddress, modifier = Modifier.padding(top = 12.dp), enabled = !busy, shape = RoundedCornerShape(18.dp), color = card) {
+                Surface(onClick = { openAddress(url, showViewer = false) }, modifier = Modifier.padding(top = 12.dp), enabled = !busy, shape = RoundedCornerShape(18.dp), color = card) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -192,6 +283,67 @@ internal fun BrowserDockDialog(session: ChatSession, store: AgentStore, onClose:
                         Text(stringResource(R.string.chat_dock_open_address, address.trim()), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+            openedOnMac?.let { title ->
+                Text(stringResource(R.string.chat_dock_opened_on_mac, title), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (address.isBlank()) {
+                if (recent.isNotEmpty()) {
+                    DockSection(stringResource(R.string.chat_dock_recent), card) {
+                        recent.forEach { entry ->
+                            val title = entry.title.ifBlank { entry.url ?: entry.href }
+                            val page = path.resolve(entry.href)?.pathSegments?.getOrNull(2)
+                            val icon = DockWorkspaceItem.entries.firstOrNull { it.page == page }?.icon
+                                ?: if (entry.url != null) R.drawable.dock_lucide_globe else R.drawable.dock_lucide_monitor
+                            DockDestinationRow(title, entry.url, icon, !busy) { openRecent(entry) }
+                        }
+                    }
+                }
+                DockSection(stringResource(R.string.chat_dock_workspace), card) {
+                    DockWorkspaceItem.entries.forEach { item ->
+                        if (item != DockWorkspaceItem.Desktop || session.canOpenDesktop) {
+                            val title = stringResource(item.title)
+                            DockDestinationRow(title, null, item.icon, !busy) {
+                                when (item) {
+                                    DockWorkspaceItem.Browser -> addressFocus.requestFocus()
+                                    DockWorkspaceItem.Desktop -> { onClose(); onOpenDesktop() }
+                                    DockWorkspaceItem.RuntimeTerminal -> openOnMac(title, "href", teamPath(item.page, "runtime"))
+                                    else -> openOnMac(title, "page", "team.${item.page}")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockSection(title: String, card: Color, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(shape = RoundedCornerShape(16.dp), color = card) {
+            Column(content = content)
+        }
+    }
+}
+
+@Composable
+private fun DockDestinationRow(title: String, detail: String?, icon: Int, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail != null) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -70,6 +70,8 @@ class BotDesktopFixtureDeviceTest {
         Triple("task-run", "Collect merged PRs", """"lastActiveAt":"2026-11-03T09:00:00Z","activeRun":{"streamId":"s1"},"runtimeState":{"schemaVersion":2,"state":"active","phase":"turn"}"""),
         Triple("task-new", "Draft the changelog", """"lastActiveAt":"2026-11-07T09:00:00Z","runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle"}"""),
     )
+    private var dockHistory = false
+    private val dockOpenedTargets = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val dockWrites = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val dockOpen = java.util.concurrent.atomic.AtomicBoolean()
     private val botReads = java.util.concurrent.atomic.AtomicInteger()
@@ -152,6 +154,7 @@ class BotDesktopFixtureDeviceTest {
 
                 path.endsWith("/browser-tabs/bot-box") && request.method == "POST" -> {
                     dockWrites.add("open")
+                    dockOpenedTargets.add(okio.Buffer().also { request.body?.writeTo(it) }.readUtf8())
                     dockOpen.set(true)
                     """{"id":"fixture-tab"}"""
                 }
@@ -167,6 +170,12 @@ class BotDesktopFixtureDeviceTest {
                     dockWrites.add("close")
                     dockOpen.set(false)
                     """{"ok":true}"""
+                }
+                path.endsWith("/browser-tabs/bot-box") && dockHistory -> {
+                    val history = (1..7).joinToString(",") { index ->
+                        """{"href":"/teams/${team.id}/browser?url=https://example.com/$index","title":"Recent page $index","url":"https://example.com/$index"}"""
+                    }
+                    """{"tabs":[],"dock":{"tabs":[],"recent":[$history]}}"""
                 }
                 path.endsWith("/browser-tabs/bot-box") -> if (dockOpen.get()) {
                     """{"tabs":[{"id":"fixture-tab","title":"Fixture page","url":"https://example.com"}]}"""
@@ -289,6 +298,30 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntilExactlyOneExists(hasTestTag("dock-web-address"), timeoutMillis = 5_000)
         compose.onNodeWithText("Fixture page").assertDoesNotExist()
         assertEquals(listOf("open", "close"), dockWrites.toList())
+    }
+
+    @Test fun browserDockNewTabShowsSixRecentPagesAndOpensWorkspaceDestinations() {
+        dockHistory = true
+        render("chat-box", listBots = true)
+        compose.onNodeWithContentDescription("Dock").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Recent page 1"), timeoutMillis = 5_000)
+        capture("dock-new-tab")
+
+        compose.onNodeWithText("Recent page 6").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Recent page 7").assertDoesNotExist()
+        compose.onNodeWithText("Files").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasText("Files is open on your Mac."), timeoutMillis = 5_000)
+        compose.onNodeWithText("Desktop").performScrollTo().assertIsDisplayed()
+        capture("dock-workspace")
+
+        assertEquals("team.files", org.json.JSONObject(dockOpenedTargets.single()).getString("page"))
+        assertEquals(listOf("open", "focus"), dockWrites.toList())
+
+        compose.onNodeWithText("Recent page 1").performScrollTo().performClick()
+        compose.waitUntil(5_000) { "view" in dockWrites }
+        val href = org.json.JSONObject(dockOpenedTargets.last()).getString("href")
+        assertTrue(href.endsWith("?url=https%3A%2F%2Fexample.com%2F1"))
+        assertEquals(listOf("open", "focus", "open", "focus", "view"), dockWrites.toList())
     }
 
     @Test fun browserDockFocusesAndConnectsToSelectedTab() {
