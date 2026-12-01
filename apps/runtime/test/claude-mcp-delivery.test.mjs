@@ -12,14 +12,20 @@ import {
 const version = (output) => async () => output
 
 test('a Claude Code older than 2.1.326 gets MCP servers on its command line', async () => {
-  for (const output of ['2.1.318 (Claude Code)', '2.1.325 (Claude Code)', '1.9.999'])
+  for (const output of ['2.1.318 (Claude Code)', '2.1.325 (Claude Code)', '1.9.999 (Claude Code)'])
     assert.deepEqual(await nuphosMcpServersDelivery(`/old/${output}`, version(output)), {
       mcpServersDelivery: 'argv',
     })
 })
 
 test('a current Claude Code and the bundled one keep the SDK default', async () => {
-  for (const output of ['2.1.326 (Claude Code)', '2.1.333 (Claude Code)', '2.2.0', '3.0.0'])
+  for (const output of [
+    '2.1.326 (Claude Code)',
+    '2.1.333 (Claude Code)',
+    '2.2.0 (Claude Code)',
+    '3.0.0 (Claude Code)',
+    'Warning: Node 22.1.0 is old\n2.1.333 (Claude Code)',
+  ])
     assert.deepEqual(await nuphosMcpServersDelivery(`/new/${output}`, version(output)), {})
   assert.deepEqual(await nuphosMcpServersDelivery(undefined), {})
 })
@@ -30,9 +36,14 @@ test('a Claude Code whose version cannot be read falls back to the command line'
   assert.deepEqual(await nuphosMcpServersDelivery('/missing/claude', fail), {
     mcpServersDelivery: 'argv',
   })
-  assert.deepEqual(await nuphosMcpServersDelivery('/odd/claude', version('unknown')), {
-    mcpServersDelivery: 'argv',
-  })
+  for (const output of [
+    'unknown',
+    '2.1.326-beta.1 (Claude Code)',
+    'Node 3.0.0\n2.1.318 (Claude Code)',
+  ])
+    assert.deepEqual(await nuphosMcpServersDelivery(`/odd/${output}`, version(output)), {
+      mcpServersDelivery: 'argv',
+    })
 })
 
 test('the version is read once per executable', async () => {

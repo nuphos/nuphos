@@ -3,7 +3,11 @@
  * only from 2.1.326 on. The bundled Claude Code always matches the SDK, but a
  * computer runs the Claude Code its owner installed (CLAUDE_CODE_EXECUTABLE).
  * Keep that one on --mcp-config when it is older, or when its version cannot be
- * read, since argv works with every version.
+ * read, since argv works with every version. On argv each server's env and
+ * headers are on the command line, where other users of the machine can read
+ * them; that is how every Claude Code got them before SDK 0.3.333, and now only
+ * an outdated one does. The answer is kept per path until the runtime restarts,
+ * so a Claude Code downgraded in place below 2.1.326 fails until then.
  */
 export async function nuphosMcpServersDelivery(executable, run) {
   if (!executable) return {}
@@ -21,7 +25,9 @@ export async function nuphosMcpServersDelivery(executable, run) {
               const { promisify } = await import('node:util')
               return (await promisify(execFile)(file, ['--version'], { timeout: 10000 })).stdout
             })
-          const [major, minor, patch] = (/(\d+)\.(\d+)\.(\d+)/.exec(await read(executable)) ?? [])
+          const [major, minor, patch] = (
+            /^(\d+)\.(\d+)\.(\d+) \(Claude Code\)$/m.exec(await read(executable)) ?? []
+          )
             .slice(1)
             .map(Number)
           const current = major > 2 || (major === 2 && (minor > 1 || (minor === 1 && patch >= 326)))
