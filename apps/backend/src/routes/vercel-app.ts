@@ -11,7 +11,7 @@ import { persistVercelBinding } from '@/routes/vercel-integrations'
 
 export const vercelAppRoutes = new Hono()
 
-/** The Vercel account the key belongs to, from GET /v2/user through Composio. */
+/** The Vercel account that authorized the grant, from GET /v2/user through Composio. */
 export function vercelUser(data: unknown): { id: string; handle: string; email: string | null } {
   const body = (data ?? {}) as { user?: unknown }
   const me = (body.user ?? body) as { id?: unknown; username?: unknown; email?: unknown }
