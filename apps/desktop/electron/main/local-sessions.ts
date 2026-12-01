@@ -223,27 +223,22 @@ export async function listLocalAgentSessions(
   )
     .flat()
     .sort((a, b) => b.mtimeMs - a.mtimeMs)
-    // Headroom for the sessions the preview drops.
-    .slice(0, 24)
+  const sessions: LocalAgentSessionInfo[] = []
 
-  const sessions = await Promise.allSettled(
-    files.map(async (file) => {
-      const preview = await readSessionPreview(file.path)
+  // One at a time: each preview buffers up to 512 KB.
+  for (const file of files) {
+    const preview = await readSessionPreview(file.path).catch(() => null)
 
-      if (!preview) return null
-
-      return {
-        id: file.path,
-        source,
-        path: file.path,
-        title: cleanSessionTitle(preview.title, ''),
-        subtitle: preview.subtitle ?? compactSessionPath(path.dirname(file.path)),
-        updatedAt: new Date(file.mtimeMs).toISOString(),
-      }
-    }),
-  )
+    if (!preview) continue
+    sessions.push({
+      id: file.path,
+      source,
+      path: file.path,
+      title: cleanSessionTitle(preview.title, ''),
+      subtitle: preview.subtitle ?? compactSessionPath(path.dirname(file.path)),
+      updatedAt: new Date(file.mtimeMs).toISOString(),
+    })
+  }
 
   return sessions
-    .flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []))
-    .slice(0, 8)
 }
