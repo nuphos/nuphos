@@ -210,7 +210,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
     var desktop by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     var dock by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     if (dock && bot != null && bot.isOwner && bot.canManage) {
-        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store) { dock = false }
+        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store, onOpenDesktop = { desktop = true }, onOpenConversation = onLink) { dock = false }
     }
     // Posts never carry the Bot's tool calls, so what it made comes from its own conversation,
     // already read and polled above, and only for a viewer who may open it.
