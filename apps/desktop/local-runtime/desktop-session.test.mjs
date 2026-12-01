@@ -19,16 +19,13 @@ import { test } from 'node:test'
 import {
   DISPLAY,
   HELD,
-  MANUAL_IDLE_MS,
+  KEPT,
   START_LOCK_MS,
   computerUse,
   desktopRelay,
   exclusively,
   join,
-  leave,
   listDesktops,
-  readSession,
-  reap,
   sessionFile,
   startXvnc,
   vncSocket,
@@ -38,42 +35,6 @@ import {
   xvncArgs,
 } from './desktop-session.mjs'
 
-/**
- * `reap` without reaching this machine's real displays: a pgrep that reports another
- * desktop on :7, and a pkill that only records what it was asked to end.
- */
-async function reapHere(pool, now) {
-  const { PATH } = process.env
-  const bin = mkdtempSync(path.join(os.tmpdir(), 'tools-'))
-  const log = path.join(bin, 'killed')
-
-  writeFileSync(path.join(bin, 'pgrep'), '#!/bin/sh\necho "7 Xvnc :7 -rfbport 0"\n', {
-    mode: 0o755,
-  })
-  writeFileSync(path.join(bin, 'pkill'), `#!/bin/sh\necho "$3" >> ${log}\n`, { mode: 0o755 })
-  process.env.PATH = bin
-  try {
-    await reap(pool, now)
-  } finally {
-    process.env.PATH = PATH
-  }
-
-  return existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
-}
-
-test('a reap ends only displays its own pool started', async () => {
-  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
-
-  assert.deepEqual(await reapHere(pool), [])
-  mkdirSync(xdgDir(pool, DISPLAY))
-  assert.deepEqual(await reapHere(pool), [
-    `^Xvnc :${String(DISPLAY)} `,
-    `${xdgDir(pool, DISPLAY)}/bus`,
-  ])
-})
-
-const gone = 2 ** 22 - 1
-
 test('every session uses the one desktop, listed once per session', () => {
   const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
 
@@ -81,84 +42,46 @@ test('every session uses the one desktop, listed once per session', () => {
   join(pool, 's2')
   join(pool, 's1')
   assert.deepEqual(
-    listDesktops(pool).map((d) => [d.display, d.sessionId]),
+    listDesktops(pool)
+      .map((d) => [d.display, d.sessionId])
+      .sort(),
     [
       [DISPLAY, 's1'],
       [DISPLAY, 's2'],
     ],
   )
-  // Leaving drops only the session's own record, and only for the pid that wrote it.
-  leave(pool, 's1', process.ppid)
-  assert.equal(readSession(pool, 's1')?.pid, process.pid)
-  leave(pool, 's1')
+})
+
+// A person may still be signing in on a `computer` card after the agent's run ended, and
+// may leave the card unwatched for a while: the desktop stays listed, so the card opens.
+test('a session stays listed after its run ended and with nobody watching', () => {
+  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
+  const ended = 2 ** 22 - 1
+  const hourAgo = (Date.now() - 60 * 60_000) / 1000
+
+  join(pool, 'chat', ended)
+  join(pool, 'card', ended, true)
+  utimesSync(sessionFile(pool, 'card'), hourAgo, hourAgo)
   assert.deepEqual(
-    listDesktops(pool).map((d) => d.sessionId),
-    ['s2'],
+    listDesktops(pool)
+      .map((d) => d.sessionId)
+      .sort(),
+    ['card', 'chat'],
   )
 })
 
-test('a session whose run died is not listed, and gets its record back under its new pid', async () => {
+test('only the newest records are kept, and the one joining is among them', () => {
   const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
+  const now = Date.now() / 1000
 
-  writeFileSync(sessionFile(pool, 'gone'), JSON.stringify({ sessionId: 'gone', pid: gone }))
-  writeFileSync(sessionFile(pool, 's3'), JSON.stringify({ sessionId: 's3', pid: gone }))
-  assert.deepEqual(listDesktops(pool), [])
-  join(pool, 's3')
-  assert.equal(readSession(pool, 's3')?.pid, process.pid)
-  await reapHere(pool)
-  assert.deepEqual(readdirSync(pool), [path.basename(sessionFile(pool, 's3'))])
-})
+  for (let i = 0; i < KEPT + 5; i++) join(pool, `s${String(i)}`)
+  // All touched in the same second: the one joining still stays.
+  for (const name of readdirSync(pool)) utimesSync(path.join(pool, name), now, now)
+  join(pool, 'last')
+  const listed = listDesktops(pool).map((d) => d.sessionId)
 
-test('a desktop opened by hand is adopted by the session and dropped when unwatched', async () => {
-  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
-
-  join(pool, 's1', process.pid, true)
-  assert.equal(readSession(pool, 's1')?.manual, true)
-  // The session's own server takes it over; it is no longer manual, and opening by hand leaves it so.
-  join(pool, 's1', process.ppid)
-  join(pool, 's1', process.pid, true)
-  assert.equal(readSession(pool, 's1')?.pid, process.ppid)
-  assert.equal(readSession(pool, 's1')?.manual, undefined)
-
-  // One opened by hand that nobody watched for MANUAL_IDLE_MS goes; a watched one stays.
-  join(pool, 's2', process.pid, true)
-  join(pool, 's3', process.pid, true)
-  const stale = (Date.now() - MANUAL_IDLE_MS - 1_000) / 1000
-
-  utimesSync(sessionFile(pool, 's2'), stale, stale)
-  await reapHere(pool)
-  assert.deepEqual(
-    listDesktops(pool).map((d) => d.sessionId),
-    ['s1', 's3'],
-  )
-})
-
-test('a display left from before one desktop per computer stays until its session ends', async () => {
-  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
-  const old = (display, pid) => {
-    writeFileSync(
-      path.join(pool, `${String(display)}.lock`),
-      JSON.stringify({ sessionId: 'old', pid }),
-    )
-    mkdirSync(xdgDir(pool, display))
-  }
-
-  // Old sessions took their displays from :2 up; the shared one never lands on theirs.
-  old(2, process.pid)
-  old(3, process.pid)
-  old(4, gone)
-  join(pool, 's1')
-  mkdirSync(xdgDir(pool, DISPLAY))
-  assert.ok(DISPLAY > 2 + os.cpus().length)
-  await reapHere(pool)
-  assert.deepEqual(readdirSync(pool).sort(), [
-    `${String(DISPLAY)}.xdg`,
-    '2.lock',
-    '2.xdg',
-    '3.lock',
-    '3.xdg',
-    path.basename(sessionFile(pool, 's1')),
-  ])
+  assert.equal(listed.length, KEPT)
+  assert.ok(listed.includes('last'))
 })
 
 test('starts run one at a time, and a start that throws or died frees the lock', async () => {
@@ -185,26 +108,6 @@ test('starts run one at a time, and a start that throws or died frees the lock',
   utimesSync(lock, old, old)
   assert.equal(await exclusively(pool, () => 'after a crash'), 'after a crash')
   assert.equal(existsSync(lock), false)
-})
-
-test('a reap waits for a start, so the session that just joined keeps the desktop', async () => {
-  const pool = mkdtempSync(path.join(os.tmpdir(), 'desktops-'))
-  let reaped = false
-
-  mkdirSync(xdgDir(pool, DISPLAY), { recursive: true })
-  await Promise.all([
-    exclusively(pool, async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      assert.equal(reaped, false)
-      join(pool, 's1')
-    }),
-    new Promise((resolve) => setTimeout(resolve, 50))
-      .then(() => reapHere(pool))
-      .then(() => {
-        reaped = true
-      }),
-  ])
-  assert.equal(existsSync(xdgDir(pool, DISPLAY)), true)
 })
 
 /** A stand-in computer-use server: answers the handshake and tool list, echoes calls with its display. */
@@ -590,7 +493,7 @@ test(
       }
       const card = spawnSync(
         process.execPath,
-        [wrapper, 'open', pool, 'card', String(process.pid)],
+        [wrapper, 'open', pool, 'card'],
         {
           encoding: 'utf8',
         },

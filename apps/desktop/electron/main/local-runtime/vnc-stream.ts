@@ -11,7 +11,7 @@ type Listener = (event: SocketEvent) => void
 
 /** The computer-use proxy forgets a human owner 30 s after the last renewal. */
 const CONTROL_RENEW_MS = 20_000
-/** Well inside the reaper's grace for a desktop opened by hand (desktop-session.mjs). */
+/** Well inside a Mac screen's idle grace (mac-screen.ts); on Linux it keeps a watched record among the newest. */
 const WATCHING_MS = 60_000
 
 /**
