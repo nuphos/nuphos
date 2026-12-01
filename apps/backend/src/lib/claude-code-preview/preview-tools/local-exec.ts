@@ -11,6 +11,7 @@ import { createLocalDownloadTool } from '@/lib/agent/tools-skilled/local-downloa
 import { createLocalTerminalTool } from '@/lib/agent/tools-skilled/local-terminal'
 import { createLocalExecTool } from '@/lib/agent/tools-skilled/local-tools'
 import { createLocalUploadTool } from '@/lib/agent/tools-skilled/local-upload'
+import { createVaultTools } from '@/lib/agent/tools-skilled/local-vault'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -115,5 +116,6 @@ export async function localExecToolModule(ctx: PreviewToolContext): Promise<Prev
       sessionId: ctx.sessionId,
       origin: ctx.turnOrigin ?? 'user',
     }),
+    ...createVaultTools(devices, turn),
   })
 }

@@ -113,7 +113,14 @@ describe('localExecToolModule', () => {
     const module = await localExecToolModule(ctx)
     const names = module.definitions.map((definition) => (definition as { name: string }).name)
 
-    const tools = ['local_upload', 'local_download', 'local_terminal', 'local_exec']
+    const tools = [
+      'local_upload',
+      'local_download',
+      'local_terminal',
+      'local_exec',
+      'vault_list',
+      'vault_get',
+    ]
 
     expect(names).toEqual(tools)
     expect(Object.keys(module.handlers(ctx))).toEqual(tools)

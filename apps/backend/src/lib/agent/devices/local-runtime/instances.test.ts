@@ -5,7 +5,9 @@ import { attachRuntimeTunnel } from './holder'
 import {
   commitLocalAgentInstance,
   createLocalAgentInstance,
+  listLocalVaultItems,
   openLocalDesktop,
+  readLocalVaultItem,
   removeLocalAgentInstance,
   resetLocalAgentInstance,
   setLocalAutoInstall,
@@ -282,4 +284,33 @@ test('a computer that answers without the switch is an invalid answer', async ()
   await expect(setLocalAutoInstall(target, true, { deps })).rejects.toMatchObject({
     code: 'agent_instance_invalid_response',
   })
+})
+
+test('the computer lists what is shared with it and opens an item into a file, answering its path only', async () => {
+  const shared = { vaults: ['alice'], items: [{ userId: 'alice', name: 'Alice', item: 'note' }] }
+  const { deps, requests } = await answering((request) =>
+    request.method === 'vaultList' ? { ok: true, shared } : { ok: true, path: '/vault/alice.note' },
+  )
+
+  expect(await listLocalVaultItems(target, { deps })).toEqual(shared)
+  expect(await readLocalVaultItem(target, { owner: 'alice', item: 'note' }, { deps })).toBe(
+    '/vault/alice.note',
+  )
+  expect(requests).toEqual([
+    { method: 'vaultList' },
+    { method: 'vaultGet', vault: { owner: 'alice', item: 'note' } },
+  ])
+})
+
+test('an older computer refuses the Vault methods, and the agent reads its words', async () => {
+  const { deps } = await answering(() => ({ ok: false, error: 'Unsupported instance method' }))
+
+  await expect(listLocalVaultItems(target, { deps })).rejects.toMatchObject({
+    message: 'Unsupported instance method',
+  })
+  const empty = await answering(() => ({ ok: true }))
+
+  await expect(
+    readLocalVaultItem(target, { owner: 'alice', item: 'note' }, { deps: empty.deps }),
+  ).rejects.toMatchObject({ code: 'agent_instance_invalid_response' })
 })
