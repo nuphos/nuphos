@@ -221,16 +221,16 @@ internal fun BrowserDockDialog(
             openAddress(web, showViewer = true)
             return
         }
-        when (page) {
-            "desktop" -> if (session.canOpenDesktop) { onClose(); onOpenDesktop() }
-            "agent" -> if (parts?.getOrNull(3)?.isNotBlank() == true) {
+        when {
+            page == "desktop" && session.canOpenDesktop -> { onClose(); onOpenDesktop() }
+            page == "agent" && parts?.getOrNull(3)?.isNotBlank() == true -> {
                 onClose()
                 onOpenConversation(target.toString())
             }
-            "integrations" -> openConnectors()
-            "browser" -> if (address == null) addressFocus.requestFocus()
-            null -> Unit
-            else -> if (href != null) openOnMac(title, "href", href) else openOnMac(title, "page", "team.$page")
+            page == "integrations" -> openConnectors()
+            page == "browser" && address == null -> addressFocus.requestFocus()
+            href != null -> openOnMac(title, "href", href)
+            key != null -> openOnMac(title, "page", key)
         }
     }
 

@@ -72,6 +72,7 @@ class BotDesktopFixtureDeviceTest {
     )
     private var dockHistory = false
     private var dockSources = false
+    private var dockFallbacks = false
     private val dockOpenedTargets = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val dockWrites = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val dockOpen = java.util.concurrent.atomic.AtomicBoolean()
@@ -142,6 +143,8 @@ class BotDesktopFixtureDeviceTest {
                     .body(reply.toResponseBody(Http.jsonMedia)).build()
             }
             val body = when {
+                dockFallbacks && path.endsWith("/favorites") ->
+                    """{"entries":[{"label":"Legacy favorite","key":"legacy.page"}],"revision":1}"""
                 dockSources && path.endsWith("/favorites") ->
                     """{"entries":[{"label":"Pinned release chat","key":"agent-session:chat-plain"},
                         {"label":"Pinned Files","key":"team.files"}],"revision":1}"""
@@ -178,6 +181,8 @@ class BotDesktopFixtureDeviceTest {
                     dockOpen.set(false)
                     """{"ok":true}"""
                 }
+                path.endsWith("/browser-tabs/bot-box") && dockFallbacks ->
+                    """{"tabs":[],"dock":{"tabs":[],"recent":[{"href":"/teams/${team.id}/agent","title":"Recent agent page"}]}}"""
                 path.endsWith("/browser-tabs/bot-box") && dockHistory -> {
                     val history = (1..7).joinToString(",") { index ->
                         """{"href":"/teams/${team.id}/browser?url=https://example.com/$index","title":"Recent page $index","url":"https://example.com/$index"}"""
@@ -360,6 +365,21 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithText("Preview Engineering").performClick()
         assertEquals(1, openedConnectors.get())
         assertTrue(dockWrites.isEmpty())
+    }
+
+    @Test fun browserDockOpensUnsupportedRecentAndLegacyFavoritesOnMac() {
+        dockFallbacks = true
+        render("chat-box", listBots = true)
+        compose.onNodeWithContentDescription("Dock").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Legacy favorite"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Legacy favorite").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Legacy favorite is open on your Mac."), timeoutMillis = 5_000)
+        assertEquals("legacy.page", org.json.JSONObject(dockOpenedTargets.single()).getString("page"))
+
+        compose.onNodeWithText("Recent agent page").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Recent agent page is open on your Mac."), timeoutMillis = 5_000)
+        assertEquals("/teams/${team.id}/agent", org.json.JSONObject(dockOpenedTargets.last()).getString("href"))
+        assertEquals(listOf("open", "focus", "open", "focus"), dockWrites.toList())
     }
 
     @Test fun browserDockFocusesAndConnectsToSelectedTab() {
