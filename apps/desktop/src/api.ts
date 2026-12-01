@@ -22,6 +22,7 @@ import { integrationsApi } from './api/integrations-api.ts'
 import { k8sApi } from './api/k8s-api.ts'
 import { mcpServersApi } from './api/mcp-servers-api.ts'
 import { monitoringApi } from './api/monitoring-api.ts'
+import { figmaApi } from './api/figma-api.ts'
 import { plaudApi } from './api/plaud-api.ts'
 import { posthogApi } from './api/posthog-api.ts'
 import { providerAccessApi } from './api/provider-access-api.ts'
@@ -50,6 +51,7 @@ import type { WindowIntegrationsApi } from './api/window-integrations.ts'
 import type { WindowK8sApi } from './api/window-k8s.ts'
 import type { WindowMcpServersApi } from './api/window-mcp-servers.ts'
 import type { WindowMonitoringApi } from './api/window-monitoring.ts'
+import type { WindowFigmaApi } from './api/window-figma.ts'
 import type { WindowPlaudApi } from './api/window-plaud.ts'
 import type { WindowPosthogApi } from './api/window-posthog.ts'
 import type { WindowProviderAccessApi } from './api/window-provider-access.ts'
@@ -85,6 +87,7 @@ declare global {
       WindowIntegrationsApi &
       WindowPosthogApi &
       WindowPlaudApi &
+      WindowFigmaApi &
       WindowBindingAccessApi &
       WindowSessionAccessApi &
       WindowChannelsApi &
@@ -114,6 +117,7 @@ const rawApi = {
   ...integrationsApi,
   ...posthogApi,
   ...plaudApi,
+  ...figmaApi,
   ...bindingAccessApi,
   ...awsApi,
   ...gcpClustersApi,

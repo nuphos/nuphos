@@ -28,8 +28,6 @@ export const botSubtaskModelScenarios: Scenario[] = [
 
       await page.getByRole('tab', { name: 'Bots' }).click()
       await bot.click()
-      // The sub-Task's session runs a model the agent's own list never offers.
-      writeFileSync(behind, 'fixture-unlisted')
       rmSync(release, { force: true })
       try {
         await send(page, 'Hand this off E2E_SUBTASK E2E_DELIVERY:unlisted-handoff')
@@ -43,6 +41,16 @@ export const botSubtaskModelScenarios: Scenario[] = [
         await kid.click()
         const chip = page.getByRole('button', { name: /^Model settings/ }).last()
 
+        // #5407: the sub-Task's chip has read its settings, which then change mid-turn: its
+        // session moves to a model the agent's own list never offers, and reports that.
+        await page
+          .getByText('Reply E2E_WAIT_RELEASE E2E_DELIVERY:unlisted-kid', { exact: true })
+          .waitFor()
+        await until(
+          "the running sub-Task's chip to name the model it opened on",
+          async () => (await chip.getAttribute('aria-label')) === 'Model settings: fixture',
+        )
+        writeFileSync(behind, 'fixture-unlisted')
         // #3789: while it still runs, its chip names the model its session reports, not the
         // agent's listed default. The reply is held until the release file exists.
         await until("the running sub-Task's chip to name its model", async () =>

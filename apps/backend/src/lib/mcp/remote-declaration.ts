@@ -132,7 +132,8 @@ async function readBoundedText(response: Response, limit: number): Promise<strin
 
     return text
   }
-  const reader = response.body.getReader()
+  const stream: ReadableStream<Uint8Array> = response.body
+  const reader = stream.getReader()
   const chunks: Uint8Array[] = []
   let total = 0
 
@@ -142,7 +143,7 @@ async function readBoundedText(response: Response, limit: number): Promise<strin
     if (done) break
     total += value.byteLength
     if (total > limit) {
-      await reader.cancel().catch(() => undefined)
+      await reader.cancel().catch(() => false)
       throw new Error('MCP tool list failed')
     }
     chunks.push(value)

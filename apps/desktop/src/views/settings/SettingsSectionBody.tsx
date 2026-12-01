@@ -1,7 +1,6 @@
 import { GeneralSection } from './GeneralSection'
 import { InstructionsSection } from './InstructionsSection'
 import { LocalExecSection } from './LocalExecSection'
-import { LocalRuntimeSection } from './LocalRuntimeSection'
 import { LocalSetupSection } from './LocalSetupSection'
 import { McpServersSection } from './McpServersSection'
 import { AppearanceSection } from './personalSections'
@@ -49,9 +48,6 @@ const SECTIONS: Partial<Record<string, (props: SectionProps) => ReactNode>> = {
   'device.appearance': () => <AppearanceSection />,
   'device.updates': () => <UpdatesSection />,
   'device.privacy': () => <PrivacySection />,
-  'device.localRuntime': ({ team, onOpenConversation }) => (
-    <LocalRuntimeSection currentTeamId={team?.id} onOpenConversation={onOpenConversation} />
-  ),
   'device.localExec': ({ team, onOpenConversation }) => (
     <LocalExecSection currentTeamId={team?.id} onOpenConversation={onOpenConversation} />
   ),

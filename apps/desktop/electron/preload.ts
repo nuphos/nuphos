@@ -18,6 +18,7 @@ import { instructionsApi } from './preload-parts/api-instructions'
 import { integrationsApi } from './preload-parts/api-integrations'
 import { k8sAppApi } from './preload-parts/api-k8s-app'
 import { localTerminalApi } from './preload-parts/api-local-terminal'
+import { figmaApi } from './preload-parts/api-figma'
 import { mcpServersApi } from './preload-parts/api-mcp-servers'
 import { plaudApi } from './preload-parts/api-plaud'
 import { posthogApi } from './preload-parts/api-posthog'
@@ -49,6 +50,7 @@ const api = {
   ...integrationsApi,
   ...posthogApi,
   ...plaudApi,
+  ...figmaApi,
   ...vpsApi,
   ...bindingAccessApi,
   ...sessionAccessApi,

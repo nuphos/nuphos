@@ -114,6 +114,38 @@ describe('prettifyToolTitle', () => {
     expect(foreign).not.toHaveProperty('parentToolUseId')
   })
 
+  // Everything keyed on a tool's name — the unattended rules, the desktop's cards, the
+  // step title — would otherwise see every Antigravity call as the dispatcher (#5108).
+  test('a dispatched call reads as a call to the tool it ran', () => {
+    const update = parseToolUpdate('tc-9', {
+      title: 'mcp__nuphos-tools__nuphos_tool',
+      status: 'pending',
+      rawInput: {
+        tool: 'render_artifact',
+        arguments: { label: 'Showing the report', html: '<p/>' },
+      },
+    })
+
+    expect(update).toMatchObject({
+      mcpToolId: 'mcp__nuphos-tools__render_artifact',
+      rawInput: { label: 'Showing the report', html: '<p/>' },
+      title: 'Showing the report',
+    })
+  })
+
+  test("reading a schema runs nothing, so it stays the dispatcher's own call", () => {
+    const update = parseToolUpdate('tc-10', {
+      title: 'mcp__nuphos-tools__nuphos_tool',
+      status: 'pending',
+      rawInput: { tool: 'channel_post' },
+    })
+
+    expect(update).toMatchObject({
+      mcpToolId: 'mcp__nuphos-tools__nuphos_tool',
+      rawInput: { tool: 'channel_post' },
+    })
+  })
+
   test('a normal tool update parses exactly as before', () => {
     const update = parseToolUpdate('tc-8', {
       title: 'Read',

@@ -39,4 +39,5 @@
     <string name="deny">ปฏิเสธ</string>
     <string name="auto_mode">โหมดอัตโนมัติ</string>
     <string name="bypass_permissions">ข้ามการขอสิทธิ์</string>
+    <string name="shell_desktop_trackpad">ลากเพื่อเลื่อนตัวชี้ แตะเพื่อคลิก ใช้สองนิ้วเพื่อเลื่อน</string>
 </resources>

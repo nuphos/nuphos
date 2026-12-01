@@ -19,23 +19,23 @@ struct TurnActivityWidget: Widget {
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(SessionLink.conversations)
         } dynamicIsland: { context in
+            // Nothing sits in the trailing region: it runs into the island's
+            // rounded corner and clipped the status there.
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    TurnCardMark(size: 22).padding(.leading, 4)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    TurnCardStatus(card: context.state).font(.subheadline.weight(.medium)).padding(.trailing, 4)
+                    TurnCardMark(size: 22, icon: context.state.icon).padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    TurnCardRows(card: context.state)
+                    TurnIslandExpanded(card: context.state)
                 }
             } compactLeading: {
-                TurnCardMark(size: 18)
+                TurnCardMark(size: 18, icon: context.state.icon)
             } compactTrailing: {
                 TurnCardCount(card: context.state)
             } minimal: {
                 TurnCardCount(card: context.state)
             }
+            .keylineTint(context.state.needsYou > 0 ? .orange : nil)
             .widgetURL(SessionLink.conversations)
         }
     }

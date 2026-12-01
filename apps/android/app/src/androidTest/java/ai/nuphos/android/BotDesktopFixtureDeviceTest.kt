@@ -56,12 +56,26 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var dispatched = false
     /** A pull request linked to the Bot's own session, which Bot details leaves out (#4790). */
     @Volatile private var linkedPr = false
+    /** The Bot's instructions save is refused with the server's reason (#4084). */
+    @Volatile private var refuseInstructions = false
+    /** The Bot's instructions are written in Markdown: bold, a list and a link. */
+    @Volatile private var markdownInstructions = false
+    @Volatile private var sentInstructions: String? = null
+    /** The Bot's own read is held until released, or fails, while the Bots list already names its runtime. */
+    @Volatile private var holdBotRead: java.util.concurrent.CountDownLatch? = null
+    @Volatile private var failBotRead = false
     private val tasks = listOf(
         Triple("task-old", "Prune stale branches", """"lastActiveAt":"2026-11-01T09:00:00Z","runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle"}"""),
         Triple("task-wait", "Confirm the release date", """"lastActiveAt":"2026-11-02T09:00:00Z","inputRequests":[{"id":"q1","question":"Ship 0.26 on Friday?"}]"""),
         Triple("task-run", "Collect merged PRs", """"lastActiveAt":"2026-11-03T09:00:00Z","activeRun":{"streamId":"s1"},"runtimeState":{"schemaVersion":2,"state":"active","phase":"turn"}"""),
         Triple("task-new", "Draft the changelog", """"lastActiveAt":"2026-11-07T09:00:00Z","runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle"}"""),
     )
+    private var dockHistory = false
+    private var dockSources = false
+    private var dockFallbacks = false
+    private val dockOpenedTargets = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val dockWrites = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val dockOpen = java.util.concurrent.atomic.AtomicBoolean()
     private val botReads = java.util.concurrent.atomic.AtomicInteger()
     @Suppress("UNCHECKED_CAST") private fun access() = AiAccess::class.java.getDeclaredField("state")
         .also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
@@ -97,6 +111,8 @@ class BotDesktopFixtureDeviceTest {
             "runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle","actions":{"send":true}$desktop}}"""
     }
 
+    private val computerDesktopRequested = java.util.concurrent.atomic.AtomicBoolean()
+
     @Before fun before() {
         val target = inst.targetContext
         val context = object : ContextWrapper(target) {
@@ -112,10 +128,71 @@ class BotDesktopFixtureDeviceTest {
             val ofTask = tasks.firstOrNull { path.endsWith("/agent/conversations/${it.first}") }
             if (ofBot != null) {
                 botReads.incrementAndGet()
+                holdBotRead?.await(30, java.util.concurrent.TimeUnit.SECONDS)
+                if (failBotRead) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(500).message("fixture").body("""{"error":{"message":"internal"}}""".toResponseBody(Http.jsonMedia)).build()
                 if (denyBotTask) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
                     .code(403).message("fixture").body("""{"error":{"message":"Session access denied"}}""".toResponseBody(Http.jsonMedia)).build()
             }
+            if (request.method == "PATCH" && path.endsWith("/agent/conversations/bot-plain/instructions")) {
+                val sent = okio.Buffer().also { request.body?.writeTo(it) }.readUtf8()
+                sentInstructions = org.json.JSONObject(sent).getString("instructions")
+                val (code, reply) = if (refuseInstructions) 400 to """{"error":{"code":"invalid_request","message":"Instructions must be at most 8000 characters"}}"""
+                    else 200 to """{"instructions":"Ship 2.4 on Thursday."}"""
+                return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
+                    .body(reply.toResponseBody(Http.jsonMedia)).build()
+            }
             val body = when {
+                dockFallbacks && path.endsWith("/favorites") ->
+                    """{"entries":[{"label":"Legacy favorite","key":"legacy.page"}],"revision":1}"""
+                dockSources && path.endsWith("/favorites") ->
+                    """{"entries":[{"label":"Pinned release chat","key":"agent-session:chat-plain"},
+                        {"label":"Pinned Files","key":"team.files"}],"revision":1}"""
+                dockSources && path.endsWith("/connectors") ->
+                    """{"github":[{"id":"demo-source","accountLogin":"Preview Engineering"}],
+                        "notion":[{"id":"demo-notes","label":"Preview Notes"}]}"""
+                path.endsWith("/agent-runtimes") -> """{"runtimes":[]}"""
+                path.endsWith("/agent-runtimes/quota") -> """{"quotas":[]}"""
+                path.endsWith("/agent/devices") -> """{"devices":[
+                    {"deviceId":"online","label":"Online fixture","online":true,"desktopRuntimeId":"fixture-host"},
+                    {"deviceId":"offline","label":"Offline fixture","online":false,"desktopRuntimeId":"offline-host"},
+                    {"deviceId":"unsupported","label":"Unsupported fixture","online":true}]}"""
+                path.endsWith("/runtime-desktop/runtime/fixture-host") && request.method == "POST" -> {
+                    computerDesktopRequested.set(true)
+                    "{}"
+                }
+
+                path.endsWith("/browser-tabs/bot-box") && request.method == "POST" -> {
+                    dockWrites.add("open")
+                    dockOpenedTargets.add(okio.Buffer().also { request.body?.writeTo(it) }.readUtf8())
+                    dockOpen.set(true)
+                    """{"id":"fixture-tab"}"""
+                }
+                path.endsWith("/browser-tabs/bot-box/fixture-tab/focus") && request.method == "POST" -> {
+                    dockWrites.add("focus")
+                    """{"ok":true}"""
+                }
+                path.endsWith("/browser-tabs/bot-box/fixture-tab/view") && request.header("Upgrade") == "websocket" -> {
+                    dockWrites.add("view")
+                    "{}"
+                }
+                path.endsWith("/browser-tabs/bot-box/fixture-tab") && request.method == "DELETE" -> {
+                    dockWrites.add("close")
+                    dockOpen.set(false)
+                    """{"ok":true}"""
+                }
+                path.endsWith("/browser-tabs/bot-box") && dockFallbacks ->
+                    """{"tabs":[],"dock":{"tabs":[],"recent":[{"href":"/teams/${team.id}/agent","title":"Recent agent page"}]}}"""
+                path.endsWith("/browser-tabs/bot-box") && dockHistory -> {
+                    val history = (1..7).joinToString(",") { index ->
+                        """{"href":"/teams/${team.id}/browser?url=https://example.com/$index","title":"Recent page $index","url":"https://example.com/$index"}"""
+                    }
+                    """{"tabs":[],"dock":{"tabs":[],"recent":[$history]}}"""
+                }
+                path.endsWith("/browser-tabs/bot-box") -> if (dockOpen.get()) {
+                    """{"tabs":[{"id":"fixture-tab","title":"Fixture page","url":"https://example.com"}]}"""
+                } else """{"tabs":[]}"""
+
                 path.endsWith("/model-config") && composerFixture -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"sonnet","options":[{"value":"sonnet","name":"Sonnet"},{"value":"opus","name":"Opus"}]}]}"""
                 chatId != null -> chat(chatId, bots.getValue(chatId))
                 ofBot != null -> bot(ofBot)
@@ -126,7 +203,8 @@ class BotDesktopFixtureDeviceTest {
                 path.endsWith("/ai-consent") -> """{"version":"${ai.nuphos.android.data.AccountApi.AI_CONSENT_VERSION}","accepted":true}"""
                 path.endsWith("/auth/me") -> """{"id":"viewer","email":"viewer@example.com","name":"Preview User"}"""
                 path.endsWith("/agent/conversations") && request.url.queryParameter("bots") == "true" -> """{"conversations":[${bots.values.joinToString(",") {
-                    """{"sessionId":"${it.id}","title":"${it.title}","avatar":"${it.avatar}","isOwner":true,"agentRuntime":"claude-code","runtimeLabel":"Fixture Box","lastActiveAt":"2026-11-08T09:39:00Z"}""" }}],"hasMore":false}"""
+                    """{"sessionId":"${it.id}","title":"${it.title}","avatar":"${it.avatar}","isOwner":${!nonOwner},"readOnly":$nonOwner,"agentRuntime":"claude-code","runtimeLabel":"Fixture Box","lastActiveAt":"2026-11-08T09:39:00Z",
+                        "instructions":"${if (markdownInstructions) MARKDOWN_INSTRUCTIONS_JSON else "Ship the 2.4 release. Ask before tagging."}"}""" }}],"hasMore":false}"""
                 path.endsWith("/agent/conversations") && request.url.queryParameter("kind") == "channel" -> """{"conversations":[],"hasMore":false}"""
                 path.endsWith("/agent/triggers") -> "[]"
                 path.endsWith("/agent/conversations") -> """{"conversations":[${if (!dispatched) "" else tasks.joinToString(",") { (id, title, rest) ->
@@ -171,7 +249,13 @@ class BotDesktopFixtureDeviceTest {
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
     }
 
-    private fun render(chatId: String, taskNavigation: Boolean = false, listBots: Boolean = false) {
+    private fun render(
+        chatId: String,
+        taskNavigation: Boolean = false,
+        listBots: Boolean = false,
+        onLink: (String) -> Unit = {},
+        onOpenConnectors: () -> Unit = {},
+    ) {
         // As Home loads it: where a Bot's face and runtime come from.
         if (listBots) {
             inst.runOnMainSync { store.refresh() }
@@ -182,12 +266,13 @@ class BotDesktopFixtureDeviceTest {
         compose.setContent {
             NuphosTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    if (!taskNavigation) ChannelScreen(chatId, onBack = { fail("The chat closed itself") })
+                    if (!taskNavigation) ChannelScreen(chatId, onBack = { fail("The chat closed itself") }, onLink = onLink,
+                        onOpenConnectors = onOpenConnectors)
                     else {
                         val nav = rememberNavController()
                         NavHost(nav, startDestination = "chat") {
                             composable("chat") {
-                                ChannelScreen(chatId, onBack = { fail("The retained chat closed itself") },
+                                ChannelScreen(chatId, onBack = { fail("The retained chat closed itself") }, onLink = {},
                                     onOpenTask = { id -> nav.navigate("task/$id") })
                             }
                             composable("task/{id}") { entry ->
@@ -202,6 +287,144 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(bots.getValue(chatId).answer).fetchSemanticsNodes().isNotEmpty() }
     }
     private val button = hasContentDescription("Desktop") and hasClickAction()
+
+    @Test fun computerPageOpensDirectDesktop() {
+        compose.setContent {
+            NuphosTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
+                    ai.nuphos.android.ui.agent.RuntimesPage()
+                }
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Desktop").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Desktop").performClick()
+        compose.waitUntil(5_000) { computerDesktopRequested.get() }
+    }
+
+    @Test fun browserDockListsOpensAndClosesTabs() {
+        val openLabel = compose.activity.getString(R.string.chat_dock_open_address, "https://example.com/")
+        render("chat-box", listBots = true)
+        compose.waitUntilExactlyOneExists(hasContentDescription("Dock"))
+        compose.onNodeWithContentDescription("Dock").performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("dock-web-address"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Fixture page").assertDoesNotExist()
+        compose.onNodeWithTag("dock-web-address").performClick().performTextReplacement("https://example.com")
+        compose.waitUntilExactlyOneExists(hasText(openLabel), timeoutMillis = 5_000)
+        compose.onNodeWithText(openLabel).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("dock-web-address").performImeAction()
+        compose.waitUntil(5_000) { "view" in dockWrites }
+        val close = compose.activity.getString(R.string.shell_close)
+        compose.onNodeWithContentDescription(close).performClick()
+        compose.waitUntilExactlyOneExists(hasText("Fixture page"))
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.chat_dock_close_tab)).onFirst().performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("dock-web-address"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Fixture page").assertDoesNotExist()
+        assertEquals(listOf("open", "focus", "view", "close"), dockWrites.toList())
+    }
+
+    @Test fun browserDockNewTabShowsSixRecentPagesAndOpensWorkspaceDestinations() {
+        dockHistory = true
+        render("chat-box", listBots = true)
+        compose.onNodeWithContentDescription("Dock").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Recent page 1"), timeoutMillis = 5_000)
+        capture("dock-new-tab")
+
+        compose.onNodeWithText("Recent page 6").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Recent page 7").assertDoesNotExist()
+        compose.onNodeWithText("Files").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasText("Files is open on your Mac."), timeoutMillis = 5_000)
+        compose.onNodeWithText("Desktop").performScrollTo().assertIsDisplayed()
+        capture("dock-workspace")
+
+        assertEquals("team.files", org.json.JSONObject(dockOpenedTargets.single()).getString("page"))
+        assertEquals(listOf("open", "focus"), dockWrites.toList())
+
+        compose.onNodeWithText("Recent page 1").performScrollTo().performClick()
+        compose.waitUntil(5_000) { "view" in dockWrites }
+        val href = org.json.JSONObject(dockOpenedTargets.last()).getString("href")
+        assertTrue(href.endsWith("?url=https%3A%2F%2Fexample.com%2F1"))
+        assertEquals(listOf("open", "focus", "open", "focus", "view"), dockWrites.toList())
+    }
+
+    @Test fun browserDockListsFavoritesAndBoundSourcesAndOpensTheirDestinations() {
+        dockSources = true
+        val openedConnectors = java.util.concurrent.atomic.AtomicInteger()
+        val openedConversation = java.util.concurrent.atomic.AtomicReference<String>()
+        render("chat-box", listBots = true, onLink = { openedConversation.set(it) },
+            onOpenConnectors = { openedConnectors.incrementAndGet() })
+        val dock = compose.onNodeWithContentDescription("Dock")
+        dock.performClick()
+        compose.waitUntilExactlyOneExists(hasText("Pinned release chat"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Favorites").assertIsDisplayed()
+        capture("dock-favorites")
+        compose.onNodeWithText("Pinned release chat").performClick()
+        assertEquals("https://nuphos.ai/teams/${team.id}/agent/chat-plain", openedConversation.get())
+        dock.performClick()
+        compose.waitUntilExactlyOneExists(hasText("Preview Engineering"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Preview Notes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Source control").assertIsDisplayed()
+        compose.onNodeWithText("GitHub").assertIsDisplayed()
+        capture("dock-connected-sources")
+        compose.onNodeWithText("Preview Engineering").performClick()
+        assertEquals(1, openedConnectors.get())
+        assertTrue(dockWrites.isEmpty())
+    }
+
+    @Test fun browserDockOpensUnsupportedRecentAndLegacyFavoritesOnMac() {
+        dockFallbacks = true
+        render("chat-box", listBots = true)
+        compose.onNodeWithContentDescription("Dock").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Legacy favorite"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Legacy favorite").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Legacy favorite is open on your Mac."), timeoutMillis = 5_000)
+        assertEquals("legacy.page", org.json.JSONObject(dockOpenedTargets.single()).getString("page"))
+
+        compose.onNodeWithText("Recent agent page").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Recent agent page is open on your Mac."), timeoutMillis = 5_000)
+        assertEquals("/teams/${team.id}/agent", org.json.JSONObject(dockOpenedTargets.last()).getString("href"))
+        assertEquals(listOf("open", "focus", "open", "focus"), dockWrites.toList())
+    }
+
+    @Test fun browserDockSearchesBeyondRecentPreviewAndOpensSearchOrWorkspace() {
+        dockHistory = true
+        dockSources = true
+        render("chat-box", listBots = true)
+        compose.onNodeWithContentDescription("Dock").performClick()
+        compose.waitUntilExactlyOneExists(hasText("Recent page 6"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Recent page 7").assertDoesNotExist()
+        val search = compose.onNodeWithTag("dock-web-address")
+        search.performClick().performTextReplacement("RECENT 7")
+        compose.onNodeWithText("Search for “RECENT 7”").assertIsDisplayed()
+        compose.onNodeWithText("Recent page 7").assertIsDisplayed()
+        compose.onNodeWithText("Recent page 6").assertDoesNotExist()
+        compose.onNodeWithText("Favorites").assertDoesNotExist()
+        capture("dock-history-search")
+
+        search.performTextReplacement("runtime terminal")
+        compose.onNodeWithText("Runtime terminal").assertIsDisplayed()
+        compose.onNodeWithText("Local terminal").assertDoesNotExist()
+        capture("dock-workspace-search")
+
+        search.performTextReplacement("preview & notes")
+        compose.onNodeWithText("Search for “preview & notes”").performClick()
+        compose.waitUntil(5_000) { "view" in dockWrites }
+        val href = org.json.JSONObject(dockOpenedTargets.single()).getString("href")
+        val encodedSearch = android.net.Uri.parse(href).getQueryParameter("url")
+        assertEquals("preview & notes", android.net.Uri.parse(requireNotNull(encodedSearch)).getQueryParameter("q"))
+        assertEquals(listOf("open", "focus", "view"), dockWrites.toList())
+    }
+
+    @Test fun browserDockFocusesAndConnectsToSelectedTab() {
+        dockOpen.set(true)
+        render("chat-box", listBots = true)
+        val dock = compose.activity.getString(R.string.chat_dock_browser_tabs)
+        compose.waitUntilExactlyOneExists(hasContentDescription(dock))
+        compose.onNodeWithContentDescription(dock).performClick()
+        compose.waitUntilExactlyOneExists(hasText("Fixture page"))
+        compose.onNodeWithText("Fixture page").performClick()
+        compose.waitUntil(5_000) { "view" in dockWrites }
+        assertEquals(listOf("focus", "view"), dockWrites.toList())
+    }
 
     @Test fun channelMembershipDoesNotExposePrivateBotTask() {
         denyBotTask = true
@@ -272,6 +495,64 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("chat-bot-task").assertExists()
     }
 
+    // A way into the product from a Bot's chat (#4205), as HomeNavigationFixtureDeviceTest has for home.
+    // Where an entry sits is not asserted, only that it is there and opens what it names.
+
+    /** Waits for what [find] matches, failing with [missing] rather than a bare timeout. */
+    private fun reach(missing: String, find: () -> SemanticsNodeInteractionCollection) =
+        assertTrue(missing, runCatching { compose.waitUntil(8_000) { find().fetchSemanticsNodes().isNotEmpty() } }.isSuccess)
+
+    @Test fun botChatReachesItsOwnTask() {
+        render("chat-plain", taskNavigation = true)
+        val task = inst.targetContext.getString(R.string.chat_task_fallback_title)
+        val ownTask = "Release notes draft: Shared Bot Tasks keep the conversation and working context together."
+        fun opensOwnTask(entry: String) {
+            compose.onNodeWithTag(entry).performClick()
+            assertTrue("$entry did not leave the Bot's chat", runCatching {
+                compose.waitUntil(8_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
+            }.isSuccess)
+            reach("$entry did not open the Bot's own Task") { compose.onAllNodesWithText(ownTask) }
+            compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_back)).performClick()
+            reach("Back from the Bot's own Task did not return to its chat") { compose.onAllNodesWithTag("channel-transcript") }
+        }
+        // One tap from the title bar.
+        reach("The Bot's chat has no Task in its title bar") { compose.onAllNodesWithTag("chat-bot-task") }
+        compose.onNodeWithTag("chat-bot-task").assert(hasContentDescription(task) and hasClickAction())
+        opensOwnTask("chat-bot-task")
+        // And from Bot details, as on Desktop and iOS.
+        reach("The Bot's chat has no way into Bot details") { compose.onAllNodesWithTag("bot-details-entry") }
+        compose.onNodeWithTag("bot-details-entry").assertHasClickAction().performClick()
+        reach("Bot details offer no Task") { compose.onAllNodesWithTag("bot-task-entry") }
+        compose.onNodeWithTag("bot-task-entry").assert(hasText(task) and hasClickAction())
+        opensOwnTask("bot-task-entry")
+    }
+
+    /** With Bot avatars on, the face's corner badge is the header's only runtime mark, as on iOS. */
+    @Test fun botAvatarsOnShowTheRuntimeMarkOnceInTheHeader() = headerRuntimeMarks(avatars = true, shot = "12-header-bot-avatars-on")
+
+    /** With Bot avatars off, the avatar itself is the header's only runtime mark, as on iOS. */
+    @Test fun botAvatarsOffShowTheRuntimeMarkOnceInTheHeader() = headerRuntimeMarks(avatars = false, shot = "13-header-bot-avatars-off")
+
+    private fun headerRuntimeMarks(avatars: Boolean, shot: String) {
+        composerFixture = true
+        val app = inst.targetContext.applicationContext as NuphosApplication
+        val previous = app.botAvatarsEnabled
+        try {
+            inst.runOnMainSync { app.updateBotAvatars(avatars) }
+            render("chat-plain", taskNavigation = true)
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-bot-task").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("chat-bot-task").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Fixture Box", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            capture(shot)
+            val marks = compose.onAllNodesWithTag("runtime-provider-mark", useUnmergedTree = true).fetchSemanticsNodes().size
+            assertEquals("With Bot avatars ${if (avatars) "on" else "off"} the header shows the runtime mark once", 1, marks)
+        } finally {
+            inst.runOnMainSync { app.updateBotAvatars(previous) }
+        }
+    }
+
     @Test fun aBotWithoutADesktopHasNoButton() {
         render("chat-plain")
         // Long enough for the Bot's own read to land.
@@ -331,7 +612,9 @@ class BotDesktopFixtureDeviceTest {
         capture("3-desktop-button")
         compose.onNode(button).performClick()
         // The Task screen's own viewer, for the Bot's session.
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Close").fetchSemanticsNodes().isNotEmpty() }
+        val close = inst.targetContext.getString(R.string.shell_close)
+        compose.waitUntilExactlyOneExists(hasContentDescription(close), timeoutMillis = 5_000)
+        compose.onNodeWithContentDescription(close).assertHasClickAction()
         capture("4-desktop-viewer")
     }
 
@@ -366,6 +649,179 @@ class BotDesktopFixtureDeviceTest {
         captureComposer("bot-details-android-member")
     }
 
+    /** A Bot whose own read is slow still shows what it runs and its model while that read is on its way. */
+    @Test fun runtimeShowsWhileBotLoads() {
+        composerFixture = true
+        val hold = java.util.concurrent.CountDownLatch(1).also { holdBotRead = it }
+        try {
+            render("chat-plain", listBots = true)
+            compose.onNodeWithTag("bot-details-entry").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-runtime").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            assertTrue("The runtime read as unset", compose.onAllNodesWithText("Claude Code · Fixture Box").fetchSemanticsNodes().isNotEmpty())
+            val model = runCatching { compose.waitUntil(6_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() } }
+            assertTrue("The Bot's model did not show while it loads", model.isSuccess)
+            assertFalse("The Bot's read landed before the check", store.session("bot-plain", "Release notes").loaded)
+            captureComposer("bot-details-android-loading")
+        } finally { hold.countDown() }
+        compose.waitUntil(10_000) { store.session("bot-plain", "Release notes").loaded }
+        compose.waitForIdle()
+        compose.onNodeWithTag("bot-details-runtime").assertHasClickAction()
+        captureComposer("bot-details-android-loaded")
+    }
+
+    /** A Bot whose own read fails still shows what it runs and its model. */
+    @Test fun runtimeAndModelShowWhenBotReadFails() {
+        composerFixture = true
+        failBotRead = true
+        render("chat-plain", listBots = true)
+        compose.waitUntil(5_000) { store.session("bot-plain", "Release notes").loadError != null }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-runtime").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertTrue("The Bot's runtime is missing", compose.onAllNodesWithText("Claude Code · Fixture Box").fetchSemanticsNodes().isNotEmpty())
+        val model = runCatching { compose.waitUntil(10_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() } }
+        assertTrue("The Bot's model never showed", model.isSuccess)
+        assertTrue("The runtime picker opens for a Bot whose read failed",
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("bot-details-runtime") and hasClickAction()).fetchSemanticsNodes().isEmpty())
+        captureComposer("bot-details-android-failed")
+    }
+
+    /** The owner rewrites a Bot's instructions in Bot details (#4084): Edit opens them in place,
+     *  Save shows what the server kept. */
+    @Test fun ownerEditsTheBotsInstructions() {
+        openPlainDetails()
+        compose.onNodeWithTag("bot-instructions-text", useUnmergedTree = true).performScrollTo()
+        assertEquals("Ship the 2.4 release. Ask before tagging.", instructionsShown())
+        compose.onNodeWithTag("bot-instructions-edit").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-instructions-field").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-instructions-save").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("bot-instructions-field").performScrollTo().performTextInputSelection(androidx.compose.ui.text.TextRange(41))
+        compose.onNodeWithTag("bot-instructions-field").performTextInput(" Thursday.")
+        compose.onNodeWithTag("bot-instructions-save").performScrollTo().assertIsEnabled()
+        capture("12-bot-instructions-editing")
+        compose.onNodeWithTag("bot-instructions-save").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-instructions-text", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("Ship the 2.4 release. Ask before tagging. Thursday.", sentInstructions)
+        compose.onNodeWithTag("bot-instructions-field").assertDoesNotExist()
+        assertEquals("Ship 2.4 on Thursday.", instructionsShown())
+        capture("13-bot-instructions-saved")
+    }
+
+    @Test fun aRefusedSaveSaysWhyUnderTheField() {
+        refuseInstructions = true
+        openPlainDetails()
+        compose.onNodeWithTag("bot-instructions-edit").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-instructions-field").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-instructions-field").performScrollTo().performTextInputSelection(androidx.compose.ui.text.TextRange(41))
+        compose.onNodeWithTag("bot-instructions-field").performTextInput(" More.")
+        compose.onNodeWithTag("bot-instructions-save").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-instructions-error", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-instructions-error", useUnmergedTree = true).assertTextEquals("Instructions must be at most 8000 characters")
+        // The edit stays, so nothing typed is lost.
+        compose.onNodeWithTag("bot-instructions-field").assertTextContains("Ship the 2.4 release. Ask before tagging. More.")
+        compose.onNodeWithTag("bot-instructions-save").assertIsEnabled()
+        capture("14-bot-instructions-refused")
+    }
+
+    /** With the keyboard open, Cancel and Save stay above it, also once a refusal adds a line under the field. */
+    @Test fun theKeyboardLeavesCancelAndSaveInView() {
+        refuseInstructions = true
+        openPlainDetails()
+        compose.onNodeWithTag("bot-instructions-edit").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-instructions-field").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-instructions-field").performClick()
+        val opened = runCatching { compose.waitUntil(10_000) { keyboardTop() != null } }.isSuccess
+        org.junit.Assume.assumeTrue("No soft keyboard on this device", opened)
+        assertActionsAboveKeyboard()
+        capture("15-bot-instructions-keyboard")
+        compose.onNodeWithTag("bot-instructions-field").performTextInput(" More.")
+        // Tapped where it is on screen, without scrolling to it first.
+        compose.onNodeWithTag("bot-instructions-save").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-instructions-error", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-instructions-field").performClick()
+        compose.waitUntil(10_000) { keyboardTop() != null }
+        assertActionsAboveKeyboard()
+        capture("16-bot-instructions-keyboard-refused")
+    }
+
+    /** Where the keyboard starts on screen, or null while it's closed. */
+    private fun keyboardTop(): Int? {
+        var top: Int? = null
+        inst.runOnMainSync {
+            val view = compose.activity.window.decorView
+            val ime = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+                ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            if (ime > 0) {
+                val at = IntArray(2).also(view::getLocationOnScreen)
+                top = at[1] + view.height - ime
+            }
+        }
+        return top
+    }
+
+    /** Waits out the keyboard's slide and the scroll that follows it, however long they take on this device. */
+    private fun assertActionsAboveKeyboard() {
+        var top: Int? = null
+        var bottom = 0f
+        val above = runCatching {
+            compose.waitUntil(5_000) {
+                top = keyboardTop()
+                val row = compose.onNodeWithTag("bot-instructions-actions").fetchSemanticsNode()
+                bottom = row.positionOnScreen.y + row.size.height
+                top?.let { bottom <= it } ?: false
+            }
+        }.isSuccess
+        assertTrue("Cancel and Save end at $bottom, under the keyboard at ${top ?: "closed"}", above)
+        compose.onNodeWithTag("bot-instructions-save").assertIsDisplayed()
+    }
+
+    /** Bot details shows the instructions as Markdown, as Desktop does (#4697): bold, a list and a link
+     *  read as formatted text, not as the characters that mark them up. */
+    @Test fun theInstructionsShowAsMarkdown() {
+        markdownInstructions = true
+        openPlainDetails()
+        compose.onNodeWithTag("bot-instructions-text", useUnmergedTree = true).performScrollTo()
+        val shown = instructionsShown()
+        assertFalse("The instructions show their Markdown syntax: $shown", "**" in shown || "](" in shown || "- Ask" in shown)
+        val texts = instructionTexts()
+        val lead = texts.firstOrNull { it.text.startsWith("Ship the 2.4 release.") }
+        assertNotNull("No paragraph reads \"Ship the 2.4 release.\" in: $shown", lead)
+        assertTrue("\"Ship\" is not bold in: $shown", lead!!.spanStyles.any {
+            it.start == 0 && it.end == 4 && (it.item.fontWeight?.weight ?: 0) >= androidx.compose.ui.text.font.FontWeight.Bold.weight })
+        assertTrue("The list items are not their own lines in: $shown", texts.any { it.text == "Ask before tagging" })
+        val notes = texts.firstOrNull { "release notes" in it.text }
+        assertNotNull("No item reads \"release notes\" in: $shown", notes)
+        val links = notes!!.getLinkAnnotations(0, notes.length).map { (it.item as? androidx.compose.ui.text.LinkAnnotation.Url)?.url }
+        assertEquals("\"release notes\" is not a link", listOf("https://example.com/notes"), links)
+        capture("18-bot-instructions-markdown")
+    }
+
+    /** Every text under the instructions, as accessibility services read it, top to bottom. */
+    private fun instructionTexts(): List<androidx.compose.ui.text.AnnotatedString> =
+        compose.onAllNodes(hasTestTag("bot-instructions-text") or hasAnyAncestor(hasTestTag("bot-instructions-text")), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }
+
+    private fun instructionsShown(): String = instructionTexts().joinToString(" ") { it.text }
+
+    /** A teammate's Bot shows no instructions card, so nothing offers an edit the server would refuse. */
+    @Test fun aTeammatesBotShowsNoInstructions() {
+        nonOwner = true
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-runtime").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-instructions-text", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("bot-instructions-edit").assertDoesNotExist()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_bot_instructions)).assertDoesNotExist()
+        capture("17-bot-instructions-teammate")
+    }
+
+    private fun openPlainDetails() {
+        render("chat-plain", listBots = true)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-entry").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-summary").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun captureComposer(name: String) {
         compose.waitForIdle()
         val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
@@ -373,6 +829,11 @@ class BotDesktopFixtureDeviceTest {
         output.mkdirs()
         val bitmap = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
         File(output, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    }
+
+    private companion object {
+        /** Synthetic instructions, escaped for the listing's JSON. */
+        const val MARKDOWN_INSTRUCTIONS_JSON = "**Ship** the 2.4 release.\\n\\n- Ask before tagging\\n- Post the [release notes](https://example.com/notes)"
     }
 
     /** Screenshots for review, only with `-e botDesktopShots true`. */

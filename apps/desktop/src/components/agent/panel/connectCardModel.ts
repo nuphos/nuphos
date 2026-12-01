@@ -24,6 +24,7 @@ export const CONNECT_SELECTION_KEY = {
   grafana: 'grafanaInstanceIds',
   sonarqube: 'sonarqubeIntegrationIds',
   notion: 'notionIntegrationIds',
+  figma: 'figmaIntegrationIds',
   upstash: 'upstashAccountIds',
   resend: 'resendIntegrationIds',
   trello: 'trelloIntegrationIds',

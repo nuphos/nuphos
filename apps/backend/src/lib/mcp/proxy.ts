@@ -20,6 +20,42 @@ const PASSTHROUGH_REQUEST_HEADERS = [
 
 const PASSTHROUGH_RESPONSE_HEADERS = ['content-type', 'mcp-session-id', 'cache-control'] as const
 
+const MAX_PROXY_BODY_BYTES = 1024 * 1024 // 1 MiB
+
+function tooLargeError(): AppError {
+  return new AppError(413, 'payload_too_large', 'MCP proxy request body exceeds 1 MiB limit.')
+}
+
+async function readBoundedBody(req: Request, maxBytes: number): Promise<Uint8Array> {
+  const declared = Number(req.headers.get('content-length'))
+
+  if (Number.isFinite(declared) && declared > maxBytes) throw tooLargeError()
+
+  const stream = req.body
+
+  if (!stream) return new Uint8Array(0)
+
+  const reader = (stream as ReadableStream<Uint8Array>).getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+
+  for (;;) {
+    const { done, value } = await reader.read()
+
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {
+        // Ignore stream cancellation error once size limit is exceeded.
+      })
+      throw tooLargeError()
+    }
+    chunks.push(value)
+  }
+
+  return Buffer.concat(chunks, total)
+}
+
 export type McpProxyFetch = typeof pinnedFetch
 
 export type TeamMcpProxyDeps = {
@@ -86,7 +122,8 @@ export function createTeamMcpProxyHandler(deps: TeamMcpProxyDeps = {}) {
     }
 
     const method = c.req.method.toUpperCase()
-    const body = method === 'POST' ? new Uint8Array(await c.req.arrayBuffer()) : undefined
+    const body =
+      method === 'POST' ? await readBoundedBody(c.req.raw, MAX_PROXY_BODY_BYTES) : undefined
 
     let upstream: Response
 

@@ -32,6 +32,7 @@ export type AgentCredentialSelection = {
   grafanaInstanceIds: string[]
   sonarqubeIntegrationIds: string[]
   notionIntegrationIds: string[]
+  figmaIntegrationIds: string[]
   upstashAccountIds: string[]
   cloudflareAccountIds: string[]
   instaboxAccountIds: string[]
@@ -41,6 +42,9 @@ export type AgentCredentialSelection = {
   teamIdentity?: PersonalCredentialProvider[]
   /** The member's own Personal Credentials this conversation may use, binding or not. */
   personalCredentialIds?: PersonalCredentialProvider[]
+  /** "All": every credential (or computer) the owner can use when read, including ones added later. */
+  allCredentials?: boolean
+  allDevices?: boolean
 }
 
 export type AgentCredentialAccess = AgentCredentialSelection & {
@@ -197,6 +201,7 @@ export type AgentCredentialOptions = {
     label: string
     workspaceName: string | null
   }[]
+  figmaIntegrations: { integrationId: string; label: string; handle: string }[]
   upstashAccounts: {
     accountId: string
     label: string

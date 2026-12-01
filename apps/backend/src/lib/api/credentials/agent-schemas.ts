@@ -23,6 +23,7 @@ export const agentCredentialSelectionSchema = z.object({
   secureframeIntegrationIds: z.array(objectIdStringSchema).default([]),
   resendIntegrationIds: z.array(objectIdStringSchema).default([]),
   trelloIntegrationIds: z.array(objectIdStringSchema).default([]),
+  figmaIntegrationIds: z.array(objectIdStringSchema).default([]),
   // Left optional on purpose: undefined means "not narrowed", which for these
   // connectors is still team-wide reach, unlike an explicit empty list.
   githubInstallationIds: z.array(z.string().min(1)).optional(),
@@ -36,8 +37,9 @@ export const agentCredentialSelectionSchema = z.object({
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
   deviceIds: z.array(z.string().min(1)).default([]),
-  // Opt-in: an omitted list selects nothing, unlike a connector whose absence is team-wide.
-  mcpServerIds: z.array(objectIdStringSchema).optional(),
+  mcpServerIds: z.array(objectIdStringSchema).optional(), // opt-in remote MCP servers
+  allCredentials: z.boolean().optional(), // everything the owner can use when read
+  allDevices: z.boolean().optional(),
 })
 
 const agentCredentialAccessSchema = z.object({
@@ -59,6 +61,7 @@ const agentCredentialAccessSchema = z.object({
   secureframeIntegrationIds: z.array(objectIdStringSchema),
   resendIntegrationIds: z.array(objectIdStringSchema).optional(),
   trelloIntegrationIds: z.array(objectIdStringSchema).optional(),
+  figmaIntegrationIds: z.array(objectIdStringSchema).optional(),
   githubInstallationIds: z.array(z.string().min(1)).optional(),
   gitlabBindingIds: z.array(objectIdStringSchema).optional(),
   grafanaInstanceIds: z.array(objectIdStringSchema).optional(),
@@ -71,6 +74,8 @@ const agentCredentialAccessSchema = z.object({
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
   deviceIds: z.array(z.string().min(1)).optional(),
   mcpServerIds: z.array(objectIdStringSchema).optional(),
+  allCredentials: z.boolean().optional(),
+  allDevices: z.boolean().optional(),
   updatedAt: z.string().datetime().optional(),
   updatedBy: objectIdStringSchema.optional(),
 })
@@ -199,6 +204,15 @@ export const agentCredentialOptionsSchema = z.object({
       }),
     )
     .default([]),
+  figmaIntegrations: z
+    .array(
+      z.object({
+        integrationId: objectIdStringSchema,
+        label: z.string().min(1),
+        handle: z.string(),
+      }),
+    )
+    .optional(),
   resendIntegrations: z.array(
     z.object({
       integrationId: objectIdStringSchema,

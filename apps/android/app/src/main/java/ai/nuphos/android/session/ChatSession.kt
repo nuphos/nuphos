@@ -10,6 +10,7 @@ import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.RuntimeApi
 import ai.nuphos.android.data.Http
+import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.data.SseClient
 import ai.nuphos.android.model.ChatRow
@@ -50,6 +51,8 @@ class ChatSession(
     private val steerRuntime: suspend (String, String, String, String) -> String = RuntimeApi::steer,
     private val readBypass: suspend (String, String) -> Boolean = AgentChatApi::bypass,
     private val readEvents: (okhttp3.Request) -> kotlinx.coroutines.flow.Flow<ai.nuphos.android.data.SseEvent> = { SseClient.events(it) },
+    private val kept: LaunchChats? = null,
+    private val writeTranscript: suspend (String, String, String, String, List<ChatMessage>, Int?) -> String? = AgentChatApi::putTranscript,
 ) {
     private val localSenders = ai.nuphos.android.model.LocalMessageSenders()
     private var localSenderKey: String? = null
@@ -92,7 +95,7 @@ class ChatSession(
         modelScopeRevision++
         modelSettings?.invalidate()
         modelSettings = null
-        if (!modelScopeActive || !modelViewCurrent() || !hasAiAccess || !serverMetadataObserved || !isNative) return
+        if (!modelScopeActive || !modelViewCurrent() || !hasAiAccess || !(serverMetadataObserved || listRowObserved) || !isNative) return
         val revision = modelScopeRevision
         modelSettings = ModelSettingsStore(
             isCurrent = { modelScopeActive && modelViewCurrent() && revision == modelScopeRevision && hasAiAccess },
@@ -323,7 +326,7 @@ class ChatSession(
     )
     internal fun activateQueue(current: () -> Boolean) { serverQueue.invalidate(); queueCurrent = current }
     internal fun deactivateQueue() { queueCurrent = { false }; serverQueue.invalidate() }
-    val canSubmit get() = serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
+    val canSubmit get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
     val canCancel get() = permissions.cancel && !cancelRequested && (if (isNative) runtimeObservation?.allows("cancel", RuntimeObservation.now()) == true else isStreaming)
     val runtimeLabel get() = if (isNative) {
         val observation = runtimeObservation
@@ -345,7 +348,12 @@ class ChatSession(
     private var autoResumeAttempts = 0
     private var transcriptFullResend = false
     private var transcriptRebasedTo: Int? = null
-    private var lastStoppedStreamId: String? = null
+    /**
+     * A run we aborted, or one whose stream ended or is gone. The conversation can go on naming
+     * it as active; neither the idle poll nor a reload attaches to it again, or each attach would
+     * end the same way (#5266). A connection that failed says nothing about the run, so it stays followable.
+     */
+    private var endedStreamId: String? = null
 
     fun updatePermissionMode(mode: PermissionMode) {
         if (!canManage) return
@@ -392,6 +400,15 @@ class ChatSession(
     var draftAccessInvalidated by mutableStateOf(false)
         private set
 
+    /**
+     * On screen is the read an earlier launch kept, until `load()` reads the chat again. Nothing can be
+     * sent until then, so the kept read is never written back over what the server holds.
+     */
+    var fromDevice by mutableStateOf(false)
+        private set
+    /** Not read yet in this launch: opening the chat reads it, even one already showing a kept read. */
+    val needsLoad get() = !loaded || fromDevice
+
     suspend fun load() {
         if (!hasAiAccess) return
         recallRows = emptySet()
@@ -403,6 +420,8 @@ class ChatSession(
             val watchReadRevision = watchRevision
             val detail = readDetail(token, teamId, sessionId)
             if (!hasAiAccess || detailGeneration != detailLoadGeneration) return
+            fromDevice = false
+            keep(detail)
             refreshMetadata(detail, observedAt, watchReadRevision)
             var msgs = detail.messages
             baseIndex = detail.messagesFirstIndex ?: 0
@@ -414,7 +433,7 @@ class ChatSession(
             // Nothing stored is still stored: every kind shows, and a save sends back only what changed.
             credentialAccess = CredentialSelection(detail.credentialAccess ?: JsonValue.Obj(emptyMap()))
             followsBot = detail.credentialSource != null
-            val run = detail.activeRun
+            val run = detail.activeRun?.takeIf { it.streamId != endedStreamId }
             if (run != null) {
                 val lastUser = msgs.indexOfLast { it.role == ChatMessage.Role.User }
                 if (!isNative && lastUser >= 0) msgs = msgs.take(lastUser + 1)
@@ -438,6 +457,43 @@ class ChatSession(
             loadError = e.message
             loaded = true
         }
+    }
+
+    /** What a read showed, for the next launch to open on; written off the main thread. */
+    private suspend fun keep(detail: AgentConversationDetail) {
+        val cache = kept ?: return
+        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cache.keep(token, sessionId, detail) } }
+            .exceptionOrNull()?.let { if (it is CancellationException) throw it }
+    }
+
+    /**
+     * Opens on the read an earlier launch kept, as a messaging app does; `load()` reads it again.
+     * Only what the read showed: nothing it said about a run, a runtime or a question still holds.
+     */
+    private fun openOnKept() {
+        if (!hasAiAccess) return
+        val detail = kept?.detail(token, sessionId) ?: return
+        isBot = detail.avatar != null && !detail.isChannel
+        shareable = detail.shareable ?: !isBot
+        isArchived = detail.archivedAt != null
+        readOnly = detail.readOnly ?: false
+        isOwner = detail.isOwner ?: false
+        manages = detail.canManage ?: isOwner
+        archives = detail.canArchive ?: manages
+        agentRuntime = detail.agentRuntime
+        runtimeId = detail.runtimeId
+        runtimeDeviceLabel = detail.runtimeLabel?.takeIf { it.isNotBlank() }
+        timelineEvents = detail.timelineEvents
+        detail.title?.takeIf { it.isNotEmpty() }?.let { title = it }
+        if (detail.isChannel) markChannel()
+        credentialAccess = CredentialSelection(detail.credentialAccess ?: JsonValue.Obj(emptyMap()))
+        followsBot = detail.credentialSource != null
+        baseIndex = detail.messagesFirstIndex ?: 0
+        messages = detail.messages
+        loaded = true
+        fromDevice = true
+        // What the server sent is never written back to it.
+        lastSyncedSignature = signature()
     }
 
     var uploadDraft by mutableStateOf<ComposerSubmission?>(null)
@@ -496,6 +552,18 @@ class ChatSession(
         private set
     var isBot by mutableStateOf(false)
         private set
+    /** The conversation is known to exist from its list row, though its own read has not landed. */
+    private var listRowObserved = false
+    /** What the list already knows about this conversation, so it can say what it runs before its
+     *  own read lands, and if that read fails. That read replaces all of it. */
+    fun seedFromListRow(row: AgentConversation) {
+        if (serverMetadataObserved || row.sessionId != sessionId) return
+        listRowObserved = true
+        agentRuntime = row.agentRuntime
+        runtimeDeviceLabel = row.runtimeLabel?.takeIf { it.isNotBlank() }
+        isBot = row.isBot
+        resetModelSettings(preservePending = true)
+    }
     /** Offered Share: a Task a person opened, as the server decides it. */
     var shareable by mutableStateOf(false)
         private set
@@ -776,7 +844,7 @@ class ChatSession(
         phaseLabel = null
         queued = emptyList()
         currentStreamId?.let { streamId ->
-            lastStoppedStreamId = streamId
+            endedStreamId = streamId
             scope.launch { if (hasAiAccess) AgentChatApi.abort(token, streamId) }
         }
         scheduleTranscriptSync(250)
@@ -821,6 +889,7 @@ class ChatSession(
             while (isActive && hasAiAccess) {
                 val result = runTurn(options, generation)
                 if (!hasAiAccess) return@launch
+                if (result is TurnResult.Completed) endedStreamId = options.streamId
                 when (result) {
                     TurnResult.Aborted -> return@launch
                     TurnResult.Queued -> {
@@ -1064,7 +1133,7 @@ class ChatSession(
     }
 
     private fun followOptions(active: String?): TurnOptions? {
-        if (active == null || active == lastStoppedStreamId || (isStreaming && active == currentStreamId)) return null
+        if (active == null || active == endedStreamId || (isStreaming && active == currentStreamId)) return null
         return TurnOptions(active, explicitResume = true, resumeFrom = if (isNative || runtimeRecoveryRequired) streamCursors[active] ?: 0 else 0)
     }
 
@@ -1147,7 +1216,7 @@ class ChatSession(
         reconcileAdmission(detail)
         if (isStreaming) { recallRows = emptySet(); readTranscript = null; return }
         val serverTotal = (detail.messagesFirstIndex ?: 0) + detail.messages.size
-        if (isNative || serverTotal >= baseIndex + messages.size) adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0)
+        if (isNative || serverTotal >= baseIndex + messages.size) { adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0); keep(detail) }
         recordReadTranscript(detail)
         lastSyncedSignature = signature()
     }
@@ -1188,6 +1257,7 @@ class ChatSession(
                     adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0)
                     recordReadTranscript(detail)
                     lastSyncedSignature = signature()
+                    keep(detail)
                 } else if (!isStreaming && messages == detail.messages) {
                     recordReadTranscript(detail)
                 } else {
@@ -1295,6 +1365,7 @@ class ChatSession(
                         accepted = true
                         if (type == "error") {
                             val code = frame["errorCode"]?.stringValue
+                            if (code == "stream_unresumable") endedStreamId = options.streamId
                             if (code == "stream_unresumable" && sawTurnComplete) return@collect
                             // Another turn took the runtime mid-start; the server put the message back at the head of the queue.
                             if (code == "message_queued") { queuedByServer = true; throw Terminal() }
@@ -1391,8 +1462,11 @@ class ChatSession(
                         }
                         continue
                     }
-                    else -> return TurnResult.Failed(conflict.message ?: conflict.toString(), err.code in 400..499 && err.code != 408 && !accepted && !shouldResume,
-                        conflict as? AgentChatApi.Conflict.RuntimeBlocked)
+                    else -> {
+                        if (conflict is AgentChatApi.Conflict.StreamNotResumable) endedStreamId = options.streamId
+                        return TurnResult.Failed(conflict.message ?: conflict.toString(), err.code in 400..499 && err.code != 408 && !accepted && !shouldResume,
+                            conflict as? AgentChatApi.Conflict.RuntimeBlocked)
+                    }
                 }
             }
             if (err is SseClient.Failure.IdleTimeout) {
@@ -1613,7 +1687,7 @@ class ChatSession(
         if (sig == lastSyncedSignature) return
         val wire = messages.map { it.forWire }
         try {
-            val skipped = AgentChatApi.putTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else (transcriptRebasedTo ?: baseIndex))
+            val skipped = writeTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else (transcriptRebasedTo ?: baseIndex))
             if (skipped in setOf("server_authoritative", "slack_bound")) serverOwnedTranscript = true
             lastSyncedSignature = sig
         } catch (e: AgentChatApi.Conflict.TranscriptOutOfSync) {
@@ -1624,7 +1698,7 @@ class ChatSession(
             }
             if (!hasAiAccess) return
             runCatching {
-                AgentChatApi.putTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else transcriptRebasedTo)
+                writeTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else transcriptRebasedTo)
             }.onSuccess { lastSyncedSignature = sig }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -1737,4 +1811,7 @@ class ChatSession(
             else -> null
         }
     }
+
+    // Last, once every property above holds its first value.
+    init { openOnKept() }
 }

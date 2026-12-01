@@ -98,6 +98,25 @@ export function buildNotionCredentialSections(
   ]
 }
 
+export function buildFigmaCredentialSections(
+  integrations: AgentCredentialOptions['figmaIntegrations'],
+): CredentialSection[] {
+  if (integrations.length === 0) return []
+
+  return [
+    {
+      id: 'figma',
+      provider: 'figma' as const,
+      title: 'Figma',
+      items: integrations.map((integration) => ({
+        id: integration.integrationId,
+        label: integration.label,
+        sublabel: integration.handle,
+      })),
+    },
+  ]
+}
+
 export function buildUpstashCredentialSections(
   accounts: AgentCredentialOptions['upstashAccounts'],
 ): CredentialSection[] {

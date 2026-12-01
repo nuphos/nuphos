@@ -46,6 +46,7 @@ export type LocalRuntimeLaunch = {
   secretEnv?: Record<string, string>
 }
 
+const PROXY_ENV = ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY']
 const AGENT_ENV_PASSTHROUGH = [
   'HOME',
   'PATH',
@@ -58,23 +59,19 @@ const AGENT_ENV_PASSTHROUGH = [
   'TERM',
   'NODE_EXTRA_CA_CERTS',
   'SSL_CERT_FILE',
-  'HTTPS_PROXY',
-  'HTTP_PROXY',
-  'NO_PROXY',
-  'https_proxy',
-  'http_proxy',
-  'no_proxy',
+  ...PROXY_ENV.flatMap((key) => [key, key.toLowerCase()]),
   'USERPROFILE',
   'APPDATA',
   'LOCALAPPDATA',
   'SystemRoot',
   'ComSpec',
   'PATHEXT',
-  // A Linux Box with a desktop pool: the adapter adds a per-session nuphos-desktop server.
+  // A Linux Box with a desktop: the adapter adds each session a nuphos-desktop server on it.
   'NUPHOS_DESKTOP_SESSION',
   'NUPHOS_DESKTOP_POOL',
-  'NUPHOS_DESKTOP_POOL_SIZE',
 ]
+// Claude Code alone also learns where its host hands over the vault's token (vault-token.ts).
+const CLAUDE_ENV = [...AGENT_ENV_PASSTHROUGH, 'NUPHOS_VAULT_SOCKET', 'NUPHOS_VAULT_KEY']
 
 /** Must match `deriveRuntimeControlKey` in the backend and `nuphos-runtime-start`. */
 export function deriveControlKey(authKey: string): string {
@@ -109,7 +106,7 @@ function providerEnv(launch: AgentCliLaunch): Record<string, string> {
 /** The same filtered login environment for status probes and the running adapter. */
 export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
   const passthrough = Object.fromEntries(
-    AGENT_ENV_PASSTHROUGH.flatMap((key) => {
+    (launch.provider === 'claude-code' ? CLAUDE_ENV : AGENT_ENV_PASSTHROUGH).flatMap((key) => {
       // A copied Windows environment keeps its own casing, such as Path.
       const value = envValue(launch.env, key)
 
@@ -147,22 +144,20 @@ export function openabConfigToml(launch: LocalRuntimeLaunch): string {
     '[agent.env]',
     ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${tomlString(value)}`),
     '',
-    '[pool]\nsession_ttl_hours = 1\n', // idle agents (~250 MB each) exit after 1 h, not 4
+    `[pool]\nsession_ttl_hours = 1\n${launch.provider === 'cursor' ? 'prewarm = true\n' : ''}`, // idle agents (~250 MB each) exit after 1 h, not 4; Cursor keeps one warm (#5158)
   ].join('\n')
 }
 
 /**
- * The agent's own sign-in, run by openab when Nuphos asks (the same dialog as a
- * cloud agent). openab's child inherits openab's env, so this carries only the
- * command and the provider's config-dir variables, so the login lands in the
- * runtime's own login. `OPENAB_RUNTIME_LOGIN_COMMAND` is whitespace-split argv, so
- * a CLI path with a space cannot be expressed; such a computer keeps signing in
- * from its own UI.
+ * The agent's own sign-in, run by openab when Nuphos asks (the same dialog as a cloud agent).
+ * openab's child inherits openab's env, so this carries only the command and the provider's
+ * config-dir variables, so the login lands in the runtime's own login. A CLI path with a space
+ * cannot be expressed, as `OPENAB_RUNTIME_LOGIN_COMMAND` is whitespace-split argv; such a computer
+ * keeps signing in from its own UI.
  */
 export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   const name = launch.provider === 'claude-code' ? 'claude' : launch.provider
   const wrapper = path.join(launch.bundle.root, `${name}-login.mjs`)
-  const cliEnv = agentCliEnv(launch)
 
   if (!existsSync(wrapper) || /\s/u.test(launch.nodeExecPath + wrapper)) return {}
   // openab's own HOME is isolated; a macOS login still needs the user's Keychain.
@@ -173,7 +168,7 @@ export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string
     process.platform === 'darwin' ? ['/usr/bin/env', `HOME=${home}`, `USERPROFILE=${home}`] : []
 
   return {
-    ...cliEnv,
+    ...agentCliEnv(launch),
     ...(launch.provider === 'codex'
       ? { CODEX_EXECUTABLE: launch.cliPath, NUPHOS_CODEX_AUTH_DIRECTORY: launch.agentHome }
       : {}),
