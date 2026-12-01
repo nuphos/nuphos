@@ -55,7 +55,13 @@ pub struct LoginCommand {
 pub fn parse_login_command(raw: &str) -> Option<LoginCommand> {
     let raw = raw.trim();
     let parts: Vec<String> = if raw.starts_with('[') {
-        serde_json::from_str(raw).ok()?
+        match serde_json::from_str(raw) {
+            Ok(parts) => parts,
+            Err(error) => {
+                warn!(error = %error, "a command is not a JSON string array; it is ignored");
+                return None;
+            }
+        }
     } else {
         raw.split_whitespace().map(str::to_string).collect()
     };
