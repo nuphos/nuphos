@@ -11,6 +11,7 @@ export function DesktopFrame({
   title,
   phase,
   status,
+  notice,
   action,
   switcher,
   onRetry,
@@ -19,6 +20,8 @@ export function DesktopFrame({
   title: string
   phase: DesktopPhase
   status?: string
+  /** Shown instead of the desktop, when it is not streamed at all. */
+  notice?: string
   action?: React.ReactNode
   /** Which of the Box's displays to show, for a Box's desktop. */
   switcher?: React.ReactNode
@@ -34,9 +37,18 @@ export function DesktopFrame({
           </span>
           {switcher}
           <span className="min-w-0 flex-1 truncate">{status}</span>
-          {phase.kind === 'connected' && action}
+          {!notice && phase.kind === 'connected' && action}
         </div>
-        <DesktopScreen phase={phase} onRetry={onRetry} host={host} className="min-h-0 flex-1" />
+        {notice ? (
+          <div
+            role="status"
+            className="flex min-h-0 flex-1 items-center justify-center bg-state-selected px-6 text-center text-sm text-secondary"
+          >
+            {notice}
+          </div>
+        ) : (
+          <DesktopScreen phase={phase} onRetry={onRetry} host={host} className="min-h-0 flex-1" />
+        )}
       </div>
     </PageMeta>
   )

@@ -2,10 +2,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { api } from '../api'
 import { parseAtlasError } from '../api/errors'
+import { useThisComputer } from '../hooks/useThisComputer'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
+import { isOwnScreen } from '../lib/ownScreen'
 import {
   desktopTabSession,
+  sessionDesktopDevice,
   sessionDesktopTitle,
   subscribeSessionDesktops,
 } from '../lib/sessionDesktops'
@@ -26,23 +29,31 @@ const holdingStatus = (display: number) =>
  * the backend drops the viewer's input until then, and taking over also makes
  * the agent's input tools on that desktop wait. A dropped stream reconnects,
  * as the viewer again: the host hands the desktop back when a stream closes.
+ * The screen this window is on is not streamed, or it would mirror itself without end.
  */
 export function SessionDesktopView({
   teamId,
   display,
   sessionId,
+  deviceId,
   switcher,
 }: {
   teamId: string
   display: number
   /** Another of the viewer's conversations on the Box; else the one whose tab this is. */
   sessionId?: string
+  /** The machine the display is on; else what the session's snapshot says. */
+  deviceId?: string
   switcher?: React.ReactNode
 }) {
   const { tabId } = useWorkspaceTab()
   // From the tab, not the chat on screen: a dock keeps other sessions' desktop tabs mounted.
   const conversationId = sessionId ?? desktopTabSession(tabId)
-  const { host, phase, holding, hold, retry } = useLiveDesktop(tabId, {
+  const device = useSyncExternalStore(subscribeSessionDesktops, () =>
+    conversationId ? sessionDesktopDevice(conversationId, display) : undefined,
+  )
+  const own = isOwnScreen(useThisComputer(), { deviceId: deviceId ?? device, display })
+  const { host, phase, holding, hold, retry } = useLiveDesktop(own ? undefined : tabId, {
     teamId,
     sessionId: conversationId,
     display,
@@ -55,10 +66,11 @@ export function SessionDesktopView({
     <DesktopFrame
       title={title ?? t('Desktop :{display}', { display: String(display) })}
       phase={conversationId ? phase : { kind: 'connecting' }}
+      notice={own ? t('This is this computer’s own screen, so it is not shown here.') : undefined}
       status={
         !conversationId
           ? t('Select a runtime to see its desktop.')
-          : phase.kind !== 'connected'
+          : own || phase.kind !== 'connected'
             ? undefined
             : holding
               ? holdingStatus(display)
@@ -88,9 +100,12 @@ export function SessionDesktopView({
 export function BoxDesktopView({
   teamId,
   runtimeId,
+  deviceId,
   switcher,
 }: {
   teamId: string
+  /** The computer whose desktop this is. */
+  deviceId?: string
   /** Undefined until the device list has loaded; null when it offers none. */
   runtimeId: string | null | undefined
   switcher?: React.ReactNode
@@ -116,6 +131,7 @@ export function BoxDesktopView({
         teamId={teamId}
         display={current.display}
         sessionId={sessionId}
+        deviceId={deviceId}
         switcher={switcher}
       />
     )
