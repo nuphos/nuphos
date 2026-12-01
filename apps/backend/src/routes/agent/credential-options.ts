@@ -1,6 +1,3 @@
-import { listAccessibleDevices } from '@/lib/agent/devices/box-access'
-import { isDevicePresent } from '@/lib/agent/devices/presence'
-import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { canUseAllowList } from '@/lib/byos/access'
 import { extractAwsAccountId } from '@/lib/byos/account'
 import { cachedAwsAccountAlias } from '@/lib/byos/aws'
@@ -14,30 +11,11 @@ import {
   connectorCredentialOptionsProjection,
   emptyConnectorCredentialOptions,
 } from './credential-options-connectors'
+import { resolveDeviceOptions, resolveMcpServerOptions } from './credential-options-extra'
 
 import type { AgentCredentialOptions } from './types'
 
-// The user's own devices, in a team they belong to; no team means no devices.
-// Offline ones are listed too, so a selection is what the user ticked, not what
-// happened to be online when it was saved. Use checks `available`.
-export async function resolveDeviceOptions(
-  userId: string,
-  teamId: string | undefined,
-): Promise<AgentCredentialOptions['devices']> {
-  if (!teamId || !(await isActiveTeamMember(userId, teamId))) return []
-  const devices = await listAccessibleDevices(userId, teamId)
-
-  return await Promise.all(
-    devices.map(async (device) => ({
-      deviceId: device.deviceId,
-      label: device.label,
-      platform: device.platform,
-      available: device.allowLocalExec && (await isDevicePresent(device.userId, device.deviceId)),
-      // A Box with a machine can be woken when it is offline; a person's computer cannot.
-      ...(device.box ? { box: { ready: Boolean(device.box.sandboxId) } } : {}),
-    })),
-  )
-}
+export { resolveDeviceOptions, resolveMcpServerOptions }
 
 export async function getAgentCredentialOptions(
   teamId: string | undefined,
@@ -68,6 +46,7 @@ export async function getAgentCredentialOptions(
       resendIntegrations: [],
       personalCredentials: [],
       devices: [],
+      mcpServers: [],
       ...emptyConnectorCredentialOptions(),
     }
   const teamObjectId = parseObjectId(teamId, 'teamId')
@@ -260,9 +239,10 @@ export async function getAgentCredentialOptions(
       label: binding.label,
       permission: binding.permission,
     }))
-  const [devices, personalCredentials] = await Promise.all([
+  const [devices, personalCredentials, mcpServers] = await Promise.all([
     resolveDeviceOptions(userId, teamId),
     ownPersonalCredentialOptions(userId, teamId),
+    resolveMcpServerOptions(teamId, userId),
   ])
 
   return {
@@ -289,6 +269,7 @@ export async function getAgentCredentialOptions(
     resendIntegrations,
     personalCredentials,
     devices,
+    mcpServers,
     ...connectorCredentialOptions(doc, userId),
   }
 }

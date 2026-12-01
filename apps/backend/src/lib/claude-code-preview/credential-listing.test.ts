@@ -118,9 +118,10 @@ const VENDED_CLOUDS = [
   'plaudAccountIds',
 ]
 
-// teamIdentity picks who GitHub/Linear act as; it is not a credential to list.
+// teamIdentity picks who GitHub/Linear act as; mcpServerIds attaches a remote MCP
+// server to the session; neither is a credential list_credentials can vend.
 // Choices about the selection, not credential lists.
-const NOT_LISTED = new Set(['teamIdentity', 'allCredentials', 'allDevices'])
+const NOT_LISTED = new Set(['teamIdentity', 'mcpServerIds', 'allCredentials', 'allDevices'])
 const credentialKeys = Object.keys(agentCredentialSelectionSchema.shape).filter(
   (key) => !NOT_LISTED.has(key),
 )
