@@ -45,14 +45,10 @@ export const HELD =
  * its headless browser, waits for them as the desktop does.
  */
 export function humanHolds(pool: string, now = Date.now()): boolean {
-  let control = ''
-
-  try {
-    control = readFileSync(path.join(pool, `${String(DISPLAY)}.xdg`, 'instabox-control'), 'utf8')
-  } catch {
-    return false
-  }
-  const [owner, , since] = control.trim().split(' ')
+  const control = path.join(pool, `${String(DISPLAY)}.xdg`, 'instabox-control')
+  const [owner, , since] = existsSync(control)
+    ? readFileSync(control, 'utf8').trim().split(' ')
+    : []
 
   return owner === 'human' && now - Number(since) * 1000 < HUMAN_HOLD_MS
 }

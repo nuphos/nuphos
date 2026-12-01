@@ -18,10 +18,10 @@
 //
 // Windows has no host to bundle, so the app serves its own screen from this process instead
 // (windows-screen.ts): there is no socket and nothing to start, and everything else here — the
-// lock, the owner check, the handover, the idle screen — is the same.
+// record, the owner check, the handover, the idle screen — is the same.
 
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import path from 'node:path'
 
@@ -86,29 +86,19 @@ export function enableMacScreen(
 
 /** The sessions the screen is open for; a record nobody has watched through for IDLE_MS is dropped. */
 function viewers(pool: string, now = Date.now()): string[] {
-  let names: string[] = []
-
-  try {
-    names = readdirSync(pool).filter((name) => name.endsWith('.session'))
-  } catch {
-    return []
-  }
-
-  return names.flatMap((name) => {
+  return readdirSync(pool).flatMap((name) => {
     const file = path.join(pool, name)
 
     try {
-      if (now - statSync(file).mtimeMs > IDLE_MS) {
-        rmSync(file, { force: true })
-
-        return []
-      }
-      const { sessionId } = JSON.parse(readFileSync(file, 'utf8')) as { sessionId?: string }
-
-      return sessionId ? [sessionId] : []
+      if (!name.endsWith('.session')) return []
+      if (now - statSync(file).mtimeMs <= IDLE_MS)
+        return [(JSON.parse(readFileSync(file, 'utf8')) as { sessionId: string }).sessionId]
+      rmSync(file, { force: true })
     } catch {
-      return []
+      // Dropped meanwhile.
     }
+
+    return []
   })
 }
 
@@ -224,7 +214,6 @@ export async function openMacScreen(
   start: () => Promise<void>,
 ): Promise<number> {
   await start()
-  mkdirSync(pool, { recursive: true, mode: 0o700 })
   writeFileSync(sessionFile(pool, sessionId), JSON.stringify({ sessionId, since: Date.now() }), {
     mode: 0o600,
   })
