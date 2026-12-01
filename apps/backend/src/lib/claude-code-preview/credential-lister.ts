@@ -155,3 +155,19 @@ export const deviceLister: Lister = lister<AgentCredentialOptions['devices'][num
       : 'Selected, but offline or with local exec turned off; local_exec cannot reach it until Nuphos Desktop is open on it with local exec allowed.',
   }),
 })
+
+// A Composio connector bound through the team API, which agents reach by its execute route.
+export function composioLister(
+  provider: string,
+  available: (
+    o: AgentCredentialOptions,
+  ) => { integrationId: string; label: string; handle: string }[] | undefined,
+): Lister {
+  return lister({
+    provider,
+    available: (o) => available(o) ?? [],
+    idOf: (i) => i.integrationId,
+    details: (i, id) =>
+      viaTeamApi(`${i.label} (${i.handle})`, `POST /${provider}-integrations/${id}/execute`),
+  })
+}

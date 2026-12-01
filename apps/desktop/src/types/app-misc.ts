@@ -16,6 +16,7 @@ import type {
   SentryAccount,
 } from './onprem-git.ts'
 import type { FigmaIntegration } from './figma.ts'
+import type { SupabaseIntegration } from './supabase.ts'
 import type { PlaudAccount } from './plaud.ts'
 import type { PosthogIntegration } from './posthog.ts'
 import type {
@@ -137,6 +138,7 @@ export type TeamConnectorsBundle = {
   posthog?: PosthogIntegration[]
   plaud?: PlaudAccount[]
   figma?: FigmaIntegration[]
+  supabase?: SupabaseIntegration[]
   discord?: DiscordConnection
   slack: {
     installation: SlackInstallation | null

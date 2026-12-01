@@ -38,6 +38,7 @@ const emptyAccess: AgentCredentialSelection = {
   sonarqubeIntegrationIds: [],
   notionIntegrationIds: [],
   figmaIntegrationIds: [],
+  supabaseIntegrationIds: [],
   upstashAccountIds: [],
   cloudflareAccountIds: [],
 }
@@ -78,6 +79,7 @@ const options: AgentCredentialOptions = {
   sonarqubeIntegrations: [],
   notionIntegrations: [],
   figmaIntegrations: [],
+  supabaseIntegrations: [],
   upstashAccounts: [],
   cloudflareAccounts: [],
 }

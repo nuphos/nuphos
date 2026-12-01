@@ -31,6 +31,7 @@ const PROVIDERS: Record<string, string> = {
   resendIntegrations: 'resend',
   trelloIntegrations: 'trello',
   figmaIntegrations: 'figma',
+  supabaseIntegrations: 'supabase',
   instaboxAccounts: 'instabox',
   tencentAccounts: 'tencent',
   aliyunAccounts: 'aliyun',

@@ -47,6 +47,7 @@ export type CredentialSection = {
     | 'sonarqube'
     | 'notion'
     | 'figma'
+    | 'supabase'
     | 'upstash'
     | 'cloudflare'
     | 'device'
