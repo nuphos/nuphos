@@ -1,14 +1,13 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 
-import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { parseInstance, readInstances, writeInstances } from './agent-instances.ts'
 import { deleteClaudeKeychainEntry } from './claude-keychain.ts'
 import { defaultAgentRequest } from './default-agent.ts'
 import { userDir } from './controller-types.ts'
-import { instanceControllerDeps, secureStorageEnv } from './instance-deps.ts'
+import { deleteInstanceSecrets, instanceControllerDeps, signOutInstance } from './instance-deps.ts'
 import { instanceStates, instanceStatus, publicMetadata } from './instance-entries.ts'
-import { agentHomeName } from './providers.ts'
+import { vaultRequest } from './vault-requests.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { AgentInstanceRecord } from './agent-instances.ts'
@@ -34,8 +33,8 @@ export type InstanceControllersOptions = DefaultAgentControl & {
  * sign-in removes it with everything it stored.
  */
 export class InstanceControllers {
-  private readonly entries = new Map<string, Entry>()
-  private readonly deps: LocalRuntimeControllerDeps
+  readonly entries = new Map<string, Entry>()
+  readonly deps: LocalRuntimeControllerDeps
   private readonly create: (
     deps: LocalRuntimeControllerDeps,
     provider: LocalAgentProvider,
@@ -45,6 +44,7 @@ export class InstanceControllers {
   private readonly removeCredential: (env: NodeJS.ProcessEnv) => Promise<void>
   private readonly defaults: DefaultAgentControl
   private userId: string | null = null
+  private readonly instanceDir = (id: string) => path.join(this.deps.dataDir(), 'instances', id)
   constructor(
     deps: LocalRuntimeControllerDeps,
     create: InstanceControllers['create'],
@@ -114,10 +114,11 @@ export class InstanceControllers {
   }
 
   /** `install`: set for an agent being added, whose missing CLI this computer installs. */
-  private add(metadata: AgentInstanceRecord, userId: string, install?: CliInstall): Entry {
+  add(metadata: AgentInstanceRecord, userId: string, install?: CliInstall) {
     const dir = this.instanceDir(metadata.instanceId)
+    const vault = () => entry.metadata.vault
     const controller = this.create(
-      instanceControllerDeps(this.deps, dir, userId, this.changed, install),
+      instanceControllerDeps(this.deps, dir, userId, this.changed, { install, vault }),
       metadata.provider,
     )
     const entry: Entry = { metadata, controller, install }
@@ -128,15 +129,17 @@ export class InstanceControllers {
     return entry
   }
 
-  private instanceDir(instanceId: string): string {
-    return path.join(this.deps.dataDir(), 'instances', instanceId)
-  }
-
-  private persist(userId: string): void {
+  persist(userId: string, added: AgentInstanceRecord[] = []): void {
     writeInstances(
       userDir(this.deps.dataDir(), userId),
-      [...this.entries.values()].map((entry) => entry.metadata),
+      [...this.entries.values()].map((e) => e.metadata).concat(added),
     )
+  }
+
+  start(entry: Entry, userId: string): void {
+    entry.starting = entry.controller.setUser(userId).then(this.changed)
+    entry.starting.catch(() => {}) // The controller reports its own start failure.
+    this.changed()
   }
 
   private expireLater(entry: Entry): void {
@@ -160,7 +163,7 @@ export class InstanceControllers {
 
   /** Signed in: the agent is kept. Otherwise a final check removes it (a legacy record
    *  whose login cannot be read is kept rather than guessed away). */
-  private async settle(entry: Entry, final: boolean): Promise<boolean> {
+  async settle(entry: Entry, final: boolean): Promise<boolean> {
     const userId = this.userId
 
     if (!userId || this.entries.get(entry.metadata.instanceId) !== entry) return false
@@ -170,7 +173,9 @@ export class InstanceControllers {
     if (loggedIn === true) {
       if (entry.metadata.state !== 'ready') {
         clearTimeout(entry.expiry)
-        entry.metadata = { ...publicMetadata(entry.metadata), state: 'ready' }
+        const { createdAt: _created, ...kept } = entry.metadata
+
+        entry.metadata = { ...kept, state: 'ready' }
         this.persist(userId)
         this.changed()
       }
@@ -186,7 +191,7 @@ export class InstanceControllers {
     return false
   }
 
-  private async remove(instanceId: string, userId: string): Promise<void> {
+  async remove(instanceId: string, userId: string): Promise<void> {
     const entry = this.entries.get(instanceId)
 
     if (!entry) return
@@ -199,8 +204,9 @@ export class InstanceControllers {
     await entry.starting?.catch(() => {})
     await entry.controller.shutdown()
     try {
-      if (entry.metadata.provider === 'claude-code')
-        await this.removeCredential(secureStorageEnv(dir, userId))
+      const { provider } = entry.metadata
+
+      await deleteInstanceSecrets(this.deps, dir, userId, provider, this.removeCredential)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -210,17 +216,15 @@ export class InstanceControllers {
   private async reset(entry: Entry, userId: string): Promise<unknown> {
     const { instanceId, provider } = entry.metadata
     const dir = this.instanceDir(instanceId)
-    const home = userDir(dir, userId, agentHomeName(provider))
 
     await entry.starting?.catch(() => {})
-    await entry.controller.shutdown()
-    deleteAgentCredentials(provider, home)
-    if (provider === 'claude-code') await this.removeCredential(secureStorageEnv(dir, userId))
-    const left = await credentialsLeft(provider, home, this.deps)
+    const left = await entry.controller.whileStopped(provider, () =>
+      signOutInstance(this.deps, dir, userId, provider, this.removeCredential),
+    )
 
     // Removed meanwhile: starting it again would bring back an agent no one lists.
     if (this.entries.get(instanceId) !== entry) throw new Error('Runtime instance not found')
-    entry.starting = entry.controller.setUser(userId).then(this.changed)
+    entry.starting = entry.controller.refresh(false).then(this.changed)
     entry.starting.catch(() => {}) // The controller reports its own start failure.
     this.changed()
     if (left) throw left
@@ -230,7 +234,7 @@ export class InstanceControllers {
 
   /** A request about an added agent, which names it by its instance id. */
   private async instanceRequest(
-    method: 'remove' | 'commit' | 'reset',
+    method: 'remove' | 'commit' | 'reset' | 'restart',
     instanceId: unknown,
     userId: string,
   ): Promise<unknown> {
@@ -242,7 +246,7 @@ export class InstanceControllers {
     if (!entry) throw new Error('Runtime instance not found')
     if (method === 'reset') return this.reset(entry, userId)
     await entry.starting?.catch(() => {})
-    await entry.controller.refresh(false)
+    await entry.controller.refresh(method === 'restart', undefined, method === 'commit')
     if (!(await this.settle(entry, false))) throw new Error('The runtime is not signed in yet')
 
     return { instance: publicMetadata(entry.metadata) }
@@ -258,7 +262,9 @@ export class InstanceControllers {
     // The computer's own agent is named by its provider, an added one by its instance id.
     if (named && body.instanceId === undefined)
       return defaultAgentRequest(this.deps, userId, method, body.provider, this.defaults)
-    if (named) return this.instanceRequest(method, body.instanceId, userId)
+    if (named || method === 'restart') return this.instanceRequest(method, body.instanceId, userId)
+    if (method === 'vaultTokens' || method === 'useVaultToken')
+      return vaultRequest(this, method, request, userId)
     if (method === 'list')
       return {
         instances: [...this.entries.values()].map(({ metadata }) => publicMetadata(metadata)),
@@ -285,15 +291,8 @@ export class InstanceControllers {
       createdAt: new Date(this.now()).toISOString(),
     }
 
-    writeInstances(
-      userDir(this.deps.dataDir(), userId),
-      [...this.entries.values()].map((entry) => entry.metadata).concat(record),
-    )
-    const entry = this.add(record, userId, {})
-
-    entry.starting = entry.controller.setUser(userId).then(this.changed)
-    entry.starting.catch(() => {}) // The controller reports its own start failure.
-    this.changed()
+    this.persist(userId, [record])
+    this.start(this.add(record, userId, {}), userId)
 
     return { instance: publicMetadata(record) }
   }

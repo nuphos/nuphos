@@ -99,7 +99,7 @@ function objectIds(ids: readonly string[]): ObjectId[] {
 async function defaultEgress(url: string): Promise<void> {
   const reason = mcpServerUrlReason(url)
 
-  if (reason) throw new OutboundBlockedError(reason)
+  if (reason) throw new OutboundBlockedError(reason, 400)
   await resolvePublicTarget(url)
 }
 

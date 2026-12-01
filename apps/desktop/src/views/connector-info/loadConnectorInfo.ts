@@ -188,6 +188,8 @@ async function listConnectorIds(
 ): Promise<string[]> {
   if (provider === 'trello')
     return (await api.atlasListTrelloIntegrations(teamId)).map((item) => item.id)
+  if (provider === 'figma')
+    return (await api.atlasListFigmaIntegrations(teamId)).map((item) => item.id)
   if (provider === 'plaud') {
     return (await api.atlasListPlaudAccounts(teamId)).map((item) => item.id)
   }

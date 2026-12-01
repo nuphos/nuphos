@@ -38,7 +38,10 @@ export type EntryDetails = Omit<ClaudeCodeCredentialEntry, 'provider' | 'id'>
 
 // teamIdentity chooses who a credential acts as. mcpServerIds selects remote MCP
 // servers, which are attached to the session rather than vended as credentials.
-export type SelectionKey = Exclude<keyof AgentCredentialSelection, 'teamIdentity' | 'mcpServerIds'>
+export type SelectionKey = Exclude<
+  keyof AgentCredentialSelection,
+  'teamIdentity' | 'mcpServerIds' | 'allCredentials' | 'allDevices'
+>
 
 export type Lister = (
   selectedIds: string[] | undefined,
@@ -128,7 +131,10 @@ export function vendedAccount(
 }
 
 export function viaSkill(label: string, skill: string): EntryDetails {
-  return { label, usage: `No raw value to fetch; use the ${skill} skill with this id.` }
+  return {
+    label,
+    usage: `No raw value to fetch; use the ${skill} skill (skills/${skill}/SKILL.md) with this id.`,
+  }
 }
 
 export function viaTeamApi(label: string, path: string): EntryDetails {

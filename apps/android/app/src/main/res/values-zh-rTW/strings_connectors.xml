@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">原始碼控管</string>
     <string name="connectors_category_project_management">專案管理</string>
     <string name="connectors_category_document">文件</string>
+    <string name="connectors_category_design">設計</string>
     <string name="connectors_category_email">電子郵件</string>
     <string name="connectors_category_messaging">即時通訊</string>
     <string name="connectors_category_other">其他</string>

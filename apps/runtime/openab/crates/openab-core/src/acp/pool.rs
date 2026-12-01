@@ -115,6 +115,82 @@ pub struct SessionPool {
     default_config_options: HashMap<String, String>,
     session_registrar: Option<Arc<dyn crate::acp_mcp::SessionTokenRegistrar>>,
     facade_url: Option<String>,
+    /// `[pool] prewarm`: the agent kept ready for the next session.
+    spare: Option<Arc<Spare>>,
+}
+
+/// `meta` plus, under `ai.nuphos/spawnEnv`, what the session's spawn env adds to the pool's:
+/// a spare started before the session takes it from its first session/new or load.
+fn with_spawn_env(
+    meta: Option<serde_json::Value>,
+    spawn_env: &HashMap<String, String>,
+    pool_env: &HashMap<String, String>,
+) -> serde_json::Value {
+    let added: serde_json::Map<String, serde_json::Value> = spawn_env
+        .iter()
+        .filter(|(name, value)| pool_env.get(*name) != Some(*value))
+        .map(|(name, value)| (name.clone(), serde_json::Value::String(value.clone())))
+        .collect();
+    let mut meta = match meta {
+        Some(serde_json::Value::Object(meta)) => meta,
+        _ => serde_json::Map::new(),
+    };
+    meta.insert(
+        "ai.nuphos/spawnEnv".to_string(),
+        serde_json::Value::Object(added),
+    );
+    serde_json::Value::Object(meta)
+}
+
+/// One agent process, started and initialized before any session needs it (#5158).
+/// It is no session's yet, so it counts against no limit; dropping it kills its group.
+struct Spare {
+    slot: Mutex<Option<AcpConnection>>,
+    command: String,
+    args: Vec<String>,
+    working_dir: String,
+    env: HashMap<String, String>,
+    inherit_env: Vec<String>,
+}
+
+impl Spare {
+    /// Starts the next spare unless one is ready, or starting (it holds the slot).
+    fn refill(self: &Arc<Self>) {
+        let spare = Arc::clone(self);
+        tokio::spawn(async move {
+            let mut slot = spare.slot.lock().await;
+            if slot.as_ref().is_some_and(AcpConnection::alive) {
+                return;
+            }
+            let _ = std::fs::create_dir_all(&spare.working_dir);
+            match spawn_initialized(
+                &AgentCommand {
+                    command: &spare.command,
+                    args: &spare.args,
+                    working_dir: &spare.working_dir,
+                    env: &spare.env,
+                    inherit_env: &spare.inherit_env,
+                },
+                &LOCKED_STATE_RETRY_DELAYS,
+            )
+            .await
+            {
+                Ok(conn) => *slot = Some(conn),
+                Err(error) => {
+                    warn!(error = %format!("{error:#}"), "could not start the spare agent")
+                }
+            }
+        });
+    }
+
+    /// The ready spare, if any; one still starting is not waited for.
+    fn take(&self) -> Option<AcpConnection> {
+        self.slot
+            .try_lock()
+            .ok()?
+            .take()
+            .filter(AcpConnection::alive)
+    }
 }
 
 type CancelHandle = (Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>, String);
@@ -144,17 +220,7 @@ fn remove_if_same_handle<T>(
     }
 }
 
-/// A new system prompt reaches a live agent only through a respawn that loads its session:
-/// it reads the prompt when the session opens. An absent one leaves the agent as it is.
-fn system_prompt_changed(
-    started: Option<&serde_json::Value>,
-    session_meta: Option<&serde_json::Value>,
-) -> bool {
-    super::connection::meta_system_prompt(session_meta)
-        .is_some_and(|prompt| Some(prompt) != started)
-}
-
-/// Env, like the system prompt, is read when the agent spawns. Credentials refreshed through
+/// Env is read when the agent spawns. Credentials refreshed through
 /// files on every prompt are left out, so only a real change, such as a new setting, respawns.
 fn env_changed(
     started: Option<&serde_json::Value>,
@@ -618,6 +684,15 @@ impl SessionPool {
         .map_err(anyhow::Error::from)?
     }
 
+    /// Takes the changed standing instructions the session's latest prompt carries, so a
+    /// later prompt that brings no session meta, or a restore, cannot deliver them again.
+    pub async fn take_instructions_update(&self, thread_id: &str) -> Option<String> {
+        let mut state = self.state.write().await;
+        let meta = state.session_meta.get_mut(thread_id)?.as_object_mut()?;
+        let update = meta.remove(super::connection::INSTRUCTIONS_UPDATE_META_KEY)?;
+        update.as_str().map(str::to_owned)
+    }
+
     pub async fn execution_snapshot(&self, thread_id: &str) -> serde_json::Value {
         let state = self.state.read().await;
         let loading = state
@@ -686,7 +761,29 @@ impl SessionPool {
             default_config_options,
             session_registrar: None,
             facade_url: None,
+            spare: None,
         }
+    }
+
+    /// `[pool] prewarm`: keep one initialized agent ready and give it to the next new or
+    /// restored session, instead of starting one while the user waits.
+    pub fn with_prewarm(mut self, prewarm: bool) -> Self {
+        if !prewarm {
+            return self;
+        }
+        let mut env = self.config.env.clone();
+        env.insert("NUPHOS_PREWARM".to_string(), "1".to_string());
+        let spare = Arc::new(Spare {
+            slot: Mutex::new(None),
+            command: self.config.command.clone(),
+            args: self.config.args.clone(),
+            working_dir: self.config.working_dir.clone(),
+            env,
+            inherit_env: self.config.inherit_env.clone(),
+        });
+        spare.refill();
+        self.spare = Some(spare);
+        self
     }
 
     /// Wire the facade session-token registrar + facade URL, set by the root
@@ -922,7 +1019,7 @@ impl SessionPool {
         .await
     }
 
-    /// Removes an idle live connection whose MCP declaration or system prompt is out of date, keeping its
+    /// Removes an idle live connection whose MCP declaration or env is out of date, keeping its
     /// native session resumable and its admission slot for the replacement spawn.
     /// Returns that session id, or `None` and leaves the agent running when nothing changed,
     /// it cannot resume its session, or a turn is still live.
@@ -939,7 +1036,6 @@ impl SessionPool {
         // Without session/load the replacement would start a new conversation.
         if !conn.supports_load_session
             || !(mcp_declaration_changed(&conn.mcp_servers, declared)
-                || system_prompt_changed(conn.system_prompt.as_ref(), session_meta)
                 || env_changed(conn.stable_env.as_ref(), session_meta))
         {
             return None;
@@ -959,7 +1055,7 @@ impl SessionPool {
             return None;
         }
         remove_if_same_handle(&mut state.active, thread_id, handle)?;
-        info!(thread_id = %crate::redact::redact_session_ids(thread_id), "MCP servers, system prompt or env changed, respawning idle session");
+        info!(thread_id = %crate::redact::redact_session_ids(thread_id), "MCP servers or env changed, respawning idle session");
         suspend_entry(&mut state, thread_id, &sid);
         let mapping = self.snapshot_mapping(&state.persisted);
         drop(state);
@@ -1073,7 +1169,7 @@ impl SessionPool {
                 return Ok(false);
             };
             if conn.alive() {
-                // The agent read its MCP tool lists and system prompt when it
+                // The agent read its MCP tool lists and env when it
                 // started. When either has changed since, suspend it between
                 // turns, as the idle sweep does, so the spawn below resumes the
                 // same conversation with them. Never mid-turn.
@@ -1299,17 +1395,33 @@ impl SessionPool {
         // yet (e.g. per-conversation isolation). Create it so the spawn's
         // current_dir() doesn't fail.
         let _ = std::fs::create_dir_all(&effective_workdir);
-        let mut new_conn = spawn_initialized(
-            &AgentCommand {
-                command: &self.config.command,
-                args: &self.config.args,
-                working_dir: &effective_workdir,
-                env: &spawn_env,
-                inherit_env: &self.config.inherit_env,
-            },
-            &LOCKED_STATE_RETRY_DELAYS,
-        )
-        .await?;
+        let spare = self.spare.as_ref().and_then(|spare| {
+            let conn = spare.take();
+            spare.refill();
+            conn
+        });
+        // A spare started under the pool's env takes the session's along with it.
+        let session_meta = if spare.is_some() {
+            Some(with_spawn_env(session_meta, &spawn_env, &self.config.env))
+        } else {
+            session_meta
+        };
+        let mut new_conn = match spare {
+            Some(conn) => conn,
+            None => {
+                spawn_initialized(
+                    &AgentCommand {
+                        command: &self.config.command,
+                        args: &self.config.args,
+                        working_dir: &effective_workdir,
+                        env: &spawn_env,
+                        inherit_env: &self.config.inherit_env,
+                    },
+                    &LOCKED_STATE_RETRY_DELAYS,
+                )
+                .await?
+            }
+        };
 
         let mut resumed = false;
         if let Some(ref sid) = saved_session_id {
@@ -1870,6 +1982,9 @@ impl SessionPool {
     }
 
     pub async fn shutdown(&self) {
+        if let Some(spare) = &self.spare {
+            spare.slot.lock().await.take();
+        }
         // Snapshot active handles, then drop state lock before awaiting
         // per-connection mutexes (lock ordering: never hold state while
         // awaiting a connection lock).
@@ -1927,7 +2042,7 @@ mod tests {
         better_candidate, candidate_awaiting_permission, candidate_in_flight, candidate_relaying,
         classify_hung, classify_idle, env_changed, get_or_insert_gate, mcp_declaration_changed,
         meta_working_dir, purge_session_entries, relay_is_streaming, remove_if_same_handle,
-        system_prompt_changed, PoolState, AGENT_RELAY_GRACE_SECS,
+        PoolState, AGENT_RELAY_GRACE_SECS,
     };
     use crate::acp::connection::SessionActivity;
     use crate::acp::protocol::JsonRpcError;
@@ -2005,6 +2120,7 @@ mod tests {
             default_config_options: HashMap::new(),
             session_registrar: None,
             facade_url: None,
+            spare: None,
         });
         let writer_pool = Arc::clone(&pool);
         let writer = tokio::spawn(async move { writer_pool.reset_session("first").await });
@@ -2053,6 +2169,7 @@ mod tests {
             default_config_options: HashMap::new(),
             session_registrar: None,
             facade_url: None,
+            spare: None,
         };
         let older = HashMap::from([("session".into(), "old".into())]);
         let newer = HashMap::from([("session".into(), "new".into())]);
@@ -2100,6 +2217,7 @@ mod tests {
             default_config_options: HashMap::new(),
             session_registrar: None,
             facade_url: None,
+            spare: None,
         };
         let expected = serde_json::json!({"TOKEN": "initial"});
         let (first, second) = tokio::join!(
@@ -2122,6 +2240,41 @@ mod tests {
         let file = crate::acp::session_credentials::session_credentials_dir(&root, "session")
             .join("TOKEN");
         assert_eq!(std::fs::read_to_string(file).unwrap(), expected_token);
+    }
+
+    /// A prompt that brings no session meta, or a restore, keeps the stored meta; the
+    /// instructions update in it must reach the agent once, not again on those turns.
+    #[tokio::test]
+    async fn an_instructions_update_is_delivered_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = empty_pool_state();
+        state.session_meta.insert(
+            "session".into(),
+            serde_json::json!({ "ai.nuphos/instructionsUpdate": "Ship on Mondays." }),
+        );
+        let pool = super::SessionPool {
+            state: Arc::new(tokio::sync::RwLock::new(state)),
+            config: crate::config::AgentConfig::default(),
+            max_sessions: 4,
+            admission: Arc::new(tokio::sync::Semaphore::new(4)),
+            hung_threshold_secs: 60,
+            mapping_path: dir.path().join("thread_map.json"),
+            meta_path: dir.path().join("session_meta.json"),
+            mapping_order: Arc::new(super::OrderedFile::default()),
+            meta_order: Arc::new(super::OrderedFile::default()),
+            credentials_root: dir.path().join("credentials"),
+            credentials_locks: std::sync::Mutex::new(HashMap::new()),
+            default_config_options: HashMap::new(),
+            session_registrar: None,
+            facade_url: None,
+            spare: None,
+        };
+        assert_eq!(
+            pool.take_instructions_update("session").await.as_deref(),
+            Some("Ship on Mondays.")
+        );
+        assert_eq!(pool.take_instructions_update("session").await, None);
+        assert_eq!(pool.take_instructions_update("unknown").await, None);
     }
 
     /// F3: replacing a hung predecessor's token revokes the predecessor's EXACT token and leaves
@@ -2291,36 +2444,6 @@ mod tests {
             &[server("https://x/mcp-tools?tools=b", "t1")]
         ));
         assert!(mcp_declaration_changed(&[], &started));
-    }
-
-    #[test]
-    fn system_prompt_changes_respawn_only_when_the_text_differs() {
-        let claude =
-            |text: &str| serde_json::json!({"systemPrompt": {"append": text}, "creds": "t1"});
-        let started = serde_json::json!({"append": "be terse"});
-        // Same text, other per-turn fields (credentials) changed: no respawn.
-        let mut same = claude("be terse");
-        same["creds"] = serde_json::json!("t2");
-        assert!(!system_prompt_changed(Some(&started), Some(&same)));
-        // No meta, or meta without a prompt, never respawns.
-        assert!(!system_prompt_changed(Some(&started), None));
-        assert!(!system_prompt_changed(
-            Some(&started),
-            Some(&serde_json::json!({"creds": "t"}))
-        ));
-        assert!(system_prompt_changed(
-            Some(&started),
-            Some(&claude("be thorough"))
-        ));
-        assert!(system_prompt_changed(None, Some(&claude("be terse"))));
-        // Codex and the ACP shim carry it in their own shapes.
-        let codex = |text: &str| serde_json::json!({"ai.nuphos/codex": {"developerInstructions": text, "env": {"T": "1"}}});
-        let shim = |text: &str| serde_json::json!({"ai.nuphos/session": {"systemPrompt": text}});
-        let old = serde_json::json!("old");
-        assert!(!system_prompt_changed(Some(&old), Some(&codex("old"))));
-        assert!(system_prompt_changed(Some(&old), Some(&codex("new"))));
-        assert!(!system_prompt_changed(Some(&old), Some(&shim("old"))));
-        assert!(system_prompt_changed(Some(&old), Some(&shim("new"))));
     }
 
     #[test]

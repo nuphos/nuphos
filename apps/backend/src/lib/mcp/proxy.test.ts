@@ -57,7 +57,7 @@ function serverDoc(overrides: Partial<TeamMcpServer> = {}): TeamMcpServer {
 
 function makeApp(options: {
   selectedIds: string[]
-  fetch: Parameters<typeof createTeamMcpProxyHandler>[0]['fetch']
+  fetch: NonNullable<Parameters<typeof createTeamMcpProxyHandler>[0]>['fetch']
 }) {
   const app = new Hono()
 
@@ -243,5 +243,25 @@ describe('createTeamMcpProxyHandler', () => {
 
     expect(res.status).toBe(503)
     expect(await res.text()).toContain('mcp_headers_unavailable')
+  })
+
+  test('rejects POST bodies larger than 1 MiB with 413 without dialing upstream', async () => {
+    const server = serverDoc()
+
+    rows.push(server as unknown as Doc)
+    const app = makeApp({
+      selectedIds: [server._id.toHexString()],
+      fetch: async () => {
+        throw new Error('must not dial')
+      },
+    })
+
+    const res = await app.request(`/mcp-servers/${server._id.toHexString()}`, {
+      method: 'POST',
+      body: new Uint8Array(1024 * 1024 + 1),
+    })
+
+    expect(res.status).toBe(413)
+    expect(await res.text()).toContain('payload_too_large')
   })
 })

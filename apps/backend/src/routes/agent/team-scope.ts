@@ -177,6 +177,7 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       resendIntegrationIds: [],
       trelloIntegrationIds: [],
       posthogIntegrationIds: [],
+      figmaIntegrationIds: [],
       plaudAccountIds: [],
       deviceIds: [],
       mcpServerIds: [],
@@ -221,6 +222,7 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'posthogIntegrationIds',
     ),
     plaudAccountIds: normalizeObjectIdList(raw.plaudAccountIds, 'plaudAccountIds'),
+    figmaIntegrationIds: normalizeObjectIdList(raw.figmaIntegrationIds, 'figmaIntegrationIds'),
     deviceIds: normalizeStringList(raw.deviceIds, 'deviceIds'),
     // Opt-in. Absent and [] both select nothing; this is not a team-wide connector.
     mcpServerIds: normalizeObjectIdList(raw.mcpServerIds, 'mcpServerIds'),
@@ -247,6 +249,8 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
     instaboxAccountIds: normalizeOptionalObjectIdList(raw.instaboxAccountIds, 'instaboxAccountIds'),
     teamIdentity: normalizeProviders(raw, 'teamIdentity', ['github', 'linear'] as const),
     personalCredentialIds: normalizeProviders(raw, 'personalCredentialIds', PERSONAL_PROVIDERS),
+    ...(raw.allCredentials === true ? { allCredentials: true } : {}),
+    ...(raw.allDevices === true ? { allDevices: true } : {}),
   }
 }
 

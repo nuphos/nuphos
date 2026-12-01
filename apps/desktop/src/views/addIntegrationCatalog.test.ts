@@ -29,3 +29,13 @@ test('Firebase credential discovery keeps the existing GCP binding identifiers',
   assert.equal(section.provider, 'gcp')
   assert.equal(section.items[0].id, 'binding')
 })
+
+test('Figma appears in the Design catalog only', () => {
+  const groups = CATALOG.filter((category) => category.items.some((item) => item.key === 'figma'))
+
+  assert.deepEqual(
+    groups.map((category) => category.id),
+    ['design'],
+  )
+  assert.equal(groups[0].title, 'Design')
+})

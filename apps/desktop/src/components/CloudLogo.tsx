@@ -1,10 +1,11 @@
 import { faKubernetes } from '@fortawesome/free-brands-svg-icons'
-import { faLaptop } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { Laptop as LaptopIcon } from 'lucide-react'
 
 import { t } from '../i18n'
 
 import { DatabaseEngineGlyph } from './DatabaseEngineIcon'
+import { UiIcon } from './ui/ui-icon'
 
 type Props = {
   provider:
@@ -34,6 +35,7 @@ type Props = {
     | 'secureframe'
     | 'sonarqube'
     | 'notion'
+    | 'figma'
     | 'upstash'
     | 'resend'
     | 'instabox'
@@ -86,6 +88,7 @@ const SRC = {
   // Notion's brand mark is monochrome; render white on the dark sidebar and
   // swap to black in light theme (same split as GitHub/Tailscale below).
   notion: '/notion-dark.svg',
+  figma: '/figma.svg',
   upstash: 'https://cdn.simpleicons.org/upstash/00E9A3',
   // Resend's mark is monochrome; no local asset, keep the CDN source.
   resend: 'https://cdn.simpleicons.org/resend/FFFFFF',
@@ -191,8 +194,9 @@ export function CloudLogo({ provider, size = 14, className = '' }: Props) {
 
   if (provider === 'device') {
     return (
-      <FontAwesomeIcon
-        icon={faLaptop}
+      <UiIcon
+        size={14}
+        icon={LaptopIcon}
         aria-label={t('Computer')}
         className={`flex-shrink-0 text-tertiary ${className}`}
         style={{ width: size, height: size }}

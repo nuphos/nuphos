@@ -41,6 +41,7 @@ const logs: { event: string; properties: unknown }[] = []
 function matches(doc: Doc, filter: Doc): boolean {
   return Object.entries(filter).every(([key, want]) => {
     if (key === '$or') return (want as Doc[]).some((one) => matches(doc, one))
+    if (key === '$nor') return !(want as Doc[]).some((one) => matches(doc, one))
     const value = doc[key]
 
     if (want && typeof want === 'object') {
@@ -48,6 +49,7 @@ function matches(doc: Doc, filter: Doc): boolean {
         return (want.$in as unknown[]).some((item) => String(item) === String(value))
       }
       if ('$ne' in want) return value !== want.$ne
+      if ('$type' in want) return typeof value === want.$type
     }
 
     return String(value) === String(want)

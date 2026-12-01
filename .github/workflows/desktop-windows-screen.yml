@@ -1,0 +1,64 @@
+name: Desktop Windows screen
+
+# Windows has no screen host to bundle, so the app serves its own screen from the process it runs
+# in (windows-screen.ts). That makes a Windows desktop the only place the code can be shown to
+# work: this runs the viewer's half against it on a real one, and keeps the pictures it decoded.
+on:
+  pull_request:
+    paths:
+      - apps/desktop/electron/main/local-runtime/windows-screen.ts
+      - apps/desktop/electron/main/local-runtime/windows-input.ts
+      - apps/desktop/electron/main/local-runtime/mac-screen.ts
+      - apps/desktop/electron/main/local-runtime/vnc-stream.ts
+      - apps/desktop/electron/main/local-runtime/rfb-encode.ts
+      - apps/desktop/electron/main/local-runtime/rfb-input.ts
+      - apps/desktop/scripts/windows-screen-e2e.ts
+      - .github/workflows/desktop-windows-screen.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screen:
+    name: A viewer sees this computer and reaches it
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # No Rust on this runner, so the bundle ships without openab. The driver is what input needs.
+      - name: Stage the win32-x64 bundle
+        run: node local-runtime/prepare.mjs --targets win32-x64 --no-openab
+      # The screen's pixels are Electron's, so the viewer's half runs under Electron too, from the
+      # same sources the app is built from.
+      - name: Build the viewer
+        run: pnpm exec vite build --ssr scripts/windows-screen-e2e.ts --outDir build/e2e
+      - name: Watch this computer and reach into it
+        run: |
+          pnpm exec electron build/e2e/windows-screen-e2e.js \
+            build/local-runtime/win32-x64 screen-out
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: windows-screen
+          path: apps/desktop/screen-out
+          if-no-files-found: error
