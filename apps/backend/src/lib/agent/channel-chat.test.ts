@@ -1541,8 +1541,41 @@ describe('an agent whose computer is offline', () => {
     expect(wakes).toEqual([])
   })
 
-  test('is not woken for agents’ posts alone, nor in a channel it was never woken in', async () => {
+  // Every post wakes the other agents online (#5454), so one it missed while away does too.
+  test('is woken for another agent’s post it missed when its computer is back, and only once', async () => {
     await say('from b', agentSpeaker('agent-b'))
+    await catchUp()
+    wakes = []
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(wokenSessions()).toEqual(['agent-a'])
+
+    // Each connection to the runtime runs this again: the waiting notice keeps it one wake.
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(wokenSessions()).toEqual(['agent-a'])
+  })
+
+  test('an agent’s missed post waits for its running turn to end, as online; a person’s steers it', async () => {
+    await say('from b', agentSpeaker('agent-b'))
+    await catchUp()
+    // Back, and already in a turn its owner started.
+    running.set('agent-a', 'agent-a-owner')
+    wakes = []
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(steers).toEqual([])
+    expect(wokenSessions()).toEqual(['agent-a'])
+
+    running.delete('agent-a')
+    await catchUp()
+    await say('and from a person')
+    await catchUp()
+    running.set('agent-a', 'agent-a-owner')
+    steers.length = 0
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(steers.map((steer) => steer.sessionId)).toEqual(['agent-a'])
+  })
+
+  test('is not woken for its own posts alone, nor in a channel it was never woken in', async () => {
+    await say('from a', agentSpeaker('agent-a'))
     await catchUp()
     wakes = []
     await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
