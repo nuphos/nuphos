@@ -8,8 +8,9 @@
 // brings up Xvnc + XFCE on DISPLAY if nobody has yet, and restarts the server
 // there. Every session shares that screen and its browser profile, so a page one
 // agent opened, or a sign-in a person did there, is there for all of them. The
-// desktop and the records stay after the session ends, until the computer restarts:
-// a person may still be signing in on a `computer` card after the agent's run is over.
+// desktop and the records stay after the session ends: a person may still be signing
+// in on a `computer` card after the agent's run is over. The desktop runs until the
+// computer restarts and starts again on the next call; the records outlive that too.
 // Display :1 is instabox's own and is never touched.
 //
 //   desktop-session.mjs serve            env: NUPHOS_SESSION_ID, NUPHOS_DESKTOP_POOL
@@ -211,9 +212,15 @@ export async function startXvnc(pool, display, env) {
   const up = () => existsSync(x) && existsSync(vnc)
 
   if (up()) return false
+  // The old desktop's session bus goes with it: after a restart its socket is left with
+  // no daemon, and startDisplay would not start a new one.
+  const bus = `${xdgDir(pool, display)}/bus`
+
   kill(`^Xvnc :${String(display)} `)
+  kill(bus)
   for (let i = 0; i < 25 && existsSync(x); i++) await sleep(200)
-  for (const stale of [x, vnc, `/tmp/.X${String(display)}-lock`]) rmSync(stale, { force: true })
+  for (const stale of [x, vnc, bus, `/tmp/.X${String(display)}-lock`])
+    rmSync(stale, { force: true })
   writeXauthority(xauthority(pool, display))
   spawn('Xvnc', xvncArgs(pool, display), { env, detached: true, stdio: 'ignore' }).unref()
   for (let i = 0; i < 50 && !up(); i++) await sleep(200)

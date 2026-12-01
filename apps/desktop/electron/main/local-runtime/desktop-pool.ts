@@ -1,6 +1,7 @@
 // One desktop per Linux computer (#5547): the agents' env names the wrapper Claude
 // runs as each session's `nuphos-desktop` MCP server (desktop-session.mjs), all on
-// the same display, which stays up until the computer restarts.
+// the same display, which stays up until the computer restarts and starts again
+// on the next session's first desktop call.
 
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, watch } from 'node:fs'

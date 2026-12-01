@@ -59,6 +59,8 @@ test('a session stays listed after its run ended and with nobody watching', () =
   const ended = 2 ** 22 - 1
   const hourAgo = (Date.now() - 60 * 60_000) / 1000
 
+  // The pid and manual flag are ignored here; they only let this test fail on the parent,
+  // where join(pool, sessionId, pid, manual) recorded them for the reaper.
   join(pool, 'chat', ended)
   join(pool, 'card', ended, true)
   utimesSync(sessionFile(pool, 'card'), hourAgo, hourAgo)
@@ -431,7 +433,10 @@ test(
         await new Promise((resolve) => setTimeout(resolve, 100))
       assert.match(String(await firstRead([5900 + display, '127.0.0.1'])), /^RFB/u)
       mkdirSync(xdgDir(pool, display), { mode: 0o700 })
+      // A session bus socket left by a restart, with no daemon behind it.
+      writeFileSync(`${xdgDir(pool, display)}/bus`, '')
       assert.equal(await startXvnc(pool, display, process.env), true)
+      assert.equal(existsSync(`${xdgDir(pool, display)}/bus`), false)
       assert.match(String(await firstRead([vncSocket(pool, display)])), /^RFB 003\.008/u)
       assert.equal(await firstRead([5900 + display, '127.0.0.1']), 'ECONNREFUSED')
       assert.equal(await startXvnc(pool, display, process.env), false)

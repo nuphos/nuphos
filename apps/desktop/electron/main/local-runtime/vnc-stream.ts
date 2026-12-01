@@ -109,7 +109,7 @@ export class VncStream implements SocketLike {
     this.viewer = viewer.replace(/[^\w-]/gu, '')
     this.control = path.join(this.pool, `${String(display)}.xdg`, 'instabox-control')
     this.held = () => existsSync(record)
-    // Someone is watching: a desktop opened by hand is not idle.
+    // Someone is watching: the record stays among the newest kept.
     const touch = () => {
       if (!this.stillHeld()) return
       try {
