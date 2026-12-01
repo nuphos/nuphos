@@ -43,6 +43,8 @@ class LaunchChats(private val dir: File) {
 
     fun read(token: String, name: String): String? = runCatching { file(token, name).takeIf { it.isFile }?.readText() }.getOrNull()
 
+    fun remove(token: String, name: String) { runCatching { file(token, name).delete() } }
+
     fun write(token: String, name: String, value: String) {
         runCatching {
             dir.mkdirs()
