@@ -70,6 +70,9 @@ async function create(actor = EDITOR) {
   return (await response.json()) as { id: string }
 }
 
+const boardEvent = (id: string) =>
+  `event: board-change\ndata: ${JSON.stringify({ boardId: id })}\n\n`
+
 describe.skipIf(!process.env.TEST_MONGODB_URI)('team Boards on MongoDB', () => {
   beforeAll(async () => {
     await connectDb()
@@ -107,7 +110,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team Boards on MongoDB', () => {
 
   afterAll(async () => {
     await boards().deleteMany({ teamId: { $in: [TEAM.toHexString(), OTHER_TEAM.toHexString()] } })
-    await agentConversations().deleteOne({ sessionId: BOT })
+    await agentConversations().deleteMany({ sessionId: { $in: [BOT, `${BOT}-shared`] } })
     await teams().deleteMany({ _id: { $in: [TEAM, OTHER_TEAM] } })
     await closeDb()
   })
@@ -264,47 +267,115 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team Boards on MongoDB', () => {
     }
   })
 
-  test('the existing team SSE carries board invalidations to viewers', async () => {
+  test('team SSE scopes board events by team and conversation tokens receive only boards', async () => {
     const board = await create()
-    const response = await request(
-      'GET',
-      `/teams/${TEAM.toHexString()}/agent-changes`,
-      undefined,
-      VIEWER,
-    )
-    const reader = response.body?.getReader()
+    const otherPath = path.replace(TEAM.toHexString(), OTHER_TEAM.toHexString())
+    const otherBoard = (await (
+      await request('POST', otherPath, {
+        title: 'Other team',
+        html: '',
+      })
+    ).json()) as { id: string }
+    const streamPath = `/teams/${TEAM.toHexString()}/agent-changes`
+    const token = await mintPreviewMcpToken({
+      userId: EDITOR.toHexString(),
+      sessionId: BOT,
+      teamId: TEAM.toHexString(),
+    })
+    const chatId = `${BOT}-shared`
+    const now = new Date()
 
-    if (!reader) throw new Error('Missing SSE body')
-    const received = async () => {
-      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    await agentConversations().insertOne({
+      sessionId: chatId,
+      userId: EDITOR.toHexString(),
+      teamId: TEAM.toHexString(),
+      kind: 'channel',
+      generalAccess: 'view',
+      title: 'Shared chat',
+      firstMessage: '',
+      messageCount: 0,
+      createdAt: now,
+      lastActiveAt: now,
+    })
+    const responses = await Promise.all([
+      request('GET', streamPath, undefined, VIEWER),
+      request(
+        'GET',
+        streamPath.replace(TEAM.toHexString(), OTHER_TEAM.toHexString()),
+        undefined,
+        VIEWER,
+      ),
+      exchange('GET', streamPath, token),
+    ])
+    const readers = responses.map((response) => {
+      expect(response.status).toBe(200)
+      if (!response.body) throw new Error('Missing SSE body')
+
+      return response.body.getReader()
+    })
+    const [viewer, other, agent] = readers as [
+      (typeof readers)[number],
+      (typeof readers)[number],
+      (typeof readers)[number],
+    ]
+    const nextData = async (reader: typeof viewer) => {
+      for (;;) {
+        const chunk = await reader.read()
+
+        if (chunk.done) return null
         const message = new TextDecoder().decode(chunk.value)
 
-        if (message.includes('event: board-change')) return message
+        if (message.includes('data: ')) return message
       }
     }
 
     try {
-      expect(response.status).toBe(200)
-      const event = received()
-      const url = `${path}/${board.id}`
+      const chat = nextData(viewer)
+      const forAgent = nextData(agent)
+      const forOther = nextData(other)
+      const chatRevision = new Date()
 
-      // The first Mongo change-stream subscription opens asynchronously.
-      for (let n = 0; n < 4; n += 1) {
-        await request('PATCH', url, { title: `Acme ${String(n)}` })
-        const message = await Promise.race([event, Bun.sleep(250)])
+      // The first cursor starts asynchronously. Retry until the regular stream sees a chat event
+      // that the conversation principal would also have permission to read.
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        await agentConversations().updateOne(
+          { sessionId: chatId },
+          {
+            $set: { transcriptUpdatedAt: new Date(chatRevision.getTime() + attempt) },
+          },
+        )
+        const message = await Promise.race([chat, Bun.sleep(250)])
 
-        if (message) {
-          expect(message).toBe(
-            `event: board-change\ndata: ${JSON.stringify({ boardId: board.id })}\n\n`,
-          )
+        if (message) break
+        if (attempt === 3) throw new Error('No chat event received')
+      }
+      expect(await chat).toContain(`"sessionId":"${chatId}"`)
+
+      const forViewer = nextData(viewer)
+
+      const events = Promise.all([forViewer, forAgent, forOther])
+
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const update = { title: `Updated ${String(attempt)}` }
+
+        expect((await request('PATCH', `${path}/${board.id}`, update)).status).toBe(200)
+        expect((await request('PATCH', `${otherPath}/${otherBoard.id}`, update)).status).toBe(200)
+        const result = await Promise.race([events, Bun.sleep(250)])
+
+        if (result) {
+          expect(result).toEqual([
+            boardEvent(board.id),
+            boardEvent(board.id),
+            boardEvent(otherBoard.id),
+          ])
 
           return
         }
       }
 
-      throw new Error('No board invalidation received')
+      throw new Error('Missing board events')
     } finally {
-      await reader.cancel()
+      await Promise.all(readers.map((reader) => reader.cancel()))
     }
   })
 })
