@@ -126,7 +126,6 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       onDecision: adopt,
       run,
     })
-
   const systemPrompt = appendMcpServerNotices(prepared.systemPrompt, access.notices)
   const promptOnce = () =>
     runClaudeCodePreviewPrompt({
@@ -276,9 +275,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     return
   }
   pauses.abort()
-
   await prepared.openPromptSuggestion()
-
   try {
     await finishPreviewTurn({
       ...args,
