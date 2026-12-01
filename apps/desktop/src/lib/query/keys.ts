@@ -33,6 +33,9 @@ export const queryKeys = {
   /** Under `runtimeInstances`, so a change to the agents reads their status again too. */
   runtimeStatus: (teamId: string, runtimeId: string) =>
     [...queryKeys.runtimeInstances(teamId), runtimeId, 'status'] as const,
+  /** The model a runtime answers with by default. Under `runtimeInstances`, like its status. */
+  runtimeModel: (teamId: string, runtimeId: string) =>
+    [...queryKeys.runtimeInstances(teamId), runtimeId, 'model'] as const,
   runtimeMetrics: (teamId: string, runtimeId: string, hours: number) =>
     [...queryKeys.team(teamId), 'runtime-metrics', runtimeId, hours] as const,
   runtimeFallback: (teamId: string) => [...queryKeys.team(teamId), 'runtime-fallback'] as const,

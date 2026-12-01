@@ -1,9 +1,8 @@
-import { OUTDATED_HOST_HINT } from '@/lib/claude-code-preview/host-minimum-version'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
 
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
-import { AGENT_CLI_UNSTARTABLE_MESSAGE } from '@/lib/claude-code-preview/plain-failure'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
@@ -26,8 +25,13 @@ import {
   attributionHeader,
   parseMessageMetadata,
   renderAttributedMessage,
+  systemSender,
 } from './message-metadata'
-import { clearPendingUserMessages, enqueuePendingUserMessage } from './pending-messages'
+import {
+  buildPendingUserMessage,
+  clearPendingUserMessages,
+  enqueuePendingUserMessage,
+} from './pending-messages'
 import { listPendingUserMessages } from './pending-queue'
 import { startQueuedTurn } from './queued-turn'
 import { installQueuedTurnStarter } from './session-released'
@@ -36,6 +40,7 @@ import { noteReplyFailed } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
+import type { PendingUserMessage } from './pending-messages'
 import type { TurnRunner } from './turn-runner'
 import type { TeamSession } from '@/lib/claude-code-preview/team-openab-runtime'
 import type * as dbActual from '@/lib/db'
@@ -302,7 +307,7 @@ describe('waking a channel’s agents', () => {
     expect(runs.map((started) => started.channelIds)).toEqual([['channel']])
   })
 
-  test('an agent that cannot start a reply says so in the channel', async () => {
+  test('an agent that cannot start a reply leaves a record to wake it again', async () => {
     installTurnRunner({
       claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
       runAgentForTrigger: async ({ sessionId }) => {
@@ -319,226 +324,10 @@ describe('waking a channel’s agents', () => {
       (event) => event.kind === 'agent_reply_failed',
     )
 
-    expect(failed?.map((event) => ('agentName' in event ? event.agentName : '')).sort()).toEqual([
-      'agent-a title',
-      'agent-b title',
+    expect(failed?.map((event) => ('agentId' in event ? event.agentId : '')).sort()).toEqual([
+      'agent-a',
+      'agent-b',
     ])
-    // Only an error meant for people is shown; an internal one stays in the log.
-    expect(failed?.find((event) => 'reason' in event && event.reason)).toMatchObject({
-      actorId: 'system',
-      agentName: 'agent-a title',
-      reason: 'Claude Code is not set up.',
-    })
-  })
-
-  test('an agent out of usage says why, so the chat can offer the fix', async () => {
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId }) => {
-        if (sessionId === 'agent-a')
-          throw new OpenAbRpcError(
-            "**Internal Error** (code: -32603)\nInternal error: You've hit your weekly limit · resets 4pm (UTC)",
-            -32603,
-          )
-
-        return { status: 'completed' }
-      },
-    })
-    await say('hello')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(
-      (await channel()).timelineEvents?.find((event) => event.kind === 'agent_reply_failed'),
-    ).toMatchObject({
-      agentId: 'agent-a',
-      cause: 'usage_limit',
-      reason: "its account hit its usage limit (You've hit your weekly limit · resets 4pm (UTC)).",
-    })
-  })
-
-  test('a Codex agent out of usage says why too', async () => {
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId }) => {
-        if (sessionId === 'agent-a')
-          throw new OpenAbRpcError(
-            '**Internal Error** (code: -32603)\nInternal error\n> You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at 5:12 PM.',
-            -32603,
-            { code: -32603, message: 'Internal error' },
-          )
-
-        return { status: 'completed' }
-      },
-    })
-    await say('hello')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(
-      (await channel()).timelineEvents?.find((event) => event.kind === 'agent_reply_failed'),
-    ).toMatchObject({
-      agentId: 'agent-a',
-      cause: 'usage_limit',
-      reason:
-        'its account hit its usage limit (You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at 5:12 PM.).',
-    })
-  })
-
-  test('an agent whose Claude account needs verification says where to verify it', async () => {
-    const portal = 'https://portal.anthropic.com/verify?org=00000000-0000-4000-8000-000000000000'
-
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId }) => {
-        if (sessionId === 'agent-a')
-          throw new OpenAbRpcError(
-            `**Internal Error** (code: -32603)\nInternal error: API Error: Your account can't receive replies from Claude right now. You can find the next step in the Anthropic Verification Portal: ${portal}\n> {"errorKind":"verification_required"}`,
-            -32603,
-          )
-
-        return { status: 'completed' }
-      },
-    })
-    await say('hello')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(
-      (await channel()).timelineEvents?.find((event) => event.kind === 'agent_reply_failed'),
-    ).toMatchObject({
-      agentId: 'agent-a',
-      cause: 'usage_limit',
-      reason: 'its account must be verified with Anthropic.',
-      verifyUrl: portal,
-    })
-  })
-
-  test("an agent the model provider refused says the provider's words", async () => {
-    const refused =
-      'The model provider refused the request: 400: request (46055 tokens) exceeds the available context size (8192 tokens)'
-
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId }) => {
-        if (sessionId === 'agent-a')
-          throw new OpenAbRpcError(
-            `**Internal Error** (code: -32603)\nInternal error: ${refused}`,
-            -32603,
-            {
-              code: -32603,
-              message: `Internal error: ${refused}`,
-            },
-          )
-
-        return { status: 'completed' }
-      },
-    })
-    await say('hello')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(
-      (await channel()).timelineEvents?.find((event) => event.kind === 'agent_reply_failed'),
-    ).toMatchObject({ agentId: 'agent-a', cause: 'other', reason: refused })
-  })
-
-  test('a Codex install missing its binary says to install it again, so the chat can offer Install', async () => {
-    // As logged for a Bot's first turn on 2026-11-19 (path shortened).
-    const died =
-      'Codex process has exited with code 1:\nError: spawn /usr/local/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex/codex ENOENT'
-
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId }) => {
-        if (sessionId === 'agent-a')
-          throw new OpenAbRpcError(died, 1001, { code: 1001, message: died })
-
-        return { status: 'completed' }
-      },
-    })
-    await say('hello')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(
-      (await channel()).timelineEvents?.find((event) => event.kind === 'agent_reply_failed'),
-    ).toMatchObject({ agentId: 'agent-a', cause: 'cli', reason: AGENT_CLI_UNSTARTABLE_MESSAGE })
-  })
-
-  test('a Bot CLI failure preserves the old host update hint beside its repair sentence', async () => {
-    // As logged for a Bot's first turn on 2026-11-19 (path shortened).
-    const died =
-      'Codex process has exited with code 1:\nError: spawn /usr/local/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex/codex ENOENT'
-
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId }) => {
-        if (sessionId === 'agent-a')
-          throw new OpenAbRpcError(`${died}\n\n${OUTDATED_HOST_HINT}`, 1001, {
-            code: 1001,
-            message: died,
-          })
-
-        return { status: 'completed' }
-      },
-    })
-    await say('hello')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    // Older clients probe only transcriptUpdatedAt, not the timeline events.
-    expect((await channel()).transcriptUpdatedAt).toBeInstanceOf(Date)
-    expect(
-      (await channel()).timelineEvents?.find((event) => event.kind === 'agent_reply_failed'),
-    ).toMatchObject({
-      agentId: 'agent-a',
-      cause: 'cli',
-      reason: `${AGENT_CLI_UNSTARTABLE_MESSAGE} ${OUTDATED_HOST_HINT}`,
-    })
-  })
-
-  test("an agent's other internal error leaves its words out of the chat", async () => {
-    const internal = 'Internal error: ENOENT: no such file, open /home/runner/.claude/settings.json'
-
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId }) => {
-        if (sessionId === 'agent-a')
-          throw new OpenAbRpcError(`**Internal Error** (code: -32603)\n${internal}`, -32603, {
-            code: -32603,
-            message: internal,
-          })
-
-        return { status: 'completed' }
-      },
-    })
-    await say('hello')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    const failed = (await channel()).timelineEvents?.find(
-      (event) => event.kind === 'agent_reply_failed',
-    )
-
-    // A short reason for people, never the adapter's paths.
-    expect(failed).toMatchObject({
-      agentId: 'agent-a',
-      cause: 'other',
-      reason: 'its runtime ran into an error.',
-    })
-  })
-
-  test('a disabled agent says where to move, so the chat can offer Switch agent', async () => {
-    const disabled = 'This agent has been retired. Move this conversation to another agent.'
-
-    installTurnRunner({
-      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ sessionId }) => {
-        if (sessionId === 'agent-a') throw new AppError(409, 'runtime_disabled', disabled)
-
-        return { status: 'completed' }
-      },
-    })
-    await say('hello')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(
-      (await channel()).timelineEvents?.find((event) => event.kind === 'agent_reply_failed'),
-    ).toMatchObject({ agentId: 'agent-a', cause: 'offline', reason: disabled })
   })
 
   test('posts at the same moment leave one notice per agent', async () => {
@@ -1463,7 +1252,7 @@ describe('an agent whose computer is offline', () => {
     )
   })
 
-  test('says so in the channel once its wake waited out the grace, and keeps the post unread', async () => {
+  test('is recorded in the channel once its wake waited out the grace, and keeps the post unread', async () => {
     installTurnRunner({
       claimAgentRunOrEnqueue: async (args) => {
         await enqueuePendingUserMessage(args.userId, args.sessionId, args.message)
@@ -1486,29 +1275,17 @@ describe('an agent whose computer is offline', () => {
       [{ ...notice!, offlineSince: new Date(Date.now() - 120_000).toISOString() }],
     ).catch(() => {})
 
-    expect(await failures()).toEqual([
-      expect.objectContaining({
-        agentId: 'agent-a',
-        cause: 'offline',
-        reason: 'its runtime could not be reached.',
-      }),
-    ])
+    expect(await failures()).toEqual([expect.objectContaining({ agentId: 'agent-a' })])
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
   })
 
-  // A runtime that kept dropping wrote a line for every failed wake (#3332), then one per post.
-  test('keeps one couldn’t-reply line per agent, the latest, and takes it away once it replies', async () => {
+  // A runtime that kept dropping wrote a record for every failed wake (#3332), then one per post.
+  test('keeps one couldn’t-reply record per agent, the latest, and takes it away once it replies', async () => {
     await say('anyone there?')
     for (let drop = 0; drop < 3; drop++) await noteReplyFailed('channel', 'agent-a', offline())
     await say('still there?')
     await noteReplyFailed('channel', 'agent-a', new Error('OpenAB ACP initialize timed out'))
-    expect(await failures()).toEqual([
-      expect.objectContaining({
-        agentId: 'agent-a',
-        cause: 'other',
-        reason: 'its runtime ran into an error.',
-      }),
-    ])
+    expect(await failures()).toEqual([expect.objectContaining({ agentId: 'agent-a' })])
 
     await postAsAgent('channel', { sessionId: 'agent-a', title: 'Agent A' }, 'Back now')
     expect(await failures()).toEqual([])
@@ -1593,6 +1370,32 @@ describe('an agent whose computer is offline', () => {
   })
 })
 
+// The turn the wake started, its runtime restarting under it with `answer` said there first.
+async function cutOff(pending: PendingUserMessage[], answer?: string) {
+  const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async (args) => {
+      await enqueuePendingUserMessage(args.userId, args.sessionId, args.message)
+
+      return { mode: 'queued' }
+    },
+    runAgentForTrigger: async () => {
+      if (answer) await postAsAgent('channel', agent, answer)
+
+      return { status: 'completed', finishReason: 'connection-lost' }
+    },
+  })
+  await clearPendingUserMessages('agent-a-owner', 'agent-a')
+  await runTurn(
+    { userId: 'agent-a-owner', teamId: TEAM, targetSessionId: 'agent-a' },
+    agent,
+    'agent.resource',
+    pending,
+  )
+  await new Promise((resolve) => setTimeout(resolve, 20))
+}
+
 // #4061: a wake whose turn a runtime restart cut off said the Bot couldn't reply, beside the
 // answer a later wake was already giving, and left its posts read so nothing asked again.
 describe('a channel wake cut off by a runtime restart', () => {
@@ -1620,7 +1423,7 @@ describe('a channel wake cut off by a runtime restart', () => {
     sessionsByConversation.delete(`${TEAM}:agent-a`)
   })
 
-  test('is not reported as a couldn’t-reply line: its posts wait for the next wake', async () => {
+  test('leaves no couldn’t-reply record: its posts wait for the next wake', async () => {
     await say('anyone there?')
     const [notice] = await listPendingUserMessages('agent-a-owner', 'agent-a')
 
@@ -1641,5 +1444,45 @@ describe('a channel wake cut off by a runtime restart', () => {
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
     // Asked again, with the same post.
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+  })
+
+  // #5554: the restart came after the Bot's answer, so a second turn answered the same post again.
+  test('is not asked again when the Bot answered in that channel before the restart', async () => {
+    await say('anyone there?')
+    await cutOff(await listPendingUserMessages('agent-a-owner', 'agent-a'), 'here')
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
+    expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toEqual([])
+  })
+
+  test('is asked again when the Bot’s only post there came before that turn', async () => {
+    await say('earlier answer', agentSpeaker('agent-a'), 'agent-a')
+    await say('anyone there?')
+    await cutOff(await listPendingUserMessages('agent-a-owner', 'agent-a'))
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
+    expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+  })
+
+  test('a Trigger fire in the same turn is queued again when the Bot answered the channel', async () => {
+    const triggerId = new ObjectId()
+
+    await memory
+      .collection('agent_triggers')
+      .insertOne({ _id: triggerId, targetSessionId: 'agent-a', enabled: true })
+    await say('anyone there?')
+    const [notice] = await listPendingUserMessages('agent-a-owner', 'agent-a')
+    const fire = buildPendingUserMessage({
+      renderedText: 'Nightly check',
+      source: 'agent.resource',
+      metadata: systemSender(`trigger:${triggerId.toHexString()}`, 'Nightly check'),
+    })
+
+    await cutOff([fire, notice!], 'here')
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
+    expect((await listPendingUserMessages('agent-a-owner', 'agent-a')).map((m) => m.id)).toEqual([
+      fire.id,
+    ])
   })
 })

@@ -148,13 +148,9 @@ data class ChannelPost(
                     if (posts.getOrNull(index + 1)?.inboxRequest != request) rows += Timed(at, rows.size, ChannelItem.AnsweredInInbox(post))
                 }
             }
-            val lastPost = posts.mapNotNull { it.sentAt }.maxOrNull() ?: Instant.MIN
             events.forEach { event ->
                 val key = "paused.${event.at.toEpochMilli()}"
                 if (event.kind == "agents_paused") rows += Timed(event.at, rows.size, ChannelItem.Paused(key, event.text))
-                // Only the newest line offers the fix: anything after it moved past it.
-                if (event.kind == "agent_reply_failed")
-                    rows += Timed(event.at, rows.size, ChannelItem.ReplyFailed(key, event, event == events.last() && event.at >= lastPost))
             }
             // A question sits where it was asked, as on Desktop.
             questions.forEach { question ->
@@ -181,8 +177,6 @@ sealed class ChannelItem {
     data class AnsweredInInbox(val post: ChannelPost) : ChannelItem() { override val key get() = "answered.${post.id}" }
     /** A record Nuphos left in the chat: an answer to a question, or a new owner. */
     data class Record(override val key: String, val text: String) : ChannelItem()
-    /** An agent could not reply: why, and, on the newest line, the fix. */
-    data class ReplyFailed(override val key: String, val event: AgentConversationDetail.TimelineEvent, val actionable: Boolean) : ChannelItem()
     /** Agents in a turn right now. */
     data class Typing(val agents: List<ChannelAgent>) : ChannelItem() { override val key get() = "typing" }
     /** In a Bot's chat: a question the Bot or an agent under it waits on. */

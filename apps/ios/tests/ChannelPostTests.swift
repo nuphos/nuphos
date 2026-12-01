@@ -10,7 +10,6 @@ enum ChannelPostTests {
         putsATimeAboveAPostAfterAPause()
         keepsSendingPostsUntilTheChatReturnsThem()
         placesPausedLinesAndTypingInOrder()
-        readsWhereAHeldAccountIsVerified()
         placesQuestionsWhereTheyWereAsked()
         decodesChatsFromTheList()
         renamingTheBotChangesTheRevision()
@@ -191,30 +190,15 @@ enum ChannelPostTests {
         precondition(sent.map(\.id) == ["time.old", "post.old", "time.s", "post.s"] && returned.map(\.id) == sent.map(\.id))
     }
 
-    /// #3967: the portal Anthropic named for a held account, for Verify with Anthropic.
-    private static func readsWhereAHeldAccountIsVerified() {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let held = try! decoder.decode(AgentConversationDetail.TimelineEvent.self, from: Data(
-            #"{"at":"2026-11-20T05:00:00Z","text":"Ops couldn’t reply.","kind":"agent_reply_failed","agentId":"bot-1","cause":"usage_limit","verifyUrl":"https://portal.anthropic.com/verify"}"#.utf8))
-        precondition(held.verifyUrl == URL(string: "https://portal.anthropic.com/verify"))
-        let other = try! decoder.decode(AgentConversationDetail.TimelineEvent.self, from: Data(
-            #"{"at":"2026-11-20T05:00:00Z","text":"Ops couldn’t reply.","kind":"agent_reply_failed"}"#.utf8))
-        precondition(other.verifyUrl == nil)
-    }
-
     private static func placesPausedLinesAndTypingInOrder() {
         let paused = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 2.5), text: "Agents paused", kind: "agents_paused")
         let joined = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 1.5), text: "Clark joined")
-        let failed = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 3.5), text: "Ops couldn’t reply.", kind: "agent_reply_failed")
+        // A kind this client does not show, such as an older server's agent_reply_failed, adds no row.
+        let unknown = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 3.5), text: "Ops couldn’t reply.", kind: "agent_reply_failed")
         let typing = [ChannelAgent(sessionId: "agent-1", title: "Ops", ownerId: "me")]
         let items = ChannelPost.items(posts: [post("a", "x", at: 1), post("b", "x", at: 2), post("c", "x", at: 3)],
-                                      events: [paused, joined, failed], typing: typing)
-        precondition(items.map(\.id) == ["time.a", "post.a", "post.b", "paused.2.5", "post.c", "paused.3.5", "typing"])
-        // The newest line, after the last post, offers the fix.
-        precondition(items[5].item == .replyFailed(failed, actionable: true))
-        let older = ChannelPost.items(posts: [post("d", "x", at: 4)], events: [failed], typing: [])
-        precondition(older.contains { $0.item == .replyFailed(failed, actionable: false) })
+                                      events: [paused, joined, unknown], typing: typing)
+        precondition(items.map(\.id) == ["time.a", "post.a", "post.b", "paused.2.5", "post.c", "typing"])
         precondition(items.last?.item == .typing(typing))
         // The line between two posts does not split their sender's run.
         precondition(firsts(items) == ["a"])

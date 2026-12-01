@@ -49,8 +49,6 @@ class ChannelSession(
         suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit): String = upload(attachments)
         /** `POST …/channel-messages` with `{text, id, upload, replyTo}`; a repeated id is not posted twice. */
         suspend fun post(text: String, id: String, upload: String?, replyTo: String?)
-        /** Retry after an agent could not reply: it reads again what it has not read yet. */
-        suspend fun wake(agentId: String) {}
         /**
          * Follows which of the team's conversations change (#3906) until the stream ends or fails:
          * [opened] once it is up, [changed] with each changed session. False when the backend has
@@ -77,10 +75,6 @@ class ChannelSession(
             }
             AgentChatApi.send("POST", "agent/conversations/${android.net.Uri.encode(channelId)}/channel-messages", token,
                 query = listOf("teamId" to teamId), body = JsonValue.obj(*body.toTypedArray()))
-        }
-        override suspend fun wake(agentId: String) {
-            AgentChatApi.send("POST", "agent/conversations/${android.net.Uri.encode(channelId)}/agents/${android.net.Uri.encode(agentId)}/wake",
-                token, query = listOf("teamId" to teamId))
         }
         override suspend fun changes(opened: () -> Unit, changed: (String) -> Unit): Boolean {
             val request = okhttp3.Request.Builder()
@@ -193,14 +187,6 @@ class ChannelSession(
 
     /** Dismisses a question in this chat at once, without a reason: the agent that asked is told. */
     fun dismiss(question: BotQuestion, scope: kotlinx.coroutines.CoroutineScope) = open.dismiss(question, null, scope)
-
-    fun retry(agentId: String, scope: kotlinx.coroutines.CoroutineScope) {
-        scope.launch {
-            try { transport.wake(agentId); refresh(force = true) }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) { sendError = postFailureMessage(e) }
-        }
-    }
 
     /** Why the last answer to [question] failed, shown on its card. */
     fun answerFailure(question: BotQuestion): String? = open.failures[question.id]
