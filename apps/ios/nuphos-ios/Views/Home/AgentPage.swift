@@ -10,6 +10,7 @@ struct AgentPage: View {
     /// The chat shown beside (or, when compact, on top of) the list.
     @Binding var openChat: OpenChat?
     @Binding var showNewBot: Bool
+    var insetSelection = false
 
     /// Whether the keyboard on screen is this page's composer's.
     @State private var ownsKeyboard = false
@@ -334,7 +335,20 @@ struct AgentPage: View {
                 }
                 // A custom row background hides the system selection
                 // highlight, so the open chat's row draws its own.
-                .listRowBackground(openChat?.id == conversation.sessionId ? Theme.muted.opacity(0.12) : Color.clear)
+                .listRowBackground(Group {
+                    if openChat?.id == conversation.sessionId {
+                        if insetSelection {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Theme.muted.opacity(0.12))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 2)
+                        } else {
+                            Theme.muted.opacity(0.12)
+                        }
+                    } else {
+                        Color.clear
+                    }
+                })
                 // The state gutter starts at the screen's edge; the row's own metrics place the rest.
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 16))
                 .listSectionSeparator(.hidden, edges: .top)
@@ -691,10 +705,9 @@ private func endEditing() {
 }
 
 /// Shown for a Box still coming up while the workspace has no runtime, in place of advice to
-/// connect a computer. It re-reads both lists every 5 s until the Box's runtimes are listed,
-/// which takes this view off screen and ends the loop.
+/// connect a computer. The store's poll re-reads both lists until a runtime is selectable,
+/// which takes this view off screen.
 private struct BoxStartingState: View {
-    @Environment(AgentStore.self) private var store
     let label: String
     var body: some View {
         VStack(spacing: 16) {
@@ -703,12 +716,5 @@ private struct BoxStartingState: View {
             Text("It will show up here as soon as it is online. This can take a minute or two.").font(.callout).foregroundStyle(Theme.body).multilineTextAlignment(.center)
         }
         .padding(24).frame(maxWidth: 400).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task {
-            while true {
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
-                await store.loadRuntimes()
-                await store.loadAgentDevices(metrics: false)
-            }
-        }
     }
 }

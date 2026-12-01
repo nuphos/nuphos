@@ -29,13 +29,22 @@ const ELSEWHERE = `${OTHER_TEAM}-first`
 const MINI = `local_${OWNER}_mini`
 const MINI_CHANNEL = `${TEAM}-mini-channel`
 const OTHER_CHANNEL = `${OTHER_TEAM}-channel`
+// On a fourth computer: one agent behind on another Bot's post, one behind on only its own.
+const STUDIO = `local_${OWNER}_studio`
+const HEARS = `${TEAM}-hears`
+const ALONE = `${TEAM}-alone`
+const BOTS_CHANNEL = `${TEAM}-bots-channel`
+const OWN_CHANNEL = `${TEAM}-own-channel`
 const woken: string[] = []
+// Whether each wake waits for a running turn to end, as an agent's post does online.
+const fromAgent = new Map<string, boolean>()
 
 useChannelChat({
-  notifyAgent: async (_channel, sessionId) => {
+  notifyAgent: async (_channel, sessionId, byAgent) => {
     if (sessionId === MOVING)
       throw new AppError(409, 'runtime_moving', 'This conversation is being moved.')
     woken.push(sessionId)
+    fromAgent.set(sessionId, byAgent)
   },
 })
 
@@ -145,10 +154,50 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
         updatedAt: new Date(),
       })) as never,
     )
+    await agentConversations().insertMany([
+      ...[HEARS, ALONE].map((sessionId) => ({
+        sessionId,
+        teamId: TEAM,
+        userId: OWNER,
+        title: 'agent',
+        runtimeId: STUDIO,
+        lastActiveAt: new Date(),
+        createdAt: new Date(),
+      })),
+      behind(BOTS_CHANNEL, TEAM, [HEARS]),
+      behind(OWN_CHANNEL, TEAM, [ALONE]),
+    ] as never)
+    // Posts by agents only: another Bot's in one channel, the reader's own in the other.
+    await agentMessages().insertMany(
+      (
+        [
+          [BOTS_CHANNEL, `${TEAM}-bravo`],
+          [OWN_CHANNEL, ALONE],
+        ] as const
+      ).map(([sessionId, author]) => ({
+        sessionId,
+        userId: OWNER,
+        messageId: 'missed',
+        index: 1,
+        role: 'user',
+        parts: [{ type: 'text', text: 'Handing this over.' }],
+        metadata: {
+          version: 1,
+          source: 'agent.thread',
+          sourceSessionId: author,
+          sender: { type: 'agent', id: author, displayName: 'Bravo' },
+          sentAt: new Date().toISOString(),
+        },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })) as never,
+    )
   })
   afterAll(async () => {
     await agentConversations().deleteMany({ teamId: { $in: [TEAM, OTHER_TEAM] } })
-    await agentMessages().deleteMany({ sessionId: { $in: [CHANNEL, MINI_CHANNEL, OTHER_CHANNEL] } })
+    await agentMessages().deleteMany({
+      sessionId: { $in: [CHANNEL, MINI_CHANNEL, OTHER_CHANNEL, BOTS_CHANNEL, OWN_CHANNEL] },
+    })
     await closeDb()
   })
 
@@ -187,5 +236,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
     })
 
     expect(woken).toEqual([FIRST])
+  })
+
+  // #5454: every post wakes the other agents online, so one missed while away does too.
+  test('another Bot’s missed post wakes the agent, to wait for its turn; its own does not', async () => {
+    woken.length = 0
+    await wakeMissedPosts({ teamId: TEAM, runtimeId: STUDIO })
+
+    expect(woken).toEqual([HEARS])
+    expect(fromAgent.get(HEARS)).toBe(true)
   })
 })

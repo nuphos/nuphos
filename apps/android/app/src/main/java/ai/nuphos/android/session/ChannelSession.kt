@@ -37,6 +37,7 @@ class ChannelSession(
     val channelId: String,
     title: String,
     private val transport: Transport,
+    private val kept: LaunchChats.Login? = null,
 ) {
     interface Transport : OpenQuestions.Source {
         suspend fun detail(tail: Int): AgentConversationDetail
@@ -257,21 +258,31 @@ class ChannelSession(
         return true
     }
 
-    /** The probe, then the full read when the chat changed; `force` skips the probe. False if it could not read. */
-    suspend fun refresh(force: Boolean = false): Boolean {
+    /**
+     * Who is here, then the full read when the chat changed: `force` reads it anyway, and without
+     * `probe` only a pushed change does. False if it could not read.
+     */
+    suspend fun refresh(force: Boolean = false, probe: Boolean = true): Boolean {
         try {
-            if (!force && loaded) {
-                val probe = transport.detail(1)
-                // The server bumps a post's activity after appending it, so the probe can see
-                // new activity under a stamp that has not changed.
-                noteActivity(probe)
-                if (stamp(probe) == revision) return true
-            }
             coroutineScope {
-                val detail = async { transport.detail(TAIL) }
+                // Presence changes without a post: a computer coming back changes only this list.
                 val listed = async { transport.agents() }
-                val read = detail.await()
-                apply(read, listed.await())
+                var changed = force || !loaded || fromDevice
+                if (!changed && probe) {
+                    val read = transport.detail(1)
+                    // The server bumps a post's activity after appending it, so the probe can see
+                    // new activity under a stamp that has not changed.
+                    noteActivity(read)
+                    changed = stamp(read) != revision
+                }
+                if (changed) {
+                    val detail = transport.detail(TAIL)
+                    val present = listed.await()
+                    apply(detail, present)
+                    fromDevice = false
+                    keep(detail, present)
+                }
+                else listed.await().let { if (it != agents) agents = it }
             }
             return true
         } catch (e: CancellationException) {
@@ -331,7 +342,8 @@ class ChannelSession(
                     Wake.UP -> { pushed = true; if (refresh(force = true)) returning = false }
                     Wake.DOWN -> pushed = false
                     Wake.CHANGED -> { changePending.set(false); if (refresh(force = true)) returning = false }
-                    Wake.TICK -> { if (!pushed && refresh(force = !loaded)) returning = false; refreshQuestions() }
+                    // A pushed chat's posts are read only when it changes; who is here still is.
+                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions() }
                 }
             }
         } finally {
@@ -376,7 +388,35 @@ class ChannelSession(
     private fun stamp(detail: AgentConversationDetail): List<Any?> =
         listOf(detail.transcriptUpdatedAt, detail.messageCount ?: detail.messages.size, detail.title, detail.faces)
 
-    private fun apply(detail: AgentConversationDetail, listed: List<ChannelAgent>) {
+    /** On screen is the read an earlier launch kept, until the next full read replaces it. */
+    var fromDevice by mutableStateOf(false)
+        private set
+    /** Not read yet in this launch: opening the chat reads it, even one already showing a kept read. */
+    val needsLoad get() = !loaded || fromDevice
+
+    /** What a full read showed, for the next launch to open on; written off the main thread. */
+    private suspend fun keep(detail: AgentConversationDetail, listed: List<ChannelAgent>) {
+        val cache = kept ?: return
+        runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                cache.keep(channelId, detail)
+                cache.keep(channelId, listed)
+            }
+        }.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+    }
+
+    /**
+     * Opens on the read an earlier launch kept, as a messaging app does; the first refresh reads it
+     * again. Its activity is not taken as read: only a read in this launch marks the chat read.
+     */
+    private fun openOnKept() {
+        val cache = kept ?: return
+        val detail = cache.detail(channelId) ?: return
+        apply(detail, cache.agents(channelId).orEmpty(), fresh = false)
+        fromDevice = true
+    }
+
+    private fun apply(detail: AgentConversationDetail, listed: List<ChannelAgent>, fresh: Boolean = true) {
         stored = detail.messages.mapNotNull(ChannelPost::from)
         sending = ChannelPost.stillSending(stored, sending)
         sendingAttachments = sendingAttachments.filterKeys { id -> sending.any { it.id == id } }
@@ -389,11 +429,16 @@ class ChannelSession(
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces
         botId = detail.botId
-        noteActivity(detail)
-        revision = stamp(detail)
+        if (fresh) {
+            noteActivity(detail)
+            revision = stamp(detail)
+        }
         loadError = null
         loaded = true
     }
+
+    // Last, once every property above holds its first value.
+    init { openOnKept() }
 
     companion object {
         /** The server's own reason, as iOS shows it; never a raw page or payload. */

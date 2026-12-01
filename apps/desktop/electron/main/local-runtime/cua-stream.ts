@@ -54,9 +54,14 @@ export function cuaServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCon
  * Desktop it runs embedded, so macOS answers it with the app's own Screen Recording and
  * Accessibility grants; under the CLI it uses whatever process macOS holds responsible for the
  * CLI (its terminal, or its own runtime under launchd), like the commands local_exec runs.
+ * Windows grants no such thing, so the driver there is never embedded.
  */
-export function cuaDriverConfig(bundleRoot: string, embedded: boolean): ServerConfig | null {
-  const command = path.join(bundleRoot, 'cua-driver')
+export function cuaDriverConfig(
+  bundleRoot: string,
+  embedded: boolean,
+  platform = process.platform,
+): ServerConfig | null {
+  const command = path.join(bundleRoot, platform === 'win32' ? 'cua-driver.exe' : 'cua-driver')
 
   if (!existsSync(command)) return null
 
@@ -65,7 +70,7 @@ export function cuaDriverConfig(bundleRoot: string, embedded: boolean): ServerCo
     args: ['mcp', '--direct', ...(embedded ? ['--embedded'] : [])],
     env: {
       ...(embedded ? { CUA_DRIVER_EMBEDDED: '1' } : {}),
-      // The bundle pins its version, and nothing leaves this Mac on the driver's behalf.
+      // The bundle pins its version, and nothing leaves this computer on the driver's behalf.
       CUA_DRIVER_RS_TELEMETRY_ENABLED: '0',
       CUA_DRIVER_RS_UPDATE_CHECK: '0',
     },
@@ -184,7 +189,7 @@ export class LocalCuaStream implements SocketLike {
     if (!config)
       return failed(
         call.tool
-          ? 'This Nuphos build has no Cua Driver. Update Nuphos on this Mac.'
+          ? 'This Nuphos build has no Cua Driver. Update Nuphos on this computer.'
           : 'The ChatGPT/Codex App’s Computer Use is not installed on this computer. Call a Cua Driver tool with `tool` instead.',
       )
     const key = `${call.tool ? 'driver' : 'codex'}:${call.session}`
@@ -220,19 +225,27 @@ export class LocalCuaStream implements SocketLike {
 }
 
 /**
- * Tool streams a device tunnel serves; Computer Use on a Mac. Desktop passes `ask`, which raises
- * macOS's prompt for the grants its embedded driver needs; the CLI's driver asks for its own.
+ * Tool streams a device tunnel serves; Computer Use where the bundle ships a driver, a Mac or a
+ * Windows computer (#5269). Desktop passes `ask`, which raises macOS's prompt for the grants its
+ * embedded driver needs; the CLI's driver asks for its own. Windows asks for neither.
  */
-export const localToolStreams = (bundleRoot: string, ask?: () => void) => ({
+export const localToolStreams = (
+  bundleRoot: string,
+  ask?: () => void,
+  platform = process.platform,
+) => ({
   connectExec: (): SocketLike => new LocalExecStream(),
-  ...(process.platform === 'darwin'
+  ...(platform === 'darwin' || platform === 'win32'
     ? {
         connectCua: (): SocketLike =>
           new LocalCuaStream({
             driver: () => {
-              ask?.()
+              // Only macOS has grants to ask for, and only there does Desktop embed the driver.
+              const embedded = platform === 'darwin' && Boolean(ask)
 
-              return cuaDriverConfig(bundleRoot, Boolean(ask))
+              if (embedded) ask?.()
+
+              return cuaDriverConfig(bundleRoot, embedded, platform)
             },
           }),
       }

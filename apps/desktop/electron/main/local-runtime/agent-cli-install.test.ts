@@ -19,6 +19,7 @@ test(
       chmodSync(npm, 0o755)
       assert.deepEqual(installCommand('pi', { PATH: dir }), {
         file: npm,
+        shell: false,
         args: ['install', '-g', '@earendil-works/pi-coding-agent'],
       })
       assert.deepEqual(installCommand('opencode', { PATH: dir })?.args, [
@@ -30,6 +31,11 @@ test(
         'install',
         '-g',
         '@deepseek-ai/dsh@latest',
+      ])
+      assert.deepEqual(installCommand('codebuddy', { PATH: dir })?.args, [
+        'install',
+        '-g',
+        '@tencent-ai/codebuddy-code',
       ])
       // Without Node.js there is nothing to install Pi with.
       assert.equal(installCommand('pi', { PATH: path.join(dir, 'none') }), null)

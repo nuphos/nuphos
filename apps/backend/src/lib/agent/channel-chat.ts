@@ -8,22 +8,17 @@ import { channelNotice } from './db/channel-notes'
 import { channelNoticeSender, steerQueuedNotice, steerRunningTurn } from './channel-wake'
 import { noteReplyFailed } from './reply-failed'
 import { replyQuote } from './channel-reply'
+import { slackPost } from './channel-slack-post'
 import { chatName, isChannel } from './db/channels'
 import { bumpConversationActivity } from './db/read-state'
-import { clearReplyFailed, pushTimelineEvent } from './db/participants'
+import { clearReplyFailed } from './db/participants'
 import { agentConversations } from './db/shared'
 import { notePost } from './mentions'
+import { takeCreatedTriggers } from './pending-created-triggers'
 import { listPendingUserMessages } from './pending-queue'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
-
-/**
- * Turns agents may wake each other for between two posts by a person. Every
- * message wakes every other agent in the channel, so agents answering agents
- * multiply fast; past this they wait for someone to speak.
- */
-export const CHANNEL_AGENT_TURN_BUDGET = 10
 
 type Post = { id: string; text: string; metadata: MessageMetadata; files?: object[] }
 
@@ -76,7 +71,8 @@ export async function postChannelMessage(
 
 /**
  * An agent's turn ended: each channel it posted in wakes its other agents once,
- * with everything it said, spending one turn per agent woken.
+ * with everything it said. No count stops agents waking each other: the channel
+ * guidance has them post only when it has to do with them (#5454).
  */
 export async function wakeAfterTurn(agentSessionId: string): Promise<void> {
   const agent = await agentConversations().findOneAndUpdate(
@@ -100,12 +96,6 @@ export async function wakeChannelAgents(
   const recipients = (channel.agentSessionIds ?? []).filter((id) => id !== authorSessionId)
 
   if (recipients.length === 0) return
-  // A person speaking refills the budget; an agent spends it, one turn per agent woken.
-  if (!authorSessionId)
-    await agentConversations().updateOne(
-      { sessionId: channel.sessionId },
-      { $set: { agentTurns: 0 } },
-    )
   await Promise.all(
     recipients.map((sessionId) =>
       notifyAgent(channel, sessionId, authorSessionId !== undefined).catch((error: unknown) => {
@@ -144,6 +134,7 @@ export async function postAsAgent(
     channel.external === 'slack'
       ? await slackPost(channel, agent, text, files, quote)
       : randomUUID()
+  const createdTriggers = await takeCreatedTriggers(channel.sessionId, agent.sessionId)
 
   await postChannelMessage(
     channel,
@@ -162,59 +153,11 @@ export async function postAsAgent(
         sourceSessionId: agent.sessionId,
         sentAt: new Date().toISOString(),
         ...(shown ? { replyTo: quote } : {}),
+        ...(createdTriggers.length > 0 ? { createdTriggers } : {}),
       },
       files,
     },
     agent.sessionId,
-  )
-}
-
-async function slackPost(
-  channel: AgentConversation,
-  agent: Pick<AgentConversation, 'sessionId'>,
-  text: string,
-  files: object[],
-  quote: MessageMetadata['replyTo'],
-) {
-  if (files.length > 0) throw new Error('Files cannot be posted to a Slack channel yet.')
-  // Lazy so importing this does not pull in the Slack client.
-  const { postToSlack } = await import('@/lib/slack/external-chat-post')
-
-  return await postToSlack(channel, agent, text, quote)
-}
-
-/** One more agent-woken turn, if the budget has room for it. */
-async function spendTurn(channelId: string): Promise<boolean> {
-  const spent = await agentConversations().updateOne(
-    {
-      sessionId: channelId,
-      $or: [
-        { agentTurns: { $exists: false } },
-        { agentTurns: { $lte: CHANNEL_AGENT_TURN_BUDGET - 1 } },
-      ],
-    },
-    { $inc: { agentTurns: 1 } },
-  )
-
-  return spent.matchedCount > 0
-}
-
-/**
- * The first time agents hit the budget, the channel says so once: the counter
- * steps past the budget, so a later refusal finds nothing to note.
- */
-async function notePause(channelId: string) {
-  await agentConversations().updateOne(
-    { sessionId: channelId, agentTurns: CHANNEL_AGENT_TURN_BUDGET },
-    {
-      $inc: { agentTurns: 1 },
-      $push: pushTimelineEvent({
-        kind: 'agents_paused',
-        at: new Date(),
-        actorId: 'system',
-        turns: CHANNEL_AGENT_TURN_BUDGET,
-      }),
-    },
   )
 }
 
@@ -246,7 +189,7 @@ export async function notifyAgent(
   const waiting = (await listPendingUserMessages(agent.userId, sessionId)).find(
     (message) => message.metadata?.sender?.id === metadata.sender.id,
   )
-  const queued = waiting?.id ?? (await startNotice(channel, agent, metadata, fromAgent))
+  const queued = waiting?.id ?? (await startNotice(channel, agent, metadata))
 
   // A turn still starting refused the steer above: the post must not wait for its end.
   if (queued && !fromAgent) steerQueuedNotice(agent, channel, metadata, queued)
@@ -263,13 +206,7 @@ async function startNotice(
   channel: AgentConversation & { teamId: string },
   agent: AgentConversation,
   metadata: MessageMetadata,
-  fromAgent: boolean,
 ): Promise<string | undefined> {
-  if (fromAgent && !(await spendTurn(channel.sessionId))) {
-    await notePause(channel.sessionId)
-
-    return undefined
-  }
   const messageId = randomUUID()
   // Lazy so importing this does not pull in the route graph.
   const { startConversationTurn } = await import('./conversation-turn')

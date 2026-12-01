@@ -6,23 +6,28 @@
 // host takes connections only from this process, exits a minute
 // after its last viewer leaves or as soon as this process does, and opening the
 // screen starts it again. It needs Screen Recording and Accessibility for
-// Nuphos. There is one screen, so one conversation holds it at a time. Its lock names that session
-// the way a Box's pool does (desktop-session.mjs), and the stream touches it
-// every minute while someone watches. Another conversation gets the screen only
-// once nobody has watched it for IDLE_MS, when the lock is freed; a stream
-// whose lock went to another session ends (vnc-stream.ts). Unlike a Box,
-// nothing pauses the agent's input tools here while the owner has the screen.
+// Nuphos. There is one screen, and every conversation on this computer shows the
+// same one (#5547). Opening it records the session the way a Box's desktop does
+// (desktop-session.mjs), and the stream touches that record every minute while
+// someone watches; one nobody has watched for IDLE_MS is dropped, and a stream
+// whose record went ends (vnc-stream.ts). Unlike a Box, nothing pauses the
+// agent's input tools here while the owner has the screen.
 //
 // A Linux computer on an X11 session hands its own screen over the same way, with
 // TigerVNC's x0vncserver as the host (#5321). Wayland is not supported yet.
+//
+// Windows has no host to bundle, so the app serves its own screen from this process instead
+// (windows-screen.ts): there is no socket and nothing to start, and everything else here — the
+// record, the owner check, the handover, the idle screen — is the same.
 
 import { spawn } from 'node:child_process'
-import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import path from 'node:path'
 
-import { onPath, watchDesktops, withDesktopRequests } from './desktop-pool.ts'
+import { onPath, sessionFile, watchDesktops, withDesktopRequests } from './desktop-pool.ts'
 import { VncStream } from './vnc-stream.ts'
+import { WindowsScreen } from './windows-screen.ts'
 
 import type { ChildProcess } from 'node:child_process'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
@@ -31,8 +36,6 @@ const SCREEN = 0
 const START_MS = 5_000
 /** Three missed touches from vnc-stream.ts: nobody watches. */
 const IDLE_MS = 3 * 60_000
-
-const lockFile = (pool: string) => path.join(pool, `${String(SCREEN)}.lock`)
 
 export const screenSocket = (pool: string) => path.join(pool, `${String(SCREEN)}.sock`)
 
@@ -44,12 +47,21 @@ export const screenSocket = (pool: string) => path.join(pool, `${String(SCREEN)}
 const X11_HOSTS = ['X0tigervnc', 'x0vncserver']
 const x11Host = (PATH?: string) => X11_HOSTS.find((command) => onPath(command, PATH))
 
-/** Whether this is a Linux computer whose own X11 screen x0vncserver can serve; a desktop pool's sessions have their own (desktop-pool.ts). */
+/** Whether this is a Linux computer whose own X11 screen x0vncserver can serve; one with a desktop pool shows that instead (desktop-pool.ts). */
 export const linuxScreen = (env = process.env) =>
   Boolean(env.DISPLAY) &&
   !env.WAYLAND_DISPLAY &&
   !env.NUPHOS_DESKTOP_POOL &&
   Boolean(x11Host(env.PATH))
+
+/**
+ * Whether this computer has an own screen to hand over: a Mac, a Linux computer on X11, or
+ * Windows under the app, which serves its screen itself and so cannot do it from the CLI.
+ */
+const ownScreen = (platform: string, env: NodeJS.ProcessEnv, versions: NodeJS.ProcessVersions) =>
+  platform === 'darwin' ||
+  (platform === 'linux' && linuxScreen(env)) ||
+  (platform === 'win32' && Boolean(versions.electron))
 
 /**
  * The pool directory for this computer's own screen, or null where there is none
@@ -60,38 +72,40 @@ export function enableMacScreen(
   changed: () => void,
   platform = process.platform,
   env = process.env,
+  versions = process.versions,
 ): string | null {
-  if (platform !== 'darwin' && !(platform === 'linux' && linuxScreen(env))) return null
+  if (!ownScreen(platform, env, versions)) return null
   const pool = path.join(dataDir, 'desktops')
 
   watchDesktops(pool, changed)
-  // Frees an idle lock; the watcher then reports the screen gone.
-  setInterval(() => holder(pool), 60_000).unref()
+  // Drops idle records; the watcher then reports them gone.
+  setInterval(() => viewers(pool), 60_000).unref()
 
   return pool
 }
 
-/** The session holding the screen; a lock nobody has watched for IDLE_MS is freed. */
-function holder(pool: string, now = Date.now()): string | undefined {
-  try {
-    if (now - statSync(lockFile(pool)).mtimeMs > IDLE_MS) {
-      rmSync(lockFile(pool), { force: true })
+/** The sessions the screen is open for; a record nobody has watched through for IDLE_MS is dropped. */
+function viewers(pool: string, now = Date.now()): string[] {
+  return readdirSync(pool).flatMap((name) => {
+    const file = path.join(pool, name)
 
-      return undefined
+    try {
+      if (!name.endsWith('.session')) return []
+      if (now - statSync(file).mtimeMs <= IDLE_MS)
+        return [(JSON.parse(readFileSync(file, 'utf8')) as { sessionId: string }).sessionId]
+      rmSync(file, { force: true })
+    } catch {
+      // Dropped meanwhile.
     }
 
-    return (JSON.parse(readFileSync(lockFile(pool), 'utf8')) as { sessionId?: string }).sessionId
-  } catch {
-    return undefined
-  }
+    return []
+  })
 }
 
-/** What the tunnel status says: the session holding the screen, that it opens on request, and that it is this computer's own. */
+/** What the tunnel status says: the screen once per session it is open for, that it opens on request, and that it is this computer's own. */
 export function macScreenStatus(pool: string, now = Date.now()) {
-  const sessionId = holder(pool, now)
-
   return {
-    desktops: sessionId ? [{ display: SCREEN, sessionId }] : [],
+    desktops: viewers(pool, now).map((sessionId) => ({ display: SCREEN, sessionId })),
     desktopOpen: true,
     ownScreen: true,
   }
@@ -193,30 +207,32 @@ export function stopHost(): void {
 
 process.once('exit', stopHost)
 
-/** Hands the screen to `sessionId` once its host runs and no other conversation watches it. */
+/** Opens the screen for `sessionId` once its host runs. */
 export async function openMacScreen(
   pool: string,
   sessionId: string,
   start: () => Promise<void>,
 ): Promise<number> {
   await start()
-  // Checked after starting, with nothing awaited before the write: two opens cannot both win.
-  const held = holder(pool)
-
-  if (held && held !== sessionId)
-    throw new Error('This computer’s screen is open in another agent. Close it there first.')
-  writeFileSync(lockFile(pool), JSON.stringify({ sessionId, since: Date.now() }), { mode: 0o600 })
+  writeFileSync(sessionFile(pool, sessionId), JSON.stringify({ sessionId, since: Date.now() }), {
+    mode: 0o600,
+  })
 
   return SCREEN
 }
 
-/** The screen host: a Mac's bundled binary, or TigerVNC's on Linux. */
+/**
+ * The screen host: a Mac's bundled binary, TigerVNC's on Linux, or on Windows the bundled Cua
+ * Driver, which the app's own screen takes its viewer's pointer and keys to (windows-screen.ts).
+ */
 export const screenHost = (
   bundleRoot: string,
   platform = process.platform,
   PATH = process.env.PATH,
 ) =>
-  platform === 'linux' ? (x11Host(PATH) ?? 'x0vncserver') : path.join(bundleRoot, 'mac-screen-host')
+  platform === 'linux'
+    ? (x11Host(PATH) ?? 'x0vncserver')
+    : path.join(bundleRoot, platform === 'win32' ? 'cua-driver.exe' : 'mac-screen-host')
 
 /** The CLI's screen host: screenHost, a Mac's holding its own permissions, or e2e's stand-in. */
 export function cliMacScreenHost(
@@ -249,18 +265,29 @@ export function macScreenDeps(
     ask?: () => void
   },
   instances?: (request: unknown) => Promise<unknown>,
+  platform = process.platform,
 ) {
+  // Windows serves its screen in this process: there is no host to start, and a viewer's
+  // connection is that screen itself.
+  const windows = platform === 'win32'
+
   return {
     instances: withDesktopRequests(
       (sessionId) =>
         openMacScreen(pool, sessionId, () => {
           host.ask?.()
 
-          return startHost(pool, host.binary(), host.ownPermissions)
+          return windows ? Promise.resolve() : startHost(pool, host.binary(), host.ownPermissions)
         }),
       instances,
     ),
-    connectVnc: () => new VncStream(pool, () => screenSocket(pool), host.handOver, host.owner),
+    connectVnc: () =>
+      new VncStream(
+        pool,
+        () => (windows ? new WindowsScreen(host.binary()) : connect(screenSocket(pool))),
+        host.handOver,
+        host.owner,
+      ),
     status: () => ({ ...status(), ...macScreenStatus(pool) }),
   }
 }

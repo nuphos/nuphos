@@ -129,7 +129,8 @@ fun ConversationScreen(
     // A chat named by a link before the list knew it: show it as a chat once its detail says so.
     if (session.isChannel) {
         ai.nuphos.android.ui.chats.ChannelScreen(sessionId = sessionId, onBack = onBack, onLink = rememberLinkHandler(nav),
-            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
+            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
+            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
         return
     }
     val auth = LocalAuthSession.current
@@ -189,7 +190,7 @@ fun ConversationScreen(
         store.pendingPrompt = null
         if (fresh && prompt != null) {
             session.send(prompt)
-        } else if (!session.loaded) {
+        } else if (session.needsLoad) {
             session.load()
         }
     }
@@ -239,8 +240,10 @@ fun ConversationScreen(
     val openLink = rememberLinkHandler(nav)
 
     var showTriggers by remember(sessionId) { mutableStateOf(false) }
+    // A Trigger's Edit starts a message to the agent; the composer below picks it up.
+    var triggerEditDraft by remember(sessionId) { mutableStateOf<String?>(null) }
     if (showTriggers && auth.token != null) {
-        ConversationTriggersSheet(auth.token!!, session.teamId, sessionId) { showTriggers = false }
+        ConversationTriggersSheet(auth.token!!, session.teamId, sessionId, onEdit = { triggerEditDraft = it }) { showTriggers = false }
     }
     var showSummary by remember(session, selectedTeamId) { mutableStateOf(false) }
     val summaryToken = auth.token
@@ -262,6 +265,8 @@ fun ConversationScreen(
         )
     }
     val chatCanvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
+    var desktop by remember(session, store.workspaceRevision) { mutableStateOf(false) }
+    ai.nuphos.android.desktop.ConversationDesktopLayout(session, store, desktop, onClose = { desktop = false }) {
     Scaffold(
         containerColor = chatCanvas,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -278,13 +283,11 @@ fun ConversationScreen(
                             val label = session.runtimeDeviceLabel
                             if (session.agentRuntime != null || label != null) {
                                 val runtimeLabel = stringResource(R.string.chat_runtime_description, ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label))
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (ai.nuphos.android.model.BotFaces.face(session.sessionId) != null) ai.nuphos.android.ui.components.RuntimeMark(session.agentRuntime)
-                                    Text(ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label), style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        modifier = Modifier.semantics { contentDescription = runtimeLabel })
-                                }
+                                // The avatar carries the runtime mark, so the line under the title is text only, as on iOS.
+                                Text(ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { contentDescription = runtimeLabel })
                             }
                         }
                     }
@@ -299,7 +302,8 @@ fun ConversationScreen(
                             Icon(painterResource(R.drawable.ic_task_summary), stringResource(R.string.chat_summary_open))
                         }
                     }
-                    ConversationMenu(session, store, onBack, onChooseRuntime = { showAgent = true })
+                    ConversationMenu(session, store, onBack, onOpenDesktop = { desktop = true }, onOpenConversation = rememberLinkHandler(nav),
+                        onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } }, onChooseRuntime = { showAgent = true })
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = chatCanvas),
             )
@@ -418,6 +422,17 @@ fun ConversationScreen(
                             draft.write("")
                         }
                     }
+                    LaunchedEffect(triggerEditDraft, draft) {
+                        val text = triggerEditDraft ?: return@LaunchedEffect
+                        if (draft != null) runCatching {
+                            // Put the request in front of what the person already typed instead of dropping it.
+                            val existing = draftApp.incomingShares.text(draft.key) ?: draft.text
+                            val merged = if (existing.startsWith(text)) existing else text + existing.trimStart()
+                            draftApp.incomingShares.writeText(draft.key, merged)
+                            draft.write(merged)
+                        }
+                        triggerEditDraft = null
+                    }
                     val quotas = ai.nuphos.android.ui.agent.rememberRuntimeQuotas(draftAuth.token, session.teamId)
                     if (showAgent && draftAuth.token != null && draftAuth.aiAllowed) {
                         val generation = draftAuth.generation
@@ -470,7 +485,7 @@ fun ConversationScreen(
                         }
                         onDispose { session.deactivateQueue() }
                     }
-                    LaunchedEffect(session, resumed, queueGeneration, queueWorkspace, queueConsent, session.loaded, session.isStreaming, session.queuedSends, session.sendQueues, session.runtimeObservation?.phase) {
+                    LaunchedEffect(session, resumed, queueGeneration, queueWorkspace, queueConsent, session.loaded, session.isStreaming, session.queuedSends, session.sendQueues, session.runtimeObservation?.phase, session.messages) {
                         if (resumed) while (true) {
                             session.serverQueue.refresh()
                             if (session.serverQueue.items.isEmpty() && !session.isStreaming && !session.sendQueues) break
@@ -547,6 +562,8 @@ fun ConversationScreen(
                 }
             }
         }
+    }
+
     }
 
     toolDetail?.let { part ->

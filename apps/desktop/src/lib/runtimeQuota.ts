@@ -106,3 +106,12 @@ export function quotaDetailLines(
 
   return quota.windows.map((window) => quotaWindowLine(window, now))
 }
+
+/**
+ * Usage of a runtime on a Vault token. Anthropic reports usage for a Claude login only: a
+ * `claude setup-token` token lacks the `user:profile` scope its usage endpoint asks for.
+ */
+export const vaultUsage = (quota: RuntimeQuota | undefined, onVault: boolean) =>
+  onVault && quota && !quota.available
+    ? { ...quota, reason: t('Not reported for Vault tokens') }
+    : quota

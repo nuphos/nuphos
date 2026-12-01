@@ -581,10 +581,7 @@ jobs:
           sudo mount -o loop "$disk" "$mountpoint"
           trap 'sudo umount "$mountpoint"; rm -f "$disk"; rmdir "$mountpoint" "$workdir"' EXIT
           sudo chown "$(id -u):$(id -g)" "$mountpoint"
-          # ext4 metadata consumes space too; size the filler from the actual filesystem.
-          fill_bytes=$(python3 -c 'import os,sys; s=os.statvfs(sys.argv[1]); print(int((s.f_blocks * 0.94 - (s.f_blocks - s.f_bfree)) * s.f_frsize))' "$mountpoint")
-          test "$fill_bytes" -gt 0
-          fallocate -l "$fill_bytes" "$mountpoint/fill"
+          # run-real-disk.ts fills the disk once Desktop has started (#5448).
           E2E_DISK_HOME="$mountpoint" E2E_DISK_FILL="$mountpoint/fill" xvfb-run --auto-servernum bun scripts/e2e/run-real-disk.ts
       - name: Upload real-disk screenshots
         if: always() && matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk
@@ -779,7 +776,9 @@ jobs:
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
       - name: Run tests
-        timeout-minutes: 3
+        # The hosted Mac takes 2 to 3 minutes here, where the swiftc builds in
+        # mac-screen-host.test.mjs run; 3 minutes left no room for a slow runner.
+        timeout-minutes: 5
         working-directory: apps/desktop
         run: pnpm test
       # On macOS this also compiles the native addon (apps/desktop/native).

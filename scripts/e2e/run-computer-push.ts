@@ -162,9 +162,38 @@ try {
   assert(offline[0].at - disconnected >= 120_000, 'full grace period elapsed')
   await new Promise((done) => setTimeout(done, 3000))
   assert.equal(pushes().length, 1, 'unsubscribed computer remains silent')
-  await online('subscribed-computer')
+  const back = await online('subscribed-computer')
+
   await until('recovery push', async () => pushes().length === 2)
   assert.equal(pushes()[1].request.payload.aps.alert.title, 'subscribed-computer is back online')
+  // #4489: its Claude Code signs in, then its login expires. The owner hears that too.
+  const reportAgent = (loggedIn: boolean) =>
+    back.send(
+      JSON.stringify({
+        t: 'status',
+        status: { agents: { 'claude-code': { cli: { installed: true, loggedIn } } } },
+      }),
+    )
+
+  reportAgent(true)
+  await new Promise((done) => setTimeout(done, 1000))
+  assert.equal(pushes().length, 2, 'a signed-in agent sends nothing')
+  reportAgent(false)
+  await until('sign-out push', async () => pushes().length === 3)
+  const signedOut = pushes()[2].request
+
+  assert.equal(
+    signedOut.payload.aps.alert.title,
+    'Claude Code is signed out on subscribed-computer',
+  )
+  const me = await request('GET', '/auth/me')
+  const ownerId = me.user?.id ?? me.id
+
+  // Its own collapse id, so the computer's next presence alert does not replace it.
+  assert.equal(
+    signedOut.collapseId,
+    `computer:subscribed-computer:signed_out:local_${ownerId}_subscribed-computer`,
+  )
   console.log(
     JSON.stringify(
       { result: 'PASS', offlineDelayMs: offline[0].at - disconnected, pushes: pushes(), artifacts },

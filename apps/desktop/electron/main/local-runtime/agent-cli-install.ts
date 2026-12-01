@@ -1,12 +1,15 @@
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 
+import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
+
 import {
   envValue,
   executable,
   forgetWindowsStorePackages,
   powershellPath,
 } from './agent-cli-apps.ts'
+import { LOCAL_AGENT_NAMES } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -24,6 +27,7 @@ export const INSTALLABLE = [
   'opencode',
   'dsh',
   'cursor',
+  'codebuddy',
 ] as const
 
 type Installable = (typeof INSTALLABLE)[number]
@@ -35,6 +39,7 @@ const NPM_PACKAGE = {
   opencode: 'opencode-ai',
   // Every release so far is a prerelease, which a bare name never matches.
   dsh: '@deepseek-ai/dsh@latest',
+  codebuddy: '@tencent-ai/codebuddy-code',
 }
 
 /** The vendors whose own script installs their CLI: macOS and Linux, then Windows if it runs there. */
@@ -83,14 +88,12 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
     }
   }
 
+  // Its npm command is a .cmd there, which the shim cannot start without a shell.
+  if (windows && provider === 'codebuddy') return null
   const npm = onPath('npm', env)
   const pkg = NPM_PACKAGE[provider as keyof typeof NPM_PACKAGE]
 
-  // A .cmd runs only through cmd.exe, which splits an unquoted path such as C:\Program Files.
-  if (npm)
-    return npm.endsWith('.cmd')
-      ? { file: `"${npm}"`, args: ['install', '-g', pkg], shell: true }
-      : { file: npm, args: ['install', '-g', pkg] }
+  if (npm) return cmdShell(npm, ['install', '-g', pkg])
   // Without Node.js, Windows gets Codex from the ChatGPT app, which ships codex.exe.
   const winget = windows && provider === 'codex' ? onPath('winget', env) : null
 
@@ -124,8 +127,8 @@ export function installAgentCli(
   if (!command)
     return Promise.reject(
       new Error(
-        provider === 'cursor'
-          ? 'Cursor runs as a local runtime on macOS and Linux.'
+        provider === 'cursor' || provider === 'codebuddy'
+          ? `${LOCAL_AGENT_NAMES[provider]} runs as a local runtime on macOS and Linux.`
           : 'Install Node.js from https://nodejs.org there, then try again.',
       ),
     )

@@ -54,23 +54,34 @@ async function ready(userId: string, sessionId: string, target: AgentConversatio
 /**
  * The runtime did not answer, so a turn started now would fail. Its head waits for the
  * runtime to reattach, as it does for an offline computer; after the same grace its
- * senders are told.
+ * senders are told. `waiting` when the head was not taken from the queue (a person's send).
  */
-async function holdForReattach(target: AgentConversation, head: PendingUserMessage[]) {
+async function holdForReattach(
+  target: AgentConversation,
+  head: PendingUserMessage[],
+  waiting = false,
+) {
   const [first, ...rest] = head
 
   if (!first) return
   if (withinOfflineGrace(first)) {
-    await requeueTurnQueue(target.userId, target.sessionId, rest, {
-      ...first,
-      offlineSince: first.offlineSince ?? new Date().toISOString(),
-    })
+    await requeueTurnQueue(
+      target.userId,
+      target.sessionId,
+      rest,
+      { ...first, offlineSince: first.offlineSince ?? new Date().toISOString() },
+      undefined,
+      waiting,
+    )
 
     return
   }
+  const told = waiting ? await takePendingUserMessages(target.userId, target.sessionId, head) : head
+
+  if (told.length === 0) return
   await reportUndelivered(
     { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
-    head,
+    told,
     'was not sent: the computer running this agent did not reconnect.',
     new AppError(409, 'runtime_offline', 'The computer running this agent did not reconnect.'),
   )
@@ -134,10 +145,10 @@ export async function startQueuedTurn(
 
   try {
     const queue = await listPendingUserMessages(userId, sessionId)
-    const next = queueHead(queue, userId)[0]
+    const next = queueHead(queue, userId)
 
     // Someone was asked to sign its agent in: their sign-in starts it (sign-in-settle).
-    const ask = next?.chat ? openSignInRequest(target) : null
+    const ask = next[0]?.chat ? openSignInRequest(target) : null
 
     if (ask) {
       releaseWhenAskLapses(`${userId}:${sessionId}`, ask, () => {
@@ -148,7 +159,17 @@ export async function startQueuedTurn(
     }
 
     if (await waitForBox(userId, sessionId, target, queue)) return
-    const head = await takePendingUserMessages(userId, sessionId, queueHead(queue, userId))
+    const send = next[0]?.chat ? { ...next[0], chat: next[0].chat } : undefined
+
+    // A person's send stays in the queue, listed and able to be taken back, until
+    // its agent starts on it (queuedHandOff).
+    if (send && target?.teamId) {
+      if (runtime.detached) await holdForReattach(target, [send], true)
+      else handedOff = await launchChat(target, send, release)
+
+      return
+    }
+    const head = await takePendingUserMessages(userId, sessionId, next)
     const first = head[0]
 
     if (!first) {
@@ -172,11 +193,6 @@ export async function startQueuedTurn(
     }
     if (runtime.detached) {
       await holdForReattach(target, head)
-
-      return
-    }
-    if (first.chat) {
-      handedOff = await launchChat(target, { ...first, chat: first.chat }, release)
 
       return
     }
@@ -232,6 +248,8 @@ async function launchChat(
 
   if (!member || !(await canReplyIn(target, actorUserId))) {
     logEvent('warn', 'agent.pending_messages.queued_dropped', { ...fields, reason: 'no_access' })
+    if (!(await takePendingUserMessages(target.userId, target.sessionId, [item])).length)
+      return false
     await reportUndelivered(
       { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
       [item],
@@ -253,12 +271,19 @@ async function launchChat(
     const failing = passesSoon(error)
 
     if (failing ? withinOfflineGrace(item) : mayStartLater(error))
-      await requeueTurnQueue(target.userId, target.sessionId, [], {
-        ...item,
-        // Only an unbroken run of such tries counts toward the grace.
-        offlineSince: failing ? (item.offlineSince ?? new Date().toISOString()) : undefined,
-      })
-    else
+      await requeueTurnQueue(
+        target.userId,
+        target.sessionId,
+        [],
+        {
+          ...item,
+          // Only an unbroken run of such tries counts toward the grace.
+          offlineSince: failing ? (item.offlineSince ?? new Date().toISOString()) : undefined,
+        },
+        undefined,
+        true,
+      )
+    else if ((await takePendingUserMessages(target.userId, target.sessionId, [item])).length)
       await reportUndelivered(
         { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
         [item],

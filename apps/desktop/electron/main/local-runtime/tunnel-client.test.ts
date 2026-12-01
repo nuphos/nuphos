@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { AUTO_INSTALL_IDLE_SECONDS, shouldAutoInstall } from '../auto-update.ts'
+
+import { askInTurn } from './runtime-turn.ts'
 import { RuntimeTaskActivity } from './sleep-prevention.ts'
 import { RuntimeTunnelClient, TUNNEL_IDLE_TIMEOUT_MS } from './tunnel-client.ts'
 
@@ -562,32 +565,99 @@ test('dock terminals have a distinct capability and never fall through to local 
   client.stop()
 })
 
-test('task activity follows real prompt frames, concurrent streams and disconnect cleanup', () => {
-  const { client, backend, runtimes, activity } = setup()
+/** An openab whose control connection answers `_openab/runtime/state` with `turn()`. */
+function openab(turn: () => boolean) {
+  const socket = new FakeSocket()
+  const sent = socket.send.bind(socket)
 
-  backend().emit('open')
-  const receive = (frame: object) => backend().emit('message', { data: JSON.stringify(frame) })
+  socket.send = (data) => {
+    sent(data)
+    const { id, method } = JSON.parse(data) as { id: number; method: string }
+    const result =
+      method === 'initialize' ? {} : { sessions: [{ state: turn() ? 'active' : 'idle' }] }
+
+    queueMicrotask(() => socket.emit('message', { data: JSON.stringify({ id, result }) }))
+  }
+  queueMicrotask(() => socket.emit('open'))
+
+  return socket
+}
+
+test('a turn still running across a tunnel reconnect holds off the Desktop update (#5543)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let turn = true
+  const backends: FakeSocket[] = []
+  const asked: string[] = []
+  const activity = new RuntimeTaskActivity()
+  const client = new RuntimeTunnelClient({
+    activity,
+    connectBackend: () => {
+      backends.push(new FakeSocket())
+
+      return backends.at(-1) as FakeSocket
+    },
+    connectRuntime: (purpose, provider, instanceId) => {
+      if (purpose !== 'control') return new FakeSocket()
+      asked.push(instanceId ?? provider)
+
+      return openab(() => turn)
+    },
+    status: () => ({
+      agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } },
+      instances: [{ instanceId: 'second', provider: 'codex', label: 'Second' }],
+    }),
+  })
+  const receive = (frame: object) =>
+    backends.at(-1)?.emit('message', { data: JSON.stringify(frame) })
+  // What the Desktop decides (auto-update-electron.ts); the CLI host: update-across-reconnect.test.ts.
+  const desktopInstalls = async () =>
+    shouldAutoInstall({
+      enabled: true,
+      ready: true,
+      failedBefore: false,
+      busy: await activity.refresh(),
+      idleSeconds: AUTO_INSTALL_IDLE_SECONDS,
+    })
 
   try {
+    client.start()
+    backends.at(-1)?.emit('open')
     receive({ t: 'open', s: 'a', purpose: 'transport' })
+    receive({ t: 'data', s: 'a', d: '{"id":7,"method":"session/prompt"}' })
+    assert.equal(await desktopInstalls(), false)
+    // The backend restarts; the tunnel comes back and resumes the session, sending no prompt.
+    backends.at(-1)?.emit('close', { code: 1012 })
+    t.mock.timers.tick(10_000)
+    backends.at(-1)?.emit('open')
     receive({ t: 'open', s: 'b', purpose: 'transport' })
-    assert.equal(activity.busy(), false)
-    runtimes[0]?.socket.emit('open')
-    runtimes[1]?.socket.emit('open')
-    receive({ t: 'data', s: 'a', d: '{"id":1,"method":"session/prompt"}' })
-    receive({ t: 'data', s: 'b', d: '{"id":1,"method":"session/prompt"}' })
+    receive({ t: 'data', s: 'b', d: '{"id":1,"method":"session/resume"}' })
     assert.equal(activity.busy(), true)
-    runtimes[0]?.socket.emit('message', { data: '{"id":1,"result":{}}' })
-    assert.equal(activity.busy(), true)
-    receive({ t: 'close', s: 'b' })
-    assert.equal(activity.busy(), false)
-    receive({ t: 'data', s: 'a', d: '{"id":2,"method":"session/prompt"}' })
-    assert.equal(activity.busy(), true)
-    client.stop()
-    assert.equal(activity.busy(), false)
+    assert.equal(await desktopInstalls(), false)
+    // The turn ends: the next check installs.
+    turn = false
+    assert.equal(await desktopInstalls(), true)
+    // Each check asks every agent running here, the added ones too.
+    assert.deepEqual(asked, Array(3).fill(['claude-code', 'second']).flat())
   } finally {
     client.stop()
   }
+})
+
+test('an agent that does not answer counts as idle', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const silent = new FakeSocket()
+  const asking = askInTurn(silent)
+
+  silent.emit('open')
+  t.mock.timers.tick(3_000)
+  assert.equal(await asking, false)
+  assert.equal(silent.closed, true)
+  const refusing = new FakeSocket()
+  const refused = askInTurn(refusing)
+
+  refusing.emit('open')
+  refusing.emit('message', { data: '{"id":1,"error":{"code":-32003}}' })
+  assert.equal(await refused, false)
 })
 
 test('instance RPC shares the tunnel and returns one result then closes', async () => {

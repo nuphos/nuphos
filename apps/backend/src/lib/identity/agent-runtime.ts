@@ -1,6 +1,5 @@
 import { ObjectId as MongoObjectId } from 'mongodb'
 
-import { upsertCachedTeam } from '@/lib/agent/directory'
 import { runtimeProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { mapTeam, teams } from '@/lib/identity/shared'
 
@@ -23,11 +22,8 @@ export async function setTeamAgentRuntime(
   )
 
   if (!result) return null
-  const mapped = mapTeam(result)
 
-  upsertCachedTeam(mapped)
-
-  return mapped
+  return mapTeam(result)
 }
 
 export async function getTeamAgentRuntime(teamId: string): Promise<TeamAgentRuntime> {

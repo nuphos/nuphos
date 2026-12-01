@@ -116,6 +116,8 @@ enum AgentChatAPI {
         var bundleId: String
         var liveActivityStartToken: String?
         var computerAlerts: Bool
+        /// The picked app icon, which the Live Activity shows.
+        var appIcon: String
         var platform = "ios"
     }
 
@@ -135,6 +137,11 @@ enum AgentChatAPI {
     /// `PUT /push/live-activities` — puts the conversation on the phone's card.
     static func registerLiveActivity(token: String, activity: LiveActivityToken) async throws {
         try await send("PUT", "push/live-activities", token: token, body: activity, timeout: 15)
+    }
+
+    /// `DELETE /push/live-activities/:token`: the card was dismissed or ended.
+    static func unregisterLiveActivity(token: String, liveActivityToken: String) async throws {
+        try await send("DELETE", "push/live-activities/\(liveActivityToken)", token: token, body: Optional<Int>.none, timeout: 10)
     }
 
     /// `DELETE /push/devices/:token`.
@@ -555,15 +562,15 @@ enum AgentChatAPI {
     @discardableResult
     static func send<B: Encodable>(
         _ method: String, _ path: String, query: [URLQueryItem] = [], token: String, body: B?, encodeNulls: Bool = false,
-        timeout: TimeInterval = 30
+        timeout: TimeInterval = 30, zipBody: Data? = nil
     ) async throws -> Data {
         try await StepUp.retrying(token: token) {
-            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout)
+            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody)
         }
     }
 
     private static func sendOnce<B: Encodable>(
-        _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval
+        _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval, zipBody: Data?
     ) async throws -> Data {
         var components = URLComponents(url: NuphosAPI.baseURL(for: token).appending(path: path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { components.queryItems = query }
@@ -574,7 +581,10 @@ enum AgentChatAPI {
         request.setValue(clientVersion, forHTTPHeaderField: "x-atlas-client")
         request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = timeout
-        if let body {
+        if let zipBody {
+            request.setValue("application/zip", forHTTPHeaderField: "content-type")
+            request.httpBody = zipBody
+        } else if let body {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
             let data = try encoder.encode(body)
             if path.hasSuffix("/transcript") { try ChatPayload.check(data) }

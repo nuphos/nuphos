@@ -21,7 +21,6 @@
     <string name="chats_question_heading_integration">需要集成</string>
     <string name="chats_question_heading_tradeoff">权衡取舍</string>
     <string name="chats_question_heading_decision">需要决策</string>
-    <string name="chats_file_open_failed">无法打开文件，请重试。</string>
     <string name="chats_file_save_failed">无法保存文件，请重试。</string>
     <string name="chats_retry_attachments">重试附件</string>
     <string name="chats_file_open">打开 %1$s</string>
@@ -49,6 +48,7 @@
     <string name="chats_scroll_to_latest">滚动到最新消息</string>
     <string name="chats_post_actions">消息操作</string>
     <string name="chats_select_text">选择文本</string>
+    <string name="chats_answered_in_inbox">已在收件箱回答</string>
     <string name="chats_reply">回复</string>
     <string name="chats_copy">复制</string>
     <string name="chats_usage_resets">用量%1$s。</string>

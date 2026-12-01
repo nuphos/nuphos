@@ -61,6 +61,7 @@ fun RuntimesPage() {
         var adding by remember { mutableStateOf<RuntimeGroup?>(null) }
         var managing by remember { mutableStateOf(false) }
         var runtimeId by remember { mutableStateOf<String?>(null) }
+        var desktopRuntimeId by remember { mutableStateOf<String?>(null) }
         DisposableEffect(observations, setup) { onDispose { observations.close(); setup.close() } }
         LaunchedEffect(observations, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -70,6 +71,7 @@ fun RuntimesPage() {
         if (current()) {
         RuntimeInventory(observations,
             onRuntime = { setup.clearSignInFocus(); runtimeId = it; managing = true }, onAdd = { adding = it }, onConnect = { guide = true }, resume = { BoxResumeButton(it, observations::refresh) },
+            onDesktop = { desktopRuntimeId = it },
             deleteBox = { device ->
                 if (!current()) throw CancellationException()
                 try {
@@ -79,6 +81,11 @@ fun RuntimesPage() {
                     throw CancellationException()
                 }
             })
+        desktopRuntimeId?.let { id ->
+            ai.nuphos.android.desktop.ComputerDesktopScreen(team.id, id, agents, eligible = {
+                current() && observations.devices.any { it.online && it.desktopRuntimeId == id }
+            }) { desktopRuntimeId = null }
+        }
         if (guide) ConnectComputerFlow { guide = false; observations.refresh() }
         adding?.let { target ->
             val device = observations.devices.firstOrNull { it.id == target.device?.id }
@@ -124,6 +131,7 @@ fun RuntimesPage() {
 @Composable
 fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (RuntimeGroup) -> Unit = {}, onConnect: (() -> Unit)? = null, resume: (@Composable (RuntimeDevice) -> Unit)? = null,
     deleteBox: (suspend (RuntimeDevice) -> Unit)? = null,
+    onDesktop: ((String) -> Unit)? = null,
 ) {
     val deleteScope = rememberCoroutineScope()
     var confirmingBox by remember { mutableStateOf<RuntimeDevice?>(null) }
@@ -205,6 +213,14 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                 Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
                     Column {
                         RuntimeInventoryHost(group)
+                        val desktopId = group.device?.takeIf { it.online }?.desktopRuntimeId
+                        if (desktopId != null && onDesktop != null) {
+                            TextButton(onClick = { onDesktop(desktopId) }, modifier = Modifier.padding(start = 60.dp)) {
+                                Icon(Icons.Outlined.Computer, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.shell_desktop))
+                            }
+                        }
                         group.device?.let { device -> resume?.let { Column(Modifier.padding(start = 60.dp, end = 20.dp, bottom = 8.dp)) { it(device) } } }
                         group.runtimes.forEach { runtime ->
                             HorizontalDivider(Modifier.padding(start = 60.dp, end = 20.dp), thickness = (1f / androidx.compose.ui.platform.LocalDensity.current.density).dp, color = MaterialTheme.colorScheme.outlineVariant)

@@ -40,7 +40,7 @@ export function serializeTimelineEvents(
   return events.filter(isShown).map((event) => {
     const at = event.at.toISOString()
 
-    // No one did this: the channel's loop guard did.
+    // No one did this: the channel's old loop guard did. Kept for chats from before #5454.
     if (event.kind === 'agents_paused')
       return {
         kind: event.kind,

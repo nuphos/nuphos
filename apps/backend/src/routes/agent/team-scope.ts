@@ -177,6 +177,7 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       resendIntegrationIds: [],
       trelloIntegrationIds: [],
       posthogIntegrationIds: [],
+      figmaIntegrationIds: [],
       plaudAccountIds: [],
       deviceIds: [],
     }
@@ -220,6 +221,7 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'posthogIntegrationIds',
     ),
     plaudAccountIds: normalizeObjectIdList(raw.plaudAccountIds, 'plaudAccountIds'),
+    figmaIntegrationIds: normalizeObjectIdList(raw.figmaIntegrationIds, 'figmaIntegrationIds'),
     deviceIds: normalizeStringList(raw.deviceIds, 'deviceIds'),
     // Absent stays absent for these: undefined is team-wide reach, unlike an explicit empty list.
     githubInstallationIds: normalizeOptionalStringList(

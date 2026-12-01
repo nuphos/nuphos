@@ -1,5 +1,6 @@
 import { OUTDATED_HOST_HINT } from '@/lib/claude-code-preview/host-minimum-version'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
 
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
@@ -15,12 +16,7 @@ import { portabilityDb } from '@/lib/test/runtime-portability-db'
 import { agentConversations, agentMessages } from './db'
 import { QUEUED_NOTICE_STEER, withChannelPosts } from './channel-wake'
 import { listChannelMentions, readChannelMessages } from './db/channels'
-import {
-  CHANNEL_AGENT_TURN_BUDGET,
-  postAsAgent,
-  postChannelMessage,
-  wakeAfterTurn,
-} from './channel-chat'
+import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
 import { wakeMissedPosts } from './channel-missed-posts'
@@ -31,8 +27,13 @@ import {
   attributionHeader,
   parseMessageMetadata,
   renderAttributedMessage,
+  systemSender,
 } from './message-metadata'
-import { clearPendingUserMessages, enqueuePendingUserMessage } from './pending-messages'
+import {
+  buildPendingUserMessage,
+  clearPendingUserMessages,
+  enqueuePendingUserMessage,
+} from './pending-messages'
 import { listPendingUserMessages } from './pending-queue'
 import { startQueuedTurn } from './queued-turn'
 import { installQueuedTurnStarter } from './session-released'
@@ -41,6 +42,7 @@ import { noteReplyFailed } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
+import type { PendingUserMessage } from './pending-messages'
 import type { TurnRunner } from './turn-runner'
 import type { TeamSession } from '@/lib/claude-code-preview/team-openab-runtime'
 import type * as dbActual from '@/lib/db'
@@ -573,7 +575,6 @@ describe('waking a channel’s agents', () => {
     expect(wokenSessions()).toEqual([])
     await wakeAfterTurn('agent-a')
     expect(wokenSessions()).toEqual(['agent-b'])
-    expect((await channel()).agentTurns).toBe(1)
     // The one notice carries all three posts; a second turn end wakes nobody.
     expect(
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
@@ -582,38 +583,37 @@ describe('waking a channel’s agents', () => {
     expect(wokenSessions()).toEqual(['agent-b'])
   })
 
-  test('agents stop waking each other once the budget is spent, until a person speaks', async () => {
-    for (let turn = 0; turn < CHANNEL_AGENT_TURN_BUDGET + 3; turn++) {
+  test('agents keep waking each other past ten turns, and the channel never says they paused', async () => {
+    for (let turn = 0; turn < 13; turn++) {
       await say('again', agentSpeaker('agent-a'), 'agent-a')
       await catchUp()
     }
-    expect(wokenSessions()).toHaveLength(CHANNEL_AGENT_TURN_BUDGET)
-    await say('keep going')
-    await catchUp()
-    await say('again', agentSpeaker('agent-a'), 'agent-a')
-    expect(wokenSessions()).toHaveLength(CHANNEL_AGENT_TURN_BUDGET + 3)
+    expect(wokenSessions()).toHaveLength(13)
+    const paused = (await channel()).timelineEvents?.filter((e) => e.kind === 'agents_paused')
+
+    expect(paused ?? []).toEqual([])
   })
 
-  test('a post that would wake several agents never overshoots the budget', async () => {
+  test('each agent post wakes every other agent, however long agents talk', async () => {
     await seed('agent-c')
     await agentConversations().updateOne(
       { sessionId: 'channel' },
       { $set: { agentSessionIds: ['agent-a', 'agent-b', 'agent-c'] } },
     )
-    for (let turn = 0; turn < CHANNEL_AGENT_TURN_BUDGET; turn++) {
+    for (let turn = 0; turn < 12; turn++) {
       await say('again', agentSpeaker('agent-a'), 'agent-a')
       await catchUp()
     }
-    expect(wokenSessions()).toHaveLength(CHANNEL_AGENT_TURN_BUDGET)
+    expect(wokenSessions()).toHaveLength(24)
+    expect(wokenSessions().filter((id) => id === 'agent-c')).toHaveLength(12)
   })
 
-  test('a busy agent gets one notice however much is said, and it costs one turn', async () => {
+  test('a busy agent gets one notice however much is said', async () => {
     await say('first')
     await say('second')
     await say('third', agentSpeaker('agent-a'), 'agent-a')
     // agent-b's notice from the first post still waits: nothing new for it.
     expect(wokenSessions()).toEqual(['agent-a', 'agent-b'])
-    expect((await channel()).agentTurns ?? 0).toBe(0)
   })
 
   type Notice = { id: string; source?: string; renderedText: string; metadata?: MessageMetadata }
@@ -899,7 +899,6 @@ describe('a person posting while an agent’s turn runs', () => {
     await say('done', agentSpeaker('agent-a'), 'agent-a')
     expect(steers).toEqual([])
     expect(wokenSessions()).toEqual(['agent-b'])
-    expect((await channel()).agentTurns).toBe(1)
   })
 
   test('a post while another conversation’s wake-up is still starting reaches that turn', async () => {
@@ -1029,6 +1028,13 @@ describe('reading a channel', () => {
     expect(read.note).toContain('You are the only agent in this channel')
   })
 
+  test('tells an agent with other agents in the channel that its posts wake them all', async () => {
+    await say('hi')
+    const read = await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')
+
+    expect(read.note).toContain('every post here, yours included, wakes all of them')
+  })
+
   test('a reply quotes a capped snapshot of its original, which agents read', async () => {
     await say(`deploy ${'x'.repeat(300)}`)
     const quote = await replyQuote(await channel(), 'm1')
@@ -1065,7 +1071,8 @@ describe('reading a channel', () => {
       sender: { type: 'user', id: 'owner', name: 'Owner' },
     })
     expect(first.more).toBe(false)
-    expect(first.note).toBe('')
+    // Two agents read it, so the note says each post wakes the other.
+    expect(first.note).toContain('wakes all of them')
     expect(
       (await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')).messages,
     ).toEqual([])
@@ -1296,20 +1303,7 @@ describe('reading a channel', () => {
   })
 })
 
-describe('the loop guard and mentions', () => {
-  test('the channel says once that agents paused, and a person resets it', async () => {
-    for (let turn = 0; turn < CHANNEL_AGENT_TURN_BUDGET + 3; turn++) {
-      await say('again', agentSpeaker('agent-a'), 'agent-a')
-      await catchUp()
-    }
-    const paused = (await channel()).timelineEvents?.filter((e) => e.kind === 'agents_paused')
-
-    expect(paused).toHaveLength(1)
-    expect(paused?.[0]).toMatchObject({ actorId: 'system', turns: CHANNEL_AGENT_TURN_BUDGET })
-    await say('keep going')
-    expect((await channel()).agentTurns).toBe(0)
-  })
-
+describe('mentions', () => {
   test('an @mention waits in the Inbox until that person posts here', async () => {
     await agentConversations().updateOne(
       { sessionId: 'channel' },
@@ -1554,8 +1548,41 @@ describe('an agent whose computer is offline', () => {
     expect(wakes).toEqual([])
   })
 
-  test('is not woken for agents’ posts alone, nor in a channel it was never woken in', async () => {
+  // Every post wakes the other agents online (#5454), so one it missed while away does too.
+  test('is woken for another agent’s post it missed when its computer is back, and only once', async () => {
     await say('from b', agentSpeaker('agent-b'))
+    await catchUp()
+    wakes = []
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(wokenSessions()).toEqual(['agent-a'])
+
+    // Each connection to the runtime runs this again: the waiting notice keeps it one wake.
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(wokenSessions()).toEqual(['agent-a'])
+  })
+
+  test('an agent’s missed post waits for its running turn to end, as online; a person’s steers it', async () => {
+    await say('from b', agentSpeaker('agent-b'))
+    await catchUp()
+    // Back, and already in a turn its owner started.
+    running.set('agent-a', 'agent-a-owner')
+    wakes = []
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(steers).toEqual([])
+    expect(wokenSessions()).toEqual(['agent-a'])
+
+    running.delete('agent-a')
+    await catchUp()
+    await say('and from a person')
+    await catchUp()
+    running.set('agent-a', 'agent-a-owner')
+    steers.length = 0
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(steers.map((steer) => steer.sessionId)).toEqual(['agent-a'])
+  })
+
+  test('is not woken for its own posts alone, nor in a channel it was never woken in', async () => {
+    await say('from a', agentSpeaker('agent-a'))
     await catchUp()
     wakes = []
     await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
@@ -1572,6 +1599,32 @@ describe('an agent whose computer is offline', () => {
     expect(wakes).toEqual([])
   })
 })
+
+// The turn the wake started, its runtime restarting under it with `answer` said there first.
+async function cutOff(pending: PendingUserMessage[], answer?: string) {
+  const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async (args) => {
+      await enqueuePendingUserMessage(args.userId, args.sessionId, args.message)
+
+      return { mode: 'queued' }
+    },
+    runAgentForTrigger: async () => {
+      if (answer) await postAsAgent('channel', agent, answer)
+
+      return { status: 'completed', finishReason: 'connection-lost' }
+    },
+  })
+  await clearPendingUserMessages('agent-a-owner', 'agent-a')
+  await runTurn(
+    { userId: 'agent-a-owner', teamId: TEAM, targetSessionId: 'agent-a' },
+    agent,
+    'agent.resource',
+    pending,
+  )
+  await new Promise((resolve) => setTimeout(resolve, 20))
+}
 
 // #4061: a wake whose turn a runtime restart cut off said the Bot couldn't reply, beside the
 // answer a later wake was already giving, and left its posts read so nothing asked again.
@@ -1621,5 +1674,45 @@ describe('a channel wake cut off by a runtime restart', () => {
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
     // Asked again, with the same post.
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+  })
+
+  // #5554: the restart came after the Bot's answer, so a second turn answered the same post again.
+  test('is not asked again when the Bot answered in that channel before the restart', async () => {
+    await say('anyone there?')
+    await cutOff(await listPendingUserMessages('agent-a-owner', 'agent-a'), 'here')
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
+    expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toEqual([])
+  })
+
+  test('is asked again when the Bot’s only post there came before that turn', async () => {
+    await say('earlier answer', agentSpeaker('agent-a'), 'agent-a')
+    await say('anyone there?')
+    await cutOff(await listPendingUserMessages('agent-a-owner', 'agent-a'))
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
+    expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+  })
+
+  test('a Trigger fire in the same turn is queued again when the Bot answered the channel', async () => {
+    const triggerId = new ObjectId()
+
+    await memory
+      .collection('agent_triggers')
+      .insertOne({ _id: triggerId, targetSessionId: 'agent-a', enabled: true })
+    await say('anyone there?')
+    const [notice] = await listPendingUserMessages('agent-a-owner', 'agent-a')
+    const fire = buildPendingUserMessage({
+      renderedText: 'Nightly check',
+      source: 'agent.resource',
+      metadata: systemSender(`trigger:${triggerId.toHexString()}`, 'Nightly check'),
+    })
+
+    await cutOff([fire, notice!], 'here')
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
+    expect((await listPendingUserMessages('agent-a-owner', 'agent-a')).map((m) => m.id)).toEqual([
+      fire.id,
+    ])
   })
 })

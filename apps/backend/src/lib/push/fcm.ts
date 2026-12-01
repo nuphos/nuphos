@@ -74,25 +74,41 @@ export async function sendFcmBadge(
   })
 }
 
-export async function sendFcmComputerAlert(
-  projectId: string,
+/**
+ * The collapse ID also travels in `data`: FCM's `collapse_key` only merges messages not yet
+ * delivered, so the app needs it to replace an alert it has already posted, as iOS does.
+ */
+export function fcmComputerAlertMessage(
   token: string,
   accountId: string,
   change: { deviceId: string; title: string; body: string },
-): Promise<FcmResponse> {
-  return sendMessage(projectId, {
+  collapseId: string,
+) {
+  return {
     message: {
       token,
       data: {
         accountId,
         kind: 'computer',
         computerId: change.deviceId,
+        collapseId,
         title: change.title,
         body: change.body,
       },
-      android: { priority: 'HIGH', ttl: '3600s', collapse_key: `computer:${change.deviceId}` },
+      android: { priority: 'HIGH', ttl: '3600s', collapse_key: collapseId },
     },
-  })
+  }
+}
+
+export async function sendFcmComputerAlert(
+  projectId: string,
+  token: string,
+  accountId: string,
+  change: { deviceId: string; title: string; body: string },
+  /** Which alert this one replaces, as on iOS. */
+  collapseId: string,
+): Promise<FcmResponse> {
+  return sendMessage(projectId, fcmComputerAlertMessage(token, accountId, change, collapseId))
 }
 
 export async function sendFcm(projectId: string, request: FcmRequest): Promise<FcmResponse> {
