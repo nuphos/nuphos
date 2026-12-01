@@ -26,17 +26,20 @@ export function useSessionConfig(session: ModelSession | undefined, streaming: b
   const settingsAt = session?.settingsAt
   const sync = useMemo(
     () =>
-      new SessionConfigSync({
-        read: () => api.agentGetSessionConfig(sessionId!, teamId!),
-        write: (selection) =>
-          api.agentSetSessionConfig(sessionId!, teamId!, selection).then((data) => {
-            announceSettingsChanged(sessionId!)
-            // The change's line in the transcript (#3699) shows now, not on the next poll.
-            announceTimelineChange(sessionId!)
+      new SessionConfigSync(
+        {
+          read: () => api.agentGetSessionConfig(sessionId!, teamId!),
+          write: (selection) =>
+            api.agentSetSessionConfig(sessionId!, teamId!, selection).then((data) => {
+              announceSettingsChanged(sessionId!)
+              // The change's line in the transcript (#3699) shows now, not on the next poll.
+              announceTimelineChange(sessionId!)
 
-            return data
-          }),
-      }),
+              return data
+            }),
+        },
+        sessionId && teamId ? `nuphos.heldModelPick.${teamId}.${sessionId}` : undefined,
+      ),
     [sessionId, teamId],
   )
   const state = useSyncExternalStore(sync.subscribe, sync.getSnapshot)
