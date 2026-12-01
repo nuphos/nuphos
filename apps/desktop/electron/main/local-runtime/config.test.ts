@@ -307,11 +307,14 @@ test('an explicit default Keychain override wins over a custom terminal config',
   )
 })
 
+const loginArgv = (env: Record<string, string>) =>
+  JSON.parse(env.OPENAB_RUNTIME_LOGIN_COMMAND ?? 'null') as unknown
+
 test('tunnel sign-in uses bundled wrappers and each provider’s isolated credential directory', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'nuphos-login-wrappers-'))
   // macOS keeps the user's HOME for the Keychain; openab's own HOME stays isolated.
   const prefix =
-    process.platform === 'darwin' ? '/usr/bin/env HOME=/Users/me USERPROFILE=/Users/me ' : ''
+    process.platform === 'darwin' ? ['/usr/bin/env', 'HOME=/Users/me', 'USERPROFILE=/Users/me'] : []
 
   try {
     for (const provider of ['claude-code', 'codex'] as const) {
@@ -320,10 +323,12 @@ test('tunnel sign-in uses bundled wrappers and each provider’s isolated creden
       writeFileSync(wrapper, '')
       const env = agentLoginEnv({ ...launch, provider, bundle: { ...launch.bundle, root } })
 
-      assert.equal(
-        env.OPENAB_RUNTIME_LOGIN_COMMAND,
-        `${prefix}${launch.nodeExecPath} ${wrapper}${provider === 'codex' ? ' --install' : ''}`,
-      )
+      assert.deepEqual(loginArgv(env), [
+        ...prefix,
+        launch.nodeExecPath,
+        wrapper,
+        ...(provider === 'codex' ? ['--install'] : []),
+      ])
       assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined)
       if (provider === 'codex') {
         assert.equal(env.CODEX_EXECUTABLE, launch.cliPath)
@@ -337,7 +342,7 @@ test('tunnel sign-in uses bundled wrappers and each provider’s isolated creden
       writeFileSync(wrapper, '')
       const env = agentLoginEnv({ ...launch, provider, bundle: { ...launch.bundle, root } })
 
-      assert.equal(env.OPENAB_RUNTIME_LOGIN_COMMAND, `${prefix}${launch.nodeExecPath} ${wrapper}`)
+      assert.deepEqual(loginArgv(env), [...prefix, launch.nodeExecPath, wrapper])
       assert.equal(env.NUPHOS_AGENT_EXECUTABLE, launch.cliPath)
       assert.equal(env.NUPHOS_AGENT_HOME, launch.agentHome)
     }
@@ -346,8 +351,32 @@ test('tunnel sign-in uses bundled wrappers and each provider’s isolated creden
   }
 })
 
+// fnm keeps Node under ~/Library/Application Support, and a home can have a space too.
+test('a path with a space still offers sign-in', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'nuphos login wrappers '))
+  const node = '/Users/Jane Doe/Library/Application Support/fnm/node-versions/v22/bin/node'
+  const home = '/Users/Jane Doe'
+
+  try {
+    writeFileSync(path.join(root, 'antigravity-login.mjs'), '')
+    const env = agentLoginEnv({
+      ...launch,
+      provider: 'antigravity',
+      nodeExecPath: node,
+      bundle: { ...launch.bundle, root },
+      env: { ...launch.env, HOME: home },
+    })
+    const prefix =
+      process.platform === 'darwin' ? ['/usr/bin/env', `HOME=${home}`, `USERPROFILE=${home}`] : []
+
+    assert.deepEqual(loginArgv(env), [...prefix, node, path.join(root, 'antigravity-login.mjs')])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test(
-  'macOS sign-in without a usable HOME is left to the computer',
+  'macOS sign-in without a HOME is left to the computer',
   { skip: process.platform !== 'darwin' },
   () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nuphos-login-wrappers-'))
@@ -357,10 +386,7 @@ test(
       const bundled = { ...launch, bundle: { ...launch.bundle, root } }
 
       assert.equal(openabEnv(bundled).HOME, launch.openabHome)
-      assert.deepEqual(
-        agentLoginEnv({ ...bundled, env: { ...launch.env, HOME: '/Users/with space' } }),
-        {},
-      )
+      assert.deepEqual(agentLoginEnv({ ...bundled, env: { ...launch.env, HOME: '' } }), {})
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

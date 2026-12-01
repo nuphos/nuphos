@@ -151,19 +151,18 @@ export function openabConfigToml(launch: LocalRuntimeLaunch): string {
 /**
  * The agent's own sign-in, run by openab when Nuphos asks (the same dialog as a cloud agent).
  * openab's child inherits openab's env, so this carries only the command and the provider's
- * config-dir variables, so the login lands in the runtime's own login. A CLI path with a space
- * cannot be expressed, as `OPENAB_RUNTIME_LOGIN_COMMAND` is whitespace-split argv; such a computer
- * keeps signing in from its own UI.
+ * config-dir variables, so the login lands in the runtime's own login. The command is a JSON
+ * argv, so a path with a space (Node under fnm's `Application Support`) still signs in.
  */
 export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   const name = launch.provider === 'claude-code' ? 'claude' : launch.provider
   const wrapper = path.join(launch.bundle.root, `${name}-login.mjs`)
 
-  if (!existsSync(wrapper) || /\s/u.test(launch.nodeExecPath + wrapper)) return {}
+  if (!existsSync(wrapper)) return {}
   // openab's own HOME is isolated; a macOS login still needs the user's Keychain.
   const home = launch.env.HOME ?? ''
 
-  if (process.platform === 'darwin' && (!home || /\s/u.test(home))) return {}
+  if (process.platform === 'darwin' && !home) return {}
   const prefix =
     process.platform === 'darwin' ? ['/usr/bin/env', `HOME=${home}`, `USERPROFILE=${home}`] : []
 
@@ -172,12 +171,12 @@ export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string
     ...(launch.provider === 'codex'
       ? { CODEX_EXECUTABLE: launch.cliPath, NUPHOS_CODEX_AUTH_DIRECTORY: launch.agentHome }
       : {}),
-    OPENAB_RUNTIME_LOGIN_COMMAND: [
+    OPENAB_RUNTIME_LOGIN_COMMAND: JSON.stringify([
       ...prefix,
       launch.nodeExecPath,
       wrapper,
       ...(launch.provider === 'codex' ? ['--install'] : []),
-    ].join(' '),
+    ]),
   }
 }
 
