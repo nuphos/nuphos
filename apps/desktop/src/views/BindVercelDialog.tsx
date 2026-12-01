@@ -1,6 +1,6 @@
 import {
   ExternalLink as ExternalLinkIcon,
-  Frame as FrameIcon,
+  Triangle as TriangleIcon,
   LoaderCircle as LoaderCircleIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -87,7 +87,7 @@ export function BindVercelDialog({ open, teamId, onClose, onBound }: Props) {
         {phase === 'idle' && (
           <div className="flex flex-col items-center gap-3">
             <div className="w-12 h-12 rounded-full bg-surface-sunken flex items-center justify-center">
-              <UiIcon size={14} icon={FrameIcon} className="w-[22px] h-[22px] text-main" />
+              <UiIcon size={14} icon={TriangleIcon} className="w-[22px] h-[22px] text-main" />
             </div>
             <div className="text-[12.5px] text-secondary leading-relaxed text-center max-w-[400px]">
               {t(
