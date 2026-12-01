@@ -196,7 +196,7 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   const box = await on('box')
 
   expect(box).toContain('running as Codex on Box 1, the computer this conversation runs on')
-  expect(box).toContain('the `nuphos-desktop` tools for this conversation’s own desktop')
+  expect(box).toContain('the `nuphos-desktop` tools for this computer’s desktop')
   expect(box).toContain(
     'a page or website the user asks to open, or "a browser", goes to local_browser, the Nuphos browser, shown to them with its show action',
   )
@@ -238,7 +238,7 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   // A Linux computer with a desktop pool hands its session's desktop over, as a Box does.
   const pool = await on('linux-desktops')
 
-  expect(pool).toContain('the `nuphos-desktop` tools for this conversation’s own desktop')
+  expect(pool).toContain('the `nuphos-desktop` tools for this computer’s desktop')
   expect(pool).toContain('handed to them with a request_user_decision `computer` card')
   expect(pool).not.toContain('MACHINE.md')
   expect(mac).not.toContain(noScreen)
