@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
+import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
 
 let runtimeId: string | undefined
 let device: Record<string, unknown> | null
@@ -12,6 +13,13 @@ useAgentDb({
     sessionId === 'gone' ? null : { sessionId, userId: 'owner', teamId: 't1', runtimeId },
 })
 useAgentDeviceStore({ getAgentDevice: async () => device })
+// The computers selected for the conversation besides its own, with their owners.
+const selected: Record<string, string> = { 'mac-1': 'member' }
+
+useConversationComputer({
+  selectedComputer: async (_conversation, deviceId) =>
+    selected[deviceId] ? { userId: selected[deviceId], deviceId } : undefined,
+})
 
 const { computerDesktop, NO_DESKTOP } = await import('./computer-desktop')
 
@@ -39,9 +47,7 @@ test("a computer card names the conversation's own display on its Box", async ()
   })
 
   expect(desktop).toEqual({ deviceId: 'dev-1', display: 12, title: 'Box 1' })
-  expect(opened).toEqual([
-    ['t1', 'owner', expect.objectContaining({ userId: 'owner', deviceId: 'dev-1' }), 'conv-1'],
-  ])
+  expect(opened).toEqual([['t1', 'owner', 'conv-1', { device: 'dev-1' }]])
 })
 
 test('a conversation with no desktop to hand over is told so', async () => {
@@ -83,21 +89,29 @@ test('a computer other people own, use or manage still hands its desktop over', 
   }
 })
 
-test('a computer card hands over another computer the conversation may use, naming its owner', async () => {
+test('a computer card hands over another computer selected for the conversation', async () => {
   const opened: unknown[] = []
 
   device = { userId: 'member', deviceId: 'mac-1', label: 'MacBook' }
-  const desktop = await computerDesktop(
-    't1',
-    'conv-1',
-    { userId: 'member', deviceId: 'mac-1' },
-    async (...args) => {
-      opened.push(args)
+  const desktop = await computerDesktop('t1', 'conv-1', 'mac-1', async (...args) => {
+    opened.push(args)
 
-      return { display: 0 }
-    },
-  )
+    return { display: 0 }
+  })
 
-  expect(desktop).toEqual({ deviceId: 'mac-1', display: 0, title: 'MacBook', userId: 'member' })
-  expect(opened).toEqual([['t1', 'owner', { userId: 'member', deviceId: 'mac-1' }, 'conv-1']])
+  expect(desktop).toEqual({ deviceId: 'mac-1', display: 0, title: 'MacBook' })
+  // Opened by the conversation's owner, on that computer.
+  expect(opened).toEqual([['t1', 'owner', 'conv-1', { device: 'mac-1' }]])
+})
+
+test('a computer not selected for the conversation is refused, and nothing opens', async () => {
+  let opened = false
+  const desktop = await computerDesktop('t1', 'conv-1', 'mac-2', async () => {
+    opened = true
+
+    return { display: 0 }
+  })
+
+  expect(desktop).toContain('Computer mac-2 is not selected for this conversation')
+  expect(opened).toBe(false)
 })

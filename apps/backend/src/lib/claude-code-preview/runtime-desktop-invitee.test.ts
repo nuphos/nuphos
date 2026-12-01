@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { canReply, conversationAccess, readsConversation } from '@/lib/agent/db/access'
 
@@ -11,7 +11,8 @@ import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
-import { openRuntimeDesktop, runtimeDesktopEvents, runtimeDesktopTarget } from './runtime-desktop'
+import { openRuntimeDesktop, runtimeDesktopTarget } from './runtime-desktop'
+import { runtimeDesktopEvents } from './runtime-desktop-stream'
 
 import type { HolderMessage, LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
 import type { WSContext, WSEvents } from 'hono/ws'
@@ -50,9 +51,14 @@ useAgentDb({
       : null
   },
 })
+// Other computers selected for the conversation, by owner: the owner's Mac unless a test deselects it.
+let selected: Record<string, string>
+
 useConversationComputer({
   canReplyIn: (async (found: Record<string, unknown>, viewer: string) =>
     replies(found, viewer)) as never,
+  selectedComputer: async (_found, deviceId) =>
+    selected[deviceId] ? { userId: selected[deviceId], deviceId } : undefined,
 })
 useRuntimeCatalog({
   // The Box's runtime admits only its owner, as a local runtime does.
@@ -104,6 +110,7 @@ beforeEach(async () => {
     },
   )
   boxUsers = new Set(['mate'])
+  selected = { mac: 'owner' }
   device = { userId: 'owner', deviceId: 'box', access: [] }
   await presence.claim('owner', 'box', 'conn')
   await presence.put('owner', 'box', { conn: 'conn', status, seenAt: Date.now() })
@@ -313,21 +320,36 @@ test('one recheck at a time, and one that never answers ends the stream', async 
   end()
 })
 
-test("a card for another of the conversation's computers streams that computer's display", async () => {
-  const mac = { display: 0, sessionId: 'chat' }
+describe('a card for another computer with the same display number', () => {
+  const onMac = (user: string) => runtimeDesktopTarget('team', user, 'chat', '2', presence, 'mac')
 
-  conversations.chat = conversation('chat', [
-    card({ desktop: { deviceId: 'mac', display: 0, title: 'MacBook', userId: 'owner' } }),
-  ])
-  await presence.claim('owner', 'mac', 'mac-conn')
-  await presence.put('owner', 'mac', {
-    conn: 'mac-conn',
-    status: { ...status, desktops: [mac] },
-    seenAt: Date.now(),
+  beforeEach(async () => {
+    // The Box holds :2 for the conversation, and so does the Mac the card hands over.
+    conversations.chat = conversation('chat', [
+      card({ desktop: { deviceId: 'mac', display: 2, title: 'MacBook' } }),
+    ])
+    await presence.claim('owner', 'mac', 'mac-conn')
+    await presence.put('owner', 'mac', {
+      conn: 'mac-conn',
+      status: { ...status, desktops: [{ display: 2, sessionId: 'chat' }] },
+      seenAt: Date.now(),
+    })
   })
 
-  expect(await reach('owner', 'chat', '0')).toMatchObject({ deviceId: 'mac', display: 0 })
-  expect(await reach('mate', 'chat', '0')).toMatchObject({ deviceId: 'mac', invited: 'control' })
-  // The Box's own display is still the Box's.
-  expect(await reach('owner', 'chat', '2')).toMatchObject({ deviceId: 'box', display: 2 })
+  test("streams the Mac's display, and the Box's own :2 stays the Box's", async () => {
+    for (const user of ['owner', 'mate'])
+      expect(await onMac(user)).toMatchObject({ deviceId: 'mac', display: 2, invited: 'control' })
+    expect(await reach('owner', 'chat', '2')).toMatchObject({ deviceId: 'box', display: 2 })
+    expect((await reach('mate', 'chat', '2')).invited).toBe('view')
+  })
+
+  test('nobody reaches the Mac once the card is answered or the Mac is deselected', async () => {
+    conversations.chat = conversation('chat', [card()])
+    for (const user of ['owner', 'mate']) await expect(onMac(user)).rejects.toThrow('not found')
+    conversations.chat = conversation('chat', [
+      card({ desktop: { deviceId: 'mac', display: 2, title: 'MacBook' } }),
+    ])
+    selected = {}
+    for (const user of ['owner', 'mate']) await expect(onMac(user)).rejects.toThrow('not found')
+  })
 })

@@ -91,7 +91,7 @@ struct ComputerPreview: View {
     }
 
     private func session(takingOver: Bool) -> DesktopSession {
-        let session = DesktopSession(teamId: teamId, sessionId: sessionId, token: store.token, display: desktop.display)
+        let session = DesktopSession(teamId: teamId, sessionId: sessionId, token: store.token, display: desktop.display, device: desktop.deviceId)
         session.takesOver = takingOver
         if takingOver { session.handOff = (desktop.title, done) }
         return session

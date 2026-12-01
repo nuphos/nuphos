@@ -143,26 +143,6 @@ describe('decision tool module', () => {
     },
   )
 
-  test.skipIf(!COMPUTER_CARDS)(
-    'a computer card names a computer the conversation cannot use, and opens no card',
-    async () => {
-      const tools = decisionToolModule({ publish: async () => undefined }).handlers(ctx)
-      const result = await tools.request_user_decision!({
-        label: 'Hand over the sign-in',
-        category: 'computer',
-        question: 'Scan the QR code',
-        body: 'Scan it with your phone.',
-        device: 'mac-1',
-      })
-
-      expect(result.isError).toBe(true)
-      expect(JSON.stringify(result.content)).toContain('Device mac-1 is not available')
-      expect(
-        conversationUpdates.flat().some((arg) => JSON.stringify(arg).includes('computer')),
-      ).toBe(false)
-    },
-  )
-
   test('request_user_decision returns at once; the answer arrives as a new message', async () => {
     const frames: Record<string, unknown>[] = []
     const tools = decisionToolModule({

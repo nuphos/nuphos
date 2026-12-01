@@ -53,7 +53,7 @@ export function ComputerCard({
   const live = useLiveDesktop(`computer:${toolCallId}:${useId()}`, {
     teamId: conversation?.teamId ?? '',
     sessionId: conversation?.sessionId,
-    display: desktop.display,
+    ...desktop,
   })
   const interactive = Boolean(ctx?.answer) && canAct && !chosen
   const outcome = computerOutcome(recorded?.option)
