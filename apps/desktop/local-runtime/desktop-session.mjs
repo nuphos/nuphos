@@ -515,14 +515,11 @@ if (command === 'serve') await serve()
 else if (command === 'open') {
   await open(argument, rest[0])
   process.stdout.write(`${String(DISPLAY)}\n`)
-}
-else if (command === 'list')
+} else if (command === 'list')
   process.stdout.write(
     `${JSON.stringify(listDesktops(argument ?? process.env.NUPHOS_DESKTOP_POOL))}\n`,
   )
 else if (command !== undefined) {
-  process.stderr.write(
-    'usage: desktop-session.mjs serve | list <pool> | open <pool> <sessionId>\n',
-  )
+  process.stderr.write('usage: desktop-session.mjs serve | list <pool> | open <pool> <sessionId>\n')
   process.exit(2)
 }

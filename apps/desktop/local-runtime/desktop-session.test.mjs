@@ -491,13 +491,9 @@ test(
           await new Promise((resolve) => setTimeout(resolve, 500))
         }
       }
-      const card = spawnSync(
-        process.execPath,
-        [wrapper, 'open', pool, 'card'],
-        {
-          encoding: 'utf8',
-        },
-      )
+      const card = spawnSync(process.execPath, [wrapper, 'open', pool, 'card'], {
+        encoding: 'utf8',
+      })
       const display = Number(card.stdout)
 
       assert.deepEqual(list(), [
