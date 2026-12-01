@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 
 import { chromium } from 'playwright-core'
 
+import { AZURE_STAND_IN_PORT } from './agent-provider-stubs.ts'
 import { artifacts, freePorts, logPath, spawn, stop, until } from './processes.ts'
 
 import type { Page } from 'playwright-core'
@@ -54,8 +55,12 @@ export async function startDesktop(
     NUPHOS_CLI_CONFIG: join(signIn, 'cli.yaml'),
     // A name of its own gives the app a profile of its own, away from any installed app's.
     ATLAS_DEV_SUFFIX: suffix ?? `e2e-${String(cdpPort)}`,
+    // Saving one file from a chat skips the save dialog and lands here.
+    NUPHOS_E2E_SAVE_DIR: join(artifacts, 'saved'),
     // Adding an agent installs fixture-claude.mjs, never a vendor's CLI.
     NUPHOS_E2E_AGENT_INSTALLER: resolve(import.meta.dirname, 'fixture-install.sh'),
+    // Every Azure OpenAI resource is agent-provider-stubs.ts's, on loopback.
+    NUPHOS_E2E_AZURE_ORIGIN: `http://127.0.0.1:${String(AZURE_STAND_IN_PORT)}`,
   }
   const child = spawn(name, ['pnpm', 'exec', 'vite', '--port', String(vitePort), '--strictPort'], {
     cwd: DESKTOP_DIR,

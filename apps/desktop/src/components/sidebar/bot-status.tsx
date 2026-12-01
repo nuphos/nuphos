@@ -89,9 +89,9 @@ export function botChatRows({
     foldedStatus: undefined,
     dot: rowDot(unread),
     // The motion says "working"; the mark keeps only what asks for attention.
-    trailing: (
-      <ChatRowStatus runtimeState={activity.kind === 'error' ? bot?.runtimeState : undefined} />
-    ),
+    // Unset otherwise, so a pinned face can show the row's dot in its place.
+    trailing:
+      activity.kind === 'error' ? <ChatRowStatus runtimeState={bot?.runtimeState} /> : undefined,
     // Bots draws a Bot with no chat by its face, so the loop takes that place too.
     ...(busy && {
       iconNode: <ChatIcon faces={face} title={chat.label} sidebar looping />,

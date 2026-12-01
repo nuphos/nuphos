@@ -46,6 +46,7 @@ export type LocalRuntimeLaunch = {
   secretEnv?: Record<string, string>
 }
 
+const PROXY_ENV = ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY']
 const AGENT_ENV_PASSTHROUGH = [
   'HOME',
   'PATH',
@@ -58,12 +59,7 @@ const AGENT_ENV_PASSTHROUGH = [
   'TERM',
   'NODE_EXTRA_CA_CERTS',
   'SSL_CERT_FILE',
-  'HTTPS_PROXY',
-  'HTTP_PROXY',
-  'NO_PROXY',
-  'https_proxy',
-  'http_proxy',
-  'no_proxy',
+  ...PROXY_ENV.flatMap((key) => [key, key.toLowerCase()]),
   'USERPROFILE',
   'APPDATA',
   'LOCALAPPDATA',
@@ -149,7 +145,7 @@ export function openabConfigToml(launch: LocalRuntimeLaunch): string {
     '[agent.env]',
     ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${tomlString(value)}`),
     '',
-    '[pool]\nsession_ttl_hours = 1\n', // idle agents (~250 MB each) exit after 1 h, not 4
+    `[pool]\nsession_ttl_hours = 1\n${launch.provider === 'cursor' ? 'prewarm = true\n' : ''}`, // idle agents (~250 MB each) exit after 1 h, not 4; Cursor keeps one warm (#5158)
   ].join('\n')
 }
 

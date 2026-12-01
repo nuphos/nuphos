@@ -1,12 +1,14 @@
 import type {
   AgentDeviceListOptions,
   BoxAccess,
-  CliLoginProvider,
+  CustomProviderAgent,
+  CustomProviderInput,
   LocalAgentProvider,
   LocalRuntimeState,
   LocalShareInput,
   SleepPreferences,
   ShareTrustDuration,
+  VaultRef,
 } from './device-types.ts'
 
 export const deviceApi = {
@@ -18,13 +20,15 @@ export const deviceApi = {
   localRuntimeApplyApiKey: (provider: 'claude-code' | 'codex', key: string | null) =>
     window.api.localRuntimeApplyApiKey(provider, key),
   localRuntimeSetCustomProvider: (
-    provider: CliLoginProvider,
-    value: { baseUrl: string; apiKey?: string; models: string[] } | null,
-  ) => window.api.localRuntimeSetCustomProvider(provider, value),
+    provider: CustomProviderAgent,
+    value: CustomProviderInput | null,
+    instanceId?: string,
+  ) => window.api.localRuntimeSetCustomProvider(provider, value, instanceId),
   localRuntimeCheckCustomProvider: (
-    provider: CliLoginProvider,
-    value: { baseUrl: string; apiKey?: string; models: string[] },
-  ) => window.api.localRuntimeCheckCustomProvider(provider, value),
+    provider: CustomProviderAgent,
+    value: CustomProviderInput,
+    instanceId?: string,
+  ) => window.api.localRuntimeCheckCustomProvider(provider, value, instanceId),
   localRuntimeSubmitClaudeLoginCode: (code: string) =>
     window.api.localRuntimeSubmitClaudeLoginCode(code),
   localRuntimeStartClaudeLogin: () => window.api.localRuntimeStartClaudeLogin(),
@@ -85,6 +89,14 @@ export const deviceApi = {
   ) => window.api.boxCreateAgent(deviceId, teamId, provider, label),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     window.api.boxRemoveAgent(deviceId, teamId, instanceId, offline),
+  boxVaultTokens: (deviceId: string, teamId: string, instanceId?: string) =>
+    window.api.boxVaultTokens(deviceId, teamId, instanceId),
+  boxUseVaultToken: (
+    deviceId: string,
+    teamId: string,
+    instanceId: string,
+    token: VaultRef | null,
+  ) => window.api.boxUseVaultToken(deviceId, teamId, instanceId, token),
   boxRenameAgent: (deviceId: string, teamId: string, agent: string, label: string) =>
     window.api.boxRenameAgent(deviceId, teamId, agent, label),
   boxRename: (deviceId: string, teamId: string, label: string) =>

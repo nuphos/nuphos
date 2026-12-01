@@ -107,7 +107,8 @@ class AgentsLoadingFixtureDeviceTest {
                         else """{"revision":1,"entries":[]}"""
                     }
                     "/agent/auto-mode/bypass" -> """{"bypass":false}"""
-                    "/agent/conversations" -> {
+                    // Nothing archived: these tests read the history list.
+                    "/agent/conversations" -> if (req.url.queryParameter("sort") == "archived") """{"conversations":[],"hasMore":false}""" else {
                         val team = req.url.queryParameter("teamId") ?: "A"
                         val snapshot = row(listActivity).copy(teamId = team, title = if (team == "A") listTitle else "Team B history",
                             readSeq = JsonValue.Number(listRead.toDouble()), unread = JsonValue.Bool(owner && listActivity > listRead),

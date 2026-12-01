@@ -67,6 +67,7 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
     teamId,
     url,
     variant,
+    conversationCredentialSelector,
     visibleConversationCredentialSelector,
   } = c
   const { runtimeControl: conversationControl } = useConversationRuntimeControl(c)
@@ -109,6 +110,9 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
           sessionId: activeTab.sessionId,
           teamId,
           runtimeId: activeTab.runtimeId,
+          settingsAt: activeTab.timelineEvents?.findLast(
+            (event) => event.kind === 'settings_changed',
+          )?.at,
         }
       : undefined
   // Only the owner decides who has access, so only they are offered an invite
@@ -122,10 +126,11 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
 
   const shown = activeTab && !switchingConversation ? activeTab : null
   const waiting = shown ? waitingMessages(shown) : []
-  const queued = shown && waiting.length > 0 && (
+  const usageHold = shown && usageHoldNotice(shown.queueHeld)
+  const queued = shown && (waiting.length > 0 || usageHold) && (
     <QueuedStrip
       items={waiting}
-      approval={queuedApproval ?? usageHoldNotice(shown.queueHeld)}
+      approval={queuedApproval ?? usageHold}
       canSteer={runtimeAllows(shown.runtimeState, 'steer')}
       onRemove={(queuedId) => void removeQueued(shown.id, queuedId)}
       onSteer={(queuedId) => void steerQueued(shown.id, queuedId)}
@@ -159,9 +164,7 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
             >
               <ConnectCardContext.Provider
                 value={{
-                  credentials: activeTab?.readOnly
-                    ? undefined
-                    : visibleConversationCredentialSelector,
+                  credentials: activeTab?.readOnly ? undefined : conversationCredentialSelector,
                   send: (text, card) =>
                     sendInActive(text, [], undefined, card && cardReplyId(card, questions)),
                   answer: canReply

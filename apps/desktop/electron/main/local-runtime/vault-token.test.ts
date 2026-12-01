@@ -2,16 +2,9 @@ import assert from 'node:assert/strict'
 import net from 'node:net'
 import test from 'node:test'
 
-import { syncVaultAgents, watchVaultAgents } from './vault-instances.ts'
-import {
-  CLAUDE_TOKEN_ITEM,
-  computerVaultTokens,
-  serveVaultToken,
-  vaultInstance,
-} from './vault-token.ts'
+import { claudeTokens, cliVault, readClaudeToken, serveVaultToken } from './vault-token.ts'
 
-import type { Entry } from './instance-entries.ts'
-import type { VaultToken } from './vault-token.ts'
+import type { ComputerVault } from './vault-token.ts'
 
 /** Asks as the adapter does (nuphosVaultToken in runtime/image/session-home.mjs). */
 function nuphosVaultToken(env: Record<string, string>): Promise<string | null> {
@@ -47,124 +40,63 @@ test('the adapter gets the token as the host reads it now, and only with the key
   assert.equal(await nuphosVaultToken(failing), null)
   assert.equal(await nuphosVaultToken({ ...env, NUPHOS_VAULT_KEY: 'x'.repeat(64) }), null)
   assert.equal(reads, 2)
-  assert.equal(CLAUDE_TOKEN_ITEM, 'claude-code-oauth-token')
 })
 
-const token = (owner: string, name = ''): VaultToken => ({
-  owner,
-  name,
-  read: () => Promise.resolve(null),
-})
+const shared = {
+  'alice/claude': 'sk-ant-oat01-fictional-alice\n',
+  'alice/note': 'not a token',
+  'bob/claude': 'sk-ant-oat01-fictional-bob',
+} as Record<string, string>
+const vault: ComputerVault = {
+  list: () =>
+    Promise.resolve({
+      vaults: ['alice'],
+      items: [
+        { userId: 'alice', name: 'Alice', item: 'claude' },
+        { userId: 'alice', name: 'Alice', item: 'note' },
+        { userId: 'bob', name: 'Bob', item: 'claude' },
+        { userId: 'bob', name: 'Bob', item: 'gone' },
+      ],
+    }),
+  read: ({ owner, item }) => {
+    const value = shared[`${owner}/${item}`]
 
-test('each owner’s token is one agent, with the same id on every start', () => {
-  const alice = vaultInstance(token('alice', 'Alice'))
+    return value === undefined ? Promise.reject(new Error('not shared')) : Promise.resolve(value)
+  },
+}
 
-  assert.match(alice.instanceId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u)
-  assert.equal(vaultInstance(token('alice', 'Alice')).instanceId, alice.instanceId)
-  assert.notEqual(vaultInstance(token('bob')).instanceId, alice.instanceId)
-  assert.deepEqual(
-    { ...alice, instanceId: '' },
-    {
-      instanceId: '',
-      provider: 'claude-code',
-      label: "Claude Code (Alice's token)",
-      state: 'ready',
-    },
+test('only the items that are Claude Code tokens are offered, never their values', async () => {
+  assert.deepEqual(await claudeTokens(vault), {
+    vaults: ['alice'],
+    tokens: [
+      { owner: 'alice', ownerName: 'Alice', item: 'claude' },
+      { owner: 'bob', ownerName: 'Bob', item: 'claude' },
+    ],
+  })
+  assert.equal(
+    await readClaudeToken(vault, { owner: 'alice', item: 'claude' }),
+    'sk-ant-oat01-fictional-alice',
   )
-  assert.equal(vaultInstance(token('bob')).label, 'Claude Code (Vault token)')
-  assert.ok(vaultInstance(token('carol', 'c'.repeat(200))).label.length <= 100)
+  // Not a token, or no longer shared: not signed in.
+  assert.equal(await readClaudeToken(vault, { owner: 'alice', item: 'note' }), null)
+  assert.equal(await readClaudeToken(vault, { owner: 'bob', item: 'gone' }), null)
 })
 
-test('a computer asks with its own credential who shares the token with it', async (t) => {
+test('a computer lists with its own credential what is shared with it', async (t) => {
   const asked: { url: string; authorization?: string }[] = []
-  let reply: Response | Error = Response.json({ owners: [{ userId: 'alice', name: 'Alice' }] })
+  let reply: Response = Response.json({ vaults: [], items: [] })
 
   t.mock.method(globalThis, 'fetch', (url: string, init: RequestInit) => {
     asked.push({ url, authorization: (init.headers as Record<string, string>).authorization })
 
-    return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply)
+    return Promise.resolve(reply)
   })
-  const list = computerVaultTokens({ apiUrl: 'https://api.test', credential: 'nbx_test' }, 'nuphos')
-  const tokens = await list()
+  const cli = cliVault({ apiUrl: 'https://api.test', credential: 'nbx_test' }, 'nuphos')
 
-  assert.deepEqual(
-    tokens?.map(({ owner, name }) => ({ owner, name })),
-    [{ owner: 'alice', name: 'Alice' }],
-  )
-  assert.deepEqual(asked[0], {
-    url: `https://api.test/vault/computer/items?name=${CLAUDE_TOKEN_ITEM}`,
-    authorization: 'Bearer nbx_test',
-  })
-  // The backend could not say: unknown, not unshared.
+  assert.deepEqual(await cli.list(), { vaults: [], items: [] })
+  assert.deepEqual(asked, [
+    { url: 'https://api.test/vault/computer/items', authorization: 'Bearer nbx_test' },
+  ])
   reply = new Response('', { status: 503 })
-  assert.equal(await list(), null)
-  reply = new Error('offline')
-  assert.equal(await list(), null)
-})
-
-function fakeInstances() {
-  const entries = new Map<string, Entry>()
-  const removed: string[] = []
-  const started: string[] = []
-  const instances = {
-    entries,
-    add: (metadata: Entry['metadata'], _userId: string, _install?: unknown, vault?: VaultToken) => {
-      const entry = { metadata, vault } as Entry
-
-      entries.set(metadata.instanceId, entry)
-
-      return entry
-    },
-    remove: (instanceId: string) => {
-      entries.delete(instanceId)
-      removed.push(instanceId)
-
-      return Promise.resolve()
-    },
-    start: (entry: Entry) => void started.push(entry.metadata.instanceId),
-  }
-
-  return { entries, removed, started, instances }
-}
-
-test('the agents follow what is shared now, and a failed listing changes nothing', async () => {
-  const { entries, removed, started, instances } = fakeInstances()
-  const own = { metadata: { instanceId: 'own', provider: 'codex', label: 'Codex' } } as Entry
-  const alice = vaultInstance(token('alice')).instanceId
-  const bob = vaultInstance(token('bob')).instanceId
-
-  entries.set('own', own)
-  await syncVaultAgents(instances, () => Promise.resolve([token('alice')]), 'u1')
-  assert.deepEqual([...entries.keys()], ['own', alice])
-  assert.deepEqual(started, [])
-  await syncVaultAgents(instances, () => Promise.resolve([token('bob')]), 'u1', true)
-  assert.deepEqual([...entries.keys()], ['own', bob])
-  assert.deepEqual(removed, [alice])
-  assert.deepEqual(started, [bob])
-  await syncVaultAgents(instances, () => Promise.resolve(null), 'u1', true)
-  await syncVaultAgents(instances, () => Promise.reject(new Error('offline')), 'u1', true)
-  await syncVaultAgents(instances, undefined, 'u1', true)
-  assert.deepEqual([...entries.keys()], ['own', bob])
-  await syncVaultAgents(instances, () => Promise.resolve([]), 'u1')
-  assert.deepEqual([...entries.keys()], ['own'])
-})
-
-test('a running host picks up a share within a minute, until the watch is cleared', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'] })
-  const { entries, started, instances } = fakeInstances()
-  let shared: VaultToken[] = []
-  const tick = async () => {
-    t.mock.timers.tick(60_000)
-    await new Promise(setImmediate)
-  }
-  const timer = await watchVaultAgents(instances, () => Promise.resolve(shared), 'u1')
-
-  shared = [token('alice')]
-  await tick()
-  assert.deepEqual(started, [vaultInstance(token('alice')).instanceId])
-  clearInterval(timer)
-  shared = []
-  await tick()
-  assert.equal(entries.size, 1)
-  assert.equal(await watchVaultAgents(instances, undefined, 'u1'), undefined)
+  await assert.rejects(cli.list(), /503/u)
 })

@@ -79,6 +79,8 @@ export async function sendFcmComputerAlert(
   token: string,
   accountId: string,
   change: { deviceId: string; title: string; body: string },
+  /** Which queued alert this one replaces, as on iOS. */
+  collapseKey: string,
 ): Promise<FcmResponse> {
   return sendMessage(projectId, {
     message: {
@@ -90,7 +92,7 @@ export async function sendFcmComputerAlert(
         title: change.title,
         body: change.body,
       },
-      android: { priority: 'HIGH', ttl: '3600s', collapse_key: `computer:${change.deviceId}` },
+      android: { priority: 'HIGH', ttl: '3600s', collapse_key: collapseKey },
     },
   })
 }

@@ -52,10 +52,13 @@ import { emailDomainScenarios } from './email-domain-scenarios.ts'
 import { fallbackScenarios } from './fallback-scenarios.ts'
 import { formScenario } from './form-scenario.ts'
 import { mcpNotificationScenarios } from './mcp-notification-scenarios.ts'
+import { mediaViewerScenarios } from './media-viewer-scenarios.ts'
 import { memberStreamScenarios } from './member-stream-scenarios.ts'
 import { mentionScenarios } from './mention-scenarios.ts'
 import { newTaskGreetingScenario } from './new-task-greeting-scenario.ts'
 import { offlineScenarios } from './offline-scenarios.ts'
+import { opencodeProviderScenarios } from './opencode-provider-scenarios.ts'
+import { agentProviderScenarios } from './agent-provider-scenarios.ts'
 import { outdatedTurnScenarios } from './outdated-turn-scenarios.ts'
 import { personalAccountScenarios } from './personal-accounts-scenarios.ts'
 import { personalConnectScenarios } from './personal-connect-scenarios.ts'
@@ -150,6 +153,7 @@ const scenarios: Scenario[] = [
   // Before the Stop scenarios: a Stop while its turn was being saved was lost (#3403).
   ...longTranscriptScenarios,
   ...replyFileScenarios,
+  ...mediaViewerScenarios,
   ...agentWordScenarios,
   ...turnScenarios,
   ...questionScenarios,
@@ -175,6 +179,8 @@ const scenarios: Scenario[] = [
   ...usageQueueScenarios,
   ...moveMidTurnScenarios,
   ...customProviderScenarios,
+  ...opencodeProviderScenarios,
+  ...agentProviderScenarios,
   ...runtimeSettingsScenarios,
   ...botTurnScenarios,
   ...providerUnreachableScenarios,

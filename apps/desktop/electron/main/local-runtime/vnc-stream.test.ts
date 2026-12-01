@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test, { mock } from 'node:test'
@@ -69,7 +69,7 @@ test('a display another session holds, or an unknown frame first, ends the strea
     const stream = new VncStream(pool, () => {
       connected = true
 
-      return path.join(pool, 'vnc.sock')
+      return connect(path.join(pool, 'vnc.sock'))
     })
     let closed = false
 
@@ -97,7 +97,7 @@ test('a viewer whose display went to another session is cut off and leaves its l
   })
 
   await new Promise<void>((resolve) => server.listen(path.join(pool, 'vnc.sock'), resolve))
-  const stream = new VncStream(pool, () => path.join(pool, 'vnc.sock'))
+  const stream = new VncStream(pool, () => connect(path.join(pool, 'vnc.sock')))
   let closed = false
 
   stream.addEventListener('close', () => {
@@ -140,7 +140,7 @@ test('the moment the display goes to another session, no byte passes either way'
   })
 
   await new Promise<void>((resolve) => server.listen(path.join(pool, 'vnc.sock'), resolve))
-  const stream = new VncStream(pool, () => path.join(pool, 'vnc.sock'))
+  const stream = new VncStream(pool, () => connect(path.join(pool, 'vnc.sock')))
   const messages: string[] = []
   let closed = false
 
@@ -177,7 +177,7 @@ test('a write from the viewer alone, with the server silent, is refused once the
   const server = createServer((socket) => socket.on('data', (chunk) => received.push(chunk)))
 
   await new Promise<void>((resolve) => server.listen(path.join(pool, 'vnc.sock'), resolve))
-  const stream = new VncStream(pool, () => path.join(pool, 'vnc.sock'))
+  const stream = new VncStream(pool, () => connect(path.join(pool, 'vnc.sock')))
 
   await tick()
   stream.send(JSON.stringify({ t: 'open', sessionId: 'a', display: 0, viewer: 'ua' }))

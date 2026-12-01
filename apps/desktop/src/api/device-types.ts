@@ -43,6 +43,16 @@ export type DeviceExecAuditPage = {
 export type CliLoginProvider = 'claude-code' | 'codex'
 
 /** One more agent of a provider on a device. `runtimeId` is the catalog's RuntimeInstance.id. */
+/** A Vault item shared with a computer, by its owner's id and its name. */
+export type VaultRef = { owner: string; item: string }
+
+/** Claude Code tokens shared with a computer via Vault (never values); `current` is the agent's. */
+export type VaultTokens = {
+  vaults: string[]
+  tokens: (VaultRef & { ownerName: string })[]
+  current?: VaultRef | null
+}
+
 export type DeviceAgentInstance = {
   instanceId: string
   provider: LocalAgentProvider
@@ -108,9 +118,18 @@ export type LocalRuntimeState = {
   userId: string | null
   /** This computer's own connection to Nuphos, while someone is signed in. */
   connection?: 'online' | 'reconnecting' | 'superseded' | 'revoked'
-  customProviders?: Partial<Record<CliLoginProvider, { baseUrl: string; models: string[] }>>
+  customProviders?: Partial<Record<CustomProviderAgent, CustomProviderSaved>>
+  /** Each added OpenCode's own provider, by instance id. */
+  instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string
 }
+
+/** The agents a custom provider can stand in for: the CLI sign-ins, and OpenCode per runtime. */
+export type CustomProviderAgent = CliLoginProvider | 'opencode'
+/** `azure`: an Azure OpenAI resource at `https://<resource>.openai.azure.com`; OpenCode only. */
+export type CustomProviderSaved = { baseUrl: string; models: string[]; type?: 'azure' }
+/** What Save and Test connection send; no key keeps the stored one. */
+export type CustomProviderInput = CustomProviderSaved & { apiKey?: string }
 
 /** One test request to a custom provider (custom-provider.ts in the main process). */
 export type CustomProviderCheck =

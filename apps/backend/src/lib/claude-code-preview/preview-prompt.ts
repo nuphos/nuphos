@@ -6,11 +6,13 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
 import {
   CHANNEL_READ_NOTE,
+  CHANNEL_STYLE_NOTE,
   EXTERNAL_CHANNEL_NOTE,
   OWNER_DECISION_NOTE,
 } from '@/lib/agent/db/channel-notes'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
+import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 import { getSystemPrompt } from '@/lib/agent/system-prompt'
 import { COMPUTER_CARDS } from '@/lib/agent/tools-skilled/decision-tools'
@@ -74,11 +76,44 @@ const runtimeNote = (where: string) =>
  */
 async function runtimeWhere(runtimeId: string | null | undefined): Promise<string> {
   const ref = runtimeId ? parseLocalRuntimeId(runtimeId) : undefined
-  const device = ref ? await getAgentDevice(ref.userId, ref.deviceId) : null
+  const [device, presence] = ref
+    ? await Promise.all([
+        getAgentDevice(ref.userId, ref.deviceId),
+        // Presence only adds the hand-over; without it the agent still learns where it runs.
+        runtimePresenceStore()
+          .get(ref.userId, ref.deviceId)
+          .catch(() => null),
+      ])
+    : [null, null]
 
   if (!device) return 'inside the team sandbox'
 
-  return `on ${safePromptField(device.label)}, the computer this conversation runs on: your shell, files${device.box ? ' and the `nuphos-desktop` tools for this conversation’s own desktop (the user watches it in Nuphos; a page or website the user asks to open, or "a browser", goes to local_browser, the Nuphos browser, shown to them with its show action; use this desktop’s Web Browser launcher, with get_app_state and click and not the shell, only when they ask for this desktop or local_browser cannot run' + (COMPUTER_CARDS ? '; a sign-in or human check only the user can do goes on this desktop, handed to them with a request_user_decision `computer` card' : '') + '; ignore MACHINE.md’s notes about display :1 and an instabox dashboard)' : ''} are there, and local_exec is for the user's other devices, only when they ask for one`
+  // Whether its host can hand a screen over: a computer card needs it (computer-desktop.ts).
+  const desktopOpen = presence?.status?.desktopOpen === true
+  // A Mac, or a Linux computer on X11, hands its own screen over (mac-screen.ts); a Mac from
+  // before #5321 does not say so.
+  const ownScreen = presence?.status?.ownScreen === true || device.platform === 'darwin'
+  // A Box, or a Linux host with a desktop pool (desktop-pool.ts), gives each session its own desktop.
+  const ownDesktop = device.box || (desktopOpen && !ownScreen)
+  // Any other host has nothing to hand over.
+  const handOver =
+    ownDesktop || !COMPUTER_CARDS
+      ? ''
+      : desktopOpen
+        ? '; a sign-in, human check or other step only the user can do goes on this computer’s screen (a page with local_browser show), handed to them with a request_user_decision `computer` card so they can take over from wherever they are'
+        : '; this computer has no screen to hand over, so a request_user_decision `computer` card is refused here: for a sign-in or human check only the user can do, ask for what they can type with a `credential` card, or tell them plainly it cannot be shown to them from this computer'
+
+  const card = COMPUTER_CARDS
+    ? '; a sign-in or human check only the user can do goes on this desktop, handed to them with a request_user_decision `computer` card'
+    : ''
+  const machineNote = device.box
+    ? '; ignore MACHINE.md’s notes about display :1 and an instabox dashboard'
+    : ''
+  const desktopTools = ownDesktop
+    ? ` and the \`nuphos-desktop\` tools for this conversation’s own desktop (the user watches it in Nuphos; a page or website the user asks to open, or "a browser", goes to local_browser, the Nuphos browser, shown to them with its show action; use this desktop’s Web Browser launcher, with get_app_state and click and not the shell, only when they ask for this desktop or local_browser cannot run${card}${machineNote})`
+    : ''
+
+  return `on ${safePromptField(device.label)}, the computer this conversation runs on: your shell, files${desktopTools} are there${handOver}, and local_exec is for the user's other devices, only when they ask for one`
 }
 
 const DASHBOARDS_RUNTIME_NOTE =
@@ -113,9 +148,6 @@ async function taskNameSection(sessionId: string): Promise<string | null> {
   // message, so it is unnamed, and its next turn must not see a different prompt (#4087).
   return !conversation || isUnnamedTask(conversation) ? TASK_NAME_NOTE : null
 }
-
-const CHANNEL_STYLE_NOTE =
-  "Chat the way a person in a group chat does: short messages, one idea each, so split a longer answer into several channel_post calls rather than one wall of text. For work that takes a while, post a quick acknowledgement first, then post results as they come in. No headings or long tables; send images as files. Answer a greeting or a question to the group, and don't answer one clearly meant for someone else unless you have something to add. If you have nothing to say, don't post. A question for another member of the channel is still an ordinary post to them."
 
 /**
  * The channels this conversation is in. Whatever wakes a turn, the people there

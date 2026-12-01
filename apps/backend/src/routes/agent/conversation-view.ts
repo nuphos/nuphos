@@ -4,7 +4,7 @@ import { normalizeConversationTriggerRun } from '@/lib/agent/conversation-trigge
 import { canReply, generalAccessOf } from '@/lib/agent/db/access'
 import { conversationReadState } from '@/lib/agent/db/read-state'
 import { isShareable } from '@/lib/agent/db/shareable'
-import { fetchCachedUsers } from '@/lib/agent/directory'
+import { fetchDirectoryUsers } from '@/lib/agent/directory'
 import { slackThreadFallbackUrl } from '@/lib/agent/session-thread-resources'
 import { runtimeProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { getTeamMembers } from '@/lib/identity'
@@ -12,8 +12,8 @@ import { logError, logEvent } from '@/lib/observability'
 
 import { serializeConversationDoc } from './transcript'
 
-import type { ConversationAccess } from '@/lib/agent/db/access'
 import type { AgentConversation } from '@/lib/agent/db'
+import type { ConversationAccess } from '@/lib/agent/db/access'
 import type { NuphosUser } from '@/lib/identity'
 import type { SlackAgentThread } from '@/lib/slack/agent-bot'
 
@@ -120,13 +120,13 @@ export async function buildConversationOwnerMap(
   const missingUserIds = Array.from(new Set(userIds.filter((id) => id && !ownerById.has(id))))
 
   if (missingUserIds.length > 0) {
-    const cachedUsers = await fetchCachedUsers(missingUserIds)
+    const cachedUsers = await fetchDirectoryUsers(missingUserIds)
 
     for (const userId of missingUserIds) {
       const cachedUser = cachedUsers[userId]
 
       if (!cachedUser) continue
-      // In team scope anyone resolved via the directory cache is no longer a
+      // In team scope anyone resolved via the directory is no longer a
       // team member (e.g. their account was deleted outright), so tag them too.
       const cachedName = cachedUser.username || cachedUser.name
 

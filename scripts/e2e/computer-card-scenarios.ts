@@ -45,6 +45,10 @@ async function newTaskOn(page: Page, label: string) {
   await page.getByRole('button', { name: `New runtime on ${label}` }).click()
   await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
+  // Claude Code offers its account, an API key or a Vault token first.
+  await page
+    .getByRole('button', { name: /^Claude account with subscription/u })
+    .click({ timeout: 60_000 })
   const code = page.getByPlaceholder('Paste code')
 
   await code.waitFor({ timeout: 60_000 })

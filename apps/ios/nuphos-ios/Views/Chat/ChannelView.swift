@@ -10,7 +10,10 @@ struct ChannelView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Opens a Task over this chat by its id and title: the Bot's own, or one it dispatched.
+    var onboardingTarget: PushTarget? = nil
     var openTask: (String, String) -> Void = { _, _ in }
+    /// After the viewer leaves the chat from its members.
+    var onLeft: () -> Void = {}
     @State private var canOpenTask = false
     /// The Bot's details, opened from its name (#2983).
     @State private var detailsOpen = false
@@ -27,7 +30,21 @@ struct ChannelView: View {
     @State private var desktop: DesktopSession?
     /// The Bot whose agent is being switched, after it could not reply.
     @State private var switchingBot: ChatSession?
+    @State private var openCard: ToolCard?
     @State private var switchError: String?
+    private var botPresenceState: String? {
+        channel.agents.first { $0.sessionId == channel.botId }?.presence?.state
+    }
+
+    private var pausedBox: AgentDevice? {
+        guard botPresenceState != "online", botPresenceState != "busy" else { return nil }
+        guard owns(channel.botId), store.selectedTeam?.id == channel.teamId,
+              let runtimeId = botSession?.runtimeId,
+              let deviceId = store.runtimes.first(where: { $0.id == runtimeId })?.local?.deviceId else { return nil }
+        return store.agentDevices.first {
+            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "", access: $0.access)
+        }
+    }
 
     /// Only an agent's owner can move it to another agent.
     private func owns(_ agentId: String?) -> Bool {
@@ -47,17 +64,19 @@ struct ChannelView: View {
     /// An offline Bot says so first: nothing it runs moves until it is back.
     private var state: (text: String, waiting: Bool)? {
         guard let bot = channel.botId else { return nil }
+        if channel.wakingPostId != nil { return (String(localized: "Starting computer…"), true) }
+        if pausedBox != nil { return (String(localized: "Paused"), true) }
         if let presence = channel.agents.first(where: { $0.sessionId == bot })?.presence, presence.state == "offline" {
             return (presence.tag.word, true)
         }
         return store.stateLine(under: bot, team: channel.teamId)
     }
 
-    @State private var botsOpen = false
+    @State private var membersOpen = false
 
     /// A Bot's chat opens its details; a group chat lists its Bots.
     private func openDetails() {
-        if channel.botId != nil { detailsOpen = botSession != nil } else { botsOpen = !channel.agents.isEmpty }
+        if channel.botId != nil { detailsOpen = botSession != nil } else { membersOpen = channel.loaded }
     }
 
     /// The Bot's details: its card, then what its own Task's summary lists.
@@ -70,7 +89,7 @@ struct ChannelView: View {
                     catch { switchError = error.localizedDescription }
                 }
             }
-            BotInstructionsCard(botId: bot.sessionId)
+            BotInstructionsCard(botId: bot.sessionId) { url in detailsOpen = false; open(link: url) }
         }
         return AgentSummaryPanel(session: bot, close: { detailsOpen = false }, archive: {}, lead: AnyView(lead)) { task in
             open(task.sessionId, title: task.displayTitle)
@@ -86,8 +105,21 @@ struct ChannelView: View {
 
     private var rows: [ChatRow] {
         ChannelPost.items(posts: channel.posts, events: channel.events, typing: typing,
-                          questions: channel.questions.list)
+                          questions: channel.questions.list, cards: cards)
             .map { ChatRow.channel(id: $0.id, item: $0.item) }
+    }
+
+    /// What the Bot made in its own conversation, which its posts here never carry (#5272).
+    /// Only for a viewer who may open that conversation, as the Task entry is.
+    private var cards: [(at: Date, card: ToolCard)] {
+        guard canOpenTask, let botSession else { return [] }
+        return botSession.messages.flatMap { message in
+            message.parts.compactMap { part -> (at: Date, card: ToolCard)? in
+                guard case .tool(let tool) = part, let card = ToolCard(tool) else { return nil }
+                let at = tool.completedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? message.createdAt ?? .distantPast
+                return (at, card)
+            }
+        }
     }
 
     /// The chat's agents in a turn that answers this chat, as far as this device
@@ -156,9 +188,15 @@ struct ChannelView: View {
                     canOpenTask = detail != nil
                 }
             }
+            .task(id: botPresenceState) {
+                guard channel.botId != nil, botPresenceState != nil else { return }
+                await store.loadRuntimes()
+                await store.loadAgentDevices(metrics: false)
+            }
             .desktop($desktop)
-            .sheet(isPresented: $botsOpen) {
-                ChannelBotsList(agents: channel.agents)
+            .sheet(isPresented: $membersOpen) {
+                // Tall enough for every row, with the chat still showing above it.
+                ChannelMembersSheet(channel: channel, onLeft: onLeft).presentationDetents([.fraction(0.85), .large])
             }
             .sheet(isPresented: Binding(get: { switchingBot != nil }, set: { if !$0 { switchingBot = nil } })) {
                 RuntimePickerSheet(session: switchingBot) { runtime in
@@ -169,6 +207,7 @@ struct ChannelView: View {
                     }
                 }
             }
+            .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
             .alert("Couldn't switch runtime", isPresented: Binding(
                 get: { switchError != nil }, set: { if !$0 { switchError = nil } })) {
                 Button("OK") { switchError = nil }
@@ -189,6 +228,8 @@ struct ChannelView: View {
                 }
             }
             .onChange(of: channel.loaded ? channel.posts.count : -1, initial: true) { showPendingPost() }
+            // The Bot posts after its turn's work, so a new post is when a new card may exist.
+            .onChange(of: channel.posts.count) { if canOpenTask { Task { await botSession?.load() } } }
             .onChange(of: draft) { _, text in ComposerDrafts.set(text, team: channel.teamId, session: channel.channelId, identity: store.token) }
             .alert("Couldn't send the message", isPresented: Binding(
                 get: { channel.sendError != nil }, set: { if !$0 { channel.sendError = nil } })) {
@@ -233,7 +274,7 @@ struct ChannelView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(channel.botId == nil && channel.agents.isEmpty)
+        .disabled(channel.botId == nil && !channel.loaded)
         .accessibilityIdentifier("bot-details-entry")
     }
 
@@ -286,14 +327,17 @@ struct ChannelView: View {
 
     private var composer: some View {
         VStack(spacing: 6) {
-            if let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
-                HintRow(text: away, isError: true,
+            if pausedBox == nil, channel.wakingPostId == nil, !channel.wakeFailed,
+               channel.botId == nil || !owns(channel.botId) || store.agentDevicesLoaded || store.agentDevicesError,
+               let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
+                HintRow(text: away,
                         onSwitchRuntime: owns(channel.botId) && botSession != nil ? { switchingBot = botSession } : nil)
+                    .padding(.horizontal, 16)
             }
             if let reply = channel.replying { ReplyChip(reply: reply) { channel.replying = nil } }
             ChatComposerBar(
                 text: $draft,
-                canSend: channel.loaded && !channel.readOnly,
+                canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
                 editRequest: $channel.unsent,
                 // As in a Task: `@` offers the viewer's other Bots and tasks, as their links.
                 mentions: MentionSource(
@@ -304,7 +348,10 @@ struct ChannelView: View {
                 voiceTeamId: channel.teamId,
                 recipient: channel.title,
                 focusRequest: replyFocus,
-                onSend: { channel.send($0) },
+                onSend: { submission in
+                    let box = pausedBox != nil ? botSession?.runtimeId.map { ChannelSession.BoxWake(runtimeId: $0) } : nil
+                    channel.send(submission, waking: box)
+                },
                 controls: { EmptyView() }
             )
         }
@@ -342,7 +389,7 @@ struct ChannelView: View {
         #if os(iOS)
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
-                       composer: AnyView(composer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
+                       composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
                        animatesArrivals: true, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
@@ -360,6 +407,17 @@ struct ChannelView: View {
         #endif
     }
 
+    #if os(iOS)
+    private var onboardingComposer: some View {
+        VStack(spacing: 0) {
+            if let target = onboardingTarget, !target.onboardingConnectorKeys.isEmpty, channel.loaded, channel.loadError == nil {
+                OnboardingConnectorActions(target: target, channel: channel)
+            }
+            composer
+        }
+    }
+    #endif
+
     /// Swiping a post right replies to it, where the viewer can post.
     private func replyAction(_ row: ChatRow) -> (() -> Void)? {
         guard case .channel(_, .post(let post, _)) = row, !channel.readOnly, !post.sending else { return nil }
@@ -373,13 +431,29 @@ struct ChannelView: View {
             case .time(let date):
                 TimestampLabel(date: date)
             case .post(let post, let first):
-                // A Bot's 1:1 chat names nobody: the header already says who answers.
-                ChannelPostRow(post: post, first: first && post.senderId != channel.botId, mine: post.isMine(viewerId: channel.viewerId),
-                               upload: channel.sendingUploads[post.id], channel: channel,
-                               onLink: open(link:),
-                               flashed: flashed == post.id,
-                               onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
-                               onQuote: show)
+                VStack(spacing: 6) {
+                    if channel.wakingPostId == post.id || (channel.wakeFailed && channel.lastSubmittedRowID == "post.\(post.id)") {
+                        HStack(spacing: 8) {
+                            if channel.wakeFailed {
+                                Text("Couldn’t wake the computer.")
+                                Button("Retry") { channel.retryBoxWake() }
+                            } else {
+                                ProgressView().controlSize(.small)
+                                Text("Starting computer…")
+                            }
+                        }
+                        .font(Theme.Text.caption)
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    // A Bot's 1:1 chat names nobody: the header already says who answers.
+                    ChannelPostRow(post: post, first: first && post.senderId != channel.botId, mine: post.isMine(viewerId: channel.viewerId),
+                                   upload: channel.sendingUploads[post.id], channel: channel,
+                                   onLink: open(link:),
+                                   flashed: flashed == post.id,
+                                   onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
+                                   onQuote: show)
+                }
             case .paused(let text):
                 PausedLine(text: text)
             case .answeredInInbox(let post):
@@ -413,6 +487,8 @@ struct ChannelView: View {
                     onRetry: actionable ? event.agentId.map { id in { channel.wake(agent: id) } } : nil)
             case .typing(let agents):
                 TypingRow(agents: agents)
+            case .card(let card):
+                ToolCardView(card: card) { openCard = card }
             case .question(let question):
                 BotQuestionCard(
                     question: question,

@@ -374,3 +374,18 @@ test("a Bot whose last run failed keeps the chat's newest post, with the alert m
   assert.ok(isValidElement<{ runtimeState: unknown }>(failedRow.trailing))
   assert.equal(failedRow.trailing.props.runtimeState, failed, 'the alert mark still says it failed')
 })
+
+test('an unread Bot with no failure leaves the mark empty, so its pinned face shows the dot', () => {
+  const [unreadRow] = botChatRows({
+    chat: { ...item(), key: 'chat', channel: true },
+    bot: { conversation, runtimeState: { state: 'idle', schemaVersion: 2 } },
+    kids: [],
+    faces: [],
+    teamId: 'team-a',
+    unread: true,
+    openId: undefined,
+  })
+
+  assert.equal(unreadRow?.dot, 'unread')
+  assert.equal(unreadRow.trailing, undefined)
+})
