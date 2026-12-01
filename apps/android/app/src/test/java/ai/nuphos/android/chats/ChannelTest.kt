@@ -32,16 +32,6 @@ class ChannelTest {
     private val agent = """{"id":"m2","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"agent-ops","displayName":"Release ops"},"sentAt":"2026-11-03T09:23:00.000Z","sourceSessionId":"agent-ops"},"parts":[{"type":"text","text":"Screenshots:"},{"type":"transfer-download","groupId":"g1"},{"type":"transfer-download","groupId":"g2"}]}"""
     private val upload = """{"id":"m3","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"diana","displayName":"Diana Prince"},"sentAt":"2026-11-03T09:40:00.000Z"},"parts":[{"type":"text","text":"Crash"},{"type":"transfer-upload","groupId":"64b5f1c2e4b0a1d2c3e4f5a7","status":"ready","files":[{"fileName":"crash.png","status":"ready"}]}]}"""
 
-    /** #3967: the portal Anthropic named for a held account, for Verify with Anthropic. */
-    @Test fun readsWhereAHeldAccountIsVerified() {
-        val held = Http.json.decodeFromString<AgentConversationDetail.TimelineEvent>(
-            """{"at":"2026-11-20T05:00:00Z","text":"Ops couldn’t reply.","kind":"agent_reply_failed","agentId":"bot-1","cause":"usage_limit","verifyUrl":"https://portal.anthropic.com/verify"}""")
-        assertEquals("https://portal.anthropic.com/verify", held.verifyUrl)
-        val other = Http.json.decodeFromString<AgentConversationDetail.TimelineEvent>(
-            """{"at":"2026-11-20T05:00:00Z","text":"Ops couldn’t reply.","kind":"agent_reply_failed"}""")
-        assertNull(other.verifyUrl)
-    }
-
     @Test fun typingAndPostAvatarsKeepKnownProvidersWithoutInventingMissingOnes() {
         for (provider in listOf("codex", "grok", null)) {
             val field = provider?.let { ",\"provider\":\"$it\"" } ?: ""
@@ -119,19 +109,16 @@ class ChannelTest {
         val c = ChannelPost.from(message(upload))!!
         val paused = AgentConversationDetail.TimelineEvent(Instant.parse("2026-11-03T09:25:00Z"), "Agents paused", "agents_paused")
         val other = AgentConversationDetail.TimelineEvent(Instant.parse("2026-11-03T09:26:00Z"), "Ignored", "other")
+        // An older backend's couldn't-reply line is no longer shown.
         val failed = AgentConversationDetail.TimelineEvent(Instant.parse("2026-11-03T09:25:30Z"), "Ops couldn’t reply.", "agent_reply_failed")
         val sending = c.copy(id = "local", sentAt = Instant.EPOCH, sending = true)
         val items = ChannelPost.items(listOf(a, b, c, sending), listOf(paused, other, failed), listOf(ChannelAgent("agent-ops", "Release ops")))
-        assertEquals(listOf("time.m1", "post.m1", "post.m2", items[3].key, items[4].key, "time.m3", "post.m3", "post.local", "typing"), items.map { it.key })
+        assertEquals(listOf("time.m1", "post.m1", "post.m2", items[3].key, "time.m3", "post.m3", "post.local", "typing"), items.map { it.key })
         assertTrue(items[3] is ChannelItem.Paused)
-        // A post came after it, so the line no longer offers the fix.
-        assertEquals(ChannelItem.ReplyFailed(items[4].key, failed, actionable = false), items[4])
-        val newest = ChannelPost.items(listOf(a), listOf(failed), emptyList()).last() as ChannelItem.ReplyFailed
-        assertTrue("The newest line, after the last post, offers it", newest.actionable)
         assertEquals("The first post is timed", a.sentAt, (items[0] as ChannelItem.Time).at)
         assertTrue((items[1] as ChannelItem.Post).first); assertTrue((items[2] as ChannelItem.Post).first)
-        assertTrue("A post after a pause starts a run", (items[6] as ChannelItem.Post).first)
-        assertFalse("Same sender continues the run", (items[7] as ChannelItem.Post).first)
+        assertTrue("A post after a pause starts a run", (items[5] as ChannelItem.Post).first)
+        assertFalse("Same sender continues the run", (items[6] as ChannelItem.Post).first)
         assertEquals(listOf("m1"), ChannelPost.stillSending(listOf(b), listOf(a, b)).map { it.id })
     }
 

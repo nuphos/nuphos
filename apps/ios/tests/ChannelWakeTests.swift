@@ -12,18 +12,13 @@ private final class WakeBackend: URLProtocol, @unchecked Sendable {
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var _status = Status.offline
-    nonisolated(unsafe) private static var _agentWakeFails = false
     nonisolated(unsafe) private static var _seen: [Seen] = []
     static var status: Status {
         get { lock.withLock { _status } }
         set { lock.withLock { _status = newValue } }
     }
-    static var agentWakeFails: Bool {
-        get { lock.withLock { _agentWakeFails } }
-        set { lock.withLock { _agentWakeFails = newValue } }
-    }
     static var seen: [Seen] { lock.withLock { _seen } }
-    static func reset(_ status: Status) { lock.withLock { _status = status; _agentWakeFails = false; _seen = [] } }
+    static func reset(_ status: Status) { lock.withLock { _status = status; _seen = [] } }
 
     static var statusReads: [Seen] { seen.filter { $0.path.hasSuffix("/agent-runtimes/rt-box/status") } }
     static var posts: [Seen] { seen.filter { $0.method == "POST" && $0.path.hasSuffix("/channel-messages") } }
@@ -57,8 +52,6 @@ private final class WakeBackend: URLProtocol, @unchecked Sendable {
             case .runtimeOffline: code = 409; reply = #"{"error":{"code":"runtime_offline","message":"offline"}}"#
             case .broken: code = 500; reply = #"{"error":{"code":"internal","message":"Wake failed"}}"#
             }
-        } else if path.hasSuffix("/wake") {
-            if Self.agentWakeFails { code = 500; reply = #"{"error":{"code":"internal","message":"Wake refused"}}"# }
         } else if path.hasSuffix("/agents") {
             reply = #"{"agents":[]}"#
         } else if path.hasSuffix("/conversations/chat") {
@@ -98,7 +91,7 @@ private let box = ChannelSession.BoxWake(runtimeId: "rt-box")
 
 /// A post to a Bot whose paused computer must start first (#4780): the post shows at once, the
 /// computer is woken, and the post goes out only once the computer is up. When it does not come
-/// up, Retry wakes it again and sends the same post. Also the Retry for an agent that could not reply.
+/// up, Retry wakes it again and sends the same post.
 @main
 enum ChannelWakeTests {
     @MainActor
@@ -115,7 +108,6 @@ enum ChannelWakeTests {
         await aFailedWakeStopsAtOnceAndRetryRecovers()
         await retryDoesNothingWhileWakingOrWithNothingWaiting()
         await anOrdinaryPostDoesNotWake()
-        await retryingAnAgentWakesItAndReadsTheChat()
         print("Channel wake passed")
     }
 
@@ -244,30 +236,5 @@ enum ChannelWakeTests {
         check(chat.wakingPostId == nil, "An ordinary post says a computer is starting")
         await eventually("An ordinary post never went out") { WakeBackend.posts.count == 1 }
         check(WakeBackend.statusReads.isEmpty, "An ordinary post woke a computer")
-    }
-
-    /// Retry for an agent that could not reply: wakes that agent, then reads the chat; a refused
-    /// wake says why.
-    @MainActor
-    static func retryingAnAgentWakesItAndReadsTheChat() async {
-        WakeBackend.reset(.online)
-        let chat = newChat()
-        chat.wake(agent: "agent-1")
-        await eventually("Retry never woke the agent") {
-            WakeBackend.seen.contains { $0.method == "POST" && $0.path.hasSuffix("/conversations/chat/agents/agent-1/wake") }
-        }
-        await eventually("The chat was not read after the agent woke") {
-            WakeBackend.seen.contains { $0.method == "GET" && $0.path.hasSuffix("/conversations/chat") && $0.query.contains("tail=200") }
-        }
-        check(chat.sendError == nil, "A wake that worked reported \(chat.sendError ?? "")")
-
-        await settle()
-        WakeBackend.reset(.online)
-        WakeBackend.agentWakeFails = true
-        let refused = newChat()
-        refused.wake(agent: "agent-1")
-        await eventually("A refused agent wake said nothing") { refused.sendError != nil }
-        check(refused.sendError == "Wake refused", "A refused agent wake said \(refused.sendError ?? "")")
-        check(!WakeBackend.seen.contains { $0.path.hasSuffix("/conversations/chat") }, "The chat was read after a refused wake")
     }
 }
