@@ -18,7 +18,13 @@ export type ModelSession = {
   settingsAt?: string
 }
 
-export function useSessionConfig(session: ModelSession | undefined, streaming: boolean) {
+/** `holdsPick`: this instance picks, so a pick it holds during a reply outlives a quit (#5623).
+ *  Read-only instances leave it be, or each would apply it again when the reply ends. */
+export function useSessionConfig(
+  session: ModelSession | undefined,
+  streaming: boolean,
+  holdsPick = false,
+) {
   const [open, setOpen] = useState(false)
   const sessionId = session?.sessionId
   const teamId = session?.teamId
@@ -26,18 +32,23 @@ export function useSessionConfig(session: ModelSession | undefined, streaming: b
   const settingsAt = session?.settingsAt
   const sync = useMemo(
     () =>
-      new SessionConfigSync({
-        read: () => api.agentGetSessionConfig(sessionId!, teamId!),
-        write: (selection) =>
-          api.agentSetSessionConfig(sessionId!, teamId!, selection).then((data) => {
-            announceSettingsChanged(sessionId!)
-            // The change's line in the transcript (#3699) shows now, not on the next poll.
-            announceTimelineChange(sessionId!)
+      new SessionConfigSync(
+        {
+          read: () => api.agentGetSessionConfig(sessionId!, teamId!),
+          write: (selection) =>
+            api.agentSetSessionConfig(sessionId!, teamId!, selection).then((data) => {
+              announceSettingsChanged(sessionId!)
+              // The change's line in the transcript (#3699) shows now, not on the next poll.
+              announceTimelineChange(sessionId!)
 
-            return data
-          }),
-      }),
-    [sessionId, teamId],
+              return data
+            }),
+        },
+        holdsPick && sessionId && teamId
+          ? `nuphos.heldModelPick.${teamId}.${sessionId}`
+          : undefined,
+      ),
+    [sessionId, teamId, holdsPick],
   )
   const state = useSyncExternalStore(sync.subscribe, sync.getSnapshot)
   const unnamed = namesNoModel(state.data)

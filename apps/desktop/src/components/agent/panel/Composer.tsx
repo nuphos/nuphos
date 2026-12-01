@@ -114,6 +114,7 @@ export function Composer({
   const modelControl = useSessionConfig(
     modelSession,
     runtimeState ? !runtimeAllows(runtimeState, 'send') : streaming,
+    true,
   )
   const hero = variant === 'hero'
   const agentSendBlock = runtimeControlSendBlock(runtimeControl)
