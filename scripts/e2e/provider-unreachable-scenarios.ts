@@ -1,6 +1,9 @@
 // A computer's own setup failing a turn, said as what to do there, never the raw error.
 // #3401: an agent that cannot reach its model API is told what to check, not EPROTO.
-import { artifacts } from './processes.ts'
+import { rmSync, writeFileSync } from 'node:fs'
+
+import { inDatabase } from './agent-sign-in-scenarios.ts'
+import { artifacts, until } from './processes.ts'
 import { newTask, pickAgent, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -41,6 +44,48 @@ export const providerUnreachableScenarios: Scenario[] = [
       const raw = await page.getByText(/ENOENT|codex-darwin-arm64|process has exited/).count()
 
       if (raw > 0) throw new Error(`The chat shows the raw error ${raw} times`)
+    },
+  },
+  {
+    // The chat no longer says a Bot couldn't reply: a new Bot whose setup turn fails keeps
+    // its plain welcome, and the record stays only to wake it once it is moved.
+    name: 'a new Bot whose setup turn fails keeps its plain welcome',
+    expected: /Codex process has exited with code 1:.*spawn \/Users\/e2e\/[^"]*ENOENT/,
+    run: async (page, stack) => {
+      const broken = `${stack.acpLog}.codex-broken-onboarding`
+
+      await page.getByRole('tab', { name: /^Bots/ }).click()
+      await page.getByRole('button', { name: 'New', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'New Bot', exact: true }).click()
+      await page.getByRole('textbox', { name: 'Bot name' }).fill('Onboarding Codex')
+      writeFileSync(broken, '')
+      try {
+        await page.getByRole('button', { name: 'Create', exact: true }).click()
+        await until(
+          'the setup turn’s couldn’t-reply record',
+          async () =>
+            inDatabase(
+              stack.mongoUri,
+              `const bot = await db.collection('agent_conversations').findOne({ title: 'Onboarding Codex' })
+              const row = bot && await db.collection('agent_conversations').findOne({ timelineEvents: { $elemMatch: { kind: 'agent_reply_failed', agentId: bot.sessionId } } })
+              console.log(row ? 'yes' : 'no')`,
+            ) === 'yes',
+          120_000,
+        )
+        await page
+          .getByText('You can start by telling Onboarding Codex what you would like to do.')
+          .waitFor()
+        await page.evaluate(() => {
+          document.documentElement.classList.remove('dark')
+          document.documentElement.classList.add('light')
+        })
+        await page.screenshot({ path: `${artifacts}/bot-onboarding-codex-broken-light.png` })
+        const said = await page.getByText(/couldn’t reply|first reply could not be sent/).count()
+
+        if (said > 0) throw new Error(`The chat still says the Bot could not reply ${said} times`)
+      } finally {
+        rmSync(broken, { force: true })
+      }
     },
   },
 ]
