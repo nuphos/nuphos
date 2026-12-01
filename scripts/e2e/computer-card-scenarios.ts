@@ -130,7 +130,20 @@ export const computerCardScenarios: Scenario[] = [
 
         // #5557: in a Bot chat, Take over fills that chat's pane too, not the whole window, where
         // the transcript's faded edge cut it off.
-        await page.getByRole('button', { name: 'New Bot', exact: true }).click()
+        // With no Bot yet the Bots page offers New Bot; once there is one, it sits in the + menu.
+        await page.getByRole('tab', { name: 'Bots' }).click()
+        const firstBot = page.getByRole('button', { name: 'New Bot', exact: true })
+        const add = page.getByRole('button', { name: 'New', exact: true })
+
+        await until(
+          'New Bot to be offered',
+          async () => (await firstBot.isVisible()) || add.isVisible(),
+        )
+        if (await firstBot.isVisible()) await firstBot.click()
+        else {
+          await add.click()
+          await page.getByRole('menuitem', { name: 'New Bot' }).click()
+        }
         await page.getByRole('textbox', { name: 'Bot name' }).fill('E2E Card Bot')
         await page.getByRole('button', { name: 'Create', exact: true }).click()
         await transcriptPost(page, 'POSTED E2E_DELIVERY:missing').waitFor({ timeout: 60_000 })
