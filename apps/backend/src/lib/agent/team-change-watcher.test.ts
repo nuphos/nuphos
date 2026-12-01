@@ -66,3 +66,26 @@ test('a board cursor fault leaves chat events flowing on the team SSE', async ()
     await reader.cancel()
   }
 })
+
+test('clients that leave at once share one cursor and never close it mid-open (#5577)', () => {
+  let opened = 0
+  let closed = 0
+  const subscribe = teamChangeWatcher<{ teamId: string }, string>(
+    () => {
+      opened += 1
+
+      return Object.assign(new EventEmitter(), {
+        close: () => {
+          closed += 1
+
+          return Promise.resolve()
+        },
+      }) as unknown as ChangeStream<{ teamId: string }>
+    },
+    'test.changes',
+    () => {},
+  )
+
+  for (let i = 0; i < 20; i++) subscribe('team', () => {})()
+  expect({ opened, closed }).toEqual({ opened: 1, closed: 0 })
+})
