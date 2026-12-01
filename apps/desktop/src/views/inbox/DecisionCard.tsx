@@ -71,7 +71,8 @@ export function DecisionCard({
   const connect = answeredBySelection(request)
   const credentials = useBotCredentials(teamId, connect && canManage ? sessionId : undefined)
   const { part, typed } = botChatQuestion(request)
-  const page = pageChoice(part.input, typed)
+  // A computer card keeps its own card, with the live desktop to take over.
+  const page = request.desktop ? null : pageChoice(part.input, typed)
   const failure = useAnswerFailure(request.id)
   const [other, setOther] = useState(false)
   const [dismissing, setDismissing] = useState(false)
