@@ -197,9 +197,10 @@ export const computerCardScenarios: Scenario[] = [
         await page.screenshot({ path: join(artifacts, 'computer-card-4-bot-in-control.png') })
         if (misfit) throw new Error(`Take over in a Bot chat does not fill its pane: ${misfit}`)
         await page.getByRole('button', { name: 'I’m done' }).first().click()
-        // A Bot chat shows the answer twice: in its answered notice and in a message.
+        // A Bot chat also renders a hidden copy of the answer, so wait for the one on screen.
         await page
           .getByText(/I.m done \(handed back after \S+\)/u)
+          .filter({ visible: true })
           .first()
           .waitFor({ timeout: 30_000 })
 
