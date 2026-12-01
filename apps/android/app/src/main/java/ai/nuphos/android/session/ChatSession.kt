@@ -52,6 +52,7 @@ class ChatSession(
     private val readBypass: suspend (String, String) -> Boolean = AgentChatApi::bypass,
     private val readEvents: (okhttp3.Request) -> kotlinx.coroutines.flow.Flow<ai.nuphos.android.data.SseEvent> = { SseClient.events(it) },
     private val kept: LaunchChats? = null,
+    private val writeTranscript: suspend (String, String, String, String, List<ChatMessage>, Int?) -> String? = AgentChatApi::putTranscript,
 ) {
     private val localSenders = ai.nuphos.android.model.LocalMessageSenders()
     private var localSenderKey: String? = null
@@ -325,7 +326,7 @@ class ChatSession(
     )
     internal fun activateQueue(current: () -> Boolean) { serverQueue.invalidate(); queueCurrent = current }
     internal fun deactivateQueue() { queueCurrent = { false }; serverQueue.invalidate() }
-    val canSubmit get() = serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
+    val canSubmit get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
     val canCancel get() = permissions.cancel && !cancelRequested && (if (isNative) runtimeObservation?.allows("cancel", RuntimeObservation.now()) == true else isStreaming)
     val runtimeLabel get() = if (isNative) {
         val observation = runtimeObservation
@@ -399,7 +400,10 @@ class ChatSession(
     var draftAccessInvalidated by mutableStateOf(false)
         private set
 
-    /** On screen is the read an earlier launch kept, until `load()` reads the chat again. */
+    /**
+     * On screen is the read an earlier launch kept, until `load()` reads the chat again. Nothing can be
+     * sent until then, so the kept read is never written back over what the server holds.
+     */
     var fromDevice by mutableStateOf(false)
         private set
     /** Not read yet in this launch: opening the chat reads it, even one already showing a kept read. */
@@ -411,14 +415,11 @@ class ChatSession(
         readTranscript = null
         readGeneration++
         val detailGeneration = ++detailLoadGeneration
-        // A kept read on screen: anything sent or streamed since it showed is newer than this read.
-        val shown = if (fromDevice) signature() else null
         try {
             val observedAt = RuntimeObservation.now()
             val watchReadRevision = watchRevision
             val detail = readDetail(token, teamId, sessionId)
             if (!hasAiAccess || detailGeneration != detailLoadGeneration) return
-            if (shown != null && (isStreaming || submissionPending || signature() != shown)) return
             fromDevice = false
             keep(detail)
             refreshMetadata(detail, observedAt, watchReadRevision)
@@ -1686,7 +1687,7 @@ class ChatSession(
         if (sig == lastSyncedSignature) return
         val wire = messages.map { it.forWire }
         try {
-            val skipped = AgentChatApi.putTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else (transcriptRebasedTo ?: baseIndex))
+            val skipped = writeTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else (transcriptRebasedTo ?: baseIndex))
             if (skipped in setOf("server_authoritative", "slack_bound")) serverOwnedTranscript = true
             lastSyncedSignature = sig
         } catch (e: AgentChatApi.Conflict.TranscriptOutOfSync) {
@@ -1697,7 +1698,7 @@ class ChatSession(
             }
             if (!hasAiAccess) return
             runCatching {
-                AgentChatApi.putTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else transcriptRebasedTo)
+                writeTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else transcriptRebasedTo)
             }.onSuccess { lastSyncedSignature = sig }
         } catch (e: Exception) {
             if (e is CancellationException) throw e

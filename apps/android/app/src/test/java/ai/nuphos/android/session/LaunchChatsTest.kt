@@ -100,6 +100,32 @@ class LaunchChatsTest {
             chats.detail("token-a", "ses_kept")?.messages?.map { it.id })
     }
 
+    @Test fun aSendWaitsForTheReadSoTheKeptReadIsNeverWrittenBack() = runTest {
+        chats.keep("token-a", "ses_kept", detail("m-old"))
+        val held = CompletableDeferred<AgentConversationDetail>()
+        val writes = mutableListOf<List<String>>()
+        val chat = ChatSession("token-a", "team", "ses_kept", "Untitled", readBypass = { _, _ -> false }, aiAllowed = { true },
+            readDetail = { _, _, _ -> held.await() }, kept = chats,
+            writeTranscript = { _, _, _, _, messages, _ -> writes += messages.map { it.id }; null },
+            readEvents = { kotlinx.coroutines.flow.flow { kotlinx.coroutines.awaitCancellation() } })
+
+        val load = launch { chat.load() }
+        runCurrent()
+        chat.send("Ship it")
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue("no transcript write carries the kept read: $writes", writes.none { "m-old" in it })
+        assertFalse("sending waits for the read", chat.canSubmit)
+
+        held.complete(detail("m-old", "m-new"))
+        load.join()
+        assertEquals("the server read replaces the kept read", listOf("m-old", "m-new"), chat.messages.map { it.id })
+        assertFalse(chat.fromDevice)
+        assertFalse(chat.needsLoad)
+        assertTrue("sending works once the read lands", chat.canSubmit)
+        assertTrue("nothing kept was written back: $writes", writes.none { "m-old" in it })
+    }
+
     @Test fun aReadThatFailsKeepsTheKeptReadForTheNextOpen() = runTest {
         chats.keep("token-a", "ses_kept", detail("m-old"))
         val chat = session({ error("offline") })
