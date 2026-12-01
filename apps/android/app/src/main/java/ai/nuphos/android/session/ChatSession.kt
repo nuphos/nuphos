@@ -83,7 +83,8 @@ class ChatSession(
         ?.let { runCatching { ai.nuphos.android.data.Http.json.decodeFromString(HELD_PICK, it) }.getOrNull() }
         .orEmpty()
     private fun keepHeld(pick: Map<String, String>) {
-        kept?.write(token, "$sessionId.model", ai.nuphos.android.data.Http.json.encodeToString(HELD_PICK, pick))
+        if (pick.isEmpty()) kept?.remove(token, "$sessionId.model")
+        else kept?.write(token, "$sessionId.model", ai.nuphos.android.data.Http.json.encodeToString(HELD_PICK, pick))
     }
     private var modelRuntimeKey: Pair<String?, String?>? = null
     var modelSettings by mutableStateOf<ModelSettingsStore?>(null)

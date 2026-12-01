@@ -77,6 +77,7 @@ class ModelSettingsSessionTest {
         assertEquals(mapOf("model" to "b"), relaunched.modelSettings!!.pending)
         // Once it is no longer held, the next launch does not hold it again.
         relaunched.modelSettings!!.cancelPending()
+        assertNull(kept.read("synthetic", "chat.model"))
         assertTrue(open().modelSettings!!.pending.isEmpty())
     }
 
