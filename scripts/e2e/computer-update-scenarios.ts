@@ -205,7 +205,10 @@ export const computerUpdateScenarios: Scenario[] = [
         const ended = new Date().toISOString()
 
         writeFileSync(TURN_RELEASE, '')
-        await page.getByText('ACK E2E_DELIVERY:self-update-during').waitFor({ timeout: 60_000 })
+        // Without Redis this stack cannot carry the reply across the restart, but the agent ends.
+        await until('the long turn to end on the computer', async () =>
+          agentEvents(stack).includes('finish E2E_DELIVERY:self-update-during'),
+        )
         await until('the update to start once the turn ended', async () => Boolean(at(started)))
         if (at(started) < ended)
           throw new Error(`The update started at ${at(started)}, before the turn ended at ${ended}`)
