@@ -8,14 +8,13 @@ import { delimiter, join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 
 import { AZURE_STAND_IN_PORT } from './agent-provider-stubs.ts'
-import { artifacts, freePorts, home, logPath, spawn, stop, until } from './processes.ts'
+import { artifacts, bin, freePorts, home, logPath, spawn, stop, until } from './processes.ts'
 
 import type { Page } from 'playwright-core'
 
 /** The Desktop's PATH: a folder holding only the node this run uses, so no agent CLI installed
  *  beside it on this computer is found and run in place of a fixture (#5599). */
 function fixturePath(): string {
-  const bin = join(artifacts, 'bin')
   const node = (process.env.PATH ?? '')
     .split(delimiter)
     .map((dir) => join(dir, 'node'))
