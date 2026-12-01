@@ -18,7 +18,13 @@ export type ModelSession = {
   settingsAt?: string
 }
 
-export function useSessionConfig(session: ModelSession | undefined, streaming: boolean) {
+/** `holdsPick`: this instance picks, so a pick it holds during a reply outlives a quit (#5623).
+ *  Read-only instances leave it be, or each would apply it again when the reply ends. */
+export function useSessionConfig(
+  session: ModelSession | undefined,
+  streaming: boolean,
+  holdsPick = false,
+) {
   const [open, setOpen] = useState(false)
   const sessionId = session?.sessionId
   const teamId = session?.teamId
@@ -38,9 +44,11 @@ export function useSessionConfig(session: ModelSession | undefined, streaming: b
               return data
             }),
         },
-        sessionId && teamId ? `nuphos.heldModelPick.${teamId}.${sessionId}` : undefined,
+        holdsPick && sessionId && teamId
+          ? `nuphos.heldModelPick.${teamId}.${sessionId}`
+          : undefined,
       ),
-    [sessionId, teamId],
+    [sessionId, teamId, holdsPick],
   )
   const state = useSyncExternalStore(sync.subscribe, sync.getSnapshot)
   const unnamed = namesNoModel(state.data)
