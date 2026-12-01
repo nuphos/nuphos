@@ -255,8 +255,7 @@ class AgentStore(
             val listed = if (!devices && catalog?.isEmpty() != true) null else try {
                 ai.nuphos.android.data.AgentRuntimeApi(token, team.id).devices(metrics = false)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            val starting = if (catalog?.isEmpty() != true) null
-                else listed?.let { ai.nuphos.android.data.ComputerPresence.starting(it)?.label } ?: startingBox
+            val starting = RuntimePoll.startingBox(catalog, listed, startingBox)
             val current = !disposed && hasAiAccess() && AiAccess.revision == consent && selectedTeam?.id == team.id &&
                 workspaceRevision == workspace && generation == runtimesGeneration
             // A failed catalog still keeps the devices, so the refresh goes on while a Box is on its way.

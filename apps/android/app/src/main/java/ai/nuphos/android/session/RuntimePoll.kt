@@ -1,6 +1,7 @@
 package ai.nuphos.android.session
 
 import ai.nuphos.android.data.AgentRuntime
+import ai.nuphos.android.data.ComputerPresence
 import ai.nuphos.android.data.RuntimeDevice
 
 /**
@@ -20,5 +21,16 @@ object RuntimePoll {
         if (HomeCreation.canStart(runtimes)) return Reads(runtimes = false, devices = false)
         val waiting = devices.orEmpty().any { it.box?.state in onItsWay }
         return Reads(runtimes = waiting, devices = waiting || devices == null)
+    }
+
+    /**
+     * The label of the Box still coming up while the workspace has no runtime. A device listing that
+     * answered decides, so a Box paused, deleted or with its host down clears it; only one that failed
+     * keeps the last answer. A workspace with runtimes, or a failed catalog, has none.
+     */
+    fun startingBox(catalog: List<AgentRuntime>?, devices: List<RuntimeDevice>?, previous: String?): String? = when {
+        catalog?.isEmpty() != true -> null
+        devices != null -> ComputerPresence.starting(devices)?.label
+        else -> previous
     }
 }

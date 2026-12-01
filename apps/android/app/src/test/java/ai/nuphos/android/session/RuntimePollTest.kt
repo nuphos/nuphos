@@ -35,6 +35,19 @@ class RuntimePollTest {
         assertEquals(RuntimePoll.Reads(runtimes = false, devices = true), RuntimePoll.reads(null, null))
     }
 
+    @Test fun aBoxNoLongerOnItsWayIsNoLongerShownAsGettingReady() {
+        // An empty workspace whose Box was creating, so "Studio Box" was getting ready.
+        val shown = "Studio Box"
+        for (devices in listOf(listOf(box("paused")), listOf(box("running", online = false)), emptyList(), listOf(laptop)))
+            assertEquals("A listing with no Box on its way ($devices) must clear the getting-ready Box",
+                null, RuntimePoll.startingBox(emptyList(), devices, shown))
+        assertEquals(shown, RuntimePoll.startingBox(emptyList(), listOf(box("creating")), null))
+        assertEquals(shown, RuntimePoll.startingBox(emptyList(), listOf(box("running", online = true)), null))
+        // A failed device listing keeps the last answer; a workspace with runtimes has none.
+        assertEquals(shown, RuntimePoll.startingBox(emptyList(), null, shown))
+        assertEquals(null, RuntimePoll.startingBox(listOf(cloud), listOf(box("creating")), shown))
+    }
+
     @Test fun leavesAUsableRuntimeAlone() {
         for (devices in listOf(null, emptyList(), listOf(box("creating")), listOf(box("running", online = true)))) {
             assertEquals("A usable runtime must read nothing ($devices)", nothing, RuntimePoll.reads(listOf(cloud), devices))
