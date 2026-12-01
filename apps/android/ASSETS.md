@@ -15,6 +15,9 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-betterstack-light.svg`: `logo-betterstack.imageset/betterstack.svg`
 - `logo-cloudflare-light.svg`: `logo-cloudflare.imageset/cloudflare.svg`
 - `logo-figma-light.svg`: `logo-figma.imageset/figma.svg`
+- `logo-supabase-light.svg`: `logo-supabase.imageset/supabase.svg`
+- `logo-vercel-dark.svg`: `logo-vercel.imageset/vercel-dark.svg`
+- `logo-vercel-light.svg`: `logo-vercel.imageset/vercel-light.svg`
 - `logo-gcp-light.svg`: `logo-gcp.imageset/gcp.svg`
 - `logo-github-dark.svg`: `logo-github.imageset/github-dark.svg`
 - `logo-github-light.svg`: `logo-github.imageset/github-light.svg`

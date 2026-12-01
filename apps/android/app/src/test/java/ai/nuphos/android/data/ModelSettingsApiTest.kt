@@ -48,7 +48,7 @@ class ModelSettingsApiTest {
         assertEquals(credential, body["credentialAccess"]); assertEquals("agent", body["runtimeId"]?.stringValue)
         val explicit = body["credentialAccess"] as JsonValue.Obj
         // Every kind, the member's own credentials included, explicitly empty.
-        assertEquals(33, explicit.value.size)
+        assertEquals(35, explicit.value.size)
         assertTrue(explicit.value.values.all { it.arrayValue?.isEmpty() == true })
         val resumed = request.copy(resume = true, initialSessionConfig = null)
         val other = Buffer(); AgentChatApi.chatRequest("synthetic", resumed).body!!.writeTo(other)

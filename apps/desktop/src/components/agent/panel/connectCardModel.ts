@@ -25,6 +25,8 @@ export const CONNECT_SELECTION_KEY = {
   sonarqube: 'sonarqubeIntegrationIds',
   notion: 'notionIntegrationIds',
   figma: 'figmaIntegrationIds',
+  supabase: 'supabaseIntegrationIds',
+  vercel: 'vercelIntegrationIds',
   upstash: 'upstashAccountIds',
   resend: 'resendIntegrationIds',
   trello: 'trelloIntegrationIds',

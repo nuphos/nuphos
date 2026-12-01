@@ -33,6 +33,8 @@ export const CONNECTABLE_PROVIDERS = {
   posthog: 'posthogIntegrationIds',
   plaud: 'plaudAccountIds',
   figma: 'figmaIntegrationIds',
+  supabase: 'supabaseIntegrationIds',
+  vercel: 'vercelIntegrationIds',
   grafana: 'grafanaInstanceIds',
   sonarqube: 'sonarqubeIntegrationIds',
   notion: 'notionIntegrationIds',

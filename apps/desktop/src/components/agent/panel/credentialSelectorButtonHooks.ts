@@ -38,6 +38,8 @@ import {
   buildGitlabCredentialSections,
   buildGrafanaCredentialSections,
   buildFigmaCredentialSections,
+  buildSupabaseCredentialSections,
+  buildVercelCredentialSections,
   buildNotionCredentialSections,
   buildSonarqubeCredentialSections,
   buildUpstashCredentialSections,
@@ -197,6 +199,14 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     () => buildFigmaCredentialSections(options.figmaIntegrations),
     [options.figmaIntegrations],
   )
+  const supabaseSections = useMemo(
+    () => buildSupabaseCredentialSections(options.supabaseIntegrations),
+    [options.supabaseIntegrations],
+  )
+  const vercelSections = useMemo(
+    () => buildVercelCredentialSections(options.vercelIntegrations),
+    [options.vercelIntegrations],
+  )
   const upstashSections = useMemo(
     () => buildUpstashCredentialSections(options.upstashAccounts),
     [options.upstashAccounts],
@@ -241,6 +251,8 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     sonarqubeSections,
     notionSections,
     figmaSections,
+    supabaseSections,
+    vercelSections,
     upstashSections,
     cloudflareSections,
     instaboxSections,

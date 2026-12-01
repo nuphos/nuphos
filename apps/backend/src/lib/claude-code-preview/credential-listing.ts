@@ -9,7 +9,14 @@ import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
 import { personalCredentialDetails, setupHint, vended, vendedAccountHint } from './credential-hints'
 import { describeCredentialIdentities } from './credential-identities'
-import { deviceLister, lister, vendedAccount, viaSkill, viaTeamApi } from './credential-lister'
+import {
+  composioLister,
+  deviceLister,
+  lister,
+  vendedAccount,
+  viaSkill,
+  viaTeamApi,
+} from './credential-lister'
 
 import type {
   ClaudeCodeCredentialEntry,
@@ -154,13 +161,9 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     idOf: (a) => a.bindingId,
     details: vended('plaud', 'plaud-accounts', (a) => a.label),
   }),
-  figmaIntegrationIds: lister({
-    provider: 'figma',
-    available: (o) => o.figmaIntegrations ?? [],
-    idOf: (i) => i.integrationId,
-    details: (i, id) =>
-      viaTeamApi(`${i.label} (${i.handle})`, `POST /figma-integrations/${id}/execute`),
-  }),
+  figmaIntegrationIds: composioLister('figma', (o) => o.figmaIntegrations),
+  supabaseIntegrationIds: composioLister('supabase', (o) => o.supabaseIntegrations),
+  vercelIntegrationIds: composioLister('vercel', (o) => o.vercelIntegrations),
   githubInstallationIds: lister({
     provider: 'github',
     available: (o) => o.githubInstallations,

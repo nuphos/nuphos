@@ -57,10 +57,12 @@ test('an OAuth-connected binding starts private to the member who connected it',
 test('it stays private unless sharing is chosen when starting the flow', async () => {
   teamDefault = 'team'
   expect((await accessFor({}))?.memberAllowList).toEqual(['u1'])
-  // Cloudflare, Trello and Figma stay private whatever the team default.
+  // Cloudflare, Trello, Figma, Supabase and Vercel stay private whatever the team default.
   expect((await accessFor({ provider: 'cloudflare' }))?.memberAllowList).toEqual(['u1'])
   expect((await accessFor({ provider: 'trello' }))?.memberAllowList).toEqual(['u1'])
   expect((await accessFor({ provider: 'figma' }))?.memberAllowList).toEqual(['u1'])
+  expect((await accessFor({ provider: 'supabase' }))?.memberAllowList).toEqual(['u1'])
+  expect((await accessFor({ provider: 'vercel' }))?.memberAllowList).toEqual(['u1'])
   teamDefault = 'private'
   expect((await accessFor({ share: { mode: 'team', memberIds: [] } }))?.memberAllowList).toEqual([
     '*',
@@ -89,4 +91,6 @@ test('a grant staged before its access was kept stays private whatever the team 
   expect(staged('cloudflare')).toEqual(['u1'])
   expect(staged('trello')).toEqual(['u1'])
   expect(staged('figma')).toEqual(['u1'])
+  expect(staged('supabase')).toEqual(['u1'])
+  expect(staged('vercel')).toEqual(['u1'])
 })
