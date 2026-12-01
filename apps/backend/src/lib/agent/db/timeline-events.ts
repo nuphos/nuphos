@@ -28,7 +28,10 @@ export type ConversationTimelineEvent = { at: Date; actorId: string } & (
       retrying?: true
     }
   | {
-      /** A channel's agents used up their turns for this stretch; actorId is 'system'. */
+      /**
+       * A channel's agents used up their turns for this stretch; actorId is 'system'.
+       * No longer written since agents have no turn cap (#5454): older chats still show it.
+       */
       kind: 'agents_paused'
       turns: number
     }

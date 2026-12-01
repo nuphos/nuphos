@@ -7,6 +7,7 @@ import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.BotFaces
+import ai.nuphos.android.model.BotPresence
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
 import ai.nuphos.android.model.ChannelPost
@@ -86,6 +87,30 @@ class ChannelTest {
         val items = ChannelPost.items(listOf(owner), emptyList(), emptyList())
         assertEquals(listOf("time.nuphos:chat", "record.nuphos:chat"), items.map { it.key })
         assertEquals("Ann left. Bruce now owns this chat.", (items[1] as ChannelItem.Record).text)
+    }
+
+    private fun answer(id: String, request: String?, answeredIn: String? = "inbox", at: String = "2026-11-03T09:30:00Z") = message(
+        """{"id":"$id","role":"user","metadata":{"version":1,"source":"nuphos","sender":{"type":"user","id":"diana","displayName":"Diana Prince"},"sentAt":"$at"""" +
+            (request?.let { ""","requestId":"$it"""" } ?: "") + (answeredIn?.let { ""","answeredIn":"$it"""" } ?: "") +
+            """},"parts":[{"type":"text","text":"Ship it"}]}""")
+
+    /** An answer given in the Inbox names its question card; one answered on the card, or without a card, does not. */
+    @Test fun anInboxAnswerReadsItsQuestionCard() {
+        assertEquals("q1", ChannelPost.from(answer("a1", "q1"))!!.inboxRequest)
+        assertNull("Answered on the card", ChannelPost.from(answer("a1", "q1", answeredIn = null))!!.inboxRequest)
+        assertNull("Answered somewhere else", ChannelPost.from(answer("a1", "q1", answeredIn = "slack"))!!.inboxRequest)
+        assertNull("No card to name", ChannelPost.from(answer("a1", null))!!.inboxRequest)
+        assertNull("An empty card id", ChannelPost.from(answer("a1", ""))!!.inboxRequest)
+        assertNull(ChannelPost.from(message(person))!!.inboxRequest)
+    }
+
+    /** "Answered in Inbox" goes under the last post of each card's answers only, as on Desktop and iOS. */
+    @Test fun answeredInInboxFollowsTheLastAnswerOfEachCard() {
+        val posts = listOf(answer("a1", "q1"), answer("a2", "q1"), answer("b1", "q2"), answer("c1", "q3", answeredIn = null)).map { ChannelPost.from(it)!! } +
+            ChannelPost.from(message(person))!!.copy(sentAt = Instant.parse("2026-11-03T09:31:00Z"))
+        val items = ChannelPost.items(posts, emptyList(), emptyList())
+        assertEquals(listOf("time.a1", "post.a1", "post.a2", "answered.a2", "post.b1", "answered.b1", "post.c1", "post.m1"), items.map { it.key })
+        assertEquals("a2", (items[3] as ChannelItem.AnsweredInInbox).post.id)
     }
 
     @Test fun runsPausedLineAndTypingAreOrdered() {
@@ -271,11 +296,26 @@ class ChannelTest {
         assertEquals("release-planning", session.title); assertEquals(1, session.posts.size); assertEquals(1L, session.activitySeq)
         session.refresh()
         assertEquals("An unchanged probe does not read again", listOf(ChannelSession.TAIL, 1), transport.details)
-        assertEquals(1, transport.agentsCalls)
+        assertEquals(2, transport.agentsCalls)
         transport.stamp = "t2"; transport.count = 2
         session.refresh()
         assertEquals(listOf(ChannelSession.TAIL, 1, 1, ChannelSession.TAIL), transport.details)
-        assertEquals(2, transport.agentsCalls); assertEquals(2L, session.activitySeq)
+        assertEquals(3, transport.agentsCalls); assertEquals(2L, session.activitySeq)
+    }
+
+    /** A computer coming back changes only who is here, not the posts: the chat shows it without a post. */
+    @Test fun presenceIsReadEvenWhenThePostsAreUnchanged() = runTest {
+        val transport = FakeTransport()
+        val offline = ChannelAgent("bot-1", "Release Lead", presence = BotPresence("offline", "computer_offline"))
+        transport.listed = listOf(offline)
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        assertNotNull(ChannelAgent.offlineStrip(session.agents, session.botId))
+        transport.listed = listOf(offline.copy(presence = BotPresence("online")))
+        session.refresh()
+        assertNull("Back online without a post", ChannelAgent.offlineStrip(session.agents, session.botId))
+        session.refresh(probe = false)
+        assertEquals("Neither read the posts again", listOf(ChannelSession.TAIL, 1), transport.details)
     }
 
     @Test fun aTeammatesBotPostsWithItsOwnFace() = runTest {

@@ -93,6 +93,8 @@ class PullRefreshFixtureDeviceTest {
                         else """{"revision":1,"entries":$entries}"""
                     }
                     path == "/teams/bbbbbbbbbbbbbbbbbbbbbbbb/favorites" -> """{"revision":1,"entries":[{"key":"agent-session:b","label":"Team B pin"}]}"""
+                    // Nothing archived: these tests read the history list.
+                    path == "/agent/conversations" && req.url.queryParameter("sort") == "archived" -> """{"conversations":[],"hasMore":false}"""
                     path == "/agent/conversations" -> {
                         val title = historyTitle
                         val order = req.url.queryParameter("sort")
@@ -216,9 +218,10 @@ class PullRefreshFixtureDeviceTest {
         }
     }
 
-    // The history list only: chats, Bots and open questions are read from the same path.
+    // The history list only: chats, Bots, open questions and the Archived list are read from the same path.
     private fun isHistory(request: okhttp3.Request) = request.url.encodedPath == "/agent/conversations" &&
-        request.url.queryParameterNames.none { it in setOf("kind", "bots", "pendingDecision") }
+        request.url.queryParameterNames.none { it in setOf("kind", "bots", "pendingDecision") } &&
+        request.url.queryParameter("sort") != "archived"
     private fun historyReads() = requests.count(::isHistory)
     private fun pinReads() = requests.count { it.url.encodedPath == "/teams/aaaaaaaaaaaaaaaaaaaaaaaa/favorites" }
     private fun pull() {

@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 
+import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
+
 import {
   envValue,
   executable,
@@ -86,11 +88,7 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
   const npm = onPath('npm', env)
   const pkg = NPM_PACKAGE[provider as keyof typeof NPM_PACKAGE]
 
-  // A .cmd runs only through cmd.exe, which splits an unquoted path such as C:\Program Files.
-  if (npm)
-    return npm.endsWith('.cmd')
-      ? { file: `"${npm}"`, args: ['install', '-g', pkg], shell: true }
-      : { file: npm, args: ['install', '-g', pkg] }
+  if (npm) return cmdShell(npm, ['install', '-g', pkg])
   // Without Node.js, Windows gets Codex from the ChatGPT app, which ships codex.exe.
   const winget = windows && provider === 'codex' ? onPath('winget', env) : null
 

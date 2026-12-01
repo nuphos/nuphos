@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { spyOn, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, createElement } from 'react'
+import { act, createElement, useState } from 'react'
 
 // Run with: cd apps/desktop && bun test src/views/settings/RuntimeLoginBody.test.tsx
 
@@ -19,6 +19,7 @@ for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
 const { RuntimeLoginBody } = await import('./RuntimeLoginBody')
+const { methodChoice } = await import('./useRuntimeLogin')
 const { createRoot } = await import('react-dom/client')
 
 type Props = Parameters<typeof RuntimeLoginBody>[0]
@@ -26,6 +27,19 @@ type Login = Record<string, unknown> | null
 
 const instance = { provider: 'cursor', local: { deviceLabel: 'Atlas Studio' } }
 const COUNT = /\d:\d\d/
+
+/** The body with the hook's choice of method, and the footer's Back to it. */
+function Harness(props: Props) {
+  const [method, setMethod] = useState<Props['current'] | null>(props.current ?? null)
+  const choice = methodChoice(props.instance, props.state.login, method ?? null, setMethod)
+
+  return createElement(
+    'div',
+    null,
+    createElement(RuntimeLoginBody, { ...props, state: { ...props.state, ...choice } }),
+    choice.back && createElement('button', { type: 'button', onClick: choice.back }, 'Back'),
+  )
+}
 
 /** Renders the sign-in as its hook would report `login`, on a clock the test moves. */
 async function setup(extra: Record<string, unknown> = {}) {
@@ -40,7 +54,7 @@ async function setup(extra: Record<string, unknown> = {}) {
 
     return act(() =>
       root.render(
-        createElement(RuntimeLoginBody, {
+        createElement(Harness, {
           instance,
           ...extra,
           state: {
@@ -236,9 +250,12 @@ test('an API key is entered from the sign-in step, its prefix only a hint', asyn
   try {
     await view.show(waiting)
     await view.wait(700)
-    assert.match(view.text(), /Claude account/)
+    assert.match(view.text(), /Select login method:/)
+    assert.doesNotMatch(view.text(), /Use a token from Vault/)
+    click(view.container, 'Claude account with subscriptionPro, Max, Team, or Enterprise')
     assert.match(view.text(), /ABCD–1234/)
-    click(view.container, 'API key')
+    click(view.container, 'Back')
+    click(view.container, 'API keyAPI usage billing')
     assert.match(view.text(), /Anthropic API key/)
     assert.match(view.text(), /Get a key in the Anthropic Console/)
     type(view.container, 'not-a-key')
@@ -274,7 +291,8 @@ test('a saved key is removed after a confirmation, or swapped for the account', 
     click(view.container, 'Remove key')
     assert.deepEqual(calls, [false])
 
-    click(view.container, 'Claude account')
+    click(view.container, 'Back')
+    click(view.container, 'Claude account with subscriptionPro, Max, Team, or Enterprise')
     assert.match(view.text(), /The key is removed from the runtime first/)
     assert.doesNotMatch(view.text(), /ABCD–1234/)
     click(view.container, 'Continue with Claude')
@@ -291,9 +309,25 @@ test('a key in place of an account says what it signs out of', async () => {
     await view.show(waiting)
     await view.wait(700)
     assert.match(view.text(), /Signed inClaude account/)
-    click(view.container, 'API key')
+    click(view.container, 'Back')
+    click(view.container, 'API keyAPI usage billing')
     assert.match(view.text(), /signs Claude Code out of its Claude account/)
     assert.match(view.text(), /Use this key/)
+  } finally {
+    await view.done()
+  }
+})
+
+test('a Claude Code runtime offers a Vault token only where it can use one', async () => {
+  const view = await setup({
+    instance: { ...claude, local: { ...claude.local, deviceId: 'd', instanceId: 'i' } },
+    onVault: () => {},
+  })
+
+  try {
+    await view.show(waiting)
+    await view.wait(700)
+    assert.match(view.text(), /Use a token from VaultYours or shared with this computer/)
   } finally {
     await view.done()
   }

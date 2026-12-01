@@ -245,8 +245,8 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
   [/./, /^\/auth\/mfa(\/|$)/],
   [/./, /^\/auth\/device\/approve\/?$/],
   [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
-  // Agents post with channel_post, which spends the agents' budget; a token posting
-  // here would refill it for them.
+  // Agents post with channel_post, which wakes the others once at turn end; a token
+  // posting here would count as a person and wake every agent at once, itself too.
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
 ]
 

@@ -32,6 +32,7 @@
   "DELETE /lark/user-mappings/:openId": "user",
   "DELETE /personal-credentials/:provider": "user",
   "DELETE /push/devices/:token": "user",
+  "DELETE /push/live-activities/:token": "user",
   "DELETE /slack/mappings/:workspaceId/:channelId": "user",
   "DELETE /slack/mappings/:workspaceId/:channelId/bots/:botSessionId": "user",
   "DELETE /slack/user-mappings/:workspaceId/:slackUserId": "user",
@@ -1031,5 +1032,7 @@
   "POST /vault/devices": "user",
   "POST /vault/devices/:id/approve": "user",
   "PUT /vault/devices/:id/computer": "user",
-  "PUT /vault/items/:name": "user"
+  "PUT /vault/items/:name": "user",
+  "GET /agent/devices/:deviceId/agents/vault-tokens": "user",
+  "PUT /agent/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token": "user"
 }

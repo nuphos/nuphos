@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.runtime.saveable.rememberSaveable
 import ai.nuphos.android.session.ConversationNesting
+import ai.nuphos.android.session.ArchivedList
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -224,6 +225,13 @@ fun AgentPage(
                 Button(onClick = { scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_retry_history)) }
             }
         }
+        val showsArchived = ArchivedList.showsEntry(store.archived, store.archivedFailed)
+        var showArchived by rememberSaveable { mutableStateOf(false) }
+        val openArchived = { showArchived = true }
+        if (showArchived) ArchivedSheet(onDismiss = { showArchived = false }) { row ->
+            showArchived = false
+            nav.navigate("conversation/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
+        }
         PullToRefreshBox(
             isRefreshing = store.isRefreshing && !showInitialLoading,
             onRefresh = store::refresh,
@@ -258,6 +266,10 @@ fun AgentPage(
                         body = stringResource(if (store.search.isNotEmpty()) R.string.agent_no_search_matches
                             else if (showComposer) R.string.no_chats_body
                             else R.string.agent_start_task_beside),
+                        // A search has no archived rows to offer, as on iOS.
+                        footer = if (store.search.isEmpty() && showsArchived) {
+                            { ArchivedRow(openArchived, Modifier.padding(top = 16.dp), centered = true) }
+                        } else null,
                     ) }
                 }
                 else -> {
@@ -305,6 +317,8 @@ fun AgentPage(
                                 }
                             }
                         }
+                        // Last, below Load more: archived rows are not part of the pages above.
+                        if (showsArchived) item(key = "tasks:archived") { ArchivedRow(openArchived, Modifier.fillMaxWidth()) }
                     }
                 }
             }
@@ -493,6 +507,7 @@ fun EmptyState(
     body: String,
     action: String? = null,
     onAction: (() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
@@ -507,6 +522,7 @@ fun EmptyState(
         if (action != null && onAction != null) {
             Button(onClick = onAction, modifier = Modifier.padding(top = 16.dp)) { Text(action) }
         }
+        footer?.invoke()
     }
 }
 
@@ -514,6 +530,35 @@ fun EmptyState(
 @Composable
 fun NewChatComposer(nav: NavHostController) {
     ai.nuphos.android.ui.chat.NewTaskLauncher(nav)
+}
+
+/** The "Choose runtime" picker for [selection] in the current workspace, as New Task and New Bot ask for it. */
+@Composable
+internal fun rememberRuntimeChoice(selection: ai.nuphos.android.session.RuntimeSelections.Selection?): ai.nuphos.android.session.RuntimeSetupStore? {
+    val store = LocalAgentStore.current
+    val scope = rememberCoroutineScope()
+    val auth = ai.nuphos.android.ui.LocalAuthSession.current
+    val account = auth.user?.id
+    val team = store.selectedTeam
+    val revision = store.workspaceRevision
+    val consentRevision = ai.nuphos.android.session.AiAccess.revision
+    val authGeneration = auth.generation
+    return remember(account, team, revision, consentRevision, authGeneration, selection) {
+        if (team != null && selection != null && auth.token != null) ai.nuphos.android.session.RuntimeSetupStore(
+            ai.nuphos.android.data.AgentRuntimeApi(auth.token!!, team.id), scope,
+            { auth.generation == authGeneration && auth.user?.id == account && auth.aiAllowed &&
+                ai.nuphos.android.session.AiAccess.revision == consentRevision && store.workspaceRevision == revision && store.selectedTeam == team },
+            { store.selectedTeam == team && store.selectedTeam?.isAdministrator == true }, selection,
+            { if (auth.generation == authGeneration && auth.user?.id == account) auth.signOut(ai.nuphos.android.data.NuphosApi.Failure.Unauthorized.message) }) else null
+    }
+}
+
+/** [RuntimeSetupSheet] with the workspace's quotas and computers, for a sheet that doesn't already read them. */
+@Composable
+internal fun RuntimeChoiceSheet(setup: ai.nuphos.android.session.RuntimeSetupStore, onDismiss: () -> Unit) {
+    val auth = ai.nuphos.android.ui.LocalAuthSession.current
+    val team = LocalAgentStore.current.selectedTeam?.id
+    RuntimeSetupSheet(setup, onDismiss, quotas = rememberRuntimeQuotas(auth.token, team), devices = rememberRuntimeDevices(auth.token, team))
 }
 
 @Composable
@@ -532,14 +577,7 @@ fun NewTaskComposer(nav: NavHostController, bottomPadding: Dp, onSubmitted: () -
     val quotas = rememberRuntimeQuotas(auth.token, team?.id)
     val runtimeDevices = rememberRuntimeDevices(auth.token, team?.id)
     var setupVisible by remember { mutableStateOf(false) }
-    val setup = remember(account, team, revision, consentRevision, authGeneration, selection) {
-        if (team != null && selection != null && auth.token != null) ai.nuphos.android.session.RuntimeSetupStore(
-            ai.nuphos.android.data.AgentRuntimeApi(auth.token!!, team.id), scope,
-            { auth.generation == authGeneration && auth.user?.id == account && auth.aiAllowed &&
-                ai.nuphos.android.session.AiAccess.revision == consentRevision && store.workspaceRevision == revision && store.selectedTeam == team },
-            { store.selectedTeam == team && store.selectedTeam?.isAdministrator == true }, selection,
-            { if (auth.generation == authGeneration && auth.user?.id == account) auth.signOut(ai.nuphos.android.data.NuphosApi.Failure.Unauthorized.message) }) else null
-    }
+    val setup = rememberRuntimeChoice(selection)
     LaunchedEffect(setup) { setupVisible = false }
     if (setupVisible && setup != null && setup.isSourceCurrent()) RuntimeSetupSheet(setup, { setupVisible = false }, quotas = quotas, devices = runtimeDevices)
 

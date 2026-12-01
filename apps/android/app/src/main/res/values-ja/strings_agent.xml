@@ -23,6 +23,7 @@
     <string name="agent_no_search_matches">検索に一致するタスクはありません。</string>
     <string name="agent_start_task_beside">この一覧の横のペインでタスクを開始してください。</string>
     <string name="agent_load_more_tasks">さらにタスクを読み込む</string>
+    <string name="agent_load_more">さらに読み込む</string>
     <string name="agent_sub_agent_level">サブエージェント 階層 %1$d</string>
     <string name="agent_rename">名前を変更</string>
     <string name="agent_watch">ウォッチ</string>

@@ -3,7 +3,7 @@ import { connect } from 'node:net'
 import path from 'node:path'
 
 import type { SocketEvent, SocketLike } from './tunnel-client.ts'
-import type { Socket } from 'node:net'
+import type { Duplex } from 'node:stream'
 
 type Listener = (event: SocketEvent) => void
 
@@ -25,7 +25,7 @@ const WATCHING_MS = 60_000
 export class VncStream implements SocketLike {
   readyState = 0
   private readonly listeners = new Map<string, Set<Listener>>()
-  private socket: Socket | undefined
+  private socket: Duplex | undefined
   /** The display's control file, once the display is known. */
   private control = ''
   private viewer = ''
@@ -35,8 +35,11 @@ export class VncStream implements SocketLike {
   private lost = false
   private held = () => false
   private readonly pool: string
-  /** The socket a display serves RFB on: its Xvnc's, or a Mac's screen host. */
-  private readonly socketPath: (display: number) => string
+  /**
+   * The display's RFB connection: a socket its Xvnc or a Mac's screen host listens on, or on
+   * Windows the app's own screen, which is served in this process (windows-screen.ts).
+   */
+  private readonly connectScreen: (display: number) => Duplex
 
   /** Told when the viewer takes the desktop over or hands it back. */
   private readonly handedOver?: (human: boolean) => void
@@ -45,13 +48,13 @@ export class VncStream implements SocketLike {
 
   constructor(
     pool: string,
-    socketPath: (display: number) => string = (display) =>
-      path.join(pool, `${String(display)}.xdg`, 'vnc'),
+    connectScreen: (display: number) => Duplex = (display) =>
+      connect(path.join(pool, `${String(display)}.xdg`, 'vnc')),
     handedOver?: (human: boolean) => void,
     owner?: () => string | null,
   ) {
     this.pool = pool
-    this.socketPath = socketPath
+    this.connectScreen = connectScreen
     this.handedOver = handedOver
     this.owner = owner
     queueMicrotask(() => {
@@ -127,7 +130,7 @@ export class VncStream implements SocketLike {
 
     touch()
     this.watching = setInterval(touch, WATCHING_MS)
-    const socket = connect(this.socketPath(display))
+    const socket = this.connectScreen(display)
 
     this.socket = socket
     socket.on('data', (chunk: Buffer) => {

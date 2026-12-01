@@ -102,8 +102,8 @@ final class ChannelSession {
                 changePending = false
                 await refresh(force: true)
             case .tick:
-                // A pushed chat is read only when it changes; its links still run out.
-                if pushed { await resolveFiles(of: stored) } else { await refresh() }
+                // A pushed chat's posts are read only when it changes; who is here, and its links, still are.
+                await refresh(probe: !pushed)
                 await refreshQuestions()
             }
         }
@@ -140,21 +140,25 @@ final class ChannelSession {
         }
     }
 
-    /// The probe, then the full read when the chat changed; `force` skips the probe.
-    /// Either way, files whose links ran out are read again.
-    func refresh(force: Bool = false) async {
+    /// Who is here, then the probe and the full read when the chat changed; `force` reads
+    /// it without the probe, and no `probe` skips both. Files whose links ran out are read again.
+    func refresh(force: Bool = false, probe: Bool = true) async {
         do {
+            // Who is here is read every time: a computer coming back changes their
+            // presence but not the chat, so the probe would never see it.
+            async let listed = Self.listAgents(token: token, teamId: teamId, channelId: channelId)
             // The probe reads the newest post, so an open chat is read up to it: a
             // post's activity can land after the transcript change the probe compares.
             var changed = force || !loaded
-            if !changed {
+            if !changed, probe {
                 changed = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: 1).channelRevision != revision
             }
             if changed {
-                async let detail = NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
-                async let listed = Self.listAgents(token: token, teamId: teamId, channelId: channelId)
-                let (read, people) = try await (detail, listed)
-                apply(read, agents: people)
+                let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
+                apply(read, agents: try await listed)
+            } else {
+                let people = try await listed
+                if people != agents { agents = people }
             }
             await resolveFiles(of: stored)
         } catch {
@@ -240,7 +244,21 @@ final class ChannelSession {
     // MARK: - Posting
 
     /// Shown at once; files upload first, then the post goes out with their group.
-    func send(_ submission: ComposerSubmission) {
+    struct BoxWake {
+        let runtimeId: String
+    }
+
+    /// How often, and how many times, a waking computer is asked whether it is up: about 90 s.
+    /// Variables only so `tests/ChannelWakeTests.swift` can shorten them.
+    static var wakeCheckInterval: Duration = .seconds(2)
+    static var wakeChecks = 45
+
+    private(set) var wakingPostId: String?
+    private(set) var wakeFailed = false
+    private var waitingPost: (id: String, text: String, reply: ChannelReply?, box: BoxWake)?
+
+    func send(_ submission: ComposerSubmission, waking box: BoxWake? = nil) {
+        guard waitingPost == nil else { return }
         let text = submission.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !submission.attachments.isEmpty else { return }
         let reply = replying
@@ -254,6 +272,52 @@ final class ChannelSession {
         let upload = submission.attachments.isEmpty ? nil : SendingUpload(attachments: submission.attachments)
         sendingUploads[id] = upload
         lastSubmittedRowID = "post.\(id)"
+        if let box {
+            waitingPost = (id, text, reply, box)
+            retryBoxWake()
+        } else {
+            submit(id: id, text: text, reply: reply, submission: submission)
+        }
+    }
+
+    func retryBoxWake() {
+        guard wakingPostId == nil, let post = waitingPost else { return }
+        wakingPostId = post.id
+        wakeFailed = false
+        Task {
+            defer { wakingPostId = nil }
+            do {
+                struct Status: Decodable { let online: Bool }
+                let path = "teams/\(teamId)/agent-runtimes/\(post.box.runtimeId)/status"
+                do {
+                    let status: Status = try await WorkspaceAPI.request(
+                        path, query: [URLQueryItem(name: "wake", value: "1")], token: token)
+                    if status.online {
+                        waitingPost = nil
+                        submit(id: post.id, text: post.text, reply: post.reply, submission: nil)
+                        return
+                    }
+                } catch AgentChatAPI.Conflict.runtimeOffline {
+                    // A waking computer can still report offline until its runtime reconnects.
+                }
+                for _ in 0..<Self.wakeChecks {
+                    try await Task.sleep(for: Self.wakeCheckInterval)
+                    let current: Status? = try? await WorkspaceAPI.request(path, token: token)
+                    if current?.online == true {
+                        waitingPost = nil
+                        submit(id: post.id, text: post.text, reply: post.reply, submission: nil)
+                        return
+                    }
+                }
+                wakeFailed = true
+            } catch {
+                wakeFailed = true
+            }
+        }
+    }
+
+    private func submit(id: String, text: String, reply: ChannelReply?, submission: ComposerSubmission?) {
+        let upload = sendingUploads[id]
         Task {
             do {
                 var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
@@ -272,7 +336,7 @@ final class ChannelSession {
                 sending.removeAll { $0.id == id }
                 sendingUploads[id] = nil
                 sendError = error.localizedDescription
-                unsent = submission
+                unsent = submission ?? ComposerSubmission(text: text, attachments: upload?.attachments ?? [])
                 replying = reply
             }
         }

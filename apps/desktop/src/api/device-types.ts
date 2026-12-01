@@ -43,6 +43,16 @@ export type DeviceExecAuditPage = {
 export type CliLoginProvider = 'claude-code' | 'codex'
 
 /** One more agent of a provider on a device. `runtimeId` is the catalog's RuntimeInstance.id. */
+/** A Vault item shared with a computer, by its owner's id and its name. */
+export type VaultRef = { owner: string; item: string }
+
+/** Claude Code tokens shared with a computer via Vault (never values); `current` is the agent's. */
+export type VaultTokens = {
+  vaults: string[]
+  tokens: (VaultRef & { ownerName: string })[]
+  current?: VaultRef | null
+}
+
 export type DeviceAgentInstance = {
   instanceId: string
   provider: LocalAgentProvider

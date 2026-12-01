@@ -37,7 +37,7 @@ import {
   lostToReattach,
 } from './chat-preview-handoff'
 import { carriedUserMessages, preparePreviewTurn } from './chat-preview-prepare'
-import { createPreviewRunState, createPreviewToolLog, requeueUnsent } from './chat-preview-run'
+import { createPreviewRunState, createPreviewToolLog, queuedHandOff } from './chat-preview-run'
 import { handlePreviewToolUpdate, trackSteerCutOff } from './chat-preview-tool-update'
 import { appendAgentRunError, appendAgentRunPhase } from './run-frames'
 import { turnSnapshots } from './turn-snapshots'
@@ -60,11 +60,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   const state = createPreviewRunState({ run, userId, sessionId })
   const tracking = turnSnapshots(run, { sessionId, runtimeId: args.endpoint.runtimeId })
   const diagnostic = createTurnDiagnostics(
-    {
-      streamId: run.streamId,
-      startedAt,
-      runtimeId: args.endpoint.runtimeId,
-    },
+    { streamId: run.streamId, startedAt, runtimeId: args.endpoint.runtimeId },
     () => ({
       ...previewRuntimeObservability(teamId, args.endpoint.provider, [args.endpoint.url]),
       toolSteps: () => toolLog.list(),
@@ -74,6 +70,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   const pauses = new AbortController()
   const steered: UIMessage[] = []
   const steer = trackSteerCutOff(state.emit, toolLog)
+  const handOff = queuedHandOff(args, state)
 
   appendAgentRunPhase(run, 'connecting-model')
   const [prepared, desktops] = await Promise.all([preparePreviewTurn(args, requestId), tracking])
@@ -148,6 +145,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       signal: state.signal,
       onTextDelta: (delta, metadata) => {
         diagnostic.progress()
+        handOff.take()
         steer.observe()
         acc.text += delta
         if (orderedParts.appendText(delta, metadata)) {
@@ -179,6 +177,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
           return
         }
         diagnostic.progress()
+        handOff.take()
         if (update.kind === 'thought') {
           acc.reasoning += update.text
           orderedParts.appendReasoning(update.text)
@@ -247,8 +246,8 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       return 'connection-lost'
     }
     await noteOutdated(err, args.endpoint.local)
-    const resent = resentAfter(err, args)
-    const requeued = resent && (await requeueUnsent(args, prepared.carried, steered, false, err))
+    const resent = resentAfter(err, args, { ...acc, tools: toolLog.list().length })
+    const requeued = resent && (await handOff.requeue(prepared.carried, steered, false, err))
 
     if (!resent) await persistInterrupted(err)
 
@@ -265,7 +264,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   if (state.signal.aborted && !(state.signal.reason instanceof RunHandoff)) {
     pauses.abort()
     try {
-      if (!(await prompt).unsent || !(await requeueUnsent(args, prepared.carried, steered, true)))
+      if (!(await prompt).unsent || !(await handOff.requeue(prepared.carried, steered, true)))
         await persistInterrupted(state.signal.reason)
     } finally {
       await clearActiveTurn()

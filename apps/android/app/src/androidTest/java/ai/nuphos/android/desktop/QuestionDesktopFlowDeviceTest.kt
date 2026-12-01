@@ -1,0 +1,220 @@
+package ai.nuphos.android.desktop
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import ai.nuphos.android.NuphosApplication
+import ai.nuphos.android.R
+import ai.nuphos.android.data.*
+import ai.nuphos.android.model.*
+import ai.nuphos.android.session.*
+import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.theme.NuphosTheme
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.concurrent.*
+
+@RunWith(AndroidJUnit4::class)
+class QuestionDesktopFlowDeviceTest {
+    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    @Suppress("UNCHECKED_CAST")
+    private fun state(target:Any,name:String,value:Any?) {
+        val field=target.javaClass.getDeclaredField(name+"\$delegate").also { it.isAccessible=true }
+        (field.get(target) as MutableState<Any?>).value=value
+    }
+    @Test fun fitIsLimitedToControlAndSwitchesBackToWholeDesktop() = withDesktopFixture("Nuphos Mac") { relay, auth, store ->
+        compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
+            ComputerDesktopScreen("team", "computer", store, { true }) {}
+        } } }
+        fun resizePackets() = relay.messages.mapNotNull { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
+            .filter { it.size == 24 && it[0] == 251.toByte() }
+        val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        compose.waitUntil(5000) { runCatching { take.assertIsEnabled(); true }.getOrDefault(false) }
+        assertTrue(resizePackets().isEmpty())
+        take.performClick()
+        compose.waitUntil(5000) { resizePackets().isNotEmpty() }
+        val packet = java.nio.ByteBuffer.wrap(resizePackets().last())
+        val width = packet.getShort(2).toInt()
+        val height = packet.getShort(4).toInt()
+        assertTrue(width >= 64 && height >= 64)
+        assertEquals(1, packet.getInt(8))
+        assertEquals(width, packet.getShort(16).toInt())
+        assertEquals(height, packet.getShort(18).toInt())
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.desktop_show_whole)).performClick()
+        compose.waitUntil(5000) { resizePackets().any { java.nio.ByteBuffer.wrap(it).getInt(8) == 0 } }
+    }
+
+    @Test fun committedTextReachesRelayWithoutTypeButton() = withDesktopFixture { relay, auth, store ->
+        compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
+            ComputerDesktopScreen("team", "computer", store, { true }) {}
+        } } }
+        val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        compose.waitUntil(5000) { runCatching { take.assertIsEnabled(); true }.getOrDefault(false) }
+        take.performClick()
+        val keyboard = compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_desktop_type_on))
+        keyboard.performClick()
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("ab")
+        field.performTextInput("中文")
+        fun received() = relay.messages.toList().mapNotNull { message ->
+            val bytes = runCatching { Base64.getDecoder().decode(message) }.getOrNull()
+            if (bytes?.size == 8 && bytes[0].toInt() == 4 && bytes[1].toInt() == 1)
+                java.nio.ByteBuffer.wrap(bytes).getInt(4) else null
+        }
+        compose.waitUntil(3000) { received().size >= 4 }
+        assertEquals(listOf(97, 98, 0x01004e2d, 0x01006587), received())
+        // Inject consecutive hardware events without waiting for Compose between keys.
+        val burst = "M5LiveWindow29".repeat(3)
+        val automation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input text $burst")).use {
+            it.readBytes()
+        }
+        compose.waitUntil(5000) { received().size >= 4 + burst.length }
+        assertEquals(burst.map { it.code }, received().drop(4))
+        field.performTextInput("x".repeat(100))
+        compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_hand_back)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitUntil(3000) { relay.messages.any { it.contains("agent") } }
+        field.assertDoesNotExist()
+        take.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        keyboard.performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("z")
+        compose.waitUntil(3000) { received().lastOrNull() == 122 }
+        assertTrue(received().count { it == 120 } < 100)
+    }
+
+    @Test fun computerDesktopControlsStayVisibleInLandscape() = withDesktopFixture { relay, auth, store ->
+        compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
+            ComputerDesktopScreen("team", "computer", store, { true }) {}
+        } } }
+        val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        compose.waitUntil(5000) { runCatching { take.assertIsEnabled(); true }.getOrDefault(false) }
+        take.assertIsDisplayed().performTouchInput { click(center) }
+        val back = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_hand_back))
+        compose.waitUntil(3000) { relay.messages.any { it.contains("human") } }
+        back.assertIsDisplayed().performTouchInput { click(center) }
+        compose.waitUntil(3000) { relay.messages.any { it.contains("agent") } }
+        take.assertIsDisplayed()
+    }
+
+    @Test fun previewIsReadOnlyThenTakeoverAndCloseReturnToPreview() = withDesktopFixture { relay, auth, store ->
+        compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
+            Column { QuestionDesktop("team","chat",0,store) }
+        } } }
+        val take=compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        compose.waitUntil(5000) { runCatching { take.assertIsEnabled();true }.getOrDefault(false) }
+        assertEquals(1,relay.requests.size)
+        assertTrue(relay.requests.first().startsWith("GET /teams/team/runtime-desktop/chat/0 "))
+        val picture=compose.activity.getString(R.string.shell_desktop_picture)
+        compose.onNodeWithContentDescription(picture).performTouchInput { click(center) }
+        fun pointer(text:String)=runCatching { Base64.getDecoder().decode(text) }.getOrNull()?.let { it.size==6 && it[0].toInt()==5 }==true
+        assertFalse(relay.messages.any(::pointer))
+        take.performClick()
+        val handback=compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_hand_back))
+        compose.waitUntil(5000) { runCatching { handback.assertExists();true }.getOrDefault(false) }
+        compose.waitUntil(3000) { relay.messages.any { it.contains("human") } }
+        assertTrue(relay.requests.all { it.startsWith("GET /teams/team/runtime-desktop/chat/0 ") })
+        compose.onNodeWithContentDescription(picture).performTouchInput { click(center) }
+        compose.waitUntil(3000) { relay.messages.any(::pointer) }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_close)).performClick()
+        compose.waitUntil(5000) { runCatching { take.assertIsEnabled();true }.getOrDefault(false) }
+        compose.waitUntil(3000) { relay.messages.any { it.contains("agent") } }
+        val sent=relay.messages.toList()
+        val returned=sent.indexOfFirst { it.contains("agent") }
+        assertTrue("Closing releases the pointer before handing back",returned>0 && pointer(sent[returned-1]) && Base64.getDecoder().decode(sent[returned-1])[1].toInt()==0)
+        assertTrue(relay.requests.size>=3)
+    }
+
+    private fun withDesktopFixture(name: String = "", test: (QuestionRelay, AuthSession, AgentStore) -> Unit) {
+        QuestionRelay(name).use { relay ->
+            val token="desktop-flow-"+System.nanoTime()
+            val app=compose.activity.application as NuphosApplication
+            val auth=AuthSession(app,app.tokenStore)
+            val store=AgentStore(token,compose.activity)
+            val access=AiAccess::class.java.getDeclaredField("state").also { it.isAccessible=true }.get(AiAccess) as MutableState<*>
+            val previous=access.value
+            BackendOrigin.bind(token,relay.url)
+            try {
+                compose.runOnIdle {
+                    AiAccess.activate(token); AiAccess.grant(token)
+                    AuthSession::class.java.getDeclaredField("token").also { it.isAccessible=true }.set(auth,token)
+                    state(auth,"state",AuthSession.State.SignedIn(NuphosUser("fixture","fixture@example.invalid","Fixture")))
+                    state(store,"selectedTeam",Team("team","Fixture"))
+                }
+                test(relay, auth, store)
+            } catch (failure: Throwable) {
+                println("Fixture requests: "+relay.requests.toList())
+                println(compose.onAllNodes(isRoot()).printToString())
+                throw failure
+            } finally {
+                compose.runOnIdle {
+                    compose.activity.setContent { }
+                    @Suppress("UNCHECKED_CAST")
+                    (access as MutableState<Any?>).value=previous
+                }
+            }
+        }
+    }
+}
+
+private class QuestionRelay(private val name: String) : AutoCloseable {
+    private val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
+    private val sockets = ConcurrentHashMap.newKeySet<Socket>()
+    private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "desktop-input-fixture").apply { isDaemon = true } }
+    val messages = LinkedBlockingQueue<String>()
+    val requests = LinkedBlockingQueue<String>()
+    val url = "http://127.0.0.1:${server.localPort}"
+    init { pool.execute { while (!server.isClosed) {
+        val socket = try { server.accept() } catch (_: Exception) { break }
+        sockets += socket
+        pool.execute { handle(socket) }
+    } } }
+    private fun handle(socket: Socket) {
+        try { socket.use {
+            val input = socket.getInputStream(); val output = socket.getOutputStream()
+            fun line(): String {
+                val bytes = java.io.ByteArrayOutputStream()
+                while (true) { val b = input.read(); if (b < 0) throw java.io.EOFException(); if (b == 10) break; bytes.write(b) }
+                return bytes.toString("US-ASCII").trimEnd('\r')
+            }
+            val request = line(); requests.add(request); val headers = mutableMapOf<String, String>()
+            while (true) { val l = line(); if (l.isEmpty()) break; headers[l.substringBefore(':').lowercase()] = l.substringAfter(':').trim() }
+            if (request.startsWith("POST")) {
+                repeat(headers["content-length"]?.toInt() ?: 0) { input.read() }
+                val body = "{\"display\":1}"
+                output.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray()); output.flush()
+            } else {
+                val accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((headers.getValue("sec-websocket-key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
+                output.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n".toByteArray())
+                val data = "RFB 003.008\n".toByteArray() + byteArrayOf(1, 1) + RfbProtocol.be32(0) +
+                    RfbProtocol.be16(2) + RfbProtocol.be16(1) + ByteArray(16) + RfbProtocol.be32(name.toByteArray().size) + name.toByteArray() +
+                    byteArrayOf(0, 0, 0, 1) + RfbProtocol.be16(0) + RfbProtocol.be16(0) +
+                    RfbProtocol.be16(2) + RfbProtocol.be16(1) + RfbProtocol.be32(0) +
+                    byteArrayOf(0, 0, (-1).toByte(), 0, 0, (-1).toByte(), 0, 0)
+                val text = Base64.getEncoder().encode(data)
+                output.write(byteArrayOf(0x81.toByte(), text.size.toByte()) + text); output.flush()
+                fun byte(): Int = input.read().also { if (it < 0) throw java.io.EOFException() }
+                while (true) {
+                    val opcode = byte() and 15; val header = byte(); var length = header and 127
+                    if (length == 126) length = (byte() shl 8) or byte()
+                    require(length <= 65535)
+                    val mask = if (header and 128 != 0) ByteArray(4) { byte().toByte() } else ByteArray(0)
+                    val body = ByteArray(length) { index -> (byte() xor if (mask.isEmpty()) 0 else mask[index % 4].toInt()).toByte() }
+                    if (opcode == 8) break
+                    if (opcode == 1) messages.put(body.toString(Charsets.UTF_8))
+                }
+            }
+        } } catch (_: Exception) { } finally { sockets -= socket }
+    }
+    override fun close() { server.close(); sockets.forEach { runCatching { it.close() } }; pool.shutdownNow() }
+}

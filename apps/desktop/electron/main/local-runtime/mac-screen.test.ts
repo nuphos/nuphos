@@ -43,10 +43,17 @@ test('a Mac, or a Linux computer on X11 with x0vncserver, shows its screen', () 
   assert.equal(on({ DISPLAY: ':0', NUPHOS_DESKTOP_POOL: '/pool', PATH }), false)
   assert.equal(on({ DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0', PATH }), false)
   assert.equal(on({ DISPLAY: ':0', PATH: tmpdir() }), false)
-  assert.equal(
-    enableMacScreen(newPool(), () => undefined, 'win32', { DISPLAY: ':0', PATH }),
-    null,
-  )
+})
+
+// Windows serves its screen from the app's own process (windows-screen.ts), so only the app has
+// one to hand over: the CLI would advertise a screen it cannot serve.
+test('Windows shows its screen under the app and not from the CLI', () => {
+  const windows = (versions: Partial<NodeJS.ProcessVersions>) =>
+    enableMacScreen(newPool(), () => undefined, 'win32', {}, versions as NodeJS.ProcessVersions) !==
+    null
+
+  assert.equal(windows({ electron: '40.0.0' }), true)
+  assert.equal(windows({}), false)
 })
 
 test('x0vncserver serves the screen on the pool’s socket only, and says it is this computer’s own', async () => {
@@ -69,6 +76,31 @@ test('x0vncserver serves the screen on the pool’s socket only, and says it is 
   assert.equal(screenHost('/bundle', 'linux', both), 'X0tigervnc')
   assert.equal(screenHost('/bundle', 'linux', path.dirname(host)), 'x0vncserver')
   assert.equal(screenHost('/bundle', 'darwin'), '/bundle/mac-screen-host')
+  // On Windows the screen's host is the driver the bundle already carries, for input.
+  assert.equal(screenHost('/bundle', 'win32'), path.join('/bundle', 'cua-driver.exe'))
+})
+
+test('on Windows the app is the screen: nothing is started and the viewer talks to this process', async () => {
+  const pool = newPool()
+  const deps = macScreenDeps(
+    pool,
+    () => ({ agents: {} }) as never,
+    // A host that cannot run: opening the screen must not try to start one.
+    { binary: () => '/nonexistent', owner: () => 'u1' },
+    undefined,
+    'win32',
+  )
+
+  await deps.instances({ method: 'desktop', sessionId: 's1' })
+  const stream = deps.connectVnc()
+  const messages: string[] = []
+
+  stream.addEventListener('message', (event) => messages.push(String(event.data)))
+  await tick()
+  stream.send(JSON.stringify({ t: 'open', sessionId: 's1', display: 0, viewer: 'u1' }))
+  await tick()
+  assert.deepEqual(messages, [Buffer.from('RFB 003.008\n').toString('base64')])
+  stream.close()
 })
 
 test('the screen opens on request, and streams only to the account signed in on this Mac', async (t) => {

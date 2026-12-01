@@ -21,7 +21,6 @@
     <string name="chats_question_heading_integration">ต้องการการผสานรวม</string>
     <string name="chats_question_heading_tradeoff">ชั่งน้ำหนักข้อดีข้อเสีย</string>
     <string name="chats_question_heading_decision">ต้องการการตัดสินใจ</string>
-    <string name="chats_file_open_failed">เปิดไฟล์ไม่ได้ โปรดลองอีกครั้ง</string>
     <string name="chats_file_save_failed">บันทึกไฟล์ไม่ได้ โปรดลองอีกครั้ง</string>
     <string name="chats_retry_attachments">ลองส่งไฟล์แนบอีกครั้ง</string>
     <string name="chats_file_open">เปิด %1$s</string>
@@ -49,6 +48,7 @@
     <string name="chats_scroll_to_latest">เลื่อนไปที่ข้อความล่าสุด</string>
     <string name="chats_post_actions">การทำงานกับข้อความ</string>
     <string name="chats_select_text">เลือกข้อความ</string>
+    <string name="chats_answered_in_inbox">ตอบในกล่องข้อความ</string>
     <string name="chats_reply">ตอบกลับ</string>
     <string name="chats_copy">คัดลอก</string>
     <string name="chats_usage_resets">โควตาการใช้งาน%1$s</string>
