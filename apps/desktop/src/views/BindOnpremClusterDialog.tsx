@@ -8,7 +8,8 @@ import { toast } from '../components/ui/toast'
 import { t } from '../i18n'
 
 import { CredentialStep } from './bind-onprem/credential'
-import { ChecksReadout, InstallStep, NameStep } from './bind-onprem/steps'
+import { ChecksReadout } from './bind-onprem/readout'
+import { InstallStep, NameStep } from './bind-onprem/steps'
 
 import type { CredentialSource } from './bind-onprem/credential'
 import type { CredentialPreset } from './bind-onprem/persistentCredential'

@@ -3,7 +3,8 @@ import { t } from '../../i18n'
 
 import { inspectKubeconfig } from './checks'
 import { persistentCredentialCommand } from './persistentCredential'
-import { ChoiceCard, splice } from './steps'
+import { splice } from './splice'
+import { ChoiceCard } from './steps'
 
 import type { KubeconfigAuth } from './checks'
 import type { CredentialPreset } from './persistentCredential'
