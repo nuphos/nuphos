@@ -346,6 +346,17 @@ describe('a card for another computer with the same display number', () => {
     expect((await reach('mate', 'chat', '2')).invited).toBe('view')
   })
 
+  test("a Task in the cloud, with no computer of its own, still streams the Mac's display", async () => {
+    conversations.chat = conversation(
+      'chat',
+      [card({ desktop: { deviceId: 'mac', display: 2, title: 'MacBook' } })],
+      { runtimeId: 'managed-1' },
+    )
+    for (const user of ['owner', 'mate'])
+      expect(await onMac(user)).toMatchObject({ deviceId: 'mac', display: 2, invited: 'control' })
+    await expect(reach('owner', 'chat', '2')).rejects.toThrow('not found')
+  })
+
   test('nobody reaches the Mac once the card is answered or the Mac is deselected', async () => {
     conversations.chat = conversation('chat', [card()])
     for (const user of ['owner', 'mate']) await expect(onMac(user)).rejects.toThrow('not found')

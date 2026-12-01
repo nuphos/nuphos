@@ -104,6 +104,22 @@ test('a computer card hands over another computer selected for the conversation'
   expect(opened).toEqual([['t1', 'owner', 'conv-1', { device: 'mac-1' }]])
 })
 
+test('a Task in the cloud hands over a computer selected for it', async () => {
+  runtimeId = 'managed-1'
+  device = { userId: 'member', deviceId: 'mac-1', label: 'MacBook' }
+  const open = async () => ({ display: 0 })
+
+  expect(await computerDesktop('t1', 'conv-1', 'mac-1', open)).toEqual({
+    deviceId: 'mac-1',
+    display: 0,
+    title: 'MacBook',
+  })
+  runtimeId = undefined
+  expect(await computerDesktop('t1', 'conv-1', 'mac-1', open)).toMatchObject({ deviceId: 'mac-1' })
+  // With no computer of its own, it still names only a selected one.
+  expect(await computerDesktop('t1', 'conv-1', 'mac-2', open)).toContain('is not selected')
+})
+
 test('a computer not selected for the conversation is refused, and nothing opens', async () => {
   let opened = false
   const desktop = await computerDesktop('t1', 'conv-1', 'mac-2', async () => {
