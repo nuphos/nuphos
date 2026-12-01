@@ -161,7 +161,10 @@ test('show answers that the computer has no screen', async () => {
 test("every conversation's browser waits while a person holds the computer's desktop", async () => {
   const pool = mkdtempSync(join(tmpdir(), 'desktop-pool-'))
   const hold = (owner: string) =>
-    writeFileSync(join(pool, '1000.xdg', 'instabox-control'), `${owner} ${String(Date.now() / 1000)}`)
+    writeFileSync(
+      join(pool, '1000.xdg', 'instabox-control'),
+      `${owner} ${String(Date.now() / 1000)}`,
+    )
   const run = createCliBrowser(() => fakeChromium().browser, temp, pool)
   const open = (session: string) =>
     run(call(session, { action: 'open', url: 'https://example.com/' }))
