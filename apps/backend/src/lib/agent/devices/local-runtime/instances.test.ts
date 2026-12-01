@@ -271,6 +271,15 @@ test('opening a desktop surfaces the host refusal word for word', async () => {
   expect(requests).toEqual([{ method: 'desktop', sessionId: 'runtime:mac' }])
 })
 
+// A Linux desktop pool runs its one shared desktop on :1000.
+test('a computer’s desktop on :1000 is listed in its status and opens', async () => {
+  const desktops = [{ display: 1000, sessionId: 'chat' }]
+  const { deps } = await answering(() => ({ ok: true, display: 1000 }))
+
+  expect(localRuntimeStatusSchema.parse({ agents: {}, desktops }).desktops).toEqual(desktops)
+  expect(await openLocalDesktop(target, 'chat', { deps })).toBe(1000)
+})
+
 test('the card’s switch reaches the computer, and its answer comes back through the tunnel', async () => {
   const { deps, requests } = await answering((request) => ({ ok: true, enabled: request.enabled }))
 

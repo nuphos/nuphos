@@ -166,7 +166,7 @@ export const localRuntimeStatusSchema = z.object({
   desktops: z
     .array(
       z.object({
-        display: z.number().int().min(0).max(255),
+        display: z.number().int().min(0),
         sessionId: z.string().min(1).max(128),
       }),
     )
