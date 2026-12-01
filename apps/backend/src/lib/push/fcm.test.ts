@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
+import { GoogleAuth } from 'google-auth-library'
 
-import { fcmMessage, isDeadFcmToken } from './fcm'
+import { fcmMessage, isDeadFcmToken, sendFcmComputerAlert } from './fcm'
 
 import type { FcmRequest } from './fcm'
 
@@ -64,6 +65,35 @@ test('a Bot push names its face and runtime; other identities add nothing', () =
 
     expect(data).not.toHaveProperty('botAvatar')
     expect(data).not.toHaveProperty('botProvider')
+  }
+})
+
+test('a computer alert tells the app which shown alert it replaces (#5529)', async () => {
+  const auth = spyOn(GoogleAuth.prototype, 'getAccessToken').mockResolvedValue('access')
+  const send = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}))
+
+  try {
+    await sendFcmComputerAlert(
+      'project',
+      'opaque',
+      'account',
+      { deviceId: 'mac-1', title: 'Codex is signed out on Mac', body: 'Sign it in again.' },
+      'computer:mac-1:signed_out:codex',
+    )
+    const { message } = JSON.parse(send.mock.calls[0]?.[1]?.body as string)
+
+    expect(message.data).toEqual({
+      accountId: 'account',
+      kind: 'computer',
+      computerId: 'mac-1',
+      collapseId: 'computer:mac-1:signed_out:codex',
+      title: 'Codex is signed out on Mac',
+      body: 'Sign it in again.',
+    })
+    expect(message.android.collapse_key).toBe('computer:mac-1:signed_out:codex')
+  } finally {
+    send.mockRestore()
+    auth.mockRestore()
   }
 })
 

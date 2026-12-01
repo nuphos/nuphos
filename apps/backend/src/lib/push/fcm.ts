@@ -79,7 +79,7 @@ export async function sendFcmComputerAlert(
   token: string,
   accountId: string,
   change: { deviceId: string; title: string; body: string },
-  /** Which queued alert this one replaces, as on iOS. */
+  /** Which alert this one replaces, as on iOS. */
   collapseKey: string,
 ): Promise<FcmResponse> {
   return sendMessage(projectId, {
@@ -89,6 +89,8 @@ export async function sendFcmComputerAlert(
         accountId,
         kind: 'computer',
         computerId: change.deviceId,
+        // collapse_key merges only undelivered messages; the app replaces a shown alert by this.
+        collapseId: collapseKey,
         title: change.title,
         body: change.body,
       },
