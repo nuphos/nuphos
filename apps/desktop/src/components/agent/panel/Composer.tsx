@@ -82,17 +82,15 @@ export function Composer({
   modelSession?: ModelSession
   /** Model settings for a conversation that does not exist yet. */
   newConversationModelControl?: ReactNode
-  /** Authorization-mode picker for this conversation (Auto Mode ↔ Bypass
-   *  Permissions) — absent when the conversation has no session yet. */
+  /** Auto Mode ↔ Bypass Permissions picker; absent while the conversation has no session. */
   bypassControl?: { active: boolean | undefined; onSelect: (bypass: boolean) => void }
   pendingSeed?: AgentPromptSeed | null
   onSeedConsumed?: () => void
   autoFocus?: boolean
   /** Docked sidebar variant: matches the left content card's larger radius. */
   sidebar?: boolean
-  // Panel-level drag-and-drop: the whole chat panel is the drop zone.
-  // The composer publishes an "attach these dropped files" handler here so the
-  // panel can route a drop to whichever composer is currently visible.
+  // Panel-level drag-and-drop: the whole chat panel is the drop zone, and the composer publishes
+  // its attach handler here so the panel routes a drop to whichever composer is visible.
   dropRegisterRef?: { current: ((dt: DataTransfer) => void) | null }
   /** Where this composer's unsent text is kept; see composerDraftKey. */
   draftKey?: string
@@ -175,7 +173,9 @@ export function Composer({
       )}
     >
       <div className="relative w-full">
-        <ComposerOverlays {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent }} />
+        <ComposerOverlays
+          {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}
+        />
         {queued}
         <div
           className={clsx(

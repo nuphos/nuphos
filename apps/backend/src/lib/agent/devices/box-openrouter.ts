@@ -67,6 +67,42 @@ export async function revokeOpenRouterKey(hash: string): Promise<void> {
   }
 }
 
+/** What a gifted key has spent and may still spend, in US dollars, as OpenRouter reports it. */
+export type OpenRouterKeyUsage = { usage: number; limit: number; remaining: number }
+
+/**
+ * Reads a gifted key's spending from OpenRouter (GET /keys/{hash}, with the management key).
+ * Undefined when there is no management key, or the key has no limit to measure against;
+ * throws when OpenRouter does not answer with one.
+ */
+export async function readOpenRouterKey(hash: string): Promise<OpenRouterKeyUsage | undefined> {
+  const management = managementKey()
+
+  if (!management) return undefined
+  const response = await fetch(`${KEYS_URL}/${encodeURIComponent(hash)}`, {
+    headers: { authorization: `Bearer ${management}` },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+
+  if (!response.ok)
+    throw new Error(`OpenRouter refused the key lookup with ${String(response.status)}`)
+  const { data } = (await response.json()) as {
+    data?: { usage?: unknown; limit?: unknown; limit_remaining?: unknown }
+  }
+  const usage = data?.usage
+  const limit = data?.limit
+
+  if (typeof usage !== 'number' || !Number.isFinite(usage))
+    throw new Error('OpenRouter returned no usage')
+  if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) return undefined
+  // OpenRouter's own remainder counts what it enforces; without one, the limit less the usage.
+  const reported = data?.limit_remaining
+  const remaining =
+    typeof reported === 'number' && Number.isFinite(reported) ? reported : limit - usage
+
+  return { usage, limit, remaining: Math.max(0, remaining) }
+}
+
 /**
  * Gives the Box `deviceId` its key: recorded on the Box first, so deleting the Box revokes it,
  * then written to its OpenCode on the machine `connect` reaches. Returns the key's hash, or

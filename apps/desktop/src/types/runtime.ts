@@ -145,6 +145,8 @@ export type RuntimeQuotaWindow = {
   label: string
   usedPercent: number
   resetsAt: string | null
+  /** A window measured in money, as a Box's free credit is: what is left, in US dollars. */
+  remainingUsd?: number
 }
 
 export type RuntimeQuota = {
