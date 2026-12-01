@@ -21,8 +21,8 @@ export function wakeOnRuntime(teamId: string, endpoint: TeamRuntimeEndpoint): Pr
 
 /**
  * The agents `filter` picks can run again (their computer is back): each one a
- * person's post in a channel never reached is woken for it, as the post would
- * have. Its place in the channel already records what it missed. Never throws.
+ * post in a channel never reached is woken for it, as the post would have. Its
+ * place in the channel already records what it missed. Never throws.
  */
 export async function wakeMissedPosts(filter: Record<string, unknown>): Promise<void> {
   try {
@@ -48,10 +48,13 @@ export async function wakeMissedPosts(filter: Record<string, unknown>): Promise<
         // the next wake and does not hold back the others (#4831).
         try {
           const { messages } = await readChannelMessages(channel, sessionId, channel.userId, true)
+          const fromPerson = messages.some((message) => message.sender?.type === 'user')
 
-          // Agents' posts past the turn budget wait for a person, as they do online.
-          if (messages.some((message) => message.sender?.type === 'user'))
-            await notifyAgent({ ...channel, teamId: channel.teamId }, sessionId, false)
+          // Every post wakes the other agents online (#5454), so one it missed does too. Agents'
+          // posts alone wait for its running turn to end, as online, and its waiting notice keeps
+          // every reconnect to one wake.
+          if (fromPerson || messages.some((message) => message.sender?.type === 'agent'))
+            await notifyAgent({ ...channel, teamId: channel.teamId }, sessionId, !fromPerson)
         } catch (error) {
           logError('agent.channel.missed_wake_failed', error, {
             channel_id: channel.sessionId,
