@@ -1,5 +1,6 @@
 import { OUTDATED_HOST_HINT } from '@/lib/claude-code-preview/host-minimum-version'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
 
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
@@ -26,8 +27,13 @@ import {
   attributionHeader,
   parseMessageMetadata,
   renderAttributedMessage,
+  systemSender,
 } from './message-metadata'
-import { clearPendingUserMessages, enqueuePendingUserMessage } from './pending-messages'
+import {
+  buildPendingUserMessage,
+  clearPendingUserMessages,
+  enqueuePendingUserMessage,
+} from './pending-messages'
 import { listPendingUserMessages } from './pending-queue'
 import { startQueuedTurn } from './queued-turn'
 import { installQueuedTurnStarter } from './session-released'
@@ -36,6 +42,7 @@ import { noteReplyFailed } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
+import type { PendingUserMessage } from './pending-messages'
 import type { TurnRunner } from './turn-runner'
 import type { TeamSession } from '@/lib/claude-code-preview/team-openab-runtime'
 import type * as dbActual from '@/lib/db'
@@ -1593,6 +1600,32 @@ describe('an agent whose computer is offline', () => {
   })
 })
 
+// The turn the wake started, its runtime restarting under it with `answer` said there first.
+async function cutOff(pending: PendingUserMessage[], answer?: string) {
+  const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async (args) => {
+      await enqueuePendingUserMessage(args.userId, args.sessionId, args.message)
+
+      return { mode: 'queued' }
+    },
+    runAgentForTrigger: async () => {
+      if (answer) await postAsAgent('channel', agent, answer)
+
+      return { status: 'completed', finishReason: 'connection-lost' }
+    },
+  })
+  await clearPendingUserMessages('agent-a-owner', 'agent-a')
+  await runTurn(
+    { userId: 'agent-a-owner', teamId: TEAM, targetSessionId: 'agent-a' },
+    agent,
+    'agent.resource',
+    pending,
+  )
+  await new Promise((resolve) => setTimeout(resolve, 20))
+}
+
 // #4061: a wake whose turn a runtime restart cut off said the Bot couldn't reply, beside the
 // answer a later wake was already giving, and left its posts read so nothing asked again.
 describe('a channel wake cut off by a runtime restart', () => {
@@ -1641,5 +1674,45 @@ describe('a channel wake cut off by a runtime restart', () => {
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
     // Asked again, with the same post.
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+  })
+
+  // #5554: the restart came after the Bot's answer, so a second turn answered the same post again.
+  test('is not asked again when the Bot answered in that channel before the restart', async () => {
+    await say('anyone there?')
+    await cutOff(await listPendingUserMessages('agent-a-owner', 'agent-a'), 'here')
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
+    expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toEqual([])
+  })
+
+  test('is asked again when the Bot’s only post there came before that turn', async () => {
+    await say('earlier answer', agentSpeaker('agent-a'), 'agent-a')
+    await say('anyone there?')
+    await cutOff(await listPendingUserMessages('agent-a-owner', 'agent-a'))
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
+    expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+  })
+
+  test('a Trigger fire in the same turn is queued again when the Bot answered the channel', async () => {
+    const triggerId = new ObjectId()
+
+    await memory
+      .collection('agent_triggers')
+      .insertOne({ _id: triggerId, targetSessionId: 'agent-a', enabled: true })
+    await say('anyone there?')
+    const [notice] = await listPendingUserMessages('agent-a-owner', 'agent-a')
+    const fire = buildPendingUserMessage({
+      renderedText: 'Nightly check',
+      source: 'agent.resource',
+      metadata: systemSender(`trigger:${triggerId.toHexString()}`, 'Nightly check'),
+    })
+
+    await cutOff([fire, notice!], 'here')
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
+    expect((await listPendingUserMessages('agent-a-owner', 'agent-a')).map((m) => m.id)).toEqual([
+      fire.id,
+    ])
   })
 })
