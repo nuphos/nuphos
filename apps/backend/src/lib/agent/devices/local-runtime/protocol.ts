@@ -26,13 +26,16 @@ export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
 const controlChoicesSchema = z
   .array(
     z.object({
-      value: z.string().min(1).max(100),
+      value: z.string().max(100),
       name: z.string().max(200),
       // Claude names the level its "default" stands for here.
       description: z.string().max(200).optional(),
     }),
   )
   .max(100)
+  // DeepSeek Harness offers "Provider default" as an empty value, the same as setting none:
+  // nothing to pick, and one such choice must not cost the agent its whole model list.
+  .transform((choices) => choices.filter(({ value }) => value))
 
 /** Off and each speed the agent offers (Fast, Ultrafast). Older probes sent on/off as a boolean. */
 export const fastChoicesSchema = z.union([
