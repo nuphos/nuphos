@@ -40,7 +40,8 @@ Each authorization adds its own binding, labeled with the Vercel username and
 the connect date, because one Vercel user can install the integration into
 several scopes and Nuphos cannot read which one a grant belongs to. After
 connecting again to replace a revoked grant, remove the old binding; it keeps
-failing with `403 vercel_reconnect_required`.
+failing, with `403 vercel_reconnect_required` when Vercel rejects its token, or
+with `503 vercel_tool_failed` once the integration was uninstalled on Vercel.
 
 The binding starts with an allow-list containing only the authorizing member.
 Administrators can change the list in the connector's access editor. An allowed

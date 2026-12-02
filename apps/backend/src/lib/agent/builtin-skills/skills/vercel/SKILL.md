@@ -63,7 +63,10 @@ the lines you need instead of reading raw JSON into the conversation.
   not try another identity.
 - **404**: the binding was disconnected.
 - **503 `vercel_tool_failed`**: Vercel refused the read (wrong id, a project in a
-  team you did not pass, or no access). Check the ids and `teamId`.
+  team you did not pass, or no access). Check the ids and `teamId`. If every
+  read on this binding fails this way, the integration may have been
+  uninstalled on Vercel; tell the user a team administrator must connect Vercel
+  again and remove this binding.
 - **429**: rate limited by Vercel or Composio. Stop and wait.
 
 Disconnect removes the Nuphos binding and deletes its Composio connection. It
