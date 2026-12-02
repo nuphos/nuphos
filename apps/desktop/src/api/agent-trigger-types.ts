@@ -6,7 +6,14 @@ export type AgentTriggerComposio = {
   event: string
   /** The Personal Credential whose connected account is watched. */
   credentialId: string
-  config?: { query?: string; labelIds?: string; minutesBeforeStart?: number }
+  /** As the backend stores it; a field this build does not know is still shown. */
+  config?: {
+    query?: string
+    labelIds?: string
+    calendarId?: string
+    minutesBeforeStart?: number
+    [field: string]: string | number | undefined
+  }
 }
 
 // Who created the trigger: absent/'user' = this UI or the API. 'agent' (the

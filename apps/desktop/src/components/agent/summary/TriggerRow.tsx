@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 
 import { t } from '../../../i18n'
+import { composioConditions } from '../../../views/triggers/composioEvent'
 import { viewerTimeZone } from '../../../views/triggers/cronTime'
 import { Switch } from '../../ui/Switch'
 import { NextRuns } from '../panel/TriggerCardBody'
@@ -26,20 +27,11 @@ function nextRunLabel(trigger: AgentTrigger, now: Date): string | null {
   return t('No upcoming runs')
 }
 
-/** What narrows an email or calendar Trigger, one line each: its Gmail search and its senders. */
+/** What narrows an email or calendar Trigger; other Triggers show their filters elsewhere. */
 function eventConditions(trigger: AgentTrigger): string[] {
-  if (trigger.triggerType !== 'composio') return []
-  const lines: string[] = []
-  const query = trigger.composio?.config?.query
-
-  if (query) lines.push(t('Only mail matching {query}', { query }))
-  for (const rule of trigger.payloadFilters ?? []) {
-    if (rule.path !== 'sender_email') continue
-    if (rule.in) lines.push(t('Only from {senders}', { senders: rule.in.join(', ') }))
-    if (rule.notIn) lines.push(t('Not from {senders}', { senders: rule.notIn.join(', ') }))
-  }
-
-  return lines
+  return trigger.triggerType === 'composio'
+    ? composioConditions(trigger.composio, trigger.payloadFilters)
+    : []
 }
 
 /** One Trigger: its name and schedule on a line each, its switch beside them, what it sends under. */

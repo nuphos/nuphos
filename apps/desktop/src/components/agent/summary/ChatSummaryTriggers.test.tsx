@@ -21,12 +21,13 @@ const trigger: AgentTrigger = {
   createdAt: '2026-11-01T00:00:00Z',
   updatedAt: '2026-11-01T00:00:00Z',
 }
+let listed: AgentTrigger[] = [trigger]
 const updates: { id: string; patch: unknown }[] = []
 const edits: string[] = []
 
 mock.module('../../../api', () => ({
   api: {
-    agentListTriggers: async () => [trigger],
+    agentListTriggers: async () => listed,
     agentUpdateTrigger: async (id: string, patch: { enabled: boolean }) => {
       updates.push({ id, patch })
 
@@ -182,4 +183,67 @@ test('a zoned schedule stays on one short line, and a paused row says nothing th
   assert.ok(container.textContent?.includes('Mon at 09:00 UTC+8'))
   assert.ok(!container.textContent?.includes('Runs on schedule'))
   assert.ok(!container.textContent?.includes('Turn it on to resume'))
+})
+
+test('an email or calendar Trigger shows its mark and what narrows it, with no next run', async () => {
+  const base = { ...trigger, cronExpression: undefined, nextRunAt: null, enabled: true }
+
+  listed = [
+    {
+      ...base,
+      id: 'trg-mail',
+      name: 'Invoices',
+      triggerType: 'composio',
+      composio: {
+        event: 'gmail.new_message',
+        credentialId: 'c',
+        config: { query: 'subject:invoice' },
+      },
+      payloadFilters: [{ path: 'sender_email', in: ['billing@x.com'], notIn: ['noreply@x.com'] }],
+    },
+    {
+      ...base,
+      id: 'trg-cal',
+      name: 'Standup prep',
+      triggerType: 'composio',
+      composio: {
+        event: 'google-calendar.event_starting_soon',
+        credentialId: 'c',
+        config: { minutesBeforeStart: 10, calendarId: 'team@x.com' },
+      },
+      payloadFilters: [{ path: 'organizer_email', in: ['lead@x.com'] }],
+    },
+  ]
+  const container = await mount()
+  const rows = [...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+
+  assert.equal(rows.length, 2)
+  assert.ok(rows[0]?.querySelector('svg.lucide-mail'), 'an email Trigger shows a letter')
+  assert.ok(
+    rows[1]?.querySelector('svg.lucide-calendar-days'),
+    'a calendar Trigger shows a calendar',
+  )
+  assert.ok(container.textContent?.includes('Runs when a new email arrives'))
+  assert.ok(container.textContent?.includes('Runs 10 min before a calendar event starts'))
+  assert.ok(!container.textContent?.includes('No upcoming runs'))
+  assert.ok(!container.textContent?.includes('Waiting for webhook'))
+  // Closed rows keep their conditions to themselves.
+  assert.ok(!container.textContent?.includes('Only from'))
+
+  // One row opens at a time.
+  const opened = async (row: HTMLButtonElement | undefined, lines: string[]) => {
+    await act(async () => row?.click())
+    for (const line of lines) assert.ok(container.textContent?.includes(line), line)
+  }
+
+  await opened(rows[0], [
+    'Only mail matching subject:invoice',
+    'Only from billing@x.com',
+    'Not from noreply@x.com',
+  ])
+  await opened(rows[1], [
+    'Only events on calendar team@x.com',
+    'Only events organized by lead@x.com',
+  ])
+  listed = [trigger]
 })

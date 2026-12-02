@@ -25,3 +25,69 @@ export function composioEventSummary(composio: AgentTriggerComposio | undefined)
 
   return summary ? summary() : t('Runs when its connected account has an event')
 }
+
+type PayloadFilter = { path: string; in?: string[]; notIn?: string[] }
+
+const CONFIG_LINES: Partial<Record<string, (value: string) => string>> = {
+  query: (query) => t('Only mail matching {query}', { query }),
+  labelIds: (labels) => t('Only mail labeled {labels}', { labels }),
+  calendarId: (calendar) => t('Only events on calendar {calendar}', { calendar }),
+}
+
+const FILTER_LINES: Partial<
+  Record<string, { in: (values: string) => string; notIn: (values: string) => string }>
+> = {
+  sender_email: {
+    in: (senders) => t('Only from {senders}', { senders }),
+    notIn: (senders) => t('Not from {senders}', { senders }),
+  },
+  organizer_email: {
+    in: (people) => t('Only events organized by {people}', { people }),
+    notIn: (people) => t('Except events organized by {people}', { people }),
+  },
+}
+
+/**
+ * What narrows an email or calendar Trigger, one line each: every config field and payload
+ * filter it carries. A field or path this build does not know still gets a plain line, so a
+ * narrowed Trigger never reads as one that runs on every event.
+ */
+export function composioConditions(
+  composio: AgentTriggerComposio | undefined,
+  payloadFilters: PayloadFilter[] | undefined,
+): string[] {
+  return [
+    ...Object.entries(composio?.config ?? {}).flatMap(([field, value]) => configLine(field, value)),
+    ...(payloadFilters ?? []).flatMap(filterLines),
+  ]
+}
+
+function configLine(field: string, raw: string | number | undefined): string[] {
+  // The summary line already names the lead time.
+  if (field === 'minutesBeforeStart' || raw === undefined || raw === '') return []
+  const value = String(raw)
+  const line = CONFIG_LINES[field]
+
+  return [line ? line(value) : `${field}: ${value}`]
+}
+
+function filterLines(rule: PayloadFilter): string[] {
+  const known = FILTER_LINES[rule.path]
+  const field = rule.path
+  const lines: string[] = []
+
+  if (rule.in?.length) {
+    const values = rule.in.join(', ')
+
+    lines.push(known ? known.in(values) : t('Only when {field} is {values}', { field, values }))
+  }
+  if (rule.notIn?.length) {
+    const values = rule.notIn.join(', ')
+
+    lines.push(
+      known ? known.notIn(values) : t('Except when {field} is {values}', { field, values }),
+    )
+  }
+
+  return lines
+}
