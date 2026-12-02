@@ -33,7 +33,6 @@ useModels({
                 id: BINDING,
                 label: 'Fixture account',
                 handle: 'fixture',
-                vercelUserId: 'user',
                 email: null,
                 authorizedBy: MEMBER,
                 composioAccountId: 'ca_fixture',

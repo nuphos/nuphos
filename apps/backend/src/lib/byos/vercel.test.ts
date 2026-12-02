@@ -53,13 +53,12 @@ describe('vercelTokenRevoked', () => {
 describe('vercelUser', () => {
   test('reads the profile', () => {
     expect(vercelUser({ user: { id: 'u1', username: 'ada', email: 'ada@example.com' } })).toEqual({
-      id: 'u1',
       handle: 'ada',
       email: 'ada@example.com',
     })
   })
   test('falls back when the handle is missing', () => {
-    expect(vercelUser({ id: '123' })).toEqual({ id: '123', handle: '123', email: null })
+    expect(vercelUser({ id: '123' })).toEqual({ handle: '123', email: null })
   })
   test('rejects a profile without an id', () => {
     expect(() => vercelUser({ username: 'x' })).toThrow()

@@ -12,7 +12,7 @@ import { persistVercelBinding } from '@/routes/vercel-integrations'
 export const vercelAppRoutes = new Hono()
 
 /** The Vercel account that authorized the grant, from GET /v2/user through Composio. */
-export function vercelUser(data: unknown): { id: string; handle: string; email: string | null } {
+export function vercelUser(data: unknown): { handle: string; email: string | null } {
   const body = (data ?? {}) as { user?: unknown }
   const me = (body.user ?? body) as { id?: unknown; username?: unknown; email?: unknown }
 
@@ -20,7 +20,6 @@ export function vercelUser(data: unknown): { id: string; handle: string; email: 
     throw new AppError(502, 'vercel_invalid_profile', 'Vercel profile is unavailable')
 
   return {
-    id: me.id,
     handle: typeof me.username === 'string' && me.username ? me.username : me.id,
     email: typeof me.email === 'string' && me.email ? me.email : null,
   }
@@ -64,7 +63,6 @@ vercelAppRoutes.get('/setup', async (c) => {
         requesterUserId: pending.requesterUserId,
         share: pending.share,
         draft: {
-          vercelUserId: user.id,
           handle: user.handle,
           email: user.email,
           authorizedBy: pending.requesterUserId,

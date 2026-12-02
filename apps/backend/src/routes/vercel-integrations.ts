@@ -137,7 +137,7 @@ vercelIntegrationsRoutes.route('/:integrationId', integrationScoped)
 
 type Draft = Pick<
   VercelIntegrationBinding,
-  'vercelUserId' | 'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy'
+  'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy'
 >
 
 export async function persistVercelBinding(

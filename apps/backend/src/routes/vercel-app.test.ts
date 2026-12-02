@@ -71,7 +71,7 @@ describe('Vercel managed OAuth start and callback', () => {
       '/api/v3.1/tools/execute/VERCEL_GET_AUTH_USER',
     ])
     expect(s.staged[0]).toMatchObject({
-      binding: { vercelUserId: 'vercel-user', handle: 'Fixture' },
+      binding: { handle: 'Fixture' },
     })
   })
   test('a failed profile lookup deletes the pending connection without staging it', async () => {

@@ -218,7 +218,7 @@ type ComposioIntegrationBinding = {
 
 export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
 export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseOrgId: string }
-export type VercelIntegrationBinding = ComposioIntegrationBinding & { vercelUserId: string }
+export type VercelIntegrationBinding = ComposioIntegrationBinding
 
 // A team's own instabox account, for Boxes billed to it instead of the deployment's
 // account. The API key is static (no expiry or refresh), so only it is stored.

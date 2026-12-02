@@ -10,7 +10,6 @@ import type { VercelIntegrationBinding } from '@/models'
 
 installVercelHarness()
 const draft = {
-  vercelUserId: 'vercel-user',
   handle: 'Fixture',
   email: null,
   authorizedBy: MEMBER,
@@ -72,7 +71,6 @@ describe('Vercel bindings', () => {
     const view = publicView({
       id: new ObjectId(),
       label: 'Fixture',
-      vercelUserId: 'user',
       handle: 'fixture',
       email: null,
       authorizedBy: MEMBER,
