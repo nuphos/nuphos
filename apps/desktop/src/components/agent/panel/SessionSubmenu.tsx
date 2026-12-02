@@ -79,7 +79,9 @@ export function SessionSubmenu({
                     <span className="flex min-w-0 items-center gap-2 pl-3 text-[12px] text-secondary">
                       <CornerDownRight className="w-3.5 h-3.5 flex-shrink-0" strokeWidth={2} />
                       <span className="truncate">
-                        {t('With {count} side sessions', { count: session.children.length })}
+                        {session.children.length === 1
+                          ? t('With 1 side session')
+                          : t('With {count} side sessions', { count: session.children.length })}
                       </span>
                     </span>
                   </MenuItem>

@@ -87,6 +87,8 @@ export type LocalSessionImportResult = {
   dropped: number
   /** Side sessions imported under it, at any depth. */
   children: number
+  /** Side sessions that could not be imported; what they started nests one level up. */
+  failed: number
 }
 
 /** A skill directory this computer already has, in `~/.claude/skills` (claude)

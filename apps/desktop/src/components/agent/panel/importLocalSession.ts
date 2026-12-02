@@ -49,12 +49,15 @@ export function useLocalSessionImport(args: {
                 })
               : t('{count} messages', { count: result.messageCount })
 
-          toast.success(
-            t('Imported into {name}', { name: runtime.label }),
-            result.children > 0
-              ? `${messages} · ${t('{count} side sessions nested under it', { count: result.children })}`
-              : messages,
-          )
+          const details = [messages]
+
+          if (result.children === 1) details.push(t('1 side session nested under it'))
+          else if (result.children > 1)
+            details.push(t('{count} side sessions nested under it', { count: result.children }))
+          if (result.failed === 1) details.push(t('1 side session could not be imported'))
+          else if (result.failed > 1)
+            details.push(t('{count} side sessions could not be imported', { count: result.failed }))
+          toast.success(t('Imported into {name}', { name: runtime.label }), details.join(' · '))
           await openConversation(result.sessionId, result.title)
         })
         .catch((err: unknown) => {

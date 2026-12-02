@@ -21,6 +21,8 @@ export type LocalSessionImportResult = {
   dropped: number
   /** Side sessions imported under it, at any depth. */
   children: number
+  /** Side sessions that could not be imported; what they started nests one level up. */
+  failed: number
 }
 
 export async function importLocalSession(args: {
@@ -45,8 +47,10 @@ export async function importLocalSession(args: {
   if (!session) {
     throw new Error('That session is no longer one of this computer’s recent sessions.')
   }
+  sessions.delete(session.id)
   const imported = await importOne(session, args)
   let children = 0
+  let failed = 0
   // Parents first, so each child nests under a conversation that exists.
   const queue = args.withChildren
     ? (session.children ?? []).map((id) => ({ id, parentSessionId: imported.sessionId }))
@@ -57,24 +61,42 @@ export async function importLocalSession(args: {
 
     if (!child) continue
     sessions.delete(next.id)
-    const { sessionId } = await importOne(child, args)
+    // The root already exists, so a failure here must not read as a failed import.
+    const sessionId = await importChild(child, next.parentSessionId, args).catch(() => null)
 
-    await callJson(
-      'PUT',
-      `/agent/conversations/${encodeURIComponent(sessionId)}/parent${teamQuery(args.teamId)}`,
-      { parentSessionId: next.parentSessionId },
+    if (sessionId) children += 1
+    else failed += 1
+    queue.push(
+      ...(child.children ?? []).map((id) => ({
+        id,
+        parentSessionId: sessionId ?? next.parentSessionId,
+      })),
     )
-    children += 1
-    queue.push(...(child.children ?? []).map((id) => ({ id, parentSessionId: sessionId })))
   }
 
-  return { ...imported, children }
+  return { ...imported, children, failed }
+}
+
+async function importChild(
+  session: LocalAgentSessionInfo,
+  parentSessionId: string,
+  args: { teamId: string; runtimeId: string; agentRuntime: AgentProvider },
+): Promise<string> {
+  const { sessionId } = await importOne(session, args)
+
+  await callJson(
+    'PUT',
+    `/agent/conversations/${encodeURIComponent(sessionId)}/parent${teamQuery(args.teamId)}`,
+    { parentSessionId },
+  )
+
+  return sessionId
 }
 
 async function importOne(
   session: LocalAgentSessionInfo,
   args: { teamId: string; runtimeId: string; agentRuntime: AgentProvider },
-): Promise<Omit<LocalSessionImportResult, 'children'>> {
+): Promise<Omit<LocalSessionImportResult, 'children' | 'failed'>> {
   const transcript: ImportedTranscript = await readLocalSessionTranscript(
     session.source,
     session.path,
