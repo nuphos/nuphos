@@ -1,4 +1,6 @@
-import type { WebContents } from 'electron'
+import { nativeImage } from 'electron'
+
+import type { NativeImage, WebContents } from 'electron'
 
 /** How long a page may take to load before a call returns it as it is. */
 export const LOAD_TIMEOUT_MS = 20_000
@@ -23,6 +25,30 @@ export async function unthrottled<T>(contents: WebContents, work: () => Promise<
       if (!page.isDestroyed()) page.setBackgroundThrottling(throttled[i] ?? true)
     })
   }
+}
+
+/**
+ * A capture of a dock tab is see-through where its page paints nothing, as a webview is, and a
+ * JPEG turns that black. Lays it on white, as a browser shows a page with no background.
+ */
+export function onWhite(image: NativeImage): NativeImage {
+  const scaleFactor = image.getScaleFactors()[0] ?? 1
+  const pixels = image.toBitmap({ scaleFactor })
+  const width = Math.round(image.getSize().width * scaleFactor)
+
+  // Premultiplied BGRA: white shows through a pixel as much as it is clear.
+  for (let i = 0; i < pixels.length; i += 4) {
+    const clear = 255 - (pixels[i + 3] ?? 255)
+
+    for (let channel = i; channel < i + 4; channel++)
+      pixels[channel] = (pixels[channel] ?? 0) + clear
+  }
+
+  return nativeImage.createFromBitmap(pixels, {
+    width,
+    height: pixels.length / 4 / width,
+    scaleFactor,
+  })
 }
 
 export function describe(contents: WebContents) {

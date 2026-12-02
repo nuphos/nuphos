@@ -7,7 +7,7 @@ import { createWindow, focusedAppWindow } from '../windows.ts'
 
 import { saveDownloadsOf, withDownloadNews } from './agent-downloads.ts'
 import { handBack } from './browser-hand-back.ts'
-import { describe, loaded, LOAD_TIMEOUT_MS, onPage, unthrottled } from './browser-page.ts'
+import { describe, loaded, LOAD_TIMEOUT_MS, onPage, onWhite, unthrottled } from './browser-page.ts'
 import { startRecording, stopRecording } from './browser-recording.ts'
 import { openVideoWindow } from './browser-video-window.ts'
 import { failed } from './cua-host.ts'
@@ -277,7 +277,7 @@ export async function runBrowserCall(call: BrowserCall): Promise<CuaToolResult> 
 
   return {
     content: [
-      { type: 'image', mimeType: 'image/jpeg', data: image.toJPEG(80).toString('base64') },
+      { type: 'image', mimeType: 'image/jpeg', data: onWhite(image).toJPEG(80).toString('base64') },
       { type: 'text', text: JSON.stringify(describe(contents)) },
     ],
   }

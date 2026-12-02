@@ -58,7 +58,13 @@ class Page extends EventEmitter {
     this.throttledAtCapture = this.throttled
     this.hostThrottledAtCapture = this.hostWebContents?.throttled
 
-    return Promise.resolve({ isEmpty: () => false, toJPEG: () => Buffer.from('jpeg') })
+    // Two pixels in premultiplied BGRA: one the page left clear, one half-covered in red.
+    return Promise.resolve({
+      isEmpty: () => false,
+      getScaleFactors: () => [1],
+      getSize: () => ({ width: 2, height: 1 }),
+      toBitmap: () => Buffer.from([0, 0, 0, 0, 0, 0, 128, 128]),
+    })
   }
   loadURL = (url: string) => {
     this.url = url
@@ -141,6 +147,8 @@ before(async () => {
     namedExports: {
       app,
       BrowserWindow: Window,
+      // The JPEG of an image is its pixels, so a test reads what the agent would see.
+      nativeImage: { createFromBitmap: (pixels: Buffer) => ({ toJPEG: () => pixels }) },
       ipcMain: {
         on: (channel: string, listener: (event: unknown, ...args: unknown[]) => void) =>
           ipc.set(channel, listener),
@@ -423,6 +431,23 @@ test('a screenshot lets the hidden page and its window paint freely only while i
   // A hidden or covered window throttles the pages in it too, and they stop painting (#5664).
   assert.deepEqual([page.throttledAtCapture, page.hostThrottledAtCapture], [false, false])
   assert.deepEqual([page.throttled, page.hostWebContents?.throttled], [true, true])
+})
+
+test('a screenshot shows the page on white where it paints nothing, as a browser does', async () => {
+  const { page } = await opened('shot-2')
+  const result = await runBrowserCall({
+    action: 'screenshot',
+    team: 't1',
+    session: 'shot-2',
+    tab: page.id,
+  })
+  const [image] = result.content as { data: string }[]
+
+  // A dock tab's webview is see-through there, which a JPEG would turn black.
+  assert.deepEqual(
+    [...Buffer.from(image?.data ?? '', 'base64')],
+    [255, 255, 255, 255, 127, 127, 255, 255],
+  )
 })
 
 test('eval settles when its script navigates the tab to a new document', async () => {

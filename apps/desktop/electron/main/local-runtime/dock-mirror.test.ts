@@ -72,6 +72,7 @@ before(async () => {
       app: { on: () => {}, off: () => {} },
       BrowserWindow: { getAllWindows: () => [window] },
       ipcMain: { on: () => {} },
+      nativeImage: {},
       net: { request: () => ({}) },
       session: { fromPartition: () => ({}) },
       webContents: { getAllWebContents: () => [] },
