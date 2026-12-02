@@ -134,6 +134,14 @@
           "online": true,
           "metricsStatus": "offline",
           "metrics": null
+        },
+        {
+          "deviceId": "old-mac",
+          "label": "Mac mini",
+          "access": "owner",
+          "online": true,
+          "metricsStatus": "offline",
+          "metrics": null
         }
       ]
     }
@@ -142,6 +150,23 @@
     "status": 200,
     "body": {
       "conversations": []
+    }
+  },
+  "POST /agent/devices/macbook/agents": {
+    "status": 201,
+    "body": {
+      "provider": "antigravity",
+      "label": "Antigravity",
+      "runtimeId": "local_507f1f77bcf86cd799439011_macbook_antigravity"
+    }
+  },
+  "POST /agent/devices/old-mac/agents": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "runtime_outdated",
+        "message": "Nuphos on this computer is too old to add Antigravity. Update it there, then try again."
+      }
     }
   }
 }

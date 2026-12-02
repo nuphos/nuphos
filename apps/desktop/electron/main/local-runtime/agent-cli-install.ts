@@ -17,10 +17,11 @@ const INSTALL_TIMEOUT_MS = 10 * 60_000
 
 type Command = { file: string; args: string[]; shell?: boolean }
 
-/** Every agent Nuphos can install: all but Antigravity, which comes only as a desktop app. */
+/** Every agent Nuphos can install. */
 export const INSTALLABLE = [
   'claude-code',
   'codex',
+  'antigravity',
   'pi',
   'grok',
   'hermes',
@@ -49,6 +50,11 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
     'irm https://claude.ai/install.ps1 | iex',
   ],
   grok: ['curl -fsSL https://x.ai/cli/install.sh | bash', 'irm https://x.ai/cli/install.ps1 | iex'],
+  // https://antigravity.google/docs/getting-started
+  antigravity: [
+    'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+    'irm https://antigravity.google/cli/install.ps1 | iex',
+  ],
   hermes: [
     'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive',
     '& ([scriptblock]::Create((irm https://hermes-agent.nousresearch.com/install.ps1))) -NonInteractive',

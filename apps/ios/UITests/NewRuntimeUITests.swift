@@ -51,14 +51,12 @@ final class NewRuntimeUITests: XCTestCase {
     }
 
     /// Desktop's LOCAL_AGENT_PROVIDERS and newAgentAction: every provider, in that order,
-    /// a signed-out one offered its sign-in, and Antigravity, which this computer does not
-    /// have, left out.
+    /// and a signed-out one offered its sign-in.
     func testTheListOffersDesktopsProvidersAndSignsInASignedOutOne() {
         let app = computers()
         app.buttons["new-runtime-device:macbook"].tap()
 
-        // Antigravity's sign-in is the computer's own, so there is none to add.
-        let order = ["claude-code", "codex", "grok", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy"]
+        let order = ["claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy"]
         for provider in order {
             XCTAssertTrue(app.buttons["provider-\(provider)"].waitForExistence(timeout: 15),
                           "\(provider) is missing from the New runtime list")
@@ -95,10 +93,10 @@ final class NewRuntimeUITests: XCTestCase {
         XCTAssertTrue(button(app, "Cancel").exists, "Leaving the sign-in is the only way to undo the runtime")
     }
 
-    /// Antigravity's sign-in is the computer's own, so the list offers it only to sign in
-    /// again (#4905): not on a computer without it, and not where it is signed in. Each list
-    /// is captured, in Simplified Chinese, before any assertion.
-    func testAntigravityIsListedOnlyWhenItCanBeSignedIn() {
+    /// Antigravity is the computer's own, with one shared sign-in, so the list offers it to
+    /// install and sign in where it is missing, to sign in again where it is signed out, and
+    /// not where it is signed in. Each list is captured, in Simplified Chinese, before any assertion.
+    func testAntigravityIsOfferedUnlessSignedIn() {
         let app = computers("new-runtime-antigravity-responses",
                             language: ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
         var listed: [String: Bool] = [:]
@@ -113,10 +111,45 @@ final class NewRuntimeUITests: XCTestCase {
             add(shot)
             listed[state] = app.buttons["provider-antigravity"].exists
             app.navigationBars.buttons.firstMatch.tap()
-            XCTAssertTrue(app.buttons["new-runtime-device:macbook"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["new-runtime-device:\(device)"].waitForExistence(timeout: 15))
         }
-        XCTAssertEqual(listed["no-antigravity"], false, "Antigravity is listed with nothing to offer")
+        XCTAssertEqual(listed["no-antigravity"], true, "A computer without Antigravity is not offered it")
         XCTAssertEqual(listed["signed-in"], false, "A signed-in Antigravity is listed again")
         XCTAssertEqual(listed["signed-out"], true, "A signed-out Antigravity is not offered its sign-in")
+    }
+
+    /// Antigravity has no name of its own to give, so choosing it where it is missing asks
+    /// the computer to install it and goes straight to its sign-in.
+    func testAMissingAntigravityIsInstalledThenSignedIn() {
+        let app = computers("new-runtime-antigravity-responses")
+        app.buttons["new-runtime-device:macbook"].tap()
+        let antigravity = app.buttons["provider-antigravity"]
+        XCTAssertTrue(antigravity.waitForExistence(timeout: 15), "Antigravity is missing from the list")
+        antigravity.tap()
+
+        XCTAssertTrue(text(app, "Sign in to Antigravity").waitForExistence(timeout: 60),
+                      "Antigravity did not reach its sign-in")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "new-runtime-antigravity-install-sign-in"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertFalse(app.textFields.firstMatch.exists, "Antigravity asks for a name it does not take")
+    }
+
+    /// A computer that cannot add Antigravity says why and what to do, in the list itself.
+    func testAComputerThatCannotAddAntigravitySaysWhy() {
+        let app = computers("new-runtime-antigravity-responses")
+        reveal(app, "new-runtime-device:old-mac").tap()
+        let antigravity = app.buttons["provider-antigravity"]
+        XCTAssertTrue(antigravity.waitForExistence(timeout: 15), "Antigravity is missing from the list")
+        antigravity.tap()
+
+        let reason = "Nuphos on this computer is too old to add Antigravity. Update it there, then try again."
+        XCTAssertTrue(text(app, reason).waitForExistence(timeout: 30), "The list does not say why Antigravity was not added")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "new-runtime-antigravity-too-old"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(antigravity.isEnabled, "Antigravity cannot be tried again")
     }
 }
