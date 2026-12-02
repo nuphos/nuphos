@@ -3,6 +3,8 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
+import { claudeDesktopParents } from './claude-desktop-sessions.ts'
+
 export type LocalSessionSource = 'claude-code' | 'codex'
 
 export type LocalAgentSessionInfo = {
@@ -12,6 +14,8 @@ export type LocalAgentSessionInfo = {
   title: string
   subtitle: string
   updatedAt: string
+  /** Ids of listed sessions Claude Desktop started from this one as side sessions. */
+  children?: string[]
 }
 
 export function validateLocalSessionSource(source: string): LocalSessionSource {
@@ -244,6 +248,18 @@ export async function listLocalAgentSessions(
       subtitle: preview.subtitle ?? compactSessionPath(path.dirname(file.path)),
       updatedAt: new Date(file.mtimeMs).toISOString(),
     })
+  }
+  if (source !== 'claude-code') return sessions
+  const parents = await claudeDesktopParents()
+  const byCliId = new Map(
+    sessions.map((session) => [path.basename(session.path, '.jsonl'), session]),
+  )
+
+  for (const session of sessions) {
+    const parentCli = parents.get(path.basename(session.path, '.jsonl'))
+    const parent = parentCli ? byCliId.get(parentCli) : undefined
+
+    if (parent) parent.children = [...(parent.children ?? []), session.id]
   }
 
   return sessions

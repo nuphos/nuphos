@@ -20,12 +20,15 @@ export function useLocalSessionImport(args: {
   teamId?: string
   runtime?: RuntimeInstance | null
   openConversation: (sessionId: string, titleHint?: string) => Promise<void>
-}): { importSession: ((session: LocalAgentSessionInfo) => void) | undefined; importing: boolean } {
+}): {
+  importSession: ((session: LocalAgentSessionInfo, withChildren?: boolean) => void) | undefined
+  importing: boolean
+} {
   const { teamId, runtime, openConversation } = args
   const [importing, setImporting] = useState(false)
 
   const importSession = useCallback(
-    (session: LocalAgentSessionInfo) => {
+    (session: LocalAgentSessionInfo, withChildren?: boolean) => {
       if (!teamId || !runtime) return
       setImporting(true)
       api
@@ -35,16 +38,22 @@ export function useLocalSessionImport(args: {
           teamId,
           runtimeId: runtime.id,
           agentRuntime: runtime.provider,
+          withChildren,
         })
         .then(async (result) => {
-          toast.success(
-            t('Imported into {name}', { name: runtime.label }),
+          const messages =
             result.dropped > 0
               ? t('{count} messages · {dropped} older turns left out', {
                   count: result.messageCount,
                   dropped: result.dropped,
                 })
-              : t('{count} messages', { count: result.messageCount }),
+              : t('{count} messages', { count: result.messageCount })
+
+          toast.success(
+            t('Imported into {name}', { name: runtime.label }),
+            result.children > 0
+              ? `${messages} · ${t('{count} side sessions nested under it', { count: result.children })}`
+              : messages,
           )
           await openConversation(result.sessionId, result.title)
         })

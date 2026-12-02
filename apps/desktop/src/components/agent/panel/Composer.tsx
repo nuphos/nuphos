@@ -96,7 +96,7 @@ export function Composer({
   /** Continue a local Claude Code / Codex session on the selected agent. Only
    *  the new-conversation composer has one; elsewhere the session list keeps
    *  attaching the log as a file. */
-  onImportSession?: (session: LocalAgentSessionInfo) => void
+  onImportSession?: (session: LocalAgentSessionInfo, withChildren?: boolean) => void
   /** Turns on @teammate mentions; with a session, mentioned outsiders get an
    *  invite prompt after sending. */
   mentionScope?: Parameters<typeof useComposerMentions>[2]
