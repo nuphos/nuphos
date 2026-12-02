@@ -9,7 +9,7 @@ import {
   forgetWindowsStorePackages,
   powershellPath,
 } from './agent-cli-apps.ts'
-import { LOCAL_AGENT_NAMES } from './providers.ts'
+import { LOCAL_AGENT_NAMES, WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -94,8 +94,8 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
     }
   }
 
-  // Its npm command is a .cmd there, which the shim cannot start without a shell.
-  if (windows && provider === 'codebuddy') return null
+  // CodeBuddy's npm command is a .cmd there, which the shim cannot start without a shell.
+  if (windows && WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)) return null
   const npm = onPath('npm', env)
   const pkg = NPM_PACKAGE[provider as keyof typeof NPM_PACKAGE]
 
@@ -133,7 +133,7 @@ export function installAgentCli(
   if (!command)
     return Promise.reject(
       new Error(
-        provider === 'cursor' || provider === 'codebuddy'
+        process.platform === 'win32' && WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)
           ? `${LOCAL_AGENT_NAMES[provider]} runs as a local runtime on macOS and Linux.`
           : 'Install Node.js from https://nodejs.org there, then try again.',
       ),
