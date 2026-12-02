@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -80,5 +80,33 @@ test('the adapter fails the turn with the cause and exits when Codex dies', asyn
   assert.match(reply.error.message, /Send a message to continue/)
   const [code] = await within(exited, 'adapter exit')
 
+  assert.equal(code, 1)
+})
+
+// Codex can close its end of the pipe before the adapter sees it exit. The write
+// that hits the closed pipe must not crash the adapter before it names the cause.
+test('a write to a dying Codex does not crash the adapter with EPIPE', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'nuphos-codex-epipe-'))
+  const codex = join(base, 'codex')
+
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  writeFileSync(join(base, 'patched.mjs'), patchAdapter(readFileSync(source, 'utf8'), helper))
+  writeFileSync(codex, '#!/bin/sh\nexec 0<&-\nsleep 1\nexit 3\n')
+  chmodSync(codex, 0o755)
+  const child = spawn(process.execPath, [join(base, 'patched.mjs')], {
+    env: { PATH: process.env.PATH, HOME: base, CODEX_PATH: codex },
+    stdio: ['pipe', 'ignore', 'pipe'],
+  })
+  let stderr = ''
+
+  t.after(() => child.kill('SIGKILL'))
+  child.stderr.on('data', (chunk) => (stderr += chunk))
+  child.stdin.write(
+    `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 1, clientCapabilities: {} } })}\n`,
+  )
+  const [code] = await once(child, 'exit')
+
+  assert.doesNotMatch(stderr, /EPIPE/)
+  assert.match(stderr, /Codex stopped unexpectedly \(process exited with code 3\)/)
   assert.equal(code, 1)
 })
