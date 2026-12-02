@@ -625,6 +625,19 @@ for (const botOnboarding of [undefined, 'active'] as const)
       container.textContent.includes('Release notes'),
       'a card shown after the post appears too',
     )
+    // #5660: its owner can open the Bot's Task while it is getting started too.
+    const toggle = buttonNamed(container, 'Bot details')
+
+    assert.ok(toggle)
+    if (toggle.getAttribute('aria-expanded') === 'false') await act(() => toggle.click())
+    const panel = dom.document.body.querySelector('aside[aria-label="Bot details"]')
+
+    assert.ok(
+      [...(panel?.querySelectorAll('button') ?? [])].some(
+        (button) => button.getAttribute('title') === 'Open session',
+      ),
+      "Bot details offer the Bot's Task",
+    )
     await act(() => root.unmount())
     container.remove()
   })
