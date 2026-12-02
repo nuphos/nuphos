@@ -22,15 +22,39 @@ test('e2e pull request runs spread over six lanes per part, by run_id modulo 6',
   assert.match(group, /\}\}-\$\{\{ matrix\.part \}\}$/u)
 })
 
-// The run on main after a merge must not wait behind, or hold up, pull requests.
-test('e2e on a push to main has a group of its own', () => {
-  assert.match(group, /github\.event_name == 'push' && format\('main-\{0\}', github\.run_id\)/u)
+// Nightly and release runs, with every shard, must not wait behind, or hold up, pull requests.
+test('e2e in full mode has a group of its own', () => {
+  assert.match(
+    group,
+    /\(inputs\.nightly \|\| inputs\.ref\) && format\('full-\{0\}', github\.run_id\)/u,
+  )
 })
 
-// The merge queue skips e2e, so a merge that lands right after must not cancel main's run.
+// Nightly and the run before each release cover every shard; main does not run e2e again.
+test('a push to main does not run e2e', () => {
+  const condition = job('e2e').match(/^ {4}if: (.+)$/mu)?.[1] ?? ''
+
+  assert.match(
+    condition,
+    /github\.event_name == 'pull_request' && needs\.changes\.outputs\.e2e == 'true'/u,
+  )
+  assert.doesNotMatch(condition, /'push'/u)
+})
+
+// main's run saves the ESLint caches, so a merge that lands right after must not cancel it.
 test('a push to main does not cancel the run on main before it', () => {
   assert.match(
     ci,
     /^concurrency:\n(?: {2}.*\n)*? {2}cancel-in-progress: \$\{\{ github\.event_name != 'push' \}\}$/mu,
+  )
+})
+
+// A macOS-only dispatch skips e2e; one that also asks for nightly keeps it.
+test('a nightly dispatch runs e2e even when it also asks for macOS', () => {
+  const condition = job('e2e').match(/^ {4}if: (.+)$/mu)?.[1] ?? ''
+
+  assert.match(
+    condition,
+    /github\.event_name == 'workflow_dispatch' && \(inputs\.nightly \|\| !inputs\.macos\)/u,
   )
 })

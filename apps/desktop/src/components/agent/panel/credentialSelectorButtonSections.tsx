@@ -255,6 +255,12 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, supabaseIntegrationIds: ids })}
       />
       <CredentialSectionGroup
+        sections={sections.vercelSections}
+        selectedIds={value.vercelIntegrationIds}
+        newIds={unseen?.vercelIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, vercelIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
         sections={sections.upstashSections}
         selectedIds={value.upstashAccountIds}
         newIds={unseen?.upstashAccountIds}
@@ -271,6 +277,12 @@ export function CredentialSelectorSectionList({
         selectedIds={value.instaboxAccountIds}
         newIds={unseen?.instaboxAccountIds}
         onChangeIds={(ids) => onChange({ ...value, instaboxAccountIds: ids })}
+      />
+      <CredentialSectionGroup
+        sections={sections.mcpServerSections}
+        selectedIds={value.mcpServerIds}
+        newIds={unseen?.mcpServerIds}
+        onChangeIds={(ids) => onChange({ ...value, mcpServerIds: ids })}
       />
       {GOOGLE_PROVIDERS.map(ownRow)}
     </>

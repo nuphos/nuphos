@@ -45,10 +45,12 @@ export function normalizeCredentialAccess(
     notionIntegrationIds: value?.notionIntegrationIds ?? [],
     figmaIntegrationIds: value?.figmaIntegrationIds ?? [],
     supabaseIntegrationIds: value?.supabaseIntegrationIds ?? [],
+    vercelIntegrationIds: value?.vercelIntegrationIds ?? [],
     upstashAccountIds: value?.upstashAccountIds ?? [],
     cloudflareAccountIds: value?.cloudflareAccountIds ?? [],
     instaboxAccountIds: value?.instaboxAccountIds ?? [],
     deviceIds: value?.deviceIds ?? [],
+    mcpServerIds: value?.mcpServerIds ?? [],
     ...teamIdentityOf(value),
   }
 }
@@ -88,11 +90,13 @@ export function normalizeCredentialOptions(
     notionIntegrations: value?.notionIntegrations ?? [],
     figmaIntegrations: value?.figmaIntegrations ?? [],
     supabaseIntegrations: value?.supabaseIntegrations ?? [],
+    vercelIntegrations: value?.vercelIntegrations ?? [],
     upstashAccounts: value?.upstashAccounts ?? [],
     cloudflareAccounts: value?.cloudflareAccounts ?? [],
     instaboxAccounts: value?.instaboxAccounts ?? [],
     personalCredentials: value?.personalCredentials ?? [],
     devices: value?.devices ?? [],
+    mcpServers: value?.mcpServers ?? [],
   }
 }
 
@@ -133,10 +137,12 @@ export function credentialSelectionSignature(value: AgentCredentialSelection): s
     notionIntegrationIds: sortedIds(value.notionIntegrationIds),
     figmaIntegrationIds: sortedIds(value.figmaIntegrationIds),
     supabaseIntegrationIds: sortedIds(value.supabaseIntegrationIds),
+    vercelIntegrationIds: sortedIds(value.vercelIntegrationIds),
     upstashAccountIds: sortedIds(value.upstashAccountIds),
     cloudflareAccountIds: sortedIds(value.cloudflareAccountIds),
     instaboxAccountIds: sortedIds(value.instaboxAccountIds),
     deviceIds: sortedIds(value.deviceIds),
+    mcpServerIds: sortedIds(value.mcpServerIds),
     teamIdentity: sortedIds(value.teamIdentity ?? []),
     personalCredentialIds: sortedIds(value.personalCredentialIds ?? []),
     allCredentials: Boolean(value.allCredentials),
@@ -197,16 +203,30 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     notionIntegrationIds: (options.notionIntegrations ?? []).map((item) => item.integrationId),
     figmaIntegrationIds: (options.figmaIntegrations ?? []).map((item) => item.integrationId),
     supabaseIntegrationIds: (options.supabaseIntegrations ?? []).map((item) => item.integrationId),
+    vercelIntegrationIds: (options.vercelIntegrations ?? []).map((item) => item.integrationId),
     upstashAccountIds: (options.upstashAccounts ?? []).map((account) => account.accountId),
     cloudflareAccountIds: (options.cloudflareAccounts ?? []).map((account) => account.accountId),
     instaboxAccountIds: (options.instaboxAccounts ?? []).map((account) => account.accountId),
     deviceIds: (options.devices ?? []).map((device) => device.deviceId),
+    // Custom remote MCP servers are opt-in and carry team secrets: never included in select-all.
+    mcpServerIds: [],
     personalCredentialIds: (options.personalCredentials ?? []).map((own) => own.provider),
   }
 }
 
+/** Every credential id currently offered by `options`, including opt-in custom MCP servers. */
+export function availableCredentialAccess(
+  options: AgentCredentialOptions,
+): AgentCredentialSelection {
+  return {
+    ...allCredentialAccess(options),
+    mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
+  }
+}
+
 // What a conversation starts with when the user hasn't chosen: All, so ones
-// added later are included too. The ids are what All covers now.
+// added later are included too. The ids are what All covers now. Custom remote
+// MCP servers stay opt-in (mcpServerIds: [] in allCredentialAccess).
 export function defaultCredentialAccess(options: AgentCredentialOptions): AgentCredentialSelection {
   return {
     ...allCredentialAccess(options),
@@ -217,12 +237,14 @@ export function defaultCredentialAccess(options: AgentCredentialOptions): AgentC
 }
 
 // Drop selected ids no longer in the options (e.g. a connector deleted since
-// this conversation last ran). teamIdentity and All are not ids and are kept as is.
+// this conversation last ran). `availableCredentialAccess`, not `allCredentialAccess`,
+// is the source of valid ids, so an explicitly-enabled custom MCP server survives
+// a refresh. teamIdentity and All are not ids and are kept as is.
 export function pruneCredentialAccessToOptions(
   access: AgentCredentialSelection,
   options: AgentCredentialOptions,
 ): AgentCredentialSelection {
-  const pruned = pruneSelectionToAvailable<AccessKey>(access, allCredentialAccess(options))
+  const pruned = pruneSelectionToAvailable<AccessKey>(access, availableCredentialAccess(options))
 
   return keepTeamIdentity(pruned, access)
 }
@@ -248,43 +270,7 @@ export function reconcileStoredCredentialAccess(
 }
 
 export function emptyCredentialAccess(): AgentCredentialSelection {
-  return {
-    awsRoleIds: [],
-    gcpServiceAccountIds: [],
-    linodeAccountIds: [],
-    hetznerAccountIds: [],
-    tencentAccountIds: [],
-    aliyunAccountIds: [],
-    volcengineAccountIds: [],
-    huaweiAccountIds: [],
-    azureAccountIds: [],
-    onpremClusterIds: [],
-    betterStackIntegrationIds: [],
-    uptimeKumaInstanceIds: [],
-    linearWorkspaceIds: [],
-    jiraSiteIds: [],
-    asanaAccountIds: [],
-    sentryAccountIds: [],
-    posthogIntegrationIds: [],
-    plaudAccountIds: [],
-    tailscaleClientIds: [],
-    zeaburIds: [],
-    vantaIntegrationIds: [],
-    secureframeIntegrationIds: [],
-    resendIntegrationIds: [],
-    trelloIntegrationIds: [],
-    githubInstallationIds: [],
-    gitlabBindingIds: [],
-    grafanaInstanceIds: [],
-    sonarqubeIntegrationIds: [],
-    notionIntegrationIds: [],
-    figmaIntegrationIds: [],
-    supabaseIntegrationIds: [],
-    upstashAccountIds: [],
-    cloudflareAccountIds: [],
-    instaboxAccountIds: [],
-    deviceIds: [],
-  }
+  return normalizeCredentialAccess(null)
 }
 
 export function credentialOptionsCount(options: AgentCredentialOptions): number {

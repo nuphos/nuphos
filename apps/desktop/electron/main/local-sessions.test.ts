@@ -161,12 +161,19 @@ test('Claude Desktop side sessions are titled by their task, not the shared back
     writeClaudeSession(home, 'header', [
       [false, 'Task (from the session that started this one):\nWrite the header'],
     ])
+    writeClaudeSession(home, 'nav', [
+      [
+        false,
+        'Task (from the session that started this one):\nBackground (from the session that started this one):\nWe are building a demo site.\n\nTask:\nWrite the nav',
+      ],
+    ])
 
     const sessions = await listLocalAgentSessions('claude-code')
 
     assert.deepEqual(sessions.map((session) => session.title).sort(), [
       'Write the footer',
       'Write the header',
+      'Write the nav',
     ])
   } finally {
     process.env.HOME = previousHome

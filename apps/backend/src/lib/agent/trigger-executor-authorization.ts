@@ -5,6 +5,7 @@ import { getConversationBySessionId } from './db'
 import { executionAuthorizationIsCurrent } from './trigger-access'
 import { agentTriggers } from './trigger-db'
 import { writeTrigger } from './trigger-history'
+import { releaseComposioInstance } from './trigger-service/composio-instance'
 
 import type { AgentTrigger } from './trigger-db'
 import type { Collection } from 'mongodb'
@@ -21,7 +22,7 @@ export async function pauseTrigger(
   triggers: Pick<Collection<AgentTrigger>, 'updateOne'> = agentTriggers(),
   via: 'authorization' | 'failed_runs' = 'authorization',
 ): Promise<boolean> {
-  return writeTrigger(
+  const paused = await writeTrigger(
     {
       before: trigger,
       after: { ...trigger, enabled: false },
@@ -47,6 +48,11 @@ export async function pauseTrigger(
         )
       ).modifiedCount > 0,
   )
+
+  // A paused email or calendar Trigger stops holding its Composio instance.
+  if (paused && trigger.composio) await releaseComposioInstance(trigger.composio, trigger._id)
+
+  return paused
 }
 
 /**

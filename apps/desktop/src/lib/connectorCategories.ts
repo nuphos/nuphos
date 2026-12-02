@@ -86,6 +86,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
       'huawei',
       'azure',
       'zeabur',
+      'vercel',
       'instabox',
       'onprem-k8s',
     ],

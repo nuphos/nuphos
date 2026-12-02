@@ -312,7 +312,7 @@ describe('team MCP server routes', () => {
     expect(table('team_mcp_servers')).toHaveLength(20)
   })
 
-  test.each(['nuphos-credentials', 'Nuphos-Tools', 'NUPHOS-CREDENTIALS'])(
+  test.each(['nuphos-credentials', 'Nuphos-Tools', 'NUPHOS-CREDENTIALS', 'nuphos-tools_nuphos'])(
     'rejects the built-in server name %s',
     async (name) => {
       const created = await call('POST', '', { ...valid, name })

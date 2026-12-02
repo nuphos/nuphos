@@ -17,6 +17,7 @@ import type {
 } from './onprem-git.ts'
 import type { FigmaIntegration } from './figma.ts'
 import type { SupabaseIntegration } from './supabase.ts'
+import type { VercelIntegration } from './vercel.ts'
 import type { PlaudAccount } from './plaud.ts'
 import type { PosthogIntegration } from './posthog.ts'
 import type {
@@ -139,6 +140,7 @@ export type TeamConnectorsBundle = {
   plaud?: PlaudAccount[]
   figma?: FigmaIntegration[]
   supabase?: SupabaseIntegration[]
+  vercel?: VercelIntegration[]
   discord?: DiscordConnection
   slack: {
     installation: SlackInstallation | null

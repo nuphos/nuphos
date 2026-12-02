@@ -20,6 +20,8 @@ function fallbackDirs(home: string, env: NodeJS.ProcessEnv): string[] {
       path.join(home, '.local', 'bin'),
       // Grok Build's own installer (x.ai/cli/install.ps1), which leaves PATH alone.
       path.join(home, '.grok', 'bin'),
+      // Antigravity's own installer (antigravity.google/cli/install.ps1), which leaves PATH alone.
+      path.join(localAppData, 'agy', 'bin'),
       path.join(appData, 'npm'),
       path.join(localAppData, 'Microsoft', 'WinGet', 'Links'),
       // Command aliases of Microsoft Store apps.

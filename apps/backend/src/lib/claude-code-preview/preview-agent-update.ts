@@ -128,6 +128,14 @@ export function nuphosToolName(mcpToolId: string | undefined): string | null {
     : null
 }
 
+// The dispatcher's title as Claude Code and Antigravity put it (#5108). Antigravity's
+// `mcp_<server>_<tool>` is ambiguous on its own, but no server Nuphos does not send
+// can be named `nuphos-tools_…` (the team MCP server routes reserve it).
+const DISPATCHER_TITLES = new Set([
+  `${NUPHOS_TOOLS_PREFIX}${DISPATCH_TOOL}`,
+  `Run mcp_nuphos-tools_${DISPATCH_TOOL}`,
+])
+
 // codex-acp sends an MCP call as `mcp.<server>.<tool>` with its arguments
 // wrapped in `{ server, tool, arguments }`, and completes it with the wrapped
 // input again but no title. Antigravity, which can declare only one tool, runs
@@ -137,16 +145,17 @@ export function nuphosToolName(mcpToolId: string | undefined): string | null {
 // ran is what the unattended rules, the desktop's cards and the step title see.
 function asClaudeCodeMcpCall(payload: Record<string, unknown>): Record<string, unknown> {
   const input = payload.rawInput
+  const fields = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+  const { server, tool, arguments: args } = fields
 
-  if (!input || typeof input !== 'object' || !('arguments' in input)) return payload
-  const { server, tool, arguments: args } = input as Record<string, unknown>
-
-  if (typeof tool !== 'string') return payload
-  // The dispatcher's own id names its server. A call without `arguments` only read a
-  // schema and ran nothing, so it never gets here and stays the dispatcher's own call.
-  if (payload.title === `${NUPHOS_TOOLS_PREFIX}${DISPATCH_TOOL}`)
-    return { ...payload, title: `${NUPHOS_TOOLS_PREFIX}${tool}`, rawInput: args ?? {} }
-  if (typeof server !== 'string') return payload
+  // A call without `arguments` only read a schema and ran nothing, so it stays the
+  // dispatcher's own call, as does one that names the dispatcher itself.
+  if (typeof payload.title === 'string' && DISPATCHER_TITLES.has(payload.title))
+    return 'arguments' in fields && typeof tool === 'string' && tool !== DISPATCH_TOOL
+      ? { ...payload, title: `${NUPHOS_TOOLS_PREFIX}${tool}`, rawInput: args ?? {} }
+      : { ...payload, title: `${NUPHOS_TOOLS_PREFIX}${DISPATCH_TOOL}` }
+  if (!('arguments' in fields) || typeof tool !== 'string' || typeof server !== 'string')
+    return payload
   if (payload.title === undefined) return { ...payload, rawInput: args ?? {} }
   if (payload.title !== `mcp.${server}.${tool}`) return payload
 

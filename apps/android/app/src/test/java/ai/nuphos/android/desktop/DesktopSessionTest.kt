@@ -74,6 +74,49 @@ class DesktopSessionTest {
         }
     }
 
+    @Test fun aCardsComputerIsNamedBesideTheDisplayItAttaches() = runBlocking {
+        val requests = java.util.concurrent.LinkedBlockingQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                val query = exchange.requestURI.rawQuery
+                requests.add("${exchange.requestMethod} ${exchange.requestURI.rawPath}" + if (query == null) "" else "?$query")
+                exchange.sendResponseHeaders(404, -1)
+            }
+        }
+        server.start()
+        val endpoint = "http://127.0.0.1:${server.address.port}"
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        fun session(device: String?) = DesktopSession(
+            "synthetic", "team", "chat", scope, { true },
+            OkHttpClient(), endpoint, timing = DesktopTiming(maxFailures = 1),
+            existingDisplay = 2, device = device,
+        )
+        val named = session("mac-2")
+        val own = session(null)
+        try {
+            named.start()
+            withContext(Dispatchers.IO) {
+                // Display numbers are per computer: the card's own computer has to be named.
+                assertEquals(
+                    "GET /teams/team/runtime-desktop/chat/2?device=mac-2",
+                    requests.poll(3, TimeUnit.SECONDS),
+                )
+            }
+            named.stop()
+            own.start()
+            withContext(Dispatchers.IO) {
+                // Without a card's computer, the conversation's own computer, as before.
+                assertEquals("GET /teams/team/runtime-desktop/chat/2", requests.poll(3, TimeUnit.SECONDS))
+            }
+        } finally {
+            named.stop()
+            own.stop()
+            scope.cancel()
+            server.stop(0)
+        }
+    }
+
     @Test fun browserTabAttachesToItsOwnStreamWithoutOpeningADesktop() = runBlocking {
         val requests = java.util.concurrent.LinkedBlockingQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

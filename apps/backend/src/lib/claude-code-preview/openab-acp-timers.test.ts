@@ -34,6 +34,29 @@ describe('isTurnProgressUpdate', () => {
     expect(isTurnProgressUpdate(chunk('Hello'))).toBe(true)
   })
 
+  test('Codex retrying a model request is progress, its final error status is not', () => {
+    const info = (codex: unknown) => ({
+      sessionId: 's',
+      update: { sessionUpdate: 'session_info_update', _meta: { codex } },
+    })
+
+    expect(
+      isTurnProgressUpdate(
+        info({
+          error: {
+            message: 'Reconnecting... 1/5',
+            additionalDetails: 'Selected model is at capacity. Please try a different model.',
+            willRetry: true,
+          },
+        }),
+      ),
+    ).toBe(true)
+    expect(isTurnProgressUpdate(info({ error: { message: 'Failed', willRetry: false } }))).toBe(
+      false,
+    )
+    expect(isTurnProgressUpdate(info({ threadStatus: { type: 'systemError' } }))).toBe(false)
+  })
+
   test('rejects malformed params', () => {
     expect(isTurnProgressUpdate(undefined)).toBe(false)
     expect(isTurnProgressUpdate({ sessionId: 's' })).toBe(false)
