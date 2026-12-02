@@ -5,8 +5,10 @@ import {
   adoptSideStream,
   canStopTurn,
   dispatchedDraft,
+  forgetTakenBack,
   rememberDispatchedDraft,
   rememberSideSend,
+  rememberTakenBack,
   runtimeMayAcceptLater,
   runtimeSendRefusal,
   sendsAsNewSession,
@@ -253,4 +255,25 @@ test('an outdated runtime blocks Send with why; one that can take it later does 
   assert.equal(runtimeSendRefusal(status(false)), null)
   assert.equal(runtimeSendRefusal(undefined), null)
   assert.equal(runtimeSendRefusal({ state: 'disconnected', observedAt: performance.now() }), null)
+})
+
+test('a queue read already in flight does not bring back a message taken back', () => {
+  const listed = [
+    { id: 'held', mine: true, text: 'held by the usage limit' },
+    { id: 'next', mine: true, text: 'then this' },
+  ]
+
+  rememberTakenBack('next')
+  const shown = syncQueued(tab({ queued: [{ id: 'held', text: 'held', filePaths: [] }] }), listed, {})
+
+  assert.deepEqual(
+    shown.queued?.map((item) => item.id),
+    ['held'],
+  )
+  // A take-back the server refused leaves it waiting, and the strip shows it again.
+  forgetTakenBack('next')
+  assert.deepEqual(
+    syncQueued(shown, listed, {}).queued?.map((item) => item.id),
+    ['held', 'next'],
+  )
 })
