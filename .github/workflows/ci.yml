@@ -587,9 +587,9 @@ jobs:
     needs: changes
     # On dispatch and workflow_call `changes` is skipped, which skips this job unless the
     # condition says otherwise. In the merge queue the shards a group reaches are required
-    # through `ok`, and a failed suite runs once more there (scripts/e2e/retry-once.sh); on a
-    # pull request they run as advice and their result does not fail `ok` (#5695). Not on main
-    # after a merge: the nightly run and the run before each release cover every shard.
+    # through `ok`; on a pull request they run as advice and their result does not fail `ok`
+    # (#5695). Not on main after a merge: the nightly run and the run before each release cover
+    # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
     # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
@@ -607,8 +607,6 @@ jobs:
     permissions:
       contents: read
       attestations: read
-    env:
-      E2E_RETRY: ${{ github.event_name == 'merge_group' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -710,7 +708,7 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-entry-points
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e:entry-points
+          xvfb-run --auto-servernum bun run e2e:entry-points
       # A computer with its own Claude Code on PATH, as a developer's has: the run must not start it.
       - name: Leave this computer's agent CLIs alone
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -718,7 +716,7 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-host-cli
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e:host-cli
+          xvfb-run --auto-servernum bun run e2e:host-cli
       - name: Run the end-to-end scenarios
         if: steps.plan.outputs.run == 'true' && (matrix.part != 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
@@ -726,14 +724,14 @@ jobs:
           E2E_SHARD: ${{ matrix.part }}
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e
+          xvfb-run --auto-servernum bun run e2e
       - name: Run Bot onboarding lifecycle scenarios
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-onboarding
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e:bot-onboarding
+          xvfb-run --auto-servernum bun run e2e:bot-onboarding
       # How fast a chat shows after its row is clicked, against the budgets in run-chat-switch.ts.
       - name: Time chat switches
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -741,7 +739,7 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-chat-switch
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e:chat-switch
+          xvfb-run --auto-servernum bun run e2e:chat-switch
       # A stack of its own: it restarts its backend for the session-home sweep (#4265).
       - name: Remove an archived Task's home from its computer
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -749,14 +747,14 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-session-homes
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh bun run e2e:session-homes
+          bun run e2e:session-homes
       - name: Redact a key a tool prints in the live stream
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-printed-key
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh bun run e2e:printed-key
+          bun run e2e:printed-key
       # Resetting an added agent's sign-in (#2648), asked for through Redis as a replica does.
       - name: Reset an added agent's sign-in
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -764,14 +762,14 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-agent-reset
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh bun run e2e:agent-reset
+          bun run e2e:agent-reset
       - name: A late-acknowledged steer reaches a busy Bot once
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-steer-ack
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bash scripts/e2e/retry-once.sh bun scripts/e2e/run-steer-ack.ts
+          bun scripts/e2e/run-steer-ack.ts
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && steps.plan.outputs.run == 'true'
@@ -805,7 +803,6 @@ jobs:
             ${{ runner.temp }}/e2e-host-cli
             !${{ runner.temp }}/e2e-host-cli/mongo
             !${{ runner.temp }}/e2e-host-cli/sign-in
-            ${{ runner.temp }}/*-first-attempt
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
