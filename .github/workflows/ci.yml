@@ -586,17 +586,19 @@ jobs:
         part: ['1', '1b', bots, '2', '2b', standalone]
     needs: changes
     # On dispatch and workflow_call `changes` is skipped, which skips this job unless the
-    # condition says otherwise. Not in the merge queue: one flaky run there ejects the PR and
-    # rebuilds every group behind it. Not on main after a merge either: the nightly run and the
-    # run before each release cover every shard. It is not a required check (#2930).
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true') }}
+    # condition says otherwise. In the merge queue the shards a group reaches are required
+    # through `ok`, and a failed suite runs once more there (scripts/e2e/retry-once.sh); on a
+    # pull request they run as advice and their result does not fail `ok` (#5695). Not on main
+    # after a merge: the nightly run and the run before each release cover every shard.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
     # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04' }}
     # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
-    # Nightly and release runs, hosted real-disk and fork runs each get a group of their own.
+    # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
+    # their own: a queued group must not wait behind pull requests.
     concurrency:
-      group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
+      group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
     # The Bot chats take about 15 minutes with openab from the cache, the other shards of the
     # main scenarios about 11 to 13 and the standalone leg about 9. A change to prepare.mjs or the
@@ -605,6 +607,8 @@ jobs:
     permissions:
       contents: read
       attestations: read
+    env:
+      E2E_RETRY: ${{ github.event_name == 'merge_group' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -614,12 +618,12 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: ${{ inputs.no_cache == true }}
-      # On a pull request, whether the change reaches this shard; anything outside
-      # scripts/e2e reaches all of them. Other events run every shard.
+      # On a pull request or a merge group, whether the change reaches this shard; anything
+      # outside scripts/e2e reaches all of them. Other events run every shard.
       - id: plan
         name: Does the change reach this shard
         env:
-          E2E_CHANGED: ${{ github.event_name == 'pull_request' && needs.changes.outputs.e2e_changed || '' }}
+          E2E_CHANGED: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e_changed || '' }}
         run: bun scripts/e2e/affected.ts '${{ matrix.part }}'
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         if: steps.plan.outputs.run == 'true'
@@ -706,7 +710,7 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-entry-points
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          xvfb-run --auto-servernum bun run e2e:entry-points
+          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e:entry-points
       # A computer with its own Claude Code on PATH, as a developer's has: the run must not start it.
       - name: Leave this computer's agent CLIs alone
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -714,7 +718,7 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-host-cli
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          xvfb-run --auto-servernum bun run e2e:host-cli
+          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e:host-cli
       - name: Run the end-to-end scenarios
         if: steps.plan.outputs.run == 'true' && (matrix.part != 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
@@ -722,14 +726,14 @@ jobs:
           E2E_SHARD: ${{ matrix.part }}
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          xvfb-run --auto-servernum bun run e2e
+          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e
       - name: Run Bot onboarding lifecycle scenarios
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-onboarding
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          xvfb-run --auto-servernum bun run e2e:bot-onboarding
+          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e:bot-onboarding
       # How fast a chat shows after its row is clicked, against the budgets in run-chat-switch.ts.
       - name: Time chat switches
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -737,7 +741,7 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-chat-switch
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          xvfb-run --auto-servernum bun run e2e:chat-switch
+          bash scripts/e2e/retry-once.sh xvfb-run --auto-servernum bun run e2e:chat-switch
       # A stack of its own: it restarts its backend for the session-home sweep (#4265).
       - name: Remove an archived Task's home from its computer
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -745,14 +749,14 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-session-homes
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bun run e2e:session-homes
+          bash scripts/e2e/retry-once.sh bun run e2e:session-homes
       - name: Redact a key a tool prints in the live stream
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-printed-key
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bun run e2e:printed-key
+          bash scripts/e2e/retry-once.sh bun run e2e:printed-key
       # Resetting an added agent's sign-in (#2648), asked for through Redis as a replica does.
       - name: Reset an added agent's sign-in
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
@@ -760,14 +764,14 @@ jobs:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-agent-reset
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bun run e2e:agent-reset
+          bash scripts/e2e/retry-once.sh bun run e2e:agent-reset
       - name: A late-acknowledged steer reaches a busy Bot once
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-steer-ack
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          bun scripts/e2e/run-steer-ack.ts
+          bash scripts/e2e/retry-once.sh bun scripts/e2e/run-steer-ack.ts
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && steps.plan.outputs.run == 'true'
@@ -801,6 +805,7 @@ jobs:
             ${{ runner.temp }}/e2e-host-cli
             !${{ runner.temp }}/e2e-host-cli/mongo
             !${{ runner.temp }}/e2e-host-cli/sign-in
+            ${{ runner.temp }}/*-first-attempt
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
@@ -1175,9 +1180,15 @@ jobs:
             ["format", "changes", "ios", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
             "desktop-checks"]
+          # What a merge group must also pass: the e2e shards it reaches. A shard the group cannot
+          # reach skips its steps and passes; a cancelled or failed one fails the group (#5695).
+          QUEUE: ${{ github.event_name == 'merge_group' && 'true' || 'false' }}
+          QUEUE_REQUIRED: '["e2e"]'
         run: |
-          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" '
-            to_entries[]
+          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" \
+            --argjson queue "$QUEUE" --argjson queued "$QUEUE_REQUIRED" '
+            ($required + (if $queue then $queued else [] end)) as $required
+            | to_entries[]
             | select($full or (.key | IN($required[])))
             | select(.value.result | IN("success", "skipped") | not)
             | "\(.key): \(.value.result)"' <<< "$NEEDS")"

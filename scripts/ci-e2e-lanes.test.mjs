@@ -36,7 +36,7 @@ test('a push to main does not run e2e', () => {
 
   assert.match(
     condition,
-    /github\.event_name == 'pull_request' && needs\.changes\.outputs\.e2e == 'true'/u,
+    /\(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\) && needs\.changes\.outputs\.e2e == 'true'/u,
   )
   assert.doesNotMatch(condition, /'push'/u)
 })
