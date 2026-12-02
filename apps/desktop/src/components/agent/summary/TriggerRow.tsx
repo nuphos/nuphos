@@ -1,12 +1,14 @@
 import { clsx } from 'clsx'
-import { AlarmClock } from 'lucide-react'
 
 import { t } from '../../../i18n'
+import { composioConditions } from '../../../views/triggers/composioEvent'
 import { viewerTimeZone } from '../../../views/triggers/cronTime'
 import { Switch } from '../../ui/Switch'
 import { NextRuns } from '../panel/TriggerCardBody'
 import { untilRun } from '../panel/triggerCards'
 import { triggerSchedule } from '../panel/triggerSchedule'
+
+import { TriggerIcon } from './triggerIcon'
 
 import type { AgentTrigger } from '../../../api/agent-trigger-types'
 
@@ -19,8 +21,17 @@ function nextRunLabel(trigger: AgentTrigger, now: Date): string | null {
   if (trigger.nextRunAt)
     return t('Next: {time}', { time: untilRun(new Date(trigger.nextRunAt), now) })
   if (trigger.triggerType === 'webhook') return t('Waiting for webhook')
+  // Its summary already says it runs whenever the event happens.
+  if (trigger.triggerType === 'composio') return null
 
   return t('No upcoming runs')
+}
+
+/** What narrows an email or calendar Trigger; other Triggers show their filters elsewhere. */
+function eventConditions(trigger: AgentTrigger): string[] {
+  return trigger.triggerType === 'composio'
+    ? composioConditions(trigger.composio, trigger.payloadFilters)
+    : []
 }
 
 /** One Trigger: its name and schedule on a line each, its switch beside them, what it sends under. */
@@ -44,6 +55,7 @@ export function TriggerRow({
 }) {
   const schedule = triggerSchedule(trigger, viewerTimeZone())
   const next = nextRunLabel(trigger, new Date())
+  const conditions = eventConditions(trigger)
 
   return (
     <div>
@@ -57,9 +69,8 @@ export function TriggerRow({
           onClick={onToggleOpen}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1.5 text-left"
         >
-          <AlarmClock
-            aria-hidden
-            strokeWidth={1.75}
+          <TriggerIcon
+            trigger={trigger}
             className={clsx(
               'size-4 shrink-0',
               trigger.enabled ? 'text-secondary' : 'text-tertiary',
@@ -94,6 +105,11 @@ export function TriggerRow({
           <p className="whitespace-pre-wrap break-words rounded-md bg-surface-sunken px-2 py-1.5 text-xs leading-5 text-secondary">
             {trigger.messageTemplate}
           </p>
+          {conditions.map((line) => (
+            <p key={line} className="break-words text-xs leading-5 text-tertiary">
+              {line}
+            </p>
+          ))}
           {/* A paused row already says why above. */}
           {trigger.triggerType === 'cron' && trigger.enabled && <NextRuns trigger={trigger} />}
           {onEdit ? (

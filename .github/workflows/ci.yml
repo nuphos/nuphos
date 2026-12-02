@@ -71,10 +71,6 @@ permissions:
 # - every release (workflow_call) runs everything at once, on hosted Macs.
 # A Linux job runs in full mode when `inputs.nightly || inputs.ref`, a macOS job when
 # `inputs.ref || inputs.macos` or on the schedule.
-#
-# The macOS jobs run on the maintainers' Mac (label nuphos-m1) when the repository variable
-# NUPHOS_M1 is `true`, for this repository's own code and never for a release; otherwise,
-# and always until that Mac is back, on GitHub's hosted Macs.
 jobs:
   # Every PR in a merge group already passed format on pull_request, so the merge
   # queue skips it (a skipped job still satisfies its required check); it runs
@@ -285,12 +281,11 @@ jobs:
     needs: changes
     # Each PR in the merge queue already passed this; a Mac is too scarce to build it twice.
     if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.ios == 'true') }}
-    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'xcode-27' }}
+    runs-on: xcode-27
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios
     env:
-      # nuphos-m1 has only its default Xcode; the hosted image pins the release's.
-      DEVELOPER_DIR: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.1.app/Contents/Developer' }}
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -356,7 +351,7 @@ jobs:
     needs: changes
     # Not in the merge queue: each PR already passed it, and macOS runners are scarce.
     if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true') }}
-    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'macos-15' }}
+    runs-on: macos-15
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-cli-macos
     defaults:
@@ -411,7 +406,7 @@ jobs:
           ${{ (github.event_name == 'merge_group' || inputs.nightly && !inputs.macos) && fromJSON('["ubuntu-24.04-arm"]') ||
           (github.event_name == 'schedule' || inputs.macos && !inputs.nightly) && fromJSON('["macos-15"]') ||
           fromJSON('["ubuntu-24.04-arm", "macos-15"]') }}
-    runs-on: ${{ matrix.os == 'macos-15' && vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || matrix.os }}
+    runs-on: ${{ matrix.os }}
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-skill-install-${{ matrix.os }}
     steps:
@@ -874,7 +869,7 @@ jobs:
       ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') ||
       (github.event_name != 'merge_group' && needs.changes.outputs.desktop == 'true' &&
       needs.changes.outputs.desktop_package == 'true')) }}
-    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'macos-26' }}
+    runs-on: macos-26
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-desktop
     steps:
@@ -1057,7 +1052,7 @@ jobs:
         run: node --test scripts/release-workflows.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
-      - name: Test the CI tiers and the ok check
+      - name: Test that the release workflows use no cache
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
         run: node --test scripts/compare-ios-ui-results.test.mjs

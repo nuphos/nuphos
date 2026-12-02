@@ -16,6 +16,13 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
+// Chromium ignores focus() on an element that is not rendered; happy-dom does not.
+const focus = dom.HTMLElement.prototype.focus
+
+dom.HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions) {
+  if (this.checkVisibility()) focus.call(this, options)
+}
+
 const { useComposerState } = await import('./useComposerState')
 const { createRoot } = await import('react-dom/client')
 
@@ -58,6 +65,17 @@ test('a composer opened in a hidden pane takes the keyboard when the pane is sho
   const pane = mount()
 
   await pane.render({ autoFocus: false, hidden: true })
+  await pane.render({ autoFocus: true, hidden: false })
+  assert.equal(document.activeElement?.id, 'composer')
+  await pane.unmount()
+})
+
+// #5692: a task opened right after a restart can mount its composer hidden with autoFocus
+// already on; it still takes the keyboard once the pane is shown.
+test('a composer mounted hidden with autoFocus on takes the keyboard when shown', async () => {
+  const pane = mount()
+
+  await pane.render({ autoFocus: true, hidden: true })
   await pane.render({ autoFocus: true, hidden: false })
   assert.equal(document.activeElement?.id, 'composer')
   await pane.unmount()
