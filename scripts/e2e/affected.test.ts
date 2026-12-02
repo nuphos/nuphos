@@ -12,9 +12,21 @@ test("the e2e job runs every shard in run.ts, and the standalone leg's suites", 
     .exec(ci)?.[1]
     .split(', ')
     .map((p) => p.replace(/'/gu, ''))
+
   assert.deepEqual(parts, all)
   for (const entry of standaloneEntries)
     assert.match(ci, new RegExp(`scripts/e2e/${entry}|e2e:${entry.slice(4, -3)}\\b`, 'u'), entry)
+})
+
+test('every suite the e2e job runs on its own is a standalone entry', () => {
+  const job = ci.slice(ci.indexOf('\n  e2e:\n'), ci.indexOf('\n  desktop-checks:\n'))
+  const suites = [
+    ...[...job.matchAll(/bun run e2e:([\w-]+)/gu)].map((m) => `run-${m[1]}.ts`),
+    ...[...job.matchAll(/bun scripts\/e2e\/(run-[\w-]+\.ts)/gu)].map((m) => m[1]),
+  ].filter((suite) => suite !== 'run-real-disk.ts') // dispatch only, never on a pull request
+
+  assert.ok(suites.length > 0)
+  for (const suite of suites) assert.ok(standaloneEntries.includes(suite), suite)
 })
 
 test('every shard has scenarios from files that exist', () => {
@@ -37,6 +49,7 @@ test('run.ts, this script and a file no scenario loads run every shard', () => {
 
 test('a scenario file runs only the shards that load it', () => {
   const shards = affectedShards(['scripts/e2e/step-up-scenarios.ts'])
+
   assert.ok(shards.includes('1b'))
   assert.ok(!shards.includes('2b'))
   assert.deepEqual(affectedShards(['scripts/e2e/run-host-cli.ts']), ['standalone'])
@@ -44,6 +57,13 @@ test('a scenario file runs only the shards that load it', () => {
 
 test('a helper every scenario loads runs every shard', () => {
   assert.deepEqual(affectedShards(['scripts/e2e/ui.ts']), all)
+})
+
+// stack.ts starts the agent fixture by path, so whatever the fixture loads reaches every shard.
+test('a file the agent fixture loads runs every shard', () => {
+  assert.deepEqual(affectedShards(['scripts/e2e/acp-fixture.mjs']), all)
+  assert.deepEqual(affectedShards(['scripts/e2e/fixture-mcp.mjs']), all)
+  assert.deepEqual(affectedShards(['scripts/e2e/fixture-commands.mjs']), all)
 })
 
 test('unit tests alone run no shard', () => {
