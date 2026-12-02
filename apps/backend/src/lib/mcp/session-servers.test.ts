@@ -137,6 +137,22 @@ describe('assembleConversationMcpServers', () => {
     expect(JSON.stringify(customMcpLogFields(built.servers, built.notices))).not.toContain(SECRET)
   })
 
+  test('omits a stored server whose name is now reserved', async () => {
+    const chosen = stored({ _id: new ObjectId(), name: 'nuphos-tools_nuphos' })
+    const built = await assembleConversationMcpServers({
+      selectedIds: [chosen._id.toHexString()],
+      servers: [chosen],
+      agentRuntime: 'antigravity',
+      checkEgress: open,
+      listDeclaration: async () => ({ tools: [], instructions: '' }),
+    })
+
+    expect(built.servers).toEqual([])
+    expect(built.notices).toEqual([
+      'nuphos-tools_nuphos was not added: its name is reserved for Nuphos. Rename it.',
+    ])
+  })
+
   test('omits a server the outbound policy refuses, without the header value', async () => {
     const chosen = stored({ _id: new ObjectId(), url: 'https://127.0.0.1/mcp' })
     const built = await assembleConversationMcpServers({
