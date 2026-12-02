@@ -111,7 +111,7 @@ final class NewRuntimeUITests: XCTestCase {
             add(shot)
             listed[state] = app.buttons["provider-antigravity"].exists
             app.navigationBars.buttons.firstMatch.tap()
-            XCTAssertTrue(app.buttons["new-runtime-device:macbook"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["new-runtime-device:\(device)"].waitForExistence(timeout: 15))
         }
         XCTAssertEqual(listed["no-antigravity"], true, "A computer without Antigravity is not offered it")
         XCTAssertEqual(listed["signed-in"], false, "A signed-in Antigravity is listed again")
