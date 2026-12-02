@@ -55,10 +55,47 @@ final class ChatKeptCopyUITests: XCTestCase {
         try sendWhenEnabled(within: 12)
     }
 
-    /// First launch: the chat opens and this device keeps its two messages.
-    private func keepCopy() throws -> [String: Any] {
+    /// The agent asked for a secret: the value's reply is a send, so sending it on the kept copy
+    /// would save the value and close the request, then drop the reply the agent waits for.
+    func testASecretWaitsForTheLatestTranscript() throws {
+        var responses = try keepCopy(askingForASecret: true)
+        var entry = try XCTUnwrap(responses[detail] as? [String: Any])
+        entry["delayMs"] = 12000
+        responses[detail] = entry
+        responses["POST /agent/conversations/push-a/secrets"] = ["status": 200, "body": ["ok": true, "path": "/tmp/nuphos-secret-preview/VALUE"]]
+        try reopen(responses)
+
+        let field = app.secureTextFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "No secret card on the kept copy")
+        field.tap()
+        field.typeText("preview-value")
+        let send = app.buttons["Send securely"]
+        attach("secret-kept-copy")
+        XCTAssertFalse(send.isEnabled, "The secret can be sent on the kept copy")
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: send)
+        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 20), .completed, "The secret stayed unsendable after the read")
+        send.tap()
+        XCTAssertTrue(app.staticTexts["PREVIEW_TOKEN saved on the task's runtime."].waitForExistence(timeout: 10), "The secret was not saved")
+        attach("secret-sent")
+        XCTAssertNotNil(posted(within: 20), "The secret's reply never reached the agent")
+    }
+
+    /// First launch: the chat opens and this device keeps its messages.
+    private func keepCopy(askingForASecret: Bool = false) throws -> [String: Any] {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: fixtures.appending(path: "push-responses.json"))) as? [String: Any])
+        if askingForASecret {
+            var entry = try XCTUnwrap(responses[detail] as? [String: Any])
+            var body = try XCTUnwrap(entry["body"] as? [String: Any])
+            body["messages"] = try XCTUnwrap(body["messages"] as? [Any]) + [["id": "assistant-asks", "role": "assistant", "parts": [[
+                "type": "tool-request_user_decision", "toolCallId": "ask-secret", "state": "output-available",
+                "input": ["category": "credential", "question": "The deploy needs a token.", "secretName": "PREVIEW_TOKEN"],
+                "output": ["ok": true, "status": "awaiting_user_decision", "requestId": "ask-secret"],
+            ]]]]
+            body["messageCount"] = 3
+            entry["body"] = body
+            responses[detail] = entry
+        }
         responses["GET /agent/conversations?kind=channel"] = ["status": 200, "body": ["conversations": [Any]()]]
         responses["POST /agent/chat"] = ["status": 200, "body": [:], "delayMs": 30000,
                                          "headers": ["Content-Type": "text/event-stream"]]
