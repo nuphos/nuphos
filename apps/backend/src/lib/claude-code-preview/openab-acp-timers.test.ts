@@ -34,7 +34,7 @@ describe('isTurnProgressUpdate', () => {
     expect(isTurnProgressUpdate(chunk('Hello'))).toBe(true)
   })
 
-  test("Codex retrying a model request is progress, its final error status is not", () => {
+  test('Codex retrying a model request is progress, its final error status is not', () => {
     const info = (codex: unknown) => ({
       sessionId: 's',
       update: { sessionUpdate: 'session_info_update', _meta: { codex } },
