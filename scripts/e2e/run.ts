@@ -1,12 +1,13 @@
 // `bun run e2e`: the Desktop app against a real backend, database and OpenAB, with a
 // deterministic agent in place of a model. Each scenario is a flow a person takes.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdirSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { backendFailures, backendLines } from './backend-log.ts'
 import { startDesktop } from './desktop.ts'
 import { artifacts, stopAll } from './processes.ts'
+import { quarantine, unknownQuarantined } from './quarantine.ts'
 import { shards } from './shards.ts'
 import { startStack } from './stack.ts'
 
@@ -33,6 +34,12 @@ if (!shard) {
   process.exit(0)
 }
 const selected = shards[shard]
+const unknown = unknownQuarantined(
+  Object.values(shards).flatMap((list) => list.map((item) => item.name)),
+)
+
+if (unknown.length > 0)
+  throw new Error(`scripts/e2e/quarantine.ts names scenarios no shard runs: ${unknown.join('; ')}`)
 
 let desktop: Desktop | undefined
 let failed = false
@@ -47,12 +54,33 @@ try {
     await desktop.traceNextScenario()
     const from = backendLines()
 
-    await scenario.run(desktop.page, stack, desktop)
-    const failures = backendFailures(from, scenario.expected)
+    try {
+      await scenario.run(desktop.page, stack, desktop)
+      const failures = backendFailures(from, scenario.expected)
 
-    await desktop.page.screenshot({ path: `${artifacts}/${String(index + 1)}.png` })
-    if (failures.length > 0)
-      throw new Error(`"${scenario.name}" made the backend fail:\n${failures.join('\n')}`)
+      await desktop.page.screenshot({ path: `${artifacts}/${String(index + 1)}.png` })
+      if (failures.length > 0)
+        throw new Error(`"${scenario.name}" made the backend fail:\n${failures.join('\n')}`)
+    } catch (error) {
+      const issue = quarantine[scenario.name]
+
+      if (!issue) throw error
+      // A known flake: report it and go on from a fresh window (scripts/e2e/quarantine.ts).
+      console.error(error)
+      console.log(
+        `::warning title=e2e quarantined::${scenario.name} failed; it is tracked in ${issue}`,
+      )
+      if (process.env.GITHUB_STEP_SUMMARY)
+        appendFileSync(
+          process.env.GITHUB_STEP_SUMMARY,
+          `- Quarantined e2e scenario failed: ${scenario.name} (${issue})\n`,
+        )
+      await desktop.page
+        .screenshot({ path: `${artifacts}/${String(index + 1)}-quarantined.png` })
+        .catch(() => undefined)
+      await desktop.page.reload().catch(() => undefined)
+      continue
+    }
     console.log(`PASS ${scenario.name}`)
   }
   console.log('PASS Desktop end-to-end (real backend, MongoDB and OpenAB; fixture agent)')
