@@ -48,3 +48,13 @@ test('a push to main does not cancel the run on main before it', () => {
     /^concurrency:\n(?: {2}.*\n)*? {2}cancel-in-progress: \$\{\{ github\.event_name != 'push' \}\}$/mu,
   )
 })
+
+// A macOS-only dispatch skips e2e; one that also asks for nightly keeps it.
+test('a nightly dispatch runs e2e even when it also asks for macOS', () => {
+  const condition = job('e2e').match(/^ {4}if: (.+)$/mu)?.[1] ?? ''
+
+  assert.match(
+    condition,
+    /github\.event_name == 'workflow_dispatch' && \(inputs\.nightly \|\| !inputs\.macos\)/u,
+  )
+})

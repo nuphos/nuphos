@@ -556,7 +556,7 @@ jobs:
     # condition says otherwise. Not in the merge queue: one flaky run there ejects the PR and
     # rebuilds every group behind it. Not on main after a merge either: the nightly run and the
     # run before each release cover every shard. It is not a required check (#2930).
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && !inputs.macos || inputs.ref || github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true') }}
     # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
     # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04' }}
