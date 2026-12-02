@@ -16,17 +16,6 @@ import { loadChannelAhead } from './useChannel'
 
 import type { BotImportTarget } from '../../api/bot-import-types'
 
-/** Whether a failed attempt may have left something behind that a retry must finish. */
-async function attemptCreatedSomething(target: BotImportTarget, previewId?: string) {
-  // Failing before a preview was staged (an unavailable agent, say) created nothing.
-  if (!previewId) return false
-
-  return api
-    .agentGetBotImportStatus(target, previewId)
-    .then((status) => status.running || status.items.some((item) => item.state !== 'pending'))
-    .catch(() => true) // Unknown: keep the retry on the same runtime.
-}
-
 export function BotTemplateDialog({
   teamId,
   template,
@@ -40,16 +29,19 @@ export function BotTemplateDialog({
 }) {
   const client = useQueryClient()
   const runtimes = useNewConversationRuntime(teamId)
-  // Starts on the agent a new chat would use, like the composer; the list changes it.
+  // Starts on the agent a new chat would use, like the composer, unless it is switched off;
+  // the list changes it.
+  const usual = runtimes.newConversationRuntime
   const [runtimeId, setRuntimeId] = useState<string | null>(null)
   const selected = runtimes.runtimeInstances.find(
-    (runtime) => runtime.id === (runtimeId ?? runtimes.newConversationRuntime?.id),
+    (runtime) => runtime.id === (runtimeId ?? (usual?.status === 'active' ? usual.id : undefined)),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const attempt = useRef<{ copyId: string; target: BotImportTarget } | null>(null)
-  // A retry repeats the first attempt on its runtime, so the choice is locked once the
-  // attempt may have created something; a failure that created nothing unlocks it again.
+  // `staged`: some try staged a preview, after which a Bot may exist before anything records it.
+  const attempt = useRef<{ copyId: string; target: BotImportTarget; staged: boolean } | null>(null)
+  // A retry repeats the first attempt on its runtime, so the choice is locked once tried;
+  // a failure before any try staged a preview created nothing, and unlocks it again.
   const [locked, setLocked] = useState(false)
   const running = useRef(false)
   const templates = useBotTemplates()
@@ -61,6 +53,7 @@ export function BotTemplateDialog({
       attempt.current = {
         copyId: crypto.randomUUID(),
         target: { teamId, runtimeId: selected.id, agentRuntime: selected.provider },
+        staged: false,
       }
       setLocked(true)
     }
@@ -70,15 +63,14 @@ export function BotTemplateDialog({
     running.current = true
     setBusy(true)
     setError('')
-    // Staging a preview creates nothing; once there is one, its items say what was created.
-    let previewId: string | undefined
-
     try {
       const { copyId, target } = operation
       const preview = await api.agentChooseBotImport(target, copyId, template)
 
       if (!preview) throw new Error(t('Could not load this template.'))
-      previewId = preview.id
+      // From here a Bot may exist even if nothing records it yet, so every later failure,
+      // including a retry's, keeps the attempt on this runtime.
+      operation.staged = true
       const next =
         preview.items.some((item) => item.state === 'applied') || preview.running
           ? preview
@@ -101,7 +93,7 @@ export function BotTemplateDialog({
       // Bot's default avatar rather than failing an import that already succeeded.
       await api
         .agentSetConversationAvatar(bot.sessionId, card.avatar.replace(/\.svg$/, ''), teamId)
-        .catch(() => {})
+        .catch(() => undefined)
 
       // Opened only once the sidebar lists the Bot (with its runtime state, so its first
       // turn shows as under way) and its chat is in memory: no blank screen in between.
@@ -113,8 +105,8 @@ export function BotTemplateDialog({
       onClose()
     } catch (cause) {
       setError(ipcErrorMessage(cause, t('Could not add the Bot. Try again.')))
-      if (!(await attemptCreatedSomething(operation.target, previewId))) {
-        // Nothing to finish on that runtime: another one can be picked and tried afresh.
+      if (!operation.staged) {
+        // No try of this attempt got that far: another runtime can be picked and tried afresh.
         attempt.current = null
         setLocked(false)
       }
