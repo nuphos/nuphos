@@ -27,6 +27,13 @@ test('a webhook run says an external system called in', () => {
   assert.equal(triggerRunLabel({ id: 't1', kind: 'webhook' })?.label, 'Webhook')
 })
 
+test('an email or calendar run says an account event woke it, not a webhook', () => {
+  assert.deepEqual(triggerRunLabel({ id: 't1', kind: 'event' }), {
+    label: 'Event',
+    description: 'Fired by an email or calendar event',
+  })
+})
+
 test('a legacy alert run from an older backend carries no badge', () => {
   const legacy = { id: 't1', kind: 'alert' } as unknown as AgentConversationTriggerRun
 
