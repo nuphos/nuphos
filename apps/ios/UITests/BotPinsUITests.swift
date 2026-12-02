@@ -296,7 +296,7 @@ final class BotPinsUITests: XCTestCase {
     }
 
     /// An unread or waiting pin says its newest post in a bubble over its face,
-    /// borrowing a free neighbour's tile; a Bot at work keeps its dot (Rule A).
+    /// borrowing a free neighbour's tile; a Bot at work shows nothing over its face.
     func testUnreadPinsSayTheirNewestPost() throws {
         let long = "I checked all three pricing pages and the annual discount is wrong on two of them."
         let cases: [(String, [String: (state: String, text: String)])] = [
@@ -317,7 +317,7 @@ final class BotPinsUITests: XCTestCase {
                 XCTAssertTrue(app.staticTexts[state.text].firstMatch.waitForExistence(timeout: 5), "\(name): no bubble says the newest post")
             }
             for (id, state) in states where state.state == "running" {
-                XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Running", "A Bot at work keeps its dot")
+                XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Running", "A Bot at work still says so to VoiceOver")
                 XCTAssertFalse(app.staticTexts[state.text].exists, "A Bot at work says nothing over its face")
             }
             if name == "pin-bubble-attachment" {
