@@ -111,8 +111,14 @@ const LEADING_TAG_BLOCK = /^<([a-z]+[_-][\w-]*)>[\s\S]*?<\/\1>/u
 const SIDE_SESSION_HEADER =
   /^(?:Background \(from the session that started this one\):\n[\s\S]*?\n\nTask:\n|Task \(from the session that started this one\):\n)/u
 
-export function cleanSessionTitle(value: string | null, fallback: string): string {
-  const cleaned = value?.replace(/\s+/g, ' ').trim()
+export function sessionTitle(
+  aiTitle: string | null,
+  firstUser: string | null,
+  fallback: string,
+): string {
+  const cleaned = (aiTitle ?? firstUser?.replace(SIDE_SESSION_HEADER, ''))
+    ?.replace(/\s+/g, ' ')
+    .trim()
 
   if (!cleaned) return fallback
 
@@ -205,7 +211,7 @@ async function readSessionPreview(
       }
     }
 
-    const title = (aiTitle ?? firstUser?.replace(SIDE_SESSION_HEADER, ''))?.trim()
+    const title = sessionTitle(aiTitle, firstUser, '')
 
     return title ? { title, subtitle: cwd } : null
   } finally {
@@ -234,7 +240,7 @@ export async function listLocalAgentSessions(
       id: file.path,
       source,
       path: file.path,
-      title: cleanSessionTitle(preview.title, ''),
+      title: preview.title,
       subtitle: preview.subtitle ?? compactSessionPath(path.dirname(file.path)),
       updatedAt: new Date(file.mtimeMs).toISOString(),
     })
