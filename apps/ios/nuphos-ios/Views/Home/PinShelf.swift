@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
-/// the order of the favorites Desktop shares. A face carries its row's most
-/// pressing state.
+/// the order of the favorites Desktop shares. A face with a question or an
+/// unread reply says its newest post in a bubble.
 struct PinShelf: View {
     let pins: [AgentConversation]
     let open: (AgentConversation) -> Void
@@ -30,10 +30,10 @@ struct PinShelf: View {
             }
             // Over every face, so a bubble may cover the top of a free neighbour.
             .overlay(alignment: .topLeading) {
-                let faces = pins.map(face)
+                let faces = pins.map(bubbled)
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
-                        if faces[i] == .bubble, let last = row.lastMessage {
+                        if faces[i], let last = row.lastMessage {
                             let before = Self.reach(faces, i, -1)
                             let after = Self.reach(faces, i, 1)
                             PinBubble(text: last.text, waiting: state(row) == .waiting,
@@ -55,27 +55,19 @@ struct PinShelf: View {
     /// How far a bubble may reach past its tile on one side. A neighbour with
     /// nothing on its face lends its whole pitch, shared half and half with a
     /// bubble beyond it; otherwise the bubble keeps its 6pt edge.
-    static func reach(_ faces: [PinFace?], _ i: Int, _ dir: Int) -> CGFloat {
+    static func reach(_ faces: [Bool], _ i: Int, _ dir: Int) -> CGFloat {
         let edge: CGFloat = 6, next = i + dir
-        guard faces.indices.contains(next), faces[next] == nil else { return edge }
-        return faces.indices.contains(next + dir) && faces[next + dir] == .bubble ? pitch / 2 + edge : pitch
+        guard faces.indices.contains(next), !faces[next] else { return edge }
+        return faces.indices.contains(next + dir) && faces[next + dir] ? pitch / 2 + edge : pitch
     }
 
     private func tile(_ row: AgentConversation) -> some View {
         let title = store.title(of: row)
         return VStack(spacing: 6) {
-            Group {
-                if row.isChannel {
-                    ChatIcon(faces: row.faces ?? [], title: title, size: 64)
-                } else {
-                    AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if face(row) == .mark, let state = state(row) {
-                    Circle().fill(state.color).frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(Theme.canvas, lineWidth: 2))
-                }
+            if row.isChannel {
+                ChatIcon(faces: row.faces ?? [], title: title, size: 64)
+            } else {
+                AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
             }
             Text(title)
                 .font(Theme.Text.caption)
@@ -109,26 +101,14 @@ struct PinShelf: View {
         return store.unread.contains(team: team, session: row.sessionId) ? .unread : nil
     }
 
-    /// A question or an unread reply says the newest post over the face; a turn keeps its dot.
-    private func face(_ row: AgentConversation) -> PinFace? {
-        guard let state = state(row) else { return nil }
-        return state != .running && row.lastMessage != nil ? .bubble : .mark
+    /// A question or an unread reply says the newest post over the face; a turn says nothing.
+    private func bubbled(_ row: AgentConversation) -> Bool {
+        guard let state = state(row) else { return false }
+        return state != .running && row.lastMessage != nil
     }
 }
 
-enum PinState {
-    case waiting, running, unread
-    var color: Color {
-        switch self {
-        case .waiting: Theme.attention
-        case .running: Theme.warning
-        case .unread: Theme.unread
-        }
-    }
-}
-
-/// What a pinned face shows: its newest post, or a dot.
-enum PinFace { case bubble, mark }
+enum PinState { case waiting, running, unread }
 
 /// The newest post over an unread face, iMessage style: up to two lines, its
 /// tail on the face, its body sliding to stay inside the room it was given.
