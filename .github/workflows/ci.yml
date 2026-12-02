@@ -7,9 +7,14 @@ on:
   # suite, end-to-end included, runs nightly and before every release instead (see below).
   push:
     branches: [main]
+  # The macOS jobs of the full suite, on weekdays at 10:00 in Taiwan, while the maintainers'
+  # Mac is up. GitHub has fired this repository's cron hours late before, so the `macos`
+  # input below lets a Nuphos Trigger dispatch the same run.
+  schedule:
+    - cron: '0 2 * * 1-5'
   # Runs only the end-to-end job, on any branch: for evidence a pull request cannot carry.
-  # With `nightly`, the full suite: every job regardless of what changed, every e2e shard
-  # and the macOS package. A Nuphos Trigger dispatches that on main every night: GitHub
+  # With `nightly`, the full suite but the macOS jobs: every job regardless of what changed
+  # and every e2e shard. A Nuphos Trigger dispatches that on main every night: GitHub
   # fired this repository's cron hours late or not at all.
   workflow_dispatch:
     inputs:
@@ -18,7 +23,11 @@ on:
         type: boolean
         default: false
       nightly:
-        description: Run the full suite, as before a release, instead of only the end-to-end job
+        description: Run the full suite but the macOS jobs, instead of only the end-to-end job
+        type: boolean
+        default: false
+      macos:
+        description: Run only the macOS jobs of the full suite, as the weekday schedule does
         type: boolean
         default: false
   # The release workflows run the full suite, the same as nightly, on the commit they
@@ -32,12 +41,12 @@ on:
 
 # Merge-group refs (gh-readonly-queue/main/pr-N-<sha>) are unique per group, so
 # queued runs never cancel each other; a PR's new push still cancels its old run.
-# A dispatched run has a group of its own, so a push to main does not cancel it; so does a
-# run a release calls, where github.event_name is the release's workflow_dispatch.
+# A dispatched or scheduled run has a group of its own, so a push to main does not cancel
+# it; so does a run a release calls, where github.event_name is the release's workflow_dispatch.
 # A run on main saves the ESLint caches pull requests read, so the next merge does not
 # cancel it; GitHub keeps only the newest of the runs waiting behind it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
@@ -51,8 +60,15 @@ permissions:
 # Three tiers, each summed up by the `ok` job, the one required check:
 # - pull requests and the merge queue run the fast checks for what changed (PRs also run
 #   the e2e shards a change reaches);
-# - nightly (dispatch with `nightly`) and every release (workflow_call) run everything.
-# A job below runs in full mode when `inputs.nightly || inputs.ref`.
+# - nightly runs everything: the Linux jobs and e2e from the `nightly` dispatch, the macOS
+#   jobs from the weekday schedule (or the `macos` dispatch);
+# - every release (workflow_call) runs everything at once, on hosted Macs.
+# A Linux job runs in full mode when `inputs.nightly || inputs.ref`, a macOS job when
+# `inputs.ref || inputs.macos` or on the schedule.
+#
+# The macOS jobs run on the maintainers' Mac (label nuphos-m1) when the repository variable
+# NUPHOS_M1 is `true`, for this repository's own code and never for a release; otherwise,
+# and always until that Mac is back, on GitHub's hosted Macs.
 jobs:
   # Every PR in a merge group already passed format on pull_request, so the merge
   # queue skips it (a skipped job still satisfies its required check); it runs
@@ -261,11 +277,13 @@ jobs:
     name: iOS (simulator build)
     needs: changes
     # Each PR in the merge queue already passed this; a Mac is too scarce to build it twice.
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && needs.changes.outputs.ios == 'true') }}
-    # Temporarily use the hosted runner until nuphos-m1 is back.
-    runs-on: xcode-27
+    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.ios == 'true') }}
+    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'xcode-27' }}
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      # nuphos-m1 has only its default Xcode; the hosted image pins the release's.
+      DEVELOPER_DIR: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.1.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -323,9 +341,10 @@ jobs:
     name: CLI (macOS clippy + test)
     needs: changes
     # Not in the merge queue: each PR already passed it, and macOS runners are scarce.
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true') }}
-    # Temporarily use the hosted runner until nuphos-m1 is back.
-    runs-on: macos-15
+    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true') }}
+    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'macos-15' }}
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-cli-macos
     defaults:
       run:
         working-directory: apps/cli
@@ -360,14 +379,19 @@ jobs:
   skill-install:
     name: Skill installers (${{ matrix.os }})
     needs: changes
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.skill_install == 'true') }}
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref || inputs.macos || github.event_name == 'schedule') || needs.changes.outputs.skill_install == 'true') }}
     # Local runtimes run these scripts on macOS, the managed image on Linux.
     strategy:
       matrix:
         # The merge queue drops macOS: each PR already passed it, and macOS runners are scarce.
-        os: ${{ github.event_name == 'merge_group' && fromJSON('["ubuntu-24.04-arm"]') || fromJSON('["ubuntu-24.04-arm", "macos-15"]') }}
-    # Temporarily use the hosted macOS runner until nuphos-m1 is back.
-    runs-on: ${{ matrix.os }}
+        # Nightly splits the legs between the Linux dispatch and the macOS schedule.
+        os: >-
+          ${{ (github.event_name == 'merge_group' || inputs.nightly) && fromJSON('["ubuntu-24.04-arm"]') ||
+          (github.event_name == 'schedule' || inputs.macos) && fromJSON('["macos-15"]') ||
+          fromJSON('["ubuntu-24.04-arm", "macos-15"]') }}
+    runs-on: ${{ matrix.os == 'macos-15' && vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || matrix.os }}
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-skill-install-${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -531,7 +555,7 @@ jobs:
     # condition says otherwise. Not in the merge queue: one flaky run there ejects the PR and
     # rebuilds every group behind it. Not on main after a merge either: the nightly run and the
     # run before each release cover every shard. It is not a required check (#2930).
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || inputs.ref || github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && !inputs.macos || inputs.ref || github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true') }}
     # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
     # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04' }}
@@ -803,7 +827,7 @@ jobs:
   # it changes a packaging input or the addon (desktop_package); every other
   # desktop change is checked by the Linux job above, and its skipped Mac job
   # still passes the required check. The full package runs on main every
-  # night, so what only the Mac catches shows up within a day.
+  # weekday and before each release, so what only the Mac catches shows up within a day.
   # Staging and electron-builder are skipped in the queue: the PR already
   # packaged the same inputs.
   desktop:
@@ -811,11 +835,12 @@ jobs:
     needs: changes
     # In full mode `changes` is skipped; !cancelled() keeps this job running.
     if: >-
-      ${{ !cancelled() && ((inputs.nightly || inputs.ref) ||
+      ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') ||
       (github.event_name != 'merge_group' && needs.changes.outputs.desktop == 'true' &&
       needs.changes.outputs.desktop_package == 'true')) }}
-    # Temporarily use the hosted runner until nuphos-m1 is back.
-    runs-on: macos-26
+    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'macos-26' }}
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-desktop
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -855,7 +880,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       # Nobody watches the nightly run, so a failure is posted to the maintainers.
       - name: Report a failed nightly run
-        if: failure() && inputs.nightly
+        if: failure() && (github.event_name == 'schedule' || inputs.macos)
         env:
           WEBHOOK: ${{ secrets.NIGHTLY_MACOS_FAILURE_WEBHOOK }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -1068,7 +1093,7 @@ jobs:
       - name: Check the results
         env:
           NEEDS: ${{ toJSON(needs) }}
-          FULL: ${{ (inputs.nightly || inputs.ref) && 'true' || 'false' }}
+          FULL: ${{ (inputs.nightly || inputs.ref || inputs.macos || github.event_name == 'schedule') && 'true' || 'false' }}
           # The checks the main ruleset required one by one before this job replaced them.
           REQUIRED: >-
             ["format", "changes", "ios", "cli", "backend", "desktop", "dev-scripts",

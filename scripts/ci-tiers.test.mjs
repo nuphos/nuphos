@@ -58,3 +58,20 @@ for (const [name, gated] of Object.entries(gates)) {
     assert.match(job(release, gated), /^ {4}needs: \[[^\]]*\bci\b[^\]]*\]$/mu)
   })
 }
+
+const macJobs = ['ios', 'cli-macos', 'skill-install', 'desktop']
+
+// The macOS jobs use the maintainers' Mac only when NUPHOS_M1 says it is up, and never for a
+// release; GitHub's hosted Macs stay the fallback.
+test('the macOS jobs fall back to hosted Macs and run on the weekday schedule', () => {
+  assert.match(ci, /^ {2}schedule:\n {4}- cron: '0 2 \* \* 1-5'$/mu)
+  for (const name of macJobs) {
+    const text = job(ci, name)
+    const runsOn = text.match(/^ {4}runs-on: (.+)$/mu)?.[1] ?? ''
+
+    assert.match(runsOn, /vars\.NUPHOS_M1 == 'true' && !inputs\.ref/u, name)
+    assert.match(runsOn, /'nuphos-m1' \|\| /u, `${name} has no hosted fallback`)
+    assert.match(text, /github\.event_name == 'schedule'/u, `${name} does not run on the schedule`)
+    assert.match(text, /^ {4}concurrency:\n {6}group: .+'macos-nightly'/mu, name)
+  }
+})
