@@ -1,11 +1,18 @@
 package ai.nuphos.android.desktop
 
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import kotlinx.coroutines.awaitCancellation
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,6 +64,93 @@ class QuestionDesktopFlowDeviceTest {
         compose.waitUntil(5000) { resizePackets().any { java.nio.ByteBuffer.wrap(it).getInt(8) == 0 } }
     }
 
+    @Test fun toolbarModifiersApplyToOnlyTheNextKeyOrClick() = withDesktopFixture { relay, auth, store ->
+        openControllingDesktop(auth, store)
+        val command = compose.onNodeWithText("⌘")
+        val left = compose.onNodeWithText("←")
+        val right = compose.onNodeWithText("→")
+        command.performClick()
+        left.performClick()
+        right.performClick()
+        compose.waitUntil(3000) { relay.inputPackets().any { it == "key:65363:up" } }
+        assertEquals(listOf(
+            "key:65515:down", "key:65361:down", "key:65361:up", "key:65515:up",
+            "key:65363:down", "key:65363:up",
+        ), relay.inputPackets().filter { it.startsWith("key:") })
+
+        val picture = compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_desktop_picture))
+        command.performClick()
+        picture.performTouchInput { click(center) }
+        picture.performTouchInput { click(center) }
+        compose.waitUntil(3000) { relay.inputPackets().count { it == "pointer:1" } == 2 }
+        compose.waitUntil(3000) { relay.inputPackets().lastOrNull() == "pointer:0" }
+        assertEquals(
+            listOf("key:65515:down", "pointer:1", "pointer:0", "key:65515:up", "pointer:1", "pointer:0"),
+            relay.inputPackets().drop(6),
+        )
+    }
+
+    @Test fun physicalKeyboardSendsKeyDownAndUpWithSoftwareKeyboardClosed() = withDesktopFixture { relay, auth, store ->
+        openControllingDesktop(auth, store)
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        fun send(action: Int, key: Int, modifiers: Int = 0) {
+            val now = android.os.SystemClock.uptimeMillis()
+            instrumentation.sendKeySync(KeyEvent(now, now, action, key, 0, modifiers))
+        }
+        send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE)
+        // Observe the press independently of its release.
+        compose.waitUntil(3000) { relay.inputPackets().contains("key:65307:down") }
+        assertFalse(relay.inputPackets().contains("key:65307:up"))
+        send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE)
+        compose.onNodeWithText("⌘").performClick()
+        send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)
+        send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT)
+        // The system normally intercepts Meta combinations. Exercise the
+        // viewer's translation separately with a key delivered to its view.
+        compose.runOnIdle {
+            val view = focusedDesktopView()
+            val now = android.os.SystemClock.uptimeMillis()
+            assertTrue(view.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F8, 0, KeyEvent.META_META_ON)))
+            assertTrue(view.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_F8, 0, 0)))
+        }
+        send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON)
+        send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A)
+        compose.waitUntil(3000) { relay.inputPackets().contains("key:65507:up") }
+        assertEquals(listOf(
+            "key:65307:down", "key:65307:up",
+            "key:65515:down", "key:65361:down", "key:65361:up", "key:65515:up",
+            "key:65515:down", "key:65477:down", "key:65477:up", "key:65515:up",
+            "key:65507:down", "key:65513:down", "key:97:down", "key:97:up", "key:65513:up", "key:65507:up",
+        ), relay.inputPackets().filter { it.startsWith("key:") })
+    }
+
+    private fun focusedDesktopView(): View = WindowInspector.getGlobalWindowViews()
+        .firstNotNullOf { window -> window.takeIf { it.hasWindowFocus() }?.findFocus() }
+
+    private fun openControllingDesktop(auth: AuthSession, store: AgentStore) {
+        compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
+            ComputerDesktopScreen("team", "computer", store, { true }) {}
+        } } }
+        val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        compose.waitUntil(5000) { runCatching { take.assertIsEnabled(); true }.getOrDefault(false) }
+        take.performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_hand_back)).assertExists()
+    }
+
+    private fun QuestionRelay.inputPackets() = messages.toList().mapNotNull { message ->
+        val bytes = runCatching { Base64.getDecoder().decode(message) }.getOrNull() ?: return@mapNotNull null
+        when {
+            bytes.size == 8 && bytes[0].toInt() == 4 -> {
+                val code = java.nio.ByteBuffer.wrap(bytes).getInt(4)
+                val action = if (bytes[1].toInt() == 1) "down" else "up"
+                "key:$code:$action"
+            }
+            bytes.size == 6 && bytes[0].toInt() == 5 -> "pointer:${bytes[1]}"
+            else -> null
+        }
+    }
+
     @Test fun committedTextReachesRelayWithoutTypeButton() = withDesktopFixture { relay, auth, store ->
         compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
             ComputerDesktopScreen("team", "computer", store, { true }) {}
@@ -93,6 +187,45 @@ class QuestionDesktopFlowDeviceTest {
         compose.onNode(hasSetTextAction()).performTextInput("z")
         compose.waitUntil(3000) { received().lastOrNull() == 122 }
         assertTrue(received().count { it == 120 } < 100)
+    }
+
+    @Test fun imeCompositionStaysLocalUntilTextIsCommitted() = withDesktopFixture { relay, auth, store ->
+        var editor by mutableStateOf<InputConnection?>(null)
+        compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
+            // Drive the actual editor connection without competing with the system IME.
+            InterceptPlatformTextInput(
+                interceptor = remember {
+                    androidx.compose.ui.platform.PlatformTextInputInterceptor { request, _ ->
+                        editor = request.createInputConnection(EditorInfo())
+                        try { awaitCancellation() } finally { editor = null }
+                    }
+                },
+            ) {
+                ComputerDesktopScreen("team", "computer", store, { true }) {}
+            }
+        } } }
+        val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        compose.waitUntil(5000) { runCatching { take.assertIsEnabled(); true }.getOrDefault(false) }
+        take.performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_desktop_type_on)).performClick()
+        compose.waitUntil(3000) { editor != null }
+        val field = compose.onNode(hasSetTextAction())
+        fun keyDowns() = relay.inputPackets().filter { it.endsWith(":down") }
+        var expected = emptyList<String>()
+        for ((draft, committed) in listOf("zhong" to "中文", "にほん" to "日本")) {
+            compose.runOnIdle { assertTrue(checkNotNull(editor).setComposingText(draft, 1)) }
+            field.assertTextContains(draft)
+            assertEquals(expected, keyDowns())
+            compose.runOnIdle { assertTrue(checkNotNull(editor).commitText(committed, 1)) }
+            expected = expected + committed.map { "key:${0x01000000 or it.code}:down" }
+            compose.waitUntil(3000) { keyDowns().size >= expected.size }
+            assertEquals(expected, keyDowns())
+        }
+        val phrase = "Voice fixture"
+        compose.runOnIdle { assertTrue(checkNotNull(editor).commitText(phrase, 1)) }
+        expected = expected + phrase.map { "key:${it.code}:down" }
+        compose.waitUntil(3000) { keyDowns().size >= expected.size }
+        assertEquals(expected, keyDowns())
     }
 
     @Test fun computerDesktopControlsStayVisibleInLandscape() = withDesktopFixture { relay, auth, store ->

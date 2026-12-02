@@ -12,6 +12,7 @@ import android.view.Surface
 import android.view.TextureView
 import android.graphics.SurfaceTexture
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
@@ -27,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.*
@@ -177,6 +180,18 @@ private fun DesktopScreen(
     val viewer: @Composable () -> Unit = {
         MaterialTheme(colorScheme = darkColorScheme(background = Color.Black, surface = Color(0xFF212121))) {
             var keyboard by remember(desktop, desktop.controlling) { mutableStateOf(false) }
+            val keyboardInput = remember(desktop, desktop.controlling, keyboard) { TextFieldState() }
+            val viewerFocus = remember { FocusRequester() }
+            LaunchedEffect(desktop.controlling, keyboard) {
+                if (desktop.controlling && !keyboard) viewerFocus.requestFocus()
+            }
+            val remoteKeyboard = if (desktop.controlling) {
+                Modifier
+                    .onPreviewKeyEvent { desktop.physicalKey(it.nativeKeyEvent, keyboard, keyboardInput.composition != null) }
+                    .focusRequester(viewerFocus)
+                    .onFocusChanged { if (!it.hasFocus) desktop.releasePhysicalKeys() }
+                    .focusable()
+            } else Modifier
             val close: @Composable () -> Unit = {
                 ViewerIcon(Icons.Outlined.Close, stringResource(R.string.shell_close), circular = true, onClick = onClose)
             }
@@ -221,7 +236,7 @@ private fun DesktopScreen(
                 }
             }
             val ratio = if (desktop.width > 0 && desktop.height > 0) desktop.width.toFloat() / desktop.height else 16f / 9f
-            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).then(remoteKeyboard)) {
                 val landscape = maxWidth > maxHeight
                 if (landscape) {
                     val fit = desktop.canFitWindow && desktop.showsWindow && desktop.controlling
@@ -244,7 +259,7 @@ private fun DesktopScreen(
                     }
                     if (keyboard && desktop.controlling) {
                         Box(Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(8.dp)) {
-                            DesktopKeyboard(desktop)
+                            DesktopKeyboard(desktop, keyboardInput)
                         }
                     }
                 } else {
@@ -271,7 +286,7 @@ private fun DesktopScreen(
                         }
                         if (desktop.controlling) {
                             DesktopKeys(desktop)
-                            if (keyboard) DesktopKeyboard(desktop)
+                            if (keyboard) DesktopKeyboard(desktop, keyboardInput)
                             else DesktopTrackpad(desktop, viewportScale, Modifier.weight(1f))
                         }
                     }
@@ -366,8 +381,7 @@ internal fun DesktopCanvas(session: DesktopSession,decoder: DesktopVideo,video: 
 }
 
 @Composable
-private fun DesktopKeyboard(session: DesktopSession) {
-    val input = remember(session) { TextFieldState() }
+private fun DesktopKeyboard(session: DesktopSession, input: TextFieldState) {
     LaunchedEffect(input, session) {
         while (isActive) {
             snapshotFlow { input.text.isNotEmpty() && input.composition == null }.first { it }
@@ -403,20 +417,15 @@ private fun DesktopKeyboard(session: DesktopSession) {
 
 @Composable
 private fun DesktopKeys(session: DesktopSession) {
-    var modifiers by remember(session) { mutableStateOf(setOf<Int>()) }
     val keys = listOf("esc" to 0xff1b, "tab" to 0xff09, "⌃" to 0xffe3, "⌥" to 0xffe9, "⌘" to 0xffeb,
         "⇧" to 0xffe1, "←" to 0xff51, "↑" to 0xff52, "↓" to 0xff54, "→" to 0xff53)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         keys.forEachIndexed { index, (label, code) ->
             Box(
                 Modifier.weight(1f).height(42.dp)
-                    .background(if (code in modifiers) Color(0xFF636363) else Color(0xFF292929), RoundedCornerShape(8.dp))
+                    .background(if (code in session.latchedModifiers) Color(0xFF636363) else Color(0xFF292929), RoundedCornerShape(8.dp))
                     .clickable {
-                        if (index in 2..5) {
-                            val down = code !in modifiers
-                            session.modifier(code, down)
-                            modifiers = if (down) modifiers + code else modifiers - code
-                        } else session.key(code)
+                        if (index in 2..5) session.toggleLatch(code) else session.key(code)
                     },
                 contentAlignment = Alignment.Center,
             ) {
