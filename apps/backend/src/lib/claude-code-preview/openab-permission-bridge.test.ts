@@ -583,6 +583,15 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
       title: 'Run mcp_other-server_nuphos_tool',
       rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
     },
+    // Nor is a prefixed title, and the dispatcher never runs itself.
+    {
+      title: 'Ask Run mcp_nuphos-tools_nuphos_tool',
+      rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
+    },
+    {
+      title: 'Run mcp_nuphos-tools_nuphos_tool',
+      rawInput: { tool: 'nuphos_tool', arguments: { tool: 'channel_read' } },
+    },
   ])('fails $title at once, saying how to let it run', async (call) => {
     const { outcome, frames, tools } = ask({ toolCallId: 'act-1', ...call })
 

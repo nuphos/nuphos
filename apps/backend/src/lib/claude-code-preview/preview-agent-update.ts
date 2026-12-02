@@ -128,9 +128,13 @@ export function nuphosToolName(mcpToolId: string | undefined): string | null {
     : null
 }
 
-// Antigravity titles the dispatcher `Run mcp_nuphos-tools_nuphos_tool`; Claude Code's
-// own form is `mcp__nuphos-tools__nuphos_tool`. Either names the dispatcher (#5108).
-const DISPATCHER_TITLE = new RegExp(`(^|\\s)mcp__?nuphos-tools__?${DISPATCH_TOOL}$`)
+// The dispatcher's title as Claude Code and Antigravity put it (#5108). Antigravity's
+// `mcp_<server>_<tool>` is ambiguous on its own, but no server Nuphos does not send
+// can be named `nuphos-tools_…` (the team MCP server routes reserve it).
+const DISPATCHER_TITLES = new Set([
+  `${NUPHOS_TOOLS_PREFIX}${DISPATCH_TOOL}`,
+  `Run mcp_nuphos-tools_${DISPATCH_TOOL}`,
+])
 
 // codex-acp sends an MCP call as `mcp.<server>.<tool>` with its arguments
 // wrapped in `{ server, tool, arguments }`, and completes it with the wrapped
@@ -145,9 +149,9 @@ function asClaudeCodeMcpCall(payload: Record<string, unknown>): Record<string, u
   const { server, tool, arguments: args } = fields
 
   // A call without `arguments` only read a schema and ran nothing, so it stays the
-  // dispatcher's own call.
-  if (typeof payload.title === 'string' && DISPATCHER_TITLE.test(payload.title))
-    return 'arguments' in fields && typeof tool === 'string'
+  // dispatcher's own call, as does one that names the dispatcher itself.
+  if (typeof payload.title === 'string' && DISPATCHER_TITLES.has(payload.title))
+    return 'arguments' in fields && typeof tool === 'string' && tool !== DISPATCH_TOOL
       ? { ...payload, title: `${NUPHOS_TOOLS_PREFIX}${tool}`, rawInput: args ?? {} }
       : { ...payload, title: `${NUPHOS_TOOLS_PREFIX}${DISPATCH_TOOL}` }
   if (!('arguments' in fields) || typeof tool !== 'string' || typeof server !== 'string')
