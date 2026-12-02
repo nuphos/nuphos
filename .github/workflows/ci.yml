@@ -302,6 +302,12 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # Dependencies built on main by ci-cache.yml; a pull request only reads them.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/cli
+          shared-key: cli-linux
+          save-if: false
       - name: Format
         run: cargo fmt --check
       - name: Clippy
@@ -341,6 +347,12 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
           "$HOME/.cargo/bin/rustup" toolchain install
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      # Saved only by a run on main, so pull requests share one copy instead of each writing its own.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/cli
+          shared-key: cli-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Test
@@ -393,6 +405,12 @@ jobs:
       # The toolchain the Desktop and CLI releases build openab with (prepare.mjs).
       - name: Install Rust
         run: rustup toolchain install 1.99.0 --profile minimal --component clippy
+      # Dependencies built on main by ci-cache.yml; a pull request only reads them.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/runtime/openab
+          shared-key: openab
+          save-if: false
       - name: Clippy
         run: cargo +1.99.0 clippy --locked --workspace --features unified -- -D warnings
       - name: Test
@@ -503,6 +521,9 @@ jobs:
       - name: Check API schema is up-to-date
         working-directory: apps/backend
         run: bun run check:api
+      # The gha cache needs a buildx builder; the default docker driver cannot read it.
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      # Layers from main's ci-cache.yml run; a pull request reads them and writes none.
       - name: Build backend image (no push)
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
@@ -511,6 +532,7 @@ jobs:
           push: false
           load: false
           provenance: false
+          cache-from: type=gha,scope=backend-image
 
   # The Desktop app driven against a real backend, MongoDB, file store and OpenAB,
   # with a deterministic agent in place of a model: `bun run e2e`, the same command
@@ -888,6 +910,17 @@ jobs:
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
+      # ESLint skips a file whose content and config are unchanged since the cached run.
+      # A type-aware rule can change its verdict on a file when another file changes, so
+      # only pull requests read the cache: main and the merge queue lint every file, and
+      # main saves what it linted for the pull requests after it.
+      - name: Restore the ESLint cache
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/backend/.eslintcache
+          key: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
+          restore-keys: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-
       - name: Lint
         working-directory: apps/backend
         # BLOCKING. Errors are at zero here; warnings do not fail the run.
@@ -895,7 +928,13 @@ jobs:
         # needs the same heap bump as the backend Typecheck step.
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-        run: bun run lint
+        run: bun run lint --cache --cache-strategy content --cache-location .eslintcache
+      - name: Save the ESLint cache
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/backend/.eslintcache
+          key: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
 
   # Lint does not depend on macOS, so it runs on Linux instead of the macOS
   # runner the desktop package needs.
@@ -920,6 +959,17 @@ jobs:
       - name: Install dependencies
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
+      # ESLint skips a file whose content and config are unchanged since the cached run.
+      # A type-aware rule can change its verdict on a file when another file changes, so
+      # only pull requests read the cache: main and the merge queue lint every file, and
+      # main saves what it linted for the pull requests after it.
+      - name: Restore the ESLint cache
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/desktop/.eslintcache
+          key: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
+          restore-keys: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-
       - name: Lint
         working-directory: apps/desktop
         # BLOCKING. Errors are at zero here; warnings do not fail the run. Runs
@@ -927,7 +977,13 @@ jobs:
         # typecheck.
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-        run: pnpm lint
+        run: pnpm lint --cache --cache-strategy content --cache-location .eslintcache
+      - name: Save the ESLint cache
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/desktop/.eslintcache
+          key: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
 
   dev-scripts:
     name: Dev scripts
