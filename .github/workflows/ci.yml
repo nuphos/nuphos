@@ -134,6 +134,7 @@ jobs:
       desktop_package: ${{ steps.filter.outputs.desktop_package }}
       ios: ${{ steps.filter.outputs.ios == 'true' && steps.bump.outputs.version_only != 'true' }}
       cli: ${{ steps.filter.outputs.cli }}
+      cli_macos: ${{ steps.filter.outputs.cli_macos }}
       openab: ${{ steps.filter.outputs.openab }}
       skill_install: ${{ steps.filter.outputs.skill_install }}
       dev_scripts: ${{ steps.filter.outputs.dev_scripts }}
@@ -192,13 +193,15 @@ jobs:
               - 'apps/desktop/build/**'
               - 'apps/desktop/scripts/**'
               - 'apps/desktop/patches/**'
-              - '.github/workflows/ci.yml'
+            # The Mac filters leave out this workflow: an edit to it alone reaches the Mac
+            # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
-              - '.github/workflows/ci.yml'
             cli:
               - 'apps/cli/**'
               - '.github/workflows/ci.yml'
+            cli_macos:
+              - 'apps/cli/**'
             openab:
               - 'apps/runtime/openab/**'
               - '.github/workflows/ci.yml'
@@ -286,20 +289,48 @@ jobs:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    # A hung run has held a Mac for hours.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: Test runtime observations
-        run: bash apps/ios/tests/run.sh
-      - name: Build for iOS Simulator
+      # The build, the simulator's boot and the suites that run without one overlap on this Mac.
+      - parallel:
+          - name: Test the Mac Catalyst and script suites
+            run: bash apps/ios/tests/run.sh
+          - name: Build for testing on the iOS Simulator
+            working-directory: apps/ios
+            run: |
+              set -euo pipefail
+              xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
+                -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+                CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
+          - name: Boot an iPhone simulator
+            run: |
+              set -euo pipefail
+              type=$(xcrun simctl list devicetypes | sed -n 's/^iPhone 17 Pro (\(.*\))$/\1/p' | head -1)
+              # The newest iOS that runs that iPhone, as ios-ui.yml picks it.
+              runtime=$(xcrun simctl list runtimes -j | node -e '
+                const ios = JSON.parse(require("fs").readFileSync(0, "utf8")).runtimes
+                  .filter((r) => r.isAvailable && r.identifier.includes("SimRuntime.iOS"))
+                  .filter((r) => r.supportedDeviceTypes.some((d) => d.name === "iPhone 17 Pro"))
+                  .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
+                console.log(ios.at(-1).identifier)')
+              udid=$(xcrun simctl create unit "$type" "$runtime")
+              xcrun simctl boot "$udid"
+              xcrun simctl bootstatus "$udid" -b > /dev/null
+              echo "$udid" > "$RUNNER_TEMP/simulator"
+      # The nuphos-iosTests target: suites that need only the app, in Swift Testing.
+      - name: Unit tests
         working-directory: apps/ios
         run: |
           set -euo pipefail
           xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build -quiet
+            -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
+            -only-testing:nuphos-iosTests -parallel-testing-enabled YES \
+            CODE_SIGNING_ALLOWED=NO test-without-building
       # A string added in code without a catalog entry would ship untranslated.
       - name: Check that the string catalog matches the code
         working-directory: apps/ios
@@ -350,7 +381,7 @@ jobs:
     name: CLI (macOS clippy + test)
     needs: changes
     # Not in the merge queue: each PR already passed it, and macOS runners are scarce.
-    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true') }}
+    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli_macos == 'true') }}
     runs-on: macos-15
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-cli-macos
