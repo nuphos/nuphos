@@ -34,6 +34,7 @@ export const CONNECTABLE_PROVIDERS = {
   plaud: 'plaudAccountIds',
   figma: 'figmaIntegrationIds',
   supabase: 'supabaseIntegrationIds',
+  vercel: 'vercelIntegrationIds',
   grafana: 'grafanaInstanceIds',
   sonarqube: 'sonarqubeIntegrationIds',
   notion: 'notionIntegrationIds',

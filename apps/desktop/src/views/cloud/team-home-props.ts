@@ -21,6 +21,7 @@ import type {
   NotionIntegration,
   FigmaIntegration,
   SupabaseIntegration,
+  VercelIntegration,
   OnpremCluster,
   PlaudAccount,
   PosthogIntegration,
@@ -54,6 +55,7 @@ export type TeamHomeViewProps = {
   notionIntegrations: NotionIntegration[]
   figmaIntegrations: FigmaIntegration[]
   supabaseIntegrations: SupabaseIntegration[]
+  vercelIntegrations: VercelIntegration[]
   onpremClusters: OnpremCluster[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]

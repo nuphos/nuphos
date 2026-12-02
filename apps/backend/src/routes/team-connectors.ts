@@ -20,6 +20,7 @@ import { publicView as betterStackIntegrationView } from '@/routes/betterstack-i
 import { publicView as cloudflareAccountView } from '@/routes/cloudflare-accounts'
 import { publicView as figmaIntegrationView } from '@/routes/figma-integrations'
 import { publicView as supabaseIntegrationView } from '@/routes/supabase-integrations'
+import { publicView as vercelIntegrationView } from '@/routes/vercel-integrations'
 import { gcpProjectsView } from '@/routes/gcp-projects'
 import { publicView as githubInstallationView } from '@/routes/github-installations'
 import { publicView as gitlabBindingView } from '@/routes/gitlab-bindings'
@@ -126,6 +127,7 @@ teamConnectorsRoutes.get('/', async (c) => {
     upstash: connectorViews('upstash', doc?.upstashAccounts, upstashAccountView),
     figma: connectorViews('figma', doc?.figmaIntegrations, figmaIntegrationView),
     supabase: connectorViews('supabase', doc?.supabaseIntegrations, supabaseIntegrationView),
+    vercel: connectorViews('vercel', doc?.vercelIntegrations, vercelIntegrationView),
     resend: connectorViews('resend', doc?.resendIntegrations, resendIntegrationView),
     trello: connectorViews('trello', doc?.trelloIntegrations, trelloIntegrationView),
     posthog: connectorViews('posthog', doc?.posthogIntegrations, posthogPublicView),

@@ -179,6 +179,10 @@ export const figmaPendingOAuth = (): Collection<TrelloPendingOAuth> =>
 export const supabasePendingOAuth = (): Collection<TrelloPendingOAuth> =>
   db().collection<TrelloPendingOAuth>('supabase_oauth_pending')
 
+// Vercel's Composio Connect Link stages the same fields as Trello's.
+export const vercelPendingOAuth = (): Collection<TrelloPendingOAuth> =>
+  db().collection<TrelloPendingOAuth>('vercel_oauth_pending')
+
 export type ConnectorOAuthReady = {
   _id: string
   /** sha256 of the one-time code delivered only to the approving client. */

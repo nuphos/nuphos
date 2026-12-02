@@ -26,6 +26,7 @@ export type AgentCredentialSelection = {
   posthogIntegrationIds?: string[]
   figmaIntegrationIds?: string[]
   supabaseIntegrationIds?: string[]
+  vercelIntegrationIds?: string[]
   plaudAccountIds?: string[]
   githubInstallationIds?: string[]
   gitlabBindingIds?: string[]
@@ -151,6 +152,7 @@ export type AgentCredentialOptions = {
   trelloIntegrations?: { integrationId: string; label: string; username: string }[]
   figmaIntegrations?: { integrationId: string; label: string; handle: string }[]
   supabaseIntegrations?: { integrationId: string; label: string; handle: string }[]
+  vercelIntegrations?: { integrationId: string; label: string; handle: string }[]
   resendIntegrations: {
     integrationId: string
     label: string
