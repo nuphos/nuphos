@@ -106,6 +106,8 @@ jobs:
       e2e: ${{ steps.filter.outputs.e2e == 'true' && steps.bump.outputs.version_only != 'true' }}
       # Which of the six e2e lanes, 1 to 6, this run waits in; see the e2e job's concurrency.
       e2e_lane: ${{ steps.lane.outputs.lane }}
+      # What the diff changes, for the e2e job to run only the shards it reaches.
+      e2e_changed: ${{ steps.bump.outputs.changed }}
     steps:
       - id: lane
         run: echo "lane=$((GITHUB_RUN_ID % 6 + 1))" >> "$GITHUB_OUTPUT"
@@ -234,6 +236,7 @@ jobs:
             esac
           done < "$RUNNER_TEMP/changed"
           echo "version_only=$only" | tee -a "$GITHUB_OUTPUT"
+          echo "changed=$(tr '\n' ' ' < "$RUNNER_TEMP/changed")" >> "$GITHUB_OUTPUT"
 
   ios:
     name: iOS (simulator build)
@@ -511,14 +514,15 @@ jobs:
   # a contributor runs. It runs on pull requests and on main after a merge; the merge
   # queue skips it (see `if`).
   e2e:
-    # The three parts of the main scenarios (E2E_SHARD in scripts/e2e/run.ts) and the suites
-    # that start a stack of their own run side by side; the first part keeps the check name
-    # and the `e2e` artifact.
-    name: Desktop against a real backend${{ matrix.part == '2' && ' (second half)' || matrix.part == 'bots' && ' (Bot chats)' || matrix.part == 'standalone' && ' (standalone suites)' || '' }}
+    # The five shards of the main scenarios (E2E_SHARD in scripts/e2e/shards.ts) and the suites
+    # that start a stack of their own run side by side; the first shard keeps the check name
+    # and the `e2e` artifact. On a pull request a shard the change cannot reach skips its
+    # steps (scripts/e2e/affected.ts).
+    name: Desktop against a real backend${{ matrix.part == 'standalone' && ' (standalone suites)' || matrix.part == 'bots' && ' (Bot chats)' || matrix.part != '1' && format(' ({0})', matrix.part) || '' }}
     strategy:
       fail-fast: false
       matrix:
-        part: ['1', '2', bots, standalone]
+        part: ['1', '1b', bots, '2', '2b', standalone]
     needs: changes
     # On dispatch and push `changes` is skipped, which skips this job unless the condition says
     # otherwise. Not in the merge queue: one flaky run there ejects the PR and rebuilds every
@@ -528,13 +532,13 @@ jobs:
     # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
     # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04' }}
-    # Trusted pull request runs share six Instabox lanes per part, at most 24 machines (#4152).
+    # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
     # The run on main after a merge, hosted real-disk and fork runs each get a group of their own.
     concurrency:
       group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || github.event_name == 'push' && format('main-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
-    # The first two parts of the main scenarios take about 19 minutes each with openab from the
-    # cache, the Bot chats about 12 and the standalone leg about 6. A change to prepare.mjs or the
+    # The Bot chats take about 15 minutes with openab from the cache, the other shards of the
+    # main scenarios about 11 to 13 and the standalone leg about 9. A change to prepare.mjs or the
     # openab source misses that cache until it lands on main, and compiling openab adds about 6 minutes.
     timeout-minutes: 50
     permissions:
@@ -544,30 +548,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      # On a pull request, whether the change reaches this shard; anything outside
+      # scripts/e2e reaches all of them. Other events run every shard.
+      - id: plan
+        name: Does the change reach this shard
+        env:
+          E2E_CHANGED: ${{ github.event_name == 'pull_request' && needs.changes.outputs.e2e_changed || '' }}
+        run: bun scripts/e2e/affected.ts '${{ matrix.part }}'
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        if: steps.plan.outputs.run == 'true'
         with:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.plan.outputs.run == 'true'
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
       # Ubuntu 24.04 keeps unprivileged user namespaces from Chrome, so the headless Chrome the
       # second computer drives cannot start its sandbox; our own runners do not restrict them.
       - name: Let Chrome start its sandbox
-        if: runner.environment == 'github-hosted'
+        if: steps.plan.outputs.run == 'true' && (runner.environment == 'github-hosted')
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Attested openab from openab-cache.yml on main; otherwise the next step compiles it.
       - id: openab
+        if: steps.plan.outputs.run == 'true'
         uses: ./.github/actions/openab-binaries
       # Always staged: the app runs its own local agents from it. A cache hit reuses that openab.
       - name: Stage the local runtime
+        if: steps.plan.outputs.run == 'true'
         working-directory: apps/desktop
         run: node local-runtime/prepare.mjs --targets linux-x64 --require
       - name: Install dependencies
+        if: steps.plan.outputs.run == 'true'
         run: |
           bun install --frozen-lockfile
           (cd apps/backend && bun install --frozen-lockfile)
@@ -576,17 +592,19 @@ jobs:
       # obscurely. Here rather than in its own job: the scenarios reach into the Desktop
       # sources, so they need the install above to resolve what those import.
       - name: Typecheck the scenarios
+        if: steps.plan.outputs.run == 'true'
         run: ./node_modules/.bin/tsc -p scripts/tsconfig.json
       # The scenarios' 60 s wait for MongoDB must not include a cold image pull (#3102).
       # Keep the tags in step with MONGO_IMAGE in scripts/e2e/stack.ts, STORAGE_IMAGE in storage.ts
       # and REDIS_IMAGE in replicas.ts.
       - name: Pull the MongoDB, file store and Redis images
+        if: steps.plan.outputs.run == 'true'
         run: |
           docker pull mongo:8.0.32
           docker pull rustfs/rustfs:1.0.0
           docker pull redis:7.4-alpine
       - name: Run isolated real-disk Desktop evidence
-        if: matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk
+        if: steps.plan.outputs.run == 'true' && (matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk)
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/real-disk-shots
           OPENAB: ${{ github.workspace }}/apps/desktop/build/local-runtime/linux-x64/openab
@@ -606,7 +624,7 @@ jobs:
           # run-real-disk.ts fills the disk once Desktop has started (#5448).
           E2E_DISK_HOME="$mountpoint" E2E_DISK_FILL="$mountpoint/fill" xvfb-run --auto-servernum bun scripts/e2e/run-real-disk.ts
       - name: Upload real-disk screenshots
-        if: always() && matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk
+        if: steps.plan.outputs.run == 'true' && (always() && matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: real-disk-screenshots
@@ -620,7 +638,7 @@ jobs:
           if-no-files-found: warn
       # Its own run, so a failure in the shared scenarios cannot mask a missing path.
       - name: Check every way into the product
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-entry-points
         run: |
@@ -628,14 +646,14 @@ jobs:
           xvfb-run --auto-servernum bun run e2e:entry-points
       # A computer with its own Claude Code on PATH, as a developer's has: the run must not start it.
       - name: Leave this computer's agent CLIs alone
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-host-cli
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           xvfb-run --auto-servernum bun run e2e:host-cli
       - name: Run the end-to-end scenarios
-        if: matrix.part != 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part != 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e
           E2E_SHARD: ${{ matrix.part }}
@@ -643,7 +661,7 @@ jobs:
           mkdir -p "$E2E_ARTIFACTS"
           xvfb-run --auto-servernum bun run e2e
       - name: Run Bot onboarding lifecycle scenarios
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-onboarding
         run: |
@@ -651,7 +669,7 @@ jobs:
           xvfb-run --auto-servernum bun run e2e:bot-onboarding
       # How fast a chat shows after its row is clicked, against the budgets in run-chat-switch.ts.
       - name: Time chat switches
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-chat-switch
         run: |
@@ -659,14 +677,14 @@ jobs:
           xvfb-run --auto-servernum bun run e2e:chat-switch
       # A stack of its own: it restarts its backend for the session-home sweep (#4265).
       - name: Remove an archived Task's home from its computer
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-session-homes
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun run e2e:session-homes
       - name: Redact a key a tool prints in the live stream
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-printed-key
         run: |
@@ -674,14 +692,14 @@ jobs:
           bun run e2e:printed-key
       # Resetting an added agent's sign-in (#2648), asked for through Redis as a replica does.
       - name: Reset an added agent's sign-in
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-agent-reset
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun run e2e:agent-reset
       - name: A late-acknowledged steer reaches a busy Bot once
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-steer-ack
         run: |
@@ -689,7 +707,7 @@ jobs:
           bun scripts/e2e/run-steer-ack.ts
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: always()
+        if: always() && steps.plan.outputs.run == 'true'
         with:
           name: e2e${{ matrix.part != '1' && format('-{0}', matrix.part) || '' }}
           path: |
