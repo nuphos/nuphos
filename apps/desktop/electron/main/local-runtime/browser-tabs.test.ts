@@ -107,6 +107,7 @@ class Window extends EventEmitter {
   }
   hide() {
     this.visible = false
+    this.emit('hide')
   }
   focus() {}
   opacity = 1
@@ -350,6 +351,40 @@ test('leaving or closing a shown tab hands the browser back once; leaving an uns
       body: { tab: closed.page.id },
     },
   ])
+})
+
+test('a shown tab whose window closes or hides hands the browser back', async () => {
+  const handBacksOf = (session: string) =>
+    handBacks.filter(({ route }) => route.includes(`/${session}/`)).length
+  const gone = await opened('window-gone-1')
+
+  await runBrowserCall({ action: 'show', team: 't1', session: 'window-gone-1', tab: gone.page.id })
+  onScreen(gone.page, true)
+  // Closing one of several windows ends its dock pages; the renderer never reports leaving them.
+  gone.page.destroy()
+  assert.equal(handBacksOf('window-gone-1'), 1)
+
+  const hidden = await opened('window-hidden-1')
+
+  await runBrowserCall({
+    action: 'show',
+    team: 't1',
+    session: 'window-hidden-1',
+    tab: hidden.page.id,
+  })
+  onScreen(hidden.page, true)
+  // Closing the last window on a Mac hides it, with the tab still active in its dock.
+  appWindow?.hide()
+  try {
+    assert.equal(handBacksOf('window-hidden-1'), 1)
+    assert.equal(opensHiddenPopups(hidden.page as never), true)
+  } finally {
+    appWindow?.show()
+  }
+  assert.equal(opensHiddenPopups(hidden.page as never), false)
+  appWindow?.hide()
+  appWindow?.show()
+  assert.equal(handBacksOf('window-hidden-1'), 1)
 })
 
 test("the agent's own close ends its dock tab and hands nothing back", async () => {
