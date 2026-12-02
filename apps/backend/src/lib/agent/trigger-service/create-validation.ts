@@ -1,6 +1,8 @@
 import { isValidTimeZone } from '@/lib/cron'
 import { AppError } from '@/lib/errors'
 
+import { TRIGGER_TYPES } from '../trigger-db'
+
 import type { CreateTriggerInput } from './shared'
 
 export function validateCreateTriggerShape(input: CreateTriggerInput): void {
@@ -9,7 +11,7 @@ export function validateCreateTriggerShape(input: CreateTriggerInput): void {
     (input.triggerType !== 'cron' || !isValidTimeZone(input.timeZone))
   )
     throw new AppError(400, 'invalid_request', 'timeZone must be an IANA zone for a cron Trigger')
-  if (!['cron', 'webhook', 'composio'].includes(input.triggerType)) {
+  if (!(TRIGGER_TYPES as readonly string[]).includes(input.triggerType)) {
     throw new AppError(
       400,
       'invalid_request',

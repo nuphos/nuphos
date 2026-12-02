@@ -1,19 +1,19 @@
+import { parseComposioTriggerConfig } from '@/lib/composio-triggers'
 import { CRON_TIME_ZONE, isValidCronExpression, isValidTimeZone } from '@/lib/cron'
 import { AppError } from '@/lib/errors'
 
 import { assertTriggerAccess } from '../trigger-access'
 import { agentTriggers, triggerConfigRevisionFilter } from '../trigger-db'
 import { changedBy, writeTrigger } from '../trigger-history'
-import { parseComposioTriggerConfig } from '@/lib/composio-triggers'
-
 import { parsePayloadFilters } from '../trigger-payload-filter'
 import { scheduleCronTrigger, unscheduleCronTrigger } from '../trigger-scheduler'
 
+import { assertComposioBindingCurrent, startComposioInstance } from './composio'
 import {
-  assertComposioBindingCurrent,
   releaseComposioInstance,
-  startComposioInstance,
-} from './composio'
+  releaseComposioInstanceLocked,
+  withComposioInstanceLock,
+} from './composio-instance'
 import { assertTriggerCreationQuota } from './quota'
 import {
   findManagedTrigger,
@@ -83,7 +83,7 @@ export async function updateTrigger(
   const nextFilters =
     patch.payloadFilters === undefined
       ? trigger.payloadFilters
-      : parsePayloadFilters(trigger.triggerType, patch.payloadFilters)
+      : parsePayloadFilters(trigger.triggerType, patch.payloadFilters, trigger.composio?.event)
   let nextCronExpression = trigger.cronExpression
 
   if (trigger.triggerType === 'cron' && typeof patch.cronExpression === 'string') {
@@ -131,70 +131,86 @@ export async function updateTrigger(
     return serializeTrigger(trigger)
   }
 
+  const currentConfigRevision = trigger.configRevision ?? 0
   const previousInstanceId = trigger.composio?.triggerInstanceId
-  let nextComposio = trigger.composio && { ...trigger.composio, config: nextComposioConfig ?? {} }
-
-  // Started before the write, which stores its id; a turned-off one keeps its id to restart.
-  if (
-    nextComposio &&
+  const startsInstance =
+    trigger.composio !== undefined &&
     nextEnabled &&
     (enabledChanged || composioConfigChanged || !previousInstanceId)
-  ) {
-    await assertComposioBindingCurrent(nextComposio, trigger)
-    nextComposio = await startComposioInstance(nextComposio, trigger)
-  }
-  const composioChanged = JSON.stringify(nextComposio) !== JSON.stringify(trigger.composio)
-  const $set: Partial<AgentTrigger> & { updatedAt: Date } = {
-    updatedAt: new Date(),
-    ...(nameChanged ? { name: nextName } : {}),
-    ...(messageTemplateChanged ? { messageTemplate: nextMessageTemplate } : {}),
-    ...(enabledChanged ? { enabled: nextEnabled } : {}),
-    ...(cronChanged && nextCronExpression ? { cronExpression: nextCronExpression } : {}),
-    ...(timeZoneChanged ? { timeZone: nextTimeZone } : {}),
-    ...(minIntervalChanged ? { minIntervalSeconds: patch.minIntervalSeconds } : {}),
-    ...(expiresAtChanged && patch.expiresAt ? { expiresAt: patch.expiresAt } : {}),
-    ...(filtersChanged && nextFilters?.length ? { payloadFilters: nextFilters } : {}),
-    ...(composioChanged && nextComposio ? { composio: nextComposio } : {}),
-  }
-  const currentConfigRevision = trigger.configRevision ?? 0
-  const updated: AgentTrigger = {
-    ...trigger,
-    ...$set,
-    configRevision: currentConfigRevision + 1,
-  }
+  let nextComposio = trigger.composio && { ...trigger.composio, config: nextComposioConfig ?? {} }
 
-  if (expiresAtChanged && patch.expiresAt === null) delete updated.expiresAt
+  // A paused Trigger holds no instance: turning it back on always starts one.
+  if (nextComposio && !nextEnabled && (enabledChanged || composioConfigChanged)) {
+    const { triggerInstanceId: _released, ...rest } = nextComposio
 
-  // Re-assert the revision in the same write, so an update that raced another
-  // edit or a deletion cannot apply on top of it.
-  const update: UpdateFilter<AgentTrigger> = { $set }
-  const $unset: Record<string, true> = {}
-
-  // A missed-run marker belongs to the schedule it was raised for.
-  if (cronChanged || timeZoneChanged || enabledChanged) $unset.missedRunAt = true
-  // The reason it was paused for, which its owner has now acted on.
-  if (enabledChanged && nextEnabled) $unset.executionAuthorizationError = true
-  if (expiresAtChanged && patch.expiresAt === null) $unset.expiresAt = true
-  if (filtersChanged && !nextFilters?.length) $unset.payloadFilters = true
-  if (Object.keys($unset).length > 0) {
-    update.$unset = $unset
+    nextComposio = rest
   }
-  update.$inc = { configRevision: 1 }
-  const written = await writeTrigger(
-    { before: trigger, after: updated, by: changedBy(actor) },
-    async (session) =>
-      (
-        await agentTriggers().updateOne(
-          { _id, ...triggerConfigRevisionFilter(currentConfigRevision) },
-          update,
-          { session },
-        )
-      ).matchedCount > 0,
-  )
+  if (startsInstance && nextComposio) await assertComposioBindingCurrent(nextComposio, trigger)
+
+  // Started before the write, which stores its id. Both share the instance's lock, so a
+  // Trigger releasing the same instance meanwhile sees this one hold it.
+  const persist = async () => {
+    if (startsInstance && nextComposio)
+      nextComposio = await startComposioInstance(nextComposio, trigger)
+    const composioChanged = JSON.stringify(nextComposio) !== JSON.stringify(trigger.composio)
+    const $set: Partial<AgentTrigger> & { updatedAt: Date } = {
+      updatedAt: new Date(),
+      ...(nameChanged ? { name: nextName } : {}),
+      ...(messageTemplateChanged ? { messageTemplate: nextMessageTemplate } : {}),
+      ...(enabledChanged ? { enabled: nextEnabled } : {}),
+      ...(cronChanged && nextCronExpression ? { cronExpression: nextCronExpression } : {}),
+      ...(timeZoneChanged ? { timeZone: nextTimeZone } : {}),
+      ...(minIntervalChanged ? { minIntervalSeconds: patch.minIntervalSeconds } : {}),
+      ...(expiresAtChanged && patch.expiresAt ? { expiresAt: patch.expiresAt } : {}),
+      ...(filtersChanged && nextFilters?.length ? { payloadFilters: nextFilters } : {}),
+      ...(composioChanged && nextComposio ? { composio: nextComposio } : {}),
+    }
+    const updated: AgentTrigger = {
+      ...trigger,
+      ...$set,
+      configRevision: currentConfigRevision + 1,
+    }
+
+    if (expiresAtChanged && patch.expiresAt === null) delete updated.expiresAt
+
+    // Re-assert the revision in the same write, so an update that raced another
+    // edit or a deletion cannot apply on top of it.
+    const update: UpdateFilter<AgentTrigger> = { $set }
+    const $unset: Record<string, true> = {}
+
+    // A missed-run marker belongs to the schedule it was raised for.
+    if (cronChanged || timeZoneChanged || enabledChanged) $unset.missedRunAt = true
+    // The reason it was paused for, which its owner has now acted on.
+    if (enabledChanged && nextEnabled) $unset.executionAuthorizationError = true
+    if (expiresAtChanged && patch.expiresAt === null) $unset.expiresAt = true
+    if (filtersChanged && !nextFilters?.length) $unset.payloadFilters = true
+    if (Object.keys($unset).length > 0) {
+      update.$unset = $unset
+    }
+    update.$inc = { configRevision: 1 }
+    const written = await writeTrigger(
+      { before: trigger, after: updated, by: changedBy(actor) },
+      async (session) =>
+        (
+          await agentTriggers().updateOne(
+            { _id, ...triggerConfigRevisionFilter(currentConfigRevision) },
+            update,
+            { session },
+          )
+        ).matchedCount > 0,
+    )
+
+    if (!written && startsInstance && nextComposio?.triggerInstanceId !== previousInstanceId)
+      await releaseComposioInstanceLocked(nextComposio)
+
+    return { written, updated }
+  }
+  const { written, updated } =
+    startsInstance && nextComposio
+      ? await withComposioInstanceLock(nextComposio, persist)
+      : await persist()
 
   if (!written) {
-    if (nextComposio?.triggerInstanceId !== previousInstanceId)
-      await releaseComposioInstance(nextComposio?.triggerInstanceId)
     const current = await agentTriggers().findOne({ _id })
 
     throw new AppError(
@@ -207,8 +223,8 @@ export async function updateTrigger(
   }
 
   // Its old instance, when the new config made another, or the one it just stopped using.
-  if (previousInstanceId !== nextComposio?.triggerInstanceId || (enabledChanged && !nextEnabled))
-    await releaseComposioInstance(previousInstanceId)
+  if (previousInstanceId && previousInstanceId !== updated.composio?.triggerInstanceId)
+    await releaseComposioInstance(trigger.composio, _id)
 
   const reconcileCron =
     trigger.triggerType === 'cron' && (cronChanged || timeZoneChanged || enabledChanged)

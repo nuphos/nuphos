@@ -48,10 +48,15 @@ useModels({
 
 const delivered: { trigger: AgentTrigger; payload: unknown }[] = []
 let outcome: delivery.DeliveryOutcome = { kind: 'fired' }
+// What a Trigger answers, by its name, ahead of `outcome`; a function throws.
+let outcomeByName: Record<string, delivery.DeliveryOutcome | (() => never)> = {}
 const deliverSpy = spyOn(delivery, 'deliverToTrigger').mockImplementation((trigger, payload) => {
   delivered.push({ trigger, payload })
+  const own = outcomeByName[trigger.name]
 
-  return Promise.resolve(outcome)
+  if (typeof own === 'function') return Promise.reject(new Error('delivery failed'))
+
+  return Promise.resolve(own ?? outcome)
 })
 const paused: string[] = []
 const pauseSpy = spyOn(composioService, 'pauseComposioTriggersForAccount').mockImplementation(
@@ -143,6 +148,7 @@ beforeEach(() => {
   delivered.length = 0
   paused.length = 0
   outcome = { kind: 'fired' }
+  outcomeByName = {}
 })
 
 describe('POST /webhooks/composio', () => {
@@ -179,6 +185,39 @@ describe('POST /webhooks/composio', () => {
     expect((await post(mailEvent(), { id: 'retried' })).status).toBe(429)
     outcome = { kind: 'fired' }
     expect((await post(mailEvent(), { id: 'retried' })).status).toBe(200)
+    expect(delivered).toHaveLength(2)
+  })
+
+  test('a retry reaches only the Trigger that refused the delivery', async () => {
+    triggers = [trigger({ name: 'took' }), trigger({ name: 'refused' })]
+    outcomeByName = { refused: { kind: 'retry', retryAfterSeconds: 30, reason: 'cooldown' } }
+    expect((await post(mailEvent(), { id: 'partial' })).status).toBe(429)
+    expect(delivered.map((d) => d.trigger.name)).toEqual(['took', 'refused'])
+
+    delivered.length = 0
+    outcomeByName = {}
+    expect((await post(mailEvent(), { id: 'partial' })).status).toBe(200)
+    expect(delivered.map((d) => d.trigger.name)).toEqual(['refused'])
+  })
+
+  test('calls a delivery a duplicate only when every Trigger already took it', async () => {
+    triggers = [trigger({ name: 'a' }), trigger({ name: 'b' })]
+    await post(mailEvent(), { id: 'twice' })
+    const res = await post(mailEvent(), { id: 'twice' })
+
+    expect(await res.json()).toMatchObject({ skipped: true, reason: 'duplicate' })
+    expect(delivered).toHaveLength(2)
+  })
+
+  test('a delivery that threw is let through again', async () => {
+    outcomeByName = {
+      mail: () => {
+        throw new Error('unused')
+      },
+    }
+    expect((await post(mailEvent(), { id: 'threw' })).status).toBeGreaterThanOrEqual(500)
+    outcomeByName = {}
+    expect((await post(mailEvent(), { id: 'threw' })).status).toBe(200)
     expect(delivered).toHaveLength(2)
   })
 

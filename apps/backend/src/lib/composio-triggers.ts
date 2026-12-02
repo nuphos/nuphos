@@ -22,8 +22,13 @@ type EventSpec = {
    * own credential. Nothing a misrouted event could leak (a subject, a sender, a body).
    */
   ids: string[]
-  /** Fields payload filters may test, besides the ids. Tested, never passed on. */
-  filterable: (data: Record<string, unknown>) => Record<string, string>
+  /**
+   * Fields payload filters may test besides the ids, each read from the event. Tested, never
+   * passed on. A field ending in `_email` is an address, compared in lower case.
+   */
+  filters: Record<string, (data: Record<string, unknown>) => unknown>
+  /** How the Trigger reads where a schedule would be. */
+  description: string
 }
 
 const text = (max: number): ConfigField => ({ kind: 'string', max })
@@ -53,7 +58,8 @@ export const COMPOSIO_EVENTS = {
     provider: 'gmail',
     config: { query: text(500), labelIds: text(200) },
     ids: ['message_id', 'thread_id'],
-    filterable: (data) => strings({ sender_email: emailAddress(data.sender) }),
+    filters: { sender_email: (data) => emailAddress(data.sender) },
+    description: 'When a new email arrives',
   },
   'google-calendar.event_starting_soon': {
     slug: 'GOOGLECALENDAR_EVENT_STARTING_SOON_TRIGGER',
@@ -63,28 +69,32 @@ export const COMPOSIO_EVENTS = {
       minutesBeforeStart: { kind: 'integer', min: 1, max: 1440 },
     },
     ids: ['event_id', 'calendar_id'],
-    filterable: (data) => strings({ organizer_email: emailAddress(data.organizer_email) }),
+    filters: { organizer_email: (data) => emailAddress(data.organizer_email) },
+    description: 'When a calendar event is about to start',
   },
   'google-calendar.event_created': {
     slug: 'GOOGLECALENDAR_GOOGLE_CALENDAR_EVENT_CREATED_TRIGGER',
     provider: 'google-calendar',
     config: { calendarId: text(200) },
     ids: ['event_id', 'calendar_id'],
-    filterable: (data) => strings({ organizer_email: emailAddress(data.organizer_email) }),
+    filters: { organizer_email: (data) => emailAddress(data.organizer_email) },
+    description: 'When a calendar event is created',
   },
   'google-calendar.event_updated': {
     slug: 'GOOGLECALENDAR_GOOGLE_CALENDAR_EVENT_UPDATED_TRIGGER',
     provider: 'google-calendar',
     config: { calendarId: text(200) },
     ids: ['event_id', 'calendar_id'],
-    filterable: (data) => strings({ change_type: data.change_type }),
+    filters: { change_type: (data) => data.change_type },
+    description: 'When a calendar event changes',
   },
   'google-calendar.event_canceled': {
     slug: 'GOOGLECALENDAR_EVENT_CANCELED_DELETED_TRIGGER',
     provider: 'google-calendar',
     config: { calendarId: text(200) },
     ids: ['event_id'],
-    filterable: () => ({}),
+    filters: {},
+    description: 'When a calendar event is canceled',
   },
 } as const satisfies Record<string, EventSpec>
 
@@ -95,6 +105,13 @@ export const isComposioTriggerEvent = (value: unknown): value is ComposioTrigger
   typeof value === 'string' && Object.hasOwn(COMPOSIO_EVENTS, value)
 
 export const composioEventSpec = (event: ComposioTriggerEvent): EventSpec => COMPOSIO_EVENTS[event]
+
+/** The paths a payload filter of the event may test: the payload handed on and its filters. */
+export const composioFilterPaths = (event: ComposioTriggerEvent): string[] => {
+  const spec = composioEventSpec(event)
+
+  return ['event', ...spec.ids, ...Object.keys(spec.filters)]
+}
 
 /** Composio event Triggers need both the API key and the webhook subscription's secret. */
 export const composioTriggersConfigured = () =>
@@ -152,7 +169,14 @@ export function composioEventPayload(
 export function composioFilterView(event: ComposioTriggerEvent, data: unknown) {
   const record = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
 
-  return { ...composioEventPayload(event, data), ...composioEventSpec(event).filterable(record) }
+  const { filters } = composioEventSpec(event)
+
+  return {
+    ...composioEventPayload(event, data),
+    ...strings(
+      Object.fromEntries(Object.entries(filters).map(([key, read]) => [key, read(record)])),
+    ),
+  }
 }
 
 /**
@@ -189,17 +213,17 @@ const upstreamStatus = (error: unknown) =>
     ? (error.details as { upstreamStatus?: number } | undefined)?.upstreamStatus
     : undefined
 
-/** Stops events without forgetting the instance; a missing one is already stopped. */
-export async function disableComposioTrigger(triggerInstanceId: string): Promise<void> {
-  try {
-    await composioRequest(
-      'PATCH',
-      `/trigger_instances/manage/${encodeURIComponent(triggerInstanceId)}`,
-      { status: 'disable' },
-    )
-  } catch (error) {
-    if (upstreamStatus(error) !== 404) throw error
-  }
+/**
+ * Whether the connected account still works. An expired one keeps its id until its owner
+ * reconnects, so a Trigger paused for the expiry must not be turned back on before that.
+ */
+export async function composioAccountActive(connectedAccountId: string): Promise<boolean> {
+  const account = await composioRequest<{ status?: string }>(
+    'GET',
+    `/connected_accounts/${encodeURIComponent(connectedAccountId)}`,
+  )
+
+  return account.status === 'ACTIVE'
 }
 
 /** Deletes the instance for good; a missing one is already gone. */
@@ -215,7 +239,7 @@ export async function deleteComposioTrigger(triggerInstanceId: string): Promise<
 }
 
 /** How old a delivery may be: Composio's SDK refuses the same. */
-export const COMPOSIO_SIGNATURE_TOLERANCE_SECONDS = 300
+const COMPOSIO_SIGNATURE_TOLERANCE_SECONDS = 300
 
 /**
  * Whether a delivery was signed with the project's secret: HMAC-SHA256 over

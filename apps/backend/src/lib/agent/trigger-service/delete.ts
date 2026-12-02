@@ -6,7 +6,7 @@ import { agentTriggers, triggerConfigRevisionFilter } from '../trigger-db'
 import { changedBy, writeTrigger } from '../trigger-history'
 import { unscheduleCronTrigger } from '../trigger-scheduler'
 
-import { releaseComposioInstance } from './composio'
+import { releaseComposioInstance } from './composio-instance'
 import { parseTriggerId } from './shared'
 
 import type { TriggerActor } from '../trigger-access'
@@ -43,7 +43,7 @@ export async function deleteTrigger(triggerId: string, actor: TriggerActor): Pro
     throw new AppError(409, 'trigger_changed', 'Trigger changed concurrently; reload it and retry')
   }
   // After the row, which the endpoint routes by: a late event then finds nothing to wake.
-  await releaseComposioInstance(trigger.composio?.triggerInstanceId)
+  await releaseComposioInstance(trigger.composio, trigger._id)
   if (trigger.triggerType === 'cron') {
     await unscheduleCronTrigger(triggerId).catch((err: unknown) => {
       logError('agent.trigger.delete_unschedule_failed', err, { trigger_id: triggerId })

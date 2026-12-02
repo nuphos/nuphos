@@ -1,3 +1,4 @@
+import { deliveryRunKind } from '@/lib/agent/conversation-trigger-run'
 import { fireTrigger } from '@/lib/agent/trigger-executor'
 import { TRIGGER_PAUSED } from '@/lib/agent/trigger-executor-authorization'
 import { claimWindow } from '@/lib/agent/trigger-held-claim'
@@ -9,10 +10,6 @@ import type { AgentTrigger } from '@/lib/agent/trigger-db'
 import type { Context } from 'hono'
 
 const QUEUE_RETRY_SECONDS = 30
-
-/** A run an account event (email, calendar) started reads as one, not as a webhook. */
-export const deliveryRunKind = (trigger: AgentTrigger) =>
-  trigger.triggerType === 'composio' ? ('event' as const) : ('webhook' as const)
 
 export type DeliveryOutcome =
   | { kind: 'fired' }
@@ -47,7 +44,9 @@ export async function deliverToTrigger(
     fired = claim.payload
   }
   try {
-    const { run } = await fireTrigger(trigger, fired, { runKind: deliveryRunKind(trigger) })
+    const { run } = await fireTrigger(trigger, fired, {
+      runKind: deliveryRunKind(trigger.triggerType),
+    })
 
     // Accepted: the turn runs in the background, after the sender has its answer.
     void run.catch((err: unknown) => {

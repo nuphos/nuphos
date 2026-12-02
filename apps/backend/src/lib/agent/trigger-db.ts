@@ -3,6 +3,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { db } from '@/lib/db'
 import { logError } from '@/lib/observability'
 
+import { TRIGGER_TYPES } from './trigger-db-types'
+
 import type { AgentTrigger } from './trigger-db-types'
 import type { Collection } from 'mongodb'
 
@@ -14,6 +16,7 @@ export type {
   TriggerSourceContext,
   TriggerType,
 } from './trigger-db-types'
+export { TRIGGER_TYPES } from './trigger-db-types'
 
 const COLLECTION = 'agent_triggers'
 
@@ -22,14 +25,12 @@ export const agentTriggers = (): Collection<AgentTrigger> =>
 
 /** Excludes rows left by the removed database-alert feature, which must never be listed or run. */
 export const liveTriggerShapeFilter = {
-  triggerType: { $in: ['cron', 'webhook', 'composio'] as AgentTrigger['triggerType'][] },
+  triggerType: { $in: [...TRIGGER_TYPES] },
   databaseAlert: { $exists: false },
 }
 
 export function isRetiredTriggerShape(trigger: AgentTrigger): boolean {
-  return (
-    !['cron', 'webhook', 'composio'].includes(trigger.triggerType) || 'databaseAlert' in trigger
-  )
+  return !TRIGGER_TYPES.includes(trigger.triggerType) || 'databaseAlert' in trigger
 }
 
 /** Mongo selector that treats legacy triggers without a revision as zero. */

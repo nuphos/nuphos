@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
-import { buildTriggerRunStamp, normalizeConversationTriggerRun } from './conversation-trigger-run'
+import {
+  buildTriggerRunStamp,
+  deliveryRunKind,
+  normalizeConversationTriggerRun,
+} from './conversation-trigger-run'
 
 // The stamp decides where a conversation lives: stamped ones are a Trigger's
 // run history, unstamped ones are Chats. Reading it back has to be strict about
@@ -53,5 +57,12 @@ describe('buildTriggerRunStamp', () => {
       id: TRIGGER,
       kind: 'scheduled',
     })
+  })
+})
+
+describe('deliveryRunKind', () => {
+  test('an account event is an event run, any other delivery a webhook run', () => {
+    expect(deliveryRunKind('composio')).toBe('event')
+    expect(deliveryRunKind('webhook')).toBe('webhook')
   })
 })

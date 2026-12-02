@@ -1,3 +1,5 @@
+import { COMPOSIO_EVENTS, isComposioTriggerEvent } from '@/lib/composio-triggers'
+
 function hourlyDescription(minute: string, hour: string): string | undefined {
   if (hour === '*') {
     if (minute === '*') return 'Every minute'
@@ -44,14 +46,6 @@ function describeCron(expression: string): string {
   return fallback
 }
 
-const COMPOSIO_DESCRIPTIONS: Record<string, string> = {
-  'gmail.new_message': 'When a new email arrives',
-  'google-calendar.event_starting_soon': 'When a calendar event is about to start',
-  'google-calendar.event_created': 'When a calendar event is created',
-  'google-calendar.event_updated': 'When a calendar event changes',
-  'google-calendar.event_canceled': 'When a calendar event is canceled',
-}
-
 export function triggerScheduleDescription(trigger: {
   triggerType: string
   cronExpression?: string
@@ -59,7 +53,9 @@ export function triggerScheduleDescription(trigger: {
   composio?: { event: string }
 }): string {
   if (trigger.triggerType === 'composio')
-    return COMPOSIO_DESCRIPTIONS[trigger.composio?.event ?? ''] ?? 'When an account event arrives'
+    return isComposioTriggerEvent(trigger.composio?.event)
+      ? COMPOSIO_EVENTS[trigger.composio.event].description
+      : 'When an account event arrives'
   if (trigger.triggerType !== 'cron') return 'When a webhook arrives'
 
   const description = describeCron(trigger.cronExpression ?? '')

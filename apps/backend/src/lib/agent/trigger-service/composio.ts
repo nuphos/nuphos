@@ -1,10 +1,10 @@
 import { ObjectId } from 'mongodb'
 
 import {
+  composioAccountActive,
   composioEventSpec,
   composioTriggersConfigured,
   deleteComposioTrigger,
-  disableComposioTrigger,
   isComposioTriggerEvent,
   parseComposioTriggerConfig,
   upsertComposioTrigger,
@@ -19,9 +19,11 @@ import { isBot } from '../db/access'
 import { agentTriggers } from '../trigger-db'
 import { pauseTrigger } from '../trigger-executor-authorization'
 
+import { withComposioInstanceLock } from './composio-instance'
+
 import type { ComposioTriggerBinding } from '../trigger-db'
 
-export type ComposioTriggerInput = { event?: unknown; credentialId?: unknown; config?: unknown }
+type ComposioTriggerInput = { event?: unknown; credentialId?: unknown; config?: unknown }
 
 /**
  * The binding a new Composio Trigger gets, checked against everything it may
@@ -117,6 +119,14 @@ export async function assertComposioBindingCurrent(
       'The account this Trigger watched was disconnected; create a new Trigger after reconnecting it',
     )
   }
+  // Expiry leaves the credential holding the same account until its owner reconnects it.
+  if (!(await composioAccountActive(binding.connectedAccountId))) {
+    throw new AppError(
+      400,
+      'composio_credential_required',
+      'The account this Trigger watches needs to be reconnected before the Trigger can run again',
+    )
+  }
 }
 
 /** Starts (or restarts) the binding's Composio instance and returns the binding with its id. */
@@ -142,38 +152,6 @@ export async function startComposioInstance(
 }
 
 /**
- * Composio upserts by event, account and config, so two Triggers with the same
- * three share one instance. Each is released only by the last Trigger holding
- * it: deleted once none holds it, disabled once none that holds it is on.
- */
-export async function releaseComposioInstance(
-  triggerInstanceId: string | undefined,
-  exceptTriggerId?: ObjectId,
-): Promise<void> {
-  if (!triggerInstanceId) return
-  try {
-    const holders = await agentTriggers()
-      .find(
-        {
-          'composio.triggerInstanceId': triggerInstanceId,
-          ...(exceptTriggerId ? { _id: { $ne: exceptTriggerId } } : {}),
-        },
-        { projection: { enabled: 1 } },
-      )
-      .toArray()
-
-    if (holders.length === 0) await deleteComposioTrigger(triggerInstanceId)
-    else if (!holders.some((holder) => holder.enabled))
-      await disableComposioTrigger(triggerInstanceId)
-  } catch (error) {
-    // Best effort: an instance left running only sends events the endpoint drops.
-    logError('agent.trigger.composio_release_failed', error, {
-      trigger_instance_id: triggerInstanceId,
-    })
-  }
-}
-
-/**
  * A connection that is gone or expired can wake nothing again: every Trigger
  * watching it is paused, with the reason shown on it, and its instance deleted.
  * A reconnect makes a new connection, so the owner creates a new Trigger.
@@ -185,10 +163,12 @@ export async function pauseComposioTriggersForAccount(
   const triggers = await agentTriggers()
     .find({ triggerType: 'composio', 'composio.connectedAccountId': connectedAccountId })
     .toArray()
-  const instances = new Set<string>()
+  const instances = new Map<string, ComposioTriggerBinding>()
 
   for (const trigger of triggers) {
-    if (trigger.composio?.triggerInstanceId) instances.add(trigger.composio.triggerInstanceId)
+    const binding = trigger.composio
+
+    if (binding?.triggerInstanceId) instances.set(binding.triggerInstanceId, binding)
     if (trigger.enabled)
       await pauseTrigger(trigger, reason, new Date()).catch((error: unknown) => {
         logError('agent.trigger.composio_pause_failed', error, {
@@ -196,9 +176,11 @@ export async function pauseComposioTriggersForAccount(
         })
       })
   }
-  for (const id of instances) {
-    await deleteComposioTrigger(id).catch((error: unknown) => {
-      logError('agent.trigger.composio_release_failed', error, { trigger_instance_id: id })
-    })
+  for (const [id, binding] of instances) {
+    await withComposioInstanceLock(binding, () => deleteComposioTrigger(id)).catch(
+      (error: unknown) => {
+        logError('agent.trigger.composio_release_failed', error, { trigger_instance_id: id })
+      },
+    )
   }
 }

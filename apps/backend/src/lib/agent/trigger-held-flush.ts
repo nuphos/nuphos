@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb'
 
 import { logError, logEvent } from '@/lib/observability'
 
+import { deliveryRunKind } from './conversation-trigger-run'
 import { agentTriggers } from './trigger-db'
 import { fireTrigger } from './trigger-executor'
 import { claimWindow } from './trigger-held-claim'
@@ -26,7 +27,7 @@ export async function flushHeldDeliveries(
 
   logEvent('info', 'webhook.held_fired', { trigger_id: triggerId, deliveries })
   const { run } = await fireTrigger(trigger, claim.payload, {
-    runKind: trigger.triggerType === 'composio' ? 'event' : 'webhook',
+    runKind: deliveryRunKind(trigger.triggerType),
   }).catch((error: unknown) => {
     logError('webhook.held_lost', error, { trigger_id: triggerId, deliveries })
 

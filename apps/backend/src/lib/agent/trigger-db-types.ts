@@ -4,7 +4,9 @@ import type { TriggerCredentialMode } from './trigger-credential-access'
 import type { PayloadFilter } from './trigger-payload-filter'
 import type { ObjectId } from 'mongodb'
 
-export type TriggerType = 'cron' | 'webhook' | 'composio'
+export const TRIGGER_TYPES = ['cron', 'webhook', 'composio'] as const
+
+export type TriggerType = (typeof TRIGGER_TYPES)[number]
 
 /**
  * A Trigger woken by a Composio event on its owner's own Gmail or Google

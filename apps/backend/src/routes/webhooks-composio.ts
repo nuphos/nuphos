@@ -34,9 +34,9 @@ const REPLAY_WINDOW_MS = 10 * 60 * 1000
 
 const seen = new Map<string, number>()
 
-/** Claims a delivery id once; without Redis, in this process only. */
-async function claimDelivery(webhookId: string): Promise<boolean> {
-  const key = `composio:webhook:${webhookId}`
+/** Claims a delivery to one Trigger once; without Redis, in this process only. */
+async function claimDelivery(claim: string): Promise<boolean> {
+  const key = `composio:webhook:${claim}`
 
   if (redisEnabled()) return claimRun(key, REPLAY_WINDOW_MS)
   const now = Date.now()
@@ -49,8 +49,8 @@ async function claimDelivery(webhookId: string): Promise<boolean> {
 }
 
 /** Lets Composio's retry of a delivery we refused through. */
-async function releaseDelivery(webhookId: string): Promise<void> {
-  const key = `composio:webhook:${webhookId}`
+async function releaseDelivery(claim: string): Promise<void> {
+  const key = `composio:webhook:${claim}`
 
   if (redisEnabled()) await getRedis().del(key)
   else seen.delete(key)
@@ -93,9 +93,6 @@ composioWebhookRoutes.post('/', async (c) => {
     logEvent('warn', 'composio_webhook.rejected', { reason: verdict })
     throw new AppError(401, 'invalid_signature', 'Webhook signature missing, incorrect or stale')
   }
-  if (!(await claimDelivery(webhookId))) {
-    return c.json({ ok: true, skipped: true, reason: 'duplicate' }, 200)
-  }
   let envelope: Envelope
 
   try {
@@ -103,6 +100,7 @@ composioWebhookRoutes.post('/', async (c) => {
   } catch {
     return c.json({ ok: true, skipped: true, reason: 'invalid_json' }, 200)
   }
+  // Pausing is idempotent, so a repeated expiry needs no claim.
   if (envelope.type === 'composio.connected_account.expired') {
     const accountId = str((envelope.data as { id?: unknown } | undefined)?.id)
 
@@ -132,25 +130,41 @@ composioWebhookRoutes.post('/', async (c) => {
     return c.json({ ok: true, skipped: true, reason: 'unknown_trigger' }, 200)
   }
   const outcomes: DeliveryOutcome[] = []
+  let replayed = 0
 
-  try {
-    for (const trigger of triggers) {
-      const outcome = await deliverEvent(trigger, { accountId, slug, data: envelope.data })
+  // Claimed per Trigger, so Composio's retry of a delivery some Triggers refused or failed on
+  // reaches those, and only those: the ones that took it read the retry as a replay.
+  for (const trigger of triggers) {
+    const claim = `${webhookId}:${String(trigger._id)}`
 
-      if (outcome) outcomes.push(outcome)
+    if (!(await claimDelivery(claim))) {
+      replayed++
+      continue
     }
-  } catch (error) {
-    // A 5xx is retried by Composio; the retry must not read as a replay.
-    if (outcomes.length === 0) await releaseDelivery(webhookId)
-    throw error
-  }
-  // Composio retries what was refused, and nothing was fired twice: only when every Trigger it
-  // reached refused it for now. Otherwise those that took it keep it.
-  if (outcomes.length > 0 && outcomes.every((outcome) => outcome.kind === 'retry')) {
-    await releaseDelivery(webhookId)
-    const wait = Math.min(...outcomes.map((o) => (o.kind === 'retry' ? o.retryAfterSeconds : 0)))
+    let outcome: DeliveryOutcome | null
 
-    return refuse(c, wait, outcomes[0]!.kind === 'retry' ? outcomes[0]!.reason : 'retry')
+    try {
+      outcome = await deliverEvent(trigger, { accountId, slug, data: envelope.data })
+    } catch (error) {
+      // A 5xx is retried by Composio; for this Trigger and the ones after it, that is no replay.
+      await releaseDelivery(claim)
+      throw error
+    }
+    if (outcome?.kind === 'retry') await releaseDelivery(claim)
+    if (outcome) outcomes.push(outcome)
+  }
+  const retries = outcomes.flatMap((outcome) => (outcome.kind === 'retry' ? [outcome] : []))
+
+  if (retries.length > 0) {
+    const wait = Math.min(...retries.map((outcome) => outcome.retryAfterSeconds))
+
+    return refuse(c, wait, retries[0]!.reason)
+  }
+  if (outcomes.length === 0) {
+    return c.json(
+      { ok: true, skipped: true, ...(replayed === triggers.length ? { reason: 'duplicate' } : {}) },
+      200,
+    )
   }
 
   return outcomes.length === 1
