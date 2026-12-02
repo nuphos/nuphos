@@ -9,7 +9,7 @@ import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
-import { errorTelemetryProperties, logError, logEvent } from '@/lib/observability'
+import { errorTelemetryProperties, logEvent } from '@/lib/observability'
 import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import {
   disconnectBinding,
@@ -145,53 +145,27 @@ export async function persistVercelBinding(
   draft: Draft,
   access: BindingAccess,
 ): Promise<Record<string, string>> {
-  const doc = await teamByosBindings().findOne(
-    { _id: teamId },
-    { projection: { vercelIntegrations: 1 } },
-  )
-  const existing = doc?.vercelIntegrations?.find(
-    (binding) =>
-      binding.vercelUserId === draft.vercelUserId && binding.authorizedBy === draft.authorizedBy,
-  )
+  // Every grant is its own binding: one Vercel user can install into several scopes
+  // (personal and teams), so matching on the user would replace a working connection.
   const binding: VercelIntegrationBinding = {
     ...draft,
-    id: existing?.id ?? new ObjectId(),
-    label: existing?.label ?? draft.handle,
-    createdAt: existing?.createdAt ?? new Date(),
-    access: existing?.access ?? access,
+    id: new ObjectId(),
+    label: draft.handle,
+    createdAt: new Date(),
+    access,
   }
+  // `$push` owns vercelIntegrations here, so the insert defaults must not set it too.
+  const { vercelIntegrations: _pushed, ...insertDefaults } = emptyTeamByosBindings()
 
-  if (existing) {
-    const result = await teamByosBindings().updateOne(
-      { _id: teamId, 'vercelIntegrations.id': existing.id },
-      { $set: { 'vercelIntegrations.$': binding, updatedAt: new Date() } },
-    )
-
-    if (!result.matchedCount)
-      throw new AppError(
-        409,
-        'vercel_reconnect_conflict',
-        'Vercel connection changed during authorization. Try again.',
-      )
-    if (existing.composioAccountId !== binding.composioAccountId) {
-      await deleteComposioAccount(existing.composioAccountId).catch((error: unknown) => {
-        logError('vercel.previous_connection_cleanup_failed', error)
-      })
-    }
-  } else {
-    // `$push` owns vercelIntegrations here, so the insert defaults must not set it too.
-    const { vercelIntegrations: _pushed, ...insertDefaults } = emptyTeamByosBindings()
-
-    await teamByosBindings().updateOne(
-      { _id: teamId },
-      {
-        $push: { vercelIntegrations: binding },
-        $set: { updatedAt: new Date() },
-        $setOnInsert: insertDefaults,
-      },
-      { upsert: true },
-    )
-  }
+  await teamByosBindings().updateOne(
+    { _id: teamId },
+    {
+      $push: { vercelIntegrations: binding },
+      $set: { updatedAt: new Date() },
+      $setOnInsert: insertDefaults,
+    },
+    { upsert: true },
+  )
 
   return {
     binding_id: binding.id.toHexString(),

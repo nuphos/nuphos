@@ -51,21 +51,22 @@ describe('Vercel authorization cancel', () => {
 })
 
 describe('Vercel bindings', () => {
-  test('reconnecting preserves the selected binding and explicit ACL', async () => {
+  test('a second grant by the same Vercel user keeps the first connection', async () => {
     const first = await persistVercelBinding(TEAM, draft, createBinderOnlyAccess(MEMBER))
-
-    s.stored[0]!.access!.memberAllowList = ['chosen-member']
     const second = await persistVercelBinding(
       TEAM,
-      { ...draft, composioAccountId: 'ca_reconnected' },
+      { ...draft, composioAccountId: 'ca_other_scope' },
       createBinderOnlyAccess(MEMBER),
     )
 
-    expect(second.binding_id).toBe(first.binding_id)
-    expect(s.stored).toHaveLength(1)
-    expect(s.stored[0]!.access!.memberAllowList).toEqual(['chosen-member'])
-    expect(s.calls).toContain('/api/v3.1/connected_accounts/ca_fixture')
+    expect(second.binding_id).not.toBe(first.binding_id)
+    expect(s.stored.map((binding) => binding.composioAccountId)).toEqual([
+      'ca_fixture',
+      'ca_other_scope',
+    ])
+    expect(s.calls).not.toContain('/api/v3.1/connected_accounts/ca_fixture')
   })
+
   test('public metadata does not expose the Composio connection or credentials', () => {
     const view = publicView({
       id: new ObjectId(),
