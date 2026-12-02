@@ -34,13 +34,14 @@ function localFiles(file: string): string[] {
   return paths.filter((path) => !path.startsWith('..') && existsSync(join(here, path)))
 }
 
-// Every file under scripts/e2e the given files load, the files included.
+// Every file under scripts/e2e the given files load, the files included. It does not walk into
+// the files in `decides`: they pick what runs, and through shards.ts they name every scenario.
 export function closure(files: string[]): Set<string> {
   const seen = new Set<string>()
   const queue = [...files]
 
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-    if (seen.has(file) || !existsSync(join(here, file))) continue
+    if (seen.has(file) || decides.has(file) || !existsSync(join(here, file))) continue
     seen.add(file)
     queue.push(...localFiles(file))
   }
@@ -75,7 +76,8 @@ export function shardRoots(
     const body = list.exec(run)?.[1]
 
     if (!body) throw new Error(`shards.ts has no scenario list for shard ${key}`)
-    const names = [...body.matchAll(/^ {2}(?:\.\.\.)?(\w+),$/gmu)].map((m) => m[1])
+    // Every imported name the list uses, so a scenario written inline counts as well.
+    const names = [...body.matchAll(/\b\w+\b/gu)].map((m) => m[0])
 
     roots.set(key, [...new Set(names.flatMap((name) => fileOf.get(name) ?? []))])
   }
