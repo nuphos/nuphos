@@ -88,7 +88,8 @@ async function runtimeWhere(runtimeId: string | null | undefined): Promise<strin
 
   if (!device) return 'inside the team sandbox'
 
-  // Whether its host can hand a screen over: a computer card needs it (computer-desktop.ts).
+  // Whether its host can hand a screen over: a computer card for this computer needs it
+  // (computer-desktop.ts).
   const desktopOpen = presence?.status?.desktopOpen === true
   // A Mac, or a Linux computer on X11, hands its own screen over (mac-screen.ts); a Mac from
   // before #5321 does not say so.
@@ -101,7 +102,7 @@ async function runtimeWhere(runtimeId: string | null | undefined): Promise<strin
       ? ''
       : desktopOpen
         ? '; a sign-in, human check or other step only the user can do goes on this computer’s screen (a page with local_browser show), handed to them with a request_user_decision `computer` card so they can take over from wherever they are'
-        : '; this computer has no screen to hand over, so a request_user_decision `computer` card is refused here: for a sign-in or human check only the user can do, ask for what they can type with a `credential` card, or tell them plainly it cannot be shown to them from this computer'
+        : '; this computer has no screen to hand over: for a sign-in or human check only the user can do, open it on another computer selected for this conversation that has one and hand it over with a request_user_decision `computer` card, its deviceId in `device`; with none, ask for what they can type with a `credential` card, or tell them plainly it cannot be shown to them'
 
   const card = COMPUTER_CARDS
     ? '; a sign-in or human check only the user can do is handed to them with a request_user_decision `computer` card for the computer its page is open on, this desktop or another'

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { before, mock, test } from 'node:test'
 
-import type { runBrowserCall as RunBrowserCall } from './browser-tabs.ts'
 import type { BrowserCall } from './browser-stream.ts'
+import type { runBrowserCall as RunBrowserCall } from './browser-tabs.ts'
 
 type Tab = { id: string; kind: string; title: string; href: string; url?: string }
 
@@ -72,14 +72,16 @@ before(async () => {
       app: { on: () => {}, off: () => {} },
       BrowserWindow: { getAllWindows: () => [window] },
       ipcMain: { on: () => {} },
+      nativeImage: {},
       net: { request: () => ({}) },
       session: { fromPartition: () => ({}) },
       webContents: { getAllWebContents: () => [] },
     },
   })
-  mock.module('../browser-extensions/host.ts', { namedExports: { extensionHost: () => null } })
   mock.module('../browser-extensions/manage.ts', { namedExports: { browserSession: () => ({}) } })
-  mock.module('../window-session.ts', { namedExports: { isAppQuitting: () => false } })
+  mock.module('../windows.ts', {
+    namedExports: { createWindow: () => window, focusedAppWindow: () => window },
+  })
   mock.module('./download-notice.ts', { namedExports: { showDownloadNotice: () => {} } })
   ;({ runBrowserCall } = await import('./browser-tabs.ts'))
 })

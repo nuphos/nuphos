@@ -7,7 +7,7 @@ export type LocalTerminalEvent =
 export type TerminalTarget = { teamId: string; sessionId: string }
 
 /**
- * A conversation's desktop on its Box: the X display the Box gave it. `deviceId` names
+ * A conversation's desktop on its Box: the X display it uses there. `deviceId` names
  * another computer a `computer` card hands over; display numbers are per computer.
  */
 export type DesktopTarget = TerminalTarget & { display: number; deviceId?: string }

@@ -48,6 +48,7 @@ export type AddIntegrationKey =
   | 'notion'
   | 'figma'
   | 'supabase'
+  | 'vercel'
   | 'upstash'
   | 'resend'
   | 'instabox'
@@ -109,6 +110,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   notion: { name: 'Notion', description: t('Pages, databases & docs.') },
   figma: { name: 'Figma', description: t('Design files, frames & comments.') },
   supabase: { name: 'Supabase', description: t('Projects, tables, logs & read-only SQL.') },
+  vercel: { name: 'Vercel', description: t('Projects, deployments, logs & domains.') },
   resend: { name: 'Resend', description: t('Send transactional email.') },
   instabox: {
     name: 'instabox',
@@ -144,6 +146,7 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   plaud: 'meeting notes recordings transcripts notepin',
   figma: 'design ui mockup prototype frames',
   supabase: 'postgres sql database',
+  vercel: 'deploy hosting nextjs',
   github: 'git',
   gitlab: 'git',
   jira: 'atlassian',

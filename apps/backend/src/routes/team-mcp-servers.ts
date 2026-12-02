@@ -4,7 +4,12 @@ import { z } from 'zod'
 
 import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
-import { MCP_SERVER_NAME_PATTERN, mcpServerUrlReason, teamMcpServers } from '@/lib/mcp/team-servers'
+import {
+  MCP_SERVER_NAME_PATTERN,
+  mcpServerUrlReason,
+  reservedMcpServerName,
+  teamMcpServers,
+} from '@/lib/mcp/team-servers'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
@@ -19,8 +24,6 @@ const MAX_MCP_SERVERS = 20
 // Set by the HTTP client or the MCP transport, not by a stored credential.
 const RESERVED_HEADER =
   /^(host|content-length|content-type|transfer-encoding|connection|user-agent|accept-encoding)$/i
-// These names already identify the ACP servers Nuphos sends itself.
-const RESERVED_SERVER_NAME = new Set(['nuphos-credentials', 'nuphos-tools'])
 
 const url = z
   .string()
@@ -39,7 +42,7 @@ const serverName = z
     MCP_SERVER_NAME_PATTERN,
     'Name must start with a letter or digit and use only letters, digits, hyphens, and underscores',
   )
-  .refine((name) => !RESERVED_SERVER_NAME.has(name.toLowerCase()), 'This name is reserved')
+  .refine((name) => !reservedMcpServerName(name), 'This name is reserved')
 const headerName = z
   .string()
   .regex(/^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/, 'Invalid header name')

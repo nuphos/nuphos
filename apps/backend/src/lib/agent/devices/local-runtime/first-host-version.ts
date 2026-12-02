@@ -11,6 +11,8 @@ import {
 const FIRST_HOST: Partial<Record<LocalAgentProvider, { desktop: string; cli: string }>> = {
   cursor: { desktop: '0.137.0', cli: '0.30.0' },
   codebuddy: { desktop: '0.147.0', cli: '0.33.1' },
+  // The first that installs it; an older one only signs in one already installed.
+  antigravity: { desktop: '0.150.0', cli: '0.36.0' },
 }
 
 const below = (running: string | undefined, floor: string) =>

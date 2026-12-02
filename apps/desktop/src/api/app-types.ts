@@ -73,6 +73,8 @@ export type LocalAgentSessionInfo = {
   title: string
   subtitle: string
   updatedAt: string
+  /** Ids of listed sessions Claude Desktop started from this one as side sessions. */
+  children?: string[]
 }
 
 /** Outcome of importing a local Claude Code / Codex session as a Nuphos
@@ -83,6 +85,10 @@ export type LocalSessionImportResult = {
   messageCount: number
   /** Turns the import caps left out of the front of the transcript. */
   dropped: number
+  /** Side sessions imported under it, at any depth. */
+  children: number
+  /** Side sessions that could not be imported; what they started nests one level up. */
+  failed: number
 }
 
 /** A skill directory this computer already has, in `~/.claude/skills` (claude)

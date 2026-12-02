@@ -175,8 +175,8 @@ export async function runtimeDesktopTarget(
 }
 
 /**
- * The owner opens the desktop by hand: the Box claims a display from the same
- * pool the agent's desktop tool does, or answers the one already held (a Mac
+ * The owner opens the desktop by hand: the Box joins its one desktop as the
+ * agent's desktop tool does, starting it if it is not running yet (a Mac
  * hands over its screen). It then shows up in the runtime snapshot like any other.
  */
 export async function openRuntimeDesktop(

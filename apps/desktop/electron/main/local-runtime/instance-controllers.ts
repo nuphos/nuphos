@@ -56,7 +56,7 @@ export class InstanceControllers {
     this.changed = changed
     this.now = options.now ?? Date.now
     this.removeCredential = options.removeCredential ?? deleteClaudeKeychainEntry
-    this.defaults = options
+    this.defaults = { ...options, changed }
   }
 
   async load(userId: string | null): Promise<void> {
@@ -260,7 +260,7 @@ export class InstanceControllers {
     const named = method === 'remove' || method === 'commit' || method === 'reset'
 
     // The computer's own agent is named by its provider, an added one by its instance id.
-    if (named && body.instanceId === undefined)
+    if ((named || method === 'install') && body.instanceId === undefined)
       return defaultAgentRequest(this.deps, userId, method, body.provider, this.defaults)
     if (named || method === 'restart') return this.instanceRequest(method, body.instanceId, userId)
     if (isVaultMethod(method)) return vaultRequest(this, method, request, userId)

@@ -51,6 +51,7 @@ import { teamsRoutes } from '@/routes/teams'
 import { trelloAppRoutes } from '@/routes/trello-app'
 import { figmaAppRoutes } from '@/routes/figma-app'
 import { supabaseAppRoutes } from '@/routes/supabase-app'
+import { vercelAppRoutes } from '@/routes/vercel-app'
 import { vaultRoutes } from '@/routes/vault'
 import { webhooksRoutes } from '@/routes/webhooks'
 import { internalWellKnownRoutes, wellKnownRoutes } from '@/routes/well-known'
@@ -141,6 +142,7 @@ app.route('/asana-app', asanaAppRoutes)
 app.route('/trello-app', trelloAppRoutes)
 app.route('/figma-app', figmaAppRoutes)
 app.route('/supabase-app', supabaseAppRoutes)
+app.route('/vercel-app', vercelAppRoutes)
 app.route('/plaud-app', plaudAppRoutes)
 app.route('/posthog-app', posthogAppRoutes)
 app.route('/sentry-app', sentryAppRoutes)

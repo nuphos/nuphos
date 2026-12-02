@@ -53,7 +53,7 @@ export function ComposerAttachmentMenu({
   onAttachSession: (session: LocalAgentSessionInfo) => void
   /** Imports the session as a Nuphos conversation; undefined where the composer
    *  has no agent to import onto (an existing conversation). */
-  onImportSession?: (session: LocalAgentSessionInfo) => void
+  onImportSession?: (session: LocalAgentSessionInfo, withChildren?: boolean) => void
   onSelectAttachment: () => void
   onSelectFolderAttachment: () => void
 }) {
