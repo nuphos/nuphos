@@ -1,6 +1,8 @@
 // `bun run e2e`: the Desktop app against a real backend, database and OpenAB, with a
 // deterministic agent in place of a model. Each scenario is a flow a person takes.
-import { rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import { accessScenarios } from './access-scenarios.ts'
 import { agentEvents } from './agent-log.ts'
@@ -104,7 +106,13 @@ import { webhookSecretScenarios } from './webhook-secret-scenarios.ts'
 import type { Desktop } from './desktop.ts'
 import type { Scenario } from './ui.ts'
 
-const scenarios: Scenario[] = [
+// CI runs the main scenarios as five shards on five runners (#4471, #4445, #5669), each
+// on a stack of its own that it signs in to. A scenario picks up where the one before it
+// left the app, so a scenario that needs something made earlier stays in its maker's
+// shard, and a shard that needs it made again starts by making it (createBotScenario).
+// The shards are cut where the measured time evens out; the Bot chats are one run in
+// one chat and cannot be cut, so they set the slowest shard. `bun run e2e` runs them all.
+const shard1: Scenario[] = [
   ...signInScenarios,
   ...sidebarScenarios,
   ...reloadScenarios,
@@ -125,7 +133,7 @@ const scenarios: Scenario[] = [
     },
   },
   createBotScenario,
-  ...botChatScenarios,
+  finishBotSetupScenario,
   ...mcpDefaultsScenarios,
   ...mcpCredentialDefaultsScenarios,
   ...teammateBotScenarios,
@@ -168,6 +176,13 @@ const scenarios: Scenario[] = [
     name: 'connector sharing enforces ownership and role boundaries',
     run: async (_page, stack) => connectorSharingFlow(stack),
   },
+  runEndTraceScenario,
+]
+
+const shard1b: Scenario[] = [
+  ...signInScenarios,
+  createBotScenario,
+  finishBotSetupScenario,
   // Turns two-factor authentication on for this account, and off again.
   ...stepUpScenarios,
   ...twoFactorResumeScenarios,
@@ -197,14 +212,19 @@ const scenarios: Scenario[] = [
   ...splitPaneScenarios,
   // Makes its own Task and Bot, so it can sit here while the main window is still in use.
   ...triggerLinkScenarios,
-  // After every turn of this half: it reads what the backend logged for them.
+  // After every turn of this shard: it reads what the backend logged for them.
   runEndTraceScenario,
 ]
 
-// CI runs three parts on three runners (#4471, #4445): the first part without the Bot chats,
-// the Bot chats, and these. Each after the first signs in again on its own stack.
-// A scenario that needs something created earlier in the run stays in its creator's part.
-const later: Scenario[] = [
+const bots: Scenario[] = [
+  ...signInScenarios,
+  createBotScenario,
+  ...botChatScenarios,
+  runEndTraceScenario,
+]
+
+const shard2: Scenario[] = [
+  ...signInScenarios,
   ...computerScenarios,
   ...subscriptionUsageScenarios,
   ...computerUpdateScenarios,
@@ -220,6 +240,12 @@ const later: Scenario[] = [
   ...offlineScenarios,
   ...mcpNotificationScenarios,
   ...webhookScenarios,
+]
+
+const shard2b: Scenario[] = [
+  ...signInScenarios,
+  // The laptop the turns below run on.
+  ...computerScenarios,
   // Before the laptop's turns: a new Task over MCP starts where the last Task ran.
   ...mcpAgentTokenScenarios,
   ...outdatedTurnScenarios,
@@ -250,21 +276,34 @@ const later: Scenario[] = [
   // Last of all: it signs the app out.
   sessionRevokedScenario,
 ]
+
+// The keys are the E2E_SHARD values the e2e job in ci.yml runs, one runner each;
+// scripts/e2e/affected.ts reads these arrays to tell which shards a change reaches.
+const shards: Record<string, Scenario[]> = {
+  '1': shard1,
+  '1b': shard1b,
+  bots,
+  '2': shard2,
+  '2b': shard2b,
+}
 const shard = process.env.E2E_SHARD
-const selected =
-  shard === '1'
-    ? scenarios.flatMap((scenario) =>
-        scenario === createBotScenario
-          ? [scenario, finishBotSetupScenario]
-          : botChatScenarios.includes(scenario)
-            ? []
-            : [scenario],
-      )
-    : shard === '2'
-      ? [...signInScenarios, ...later]
-      : shard === 'bots'
-        ? [...signInScenarios, createBotScenario, ...botChatScenarios, runEndTraceScenario]
-        : [...scenarios, ...later]
+if (shard && !(shard in shards))
+  throw new Error(`E2E_SHARD=${shard} is none of ${Object.keys(shards).join(', ')}`)
+// Without a shard, every shard in turn, each in a process and on a stack of its own as on CI:
+// one stack cannot run them back to back, since each starts from a new sign-in.
+if (!shard) {
+  for (const name of Object.keys(shards)) {
+    const dir = `${artifacts}/${name}`
+    mkdirSync(dir, { recursive: true })
+    const { status } = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+      stdio: 'inherit',
+      env: { ...process.env, E2E_SHARD: name, E2E_ARTIFACTS: dir },
+    })
+    if (status !== 0) process.exit(1)
+  }
+  process.exit(0)
+}
+const selected = shards[shard]
 
 let desktop: Desktop | undefined
 let failed = false
