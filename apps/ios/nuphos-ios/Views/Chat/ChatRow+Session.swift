@@ -50,6 +50,18 @@ extension ChatRow {
         }
         rows.append(contentsOf: timeline.trailing.map(timelineRow))
 
+        // On the copy an earlier launch kept: the composer is closed until the
+        // conversation has been read again, and this line says why (#5645).
+        if session.fromDevice {
+            rows.append(.hint(
+                id: "kept-read",
+                text: session.keptReadFailed
+                    ? String(localized: "Couldn't check for new messages. Trying again…")
+                    : String(localized: "Checking for new messages…"),
+                isError: session.keptReadFailed
+            ))
+        }
+
         // The transcript already says why the last turn failed; the runtime
         // status and that turn's stream error would only repeat it below.
         let failure = shownFailure(in: messages)

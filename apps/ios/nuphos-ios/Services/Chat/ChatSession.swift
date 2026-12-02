@@ -179,7 +179,7 @@ final class ChatSession {
     var canSteer: Bool { !readOnly && isNativeRuntime && allows("steer") && !allows("reply") && !steeringPending }
     var canReply: Bool { !readOnly && (!isNativeRuntime || allows("reply")) }
     var canCancel: Bool { !readOnly && !isStopping && (isNativeRuntime ? allows("cancel") : transportStreaming) }
-    var canSubmit: Bool { loaded && loadError == nil && !readOnly && failedSubmission == nil && !submitting && !awaitingAdmission && !steeringPending && (!isNativeRuntime || isNew || allows("send") || canReply || canSteer || runtimeMayAcceptLater) }
+    var canSubmit: Bool { loaded && loadError == nil && !fromDevice && !readOnly && failedSubmission == nil && !submitting && !awaitingAdmission && !steeringPending && (!isNativeRuntime || isNew || allows("send") || canReply || canSteer || runtimeMayAcceptLater) }
     /// A message the agent cannot take now still goes: it waits in the
     /// session queue, as on Desktop.
     private var runtimeMayAcceptLater: Bool { runtimeObservation?.mayAcceptLater ?? true }
@@ -359,6 +359,9 @@ final class ChatSession {
             adopt(cached)
             messages = cached.messages
             loaded = true
+            // Shown, but not sent on until the read lands: anything added elsewhere
+            // since this copy was kept is missing from it (#5645).
+            fromDevice = true
             // What the server sent is never written back to it.
             lastSyncedSignature = signature()
         }
@@ -388,6 +391,21 @@ final class ChatSession {
 
     // MARK: - Loading
 
+    /// On screen is the read an earlier launch kept, and the conversation has not been
+    /// read again yet. Nothing is sent until it has: a turn built on this copy would
+    /// leave out whatever was added elsewhere since, and the sync after it would write
+    /// that back over what the server holds (#5645).
+    private(set) var fromDevice = false
+    /// The read of a chat still showing its kept copy failed, so the composer stays closed
+    /// and says why; the next read that lands, from a retry or the idle poll, opens it.
+    private(set) var keptReadFailed = false
+
+    /// The conversation has been read: what is on screen is the server's, not the kept copy.
+    private func readLanded() {
+        fromDevice = false
+        keptReadFailed = false
+    }
+
     /// Loads the tail of an existing conversation; if a reply is still
     /// running on the server, attaches to it.
     func load() async {
@@ -401,6 +419,7 @@ final class ChatSession {
             let detail = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId)
             if let shown, streaming || signature() != shown { return }
             serverTail = ServerTail(detail)
+            readLanded()
             adopt(detail)
             var msgs = detail.messages
             receiveRuntime(detail.runtimeState, observedAt: observedAt)
@@ -435,7 +454,14 @@ final class ChatSession {
             if isNativeRuntime, !transportStreaming { Task { await refreshSessionConfig() } }
         } catch {
             // A failed reread keeps the transcript already shown.
-            guard !loaded else { return }
+            guard !loaded else {
+                // A chat still on its kept copy has nothing to send on: say so instead.
+                // A read cancelled with the view says nothing; another one follows it.
+                if fromDevice, !(error is CancellationError), (error as? URLError)?.code != .cancelled {
+                    keptReadFailed = true
+                }
+                return
+            }
             loadError = error.localizedDescription
             loaded = true
         }
@@ -1136,6 +1162,9 @@ final class ChatSession {
 
     private func adoptTranscript(from detail: AgentConversationDetail) {
         serverTail = ServerTail(detail)
+        // A read landed here too: the idle poll opens the composer of a chat whose
+        // own read failed, so a chat on its kept copy is never held for good.
+        readLanded()
         let serverTotal = (detail.messagesFirstIndex ?? 0) + detail.messages.count
         let localTotal = baseIndex + messages.count
         guard serverTotal >= localTotal, !detail.messages.isEmpty else { return }
@@ -1641,6 +1670,9 @@ final class ChatSession {
 
     func syncTranscriptNow() async {
         guard ownsChat, !messages.isEmpty, !transcriptOwnedByServer else { return }
+        // The copy an earlier launch kept is never written back: the server's own may
+        // hold messages it never saw, and this PUT makes the list it is sent (#5645).
+        guard !fromDevice else { return }
         // The server keeps its first `baseIndex` messages and makes the rest what's
         // sent, so writing this list back would delete a message this app can't read.
         guard !messages.contains(where: \.isUnreadable) else { return }
