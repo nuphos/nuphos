@@ -2,7 +2,7 @@
     <string name="chat_dock_new_tab">Tab baru</string>
     <string name="chat_dock_recent">Terbaru</string>
     <string name="chat_dock_workspace">Workspace</string>
-    <string name="chat_dock_browser">Peramban</string>
+    <string name="chat_dock_browser">Browser</string>
     <string name="chat_dock_files">File</string>
     <string name="chat_dock_local_terminal">Terminal lokal</string>
     <string name="chat_dock_runtime_terminal">Terminal runtime</string>

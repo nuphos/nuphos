@@ -5,7 +5,7 @@
     <string name="chat_dock_browser">ブラウザ</string>
     <string name="chat_dock_files">ファイル</string>
     <string name="chat_dock_local_terminal">ローカルターミナル</string>
-    <string name="chat_dock_runtime_terminal">ランタイムターミナル</string>
+    <string name="chat_dock_runtime_terminal">ランタイムのターミナル</string>
     <string name="chat_dock_architecture">アーキテクチャ</string>
     <string name="chat_dock_designs">デザイン</string>
     <string name="chat_dock_dashboards">ダッシュボード</string>
