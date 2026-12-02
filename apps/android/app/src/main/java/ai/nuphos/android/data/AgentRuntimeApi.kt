@@ -100,9 +100,8 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
         .mapValues { (id, quota) -> if (quota.reportsFreeCredit) quota.spentBy(model(id)) else quota }
     private suspend fun model(runtimeId: String): String? = try {
         val segment = java.net.URLEncoder.encode(runtimeId, "UTF-8").replace("+", "%20")
-        (execute("$path/$segment/model-config", "GET", expected = 200)["options"] as? JsonArray)
-            ?.firstOrNull { (it as? JsonObject)?.get("kind")?.jsonPrimitive?.contentOrNull == "model" }
-            ?.jsonObject?.get("currentValue")?.jsonPrimitive?.contentOrNull
+        Http.json.decodeFromJsonElement<SessionConfigState>(execute("$path/$segment/model-config", "GET", expected = 200))
+            .options.firstOrNull { it.kind == "model" }?.currentValue
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException || e is NuphosApi.Failure.Unauthorized) throw e
         null

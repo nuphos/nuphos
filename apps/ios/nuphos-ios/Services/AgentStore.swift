@@ -523,10 +523,13 @@ final class AgentStore {
     func loadQuotas() async {
         guard let team = selectedTeam,
               let list = try? await NuphosAPI.runtimeQuotas(token: token, teamId: team.id) else { return }
-        var spent: [RuntimeQuota] = []
-        for quota in list {
-            // Only a runtime with free credit is asked for its model.
-            spent.append(quota.reportsFreeCredit ? quota.spent(by: await runtimeModel(team: team.id, runtime: quota.runtimeId)) : quota)
+        // Only a runtime with free credit is asked for its model, all at once.
+        var spent = list.filter { !$0.reportsFreeCredit }
+        await withTaskGroup(of: RuntimeQuota.self) { group in
+            for quota in list where quota.reportsFreeCredit {
+                group.addTask { [self] in quota.spent(by: await runtimeModel(team: team.id, runtime: quota.runtimeId)) }
+            }
+            for await quota in group { spent.append(quota) }
         }
         guard team.id == selectedTeam?.id else { return }
         quotas = Dictionary(spent.map { ($0.runtimeId, $0) }) { _, last in last }
