@@ -55,12 +55,12 @@ struct TransferCard: View {
 
     var body: some View {
         VStack(alignment: fromUser ? .trailing : .leading, spacing: 8) {
-            if media.count == 1, let lone = media.first, lone.isImage {
+            if thumbnails.count == 1, let lone = thumbnails.first, lone.isImage {
                 openButton(lone, lone: true)
-            } else if !media.isEmpty {
-                let columns = Array(repeating: GridItem(.fixed(84), spacing: 6), count: min(media.count, 3))
+            } else if !thumbnails.isEmpty {
+                let columns = Array(repeating: GridItem(.fixed(84), spacing: 6), count: min(thumbnails.count, 3))
                 LazyVGrid(columns: columns, spacing: 6) {
-                    ForEach(media) { file in openButton(file) }
+                    ForEach(thumbnails) { file in openButton(file) }
                 }
                 .fixedSize()
             }
@@ -108,7 +108,10 @@ struct TransferCard: View {
     }
 
     private var media: [TransferDownloadGroup.File] { files.filter { $0.isImage || $0.isVideo } }
-    private var others: [TransferDownloadGroup.File] { files.filter { !$0.isImage && !$0.isVideo } }
+    /// Images and videos with a link show as thumbnails; without one, as a chip
+    /// with their name, which a thumbnail's square has no room for.
+    private var thumbnails: [TransferDownloadGroup.File] { media.filter { $0.downloadUrl.flatMap(URL.init(string:)) != nil } }
+    private var others: [TransferDownloadGroup.File] { files.filter { !thumbnails.contains($0) } }
 
     /// The lone image's widest and tallest.
     private static let loneSide: CGFloat = 260
@@ -122,7 +125,7 @@ struct TransferCard: View {
 
     @ViewBuilder
     private func label(_ file: TransferDownloadGroup.File, lone: Bool = false) -> some View {
-        if lone, file.downloadUrl.flatMap(URL.init(string:)) != nil {
+        if lone {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             FitWithin(side: Self.loneSide) {
                 CopiedImage(file: file) { image in
