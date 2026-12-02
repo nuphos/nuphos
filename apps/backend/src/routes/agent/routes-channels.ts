@@ -28,6 +28,7 @@ import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { AppError } from '@/lib/errors'
 
 import { buildConversationOwnerMap } from './conversation-view'
+import { postAsBot, readAsBot } from './routes-channels-bot'
 import {
   assertConversationSendable,
   readTeamIdCandidate,
@@ -206,10 +207,28 @@ channelRoutes.get('/conversations/:sessionId/attachments/:groupId', async (c) =>
   return c.json(await resolveChannelFiles(channel, c.req.param('groupId')))
 })
 
+// A Bot token's read of a channel its Bot is in (`routes-channels-bot`).
+channelRoutes.get('/conversations/:sessionId/channel-messages', async (c) => {
+  const botSessionId = c.get('cliToken')?.botSessionId
+
+  if (!botSessionId) throw new AppError(403, 'forbidden', 'Only a Bot token reads a channel here')
+
+  return c.json(await readAsBot(c, botSessionId))
+})
+
 // Records the message and wakes the channel's agents; each decides whether to answer.
 channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
+  const token = c.get('cliToken')
+
+  // A Bot token posts as its Bot, the way the Bot's own channel_post does.
+  if (token?.botSessionId) {
+    const text = requireText(body.text, 'text', MAX_MESSAGE_LENGTH)
+    const replyTo = typeof body.replyTo === 'number' ? body.replyTo : undefined
+
+    return c.json(await postAsBot(c, token.botSessionId, text, replyTo), 201)
+  }
   const teamId = await requireTeam(c, body)
   const channel = channelOrNotFound(
     await assertConversationSendable(c.req.param('sessionId'), userId, teamId),

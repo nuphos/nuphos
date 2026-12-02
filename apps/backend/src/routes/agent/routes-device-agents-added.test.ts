@@ -46,6 +46,7 @@ function app(
 
       return Promise.resolve(instance)
     },
+    installDefault: () => Promise.resolve(),
     removeInstance: (_target, agent) => {
       log.push(['removed', agent])
 

@@ -7,7 +7,7 @@ import {
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 
-import type { HostDevice } from './routes-device-agents'
+import type { HostDevice } from './device-agent-host'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context, Hono } from 'hono'
 

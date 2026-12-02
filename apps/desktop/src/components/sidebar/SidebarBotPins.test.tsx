@@ -180,3 +180,46 @@ test('a pinned Bot error mark takes the place of its dot', async () => {
     assert.equal(container.querySelector('[data-bot-pin-key] [role=img]'), null)
   })
 })
+
+test('an unread pinned Bot says its newest message in a bubble instead of the dot', async () => {
+  await withDom(pins({ ...bot, dot: 'unread', preview: 'Deploy finished' }), (container) => {
+    const face = container.querySelector('[data-bot-pin-key]')
+
+    assert.ok(face)
+    assert.ok(face.textContent?.includes('Deploy finished'))
+    assert.equal(face.querySelector('[role=img]'), null)
+  })
+})
+
+test('a waiting pinned Bot leads its bubble with the attention dot', async () => {
+  await withDom(pins({ ...bot, dot: 'waiting', preview: 'Which region?' }), (container) => {
+    const face = container.querySelector('[data-bot-pin-key]')
+
+    assert.ok(face?.textContent?.includes('Which region?'))
+    assert.deepEqual(
+      [...(face?.querySelectorAll('[role=img]') ?? [])].map((mark) =>
+        mark.getAttribute('aria-label'),
+      ),
+      ['Needs your input'],
+    )
+  })
+})
+
+test('a pinned Bot with an error mark shows no bubble', async () => {
+  const error = createElement('span', { 'data-error-mark': true })
+
+  await withDom(
+    pins({ ...bot, dot: 'unread', preview: 'Deploy finished', trailing: error }),
+    (container) => {
+      assert.ok(container.querySelector('[data-bot-pin-key] [data-error-mark]'))
+      assert.ok(!container.textContent?.includes('Deploy finished'))
+    },
+  )
+})
+
+test('an attachment-only message shows a paperclip in its own column', async () => {
+  await withDom(pins({ ...bot, dot: 'unread', preview: 'Attachment' }), (container) => {
+    assert.ok(container.querySelector('[data-bot-pin-key] [aria-label=Attachment]'))
+    assert.ok(!container.querySelector('[data-bot-pin-key]')?.textContent?.includes('Attachment'))
+  })
+})

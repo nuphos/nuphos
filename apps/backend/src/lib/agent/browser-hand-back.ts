@@ -1,4 +1,4 @@
-// A person closes a browser window an agent put on their screen (local_browser
+// A person leaves or closes a browser tab an agent put on their screen (local_browser
 // show): they hand the browser back, and the agent is woken to carry on, as an
 // answer to its question wakes it. It reads the page itself to see how far they got.
 import { randomUUID } from 'node:crypto'
@@ -13,8 +13,8 @@ const SENDER = 'nuphos:browser'
 
 /** The wake event's body: which tab, and what to do with it. */
 export const handBackNotice = (tab: number) =>
-  `The person closed the browser window you showed them (tab ${String(tab)}), handing the browser back. ` +
-  'Read the page to see what they did there, then continue the task. If you were not waiting on them there, end your turn without a reply.'
+  `The person left or closed the browser tab you showed them (tab ${String(tab)}), handing the browser back. ` +
+  'List your tabs and read the page, if it is still open, to see what they did there, then continue the task. If you were not waiting on them there, end your turn without a reply.'
 
 /** Wakes the conversation with the notice, or queues it behind the turn that runs. */
 export async function wakeOnHandBack(

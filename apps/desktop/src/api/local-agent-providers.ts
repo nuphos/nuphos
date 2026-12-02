@@ -16,3 +16,12 @@ export const LOCAL_AGENT_PROVIDERS = [
 ] as const
 
 export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
+
+/**
+ * The agents that run as a local runtime on macOS and Linux only, so Windows neither offers nor
+ * installs them.
+ */
+export const WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS: readonly LocalAgentProvider[] = [
+  'cursor',
+  'codebuddy',
+]

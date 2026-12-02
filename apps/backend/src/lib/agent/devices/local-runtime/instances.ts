@@ -7,7 +7,7 @@ import { runtimePresenceStore } from './presence'
 import { agentInstanceSchema } from './protocol'
 import { DeviceRuntimeSocket } from './socket'
 
-import type { AgentInstance, RemovableAgent } from './protocol'
+import type { AgentInstance, LocalAgentProvider, RemovableAgent } from './protocol'
 import type { DeviceRuntimeSocketDeps } from './socket'
 
 /** The Claude Code tokens a computer found among the items shared with it; never a value. */
@@ -75,6 +75,7 @@ function requestInstances(
     method:
       | 'create'
       | 'commit'
+      | 'install'
       | 'remove'
       | 'reset'
       | 'desktop'
@@ -154,17 +155,20 @@ export async function createLocalAgentInstance(
   return created
 }
 
-/**
- * Tells the host a sign-in succeeded; the host checks the login itself. An added agent
- * (named by its instance id) is kept from then on; the computer's own agent (named by its
- * provider) is listed signed in at once.
- */
+/** Tells the host a sign-in succeeded; the host checks the login itself. An added agent (named by
+ *  its instance id) is kept from then on; the computer's own (named by its provider) is listed
+ *  signed in at once. */
 export async function commitLocalAgentInstance(
   target: Target,
   agent: RemovableAgent,
   options: Options = {},
 ): Promise<void> {
   await requestInstances(target, { method: 'commit', ...agent }, options)
+}
+
+/** Has the computer install its own agent's missing CLI, which runs on after this answers. */
+export async function installLocalDefaultAgent(target: Target, provider: LocalAgentProvider) {
+  await requestInstances(target, { method: 'install', provider }, {})
 }
 
 /** Stops an agent and deletes what it stored. Removing a gone agent succeeds. */

@@ -151,6 +151,11 @@ function selectedCredentialAccess(
       options.supabaseIntegrations ?? [],
       byIntegrationId,
     ),
+    vercelIntegrationIds: keep(
+      selection.vercelIntegrationIds,
+      options.vercelIntegrations ?? [],
+      byIntegrationId,
+    ),
     resendIntegrationIds: keep(
       selection.resendIntegrationIds,
       options.resendIntegrations,

@@ -27,6 +27,16 @@ test('an open question makes a sub-agent wait, even while it runs', () => {
   assert.equal(subAgentState({ inputRequests: [request('open')] }, turn), 'waiting')
 })
 
+test('a turn held on a tool approval waits, so its row is found without opening it', () => {
+  const approving: RuntimeExecution = {
+    ...turn,
+    requests: [{ waitId: 'w1', kind: 'agent-permission', ref: 'tool-1', createdAt: 1 }],
+  }
+
+  assert.equal(subAgentState({}, approving), 'waiting')
+  assert.equal(rowDot({ parentSessionId: 'parent' }, approving, false), 'waiting')
+})
+
 test('a running turn or background work runs', () => {
   assert.equal(subAgentState({}, turn), 'running')
   assert.equal(subAgentState({}, background), 'running')
