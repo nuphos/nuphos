@@ -1,6 +1,7 @@
-import { postAsAgent, wakeAfterTurn } from '@/lib/agent/channel-chat'
-import { agentMessages, getConversationBySessionId } from '@/lib/agent/db'
+import { postAsAgent, wakeChannelAgents } from '@/lib/agent/channel-chat'
+import { agentConversations, agentMessages, getConversationBySessionId } from '@/lib/agent/db'
 import { isChannel, postText, READ_PAGE } from '@/lib/agent/db/channels'
+import { isLiveBotOf } from '@/lib/agent/db/read-state'
 import { parseMessageMetadata } from '@/lib/agent/message-metadata'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
@@ -22,12 +23,7 @@ async function botChannel(c: BotContext, botSessionId: string) {
   const bot = await getConversationBySessionId(botSessionId)
 
   if (
-    !bot?.avatar ||
-    bot.kind === 'channel' ||
-    bot.archivedAt ||
-    !bot.teamId ||
-    bot.userId !== c.get('userId') ||
-    bot.teamId !== c.get('cliToken')?.teamId ||
+    !isLiveBotOf(bot, c.get('userId'), c.get('cliToken')?.teamId) ||
     !(await getTeamMembership(bot.userId, bot.teamId))
   )
     throw new AppError(403, 'bot_unavailable', 'This token’s Bot is archived or no longer a Bot')
@@ -48,7 +44,7 @@ async function botChannel(c: BotContext, botSessionId: string) {
 export async function readAsBot(c: BotContext, botSessionId: string) {
   const { channel } = await botChannel(c, botSessionId)
   const query = c.req.query('after')
-  const after = query === undefined ? channel.messageCount - READ_PAGE - 1 : Number(query)
+  const after = query ? Number(query) : channel.messageCount - READ_PAGE - 1
 
   if (!Number.isInteger(after))
     throw new AppError(400, 'invalid_request', 'after must be a message index')
@@ -92,9 +88,15 @@ export async function postAsBot(
   const { bot, channel } = await botChannel(c, botSessionId)
   const id = await postAsAgent(channel.sessionId, bot, text, [], replyTo, c.get('cliToken')?.id)
 
-  // A script has no turn to end, so the wake its Bot's posts wait for happens
-  // now: the channel's other agents, never the Bot itself, each queued once.
-  await wakeAfterTurn(bot.sessionId)
+  // It left the channel in between.
+  if (!id) throw new AppError(404, 'not_found', 'Channel not found')
+  // A script has no turn to end, so this channel wakes now: its other agents,
+  // never the Bot, each queued once. A turn the Bot is in keeps its other wakes.
+  await agentConversations().updateOne(
+    { sessionId: bot.sessionId },
+    { $pull: { channelWakes: channel.sessionId } },
+  )
+  await wakeChannelAgents({ ...channel, teamId: bot.teamId }, bot.sessionId)
 
   return { id }
 }

@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { errorHandler } from '@/lib/errors'
+import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -34,6 +35,14 @@ useAgentDb({
     return true
   },
 })
+// The channels a Bot token's post woke, and as whose post.
+let woke: [string, string | undefined][] = []
+const channelChat = useChannelChat({
+  wakeChannelAgents: async (channel, authorSessionId) => {
+    woke.push([channel.sessionId, authorSessionId])
+  },
+})
+
 useIdentity({
   getTeamMembership: async (userId, teamId) =>
     teamId === TEAM && MEMBERS.includes(userId) ? ({ role: 'MEMBER' } as never) : null,
@@ -360,8 +369,15 @@ describe("a Bot's token", () => {
     return channelId
   }
 
-  test('posts as its Bot, with the token kept for audit, and wakes the channel now', async () => {
+  test('posts as its Bot, with the token kept for audit, and wakes that channel now', async () => {
     const channelId = await botInChannel()
+
+    // A turn the Bot is in still owes another channel its wake.
+    await agentConversations().updateOne(
+      { sessionId: 'bot-a' },
+      { $set: { channelWakes: ['other-chat'] } },
+    )
+    woke = []
     const response = await send('POST', `/conversations/${channelId}/channel-messages`, {
       text: ' build is green ',
     })
@@ -378,10 +394,22 @@ describe("a Bot's token", () => {
         cliTokenId: 'token-1',
       },
     })
-    // Nothing waits for a turn end that a script never has.
+    // This channel's other agents wake as for the Bot's own post; the rest waits for the turn end.
+    expect(woke).toEqual([[channelId, 'bot-a']])
+    expect((await agentConversations().findOne({ sessionId: 'bot-a' }))?.channelWakes).toEqual([
+      'other-chat',
+    ])
+  })
+
+  test('wakes no one when its Bot left the channel mid-post', async () => {
+    const channelId = await botInChannel()
+
+    channelChat({ postAsAgent: async () => undefined })
+    woke = []
     expect(
-      (await agentConversations().findOne({ sessionId: 'bot-a' }))?.channelWakes,
-    ).toBeUndefined()
+      (await send('POST', `/conversations/${channelId}/channel-messages`, { text: 'hi' })).status,
+    ).toBe(404)
+    expect(woke).toEqual([])
   })
 
   test('reads the posts after an index, oldest first', async () => {
@@ -427,6 +455,7 @@ describe("a Bot's token", () => {
       more: false,
     })
     expect(await read('?after=2')).toEqual({ messages: [], upTo: 2, more: false })
+    expect(await read('?after=')).toEqual(await read(''))
     expect((await send('GET', `/conversations/${channelId}/channel-messages?after=x`)).status).toBe(
       400,
     )

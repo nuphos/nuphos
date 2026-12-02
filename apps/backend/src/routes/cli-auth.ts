@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { config } from '@/config'
 import { getConversationBySessionId } from '@/lib/agent/db'
+import { isLiveBotOf } from '@/lib/agent/db/read-state'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { trustedAvatarURL } from '@/lib/identity/avatar-url'
@@ -141,13 +142,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     if (input.botSessionId) {
       const bot = await getConversationBySessionId(input.botSessionId)
 
-      if (
-        !bot?.avatar ||
-        bot.kind === 'channel' ||
-        bot.archivedAt ||
-        bot.userId !== c.get('userId') ||
-        bot.teamId !== input.teamId
-      )
+      if (!isLiveBotOf(bot, c.get('userId'), input.teamId))
         throw new AppError(404, 'not_found', 'No such Bot of yours in this team')
     }
     const { token, principal } = await mintCliToken({
