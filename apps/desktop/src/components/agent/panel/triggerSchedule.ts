@@ -2,6 +2,8 @@ import { t } from '../../../i18n/index.ts'
 import { parseCron, pad2, scheduleSummary, WEEKDAYS } from '../../../views/triggers/cron.ts'
 import { utcOffsetLabel, utcTimeOfDayInZone } from '../../../views/triggers/cronTime.ts'
 
+import type { AgentTriggerComposio, AgentTriggerType } from '../../../api/agent-trigger-types.ts'
+
 const EVERY_N_MINUTES = /^\*\/(\d{1,2}) \* \* \* \*$/
 
 function dayLabel(days: number[]): string {
@@ -64,7 +66,12 @@ export function cardSchedule(expression: string, timeZone: string, now: Date = n
  * offset shifts by an hour, which the next-run time beside it already accounts for.
  */
 export function triggerSchedule(
-  trigger: { triggerType?: 'cron' | 'webhook'; cronExpression?: string; timeZone?: string },
+  trigger: {
+    triggerType?: AgentTriggerType
+    cronExpression?: string
+    timeZone?: string
+    composio?: AgentTriggerComposio
+  },
   viewerZone: string,
   now: Date = new Date(),
 ): string {

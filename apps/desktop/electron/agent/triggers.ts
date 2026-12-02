@@ -1,6 +1,6 @@
 import { callJson, teamQuery } from './http'
 
-export type AgentTriggerType = 'cron' | 'webhook'
+export type AgentTriggerType = 'cron' | 'webhook' | 'composio'
 
 export type AgentTrigger = {
   id: string

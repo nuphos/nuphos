@@ -1,7 +1,10 @@
 import clsx from 'clsx'
 import { Plus } from 'lucide-react'
 
-import { LOCAL_AGENT_PROVIDERS } from '../../../api/local-agent-providers'
+import {
+  LOCAL_AGENT_PROVIDERS,
+  WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS,
+} from '../../../api/local-agent-providers'
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { t } from '../../../i18n'
 import { isWindows } from '../../../lib/platform'
@@ -107,12 +110,11 @@ export function InstalledRuntimes({ statuses }: { statuses: RuntimeStatuses }) {
  * One that finishes installing is looked for again, so it joins the card and the list.
  */
 export function AddableRuntimes({ statuses }: { statuses: RuntimeStatuses }) {
-  // Cursor runs as a local runtime on macOS and Linux only, so Windows can't install it.
   const addable = LOCAL_AGENT_PROVIDERS.filter(
     (provider) =>
       statuses[provider] === 'missing' &&
       AGENT_INSTALL[provider] &&
-      !(isWindows && provider === 'cursor'),
+      !(isWindows && WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)),
   )
 
   return (
