@@ -40,6 +40,25 @@ test('Bots never receive task Idle classification, but removing their avatar res
   assert.equal(item(null).bot, undefined)
   assert.equal(item(null).taskState, 'idle')
 })
+
+test('a Task held on a tool approval asks for attention instead of showing it runs', () => {
+  const task = { ...conversation, avatar: undefined, parentSessionId: 'parent' }
+  const approving = {
+    state: 'active' as const,
+    requests: [{ waitId: 'w1', kind: 'agent-permission', ref: 'tool-1', createdAt: 1 }],
+  }
+  const shown = chatSidebarItem({
+    conversation: task,
+    teamId: 'team-a',
+    active: false,
+    runtimeState: approving,
+    unread: false,
+  })
+
+  assert.equal(shown.taskState, 'attention')
+  assert.equal(shown.dot, 'waiting')
+})
+
 const working = { state: 'active' as const, schemaVersion: 2, phase: 'running' }
 const row = (sessionId: string, fields: Partial<AgentConversation> = {}): AgentConversation => ({
   sessionId,

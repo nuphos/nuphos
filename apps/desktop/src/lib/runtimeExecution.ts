@@ -102,6 +102,11 @@ export function runtimeBackgroundRunning(snapshot: RuntimeExecution | undefined)
 
 export type ChatRowIndicator = 'turn' | 'error' | 'background' | 'unread' | 'none'
 
+/** A tool call the turn holds until someone approves or denies it. */
+export function isToolApproval(request: RuntimeRequest): boolean {
+  return request.kind === 'agent-permission' && Boolean(request.ref)
+}
+
 /** A running turn outranks a stopped runtime, then background work, then an unread reply. */
 export function chatRowIndicator(
   snapshot: RuntimeExecution | undefined,
