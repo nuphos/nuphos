@@ -219,6 +219,10 @@ export function byosIntegrationsConfig() {
       // found (or created) in the project at first use; Vercel's, a custom OAuth
       // config with the deployment's own Vercel app, must be created by hand.
       apiKey: optional('NUPHOS_COMPOSIO_API_KEY'),
+      // The signing secret of the project's webhook subscription, which points at
+      // /webhooks/composio. Unset: Composio event Triggers cannot be created and
+      // that endpoint refuses every delivery.
+      webhookSecret: optional('NUPHOS_COMPOSIO_WEBHOOK_SECRET'),
     },
     linear: {
       // OAuth2 app the team authorises against. Linear has a single hosted

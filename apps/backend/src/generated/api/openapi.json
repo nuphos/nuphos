@@ -16750,7 +16750,7 @@
                               },
                               "triggerType": {
                                 "type": "string",
-                                "description": "`cron` or `webhook`."
+                                "description": "`cron`, `webhook` or `composio`."
                               },
                               "cronExpression": {
                                 "type": "string"
@@ -16803,7 +16803,7 @@
                               },
                               "triggerType": {
                                 "type": "string",
-                                "description": "`cron` or `webhook`."
+                                "description": "`cron`, `webhook` or `composio`."
                               },
                               "cronExpression": {
                                 "type": "string"

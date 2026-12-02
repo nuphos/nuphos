@@ -13,6 +13,8 @@ import { changedBy, writeTrigger } from '../trigger-history'
 import { parsePayloadFilters } from '../trigger-payload-filter'
 import { scheduleCronTrigger } from '../trigger-scheduler'
 
+import { resolveComposioBinding, startComposioInstance } from './composio'
+import { releaseComposioInstanceLocked, withComposioInstanceLock } from './composio-instance'
 import { validateCreateTriggerShape } from './create-validation'
 import { assertTriggerCreationQuota, resolveTriggerCredentialSelection } from './quota'
 import {
@@ -23,8 +25,10 @@ import {
   validateMinInterval,
 } from './shared'
 
-import type { AgentTrigger } from '../trigger-db'
+import type { AgentTrigger, ComposioTriggerBinding } from '../trigger-db'
 import type { CreateTriggerInput, SerializedTrigger, TriggerCallerContext } from './shared'
+
+const COMPOSIO_DEFAULT_MIN_INTERVAL_SECONDS = 60
 
 /**
  * Create a trigger and (for cron) register it with the scheduler. Returns the
@@ -67,11 +71,19 @@ export async function createTrigger(
   if (input.expiresAt !== undefined) validateExpiresAt(input.expiresAt)
   if (input.minIntervalSeconds !== undefined)
     validateMinInterval(input.triggerType, input.minIntervalSeconds)
+  // A burst of mail coalesces into one turn a minute unless the owner asks otherwise.
+  const minIntervalSeconds =
+    input.minIntervalSeconds ??
+    (input.triggerType === 'composio' ? COMPOSIO_DEFAULT_MIN_INTERVAL_SECONDS : undefined)
 
   const payloadFilters =
     input.payloadFilters === undefined
       ? []
-      : parsePayloadFilters(input.triggerType, input.payloadFilters)
+      : parsePayloadFilters(
+          input.triggerType,
+          input.payloadFilters,
+          (input.composio as { event?: unknown } | undefined)?.event,
+        )
   const { dedupeKey } = input
 
   // Idempotency: a dedupeKey that already exists returns the existing trigger
@@ -84,92 +96,115 @@ export async function createTrigger(
 
   if (input.enabled !== false) await assertTriggerCreationQuota(ctx)
 
-  const now = new Date()
-  const webhookSecret = input.triggerType === 'webhook' ? generateWebhookSecret() : undefined
-  const credentials = await resolveTriggerCredentialSelection(ctx)
+  async function insertTrigger(
+    resolved: ComposioTriggerBinding | undefined,
+  ): Promise<{ doc: AgentTrigger & { _id: ObjectId } } | { existing: AgentTrigger }> {
+    // The instance exists before the row that routes its events, so an enabled
+    // Trigger never sits in MongoDB with nothing watching for it.
+    const composio =
+      resolved && input.enabled !== false ? await startComposioInstance(resolved, ctx) : resolved
+    const now = new Date()
+    const webhookSecret = input.triggerType === 'webhook' ? generateWebhookSecret() : undefined
+    const credentials = await resolveTriggerCredentialSelection(ctx)
 
-  const doc: AgentTrigger & { _id: ObjectId } = {
-    _id: new ObjectId(),
-    // Keep userId for backwards compatibility while making ownership and
-    // execution identity explicit for all newly-created rows.
-    userId: ctx.userId,
-    ...credentials,
-    executionAuthorizationStatus: 'unchecked',
-    ...(ctx.teamId ? { teamId: ctx.teamId } : {}),
-    name,
-    triggerType: input.triggerType,
-    ...(cronExpression ? { cronExpression } : {}),
-    ...(input.timeZone ? { timeZone: input.timeZone } : {}),
-    ...(webhookSecret ? { webhookSecret } : {}),
-    targetSessionId: input.targetSessionId,
-    messageTemplate,
-    enabled: input.enabled ?? true,
-    ...(ctx.source !== 'user' ? { source: ctx.source } : {}),
-    ...(ctx.sourceContext ? { sourceContext: ctx.sourceContext } : {}),
-    ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
-    ...(dedupeKey ? { dedupeKey } : {}),
-    ...(input.minIntervalSeconds !== undefined
-      ? { minIntervalSeconds: input.minIntervalSeconds }
-      : {}),
-    ...(payloadFilters.length > 0 ? { payloadFilters } : {}),
-    configRevision: 1,
-    createdAt: now,
-    updatedAt: now,
-  }
-
-  const insertedId = doc._id
-
-  try {
-    await writeTrigger({ after: doc, by: changedBy(ctx) }, async (session) => {
-      const filter = {
-        sessionId: input.targetSessionId,
-        userId: ctx.userId,
-        teamId: ctx.teamId,
-        archivedAt: { $exists: false },
-        archiveTriggersPendingAt: { $exists: false },
-      }
-      // This write shares Mongo's transaction with the Trigger insert. Archive
-      // writes the same conversation, so either the Trigger lands before archive
-      // or creation retries and sees the archived/pending state.
-      const target = await agentConversations().findOne(filter, {
-        session,
-        projection: { triggerArchiveEpoch: 1 },
-      })
-
-      if (!target)
-        throw new AppError(
-          409,
-          'invalid_target_session',
-          'The Task is archived or its Trigger cleanup is pending.',
-        )
-      const fence = await agentConversations().updateOne(
-        filter,
-        {
-          $set: { triggerBindingFence: randomUUID() },
-        },
-        { session },
-      )
-
-      if (fence.matchedCount !== 1)
-        throw new AppError(
-          409,
-          'invalid_target_session',
-          'The Task is archived or its Trigger cleanup is pending.',
-        )
-      doc.archiveEpoch = target.triggerArchiveEpoch ?? 0
-      await agentTriggers().insertOne(doc, { session })
-
-      return true
-    })
-  } catch (err) {
-    // Lost the dedupe race to a concurrent creator — return theirs.
-    if (dedupeKey && isDuplicateKeyError(err)) {
-      const existing = await findDedupedTrigger(dedupeKey, input, ctx)
-
-      if (existing) return serializeTrigger(existing, true)
+    const doc: AgentTrigger & { _id: ObjectId } = {
+      _id: new ObjectId(),
+      // Keep userId for backwards compatibility while making ownership and
+      // execution identity explicit for all newly-created rows.
+      userId: ctx.userId,
+      ...credentials,
+      executionAuthorizationStatus: 'unchecked',
+      ...(ctx.teamId ? { teamId: ctx.teamId } : {}),
+      name,
+      triggerType: input.triggerType,
+      ...(cronExpression ? { cronExpression } : {}),
+      ...(input.timeZone ? { timeZone: input.timeZone } : {}),
+      ...(webhookSecret ? { webhookSecret } : {}),
+      ...(composio ? { composio } : {}),
+      targetSessionId: input.targetSessionId,
+      messageTemplate,
+      enabled: input.enabled ?? true,
+      ...(ctx.source !== 'user' ? { source: ctx.source } : {}),
+      ...(ctx.sourceContext ? { sourceContext: ctx.sourceContext } : {}),
+      ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
+      ...(dedupeKey ? { dedupeKey } : {}),
+      ...(minIntervalSeconds !== undefined ? { minIntervalSeconds } : {}),
+      ...(payloadFilters.length > 0 ? { payloadFilters } : {}),
+      configRevision: 1,
+      createdAt: now,
+      updatedAt: now,
     }
-    throw err
+
+    try {
+      await writeTrigger({ after: doc, by: changedBy(ctx) }, async (session) => {
+        const filter = {
+          sessionId: input.targetSessionId,
+          userId: ctx.userId,
+          teamId: ctx.teamId,
+          archivedAt: { $exists: false },
+          archiveTriggersPendingAt: { $exists: false },
+        }
+        // This write shares Mongo's transaction with the Trigger insert. Archive
+        // writes the same conversation, so either the Trigger lands before archive
+        // or creation retries and sees the archived/pending state.
+        const target = await agentConversations().findOne(filter, {
+          session,
+          projection: { triggerArchiveEpoch: 1 },
+        })
+
+        if (!target)
+          throw new AppError(
+            409,
+            'invalid_target_session',
+            'The Task is archived or its Trigger cleanup is pending.',
+          )
+        const fence = await agentConversations().updateOne(
+          filter,
+          {
+            $set: { triggerBindingFence: randomUUID() },
+          },
+          { session },
+        )
+
+        if (fence.matchedCount !== 1)
+          throw new AppError(
+            409,
+            'invalid_target_session',
+            'The Task is archived or its Trigger cleanup is pending.',
+          )
+        doc.archiveEpoch = target.triggerArchiveEpoch ?? 0
+        await agentTriggers().insertOne(doc, { session })
+
+        return true
+      })
+    } catch (err) {
+      await releaseComposioInstanceLocked(composio)
+      // Lost the dedupe race to a concurrent creator — return theirs.
+      if (dedupeKey && isDuplicateKeyError(err)) {
+        const existing = await findDedupedTrigger(dedupeKey, input, ctx)
+
+        if (existing) return { existing }
+      }
+      throw err
+    }
+
+    return { doc }
   }
+
+  const binding =
+    input.triggerType === 'composio'
+      ? await resolveComposioBinding(input.composio, ctx, input.targetSessionId)
+      : undefined
+  // Starting the instance and inserting the row that holds it share its lock, so a
+  // Trigger releasing the same instance meanwhile sees this one hold it.
+  const stored =
+    binding && input.enabled !== false
+      ? await withComposioInstanceLock(binding, () => insertTrigger(binding))
+      : await insertTrigger(binding)
+
+  if ('existing' in stored) return serializeTrigger(stored.existing, true)
+  const { doc } = stored
+  const insertedId = doc._id
   const triggerId = insertedId.toString()
 
   if (input.triggerType === 'cron' && cronExpression && doc.enabled) {
