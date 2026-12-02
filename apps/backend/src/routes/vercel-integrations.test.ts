@@ -65,6 +65,7 @@ describe('Vercel bindings', () => {
       'ca_other_scope',
     ])
     expect(s.calls).not.toContain('/api/v3.1/connected_accounts/ca_fixture')
+    expect(second.account_name).toMatch(/^Fixture · \d{4}-\d{2}-\d{2}$/u)
   })
 
   test('public metadata does not expose the Composio connection or credentials', () => {

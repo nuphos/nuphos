@@ -58,7 +58,8 @@ the lines you need instead of reading raw JSON into the conversation.
   look for another way to write to Vercel.
 - **403**: the binding is not selected for this session, you are not on its
   access list, or (`vercel_reconnect_required`) Vercel no longer accepts the
-  grant and a team administrator must reconnect it. Stop and tell the user; do
+  grant; a team administrator must connect Vercel again and remove this
+  binding. Stop and tell the user; do
   not try another identity.
 - **404**: the binding was disconnected.
 - **503 `vercel_tool_failed`**: Vercel refused the read (wrong id, a project in a

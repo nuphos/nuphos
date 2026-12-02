@@ -147,11 +147,13 @@ export async function persistVercelBinding(
 ): Promise<Record<string, string>> {
   // Every grant is its own binding: one Vercel user can install into several scopes
   // (personal and teams), so matching on the user would replace a working connection.
+  // The grant's scope is not readable here, so the connect date tells grants apart.
+  const createdAt = new Date()
   const binding: VercelIntegrationBinding = {
     ...draft,
     id: new ObjectId(),
-    label: draft.handle,
-    createdAt: new Date(),
+    label: `${draft.handle} · ${createdAt.toISOString().slice(0, 10)}`,
+    createdAt,
     access,
   }
   // `$push` owns vercelIntegrations here, so the insert defaults must not set it too.

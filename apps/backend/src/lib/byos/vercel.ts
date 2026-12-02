@@ -205,7 +205,7 @@ export async function executeVercelTool(
     throw new AppError(
       403,
       'vercel_reconnect_required',
-      'Vercel no longer accepts this connection; reconnect Vercel to continue',
+      'Vercel no longer accepts this connection; connect Vercel again and remove this one',
     )
   if (!result.successful)
     throw new AppError(

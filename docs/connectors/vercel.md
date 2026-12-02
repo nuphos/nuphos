@@ -36,9 +36,11 @@ uses. A pending authorization expires after 10 minutes.
 A team administrator chooses **Vercel** under **Cloud** in Add connector,
 clicks **Authorize Vercel** and approves the integration on Vercel, choosing the
 personal account or team it may read. Composio stores the grant, never Nuphos.
-Each authorization adds its own binding, because one Vercel user can install
-the integration into several scopes. To replace a revoked grant, authorize
-again and remove the old binding.
+Each authorization adds its own binding, labeled with the Vercel username and
+the connect date, because one Vercel user can install the integration into
+several scopes and Nuphos cannot read which one a grant belongs to. After
+connecting again to replace a revoked grant, remove the old binding; it keeps
+failing with `403 vercel_reconnect_required`.
 
 The binding starts with an allow-list containing only the authorizing member.
 Administrators can change the list in the connector's access editor. An allowed
