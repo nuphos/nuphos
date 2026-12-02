@@ -1,5 +1,6 @@
 import Foundation
 import Network
+@testable import ChatUnderTest
 
 private func check(_ condition: Bool, _ message: String) {
     if !condition { print("FAIL: \(message)"); exit(1) }

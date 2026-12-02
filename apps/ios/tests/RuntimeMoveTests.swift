@@ -1,17 +1,10 @@
 import Foundation
 import Observation
+@testable import StoreUnderTest
 
 private func check(_ condition: Bool, _ message: String) {
     if !condition { print("FAIL: \(message)"); exit(1) }
 }
-
-/// Stand-ins for what the sources under test only name.
-final class Analytics {
-    static let shared = Analytics()
-    func track(_ event: String, teamID: String? = nil, properties: [String: Any] = [:]) {}
-}
-
-@Observable final class AuthSession { var user: NuphosUser? }
 
 /// One owned Claude Code chat. Its model settings name the agent it is on; a read
 /// of them on Claude Code waits while `held`. A move puts it on Codex. Everything else is a 404.

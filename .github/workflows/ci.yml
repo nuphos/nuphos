@@ -138,6 +138,7 @@ jobs:
       desktop_package: ${{ steps.filter.outputs.desktop_package }}
       ios: ${{ steps.filter.outputs.ios == 'true' && steps.bump.outputs.version_only != 'true' }}
       cli: ${{ steps.filter.outputs.cli }}
+      cli_macos: ${{ steps.filter.outputs.cli_macos }}
       openab: ${{ steps.filter.outputs.openab }}
       skill_install: ${{ steps.filter.outputs.skill_install }}
       dev_scripts: ${{ steps.filter.outputs.dev_scripts }}
@@ -196,13 +197,15 @@ jobs:
               - 'apps/desktop/build/**'
               - 'apps/desktop/scripts/**'
               - 'apps/desktop/patches/**'
-              - '.github/workflows/ci.yml'
+            # The Mac jobs leave out this file: an edit to it reaches them through the nightly
+            # run or workflow_dispatch with macos, not on every PR that touches CI.
             ios:
               - 'apps/ios/**'
-              - '.github/workflows/ci.yml'
             cli:
               - 'apps/cli/**'
               - '.github/workflows/ci.yml'
+            cli_macos:
+              - 'apps/cli/**'
             openab:
               - 'apps/runtime/openab/**'
               - '.github/workflows/ci.yml'
@@ -286,30 +289,57 @@ jobs:
     # Each PR in the merge queue already passed this; a Mac is too scarce to build it twice.
     if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.ios == 'true') }}
     runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'xcode-27' }}
+    timeout-minutes: 35
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios
     env:
       # nuphos-m1 has only its default Xcode; the hosted image pins the release's.
       DEVELOPER_DIR: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.1.app/Contents/Developer' }}
+      # nuphos-m1 keeps its DerivedData between runs, outside the checkout that each run cleans,
+      # so the simulator build is incremental there; a hosted runner starts from nothing anyway.
+      PERSIST_DERIVED_DATA: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: Test runtime observations
-        run: bash apps/ios/tests/run.sh
+      # The tests compile with swiftc alone, so they run beside the simulator build instead of
+      # before it; their output is printed once they finish, in "Test runtime observations".
+      - name: Start the runtime observation tests
+        id: tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios-tests"
+          (bash apps/ios/tests/run.sh > "$RUNNER_TEMP/ios-tests/log" 2>&1
+            echo $? > "$RUNNER_TEMP/ios-tests/status") &
       - name: Build for iOS Simulator
         working-directory: apps/ios
         run: |
           set -euo pipefail
+          derived_data=build
+          [ "$PERSIST_DERIVED_DATA" = true ] && derived_data="$HOME/Library/Developer/Xcode/DerivedData/nuphos-ci-ios"
+          echo "DERIVED_DATA=$derived_data" >> "$GITHUB_ENV"
           xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived_data" \
             CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Test runtime observations
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
+        run: |
+          until [ -s "$RUNNER_TEMP/ios-tests/status" ]; do sleep 2; done
+          cat "$RUNNER_TEMP/ios-tests/log"
+          exit "$(cat "$RUNNER_TEMP/ios-tests/status")"
       # A string added in code without a catalog entry would ship untranslated.
       - name: Check that the string catalog matches the code
         working-directory: apps/ios
         run: |
-          bash tests/sync-strings.sh build
+          set -euo pipefail
+          # A kept DerivedData still holds the strings of sources since deleted or renamed.
+          if [ "$PERSIST_DERIVED_DATA" = true ]; then
+            find "$DERIVED_DATA" -path '*/nuphos-ios.build/*' -name '*.stringsdata' | while IFS= read -r f; do
+              name=$(basename "$f" .stringsdata)
+              [ -n "$(git ls-files -- "*/$name.*")" ] || rm "$f"
+            done
+          fi
+          bash tests/sync-strings.sh "$DERIVED_DATA"
           git diff --exit-code Shared/Localizable.xcstrings
 
   cli:
@@ -355,7 +385,7 @@ jobs:
     name: CLI (macOS clippy + test)
     needs: changes
     # Not in the merge queue: each PR already passed it, and macOS runners are scarce.
-    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true') }}
+    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli_macos == 'true') }}
     runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'macos-15' }}
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-cli-macos

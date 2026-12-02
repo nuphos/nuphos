@@ -94,6 +94,29 @@ test('ios picks its Xcode path with the same condition as its runner', () => {
   assert.equal(developerDir, runsOn)
 })
 
+// Only nuphos-m1 keeps DerivedData between runs; a release, which never runs there, builds from nothing.
+test('ios keeps its DerivedData only on nuphos-m1', () => {
+  const text = job(ci, 'ios')
+  const runsOn = text.match(/^ {4}runs-on: \$\{\{ (.+) && 'nuphos-m1' \|\| /mu)?.[1]
+  const persist = text.match(/^ {6}PERSIST_DERIVED_DATA: \$\{\{ (.+) && 'true' \|\| 'false' \}\}$/mu)?.[1]
+
+  assert.ok(runsOn)
+  assert.equal(persist, runsOn)
+  assert.match(text, /^ {4}timeout-minutes: \d+$/mu)
+})
+
+// A PR that edits only this workflow does not hold a Mac; the nightly run covers the Mac jobs.
+test('the Mac jobs path filters leave out ci.yml', () => {
+  const filters = ci.slice(ci.indexOf('          filters: |\n'), ci.indexOf('\n      - ', ci.indexOf('          filters: |\n')))
+  for (const name of ['ios', 'cli_macos', 'desktop_package']) {
+    const list = filters.match(new RegExp(`^ {12}${name}:\\n((?: {14}- .+\\n)+)`, 'mu'))?.[1]
+
+    assert.ok(list, name)
+    assert.doesNotMatch(list, /ci\.yml/u, name)
+  }
+  assert.match(job(ci, 'cli-macos'), /needs\.changes\.outputs\.cli_macos == 'true'/u)
+})
+
 // A release builds and tests from nothing: no cache another run wrote may reach what it ships.
 const releaseWorkflows = [
   'android-release',
