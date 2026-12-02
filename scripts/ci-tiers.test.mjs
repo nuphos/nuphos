@@ -98,7 +98,9 @@ test('ios picks its Xcode path with the same condition as its runner', () => {
 test('ios keeps its DerivedData only on nuphos-m1', () => {
   const text = job(ci, 'ios')
   const runsOn = text.match(/^ {4}runs-on: \$\{\{ (.+) && 'nuphos-m1' \|\| /mu)?.[1]
-  const persist = text.match(/^ {6}PERSIST_DERIVED_DATA: \$\{\{ (.+) && 'true' \|\| 'false' \}\}$/mu)?.[1]
+  const persist = text.match(
+    /^ {6}PERSIST_DERIVED_DATA: \$\{\{ (.+) && 'true' \|\| 'false' \}\}$/mu,
+  )?.[1]
 
   assert.ok(runsOn)
   assert.equal(persist, runsOn)
@@ -107,7 +109,10 @@ test('ios keeps its DerivedData only on nuphos-m1', () => {
 
 // A PR that edits only this workflow does not hold a Mac; the nightly run covers the Mac jobs.
 test('the Mac jobs path filters leave out ci.yml', () => {
-  const filters = ci.slice(ci.indexOf('          filters: |\n'), ci.indexOf('\n      - ', ci.indexOf('          filters: |\n')))
+  const filters = ci.slice(
+    ci.indexOf('          filters: |\n'),
+    ci.indexOf('\n      - ', ci.indexOf('          filters: |\n')),
+  )
   for (const name of ['ios', 'cli_macos', 'desktop_package']) {
     const list = filters.match(new RegExp(`^ {12}${name}:\\n((?: {14}- .+\\n)+)`, 'mu'))?.[1]
 
