@@ -138,7 +138,9 @@ export const channelAwayScenarios: Scenario[] = [
       })
       const answered = await shown(
         page,
-        page.getByText('POSTED E2E_DELIVERY:away-long-2', { exact: true }).first(),
+        // Its session is past reattaching, so it reads the chat's history on a new one, and the
+        // fixture may add who asked (` from=…`).
+        page.getByText('POSTED E2E_DELIVERY:away-long-2').first(),
         150_000,
         'bot-away-long-answered-light.png',
       )
