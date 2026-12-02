@@ -23,6 +23,7 @@ test('ok waits for every other job', () => {
 
   assert.deepEqual([...needs].sort(), jobs.filter((name) => name !== 'ok').sort())
   assert.match(job(ci, 'ok'), /^ {4}if: always\(\)$/mu)
+  assert.match(job(ci, 'ok'), /^ {4}timeout-minutes: \d+$/mu)
 })
 
 // Nightly and every release run the whole suite, whatever the commit changed.
