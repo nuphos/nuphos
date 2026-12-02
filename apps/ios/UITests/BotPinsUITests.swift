@@ -303,7 +303,7 @@ final class BotPinsUITests: XCTestCase {
             ("pin-bubble-single", ["atlas": ("unread", "Prices updated on all three plans.")]),
             ("pin-bubble-long", ["atlas": ("unread", long)]),
             ("pin-bubble-edges", ["desk": ("unread", long), "herald": ("unread", "Found 3 competitor launches this week.")]),
-            ("pin-bubble-waiting-running", ["desk": ("waiting", "Approve the v2.4 release notes?"), "scout": ("running", "")]),
+            ("pin-bubble-waiting-running", ["desk": ("waiting", "Approve the v2.4 release notes?"), "scout": ("running", "Still checking the pricing pages.")]),
             ("pin-bubble-adjacent", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans.")]),
             ("pin-bubble-attachment", ["herald": ("unread", "")]),
             ("pin-bubble-full-row", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans."),
@@ -315,6 +315,10 @@ final class BotPinsUITests: XCTestCase {
             XCTAssertTrue(shelf.waitForExistence(timeout: 15))
             for (_, state) in states where state.state != "running" && !state.text.isEmpty {
                 XCTAssertTrue(app.staticTexts[state.text].firstMatch.waitForExistence(timeout: 5), "\(name): no bubble says the newest post")
+            }
+            for (id, state) in states where state.state == "running" {
+                XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Running", "A Bot at work keeps its dot")
+                XCTAssertFalse(app.staticTexts[state.text].exists, "A Bot at work says nothing over its face")
             }
             if name == "pin-bubble-attachment" {
                 XCTAssertTrue(app.staticTexts["Attachment"].firstMatch.waitForExistence(timeout: 5), "A free neighbour leaves room to name the attachment")

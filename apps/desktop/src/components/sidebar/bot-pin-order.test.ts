@@ -32,20 +32,20 @@ test('preview inserts the actual bot before release and reordering does not dupl
 
 test('a bubble borrows free neighbours in its row and never a marked one', () => {
   // Free on both sides: three columns, its own in the middle.
-  assert.deepEqual(bubbleSpan([undefined, 'bubble', undefined], 1, 3, 68, 4), {
+  assert.deepEqual(bubbleSpan([undefined, 'bubble', undefined], 1, 3, 68), {
     before: 72,
     width: 212,
   })
   // A dot or error mark keeps its column; the row's edge ends the span.
-  assert.deepEqual(bubbleSpan(['mark', 'bubble', 'mark'], 1, 3, 68, 4), { before: 0, width: 68 })
-  assert.deepEqual(bubbleSpan(['bubble', undefined, 'mark'], 0, 3, 68, 4), {
+  assert.deepEqual(bubbleSpan(['mark', 'bubble', 'mark'], 1, 3, 68), { before: 0, width: 68 })
+  assert.deepEqual(bubbleSpan(['bubble', undefined, 'mark'], 0, 3, 68), {
     before: 0,
     width: 140,
   })
   // An empty cell after the last pin lends too.
-  assert.deepEqual(bubbleSpan(['mark', 'bubble'], 1, 3, 68, 4), { before: 0, width: 140 })
+  assert.deepEqual(bubbleSpan(['mark', 'bubble'], 1, 3, 68), { before: 0, width: 140 })
   // The next row is not a neighbour.
-  assert.deepEqual(bubbleSpan(['mark', 'mark', 'bubble', undefined], 2, 3, 68, 4), {
+  assert.deepEqual(bubbleSpan(['mark', 'mark', 'bubble', undefined], 2, 3, 68), {
     before: 0,
     width: 68,
   })
@@ -54,6 +54,6 @@ test('a bubble borrows free neighbours in its row and never a marked one', () =>
 test('two bubbles share the free column between them half and half', () => {
   const faces = ['bubble', undefined, 'bubble'] as const
 
-  assert.deepEqual(bubbleSpan([...faces], 0, 3, 68, 4), { before: 0, width: 102 })
-  assert.deepEqual(bubbleSpan([...faces], 2, 3, 68, 4), { before: 34, width: 102 })
+  assert.deepEqual(bubbleSpan([...faces], 0, 3, 68), { before: 0, width: 102 })
+  assert.deepEqual(bubbleSpan([...faces], 2, 3, 68), { before: 34, width: 102 })
 })

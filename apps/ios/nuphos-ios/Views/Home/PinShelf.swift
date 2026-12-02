@@ -53,12 +53,12 @@ struct PinShelf: View {
     }
 
     /// How far a bubble may reach past its tile on one side. A neighbour with
-    /// nothing on its face lends its tile, shared half and half with a bubble
-    /// beyond it; otherwise the bubble keeps to its half of the gap.
+    /// nothing on its face lends its whole pitch, shared half and half with a
+    /// bubble beyond it; otherwise the bubble keeps its 6pt edge.
     static func reach(_ faces: [PinFace?], _ i: Int, _ dir: Int) -> CGFloat {
-        let next = i + dir
-        guard faces.indices.contains(next), faces[next] == nil else { return 6 }
-        return faces.indices.contains(next + dir) && faces[next + dir] == .bubble ? 52 : 92
+        let edge: CGFloat = 6, next = i + dir
+        guard faces.indices.contains(next), faces[next] == nil else { return edge }
+        return faces.indices.contains(next + dir) && faces[next + dir] == .bubble ? pitch / 2 + edge : pitch
     }
 
     private func tile(_ row: AgentConversation) -> some View {

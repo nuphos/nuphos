@@ -236,7 +236,7 @@ test('a Bot an agent nested is a top-level Bot; a nested Task keeps its parent',
   assert.equal(nested(null).parentKey, 'agent-session:lead')
 })
 
-test('a Bot question stays out of the preview, which keeps the newest post', () => {
+test('a Bot question stays out of the preview, which keeps the newest post, and wins the dot', () => {
   const chat = {
     ...item(),
     key: 'chat',
@@ -270,7 +270,8 @@ test('a Bot question stays out of the preview, which keeps the newest post', () 
       openId: undefined,
     })
 
-    assert.equal(row?.dot, unread ? 'unread' : null)
+    // A pinned face says the question over its face, as it does an unread post.
+    assert.equal(row?.dot, 'waiting')
     assert.equal(row.previewNode, undefined)
     assert.equal(row.preview, 'The newest reply posted in this chat')
   }
