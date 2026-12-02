@@ -9,6 +9,7 @@ import type {
   InstaboxAccount,
   FigmaIntegration,
   SupabaseIntegration,
+  VercelIntegration,
   NotionIntegration,
   ResendIntegration,
   TrelloIntegration,
@@ -28,6 +29,7 @@ export function buildSaasConnectorRows({
   notionIntegrations,
   figmaIntegrations,
   supabaseIntegrations,
+  vercelIntegrations,
   upstashAccounts,
   resendIntegrations,
   trelloIntegrations,
@@ -46,6 +48,7 @@ export function buildSaasConnectorRows({
   notionIntegrations: NotionIntegration[]
   figmaIntegrations: FigmaIntegration[]
   supabaseIntegrations: SupabaseIntegration[]
+  vercelIntegrations: VercelIntegration[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
@@ -59,9 +62,9 @@ export function buildSaasConnectorRows({
 }): IntegrationPlatformRow[] {
   // Composio connectors share one row shape; only the provider and unbind call differ.
   const composioRows = (
-    provider: 'figma' | 'supabase',
+    provider: 'figma' | 'supabase' | 'vercel',
     fallback: string,
-    integrations: (FigmaIntegration | SupabaseIntegration)[],
+    integrations: (FigmaIntegration | SupabaseIntegration | VercelIntegration)[],
     unbind: (teamId: string, integrationId: string) => Promise<void>,
   ) =>
     integrations.map((integration) => ({
@@ -159,6 +162,12 @@ export function buildSaasConnectorRows({
       t('Supabase account'),
       supabaseIntegrations,
       api.atlasUnbindSupabaseIntegration,
+    ),
+    ...composioRows(
+      'vercel',
+      t('Vercel account'),
+      vercelIntegrations,
+      api.atlasUnbindVercelIntegration,
     ),
     ...upstashAccounts.map((account) => ({
       key: `upstash:${account.id}`,
