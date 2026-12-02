@@ -384,10 +384,11 @@ jobs:
     strategy:
       matrix:
         # The merge queue drops macOS: each PR already passed it, and macOS runners are scarce.
-        # Nightly splits the legs between the Linux dispatch and the macOS schedule.
+        # Nightly splits the legs between the Linux dispatch and the macOS schedule; a dispatch
+        # that asks for both runs both.
         os: >-
-          ${{ (github.event_name == 'merge_group' || inputs.nightly) && fromJSON('["ubuntu-24.04-arm"]') ||
-          (github.event_name == 'schedule' || inputs.macos) && fromJSON('["macos-15"]') ||
+          ${{ (github.event_name == 'merge_group' || inputs.nightly && !inputs.macos) && fromJSON('["ubuntu-24.04-arm"]') ||
+          (github.event_name == 'schedule' || inputs.macos && !inputs.nightly) && fromJSON('["macos-15"]') ||
           fromJSON('["ubuntu-24.04-arm", "macos-15"]') }}
     runs-on: ${{ matrix.os == 'macos-15' && vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || matrix.os }}
     concurrency:

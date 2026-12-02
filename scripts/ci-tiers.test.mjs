@@ -79,3 +79,16 @@ test('the macOS jobs fall back to hosted Macs and run on the weekday schedule', 
     assert.match(text, /^ {4}concurrency:\n {6}group: .+'macos-nightly'/mu, name)
   }
 })
+
+// DEVELOPER_DIR names an Xcode path that exists only on the runner ios picked, so both must
+// make the same choice.
+test('ios picks its Xcode path with the same condition as its runner', () => {
+  const text = job(ci, 'ios')
+  const runsOn = text.match(/^ {4}runs-on: \$\{\{ (.+) && 'nuphos-m1' \|\| /mu)?.[1]
+  const developerDir = text.match(
+    /^ {6}DEVELOPER_DIR: \$\{\{ (.+) && '\/Applications\/Xcode\.app/mu,
+  )?.[1]
+
+  assert.ok(runsOn)
+  assert.equal(developerDir, runsOn)
+})
