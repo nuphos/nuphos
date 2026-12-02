@@ -163,6 +163,7 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
   }),
   figmaIntegrationIds: composioLister('figma', (o) => o.figmaIntegrations),
   supabaseIntegrationIds: composioLister('supabase', (o) => o.supabaseIntegrations),
+  vercelIntegrationIds: composioLister('vercel', (o) => o.vercelIntegrations),
   githubInstallationIds: lister({
     provider: 'github',
     available: (o) => o.githubInstallations,

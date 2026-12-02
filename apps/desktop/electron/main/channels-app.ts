@@ -169,6 +169,7 @@ export const appChannels = {
       teamId: string
       runtimeId: string
       agentRuntime: AgentProvider
+      withChildren?: boolean
     },
   ) => importLocalSession(args),
   'dialog:listLocalAgentSessions': async (_e: IpcMainInvokeEvent, rawSource: string) => {

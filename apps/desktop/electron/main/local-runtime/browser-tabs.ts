@@ -1,29 +1,28 @@
 import path from 'node:path'
 
-import { app, BrowserWindow } from 'electron'
+import { app, ipcMain, webContents } from 'electron'
 
-import { extensionHost } from '../browser-extensions/host.ts'
-import { browserSession } from '../browser-extensions/manage.ts'
-import { isAppQuitting } from '../window-session.ts'
 import { raiseWindow } from '../../window-raise.ts'
+import { createWindow, focusedAppWindow } from '../windows.ts'
 
 import { saveDownloadsOf, withDownloadNews } from './agent-downloads.ts'
 import { handBack } from './browser-hand-back.ts'
+import { describe, loaded, LOAD_TIMEOUT_MS, onPage, onWhite, unthrottled } from './browser-page.ts'
 import { startRecording, stopRecording } from './browser-recording.ts'
 import { openVideoWindow } from './browser-video-window.ts'
 import { failed } from './cua-host.ts'
-import { closeDockTab, dockMirrorOf, focusDockTab, openDockTab } from './dock-mirror.ts'
+import { ask, closeDockTab, dockMirrorOf, focusDockTab, openDockTab } from './dock-mirror.ts'
 import { proxyFetch } from './dock-proxy.ts'
 import { showDownloadNotice } from './download-notice.ts'
 
 import type { BrowserCall } from './browser-stream.ts'
 import type { CuaToolResult } from './cua-host.ts'
-import type { WebContents } from 'electron'
+import type { BrowserWindow, WebContents } from 'electron'
 
-/** How long a page may take to load before a call returns it as it is. */
-const LOAD_TIMEOUT_MS = 20_000
-/** The longest one call into a tab's page may run. */
-const CALL_TIMEOUT_MS = 30_000
+/** How long a window's workspace may take to come up and take a new tab. */
+const HOST_TIMEOUT_MS = 30_000
+/** How long the renderer may take to open a tab and attach its page. */
+const ATTACH_TIMEOUT_MS = 20_000
 
 const isHttp = (url: string | undefined): url is string =>
   url !== undefined && /^https?:\/\//i.test(url)
@@ -37,22 +36,55 @@ const text = (value: unknown): CuaToolResult => ({
   ],
 })
 
-/**
- * The page size of an agent's tab, whatever the user's screen or dock: sites lay
- * out for a desktop, and the page is captured in full.
- */
-const VIEWPORT = { width: 1440, height: 900 }
+type Tab = {
+  conversation: string
+  team: string
+  /** Where its download notices show: the app window of its dock, or its own as a popup. */
+  window: BrowserWindow
+  /** The dock tab holding it; a popup has none. */
+  dockTab?: string
+  opener?: WebContents
+}
 
 /**
  * Each tab an agent's `open` created, with its conversation, so one
- * conversation never drives another's; and its window, hidden unless the user
- * is shown it (`show`). The page is the window's own: a hidden window paints it
- * for a capture, where a view inside one has nothing to capture.
+ * conversation never drives another's. The page is a dock tab of an app
+ * window, out of sight until the user is shown it (`show`), and its sign-in
+ * popups are windows of their own.
  */
-const tabs = new Map<
-  WebContents,
-  { conversation: string; window: BrowserWindow; opener?: WebContents }
->()
+const tabs = new Map<WebContents, Tab>()
+
+/** The agents' dock tabs the person has on screen now. */
+const onScreen = new Set<string>()
+/** The shown dock tabs whose agent waits for the person to leave them, with how to wake it. */
+const awaited = new Map<string, () => void>()
+/** The app windows whose hiding, which the renderer never reports, wakes the agents waiting there. */
+const hideWatched = new WeakSet<BrowserWindow>()
+
+/** The person left a dock tab, or its window closed or hid: wakes its agent if it waits for that. */
+function left(dockTab: string): void {
+  awaited.get(dockTab)?.()
+  awaited.delete(dockTab)
+}
+
+// The renderer reports the person coming to an agent's dock tab and leaving it, which closing it does too.
+ipcMain.on('browser:agentTabOnScreen', (_event, tab: unknown, shown: unknown) => {
+  if (typeof tab !== 'string') return
+  if (shown === true) {
+    onScreen.add(tab)
+
+    return
+  }
+  onScreen.delete(tab)
+  left(tab)
+})
+
+/** Whether the popups `contents` opens stay hidden: it is an agent's tab the person is not looking at. */
+export function opensHiddenPopups(contents: WebContents): boolean {
+  const tab = tabs.get(contents)
+
+  return tab?.dockTab !== undefined && !(onScreen.has(tab.dockTab) && tab.window.isVisible())
+}
 
 /** The browser tabs this conversation opened. */
 function browserTabs(conversation: string): WebContents[] {
@@ -62,148 +94,107 @@ function browserTabs(conversation: string): WebContents[] {
 }
 
 /**
- * Makes `window` one of `conversation`'s tabs. A popup its page opens is one too,
+ * Makes `contents` one of a conversation's tabs. A popup its page opens is one too,
  * hidden with it (webview-guard.ts), so the agent drives it like any tab and it
  * comes on screen with its opener.
  */
-function track(window: BrowserWindow, conversation: string, opener?: WebContents): void {
-  const contents = window.webContents
-
-  tabs.set(contents, { conversation, window, opener })
+function track(contents: WebContents, tab: Tab): void {
+  tabs.set(contents, tab)
   // Its downloads are saved with no save dialog, which the agent could not answer, where the
   // person looks for downloads, and a notice in the window tells them.
   saveDownloadsOf(
     contents,
-    conversation,
+    tab.conversation,
     () => app.getPath('downloads'),
-    (file, state) => showDownloadNotice(window, file, state),
+    (file, state) => showDownloadNotice(tab.window, file, state),
   )
-  // Never shown just to hide again: a window flashed this way may never paint, so its page can
-  // never be captured (#4305).
-  window.once('ready-to-show', () => window.setOpacity(1))
-  extensionHost()?.extensions.addTab(contents, window)
-  window.on('closed', () => tabs.delete(contents))
-  contents.on('did-create-window', (popup) => track(popup, conversation, contents))
-}
-
-/** A hidden window on the user's browser session, so its pages keep the user's sign-ins. */
-function openTab(url: string, conversation: string, team: string): WebContents {
-  const window = new BrowserWindow({
-    ...VIEWPORT,
-    useContentSize: true,
-    enableLargerThanScreen: true,
-    resizable: false,
-    show: false,
-    opacity: 0,
-    webPreferences: {
-      session: browserSession(),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
+  contents.once('destroyed', () => {
+    tabs.delete(contents)
+    if (tab.dockTab) left(tab.dockTab)
   })
-  const contents = window.webContents
-
-  track(window, conversation)
-  // Closing a shown tab hides it again, as the conversation still drives it.
-  // A quit closes it for real, or the app never exits and an update never installs.
-  window.on('close', (event) => {
-    if (isAppQuitting()) return
-    event.preventDefault()
-    if (window.isVisible()) handBack(team, conversation, contents.id)
-    window.hide()
-  })
-  contents.loadURL(url).catch(() => {
-    // A failed load leaves the tab on its error page, which `describe` reports.
-  })
-
-  return contents
-}
-
-/** Puts a tab on screen, with the sign-in popups its page opened, and theirs, above it. */
-function show(contents: WebContents): void {
-  raiseWindow(tabs.get(contents)?.window)
-  for (const [popup, tab] of tabs) if (tab.opener === contents) show(popup)
-}
-
-/** Ends every agent tab, for when the app's last window closes where that quits it. */
-export function closeBrowserTabs(): void {
-  for (const { window } of tabs.values()) window.destroy()
-}
-
-/** `work` on a tab whose page runs at full speed meanwhile, as an on-screen page would. */
-async function unthrottled<T>(contents: WebContents, work: () => Promise<T>): Promise<T> {
-  const throttled = contents.getBackgroundThrottling()
-
-  contents.setBackgroundThrottling(false)
-  try {
-    return await work()
-  } finally {
-    if (!contents.isDestroyed()) contents.setBackgroundThrottling(throttled)
-  }
-}
-
-function describe(contents: WebContents) {
-  return {
-    tab: contents.id,
-    url: contents.getURL(),
-    title: contents.getTitle(),
-    loading: contents.isLoading(),
-  }
-}
-
-/** Resolves once the page stops loading, or after the timeout either way. */
-function loaded(contents: WebContents): Promise<void> {
-  if (!contents.isLoading()) return Promise.resolve()
-
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, LOAD_TIMEOUT_MS)
-
-    contents.once('did-stop-loading', () => {
-      clearTimeout(timer)
-      resolve()
+  if (tab.dockTab && !hideWatched.has(tab.window))
+    tab.window.on('hide', () => {
+      for (const other of tabs.values())
+        if (other.window === tab.window && other.dockTab) left(other.dockTab)
+    })
+  hideWatched.add(tab.window)
+  contents.on('did-create-window', (popup) => {
+    // Never shown just to hide again: a window flashed this way may never paint, so its page can
+    // never be captured (#4305).
+    popup.once('ready-to-show', () => popup.setOpacity(1))
+    track(popup.webContents, {
+      conversation: tab.conversation,
+      team: tab.team,
+      window: popup,
+      opener: contents,
     })
   })
 }
 
-/**
- * `work` on a tab, failed instead once the tab closes or crashes, `ms` pass, or
- * (with `untilNavigation`) its page is replaced by a new document. Electron
- * never settles a call whose page goes away, so without this the call hangs.
- */
-function onPage<T>(
-  contents: WebContents,
-  work: Promise<T>,
-  { untilNavigation = false, ms = CALL_TIMEOUT_MS } = {},
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const fail = (message: string) => {
-      stop()
-      reject(new Error(message))
-    }
-    // On commit, not start: a link to a file starts a navigation that becomes a download and
-    // never replaces the page, so the script still finishes.
-    const onNavigation = (_event: unknown, url: string) =>
-      fail(
-        `The tab navigated to ${url} before the script finished, so its result is lost. Run eval again on the new page.`,
-      )
-    const onGone = () => fail('The tab closed or crashed during the call.')
-    const timer = setTimeout(
-      () => fail(`The call did not finish within ${String(ms / 1000)}s.`),
-      ms,
-    )
-    const stop = () => {
-      clearTimeout(timer)
-      contents.off('did-navigate', onNavigation)
-      contents.off('destroyed', onGone)
-      contents.off('render-process-gone', onGone)
-    }
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-    if (untilNavigation) contents.on('did-navigate', onNavigation)
-    contents.on('destroyed', onGone)
-    contents.on('render-process-gone', onGone)
-    work.finally(stop).then(resolve, reject)
+/**
+ * Opens `url` in the conversation's dock in the app window last focused, on the user's browser
+ * session so its pages keep the user's sign-ins. With no window open (closing the last one on a
+ * Mac), a hidden one holds it. Null if no window's workspace takes it in time.
+ */
+async function openTab(url: string, conversation: string, team: string) {
+  const window = focusedAppWindow() ?? createWindow(undefined, { hidden: true })
+  const deadline = Date.now() + HOST_TIMEOUT_MS
+
+  for (;;) {
+    // A window still loading, or signed out, has no workspace to answer yet.
+    const opened = await ask<{ tab: string; id: number }>(
+      window,
+      'nuphosOpenAgentTab',
+      [conversation, team, url],
+      ATTACH_TIMEOUT_MS,
+    )
+    const contents = opened && webContents.fromId(opened.id)
+
+    if (opened && contents) {
+      track(contents, { conversation, team, window, dockTab: opened.tab })
+
+      return contents
+    }
+    if (window.isDestroyed() || Date.now() > deadline) return null
+    await delay(500)
+  }
+}
+
+/**
+ * Puts a tab on screen, with the sign-in popups its page opened, and theirs, above it. Fails
+ * if the person closed its dock tab or moved it out of the conversation's dock.
+ */
+async function show(contents: WebContents, tab: Tab): Promise<CuaToolResult | undefined> {
+  const { conversation, team, dockTab } = tab
+
+  if (dockTab) {
+    const focused = await focusDockTab({ action: 'focus', session: conversation, team, dockTab })
+
+    if (focused.isError) return focused
+    awaited.set(dockTab, () => handBack(team, conversation, contents.id))
+  } else raiseWindow(tab.window)
+  for (const [popup, popupTab] of tabs)
+    if (popupTab.opener === contents) await show(popup, popupTab)
+}
+
+/** Ends a tab: its dock tab, or its popup window. */
+async function close(contents: WebContents, tab: Tab): Promise<void> {
+  if (!tab.dockTab) {
+    tab.window.destroy()
+
+    return
+  }
+  awaited.delete(tab.dockTab)
+  await closeDockTab({
+    action: 'close',
+    session: tab.conversation,
+    team: tab.team,
+    dockTab: tab.dockTab,
   })
+  // A dock tab the renderer no longer has still leaves the agent's list.
+  tabs.delete(contents)
 }
 
 /** Runs one `local_browser` action against the workspace's browser tabs. */
@@ -220,15 +211,20 @@ export async function runBrowserCall(call: BrowserCall): Promise<CuaToolResult> 
   if (call.action === 'fetch') return proxyFetch(call)
   if (call.action === 'open') {
     if (!isHttp(call.url)) return failed('url must be an http(s) URL.')
-    const contents = openTab(call.url, call.session, call.team)
+    const contents = await openTab(call.url, call.session, call.team)
 
+    if (!contents)
+      return failed(
+        'No Nuphos window could open the tab. Nuphos Desktop needs a window signed in to this team.',
+      )
     await loaded(contents)
 
     return text(describe(contents))
   }
   const contents = browserTabs(call.session).find((c) => c.id === call.tab)
+  const tab = contents && tabs.get(contents)
 
-  if (!contents)
+  if (!contents || !tab)
     return failed(
       `Tab ${String(call.tab)} is not one this conversation opened; list its tabs with action "tabs".`,
     )
@@ -260,12 +256,16 @@ export async function runBrowserCall(call: BrowserCall): Promise<CuaToolResult> 
     return withDownloadNews(call.session, text(value === undefined ? 'undefined' : value))
   }
   if (call.action === 'show') {
-    show(contents)
+    const missing = await show(contents, tab)
 
-    return text(`Tab ${String(contents.id)} is on this computer's screen; closing it wakes you.`)
+    if (missing) return missing
+
+    return text(
+      `Tab ${String(contents.id)} is on this computer's screen; the person leaving or closing it wakes you.`,
+    )
   }
   if (call.action === 'close') {
-    tabs.get(contents)?.window.destroy()
+    await close(contents, tab)
 
     return text(`Closed tab ${String(contents.id)}.`)
   }
@@ -293,7 +293,7 @@ export async function runBrowserCall(call: BrowserCall): Promise<CuaToolResult> 
 
   return {
     content: [
-      { type: 'image', mimeType: 'image/jpeg', data: image.toJPEG(80).toString('base64') },
+      { type: 'image', mimeType: 'image/jpeg', data: onWhite(image).toJPEG(80).toString('base64') },
       { type: 'text', text: JSON.stringify(describe(contents)) },
     ],
   }

@@ -38,6 +38,7 @@ import type {
   PlaudAccount,
   FigmaIntegration,
   SupabaseIntegration,
+  VercelIntegration,
   PosthogIntegration,
   SlackInstallation,
   SlackLinkedChannelsSummary,
@@ -97,6 +98,7 @@ export type AccountSet = {
   plaud: PlaudAccount[]
   figma: FigmaIntegration[]
   supabase: SupabaseIntegration[]
+  vercel: VercelIntegration[]
   discordConnection?: DiscordConnection | null
   slackInstallation: SlackInstallation | null
   slackLinkedChannels: SlackLinkedChannelsSummary | null

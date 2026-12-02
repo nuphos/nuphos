@@ -132,6 +132,9 @@ export function patchAdapter(source, helper) {
   // for a turn/completed that never comes and the adapter keeps running, so
   // OpenAB keeps routing to a dead session. Fail the turn with the cause and
   // exit, as the Claude adapter does; the next message resumes the session.
+  // A write to a dying App Server fails with EPIPE before its exit arrives;
+  // ignore it, or Node throws it and the adapter dies without the cause. Only
+  // the exit is a death signal: a stdin error alone fails nothing.
   const exitHandler = '  codex.on("exit", (_) => {\n    connection.dispose();\n'
   const turnWait =
     '  async awaitTurnCompleted(threadId, turnId) {\n    return await new Promise((resolve) => {\n      const threadResolvers = this.getOrCreatePendingTurnCompletionResolvers(threadId);\n      threadResolvers.set(turnId, resolve);\n    });'
@@ -140,7 +143,7 @@ export function patchAdapter(source, helper) {
   const withDeath = withRestore
     .replace(
       exitHandler,
-      '  codex.on("exit", (code, signal) => {\n    connection.dispose();\n    if (!codex.killed) nuphosCodexDied(code, signal);\n',
+      '  codex.stdin.on("error", () => {});\n  codex.on("exit", (code, signal) => {\n    connection.dispose();\n    if (!codex.killed) nuphosCodexDied(code, signal);\n',
     )
     .replace(
       turnWait,

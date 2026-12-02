@@ -172,6 +172,21 @@ impl SessionSnapshots {
         } else if executing {
             if let Some(step) = provider["planStep"].as_str() {
                 ("plan", step.to_string())
+            } else if let Some(retry) = provider["activity"].get("retry") {
+                let message = retry["message"]
+                    .as_str()
+                    .unwrap_or("Retrying the model request…");
+                (
+                    "retrying",
+                    match retry["additionalDetails"]
+                        .as_str()
+                        .and_then(|d| d.lines().next())
+                        .filter(|d| !d.is_empty())
+                    {
+                        Some(details) => format!("{message} — {details}"),
+                        None => message.to_string(),
+                    },
+                )
             } else if provider["activity"] == "responding" {
                 ("responding", "Responding…".to_string())
             } else if provider["activity"] == "thinking" {
@@ -436,6 +451,22 @@ mod tests {
         );
         assert_eq!(registered["label"], "Waiting for approval");
         assert_eq!(registered["actions"]["reply"], true);
+    }
+    #[test]
+    fn a_model_retry_is_shown_instead_of_working() {
+        let retrying = SessionSnapshots::default().project(
+            "a",
+            json!({"state":"active","operation":"prompt","activity":{"retry":{
+                "message":"Reconnecting... 3/5",
+                "additionalDetails":"Selected model is at capacity. Please try a different model.\nRequest id: fictional-1"
+            }}}),
+            true,
+        );
+        assert_eq!(retrying["phase"], "retrying");
+        assert_eq!(
+            retrying["label"],
+            "Reconnecting... 3/5 — Selected model is at capacity. Please try a different model."
+        );
     }
     #[test]
     fn cancel_and_unfamiliar_states_are_never_hidden() {

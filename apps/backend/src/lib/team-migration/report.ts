@@ -13,6 +13,16 @@ export type Exclusion = {
   nextAction: string
 }
 
+/** An email or calendar Trigger: it watches a connection that is not migrated. */
+export function accountEventTriggerExclusion(trigger: { _id?: unknown }): Exclusion {
+  return {
+    category: 'account-event-trigger',
+    sourceId: String(trigger._id),
+    reason: 'Email and calendar Triggers watch a connection that is not migrated',
+    nextAction: 'Reconnect the account on the destination and recreate the Trigger',
+  }
+}
+
 export function baseExclusions(): Exclusion[] {
   return [
     {

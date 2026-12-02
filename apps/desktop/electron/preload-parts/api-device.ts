@@ -17,6 +17,8 @@ export const deviceApi = {
   deviceGetIdentity: () => ipcRenderer.invoke('device:getIdentity'),
   deviceSetLabel: (label: string) => ipcRenderer.invoke('device:setLabel', label),
   stopDockTabWatch: (tabId: string) => ipcRenderer.send('dock:stopWatch', tabId),
+  agentTabOnScreen: (tabId: string, shown: boolean) =>
+    ipcRenderer.send('browser:agentTabOnScreen', tabId, shown),
   deviceListAudit: (before?: string) => ipcRenderer.invoke('device:listAudit', before),
   localRuntimeSubmitClaudeLoginCode: (code: string) =>
     ipcRenderer.invoke('localRuntime:submitClaudeLoginCode', code),
