@@ -88,7 +88,8 @@ async function runtimeWhere(runtimeId: string | null | undefined): Promise<strin
 
   if (!device) return 'inside the team sandbox'
 
-  // Whether its host can hand a screen over: a computer card needs it (computer-desktop.ts).
+  // Whether its host can hand a screen over: a computer card for this computer needs it
+  // (computer-desktop.ts).
   const desktopOpen = presence?.status?.desktopOpen === true
   // A Mac, or a Linux computer on X11, hands its own screen over (mac-screen.ts); a Mac from
   // before #5321 does not say so.
