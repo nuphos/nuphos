@@ -76,7 +76,7 @@ jobs:
     name: iOS UI tests (simulator)
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    # Temporarily use one hosted runner at a time until nuphos-m1 is back.
+    # One hosted Mac at a time: they are scarce and shared with the other macOS jobs.
     concurrency:
       group: ios-ui-shared
       queue: max
