@@ -7,7 +7,7 @@ import { affectedShards, closure, shardRoots, standaloneEntries } from './affect
 const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
 const all = [...shardRoots().keys(), 'standalone']
 
-test("the e2e job runs every shard in run.ts, and the standalone leg's suites", () => {
+test("the e2e job runs every shard in shards.ts, and the standalone leg's suites", () => {
   const parts = /^ {8}part: \[(.+)\]$/mu
     .exec(ci)?.[1]
     .split(', ')
@@ -41,8 +41,9 @@ test('a change outside scripts/e2e runs every shard', () => {
   assert.deepEqual(affectedShards(['scripts/e2e/step-up-scenarios.ts', 'bun.lock']), all)
 })
 
-test('run.ts, this script and a file no scenario loads run every shard', () => {
+test('run.ts, shards.ts, this script and a file no scenario loads run every shard', () => {
   assert.deepEqual(affectedShards(['scripts/e2e/run.ts']), all)
+  assert.deepEqual(affectedShards(['scripts/e2e/shards.ts']), all)
   assert.deepEqual(affectedShards(['scripts/e2e/affected.ts']), all)
   assert.deepEqual(affectedShards(['scripts/e2e/no-such-file.ts']), all)
 })

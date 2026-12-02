@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const prefix = 'scripts/e2e/'
-// The shard table and this file decide what runs where, so a change to either runs everything.
-const decides = new Set(['run.ts', 'affected.ts'])
+// The runner, the shard table and this file decide what runs where: a change to one runs everything.
+const decides = new Set(['run.ts', 'shards.ts', 'affected.ts'])
 
 // The suites the standalone leg runs, each a script of its own (the e2e job in ci.yml).
 export const standaloneEntries = [
@@ -48,31 +48,33 @@ export function closure(files: string[]): Set<string> {
   return seen
 }
 
-// The shards in run.ts, by E2E_SHARD value, each with the files its scenarios come from.
+// The shards in shards.ts, by E2E_SHARD value, each with the files its scenarios come from.
 export function shardRoots(
-  run = readFileSync(join(here, 'run.ts'), 'utf8'),
+  run = readFileSync(join(here, 'shards.ts'), 'utf8'),
 ): Map<string, string[]> {
   const fileOf = new Map<string, string>()
 
   for (const [, names, file] of run.matchAll(/^import \{([^}]+)\} from '\.\/([^']+)'/gmu))
     for (const name of names.split(',')) fileOf.set(name.trim(), file)
 
-  const table = /^const shards: Record<string, Scenario\[\]> = \{\n([\s\S]*?)\n\}/mu.exec(run)?.[1]
+  const table = /^export const shards: Record<string, Scenario\[\]> = \{\n([\s\S]*?)\n\}/mu.exec(
+    run,
+  )?.[1]
 
-  if (!table) throw new Error('run.ts has no `const shards` table')
+  if (!table) throw new Error('shards.ts has no `export const shards` table')
   const roots = new Map<string, string[]>()
 
   for (const line of table.split('\n')) {
     const [, key, value] = /^ {2}'?(\w+)'?(?:: (\w+))?,$/u.exec(line) ?? []
 
-    if (!key) throw new Error(`Unexpected line in run.ts's shards table: ${line}`)
+    if (!key) throw new Error(`Unexpected line in the shards table: ${line}`)
     const list = new RegExp(
       `^const ${value ?? key}: Scenario\\[\\] = \\[\\n([\\s\\S]*?)\\n\\]`,
       'mu',
     )
     const body = list.exec(run)?.[1]
 
-    if (!body) throw new Error(`run.ts has no scenario list for shard ${key}`)
+    if (!body) throw new Error(`shards.ts has no scenario list for shard ${key}`)
     const names = [...body.matchAll(/^ {2}(?:\.\.\.)?(\w+),$/gmu)].map((m) => m[1])
 
     roots.set(key, [...new Set(names.flatMap((name) => fileOf.get(name) ?? []))])

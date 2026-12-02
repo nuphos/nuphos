@@ -33,6 +33,7 @@ test('e2e in full mode has a group of its own', () => {
 // Nightly and the run before each release cover every shard; main does not run e2e again.
 test('a push to main does not run e2e', () => {
   const condition = job('e2e').match(/^ {4}if: (.+)$/mu)?.[1] ?? ''
+
   assert.match(
     condition,
     /github\.event_name == 'pull_request' && needs\.changes\.outputs\.e2e == 'true'/u,

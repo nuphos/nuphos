@@ -20,6 +20,7 @@ test('ok waits for every other job', () => {
     .match(/^ {4}needs:\n((?: {6}- .+\n)+)/mu)?.[1]
     .match(/- \S+/gu)
     .map((item) => item.slice(2))
+
   assert.deepEqual([...needs].sort(), jobs.filter((name) => name !== 'ok').sort())
   assert.match(job(ci, 'ok'), /^ {4}if: always\(\)$/mu)
 })
@@ -28,6 +29,7 @@ test('ok waits for every other job', () => {
 test('every job but the pull request checks runs in full mode', () => {
   for (const name of jobs.filter((name) => !['dco', 'changes', 'ok'].includes(name))) {
     const condition = job(ci, name).match(/^ {4}if: (.+(?:\n {6}.+)*)$/mu)?.[1] ?? ''
+
     assert.match(condition, /inputs\.ref/u, `${name} does not run when a release calls CI`)
   }
 })
@@ -37,6 +39,7 @@ test('every checkout in CI pins the commit a release passes in', () => {
   const checkouts = ci
     .split(/\n(?= +- uses: )/u)
     .filter((step) => /uses: actions\/checkout@/u.test(step))
+
   assert.ok(checkouts.length > 0)
   for (const step of checkouts) assert.match(step, /\n +ref: \$\{\{ inputs\.ref \}\}\n/u)
 })
@@ -52,6 +55,7 @@ for (const [name, gated] of Object.entries(gates)) {
   test(`${name} runs the full CI suite before it builds or publishes`, () => {
     const release = read(`.github/workflows/${name}.yml`)
     const ciJob = job(release, 'ci')
+
     assert.match(ciJob, /^ {4}needs: provenance$/mu)
     assert.match(ciJob, /^ {4}uses: \.\/\.github\/workflows\/ci\.yml$/mu)
     assert.match(ciJob, /^ {6}ref: \$\{\{ needs\.provenance\.outputs\.sha \}\}$/mu)
