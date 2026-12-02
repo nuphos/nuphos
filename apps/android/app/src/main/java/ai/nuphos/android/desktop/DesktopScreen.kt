@@ -96,10 +96,10 @@ internal fun ComputerDesktopScreen(teamId: String, runtimeId: String, store: Age
 }
 
 @Composable
-internal fun QuestionDesktop(teamId: String, sessionId: String, display: Int, store: AgentStore) {
-    var takingOver by remember(teamId, sessionId, display) { mutableStateOf(false) }
+internal fun QuestionDesktop(teamId: String, sessionId: String, display: Int, device: String?, store: AgentStore) {
+    var takingOver by remember(teamId, sessionId, display, device) { mutableStateOf(false) }
     DesktopScreen(teamId, sessionId, store, runtimeTarget = false,
-        eligible = { true }, onClose = { takingOver = false }, existingDisplay = display,
+        eligible = { true }, onClose = { takingOver = false }, existingDisplay = display, device = device,
         preview = !takingOver, onTakeOver = { takingOver = true })
 }
 
@@ -113,6 +113,7 @@ internal fun BrowserTabDesktop(chat: ChatSession, tabId: String, store: AgentSto
 private fun DesktopScreen(
     teamId: String, targetId: String, store: AgentStore, runtimeTarget: Boolean,
     eligible: () -> Boolean, onClose: () -> Unit, existingDisplay: Int? = null,
+    device: String? = null,
     preview: Boolean = false, onTakeOver: () -> Unit = {}, browserTab: String? = null,
     embedded: Boolean = false,
 ) {
@@ -124,10 +125,10 @@ private fun DesktopScreen(
     val valid by rememberUpdatedState(auth.aiAllowed && eligible() && auth.user?.id==account && auth.token==token &&
         auth.generation==authRevision && store.selectedTeam?.id==teamId && store.workspaceRevision==workspaceRevision &&
         ai.nuphos.android.session.AiAccess.revision==consentRevision && foreground)
-    val desktop=remember(teamId,targetId,runtimeTarget,existingDisplay,preview,browserTab,account,token,authRevision,workspaceRevision,consentRevision) {
+    val desktop=remember(teamId,targetId,runtimeTarget,existingDisplay,device,preview,browserTab,account,token,authRevision,workspaceRevision,consentRevision) {
         DesktopSession(token,teamId,targetId,scope,{ valid && auth.token==token && auth.user?.id==account &&
             auth.generation==authRevision && store.workspaceRevision==workspaceRevision && store.selectedTeam?.id==teamId &&
-            ai.nuphos.android.session.AiAccess.revision==consentRevision && auth.aiAllowed && eligible() }, runtimeTarget = runtimeTarget, existingDisplay = existingDisplay, browserTab = browserTab)
+            ai.nuphos.android.session.AiAccess.revision==consentRevision && auth.aiAllowed && eligible() }, runtimeTarget = runtimeTarget, existingDisplay = existingDisplay, browserTab = browserTab, device = device)
     }
     val decoder=remember(desktop) { DesktopVideo() }
     val recovery=remember(decoder) { DesktopDecodeRecovery(decoder::drain,decoder::close) }

@@ -111,12 +111,12 @@ class QuestionDesktopFlowDeviceTest {
 
     @Test fun previewIsReadOnlyThenTakeoverAndCloseReturnToPreview() = withDesktopFixture { relay, auth, store ->
         compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
-            Column { QuestionDesktop("team","chat",0,store) }
+            Column { QuestionDesktop(teamId="team",sessionId="chat",display=0,device="mac-2",store=store) }
         } } }
         val take=compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
         compose.waitUntil(5000) { runCatching { take.assertIsEnabled();true }.getOrDefault(false) }
         assertEquals(1,relay.requests.size)
-        assertTrue(relay.requests.first().startsWith("GET /teams/team/runtime-desktop/chat/0 "))
+        assertTrue(relay.requests.first().startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2 "))
         val picture=compose.activity.getString(R.string.shell_desktop_picture)
         compose.onNodeWithContentDescription(picture).performTouchInput { click(center) }
         fun pointer(text:String)=runCatching { Base64.getDecoder().decode(text) }.getOrNull()?.let { it.size==6 && it[0].toInt()==5 }==true
@@ -125,7 +125,7 @@ class QuestionDesktopFlowDeviceTest {
         val handback=compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_hand_back))
         compose.waitUntil(5000) { runCatching { handback.assertExists();true }.getOrDefault(false) }
         compose.waitUntil(3000) { relay.messages.any { it.contains("human") } }
-        assertTrue(relay.requests.all { it.startsWith("GET /teams/team/runtime-desktop/chat/0 ") })
+        assertTrue(relay.requests.all { it.startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2 ") })
         compose.onNodeWithContentDescription(picture).performTouchInput { click(center) }
         compose.waitUntil(3000) { relay.messages.any(::pointer) }
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_close)).performClick()
@@ -135,6 +135,32 @@ class QuestionDesktopFlowDeviceTest {
         val returned=sent.indexOfFirst { it.contains("agent") }
         assertTrue("Closing releases the pointer before handing back",returned>0 && pointer(sent[returned-1]) && Base64.getDecoder().decode(sent[returned-1])[1].toInt()==0)
         assertTrue(relay.requests.size>=3)
+    }
+
+    /** The card's own computer, not the display number alone: display numbers are per computer. */
+    @Test fun aComputerCardWatchesTheComputerItNames() = withDesktopFixture { relay, auth, store ->
+        val question = BotQuestion(
+            sessionId = "chat",
+            title = "Staging sign-in",
+            request = InputRequest(
+                id = "ask-1",
+                category = "computer",
+                question = "Sign in on the staging dashboard, then hand it back.",
+                desktop = ComputerDesktop(deviceId = "mac-2", display = 0, title = "Studio MacBook"),
+            ),
+        )
+        compose.setContent { NuphosTheme { CompositionLocalProvider(
+            LocalAuthSession provides auth,
+            ai.nuphos.android.ui.LocalAgentStore provides store,
+        ) {
+            Column {
+                ai.nuphos.android.ui.chats.BotQuestionCard(question, onOpen = {}, onAnswer = {}, onConnect = {})
+            }
+        } } }
+        compose.onNodeWithText("Studio MacBook").assertIsDisplayed()
+        compose.waitUntil(5000) { relay.requests.isNotEmpty() }
+        val first = relay.requests.first()
+        assertTrue(first, first.startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2 "))
     }
 
     @Test fun conversationDesktopMovesBesideChatWithoutReconnecting() = withDesktopFixture { relay, auth, store ->
