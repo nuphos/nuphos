@@ -41,6 +41,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ needs.provenance.outputs.sha }}
+      no_cache: true
     permissions:
       contents: read
       pull-requests: read

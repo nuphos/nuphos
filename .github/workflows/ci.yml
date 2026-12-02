@@ -38,6 +38,12 @@ on:
         description: The commit to check out and run the full suite on
         type: string
         required: true
+      # The one switch for every cache below: a release builds and tests from nothing, so no
+      # cache entry another run wrote can reach what it ships. Releases pass it anyway.
+      no_cache:
+        description: Restore and save no cache (rust-cache, setup-node, setup-bun, ESLint, buildx, openab)
+        type: boolean
+        default: true
 
 # Merge-group refs (gh-readonly-queue/main/pr-N-<sha>) are unique per group, so
 # queued runs never cancel each other; a PR's new push still cancels its old run.
@@ -86,6 +92,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check formatting
@@ -320,6 +327,13 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # Dependencies built on main by ci-cache.yml; a pull request only reads them.
+      - if: ${{ !inputs.no_cache }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/cli
+          shared-key: cli-linux
+          save-if: false
       - name: Format
         run: cargo fmt --check
       - name: Clippy
@@ -360,6 +374,13 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
           "$HOME/.cargo/bin/rustup" toolchain install
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      # Saved only by a run on main, so pull requests share one copy instead of each writing its own.
+      - if: ${{ !inputs.no_cache }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/cli
+          shared-key: cli-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Test
@@ -418,6 +439,13 @@ jobs:
       # The toolchain the Desktop and CLI releases build openab with (prepare.mjs).
       - name: Install Rust
         run: rustup toolchain install 1.99.0 --profile minimal --component clippy
+      # Dependencies built on main by ci-cache.yml; a pull request only reads them.
+      - if: ${{ !inputs.no_cache }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/runtime/openab
+          shared-key: openab
+          save-if: false
       - name: Clippy
         run: cargo +1.99.0 clippy --locked --workspace --features unified -- -D warnings
       - name: Test
@@ -452,6 +480,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       # Tests must run on the Bun the production image ships, or a runtime
       # behavior change (e.g. http.Agent options) can pass CI and fail in prod.
       - name: Bun matches the backend image
@@ -528,6 +557,9 @@ jobs:
       - name: Check API schema is up-to-date
         working-directory: apps/backend
         run: bun run check:api
+      # The gha cache needs a buildx builder; the default docker driver cannot read it.
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      # Layers from main's ci-cache.yml run; a pull request reads them and writes none.
       - name: Build backend image (no push)
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
@@ -536,6 +568,7 @@ jobs:
           push: false
           load: false
           provenance: false
+          cache-from: ${{ !inputs.no_cache && 'type=gha,scope=backend-image' || '' }}
 
   # The Desktop app driven against a real backend, MongoDB, file store and OpenAB,
   # with a deterministic agent in place of a model: `bun run e2e`, the same command
@@ -580,6 +613,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       # On a pull request, whether the change reaches this shard; anything outside
       # scripts/e2e reaches all of them. Other events run every shard.
       - id: plan
@@ -595,7 +629,7 @@ jobs:
         if: steps.plan.outputs.run == 'true'
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       # Ubuntu 24.04 keeps unprivileged user namespaces from Chrome, so the headless Chrome the
       # second computer drives cannot start its sandbox; our own runners do not restrict them.
@@ -604,7 +638,7 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Attested openab from openab-cache.yml on main; otherwise the next step compiles it.
       - id: openab
-        if: steps.plan.outputs.run == 'true'
+        if: steps.plan.outputs.run == 'true' && !inputs.no_cache
         uses: ./.github/actions/openab-binaries
       # Always staged: the app runs its own local agents from it. A cache hit reuses that openab.
       - name: Stage the local runtime
@@ -787,7 +821,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
         working-directory: apps/desktop
@@ -807,6 +841,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       - name: Run sidebar UI tests in isolated processes
         working-directory: apps/desktop
         run: pnpm test:ui
@@ -853,7 +888,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
         working-directory: apps/desktop
@@ -911,9 +946,21 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
+      # ESLint skips a file whose content and config are unchanged since the cached run.
+      # A type-aware rule can change its verdict on a file when another file changes, so
+      # only pull requests read the cache: main and the merge queue lint every file, and
+      # main saves what it linted for the pull requests after it.
+      - name: Restore the ESLint cache
+        if: github.event_name == 'pull_request' && !inputs.no_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/backend/.eslintcache
+          key: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
+          restore-keys: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-
       - name: Lint
         working-directory: apps/backend
         # BLOCKING. Errors are at zero here; warnings do not fail the run.
@@ -921,7 +968,13 @@ jobs:
         # needs the same heap bump as the backend Typecheck step.
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-        run: bun run lint
+        run: bun run lint --cache --cache-strategy content --cache-location .eslintcache
+      - name: Save the ESLint cache
+        if: github.event_name == 'push' && !inputs.no_cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/backend/.eslintcache
+          key: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
 
   # Lint does not depend on macOS, so it runs on Linux instead of the macOS
   # runner the desktop package needs.
@@ -941,11 +994,22 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
+      # ESLint skips a file whose content and config are unchanged since the cached run.
+      # A type-aware rule can change its verdict on a file when another file changes, so
+      # only pull requests read the cache: main and the merge queue lint every file, and
+      # main saves what it linted for the pull requests after it.
+      - name: Restore the ESLint cache
+        if: github.event_name == 'pull_request' && !inputs.no_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/desktop/.eslintcache
+          key: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
+          restore-keys: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-
       - name: Lint
         working-directory: apps/desktop
         # BLOCKING. Errors are at zero here; warnings do not fail the run. Runs
@@ -953,7 +1017,13 @@ jobs:
         # typecheck.
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-        run: pnpm lint
+        run: pnpm lint --cache --cache-strategy content --cache-location .eslintcache
+      - name: Save the ESLint cache
+        if: github.event_name == 'push' && !inputs.no_cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/desktop/.eslintcache
+          key: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
 
   dev-scripts:
     name: Dev scripts
@@ -971,6 +1041,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Lint scripts/
@@ -1020,6 +1091,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       # Every config is loaded for real, so every config's plugins must be on
       # disk. Nothing is built or typechecked here — installs are the whole cost.
       - name: Install root dependencies
@@ -1053,6 +1125,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       # madge parses the sources itself, so only the root toolchain is needed —
       # no app install, no type program. The whole job is a few seconds.
       - name: Install dependencies
