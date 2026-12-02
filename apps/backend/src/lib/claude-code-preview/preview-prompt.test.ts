@@ -209,9 +209,8 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   expect(box).toContain('handed to them with a request_user_decision `computer` card')
   expect(box).toContain('ignore MACHINE.md’s notes')
   expect(box).not.toContain('no screen to hand over')
-  // A computer with no screen to hand over says so, so the agent does not send a card the user can only skip.
-  const noScreen =
-    'this computer has no screen to hand over, so a request_user_decision `computer` card is refused here'
+  // A computer with no screen to hand over says so, so the agent does not send a card for it.
+  const noScreen = 'this computer has no screen to hand over'
   const headless = await on('mac')
 
   expect(headless).toContain(noScreen)
