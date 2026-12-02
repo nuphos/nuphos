@@ -180,6 +180,7 @@ impl SessionSnapshots {
                     "retrying",
                     match retry["additionalDetails"]
                         .as_str()
+                        .and_then(|d| d.lines().next())
                         .filter(|d| !d.is_empty())
                     {
                         Some(details) => format!("{message} — {details}"),
@@ -457,7 +458,7 @@ mod tests {
             "a",
             json!({"state":"active","operation":"prompt","activity":{"retry":{
                 "message":"Reconnecting... 3/5",
-                "additionalDetails":"Selected model is at capacity. Please try a different model."
+                "additionalDetails":"Selected model is at capacity. Please try a different model.\nRequest id: fictional-1"
             }}}),
             true,
         );

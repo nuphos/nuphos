@@ -235,7 +235,10 @@ impl SessionState {
                         .pointer("/_meta/codex/error")
                         .filter(|error| error["willRetry"] == true)
                     {
-                        snapshot["activity"] = json!({ "retry": error });
+                        snapshot["activity"] = json!({ "retry": {
+                            "message": error["message"],
+                            "additionalDetails": error["additionalDetails"],
+                        } });
                     }
                     let provider = update
                         .pointer("/_meta/ai.nuphos~1sessionState/state")
