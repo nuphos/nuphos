@@ -522,9 +522,20 @@ final class AgentStore {
 
     func loadQuotas() async {
         guard let team = selectedTeam,
-              let list = try? await NuphosAPI.runtimeQuotas(token: token, teamId: team.id),
-              team.id == selectedTeam?.id else { return }
-        quotas = Dictionary(list.map { ($0.runtimeId, $0) }) { _, last in last }
+              let list = try? await NuphosAPI.runtimeQuotas(token: token, teamId: team.id) else { return }
+        var spent: [RuntimeQuota] = []
+        for quota in list {
+            // Only a runtime with free credit is asked for its model.
+            spent.append(quota.reportsFreeCredit ? quota.spent(by: await runtimeModel(team: team.id, runtime: quota.runtimeId)) : quota)
+        }
+        guard team.id == selectedTeam?.id else { return }
+        quotas = Dictionary(spent.map { ($0.runtimeId, $0) }) { _, last in last }
+    }
+
+    private func runtimeModel(team: String, runtime: String) async -> String? {
+        guard let data = try? await AgentChatAPI.send("GET", "teams/\(team)/agent-runtimes/\(runtime)/model-config",
+                                                      token: token, body: Optional<Int>.none, timeout: 20) else { return nil }
+        return (try? JSONDecoder().decode(SessionConfigState.self, from: data))?.model?.currentValue
     }
 
     private(set) var newModelConfig: SessionConfigState?
