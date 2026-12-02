@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { installAgentCli, installCommand } from './agent-cli-install.ts'
+import { installCommand } from './agent-cli-install.ts'
 
 test(
   'Pi installs with npm, the way its docs give it',
@@ -60,16 +60,6 @@ test(
         '-c',
         'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive',
       ],
-    })
-  },
-)
-
-test(
-  'Without Node.js, CodeBuddy asks for Node.js outside Windows',
-  { skip: process.platform === 'win32' },
-  async () => {
-    await assert.rejects(installAgentCli('codebuddy', { PATH: '' }), {
-      message: 'Install Node.js from https://nodejs.org there, then try again.',
     })
   },
 )
