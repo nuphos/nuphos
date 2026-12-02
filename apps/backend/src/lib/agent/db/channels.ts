@@ -119,7 +119,7 @@ function channelUploadIds(parts: readonly unknown[] | undefined): string[] {
 }
 
 // A turn's worth of reading. An agent new to the channel starts at its latest page.
-const READ_PAGE = 50
+export const READ_PAGE = 50
 
 /**
  * What the agent has not read yet, oldest first, and moves its cursor past it.

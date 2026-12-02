@@ -124,6 +124,11 @@ impl Api {
         Ok(v["tokens"].as_array().cloned().unwrap_or_default())
     }
 
+    /// Mints an agent token: `{ token, cliToken }`. The secret is in this response only.
+    pub async fn mint_cli_token(&self, body: &Value) -> Result<Value, ApiError> {
+        self.call(Method::POST, "/auth/cli-tokens", &[], Some(body)).await
+    }
+
     pub async fn revoke_cli_token(&self, id: &str) -> Result<Value, ApiError> {
         self.call(Method::DELETE, &format!("/auth/cli-tokens/{id}"), &[], None).await
     }

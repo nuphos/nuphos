@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { config } from '@/config'
+import { getConversationBySessionId } from '@/lib/agent/db'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { trustedAvatarURL } from '@/lib/identity/avatar-url'
@@ -125,16 +126,35 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     c.json({ tokens: await listCliTokens(c.get('userId')) }),
   )
 
-  routes.post('/cli-tokens', requireAuth, zv('json', z.object(agentFields)), async (c) => {
+  const mintFields = z.object({
+    ...agentFields,
+    // A Bot of the caller's in that team: the token then speaks as it, in its channels only.
+    botSessionId: z.string().min(1).max(100).optional(),
+  })
+
+  routes.post('/cli-tokens', requireAuth, zv('json', mintFields), async (c) => {
     const input = c.req.valid('json')
 
     if (!(await getTeamMembership(c.get('userId'), input.teamId))) {
       throw new AppError(403, 'forbidden', 'You are not a member of this team')
     }
+    if (input.botSessionId) {
+      const bot = await getConversationBySessionId(input.botSessionId)
+
+      if (
+        !bot?.avatar ||
+        bot.kind === 'channel' ||
+        bot.archivedAt ||
+        bot.userId !== c.get('userId') ||
+        bot.teamId !== input.teamId
+      )
+        throw new AppError(404, 'not_found', 'No such Bot of yours in this team')
+    }
     const { token, principal } = await mintCliToken({
       kind: 'agent',
       userId: c.get('userId'),
       teamId: input.teamId,
+      ...(input.botSessionId ? { botSessionId: input.botSessionId } : {}),
       name: input.name,
       ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
       createdIp: ipOf(c),
