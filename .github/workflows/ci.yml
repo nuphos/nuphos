@@ -517,7 +517,7 @@ jobs:
   # a contributor runs. It runs on pull requests and on main after a merge; the merge
   # queue skips it (see `if`).
   e2e:
-    # The five shards of the main scenarios (E2E_SHARD in scripts/e2e/run.ts) and the suites
+    # The five shards of the main scenarios (E2E_SHARD in scripts/e2e/shards.ts) and the suites
     # that start a stack of their own run side by side; the first shard keeps the check name
     # and the `e2e` artifact. On a pull request a shard the change cannot reach skips its
     # steps (scripts/e2e/affected.ts).
