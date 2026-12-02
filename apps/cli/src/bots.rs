@@ -1,4 +1,4 @@
-//! `nuphos bots`: list your Bots in the team, or create one.
+//! `nuphos bots`: list your Bots in the team, create one, or mint a token that is one.
 
 use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Value};
@@ -14,13 +14,15 @@ const MAX_TITLE_UNITS: usize = 120;
 enum Action {
     List,
     Create(String),
+    Token(String),
 }
 
 /// A bare name must not create anything, so `--create` is required for one.
-fn plan(name: Option<String>, create: bool) -> Result<Action> {
+fn plan(name: Option<String>, create: bool, token: bool) -> Result<Action> {
     match (name, create) {
         (None, _) => Ok(Action::List),
         (Some(name), true) => Ok(Action::Create(name)),
+        (Some(name), false) if token => Ok(Action::Token(name)),
         (Some(name), false) => bail!(
             "`nuphos bots` only lists Bots; to create one named '{}' run `nuphos bots '{}' --create`.",
             clean(&name),
@@ -63,19 +65,54 @@ fn create_body(title: &str, avatar: Option<&str>, runtime: Option<&Value>) -> Re
     Ok(body)
 }
 
-/// `nuphos bots [NAME --create] [--avatar A] [--agent RUNTIME]`.
+/// `nuphos bots [NAME --create] [--avatar A] [--agent RUNTIME]`, or `nuphos bots NAME --token`.
 pub async fn bots(
     ctx: &Ctx,
     name: Option<String>,
     create: bool,
+    token: bool,
     avatar: Option<String>,
     runtime: Option<String>,
 ) -> Result<()> {
     let team = ctx.team["id"].as_str().unwrap_or_default().to_string();
-    match plan(name, create)? {
+    match plan(name, create, token)? {
         Action::List => list(ctx, &team).await,
         Action::Create(name) => create_bot(ctx, &team, &name, avatar.as_deref(), runtime).await,
+        Action::Token(name) => mint_token(ctx, &team, &name).await,
     }
+}
+
+/// The Bot a name means: its id, or its name in any case.
+fn find_bot<'a>(bots: &'a [Value], wanted: &str) -> Result<&'a Value> {
+    let lower = wanted.to_lowercase();
+    bots.iter()
+        .find(|b| b["sessionId"] == wanted || b["title"].as_str().is_some_and(|t| t.to_lowercase() == lower))
+        .ok_or_else(|| anyhow!("You have no Bot named '{}' in this team; `nuphos bots` lists them.", clean(wanted)))
+}
+
+/// The `POST /auth/cli-tokens` body: a token named after its Bot, in the Bot's team.
+fn token_body(team: &str, bot: &Value) -> Value {
+    let title = shared::conversation_title(bot);
+    json!({ "name": title.chars().take(64).collect::<String>(), "teamId": team, "botSessionId": bot["sessionId"] })
+}
+
+/// Prints the secret alone on stdout, so `nuphos bots NAME --token > file` keeps only it.
+async fn mint_token(ctx: &Ctx, team: &str, name: &str) -> Result<()> {
+    let (bots, _) = ctx.api.bots(team).await?;
+    let bot = find_bot(&bots, name)?;
+    let minted = ctx.api.mint_cli_token(&token_body(team, bot)).await?;
+    if ctx.json {
+        println!("{}", serde_json::to_string_pretty(&minted)?);
+        return Ok(());
+    }
+    let secret = minted["token"].as_str().ok_or_else(|| anyhow!("The server returned no token."))?;
+    eprintln!(
+        "A token that is Bot {} in its channels only; it is shown once. Revoke it with: nuphos token revoke {}",
+        shared::conversation_title(bot),
+        clean(minted["cliToken"]["id"].as_str().unwrap_or_default())
+    );
+    println!("{secret}");
+    Ok(())
 }
 
 async fn list(ctx: &Ctx, team: &str) -> Result<()> {
@@ -146,7 +183,7 @@ mod tests {
     #[test]
     fn create_takes_a_name_avatar_and_agent() {
         match parse(&["bot", "Scout", "--create", "--avatar", "07-ada", "--agent", "Codex"]) {
-            Command::Bots { name, create, avatar, runtime } => {
+            Command::Bots { name, create, avatar, runtime, .. } => {
                 assert_eq!(name.as_deref(), Some("Scout"));
                 assert!(create);
                 assert_eq!(avatar.as_deref(), Some("07-ada"));
@@ -164,9 +201,9 @@ mod tests {
 
     #[test]
     fn a_bare_name_creates_nothing() {
-        assert_eq!(plan(None, false).unwrap(), Action::List);
-        assert_eq!(plan(Some("Scout".into()), true).unwrap(), Action::Create("Scout".into()));
-        let error = plan(Some("Scout".into()), false).unwrap_err().to_string();
+        assert_eq!(plan(None, false, false).unwrap(), Action::List);
+        assert_eq!(plan(Some("Scout".into()), true, false).unwrap(), Action::Create("Scout".into()));
+        let error = plan(Some("Scout".into()), false, false).unwrap_err().to_string();
         assert!(error.contains("nuphos bots 'Scout' --create"), "{error}");
     }
 
@@ -197,5 +234,26 @@ mod tests {
             assert!(create_body("Scout", Some(bad), None).is_err(), "{bad}");
         }
         assert!(create_body("Scout", Some(&format!("07-{}", "a".repeat(41))), None).is_err());
+    }
+
+    #[test]
+    fn a_token_is_for_one_named_bot_and_creates_none() {
+        match parse(&["bots", "Scout", "--token"]) {
+            Command::Bots { name, create, token, .. } => {
+                assert_eq!(plan(name, create, token).unwrap(), Action::Token("Scout".into()));
+            }
+            _ => panic!("not bots"),
+        }
+        assert!(Args::try_parse_from(["nuphos", "bots", "--token"]).is_err());
+        assert!(Args::try_parse_from(["nuphos", "bots", "Scout", "--token", "--create"]).is_err());
+    }
+
+    #[test]
+    fn the_token_is_minted_for_the_bot_named_by_id_or_name() {
+        let bots = [json!({ "sessionId": "s1", "title": "Scout" }), json!({ "sessionId": "s2", "title": "Ada" })];
+        assert_eq!(find_bot(&bots, "scout").unwrap()["sessionId"], "s1");
+        assert_eq!(find_bot(&bots, "s2").unwrap()["sessionId"], "s2");
+        assert!(find_bot(&bots, "Nobody").is_err());
+        assert_eq!(token_body("t1", &bots[0]), json!({ "name": "Scout", "teamId": "t1", "botSessionId": "s1" }));
     }
 }

@@ -19,6 +19,8 @@ import type { NuphosUser } from '@/lib/identity/types'
  *   - `agent`: a named bot acting for its user inside one team. Its messages
  *     are attributed to the bot "via" the user, and it cannot manage tokens,
  *     the account, team membership, or billing (see `cliTokenDenied`).
+ *     Bound to one of the user's Bots (`botSessionId`), it is that Bot in its
+ *     channels and can do nothing else.
  *
  * Only the SHA-256 of the secret is stored. A password reset revokes these
  * too, as it does session tokens (`getNuphosUserForCredential`). A personal
@@ -36,6 +38,8 @@ export type CliTokenDoc = {
   userId: string
   /** Agent tokens only: the one team they may reach. */
   teamId?: string
+  /** Agent tokens only: the Bot it speaks as, in that Bot's channels only. */
+  botSessionId?: string
   name: string
   avatarUrl?: string
   createdAt: Date
@@ -51,6 +55,7 @@ export type CliTokenPrincipal = {
   kind: CliTokenKind
   name: string
   teamId?: string
+  botSessionId?: string
   avatarUrl?: string
   /** Personal tokens only. */
   expiresAt?: string
@@ -97,6 +102,7 @@ export async function mintCliToken(input: {
   kind: CliTokenKind
   userId: string
   teamId?: string
+  botSessionId?: string
   name: string
   avatarUrl?: string
   createdIp?: string
@@ -111,6 +117,7 @@ export async function mintCliToken(input: {
     kind: input.kind,
     userId: input.userId,
     ...(input.kind === 'agent' ? { teamId: input.teamId } : {}),
+    ...(input.kind === 'agent' && input.botSessionId ? { botSessionId: input.botSessionId } : {}),
     name: input.name,
     ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
     createdAt: new Date(),
@@ -228,70 +235,8 @@ function toPrincipal(doc: CliTokenDoc): CliTokenPrincipal {
     kind: doc.kind,
     name: doc.name,
     ...(doc.teamId ? { teamId: doc.teamId } : {}),
+    ...(doc.botSessionId ? { botSessionId: doc.botSessionId } : {}),
     ...(doc.avatarUrl ? { avatarUrl: doc.avatarUrl } : {}),
     ...(doc.expiresAt ? { expiresAt: doc.expiresAt.toISOString() } : {}),
   }
-}
-
-/**
- * Both kinds, and agent runs too: minting credentials takes a real sign-in, so
- * a leaked CLI token or a run's short-lived JWT cannot outlive its own
- * revocation or expiry. That covers tokens, device-code approval
- * and device join tokens (redeemed into an independent device credential).
- */
-const SESSION_ONLY: [RegExp, RegExp][] = [
-  [/^POST$/, /^\/auth\/cli-tokens\/?$/],
-  [/./, /^\/auth\/sessions(\/|$)/],
-  [/./, /^\/auth\/mfa(\/|$)/],
-  [/./, /^\/auth\/device\/approve\/?$/],
-  [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
-  // Agents post with channel_post, which wakes the others once at turn end; a token
-  // posting here would count as a person and wake every agent at once, itself too.
-  [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
-]
-
-/**
- * Bots (agent tokens) and tasks (agent runs) act as their user, but never on
- * the user's account, their tokens, their computers, the team's agents, team
- * membership or billing. Other teams are refused by `token-team-scope`, not here.
- */
-const AGENT_DENIED: [RegExp, RegExp][] = [
-  [/./, /^\/auth\/cli-tokens(\/|$)/],
-  [/./, /^\/auth\/account-deletion/],
-  [/^(PUT|PATCH|DELETE)$/, /^\/auth\/(me|ai-consent)(\/|$)/],
-  [/./, /^\/push\//],
-  [/./, /^\/agent\/devices(\/|$)/],
-  // Restarting a computer's Nuphos Desktop ends every agent on it: its person only.
-  [/./, /^\/teams\/[^/]+\/computers(\/|$)/],
-  [/./, /^\/invitations(\/|$)/],
-  [/./, /^\/personal-credentials(\/|$)/],
-  [/^POST$/, /^\/teams\/?$/],
-  [/^POST$/, /^\/teams\/discoverable\//],
-  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
-  [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(agent-runtime|allowed-email-domains)\/?$/],
-  // Every write to the team's agents and the user's agent fallback, except a
-  // runtime's files, login and sign-in requests. A new write route is denied
-  // until it is listed in the exception.
-  [
-    /^(POST|PUT|PATCH|DELETE)$/,
-    /^\/teams\/[^/]+\/(runtime-fallback|(agent|claude-code|codex)-runtimes(?!\/[^/]+\/(files|login|sign-in-requests)(\/|$)))(\/|$)/,
-  ],
-  [/^(POST|PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(members|invitations)(\/|$)/],
-  [/./, /^\/teams\/[^/]+\/(leave|billing|transfer-ownership)(\/|$)/],
-]
-
-/** Why this CLI token or agent run may not make this request, or null when it may. */
-export function cliTokenDenied(
-  cliToken: { kind: CliTokenKind | 'run' },
-  method: string,
-  path: string,
-): string | null {
-  const hit = (rules: [RegExp, RegExp][]) => rules.some(([m, p]) => m.test(method) && p.test(path))
-
-  if (hit(SESSION_ONLY)) return 'Sign in on nuphos.ai to do this; a CLI token or agent run cannot.'
-  if (cliToken.kind !== 'personal' && hit(AGENT_DENIED)) {
-    return 'A bot or task cannot manage the account, its tokens, computers, agents, team membership or billing.'
-  }
-
-  return null
 }

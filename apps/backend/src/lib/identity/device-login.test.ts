@@ -130,6 +130,9 @@ useIdentity({
   getNuphosUserForCredential: async (id: string) => (id === USER.id ? USER : null),
   getTeamMembership: async (_userId: string, teamId: string) =>
     teamId === TEAM ? { role: 'EDITOR' } : null,
+  // A signed-in session, which alone may mint tokens.
+  authenticateToken: async (token: string) =>
+    (token === 'session' ? { user: USER, sessionId: 's1' } : null) as never,
 })
 
 const {
@@ -142,12 +145,12 @@ const {
 const {
   authenticateCliToken,
   backfillPersonalTokenExpiry,
-  cliTokenDenied,
   listCliTokens,
   mintCliToken,
   revokeCliToken,
   updateAgentProfile,
 } = await import('@/lib/identity/cli-tokens')
+const { cliTokenDenied } = await import('@/lib/identity/cli-token-access')
 const { createCliAuthRoutes } = await import('@/routes/cli-auth')
 const { errorHandler } = await import('@/lib/errors')
 const { Hono } = await import('hono')
@@ -560,5 +563,75 @@ describe('an agent edits its own profile, and nothing else', () => {
 
     await call(self.token, 'PATCH', '/agent-profile', { name: 'Grok 2' })
     expect((await authenticateCliToken(self.token))?.cliToken.name).toBe('Grok 2')
+  })
+})
+
+describe("a Bot's token", () => {
+  const bot = { kind: 'agent' as const, botSessionId: 'bot-1' }
+
+  test('reads and posts in a channel, and calls nothing else', () => {
+    for (const method of ['GET', 'POST'])
+      expect(cliTokenDenied(bot, method, '/agent/conversations/c1/channel-messages')).toBeNull()
+    for (const [method, path] of [
+      ['DELETE', '/agent/conversations/c1/channel-messages'],
+      ['GET', '/agent/conversations/c1'],
+      ['GET', '/agent/conversations'],
+      ['POST', '/agent/chat'],
+      ['POST', '/agent/conversations/c1/agents'],
+      ['GET', `/teams/${TEAM}/credentials`],
+      ['PATCH', '/auth/agent-profile'],
+      ['GET', '/auth/cli-tokens'],
+      ['GET', '/auth/me'],
+    ] as const)
+      expect(cliTokenDenied(bot, method, path)).not.toBeNull()
+  })
+
+  const app = new Hono()
+
+  app.route(
+    '/auth',
+    createCliAuthRoutes(async () => true),
+  )
+  app.onError(errorHandler)
+
+  const mint = (body: Record<string, unknown>) =>
+    app.request('/auth/cli-tokens', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer session', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Mac script', teamId: TEAM, ...body }),
+    })
+  const seedBot = (sessionId: string, extra: Doc = {}) =>
+    collection('agent_conversations').insertOne({
+      sessionId,
+      userId: USER.id,
+      teamId: TEAM,
+      avatar: '07-ada',
+      ...extra,
+    })
+
+  test("is minted by the Bot's owner, bound to it, and ends when revoked", async () => {
+    await seedBot('bot-1')
+    const res = await mint({ botSessionId: 'bot-1' })
+    const { token, cliToken } = (await res.json()) as {
+      token: string
+      cliToken: { id: string; botSessionId?: string }
+    }
+
+    expect(res.status).toBe(201)
+    expect(cliToken).toMatchObject({ kind: 'agent', teamId: TEAM, botSessionId: 'bot-1' })
+    expect((await authenticateCliToken(token))?.cliToken.botSessionId).toBe('bot-1')
+    expect(await revokeCliToken(USER.id, cliToken.id)).toBe(true)
+    expect(await authenticateCliToken(token)).toBeNull()
+  })
+
+  test("binds only to the caller's own live Bot in that team", async () => {
+    await seedBot('theirs', { userId: '507f1f77bcf86cd799439099' })
+    await seedBot('archived', { archivedAt: new Date() })
+    await seedBot('task', { avatar: undefined })
+    await seedBot('elsewhere', { teamId: OTHER_TEAM })
+    await seedBot('chat', { kind: 'channel' })
+    for (const botSessionId of ['missing', 'theirs', 'archived', 'task', 'elsewhere', 'chat'])
+      expect((await mint({ botSessionId })).status).toBe(404)
+    expect(collection('cli_tokens').docs).toEqual([])
   })
 })
