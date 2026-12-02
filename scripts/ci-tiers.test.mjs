@@ -62,3 +62,48 @@ for (const [name, gated] of Object.entries(gates)) {
     assert.match(job(release, gated), /^ {4}needs: \[[^\]]*\bci\b[^\]]*\]$/mu)
   })
 }
+
+// A release builds and tests from nothing: no cache another run wrote may reach what it ships.
+const releaseWorkflows = [
+  'android-release',
+  'release-backend',
+  'release-cli',
+  'release-desktop',
+  'release-ios',
+  'release-provenance',
+  'runtime-build',
+  'runtime-release',
+]
+const steps = (text) => text.split(/\n(?= +- )/u)
+const cacheStep =
+  /uses: (?:Swatinem\/rust-cache|actions\/cache|\.\/\.github\/actions\/openab-binaries)\b/u
+
+test('the release workflows restore and save no cache', () => {
+  for (const name of releaseWorkflows) {
+    const text = read(`.github/workflows/${name}.yml`)
+
+    assert.doesNotMatch(text, cacheStep, name)
+    assert.doesNotMatch(text, /^ +(?:cache|cache-from|cache-to): /mu, name)
+    assert.doesNotMatch(text, /sccache|kache|RUSTC_WRAPPER/u, name)
+    for (const step of steps(text).filter((step) => /uses: oven-sh\/setup-bun@/u.test(step))) {
+      assert.match(step, /^ +no-cache: true$/mu, `${name} lets setup-bun cache Bun`)
+    }
+  }
+})
+
+test('CI uses no cache when a release calls it', () => {
+  assert.match(ci, /^ {6}no_cache:\n(?: {8}.+\n)* {8}default: true$/mu)
+  for (const name of Object.keys(gates)) {
+    assert.match(job(read(`.github/workflows/${name}.yml`), 'ci'), /^ {6}no_cache: true$/mu, name)
+  }
+  assert.doesNotMatch(ci, /sccache|kache|RUSTC_WRAPPER/u)
+  for (const step of steps(ci)) {
+    if (cacheStep.test(step)) assert.match(step, /if: .*!inputs\.no_cache/u, step)
+    if (/uses: oven-sh\/setup-bun@/u.test(step)) {
+      assert.match(step, /^ +no-cache: \$\{\{ inputs\.no_cache == true \}\}$/mu, step)
+    }
+    for (const line of step.match(/^ +(?:cache|cache-from|cache-to): .+$/gmu) ?? []) {
+      assert.match(line, /\$\{\{ !inputs\.no_cache && '.+' \|\| '' \}\}$/u, line)
+    }
+  }
+})
