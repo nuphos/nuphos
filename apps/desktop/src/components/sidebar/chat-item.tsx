@@ -8,7 +8,7 @@ import {
   runtimeBackgroundRunning,
 } from '../../lib/runtimeExecution'
 import { sidebarTaskState } from '../../lib/sidebarTaskState'
-import { rowDot } from '../../lib/subAgentState'
+import { awaitsToolApproval, rowDot } from '../../lib/subAgentState'
 import { botOfChannel } from '../channels/botChannel'
 import { ChatIcon } from '../channels/channelParts'
 
@@ -47,7 +47,9 @@ export function chatSidebarItem({
 }): Item {
   const isBot = isBotRow(conversation, picked)
   const waiting =
-    attentionInputRequests(conversation).length > 0 || Boolean(conversation.signInRequest)
+    attentionInputRequests(conversation).length > 0 ||
+    Boolean(conversation.signInRequest) ||
+    awaitsToolApproval(runtimeState)
   const dot = waiting ? 'waiting' : unread ? 'unread' : rowDot(conversation, runtimeState, unread)
   const status = <ChatRowStatus runtimeState={runtimeState} />
 
