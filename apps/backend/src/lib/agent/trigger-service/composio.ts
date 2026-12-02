@@ -125,7 +125,11 @@ export async function startComposioInstance(
   owner: { userId: string; teamId?: string },
 ): Promise<ComposioTriggerBinding> {
   if (!owner.teamId) {
-    throw new AppError(400, 'composio_credential_required', 'Email and calendar Triggers need a team')
+    throw new AppError(
+      400,
+      'composio_credential_required',
+      'Email and calendar Triggers need a team',
+    )
   }
   const triggerInstanceId = await upsertComposioTrigger({
     event: binding.event,

@@ -17,5 +17,9 @@ export function validateCreateTriggerShape(input: CreateTriggerInput): void {
     )
   }
   if ((input.triggerType === 'composio') !== (input.composio !== undefined))
-    throw new AppError(400, 'invalid_request', 'composio is required for, and only for, a composio Trigger')
+    throw new AppError(
+      400,
+      'invalid_request',
+      'composio is required for, and only for, a composio Trigger',
+    )
 }

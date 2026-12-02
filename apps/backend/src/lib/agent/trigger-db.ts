@@ -28,8 +28,7 @@ export const liveTriggerShapeFilter = {
 
 export function isRetiredTriggerShape(trigger: AgentTrigger): boolean {
   return (
-    !['cron', 'webhook', 'composio'].includes(trigger.triggerType) ||
-    'databaseAlert' in trigger
+    !['cron', 'webhook', 'composio'].includes(trigger.triggerType) || 'databaseAlert' in trigger
   )
 }
 
