@@ -1,0 +1,94 @@
+name: CI cache
+
+# Fills the caches the CI jobs in ci.yml read, from main. A pull request can
+# restore a cache saved on main but not one saved by another pull request or by
+# the merge queue, and the CLI, openab and backend jobs in ci.yml do not run on
+# push to main, so without this nothing a pull request can read is ever saved.
+# Each job here runs the same compile steps as its ci.yml job, with the same
+# runner and toolchain, so the cache keys match; ci.yml only restores.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/cli/**
+      - apps/runtime/openab/**
+      - apps/backend/**
+      - .github/workflows/ci-cache.yml
+  # GitHub evicts a cache nobody has read for 7 days.
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  cli:
+    name: CLI dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/cli
+          shared-key: cli-linux
+      - name: Build what ci.yml compiles
+        run: |
+          cargo clippy --locked --all-targets
+          cargo test --locked --no-run
+          sudo apt-get update && sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --release --locked --target x86_64-unknown-linux-musl
+
+  openab:
+    name: openab dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/runtime/openab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install 1.99.0 --profile minimal --component clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/runtime/openab
+          shared-key: openab
+      - name: Build what ci.yml compiles
+        run: |
+          cargo +1.99.0 clippy --locked --workspace --features unified
+          cargo +1.99.0 test --locked --workspace --no-run
+          cargo +1.99.0 check --locked --features telegram
+
+  backend-image:
+    name: Backend image layers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      # mode=max keeps the build stage's layers too, not only the final image's.
+      - uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          push: false
+          load: false
+          provenance: false
+          cache-from: type=gha,scope=backend-image
+          cache-to: type=gha,mode=max,scope=backend-image
