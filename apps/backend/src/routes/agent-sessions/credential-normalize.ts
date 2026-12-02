@@ -44,6 +44,7 @@ export function normalizeCredentialAccess(
     posthogIntegrationIds: credentialIds(access?.posthogIntegrationIds),
     figmaIntegrationIds: credentialIds(access?.figmaIntegrationIds),
     supabaseIntegrationIds: credentialIds(access?.supabaseIntegrationIds),
+    vercelIntegrationIds: credentialIds(access?.vercelIntegrationIds),
     plaudAccountIds: credentialIds(access?.plaudAccountIds),
     // Left undefined when unset rather than defaulted to []: for these
     // connectors an absent selection still means team-wide reach.

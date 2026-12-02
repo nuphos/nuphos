@@ -81,6 +81,7 @@ nuphos agents NAME --login                   # sign an existing runtime in
 nuphos bots                                  # list your Bots in the team
 nuphos bots NAME --create [--avatar A]       # create a Bot; it runs with Full Access
 nuphos bots NAME --create --agent RUNTIME    # ... on a chosen runtime
+nuphos bots NAME --token                     # a token a script reads and posts with as NAME, in its channels only
 nuphos model                                 # list the runtime's models
 nuphos model [VALUE] [--effort E] --session ID
 nuphos stop --session ID

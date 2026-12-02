@@ -75,6 +75,17 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
     return c.json({ error: 'invalid_token', error_description: 'Invalid or expired token' }, 401)
   }
 
+  // A Bot's token is that Bot in its channels and nothing more (`cliTokenDenied`).
+  if (cliToken?.botSessionId) {
+    return c.json(
+      {
+        error: 'insufficient_scope',
+        error_description: 'A Bot token can only read and post in its Bot’s channels.',
+      },
+      403,
+    )
+  }
+
   c.set('userId', userId)
   c.set('mcpOauthClientId', claims?.client_id)
   if (cliToken) {

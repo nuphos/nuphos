@@ -25,9 +25,8 @@ export const agentCredentialSelectionSchema = z.object({
   trelloIntegrationIds: z.array(objectIdStringSchema).default([]),
   figmaIntegrationIds: z.array(objectIdStringSchema).default([]),
   supabaseIntegrationIds: z.array(objectIdStringSchema).default([]),
-  // Left optional on purpose: undefined means "not narrowed", which for these
-  // connectors is still team-wide reach, unlike an explicit empty list.
-  githubInstallationIds: z.array(z.string().min(1)).optional(),
+  vercelIntegrationIds: z.array(objectIdStringSchema).default([]),
+  githubInstallationIds: z.array(z.string().min(1)).optional(), // these: unset = team-wide, not []
   gitlabBindingIds: z.array(objectIdStringSchema).optional(),
   grafanaInstanceIds: z.array(objectIdStringSchema).optional(),
   sonarqubeIntegrationIds: z.array(objectIdStringSchema).optional(),
@@ -64,6 +63,7 @@ const agentCredentialAccessSchema = z.object({
   trelloIntegrationIds: z.array(objectIdStringSchema).optional(),
   figmaIntegrationIds: z.array(objectIdStringSchema).optional(),
   supabaseIntegrationIds: z.array(objectIdStringSchema).optional(),
+  vercelIntegrationIds: z.array(objectIdStringSchema).optional(),
   githubInstallationIds: z.array(z.string().min(1)).optional(),
   gitlabBindingIds: z.array(objectIdStringSchema).optional(),
   grafanaInstanceIds: z.array(objectIdStringSchema).optional(),
@@ -214,6 +214,7 @@ export const agentCredentialOptionsSchema = z.object({
     .default([]),
   figmaIntegrations: composioIntegrationOptions,
   supabaseIntegrations: composioIntegrationOptions,
+  vercelIntegrations: composioIntegrationOptions,
   resendIntegrations: z.array(
     z.object({
       integrationId: objectIdStringSchema,
@@ -248,8 +249,7 @@ export const agentConversationCredentialsPathSchema = z.object({
   sessionId: z.string().min(1).describe('Agent conversation/session id.'),
 })
 
-export const agentConversationCredentialsBodySchema = z.object({
-  teamId: objectIdStringSchema.optional(),
+export const agentConversationCredentialsBodySchema = agentCredentialOptionsQuerySchema.extend({
   credentialAccess: agentCredentialSelectionSchema,
 })
 

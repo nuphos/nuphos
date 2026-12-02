@@ -33,6 +33,18 @@ export function conversationReadState(
 export const isBot = (conversation: { kind?: string; avatar?: string | null } | null) =>
   Boolean(conversation && conversation.kind !== 'channel' && conversation.avatar != null)
 
+/** One of `userId`'s Bots in `teamId`, not archived: what a Bot token is minted for and speaks as. */
+export const isLiveBotOf = <
+  T extends { kind?: string; avatar?: string | null; archivedAt?: unknown; userId: string },
+>(
+  bot: (T & { teamId?: string }) | null,
+  userId: string,
+  teamId: string | undefined,
+): bot is T & { teamId: string } =>
+  Boolean(
+    isBot(bot) && !bot?.archivedAt && bot?.userId === userId && teamId && bot.teamId === teamId,
+  )
+
 /**
  * `isBot` as a filter: matches anything but a Bot. A Bot is a tree of its own:
  * nested under another conversation, it is still never part of that one's

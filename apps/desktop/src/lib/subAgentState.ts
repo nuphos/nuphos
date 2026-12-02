@@ -1,5 +1,5 @@
 import { attentionInputRequests } from './agentInputRequests.ts'
-import { chatRowIndicator } from './runtimeExecution.ts'
+import { chatRowIndicator, isToolApproval } from './runtimeExecution.ts'
 
 import type { RuntimeExecution } from './runtimeExecution.ts'
 import type { AgentConversation } from '../api/agent-types.ts'
@@ -7,15 +7,22 @@ import type { AgentConversation } from '../api/agent-types.ts'
 /** Where a sub-agent stands: asking the user, working, or finished. */
 export type SubAgentState = 'waiting' | 'running' | 'done'
 
+/** Whether a turn holds a tool call until someone approves or denies it. */
+export function awaitsToolApproval(runtimeState: RuntimeExecution | undefined): boolean {
+  return (runtimeState?.requests ?? []).some(isToolApproval)
+}
+
 /**
- * An open question outranks a running turn or background work; a thread
- * doing neither is done, a stopped or disconnected runtime included.
+ * An open question or tool approval outranks a running turn or background
+ * work; a thread doing neither is done, a stopped or disconnected runtime
+ * included.
  */
 export function subAgentState(
   conversation: Pick<AgentConversation, 'inputRequests' | 'botOnboarding'>,
   runtimeState: RuntimeExecution | undefined,
 ): SubAgentState {
-  if (attentionInputRequests(conversation).length > 0) return 'waiting'
+  if (attentionInputRequests(conversation).length > 0 || awaitsToolApproval(runtimeState))
+    return 'waiting'
   const indicator = chatRowIndicator(runtimeState, false)
 
   return indicator === 'turn' || indicator === 'background' ? 'running' : 'done'
@@ -26,8 +33,8 @@ export type RowDot = 'unread' | 'waiting' | null
 
 /**
  * A top level chat's dot is its unread reply. A thread talks through its
- * parent, so its unread state means nothing: only an open question, which the
- * parent cannot resolve on its own, gives it a dot.
+ * parent, so its unread state means nothing: only an open question or tool
+ * approval, which the parent cannot resolve on its own, gives it a dot.
  */
 export function rowDot(
   conversation: Pick<AgentConversation, 'parentSessionId' | 'inputRequests' | 'botOnboarding'>,

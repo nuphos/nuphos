@@ -39,6 +39,7 @@ const emptyAccess: AgentCredentialSelection = {
   notionIntegrationIds: [],
   figmaIntegrationIds: [],
   supabaseIntegrationIds: [],
+  vercelIntegrationIds: [],
   upstashAccountIds: [],
   cloudflareAccountIds: [],
 }
@@ -80,6 +81,7 @@ const options: AgentCredentialOptions = {
   notionIntegrations: [],
   figmaIntegrations: [],
   supabaseIntegrations: [],
+  vercelIntegrations: [],
   upstashAccounts: [],
   cloudflareAccounts: [],
 }

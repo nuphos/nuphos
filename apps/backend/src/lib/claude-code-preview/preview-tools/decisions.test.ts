@@ -199,64 +199,7 @@ describe('decision tool module', () => {
     expect(await listPendingPreviewWaits(ctx.userId, ctx.sessionId)).toEqual([])
   })
 
-  test('a question records the channel whose post woke the turn, and only that one', async () => {
-    const tools = decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx)
-    const ask = (category: string) =>
-      tools.request_user_decision!({
-        label: 'Ask',
-        category,
-        question: 'Ship it?',
-        body: 'CI is green.',
-      })
-
-    // The turn's wake notice: a post in chan-2, though the Bot is in other channels too.
-    storedConversation = {
-      metadata: {
-        version: 1,
-        sender: { type: 'system', id: 'channel:chan-2', displayName: '#release' },
-        source: 'agent.resource',
-        sentAt: '2026-11-12T00:00:00Z',
-      },
-    }
-    await ask('approval')
-    expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
-      $push: { inputRequests: { $each: [{ channelId: 'chan-2' }] } },
-    })
-    // A person's own message started the turn: no channel is guessed.
-    storedConversation = {
-      metadata: {
-        version: 1,
-        sender: { type: 'user', id: 'u1', displayName: 'Yuanlin' },
-        source: 'nuphos',
-        sentAt: '2026-11-12T00:00:00Z',
-      },
-    }
-    await ask('approval')
-    expect(JSON.stringify(conversationUpdates.at(-1))).not.toContain('channelId')
-  })
-
-  test('a question a Slack channel woke is never recorded in that channel', async () => {
-    const tools = decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx)
-
-    storedConversation = {
-      metadata: {
-        version: 1,
-        sender: { type: 'system', id: 'slack-channel:slack-1', displayName: '#shared' },
-        source: 'agent.resource',
-        sentAt: '2026-11-12T00:00:00Z',
-      },
-    }
-    foundConversations = []
-    await tools.request_user_decision!({
-      label: 'Ask',
-      category: 'approval',
-      question: 'Change the patrol?',
-      body: 'Internal.',
-    })
-    expect(JSON.stringify(conversationUpdates.at(-1))).not.toContain('slack-1')
-  })
-
-  test("a question no channel woke is asked in the Bot's one chat with its owner", async () => {
+  test("a question is asked in the Bot's one chat with its owner, whatever woke the turn", async () => {
     const tools = decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx)
     const ask = () =>
       tools.request_user_decision!({
@@ -265,33 +208,41 @@ describe('decision tool module', () => {
         question: 'Ship it?',
         body: 'CI is green.',
       })
-
-    // A sub-agent's report woke the turn.
-    storedConversation = {
-      metadata: {
-        version: 1,
-        sender: { type: 'agent', id: 'thread-1', displayName: 'Worker' },
-        source: 'agent.thread',
-        sentAt: '2026-11-12T00:00:00Z',
-      },
+    const wokenBy = (sender: Record<string, string>, source: string) => {
+      storedConversation = {
+        metadata: { version: 1, sender, source, sentAt: '2026-11-12T00:00:00Z' },
+      }
     }
+
     // The owner's chat with the Bot, and a team channel the Bot is also in.
     foundConversations = [
       { sessionId: 'chat-1', userId: 'u1' },
       { sessionId: 'team-chan', userId: 'u1', participantIds: ['u1', 'u2'] },
     ]
-    await ask()
+    // A post in a channel, a Slack channel, a person and a sub-agent's report: the question
+    // and its answer go to the owner's chat, never to the channel that woke the turn.
+    for (const [sender, source] of [
+      [{ type: 'system', id: 'channel:team-chan', displayName: '#release' }, 'agent.resource'],
+      [{ type: 'system', id: 'slack-channel:slack-1', displayName: '#shared' }, 'agent.resource'],
+      [{ type: 'user', id: 'u1', displayName: 'Yuanlin' }, 'nuphos'],
+      [{ type: 'agent', id: 'thread-1', displayName: 'Worker' }, 'agent.thread'],
+    ] as const) {
+      wokenBy(sender, source)
+      await ask()
+      expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
+        $push: { inputRequests: { $each: [{ channelId: 'chat-1' }] } },
+      })
+    }
     expect(findQuery).toEqual({
       userId: 'u1',
       kind: 'channel',
       agentSessionIds: ['conv-1'],
+      generalAccess: 'none',
       external: { $exists: false },
       archivedAt: { $exists: false },
     })
-    expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
-      $push: { inputRequests: { $each: [{ channelId: 'chat-1' }] } },
-    })
     // Two open chats: which one the owner reads is not known, so none is recorded.
+    wokenBy({ type: 'system', id: 'channel:team-chan', displayName: '#release' }, 'agent.resource')
     foundConversations = [
       { sessionId: 'chat-1', userId: 'u1' },
       { sessionId: 'chat-2', userId: 'u1', participantIds: ['u1'] },

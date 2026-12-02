@@ -192,6 +192,8 @@ async function listConnectorIds(
     return (await api.atlasListFigmaIntegrations(teamId)).map((item) => item.id)
   if (provider === 'supabase')
     return (await api.atlasListSupabaseIntegrations(teamId)).map((item) => item.id)
+  if (provider === 'vercel')
+    return (await api.atlasListVercelIntegrations(teamId)).map((item) => item.id)
   if (provider === 'plaud') {
     return (await api.atlasListPlaudAccounts(teamId)).map((item) => item.id)
   }

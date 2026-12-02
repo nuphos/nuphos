@@ -9,6 +9,7 @@ import type { AgentTrigger } from './trigger-db'
 let stored: Partial<AgentTrigger> | undefined
 let windowOpen = true
 const fires: unknown[] = []
+const kinds: unknown[] = []
 const reflushes: number[] = []
 
 useDb({
@@ -20,8 +21,9 @@ useDb({
   }),
 })
 useTriggerExecutor({
-  fireTrigger: (_trigger, payload) => {
+  fireTrigger: (_trigger, payload, options) => {
     fires.push(payload)
+    kinds.push(options?.runKind)
 
     return Promise.resolve({ sessionId: 's', run: Promise.resolve() })
   },
@@ -39,6 +41,7 @@ function held(heldDeliveries: unknown[], enabled = true): Partial<AgentTrigger> 
 
 beforeEach(() => {
   fires.length = 0
+  kinds.length = 0
   reflushes.length = 0
   windowOpen = true
 })
@@ -56,6 +59,14 @@ describe('flushHeldDeliveries', () => {
     await flushHeldDeliveries(String(stored._id), enqueue)
 
     expect(fires).toEqual([{ n: 1 }])
+    expect(kinds).toEqual(['webhook'])
+  })
+
+  test('runs held account events as event runs, not webhook runs', async () => {
+    stored = { ...held([{ n: 1 }]), triggerType: 'composio' }
+    await flushHeldDeliveries(String(stored._id), enqueue)
+
+    expect(kinds).toEqual(['event'])
   })
 
   test('does nothing when nothing is held or the Trigger is off', async () => {

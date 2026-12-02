@@ -1,3 +1,4 @@
+import { composioFilterPaths, isComposioTriggerEvent } from '@/lib/composio-triggers'
 import { AppError } from '@/lib/errors'
 
 import type { TriggerType } from './trigger-db'
@@ -16,12 +17,25 @@ const strings = (v: unknown): v is string[] =>
   v.length <= MAX_VALUES &&
   v.every((s) => typeof s === 'string' && s.length > 0 && s.length <= 200)
 
-/** Returns the rules as stored, or throws a 400 for anything that is not a plain allow/deny list. */
-export function parsePayloadFilters(triggerType: TriggerType, value: unknown): PayloadFilter[] {
-  if (triggerType !== 'webhook') throw invalid('payloadFilters is only valid for webhook triggers')
+/**
+ * Returns the rules as stored, or throws a 400 for anything that is not a plain allow/deny list.
+ * An email or calendar Trigger's event has a known shape, so a rule on a path it does not have,
+ * which could only drop every event, is refused, and an address is matched in lower case.
+ */
+export function parsePayloadFilters(
+  triggerType: TriggerType,
+  value: unknown,
+  composioEvent?: unknown,
+): PayloadFilter[] {
+  if (triggerType === 'cron')
+    throw invalid('payloadFilters is only valid for webhook and composio triggers')
   if (!Array.isArray(value) || value.length > MAX_RULES) {
     throw invalid(`payloadFilters must be a list of at most ${String(MAX_RULES)} rules`)
   }
+  const paths =
+    triggerType === 'composio' && isComposioTriggerEvent(composioEvent)
+      ? composioFilterPaths(composioEvent)
+      : null
 
   return value.map((raw: unknown) => {
     const rule = (raw ?? {}) as Record<string, unknown>
@@ -39,10 +53,20 @@ export function parsePayloadFilters(triggerType: TriggerType, value: unknown): P
       }
     }
 
+    const path = rule.path
+
+    if (paths && !paths.includes(path)) {
+      throw invalid(`Rule "${path}" tests nothing this event has; use one of ${paths.join(', ')}`)
+    }
+    const norm = (values: unknown) =>
+      triggerType === 'composio' && path.endsWith('_email')
+        ? (values as string[]).map((v) => v.trim().toLowerCase())
+        : (values as string[])
+
     return {
-      path: rule.path,
-      ...(rule.in ? { in: rule.in as string[] } : {}),
-      ...(rule.notIn ? { notIn: rule.notIn as string[] } : {}),
+      path,
+      ...(rule.in ? { in: norm(rule.in) } : {}),
+      ...(rule.notIn ? { notIn: norm(rule.notIn) } : {}),
     }
   })
 }

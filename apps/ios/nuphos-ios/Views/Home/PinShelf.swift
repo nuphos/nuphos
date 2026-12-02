@@ -8,6 +8,12 @@ struct PinShelf: View {
     let open: (AgentConversation) -> Void
     @Environment(AgentStore.self) private var store
 
+    /// Room above a face for its bubble, and how far the bubble's tail reaches into the face.
+    static let lane: CGFloat = 22
+    static let overlap: CGFloat = 21
+    private static let tile: CGFloat = 76
+    private static let pitch: CGFloat = 92
+
     var body: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 16) {
@@ -18,15 +24,41 @@ struct PinShelf: View {
                         accessibilityLabel: store.title(of: row), accessibilityValue: statusLabel(row),
                         unpinTitle: row.isBot || row.botId != nil ? String(localized: "Unpin Bot") : String(localized: "Unpin"),
                         open: { open(row) }, unpin: { Task { await store.setPinned(false, row) } })
-                        .frame(width: 76, height: 100)
+                        .frame(width: Self.tile, height: 100 + Self.lane)
 
                 }
+            }
+            // Over every face, so a bubble may cover the top of a free neighbour.
+            .overlay(alignment: .topLeading) {
+                let faces = pins.map(face)
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
+                        if faces[i] == .bubble, let last = row.lastMessage {
+                            let before = Self.reach(faces, i, -1)
+                            let after = Self.reach(faces, i, 1)
+                            PinBubble(text: last.text, waiting: state(row) == .waiting,
+                                      center: before + Self.tile / 2, roomy: before + after > 12)
+                                .frame(width: before + Self.tile + after, height: Self.lane + Self.overlap)
+                                .offset(x: CGFloat(i) * Self.pitch - before)
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
             }
             .padding(.horizontal, 16)
         }
         .defaultScrollAnchor(.center, for: .alignment)
         .scrollIndicators(.hidden)
         .accessibilityIdentifier("PinnedBotsShelf")
+    }
+
+    /// How far a bubble may reach past its tile on one side. A neighbour with
+    /// nothing on its face lends its whole pitch, shared half and half with a
+    /// bubble beyond it; otherwise the bubble keeps its 6pt edge.
+    static func reach(_ faces: [PinFace?], _ i: Int, _ dir: Int) -> CGFloat {
+        let edge: CGFloat = 6, next = i + dir
+        guard faces.indices.contains(next), faces[next] == nil else { return edge }
+        return faces.indices.contains(next + dir) && faces[next + dir] == .bubble ? pitch / 2 + edge : pitch
     }
 
     private func tile(_ row: AgentConversation) -> some View {
@@ -40,8 +72,8 @@ struct PinShelf: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if let color = status(row) {
-                    Circle().fill(color).frame(width: 10, height: 10)
+                if face(row) == .mark, let state = state(row) {
+                    Circle().fill(state.color).frame(width: 10, height: 10)
                         .overlay(Circle().stroke(Theme.canvas, lineWidth: 2))
                 }
             }
@@ -51,29 +83,122 @@ struct PinShelf: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
         }
-        .frame(width: 76, alignment: .top)
-        .frame(minHeight: 100, alignment: .top)
+        .padding(.top, Self.lane)
+        .frame(width: Self.tile, alignment: .top)
+        .frame(minHeight: 100 + Self.lane, alignment: .top)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
     private func statusLabel(_ row: AgentConversation) -> String {
-        let bot = row.isBot ? row : store.bot(of: row)
-        let runs = bot.map { [$0] + store.threads(of: $0) } ?? []
-        if runs.contains(where: \.isWaiting) { return String(localized: "Needs your input") }
-        if runs.contains(where: store.inTurn) { return String(localized: "Running") }
-        let team = row.teamId ?? store.selectedTeam?.id ?? ""
-        return store.unread.contains(team: team, session: row.sessionId) ? String(localized: "Unread posts") : ""
+        switch state(row) {
+        case .waiting: String(localized: "Needs your input")
+        case .running: String(localized: "Running")
+        case .unread: String(localized: "Unread posts")
+        case nil: ""
+        }
     }
 
     /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
-    private func status(_ row: AgentConversation) -> Color? {
+    private func state(_ row: AgentConversation) -> PinState? {
         let bot = row.isBot ? row : store.bot(of: row)
         let runs = bot.map { [$0] + store.threads(of: $0) } ?? []
-        if runs.contains(where: \.isWaiting) { return Theme.attention }
-        if runs.contains(where: store.inTurn) { return Theme.warning }
+        if runs.contains(where: \.isWaiting) { return .waiting }
+        if runs.contains(where: store.inTurn) { return .running }
         let team = row.teamId ?? store.selectedTeam?.id ?? ""
-        return store.unread.contains(team: team, session: row.sessionId) ? Theme.unread : nil
+        return store.unread.contains(team: team, session: row.sessionId) ? .unread : nil
+    }
+
+    /// A question or an unread reply says the newest post over the face; a turn keeps its dot.
+    private func face(_ row: AgentConversation) -> PinFace? {
+        guard let state = state(row) else { return nil }
+        return state != .running && row.lastMessage != nil ? .bubble : .mark
+    }
+}
+
+enum PinState {
+    case waiting, running, unread
+    var color: Color {
+        switch self {
+        case .waiting: Theme.attention
+        case .running: Theme.warning
+        case .unread: Theme.unread
+        }
+    }
+}
+
+/// What a pinned face shows: its newest post, or a dot.
+enum PinFace { case bubble, mark }
+
+/// The newest post over an unread face, iMessage style: up to two lines, its
+/// tail on the face, its body sliding to stay inside the room it was given.
+private struct PinBubble: View {
+    let text: String
+    let waiting: Bool
+    let center: CGFloat
+    /// A neighbour lent its tile, so an attachment can say its name.
+    let roomy: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        BubbleLayout(center: center) {
+            HStack(alignment: .top, spacing: 4) {
+                if waiting {
+                    Circle().fill(Theme.attention).frame(width: 7, height: 7).padding(.top, 4)
+                }
+                // A post with only files has no text, as the list's preview line.
+                if text.isEmpty {
+                    LucideIcon("paperclip", size: 14).foregroundStyle(Theme.body).padding(.vertical, 0.5)
+                    if roomy { Text("Attachment").foregroundStyle(Theme.body).fixedSize() }
+                } else {
+                    Text(text).foregroundStyle(Theme.heading).lineLimit(2)
+                }
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Theme.raised, in: .rect(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).stroke(Theme.outline, lineWidth: 0.5) }
+            Tail()
+                .fill(Theme.raised)
+                .overlay { Tail(open: true).stroke(Theme.outline, lineWidth: 0.5) }
+                .frame(width: 12, height: 6)
+        }
+        .compositingGroup()
+        .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.1), radius: 4, y: 2)
+    }
+}
+
+/// The bubble's tail: a triangle pointing down, or just its two sides.
+private struct Tail: Shape {
+    var open = false
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            if !open { path.closeSubpath() }
+        }
+    }
+}
+
+/// Puts the tail over the face and centres the body above it, slid to stay inside the bounds.
+private struct BubbleLayout: Layout {
+    let center: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let size = subviews[0].sizeThatFits(ProposedViewSize(width: min(168, bounds.width), height: nil))
+        let x = min(max(center - size.width / 2, 0), bounds.width - size.width)
+        // The tail tucks half a point under the body, hiding its outline there.
+        subviews[0].place(at: CGPoint(x: bounds.minX + x, y: bounds.maxY - 5.5), anchor: .bottomLeading,
+                          proposal: ProposedViewSize(size))
+        subviews[1].place(at: CGPoint(x: bounds.minX + center, y: bounds.maxY), anchor: .bottom,
+                          proposal: ProposedViewSize(width: 12, height: 6))
     }
 }
 

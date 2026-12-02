@@ -8,6 +8,7 @@ import { agentTriggers, triggerConfigRevisionFilter } from '../trigger-db'
 import { writeTrigger } from '../trigger-history'
 import { unscheduleCronTrigger } from '../trigger-scheduler'
 
+import { releaseComposioInstance } from './composio-instance'
 import { triggerListFilter } from './list-filter'
 import { triggerScheduleDescription } from './schedule-description'
 import { findManagedTrigger, parseTriggerId, serializeTrigger } from './shared'
@@ -81,7 +82,7 @@ export async function expireTriggers(now = new Date()): Promise<number> {
     if (!trigger._id) continue
     const triggerId = trigger._id.toString()
 
-    await writeTrigger(
+    const paused = await writeTrigger(
       {
         before: trigger,
         after: { ...trigger, enabled: false },
@@ -101,6 +102,8 @@ export async function expireTriggers(now = new Date()): Promise<number> {
           )
         ).modifiedCount > 0,
     )
+
+    if (paused && trigger.composio) await releaseComposioInstance(trigger.composio, trigger._id)
     if (trigger.triggerType === 'cron') {
       await unscheduleCronTrigger(triggerId).catch((err: unknown) => {
         logError('agent.trigger.expiry_unschedule_failed', err, { trigger_id: triggerId })

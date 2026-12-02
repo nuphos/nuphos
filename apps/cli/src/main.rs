@@ -99,13 +99,16 @@ enum Command {
         #[arg(long, requires = "name", conflicts_with = "session")]
         login: bool,
     },
-    /// List your Bots in the team, or create one named NAME with --create. A new Bot runs with Full Access.
+    /// List your Bots in the team, create one named NAME with --create, or mint a token that is NAME in its channels.
     #[command(name = "bots", alias = "bot")]
     Bots {
         name: Option<String>,
         /// Create a Bot named NAME.
         #[arg(long, requires = "name")]
         create: bool,
+        /// Mint a token a script can read and post with as Bot NAME, in its channels only. Shown once.
+        #[arg(long, requires = "name", conflicts_with = "create")]
+        token: bool,
         /// The new Bot's face, such as 01-vermeer-girl (the desktop's Bot picker shows them).
         #[arg(long, requires = "create")]
         avatar: Option<String>,
@@ -387,8 +390,8 @@ async fn run(args: Args) -> Result<i32> {
         Some(Command::Runtime { name, session, make_default, .. }) => {
             cli::runtime(&mut ctx, name, session, make_default).await.map(|_| 0)
         }
-        Some(Command::Bots { name, create, avatar, runtime }) => {
-            bots::bots(&ctx, name, create, avatar, runtime).await.map(|_| 0)
+        Some(Command::Bots { name, create, token, avatar, runtime }) => {
+            bots::bots(&ctx, name, create, token, avatar, runtime).await.map(|_| 0)
         }
         Some(Command::Model { value, effort, session }) => {
             cli::model(&mut ctx, value, effort, session).await.map(|_| 0)

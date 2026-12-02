@@ -65,6 +65,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     teamId: string
     runtimeId: string
     agentRuntime: AgentProvider
+    withChildren?: boolean
   }): Promise<LocalSessionImportResult>
   agentGetSessionConfig(sessionId: string, teamId: string): Promise<SessionConfigState>
   agentSetSessionConfig(
