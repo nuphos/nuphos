@@ -141,7 +141,7 @@ internal fun BotQuestionCard(
                     val store = ai.nuphos.android.ui.LocalAgentStore.current
                     store.selectedTeam?.id?.let { teamId ->
                         Text(desktop.title, style = MaterialTheme.typography.labelMedium)
-                        ai.nuphos.android.desktop.QuestionDesktop(teamId, question.sessionId, desktop.display, store)
+                        ai.nuphos.android.desktop.QuestionDesktop(teamId, question.sessionId, desktop.display, desktop.deviceId, store)
                     }
                 }
                 val form = question.form

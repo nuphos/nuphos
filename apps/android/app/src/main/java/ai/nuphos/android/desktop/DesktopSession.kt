@@ -24,6 +24,8 @@ internal class DesktopSession(
     private val runtimeTarget: Boolean = false,
     private val existingDisplay: Int? = null,
     private val browserTab: String? = null,
+    /** The computer that display is on, when a `computer` question hands over another computer than the conversation's own. */
+    private val device: String? = null,
 ) {
     enum class Phase { Connecting, Live, Failed, Closed }
     var phase by mutableStateOf(Phase.Closed); private set
@@ -140,7 +142,9 @@ internal class DesktopSession(
         ensureCurrent(owner); display=opened
         val chunks=Channel<ByteArray>(64)
         val bufferedBytes=java.util.concurrent.atomic.AtomicInteger()
-        val url = if (browserTab == null) base.newBuilder().addPathSegment(opened.toString()).build()
+        val url = if (browserTab == null) base.newBuilder().addPathSegment(opened.toString())
+            // Display numbers are per computer, so another computer's is named.
+            .apply { if (device != null) addQueryParameter("device", device) }.build()
         else endpoint.toHttpUrl().newBuilder().addPathSegment("teams").addPathSegment(team)
             .addPathSegment("browser-tabs").addPathSegment(conversation).addPathSegment(browserTab)
             .addPathSegment("view").build()
