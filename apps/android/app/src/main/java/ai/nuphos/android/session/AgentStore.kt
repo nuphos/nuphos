@@ -1282,7 +1282,7 @@ class AgentStore(
         if (selection != null && (!selection.valid || selection.teamId != team.id || selection.reselectionRequired)) return null
         val model = bindNewModelSettings(selection)
         if (model != null && !model.canStart) return null
-        val session = ChatSession.fresh(token, team.id, selection?.binding)
+        val session = ChatSession.fresh(token, team.id, selection?.binding, launchChats)
         session.presetPermissionMode(permissionMode)
         session.presetModelSettings(model?.initialPick.orEmpty())
         session.credentialAccess = credentialSelection

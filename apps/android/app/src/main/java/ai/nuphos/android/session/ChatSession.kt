@@ -1805,7 +1805,9 @@ class ChatSession(
         private const val TAG = "nuphos.chat"
         private val GATEWAY = setOf(502, 503, 504, 520, 521, 522, 523, 524)
 
-        fun fresh(token: String, teamId: String, binding: ai.nuphos.android.data.RuntimeBinding? = null) = ChatSession(token, teamId, creationRuntimeBinding = binding).also { it.loaded = true }
+        /** A chat that does not exist yet. It keeps what it holds where every chat does (#5636). */
+        fun fresh(token: String, teamId: String, binding: ai.nuphos.android.data.RuntimeBinding? = null, kept: LaunchChats? = null) =
+            ChatSession(token, teamId, creationRuntimeBinding = binding, kept = kept).also { it.loaded = true }
 
         fun phaseLabel(phase: String?): String? = when (phase) {
             "request-accepted" -> Words(R.string.convtext_phase_starting)
