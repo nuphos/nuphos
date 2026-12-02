@@ -25,6 +25,38 @@ final class ChatKeptCopyUITests: XCTestCase {
     }
 
     func testASendWaitsForTheLatestTranscript() throws {
+        var responses = try keepCopy()
+        try updatedDetail(into: &responses, delayMs: 12000)
+        try reopen(responses)
+        try sendWhenEnabled(within: 20)
+    }
+
+    /// The reread is still on its way when the idle poll reads the transcript: the poll's read is
+    /// the server's too, so it unlocks Send without waiting for the slow one.
+    func testTheIdlePollsReadUnlocksSend() throws {
+        var responses = try keepCopy()
+        try updatedDetail(into: &responses, delayMs: 30000)
+        try reopen(responses)
+        // Only the reread already sent is slow; the poll's reads answer at once.
+        try updatedDetail(into: &responses)
+        try JSONSerialization.data(withJSONObject: responses).write(to: live)
+        try sendWhenEnabled(within: 12)
+    }
+
+    /// The reread failed and nothing reads the chat again but the idle poll; once the server
+    /// answers it, Send must not stay disabled.
+    func testAFailedRereadDoesNotDisableSendForGood() throws {
+        var responses = try keepCopy()
+        var failing = responses
+        failing[detail] = ["status": 500, "body": ["error": ["message": "Server error"]]]
+        try reopen(failing)
+        try updatedDetail(into: &responses)
+        try JSONSerialization.data(withJSONObject: responses).write(to: live)
+        try sendWhenEnabled(within: 12)
+    }
+
+    /// First launch: the chat opens and this device keeps its two messages.
+    private func keepCopy() throws -> [String: Any] {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: fixtures.appending(path: "push-responses.json"))) as? [String: Any])
         responses["GET /agent/conversations?kind=channel"] = ["status": 200, "body": ["conversations": [Any]()]]
@@ -34,31 +66,44 @@ final class ChatKeptCopyUITests: XCTestCase {
         open()
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10), "The task did not load")
         app.terminate()
+        return responses
+    }
 
-        // Another device added a turn since; this device reads it slowly.
-        var entry = try XCTUnwrap(responses[detail] as? [String: Any])
-        var body = try XCTUnwrap(entry["body"] as? [String: Any])
-        body["messages"] = try XCTUnwrap(body["messages"] as? [Any]) + [
-            ["id": "user-other-device", "role": "user", "parts": [["type": "text", "text": "Sent from another device"]]],
-            ["id": "assistant-other-device", "role": "assistant", "parts": [["type": "text", "text": "Answer to the other device"]]],
-        ]
-        body["messageCount"] = 4
-        entry["body"] = body
-        entry["delayMs"] = 12000
-        responses[detail] = entry
+    /// This launch opens on the kept copy and reads the chat again.
+    private func reopen(_ responses: [String: Any]) throws {
         try launch(responses)
         open()
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 5), "The kept copy did not paint")
         attach("kept-copy")
+    }
 
+    /// Another device added a turn since this one kept its copy.
+    private func updatedDetail(into responses: inout [String: Any], delayMs: Int? = nil) throws {
+        var entry = try XCTUnwrap(responses[detail] as? [String: Any])
+        var body = try XCTUnwrap(entry["body"] as? [String: Any])
+        if (body["messages"] as? [Any])?.count == 2 {
+            body["messages"] = try XCTUnwrap(body["messages"] as? [Any]) + [
+                ["id": "user-other-device", "role": "user", "parts": [["type": "text", "text": "Sent from another device"]]],
+                ["id": "assistant-other-device", "role": "assistant", "parts": [["type": "text", "text": "Answer to the other device"]]],
+            ]
+        }
+        body["messageCount"] = 4
+        entry["body"] = body
+        if let delayMs { entry["delayMs"] = delayMs } else { entry.removeValue(forKey: "delayMs") }
+        responses[detail] = entry
+    }
+
+    private func sendWhenEnabled(within seconds: TimeInterval) throws {
         let composer = app.textViews.firstMatch
         composer.tap()
         if app.buttons["Continue"].waitForExistence(timeout: 2) { app.buttons["Continue"].tap() }
         composer.typeText("Sent on the kept copy")
         let send = app.buttons["Send"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 5), "No Send button")
-        let enabled = NSPredicate(format: "isEnabled == true")
-        wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: send)], timeout: 20)
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: send)
+        let waited = XCTWaiter().wait(for: [enabled], timeout: seconds)
+        attach("before-send")
+        XCTAssertEqual(waited, .completed, "Send stayed disabled for \(Int(seconds)) s on the kept copy")
         send.tap()
         attach("sent")
 
@@ -67,7 +112,6 @@ final class ChatKeptCopyUITests: XCTestCase {
         let sent = (chat["messages"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
         // The server has four messages; a base under four replaces the other device's turn.
         XCTAssertGreaterThanOrEqual(base, 4, "The send was built on the kept copy: baseIndex \(base), messages \(sent)")
-        attach("after-reread")
     }
 
     private func launch(_ responses: [String: Any]) throws {
