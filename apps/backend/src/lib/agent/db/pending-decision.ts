@@ -23,7 +23,7 @@ export type InputRequest = ExplicitUserDecision & {
   site?: string
   /** The plan (#N) a plan's approval question decides. */
   planId?: string
-  /** The channel whose post woke the turn that asked: the answer is recorded there and the agent replies there. */
+  /** The owner's chat with the Bot that asked: the answer is recorded there and the agent replies there. */
   channelId?: string
   /** The providers an `integration` request asks to connect, so its Connect card lists them. */
   providers?: string[]
