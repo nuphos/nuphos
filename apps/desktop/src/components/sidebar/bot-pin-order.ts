@@ -49,3 +49,32 @@ export function previewPinOrder<T extends { key: string }>(
 
   return rest
 }
+
+/** What a pin shows on its face: its newest message, a dot or error mark, or nothing. */
+export type PinFace = 'bubble' | 'mark' | undefined
+
+/**
+ * The span an unread pin's bubble may use: how far it reaches before its own
+ * cell, and how wide it is. A same-row neighbour with nothing on its face, or an
+ * empty cell, lends its column; when a bubble sits beyond it too, the two share
+ * it half and half.
+ */
+export function bubbleSpan(
+  faces: PinFace[],
+  index: number,
+  columns: number,
+  cell: number,
+  gap: number,
+): { before: number; width: number } {
+  const lend = (dir: 1 | -1) => {
+    const col = (index % columns) + dir
+
+    if (col < 0 || col >= columns || faces[index + dir]) return 0
+    const beyond = col + dir >= 0 && col + dir < columns && faces[index + 2 * dir] === 'bubble'
+
+    return beyond ? cell / 2 : cell + gap
+  }
+  const before = lend(-1)
+
+  return { before, width: before + cell + lend(1) }
+}
