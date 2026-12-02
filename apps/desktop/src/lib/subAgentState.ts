@@ -1,5 +1,5 @@
 import { attentionInputRequests } from './agentInputRequests.ts'
-import { chatRowIndicator } from './runtimeExecution.ts'
+import { chatRowIndicator, isToolApproval } from './runtimeExecution.ts'
 
 import type { RuntimeExecution } from './runtimeExecution.ts'
 import type { AgentConversation } from '../api/agent-types.ts'
@@ -9,7 +9,7 @@ export type SubAgentState = 'waiting' | 'running' | 'done'
 
 /** Whether a turn holds a tool call until someone approves or denies it. */
 export function awaitsToolApproval(runtimeState: RuntimeExecution | undefined): boolean {
-  return (runtimeState?.requests ?? []).some((request) => request.kind === 'agent-permission')
+  return (runtimeState?.requests ?? []).some(isToolApproval)
 }
 
 /**
