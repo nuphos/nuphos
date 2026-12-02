@@ -21,9 +21,9 @@ export const browserHandBackScenarios: Scenario[] = [
         // A fictional site whose sign-in runs in a popup, as OAuth does.
         response.end(
           request.url === '/oauth'
-            ? '<title>E2E OAuth</title><button onclick="opener.postMessage(\'signed-in\', \'*\'); close()">Allow</button>'
+            ? "<title>E2E OAuth</title><button onclick=\"opener.postMessage('signed-in', '*'); close()\">Allow</button>"
             : `<title>E2E site ${request.url ?? ''}</title><h1 id="state">Signed out</h1>` +
-                '<button onclick="open(\'/oauth\', \'oauth\', \'width=480,height=600\')">Sign in</button>' +
+                "<button onclick=\"open('/oauth', 'oauth', 'width=480,height=600')\">Sign in</button>" +
                 '<script>onmessage = () => { state.textContent = "Signed in" }</script>',
         )
       })
@@ -64,10 +64,9 @@ export const browserHandBackScenarios: Scenario[] = [
             (entry) =>
               entry.event === 'start' && entry.sessionId === session && !entry.markers?.length,
           )
-      const browser = page.context().browser()
+      const cdp = await page.context().browser()?.newBrowserCDPSession()
 
-      if (!browser) throw new Error('the app is not attached over CDP')
-      const cdp = await browser.newBrowserCDPSession()
+      if (!cdp) throw new Error('the app is not attached over CDP')
       // The app's windows. Playwright lists a dock tab's webview as a page too, so ask Chromium.
       const windows = async () =>
         (await cdp.send('Target.getTargets')).targetInfos.filter(({ type }) => type === 'page')
@@ -78,8 +77,7 @@ export const browserHandBackScenarios: Scenario[] = [
       await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening))
       try {
         const site = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`
-        const first = `${site}/first`
-        const second = `${site}/second`
+        const [first, second] = ['first', 'second'].map((path) => `${site}/${path}`)
 
         await newTask(page)
         const before = await windows()
@@ -92,16 +90,12 @@ export const browserHandBackScenarios: Scenario[] = [
         const popup = await popupOpened
 
         await popup.waitForLoadState()
-        if ((await popup.evaluate(() => document.visibilityState)) !== 'hidden')
-          throw new Error('a popup of a tab the person is not looking at came on screen')
-
+        // A window that was never shown still reads as visible on a Mac, so the popup's staying
+        // hidden until show is covered by webview-guard.test.ts.
         const shown = await browse({ action: 'show', tab })
 
         if ((await windows()) !== before + 1) throw new Error('show made a window of its own')
         await dockTab(first).waitFor()
-        await until('the sign-in popup to come on screen with its tab', async () =>
-          (await popup.evaluate(() => document.visibilityState)) === 'visible',
-        )
         await page.screenshot({ path: join(artifacts, 'browser-hand-back-shown.png') })
         // The person signs in; the popup closes itself and the page reads the result.
         await popup.getByRole('button', { name: 'Allow' }).click()

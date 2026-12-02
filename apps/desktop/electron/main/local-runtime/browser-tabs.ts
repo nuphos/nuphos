@@ -159,7 +159,8 @@ async function show(contents: WebContents, tab: Tab): Promise<CuaToolResult | un
     if (focused.isError) return focused
     awaited.set(dockTab, () => handBack(team, conversation, contents.id))
   } else raiseWindow(tab.window)
-  for (const [popup, popupTab] of tabs) if (popupTab.opener === contents) await show(popup, popupTab)
+  for (const [popup, popupTab] of tabs)
+    if (popupTab.opener === contents) await show(popup, popupTab)
 }
 
 /** Ends a tab: its dock tab, or its popup window. */
@@ -179,7 +180,6 @@ async function close(contents: WebContents, tab: Tab): Promise<void> {
   // A dock tab the renderer no longer has still leaves the agent's list.
   tabs.delete(contents)
 }
-
 
 /** Runs one `local_browser` action against the workspace's browser tabs. */
 export async function runBrowserCall(call: BrowserCall): Promise<CuaToolResult> {

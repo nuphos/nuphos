@@ -81,7 +81,11 @@ class Window extends EventEmitter {
   visible = false
   destroyed = false
   readonly webContents: Page
-  constructor(options: { show?: boolean; opacity?: number; webPreferences?: { session?: unknown } }) {
+  constructor(options: {
+    show?: boolean
+    opacity?: number
+    webPreferences?: { session?: unknown }
+  }) {
     super()
     this.webContents = new Page(options.webPreferences?.session)
     this.visible = options.show !== false
@@ -232,7 +236,7 @@ const listed = (session: string) =>
     (JSON.parse(textOf(result)) as { tab: number }[]).map((tab) => tab.tab),
   )
 
-test("open loads the page in a dock tab of the window last focused, and opens no window of its own", async () => {
+test('open loads the page in a dock tab of the window last focused, and opens no window of its own', async () => {
   const windowCount = windows.length
   let done = false
   const result = runBrowserCall({
@@ -391,7 +395,11 @@ test("a hidden tab's popup is the conversation's tab too: unseen, driven, and sh
 
   assert.equal(textOf(result), 'signed in')
   // Showing the tab brings the popup it opened on screen with it, and any popup that one opened.
-  const nested = new Window({ show: false, opacity: 0, webPreferences: { session: browserSession } })
+  const nested = new Window({
+    show: false,
+    opacity: 0,
+    webPreferences: { session: browserSession },
+  })
 
   popup.webContents.emit('did-create-window', nested)
   await runBrowserCall({ action: 'show', team: 't1', session: 'popup-1', tab: page.id })

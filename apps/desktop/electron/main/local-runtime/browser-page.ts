@@ -10,7 +10,9 @@ const CALL_TIMEOUT_MS = 30_000
  * or covered app window throttles the dock pages in it too, so it runs at full speed as well.
  */
 export async function unthrottled<T>(contents: WebContents, work: () => Promise<T>): Promise<T> {
-  const pages = [contents, contents.hostWebContents].filter((page): page is WebContents => Boolean(page))
+  const pages = [contents, contents.hostWebContents].filter((page): page is WebContents =>
+    Boolean(page),
+  )
   const throttled = pages.map((page) => page.getBackgroundThrottling())
 
   for (const page of pages) page.setBackgroundThrottling(false)

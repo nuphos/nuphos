@@ -152,7 +152,11 @@ test("an agent's tab opens unseen in its conversation's dock, painting at a desk
   assert.equal(bucket()?.activeTabId, 'shown')
   assert.equal(bucket()?.mountedTabIds.has(tab.id), true)
   // Laid out at a desktop's size while out of sight, and no phone's watch.
-  assert.deepEqual(paneLayout(false, false, { width: 1440, height: 900, sessionId: 'chat', agent: true }).style?.width, 1440)
+  assert.deepEqual(
+    paneLayout(false, false, { width: 1440, height: 900, sessionId: 'chat', agent: true }).style
+      ?.width,
+    1440,
+  )
   assert.equal(isWatchedDockTab(tab.id), true)
   assert.deepEqual(watchedTabsOf('chat'), [])
   setWatchedDockTab(tab.id, null)
