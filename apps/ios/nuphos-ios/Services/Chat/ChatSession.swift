@@ -35,8 +35,9 @@ final class ChatSession {
     var ownsChat: Bool { loaded && isOwner && !readOnly }
     private(set) var readOnly = false
     private(set) var loaded = false
-    /// On screen is the read this device kept, until `load()` reads the chat again.
-    /// Nothing can be sent until then, so the kept read is never built on or written back.
+    /// On screen is the read this device kept, until a read of the server's lands: `load()`'s,
+    /// or the idle poll's when that one is slow or failed. Nothing can be sent until then,
+    /// so the kept read is never built on or written back.
     private(set) var fromDevice = false
     private(set) var loadError: String?
     /// The user asked for the stream to stop; suppresses error copy.
@@ -1141,6 +1142,7 @@ final class ChatSession {
 
     private func adoptTranscript(from detail: AgentConversationDetail) {
         serverTail = ServerTail(detail)
+        fromDevice = false
         let serverTotal = (detail.messagesFirstIndex ?? 0) + detail.messages.count
         let localTotal = baseIndex + messages.count
         guard serverTotal >= localTotal, !detail.messages.isEmpty else { return }
