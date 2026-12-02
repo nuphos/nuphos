@@ -295,6 +295,75 @@ final class BotPinsUITests: XCTestCase {
         shot("bot-task-runtime-model-in-view")
     }
 
+    /// An unread or waiting pin says its newest post in a bubble over its face,
+    /// borrowing a free neighbour's tile; a Bot at work keeps its dot (Rule A).
+    func testUnreadPinsSayTheirNewestPost() throws {
+        let long = "I checked all three pricing pages and the annual discount is wrong on two of them."
+        let cases: [(String, [String: (state: String, text: String)])] = [
+            ("pin-bubble-single", ["atlas": ("unread", "Prices updated on all three plans.")]),
+            ("pin-bubble-long", ["atlas": ("unread", long)]),
+            ("pin-bubble-edges", ["desk": ("unread", long), "herald": ("unread", "Found 3 competitor launches this week.")]),
+            ("pin-bubble-waiting-running", ["desk": ("waiting", "Approve the v2.4 release notes?"), "scout": ("running", "Still checking the pricing pages.")]),
+            ("pin-bubble-adjacent", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans.")]),
+            ("pin-bubble-attachment", ["herald": ("unread", "")]),
+            ("pin-bubble-full-row", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans."),
+                                     "scout": ("unread", "Found 3 competitor launches this week."), "herald": ("unread", "")]),
+        ]
+        for (name, states) in cases {
+            let app = try launchPins(states)
+            let shelf = app.scrollViews["PinnedBotsShelf"]
+            XCTAssertTrue(shelf.waitForExistence(timeout: 15))
+            for (_, state) in states where state.state != "running" && !state.text.isEmpty {
+                XCTAssertTrue(app.staticTexts[state.text].firstMatch.waitForExistence(timeout: 5), "\(name): no bubble says the newest post")
+            }
+            for (id, state) in states where state.state == "running" {
+                XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Running", "A Bot at work keeps its dot")
+                XCTAssertFalse(app.staticTexts[state.text].exists, "A Bot at work says nothing over its face")
+            }
+            if name == "pin-bubble-attachment" {
+                XCTAssertTrue(app.staticTexts["Attachment"].firstMatch.waitForExistence(timeout: 5), "A free neighbour leaves room to name the attachment")
+            }
+            shot(name)
+            app.terminate()
+        }
+    }
+
+    private func launchPins(_ states: [String: (state: String, text: String)]) throws -> XCUIApplication {
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/channel-responses.json")
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        let team = "64b5f1c2e4b0a1d2c3e4f5a6"
+        let bots = [("desk", "Release Desk", "07-ada", "sky"), ("atlas", "Atlas", "16-athena", "sand"),
+                    ("scout", "Scout", "25-infanta", "mint"), ("herald", "Herald", "06-beethoven", "lilac")]
+        let rows: [[String: Any]] = bots.map { id, title, avatar, tint in
+            var row: [String: Any] = [
+                "sessionId": id, "teamId": team, "title": title, "avatar": avatar, "avatarBackground": tint,
+                "messageCount": 2, "createdAt": "2026-11-03T08:00:00Z", "lastActiveAt": "2026-11-03T09:40:00Z",
+                "isOwner": true, "readOnly": false, "agentRuntime": "claude-code", "activitySeq": 2, "readSeq": 2,
+                "runtimeState": ["schemaVersion": 2, "epoch": "test", "revision": 1, "state": "idle", "phase": "idle"],
+            ]
+            guard let state = states[id] else { return row }
+            row["lastMessage"] = ["text": state.text]
+            switch state.state {
+            case "unread": row["readSeq"] = 1
+            case "waiting": row["inputRequests"] = [["id": "q-\(id)", "question": state.text, "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
+            default: row["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "running"]
+            }
+            return row
+        }
+        responses["GET /agent/conversations"] = ["status": 200, "body": ["conversations": rows, "nextCursor": NSNull(), "hasMore": false]]
+        let favorites: [String: Any] = ["entries": bots.map { ["label": $0.1, "href": "/teams/\(team)/agent/\($0.0)"] }, "revision": 1]
+        responses["GET /teams/\(team)/favorites"] = ["status": 200, "body": favorites]
+        let live = URL.temporaryDirectory.appending(path: "pin-bubbles-\(UUID()).json")
+        try JSONSerialization.data(withJSONObject: responses).write(to: live)
+        addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        app.launch()
+        return app
+    }
+
     private func shot(_ name: String) {
         let screen = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screen)

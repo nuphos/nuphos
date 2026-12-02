@@ -164,6 +164,20 @@ export function appendSupabaseIntegrationLines(
   }
 }
 
+export function appendVercelIntegrationLines(
+  lines: string[],
+  vercelIntegrations: Options['vercelIntegrations'] = [],
+  teamId: string,
+) {
+  if (vercelIntegrations.length === 0) return
+  lines.push('', 'Vercel integrations (read-only, via Composio):')
+  for (const integration of vercelIntegrations) {
+    lines.push(
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/vercel/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the vercel skill to read files, nodes, rendered images and comments. Never print credentials.`,
+    )
+  }
+}
+
 export function appendPlaudAccountLines(
   lines: string[],
   plaudAccounts: Options['plaudAccounts'],

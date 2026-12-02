@@ -177,6 +177,42 @@ test('real exporter scopes conversation children and knowledge, excludes structu
   }
 })
 
+test('an email or calendar Trigger stays behind and is listed to recreate', async () => {
+  const watcher = new ObjectId()
+
+  records.agent_triggers!.push({
+    _id: watcher,
+    teamId,
+    userId: String(userId),
+    targetSessionId: 's',
+    name: 'ACCOUNT-EVENT',
+    triggerType: 'composio',
+    messageTemplate: 'Summarize',
+    enabled: true,
+    composio: { event: 'gmail.new_message', connectedAccountId: 'ca_1', config: {} },
+    createdAt: now,
+    updatedAt: now,
+  })
+  const archive = await exportTeam(teamId)
+
+  try {
+    const entries = unzipSync(readFileSync(archive.path))
+    const triggers = Buffer.from(entries['work/triggers.ndjson']!).toString()
+    const report = JSON.parse(Buffer.from(entries['not-migrated.json']!).toString()) as {
+      category: string
+      sourceId?: string
+    }[]
+
+    expect(triggers).toContain('Trigger')
+    expect(triggers).not.toContain('ACCOUNT-EVENT')
+    expect(report).toContainEqual(
+      expect.objectContaining({ category: 'account-event-trigger', sourceId: String(watcher) }),
+    )
+  } finally {
+    archive.dispose()
+  }
+})
+
 test('personal dashboards and their panels stay out of a team export', async () => {
   const dashboard = (name: string, visibility?: 'personal') => ({
     _id: new ObjectId(),

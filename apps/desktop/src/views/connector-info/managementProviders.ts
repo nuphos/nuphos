@@ -29,6 +29,7 @@ export const ACCESS_EDITABLE_PROVIDERS: Partial<
   notion: 'notion',
   figma: 'figma',
   supabase: 'supabase',
+  vercel: 'vercel',
   resend: 'resend',
   sonarqube: 'sonarqube',
   vanta: 'vanta',

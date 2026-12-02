@@ -31,6 +31,8 @@ export type CreateTriggerInput = {
   /** Webhook flood guard: min seconds between runs (default from config; 0 disables). */
   minIntervalSeconds?: number
   payloadFilters?: unknown
+  /** Composio only: `{ event, credentialId, config? }`. */
+  composio?: unknown
 }
 
 export type UpdateTriggerPatch = {
@@ -44,6 +46,8 @@ export type UpdateTriggerPatch = {
   expiresAt?: Date | null
   /** An empty list removes the rules. */
   payloadFilters?: unknown
+  /** Composio only: the event's provider-side settings, replacing the current ones. */
+  composioConfig?: unknown
 }
 
 /** A Trigger is created in a Task its creator owns, and that Task's owner owns it from then on. */
@@ -79,11 +83,11 @@ export function validateExpiresAt(expiresAt: Date): void {
 }
 
 export function validateMinInterval(triggerType: TriggerType, seconds: number): void {
-  if (triggerType !== 'webhook') {
+  if (triggerType === 'cron') {
     throw new AppError(
       400,
       'invalid_min_interval',
-      'minIntervalSeconds is only valid for webhook triggers',
+      'minIntervalSeconds is only valid for webhook and composio triggers',
     )
   }
   if (!Number.isInteger(seconds) || seconds < 0 || seconds > 86400) {
@@ -130,9 +134,17 @@ export function serializeTrigger(trigger: AgentTrigger, exposeSecret = false) {
 
   for (const field of RETIRED_TRIGGER_FIELDS) delete (rest as Record<string, unknown>)[field]
 
+  // Composio's own ids route events and stay server-side; clients see what it watches.
+  const composio = rest.composio && {
+    event: rest.composio.event,
+    credentialId: rest.composio.credentialId,
+    config: rest.composio.config,
+  }
+
   return {
     id: _id?.toString(),
     ...rest,
+    ...(composio ? { composio } : {}),
     ...(exposeSecret && webhookSecret ? { webhookSecret } : {}),
   }
 }
