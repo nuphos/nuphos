@@ -362,7 +362,7 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'codebuddy-login.mjs'), join(out, 'codebuddy-login.mjs'))
     // The `panel` job a machine Nuphos made offers, the one the runtime image runs.
     cpSync(join(RUNTIME_DIR, 'panel-job.mjs'), join(out, 'panel-job.mjs'))
-    // A desktop per session on a Linux Box: the MCP wrapper Claude runs there.
+    // A Linux Box's one desktop, shared by every session: the MCP wrapper Claude runs there.
     cpSync(
       join(desktopDir, 'local-runtime', 'desktop-session.mjs'),
       join(out, 'desktop-session.mjs'),

@@ -1,8 +1,9 @@
-// HTML and Markdown files opened for preview in the dock (an agent's pushed
+// HTML, Markdown and XLSX files opened for preview in the dock (an agent's pushed
 // file, a chat attachment), shown by the artifact tab: HTML in the locked
-// file frame (no script, no network), Markdown as a document. Nothing is
-// persisted: the file is read again when its card is clicked, and only the
-// last few stay in memory.
+// file frame (no script, no network), Markdown as a document, XLSX as a
+// read-only spreadsheet (SpreadsheetView). Nothing is persisted: the file is
+// read again when its card is clicked, and only the last few stay in memory;
+// for XLSX that is where to read it, never the workbook bytes.
 
 import type { ArtifactVersion } from '../components/agent/artifacts/artifactPayload'
 
@@ -30,7 +31,7 @@ const MARKDOWN_FILE = /\.(md|markdown|mdx?)$/i
 
 export type FilePreviewKind = 'html' | 'markdown'
 
-/** How the dock renders a file, by its extension; null when it only downloads. */
+/** How the dock renders a text file, by its extension; null otherwise (XLSX: isXlsxFile). */
 export function filePreviewKind(fileName: string): FilePreviewKind | null {
   const name = fileName.trim()
 

@@ -208,7 +208,7 @@ export async function moveConversationRuntime(
     }
   }
   if (retry) resendFailedPrompt(conversation.sessionId, retry)
-  // A Bot that could not reply in a chat answers there now, as Retry would.
+  // A Bot that could not reply in a chat answers there now.
   if (!options.reason) void wakeWhereReplyFailed(conversation.sessionId)
   void deliverWaitingAnswers(conversation.sessionId)
 
