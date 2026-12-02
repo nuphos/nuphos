@@ -6,14 +6,26 @@ import { api } from '../../api'
 import { t } from '../../i18n'
 import { queryKeys } from '../../lib/query/keys'
 import { BotAvatarImage } from '../agent/BotAvatarImage'
+import { RuntimeSelector } from '../agent/panel/RuntimeSelector'
 import { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
-import { AppSelect } from '../ui/select'
+
 import { ipcErrorMessage, useBotTemplates } from './botTemplates'
 import { loadChannelAhead } from './useChannel'
 
 import type { BotImportTarget } from '../../api/bot-import-types'
+
+/** Whether a failed attempt may have left something behind that a retry must finish. */
+async function attemptCreatedSomething(target: BotImportTarget, previewId?: string) {
+  // Failing before a preview was staged (an unavailable agent, say) created nothing.
+  if (!previewId) return false
+
+  return api
+    .agentGetBotImportStatus(target, previewId)
+    .then((status) => status.running || status.items.some((item) => item.state !== 'pending'))
+    .catch(() => true) // Unknown: keep the retry on the same runtime.
+}
 
 export function BotTemplateDialog({
   teamId,
@@ -28,13 +40,16 @@ export function BotTemplateDialog({
 }) {
   const client = useQueryClient()
   const runtimes = useNewConversationRuntime(teamId)
-  const [runtimeId, setRuntimeId] = useState('')
-  const activeRuntimes = runtimes.runtimeInstances.filter((runtime) => runtime.status === 'active')
-  const selected = activeRuntimes.find((runtime) => runtime.id === runtimeId)
+  // Starts on the agent a new chat would use, like the composer; the list changes it.
+  const [runtimeId, setRuntimeId] = useState<string | null>(null)
+  const selected = runtimes.runtimeInstances.find(
+    (runtime) => runtime.id === (runtimeId ?? runtimes.newConversationRuntime?.id),
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const attempt = useRef<{ copyId: string; target: BotImportTarget } | null>(null)
-  // A retry repeats the first attempt on its runtime, so the choice is locked once tried.
+  // A retry repeats the first attempt on its runtime, so the choice is locked once the
+  // attempt may have created something; a failure that created nothing unlocks it again.
   const [locked, setLocked] = useState(false)
   const running = useRef(false)
   const templates = useBotTemplates()
@@ -55,11 +70,15 @@ export function BotTemplateDialog({
     running.current = true
     setBusy(true)
     setError('')
+    // Staging a preview creates nothing; once there is one, its items say what was created.
+    let previewId: string | undefined
+
     try {
       const { copyId, target } = operation
       const preview = await api.agentChooseBotImport(target, copyId, template)
 
       if (!preview) throw new Error(t('Could not load this template.'))
+      previewId = preview.id
       const next =
         preview.items.some((item) => item.state === 'applied') || preview.running
           ? preview
@@ -82,7 +101,7 @@ export function BotTemplateDialog({
       // Bot's default avatar rather than failing an import that already succeeded.
       await api
         .agentSetConversationAvatar(bot.sessionId, card.avatar.replace(/\.svg$/, ''), teamId)
-        .catch(() => undefined)
+        .catch(() => {})
 
       // Opened only once the sidebar lists the Bot (with its runtime state, so its first
       // turn shows as under way) and its chat is in memory: no blank screen in between.
@@ -94,6 +113,11 @@ export function BotTemplateDialog({
       onClose()
     } catch (cause) {
       setError(ipcErrorMessage(cause, t('Could not add the Bot. Try again.')))
+      if (!(await attemptCreatedSomething(operation.target, previewId))) {
+        // Nothing to finish on that runtime: another one can be picked and tried afresh.
+        attempt.current = null
+        setLocked(false)
+      }
     } finally {
       running.current = false
       setBusy(false)
@@ -163,30 +187,30 @@ export function BotTemplateDialog({
                 </p>
               )}
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-2">
-                <label htmlFor="template-runtime" className="col-span-2 font-medium">
+                <span className="col-span-2 font-medium">
                   {t('Runtime')} <span className="text-xs text-secondary">({t('Required')})</span>
-                </label>
-                <AppSelect
-                  id="template-runtime"
-                  placeholder={t('Choose a runtime')}
-                  value={selected?.id ?? ''}
-                  onValueChange={setRuntimeId}
-                  disabled={busy || locked || activeRuntimes.length === 0}
-                  className="min-w-0"
-                  triggerClassName="max-w-full"
-                  options={activeRuntimes.map((runtime) => ({
-                    value: runtime.id,
-                    label: runtime.label,
-                  }))}
+                </span>
+                <RuntimeSelector
+                  asField
+                  teamId={teamId}
+                  value={selected ?? null}
+                  options={runtimes.runtimeInstances}
+                  quotas={runtimes.runtimeQuotas}
+                  loading={runtimes.runtimeInstancesLoading}
+                  error={runtimes.runtimeInstancesError}
+                  emptyLabel={t('Choose a runtime')}
+                  selectDisabled={busy || locked}
+                  onSelect={(id) => {
+                    setRuntimeId(id)
+                    setError('')
+                  }}
                 />
                 <Button disabled={busy || (!selected && !locked)} onClick={() => void add()}>
                   {buttonLabel}
                 </Button>
-                {activeRuntimes.length === 0 && (
+                {locked && !busy && error && (
                   <p className="col-span-2 text-xs text-secondary">
-                    {runtimes.runtimeInstancesLoading
-                      ? t('Loading runtimes…')
-                      : t('No runtimes available.')}
+                    {t('Retry finishes this Bot on the same runtime.')}
                   </p>
                 )}
               </div>
