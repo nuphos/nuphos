@@ -150,24 +150,29 @@ test('ok needs e2e in a merge group but not on a pull request', () => {
   const script = ok.match(/bad="\$\(jq -r ([\s\S]+?) <<< "\$NEEDS"\)"/u)?.[1]
 
   assert.ok(program && script, 'the jq in ok has moved')
-  assert.match(ok, /^ {10}QUEUE: \$\{\{ github\.event_name == 'merge_group' && 'true' \|\| 'false' \}\}$/mu)
+  assert.match(
+    ok,
+    /^ {10}QUEUE: \$\{\{ github\.event_name == 'merge_group' && 'true' \|\| 'false' \}\}$/mu,
+  )
   assert.deepEqual(JSON.parse(value('QUEUE_REQUIRED')), ['e2e'])
   assert.ok(!JSON.parse(value('REQUIRED')).includes('e2e'))
 
   const filter = script.match(/'\n([\s\S]+)'$/u)[1]
-  const bad = (queue, e2e) =>
-    execFileSync(
+  const bad = (queue, e2e) => {
+    const args = {
+      full: 'false',
+      required: value('REQUIRED').replace(/\s+/gu, ' '),
+      queue: String(queue),
+      queued: value('QUEUE_REQUIRED'),
+    }
+    const needs = { format: { result: 'success' }, e2e: { result: e2e } }
+
+    return execFileSync(
       'jq',
-      [
-        '-r',
-        '--argjson', 'full', 'false',
-        '--argjson', 'required', value('REQUIRED').replace(/\s+/gu, ' '),
-        '--argjson', 'queue', String(queue),
-        '--argjson', 'queued', value('QUEUE_REQUIRED'),
-        filter,
-      ],
-      { input: JSON.stringify({ format: { result: 'success' }, e2e: { result: e2e } }) },
-    ).toString().trim()
+      ['-r', ...Object.entries(args).flatMap((arg) => ['--argjson', ...arg]), filter],
+      { encoding: 'utf8', input: JSON.stringify(needs) },
+    ).trim()
+  }
 
   for (const result of ['failure', 'cancelled']) {
     assert.equal(bad(false, result), '', `a pull request fails ok on e2e ${result}`)
@@ -184,7 +189,10 @@ test('e2e runs in the merge queue and retries only there', () => {
     e2e.match(/^ {4}if: (.+)$/mu)?.[1] ?? '',
     /\(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\) && needs\.changes\.outputs\.e2e == 'true'/u,
   )
-  assert.match(e2e, /github\.event_name == 'merge_group' && format\('queue-\{0\}', github\.run_id\)/u)
+  assert.match(
+    e2e,
+    /github\.event_name == 'merge_group' && format\('queue-\{0\}', github\.run_id\)/u,
+  )
   assert.match(e2e, /^ {6}E2E_RETRY: \$\{\{ github\.event_name == 'merge_group' \}\}$/mu)
   for (const run of e2e.matchAll(/^ {10}(?:xvfb-run .+|bun (?:run e2e|scripts\/e2e\/).*)$/gmu)) {
     assert.fail(`${run[0].trim()} does not go through retry-once.sh`)
