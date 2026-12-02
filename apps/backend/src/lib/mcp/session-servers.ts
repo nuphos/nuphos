@@ -12,7 +12,7 @@ import {
   declarationBytes,
 } from './declaration-budget'
 import { listRemoteMcpDeclaration } from './remote-declaration'
-import { mcpServerUrlReason, teamMcpServers } from './team-servers'
+import { mcpServerUrlReason, reservedMcpServerName, teamMcpServers } from './team-servers'
 
 import type { McpToolDeclaration } from './declaration-budget'
 import type { TeamMcpServer } from './team-servers'
@@ -193,6 +193,11 @@ export async function assembleConversationMcpServers(
 
     if (!server) {
       notices.push(`MCP server ${id} is selected but is not registered for this team.`)
+      continue
+    }
+    // Stored before the name was reserved; it could pass for a Nuphos server.
+    if (reservedMcpServerName(server.name)) {
+      notices.push(`${server.name} was not added: its name is reserved for Nuphos. Rename it.`)
       continue
     }
     const headers = openHeaders(server)
