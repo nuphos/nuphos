@@ -58,6 +58,14 @@ const tabs = new Map<WebContents, Tab>()
 const onScreen = new Set<string>()
 /** The shown dock tabs whose agent waits for the person to leave them, with how to wake it. */
 const awaited = new Map<string, () => void>()
+/** The app windows whose hiding, which the renderer never reports, wakes the agents waiting there. */
+const hideWatched = new WeakSet<BrowserWindow>()
+
+/** The person left a dock tab, or its window closed or hid: wakes its agent if it waits for that. */
+function left(dockTab: string): void {
+  awaited.get(dockTab)?.()
+  awaited.delete(dockTab)
+}
 
 // The renderer reports the person coming to an agent's dock tab and leaving it, which closing it does too.
 ipcMain.on('browser:agentTabOnScreen', (_event, tab: unknown, shown: unknown) => {
@@ -68,15 +76,14 @@ ipcMain.on('browser:agentTabOnScreen', (_event, tab: unknown, shown: unknown) =>
     return
   }
   onScreen.delete(tab)
-  awaited.get(tab)?.()
-  awaited.delete(tab)
+  left(tab)
 })
 
 /** Whether the popups `contents` opens stay hidden: it is an agent's tab the person is not looking at. */
 export function opensHiddenPopups(contents: WebContents): boolean {
-  const dockTab = tabs.get(contents)?.dockTab
+  const tab = tabs.get(contents)
 
-  return dockTab !== undefined && !onScreen.has(dockTab)
+  return tab?.dockTab !== undefined && !(onScreen.has(tab.dockTab) && tab.window.isVisible())
 }
 
 /** The browser tabs this conversation opened. */
@@ -101,7 +108,16 @@ function track(contents: WebContents, tab: Tab): void {
     () => app.getPath('downloads'),
     (file, state) => showDownloadNotice(tab.window, file, state),
   )
-  contents.once('destroyed', () => tabs.delete(contents))
+  contents.once('destroyed', () => {
+    tabs.delete(contents)
+    if (tab.dockTab) left(tab.dockTab)
+  })
+  if (tab.dockTab && !hideWatched.has(tab.window))
+    tab.window.on('hide', () => {
+      for (const other of tabs.values())
+        if (other.window === tab.window && other.dockTab) left(other.dockTab)
+    })
+  hideWatched.add(tab.window)
   contents.on('did-create-window', (popup) => {
     // Never shown just to hide again: a window flashed this way may never paint, so its page can
     // never be captured (#4305).

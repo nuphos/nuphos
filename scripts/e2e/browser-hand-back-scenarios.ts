@@ -111,7 +111,8 @@ export const browserHandBackScenarios: Scenario[] = [
         const other = tabOf((await browse({ action: 'open', url: second })).answer)
         const beforeSwitch = agentLog(stack).length
 
-        await dockTab(second).click()
+        // The tab's own buttons cover the middle of a narrow tab, so click its title.
+        await dockTab(second).click({ position: { x: 12, y: 12 } })
         await until('the agent to wake after the person switched away', async () =>
           woke(beforeSwitch, shown.session),
         )
