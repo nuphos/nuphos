@@ -417,7 +417,7 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-desktop/0.147.0').create({ provider: 'codebuddy' })).status).toBe(201)
   expect((await host('nuphos-cli/0.33.1').create({ provider: 'codebuddy' })).status).toBe(201)
   // Installing Antigravity came after these.
-  const agy = await host('nuphos-desktop/0.148.0').create({ provider: 'antigravity' })
+  const agy = await host('nuphos-desktop/0.149.0').create({ provider: 'antigravity' })
 
   expect(agy.status).toBe(409)
   expect(await agy.json()).toEqual({
@@ -425,7 +425,7 @@ test('an agent the host is too old to know is refused with the update it needs (
       'Nuphos on this computer is too old to add Antigravity. Update it there, then try again.',
   })
   expect((await host('nuphos-cli/0.35.0').create({ provider: 'antigravity' })).status).toBe(409)
-  expect((await host('nuphos-desktop/0.149.0').create({ provider: 'antigravity' })).status).toBe(
+  expect((await host('nuphos-desktop/0.150.0').create({ provider: 'antigravity' })).status).toBe(
     201,
   )
   expect((await host('nuphos-cli/0.36.0').create({ provider: 'antigravity' })).status).toBe(201)
