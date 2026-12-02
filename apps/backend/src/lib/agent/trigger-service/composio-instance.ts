@@ -1,6 +1,8 @@
+import { randomBytes } from 'node:crypto'
+
 import { deleteComposioTrigger } from '@/lib/composio-triggers'
 import { logError, logEvent } from '@/lib/observability'
-import { getRedis, redisEnabled, replicaId } from '@/lib/redis'
+import { getRedis, redisEnabled } from '@/lib/redis'
 
 import { agentTriggers } from '../trigger-db'
 
@@ -16,6 +18,10 @@ import type { ObjectId } from 'mongodb'
 const LOCK_TTL_MS = 30_000
 const LOCK_WAIT_MS = 15_000
 const LOCK_POLL_MS = 100
+// Deletes the key only while it still holds this holder's token: a body that outlived the TTL
+// must not free a lock another replica has taken since.
+const RELEASE_SCRIPT =
+  "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0"
 
 const local = new Map<string, Promise<void>>()
 
@@ -28,23 +34,25 @@ function instanceKey(
   return `composio:instance:${binding.connectedAccountId}:${binding.event}:${JSON.stringify(config)}`
 }
 
-async function acquireShared(key: string): Promise<boolean> {
-  if (!redisEnabled()) return false
+/** The token the shared lock was taken with, or null when going ahead without it. */
+async function acquireShared(key: string): Promise<string | null> {
+  if (!redisEnabled()) return null
+  const token = randomBytes(12).toString('hex')
   const deadline = Date.now() + LOCK_WAIT_MS
 
   for (;;) {
     try {
-      if ((await getRedis().set(key, replicaId, 'PX', LOCK_TTL_MS, 'NX')) === 'OK') return true
+      if ((await getRedis().set(key, token, 'PX', LOCK_TTL_MS, 'NX')) === 'OK') return token
     } catch (error) {
       logError('agent.trigger.composio_lock_failed', error, {})
 
-      return false
+      return null
     }
     if (Date.now() >= deadline) {
       // A holder that died frees the key when it expires; going ahead is no worse than before.
       logEvent('warn', 'agent.trigger.composio_lock_timeout', {})
 
-      return false
+      return null
     }
     await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS))
   }
@@ -75,7 +83,7 @@ export async function withComposioInstanceLock<T>(
   } finally {
     if (shared)
       await getRedis()
-        .del(key)
+        .eval(RELEASE_SCRIPT, 1, key, shared)
         .catch(() => undefined)
     done()
     if (local.get(key) === tail) local.delete(key)
