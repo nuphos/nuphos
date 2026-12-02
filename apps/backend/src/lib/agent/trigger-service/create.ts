@@ -13,6 +13,7 @@ import { changedBy, writeTrigger } from '../trigger-history'
 import { parsePayloadFilters } from '../trigger-payload-filter'
 import { scheduleCronTrigger } from '../trigger-scheduler'
 
+import { releaseComposioInstance, resolveComposioBinding, startComposioInstance } from './composio'
 import { validateCreateTriggerShape } from './create-validation'
 import { assertTriggerCreationQuota, resolveTriggerCredentialSelection } from './quota'
 import {
@@ -25,6 +26,8 @@ import {
 
 import type { AgentTrigger } from '../trigger-db'
 import type { CreateTriggerInput, SerializedTrigger, TriggerCallerContext } from './shared'
+
+const COMPOSIO_DEFAULT_MIN_INTERVAL_SECONDS = 60
 
 /**
  * Create a trigger and (for cron) register it with the scheduler. Returns the
@@ -67,6 +70,10 @@ export async function createTrigger(
   if (input.expiresAt !== undefined) validateExpiresAt(input.expiresAt)
   if (input.minIntervalSeconds !== undefined)
     validateMinInterval(input.triggerType, input.minIntervalSeconds)
+  // A burst of mail coalesces into one turn a minute unless the owner asks otherwise.
+  const minIntervalSeconds =
+    input.minIntervalSeconds ??
+    (input.triggerType === 'composio' ? COMPOSIO_DEFAULT_MIN_INTERVAL_SECONDS : undefined)
 
   const payloadFilters =
     input.payloadFilters === undefined
@@ -83,6 +90,15 @@ export async function createTrigger(
   }
 
   if (input.enabled !== false) await assertTriggerCreationQuota(ctx)
+
+  let composio =
+    input.triggerType === 'composio'
+      ? await resolveComposioBinding(input.composio, ctx, input.targetSessionId)
+      : undefined
+
+  // The instance exists before the row that routes its events, so an enabled
+  // Trigger never sits in MongoDB with nothing watching for it.
+  if (composio && input.enabled !== false) composio = await startComposioInstance(composio, ctx)
 
   const now = new Date()
   const webhookSecret = input.triggerType === 'webhook' ? generateWebhookSecret() : undefined
@@ -101,6 +117,7 @@ export async function createTrigger(
     ...(cronExpression ? { cronExpression } : {}),
     ...(input.timeZone ? { timeZone: input.timeZone } : {}),
     ...(webhookSecret ? { webhookSecret } : {}),
+    ...(composio ? { composio } : {}),
     targetSessionId: input.targetSessionId,
     messageTemplate,
     enabled: input.enabled ?? true,
@@ -108,9 +125,7 @@ export async function createTrigger(
     ...(ctx.sourceContext ? { sourceContext: ctx.sourceContext } : {}),
     ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
     ...(dedupeKey ? { dedupeKey } : {}),
-    ...(input.minIntervalSeconds !== undefined
-      ? { minIntervalSeconds: input.minIntervalSeconds }
-      : {}),
+    ...(minIntervalSeconds !== undefined ? { minIntervalSeconds } : {}),
     ...(payloadFilters.length > 0 ? { payloadFilters } : {}),
     configRevision: 1,
     createdAt: now,
@@ -162,6 +177,7 @@ export async function createTrigger(
       return true
     })
   } catch (err) {
+    await releaseComposioInstance(composio?.triggerInstanceId)
     // Lost the dedupe race to a concurrent creator — return theirs.
     if (dedupeKey && isDuplicateKeyError(err)) {
       const existing = await findDedupedTrigger(dedupeKey, input, ctx)

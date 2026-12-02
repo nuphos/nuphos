@@ -4,9 +4,16 @@ import { AppError } from '@/lib/errors'
 import { assertTriggerAccess } from '../trigger-access'
 import { agentTriggers, triggerConfigRevisionFilter } from '../trigger-db'
 import { changedBy, writeTrigger } from '../trigger-history'
+import { parseComposioTriggerConfig } from '@/lib/composio-triggers'
+
 import { parsePayloadFilters } from '../trigger-payload-filter'
 import { scheduleCronTrigger, unscheduleCronTrigger } from '../trigger-scheduler'
 
+import {
+  assertComposioBindingCurrent,
+  releaseComposioInstance,
+  startComposioInstance,
+} from './composio'
 import { assertTriggerCreationQuota } from './quota'
 import {
   findManagedTrigger,
@@ -86,6 +93,16 @@ export async function updateTrigger(
     nextCronExpression = patch.cronExpression.trim()
   }
 
+  const nextComposioConfig =
+    trigger.composio && patch.composioConfig !== undefined
+      ? parseComposioTriggerConfig(trigger.composio.event, patch.composioConfig)
+      : trigger.composio?.config
+
+  if (patch.composioConfig !== undefined && !trigger.composio) {
+    throw new AppError(400, 'invalid_request', 'composioConfig is only valid for composio triggers')
+  }
+  const composioConfigChanged =
+    JSON.stringify(nextComposioConfig ?? {}) !== JSON.stringify(trigger.composio?.config ?? {})
   const nameChanged = nextName !== trigger.name
   const messageTemplateChanged = nextMessageTemplate !== trigger.messageTemplate
   const cronChanged = nextCronExpression !== trigger.cronExpression
@@ -105,7 +122,8 @@ export async function updateTrigger(
     timeZoneChanged ||
     minIntervalChanged ||
     expiresAtChanged ||
-    filtersChanged
+    filtersChanged ||
+    composioConfigChanged
 
   if (expiresAtChanged && patch.expiresAt) validateExpiresAt(patch.expiresAt)
 
@@ -113,6 +131,19 @@ export async function updateTrigger(
     return serializeTrigger(trigger)
   }
 
+  const previousInstanceId = trigger.composio?.triggerInstanceId
+  let nextComposio = trigger.composio && { ...trigger.composio, config: nextComposioConfig ?? {} }
+
+  // Started before the write, which stores its id; a turned-off one keeps its id to restart.
+  if (
+    nextComposio &&
+    nextEnabled &&
+    (enabledChanged || composioConfigChanged || !previousInstanceId)
+  ) {
+    await assertComposioBindingCurrent(nextComposio, trigger)
+    nextComposio = await startComposioInstance(nextComposio, trigger)
+  }
+  const composioChanged = JSON.stringify(nextComposio) !== JSON.stringify(trigger.composio)
   const $set: Partial<AgentTrigger> & { updatedAt: Date } = {
     updatedAt: new Date(),
     ...(nameChanged ? { name: nextName } : {}),
@@ -123,6 +154,7 @@ export async function updateTrigger(
     ...(minIntervalChanged ? { minIntervalSeconds: patch.minIntervalSeconds } : {}),
     ...(expiresAtChanged && patch.expiresAt ? { expiresAt: patch.expiresAt } : {}),
     ...(filtersChanged && nextFilters?.length ? { payloadFilters: nextFilters } : {}),
+    ...(composioChanged && nextComposio ? { composio: nextComposio } : {}),
   }
   const currentConfigRevision = trigger.configRevision ?? 0
   const updated: AgentTrigger = {
@@ -161,6 +193,8 @@ export async function updateTrigger(
   )
 
   if (!written) {
+    if (nextComposio?.triggerInstanceId !== previousInstanceId)
+      await releaseComposioInstance(nextComposio?.triggerInstanceId)
     const current = await agentTriggers().findOne({ _id })
 
     throw new AppError(
@@ -171,6 +205,10 @@ export async function updateTrigger(
         : 'Trigger not found',
     )
   }
+
+  // Its old instance, when the new config made another, or the one it just stopped using.
+  if (previousInstanceId !== nextComposio?.triggerInstanceId || (enabledChanged && !nextEnabled))
+    await releaseComposioInstance(previousInstanceId)
 
   const reconcileCron =
     trigger.triggerType === 'cron' && (cronChanged || timeZoneChanged || enabledChanged)

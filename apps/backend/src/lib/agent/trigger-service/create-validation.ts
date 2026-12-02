@@ -9,7 +9,13 @@ export function validateCreateTriggerShape(input: CreateTriggerInput): void {
     (input.triggerType !== 'cron' || !isValidTimeZone(input.timeZone))
   )
     throw new AppError(400, 'invalid_request', 'timeZone must be an IANA zone for a cron Trigger')
-  if (input.triggerType !== 'cron' && input.triggerType !== 'webhook') {
-    throw new AppError(400, 'invalid_request', 'triggerType must be "cron" or "webhook"')
+  if (!['cron', 'webhook', 'composio'].includes(input.triggerType)) {
+    throw new AppError(
+      400,
+      'invalid_request',
+      'triggerType must be "cron", "webhook" or "composio"',
+    )
   }
+  if ((input.triggerType === 'composio') !== (input.composio !== undefined))
+    throw new AppError(400, 'invalid_request', 'composio is required for, and only for, a composio Trigger')
 }

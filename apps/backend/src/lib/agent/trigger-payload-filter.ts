@@ -18,7 +18,8 @@ const strings = (v: unknown): v is string[] =>
 
 /** Returns the rules as stored, or throws a 400 for anything that is not a plain allow/deny list. */
 export function parsePayloadFilters(triggerType: TriggerType, value: unknown): PayloadFilter[] {
-  if (triggerType !== 'webhook') throw invalid('payloadFilters is only valid for webhook triggers')
+  if (triggerType === 'cron')
+    throw invalid('payloadFilters is only valid for webhook and composio triggers')
   if (!Array.isArray(value) || value.length > MAX_RULES) {
     throw invalid(`payloadFilters must be a list of at most ${String(MAX_RULES)} rules`)
   }
@@ -39,10 +40,17 @@ export function parsePayloadFilters(triggerType: TriggerType, value: unknown): P
       }
     }
 
+    // An email or calendar event's sender is matched in lower case, so the
+    // address a member typed matches however they capitalised it.
+    const norm = (values: unknown) =>
+      triggerType === 'composio' && rule.path === 'sender_email'
+        ? (values as string[]).map((v) => v.trim().toLowerCase())
+        : (values as string[])
+
     return {
       path: rule.path,
-      ...(rule.in ? { in: rule.in as string[] } : {}),
-      ...(rule.notIn ? { notIn: rule.notIn as string[] } : {}),
+      ...(rule.in ? { in: norm(rule.in) } : {}),
+      ...(rule.notIn ? { notIn: norm(rule.notIn) } : {}),
     }
   })
 }

@@ -932,6 +932,7 @@
   "POST /teams/:teamId/zeabur-providers": "admin",
   "POST /teams/discoverable/:teamId/join": "user",
   "POST /webhooks/:triggerId": "public",
+  "POST /webhooks/composio": "public",
   "PUT /admin/telemetry": "user",
   "PUT /agent/auto-mode/bypass": "user",
   "PUT /agent/conversations/:sessionId/avatar/image": "user",

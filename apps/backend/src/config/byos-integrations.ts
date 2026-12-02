@@ -217,6 +217,10 @@ export function byosIntegrationsConfig() {
       // Trello, Figma, Supabase, and Gmail / Google Drive for teams
       // without their own Google OAuth client. Each toolkit's auth config is
       apiKey: optional('NUPHOS_COMPOSIO_API_KEY'),
+      // The signing secret of the project's webhook subscription, which points at
+      // /webhooks/composio. Unset: Composio event Triggers cannot be created and
+      // that endpoint refuses every delivery.
+      webhookSecret: optional('NUPHOS_COMPOSIO_WEBHOOK_SECRET'),
     },
     linear: {
       // OAuth2 app the team authorises against. Linear has a single hosted

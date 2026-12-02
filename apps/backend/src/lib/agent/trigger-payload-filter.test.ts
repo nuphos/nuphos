@@ -65,3 +65,20 @@ describe('parsePayloadFilters', () => {
     expect(() => parsePayloadFilters(type, value)).toThrow()
   })
 })
+
+describe('sender filters on email and calendar Triggers', () => {
+  test('store the address in lower case, so any capitalisation matches', () => {
+    const filters = parsePayloadFilters('composio', [
+      { path: 'sender_email', in: [' Boss@Example.com '] },
+    ])
+
+    expect(filters).toEqual([{ path: 'sender_email', in: ['boss@example.com'] }])
+    expect(matchesPayloadFilters({ sender_email: 'boss@example.com' }, filters)).toBe(true)
+  })
+
+  test('leave other paths and webhook filters as typed', () => {
+    expect(parsePayloadFilters('webhook', [{ path: 'sender_email', in: ['A'] }])).toEqual([
+      { path: 'sender_email', in: ['A'] },
+    ])
+  })
+})
