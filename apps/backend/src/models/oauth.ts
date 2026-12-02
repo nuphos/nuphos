@@ -175,6 +175,10 @@ export const trelloPendingOAuth = (): Collection<TrelloPendingOAuth> =>
 export const figmaPendingOAuth = (): Collection<TrelloPendingOAuth> =>
   db().collection<TrelloPendingOAuth>('figma_oauth_pending')
 
+// Supabase's Composio Connect Link stages the same fields as Trello's.
+export const supabasePendingOAuth = (): Collection<TrelloPendingOAuth> =>
+  db().collection<TrelloPendingOAuth>('supabase_oauth_pending')
+
 export type ConnectorOAuthReady = {
   _id: string
   /** sha256 of the one-time code delivered only to the approving client. */

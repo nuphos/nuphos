@@ -12,7 +12,7 @@ class ConnectorContractTest {
             JsonValue.arr(JsonValue.obj("id" to JsonValue.Str("saved")), JsonValue.Null, JsonValue.obj("label" to JsonValue.Str("bad")))
         })
         val rows = ConnectorInventory.decode(json).rows
-        assertEquals(32, rows.size)
+        assertEquals(33, rows.size)
         assertEquals(ConnectorCatalog.arrayKeys.toSet(), rows.map { it.provider }.toSet())
     }
     @Test fun idsPreferBindingAndZeaburIdentitiesStayDistinct() {
@@ -38,7 +38,7 @@ class ConnectorContractTest {
     @Test fun catalogExposesExpectedFormsAndOAuthProviders() {
         assertEquals(15, ConnectorCatalog.all.count { it.fields.isNotEmpty() })
         assertEquals(
-            setOf("asana", "figma", "jira", "linear", "plaud", "sentry", "trello"),
+            setOf("asana", "figma", "jira", "linear", "plaud", "sentry", "supabase", "trello"),
             ConnectorCatalog.all.filter { it.oauth }.map { it.key }.toSet(),
         )
         assertEquals(7, ConnectorCatalog.all.count { it.key in setOf("gcp","cloudflare","tencent","aliyun","volcengine","onprem","gitlab") && !it.canAdd })
@@ -52,6 +52,9 @@ class ConnectorContractTest {
             JsonValue.parse("""{"figma":[{"id":"figma-fixture","label":"Figma fixture"}]}""")!!,
         )
         assertEquals("Design", ConnectorCatalog.named(inventory.rows.single().provider)?.category)
+    }
+    @Test fun supabaseSitsWithDatabases() {
+        assertEquals("Databases", ConnectorCatalog.named("supabase")?.category)
     }
     @Test fun optionalTokensAndRawPasswordFollowServerContract() {
         val better = ConnectorCatalog.named("betterstack")!!

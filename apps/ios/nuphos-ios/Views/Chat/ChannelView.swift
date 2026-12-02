@@ -248,12 +248,16 @@ struct ChannelView: View {
             #endif
     }
 
+    private var headerFaces: [ChatFace] {
+        store.channels.first(where: { $0.sessionId == channel.channelId })?.faces ?? channel.faces
+    }
+
     /// The chat's face and name on a floating capsule: a Bot's opens its
     /// details, a group chat's lists its Bots.
     private var header: some View {
         Button(action: openDetails) {
             HStack(spacing: 8) {
-                ChatIcon(faces: channel.faces, title: channel.title, size: 32)
+                ChatIcon(faces: headerFaces, title: channel.title, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(channel.title)
                         .font(Theme.Text.label.weight(.semibold))
@@ -270,7 +274,7 @@ struct ChannelView: View {
             .padding(.leading, 6)
             .padding(.trailing, 16)
             .frame(height: 44)
-            .glass(interactive: true, in: Capsule())
+            .background { Color.clear.glass(interactive: true, in: Capsule()) }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -559,8 +563,14 @@ struct ChatIcon: View {
 
     @ViewBuilder
     private func face(_ face: ChatFace, size: CGFloat, showBadge: Bool = true) -> some View {
-        if face.agent != nil {
-            AgentAvatar(agentId: face.id, runtime: face.agent?.provider, size: size, showBadge: showBadge)
+        if let agent = face.agent {
+            AgentAvatar(
+                agentId: face.id,
+                runtime: agent.provider,
+                size: size,
+                showBadge: showBadge,
+                avatarBackground: agent.avatarBackground
+            )
         } else {
             person(id: face.id, name: face.name, avatarURL: face.avatarURL, size: size)
         }

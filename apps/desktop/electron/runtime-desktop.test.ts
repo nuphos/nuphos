@@ -98,3 +98,18 @@ test('only runtime/<id> reaches the runtime route; any other id stays one segmen
     `${base}/a%2Fb/2`,
   ])
 })
+
+test("a computer card's other computer goes along, since display numbers are per computer", async () => {
+  const desktops = new RuntimeDesktopSessions()
+  const { owner } = page()
+  const target = { teamId: 'team', sessionId: 'chat', display: 2 }
+
+  await desktops.start(owner, 'mac', { ...target, deviceId: 'mac 1' })
+  desktops.close(owner, 'mac')
+  await desktops.start(owner, 'own', target)
+  desktops.close(owner, 'own')
+  assert.deepEqual(urls.slice(-2), [
+    'wss://api.example.test/teams/team/runtime-desktop/chat/2?device=mac+1',
+    'wss://api.example.test/teams/team/runtime-desktop/chat/2',
+  ])
+})

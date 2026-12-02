@@ -74,6 +74,7 @@ export const appApi = {
   appSetNativeTheme: (source: 'system' | 'light' | 'dark') => window.api.appSetNativeTheme(source),
   appGetAppIcon: () => window.api.appGetAppIcon(),
   appSetAppIcon: (icon: string) => window.api.appSetAppIcon(icon),
+  appSetDockBadge: (count: number) => window.api.appSetDockBadge(count),
   appGetLoginItem: () => window.api.appGetLoginItem(),
   appSetLoginItem: (openAtLogin: boolean) => window.api.appSetLoginItem(openAtLogin),
   onNativeThemeUpdated: (cb: (payload: { shouldUseDarkColors: boolean }) => void) =>

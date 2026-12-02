@@ -185,9 +185,9 @@ test('a pinned face receives its actual rendering size rather than a larger wrap
     size: 56,
   })
 
-  assert.ok(isValidElement<{ size: number; sidebar: boolean }>(result))
-  assert.equal(result.props.size, 56)
-  assert.equal(result.props.sidebar, false)
+  const html = markup(result)
+
+  assert.equal((html.match(/width:56px;height:56px/g) ?? []).length, 2, html)
 })
 
 test('Bots show actual sub-agents directly, without a duplicate own Task', () => {

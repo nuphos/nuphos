@@ -4,11 +4,17 @@ import AuthenticationServices
 struct LoginView: View {
     @Environment(AuthSession.self) private var session
     @Environment(\.colorScheme) private var colorScheme
-    #if DEBUG && os(iOS)
+    #if os(iOS)
     @AppStorage(OnboardingLanguage.preferenceKey) private var onboardingLanguage = ""
+    /// The first sign-in on this device, to Nuphos Cloud: the language picked here carries into the
+    /// onboarding a new account is shown next (`MobileOnboardingEntry`). Not when adding an account.
     private var showsOnboardingLanguage: Bool {
-        CommandLine.arguments.contains("-mobile-onboarding") ||
-            UserDefaults.standard.bool(forKey: "previewMobileOnboarding")
+        #if DEBUG
+        if CommandLine.arguments.contains("-mobile-onboarding") ||
+            UserDefaults.standard.bool(forKey: "previewMobileOnboarding") { return true }
+        #endif
+        return onClose == nil && !session.addingAccount && session.savedAccounts.accounts.isEmpty
+            && (MobileOnboardingGate.anyServer() || NuphosAPI.baseURL == NuphosAPI.defaultBaseURL)
     }
     #endif
     /// Set when the login is presented as a sheet that can be dismissed.
@@ -63,7 +69,7 @@ struct LoginView: View {
                                 .accessibilityLabel("Back").disabled(signingIn)
                         }
                     }
-                    #if DEBUG && os(iOS)
+                    #if os(iOS)
                     if showsOnboardingLanguage {
                         ToolbarItem(placement: .topBarTrailing) {
                             OnboardingLanguageMenu(selection: $onboardingLanguage)
@@ -77,9 +83,9 @@ struct LoginView: View {
                 }
         }
         .tint(Theme.heading)
-        #if DEBUG && os(iOS)
+        #if os(iOS)
         .transformEnvironment(\.locale) { locale in
-            if showsOnboardingLanguage { locale = OnboardingLanguage.locale(onboardingLanguage) }
+            if showsOnboardingLanguage, let picked = OnboardingLanguage.picked(onboardingLanguage) { locale = picked }
         }
         #endif
         .sheet(isPresented: $showingServer) { LoginServerSettings() }
@@ -267,7 +273,7 @@ struct LoginView: View {
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-        #if DEBUG && os(iOS)
+        #if os(iOS)
         .toolbar {
             if showsOnboardingLanguage {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -302,7 +308,7 @@ struct LoginView: View {
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-        #if DEBUG && os(iOS)
+        #if os(iOS)
         .toolbar {
             if showsOnboardingLanguage {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -6,11 +6,8 @@ import {
   requestComputerAppUpdate,
   setComputerAutoInstall,
 } from '@/lib/claude-code-preview/computer-app-update'
-import {
-  openRuntimeDesktop,
-  runtimeDesktopEvents,
-  runtimeDesktopTarget,
-} from '@/lib/claude-code-preview/runtime-desktop'
+import { openRuntimeDesktop, runtimeDesktopTarget } from '@/lib/claude-code-preview/runtime-desktop'
+import { runtimeDesktopEvents } from '@/lib/claude-code-preview/runtime-desktop-stream'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { addComputerToVault } from '@/lib/vault-computer'
@@ -24,8 +21,16 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
     c: Context<{ Variables: TeamAuthVariables }>,
     owner: DesktopOwner,
     display: string,
+    device?: string,
   ) => {
-    const target = await runtimeDesktopTarget(c.get('teamId'), c.get('userId'), owner, display)
+    const target = await runtimeDesktopTarget(
+      c.get('teamId'),
+      c.get('userId'),
+      owner,
+      display,
+      undefined,
+      device,
+    )
 
     if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
       throw new AppError(426, 'upgrade_required', 'Connect with a WebSocket')
@@ -91,7 +96,8 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
     c.json(await openRuntimeDesktop(c.get('teamId'), c.get('userId'), c.req.param('sessionId'))),
   )
 
+  // `device` names another computer an open `computer` card hands over.
   teamScoped.get('/runtime-desktop/:sessionId/:display', (c) =>
-    streamDesktop(c, c.req.param('sessionId'), c.req.param('display')),
+    streamDesktop(c, c.req.param('sessionId'), c.req.param('display'), c.req.query('device')),
   )
 }

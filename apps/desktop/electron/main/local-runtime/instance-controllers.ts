@@ -7,7 +7,7 @@ import { defaultAgentRequest } from './default-agent.ts'
 import { userDir } from './controller-types.ts'
 import { deleteInstanceSecrets, instanceControllerDeps, signOutInstance } from './instance-deps.ts'
 import { instanceStates, instanceStatus, publicMetadata } from './instance-entries.ts'
-import { vaultRequest } from './vault-requests.ts'
+import { isVaultMethod, vaultRequest } from './vault-requests.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { AgentInstanceRecord } from './agent-instances.ts'
@@ -263,8 +263,7 @@ export class InstanceControllers {
     if (named && body.instanceId === undefined)
       return defaultAgentRequest(this.deps, userId, method, body.provider, this.defaults)
     if (named || method === 'restart') return this.instanceRequest(method, body.instanceId, userId)
-    if (method === 'vaultTokens' || method === 'useVaultToken')
-      return vaultRequest(this, method, request, userId)
+    if (isVaultMethod(method)) return vaultRequest(this, method, request, userId)
     if (method === 'list')
       return {
         instances: [...this.entries.values()].map(({ metadata }) => publicMetadata(metadata)),

@@ -146,6 +146,11 @@ function selectedCredentialAccess(
       options.figmaIntegrations ?? [],
       byIntegrationId,
     ),
+    supabaseIntegrationIds: keep(
+      selection.supabaseIntegrationIds,
+      options.supabaseIntegrations ?? [],
+      byIntegrationId,
+    ),
     resendIntegrationIds: keep(
       selection.resendIntegrationIds,
       options.resendIntegrations,

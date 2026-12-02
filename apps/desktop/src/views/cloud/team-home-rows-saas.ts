@@ -8,6 +8,7 @@ import type {
   HuaweiAccount,
   InstaboxAccount,
   FigmaIntegration,
+  SupabaseIntegration,
   NotionIntegration,
   ResendIntegration,
   TrelloIntegration,
@@ -26,6 +27,7 @@ export function buildSaasConnectorRows({
   sonarqubeIntegrations,
   notionIntegrations,
   figmaIntegrations,
+  supabaseIntegrations,
   upstashAccounts,
   resendIntegrations,
   trelloIntegrations,
@@ -43,6 +45,7 @@ export function buildSaasConnectorRows({
   sonarqubeIntegrations: SonarqubeIntegration[]
   notionIntegrations: NotionIntegration[]
   figmaIntegrations: FigmaIntegration[]
+  supabaseIntegrations: SupabaseIntegration[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
@@ -54,6 +57,23 @@ export function buildSaasConnectorRows({
   azureAccounts: AzureAccount[]
   onOpenConnectorInfo: OpenConnectorInfo
 }): IntegrationPlatformRow[] {
+  // Composio connectors share one row shape; only the provider and unbind call differ.
+  const composioRows = (
+    provider: 'figma' | 'supabase',
+    fallback: string,
+    integrations: (FigmaIntegration | SupabaseIntegration)[],
+    unbind: (teamId: string, integrationId: string) => Promise<void>,
+  ) =>
+    integrations.map((integration) => ({
+      key: `${provider}:${integration.id}`,
+      provider,
+      account: integration.label,
+      principal: integration.email || integration.handle || fallback,
+      status: fallback,
+      onAction: () =>
+        onOpenConnectorInfo({ provider, connectorId: integration.id, name: integration.label }),
+      onDelete: () => unbind(teamId, integration.id),
+    }))
   // Azure groups by subscription — the analog of an AWS account / GCP project.
   // One subscription can carry several app bindings (operational + a break-glass
   // permission-admin one), so collapse them into one row per subscription.
@@ -128,20 +148,18 @@ export function buildSaasConnectorRows({
         }),
       onDelete: () => api.atlasUnbindNotionIntegration(teamId, integration.id),
     })),
-    ...figmaIntegrations.map((integration) => ({
-      key: `figma:${integration.id}`,
-      provider: 'figma' as const,
-      account: integration.label,
-      principal: integration.email || integration.handle || t('Figma account'),
-      status: t('Figma account'),
-      onAction: () =>
-        onOpenConnectorInfo({
-          provider: 'figma',
-          connectorId: integration.id,
-          name: integration.label,
-        }),
-      onDelete: () => api.atlasUnbindFigmaIntegration(teamId, integration.id),
-    })),
+    ...composioRows(
+      'figma',
+      t('Figma account'),
+      figmaIntegrations,
+      api.atlasUnbindFigmaIntegration,
+    ),
+    ...composioRows(
+      'supabase',
+      t('Supabase account'),
+      supabaseIntegrations,
+      api.atlasUnbindSupabaseIntegration,
+    ),
     ...upstashAccounts.map((account) => ({
       key: `upstash:${account.id}`,
       provider: 'upstash' as const,

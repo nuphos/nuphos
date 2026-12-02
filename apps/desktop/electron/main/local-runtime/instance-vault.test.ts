@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -129,5 +129,55 @@ test('a host that cannot read the Vault has no token shared with it', async (t) 
   assert.deepEqual(await instances.request({ method: 'vaultTokens' }, 'alice'), {
     vault: { vaults: [], tokens: [], current: null },
   })
+  await instances.shutdown()
+})
+
+test('an agent lists what is shared and opens one item into a file only its user reads', async (t) => {
+  const { instances } = setup(t)
+
+  await instances.load('alice')
+  // Every item, by owner and name, never a value.
+  const listed = await instances.request({ method: 'vaultList' }, 'alice')
+
+  assert.deepEqual(listed, {
+    shared: {
+      vaults: ['alice'],
+      items: [
+        { userId: 'alice', name: 'Alice', item: 'claude' },
+        { userId: 'alice', name: 'Alice', item: 'note' },
+      ],
+    },
+  })
+  const { path: file } = (await instances.request(
+    { method: 'vaultGet', vault: { owner: 'alice', item: 'note' } },
+    'alice',
+  )) as { path: string }
+
+  t.after(() => rmSync(file, { force: true }))
+  assert.equal(readFileSync(file, 'utf8'), 'hello')
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600)
+  await assert.rejects(
+    instances.request({ method: 'vaultGet', vault: { owner: 'alice', item: 'gone' } }, 'alice'),
+    /not shared/u,
+  )
+  // A name that would leave the directory is refused before anything is read.
+  await assert.rejects(
+    instances.request({ method: 'vaultGet', vault: { owner: 'alice', item: '../x' } }, 'alice'),
+    /Invalid Vault item/u,
+  )
+  await instances.shutdown()
+})
+
+test('a host that cannot read the Vault lists nothing and opens nothing', async (t) => {
+  const { instances } = setup(t, false)
+
+  await instances.load('alice')
+  assert.deepEqual(await instances.request({ method: 'vaultList' }, 'alice'), {
+    shared: { vaults: [], items: [] },
+  })
+  await assert.rejects(
+    instances.request({ method: 'vaultGet', vault: { owner: 'alice', item: 'note' } }, 'alice'),
+    /not in a vault/u,
+  )
   await instances.shutdown()
 })

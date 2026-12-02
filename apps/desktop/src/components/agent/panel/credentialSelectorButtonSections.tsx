@@ -249,6 +249,12 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, figmaIntegrationIds: ids })}
       />
       <CredentialSectionGroup
+        sections={sections.supabaseSections}
+        selectedIds={value.supabaseIntegrationIds}
+        newIds={unseen?.supabaseIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, supabaseIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
         sections={sections.upstashSections}
         selectedIds={value.upstashAccountIds}
         newIds={unseen?.upstashAccountIds}

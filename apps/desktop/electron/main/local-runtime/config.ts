@@ -151,19 +151,18 @@ export function openabConfigToml(launch: LocalRuntimeLaunch): string {
 /**
  * The agent's own sign-in, run by openab when Nuphos asks (the same dialog as a cloud agent).
  * openab's child inherits openab's env, so this carries only the command and the provider's
- * config-dir variables, so the login lands in the runtime's own login. A CLI path with a space
- * cannot be expressed, as `OPENAB_RUNTIME_LOGIN_COMMAND` is whitespace-split argv; such a computer
- * keeps signing in from its own UI.
+ * config-dir variables, so the login lands in the runtime's own login. The command is a JSON
+ * argv, so a path with a space (Node under fnm's `Application Support`) still signs in.
  */
 export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   const name = launch.provider === 'claude-code' ? 'claude' : launch.provider
   const wrapper = path.join(launch.bundle.root, `${name}-login.mjs`)
 
-  if (!existsSync(wrapper) || /\s/u.test(launch.nodeExecPath + wrapper)) return {}
+  if (!existsSync(wrapper)) return {}
   // openab's own HOME is isolated; a macOS login still needs the user's Keychain.
   const home = launch.env.HOME ?? ''
 
-  if (process.platform === 'darwin' && (!home || /\s/u.test(home))) return {}
+  if (process.platform === 'darwin' && !home) return {}
   const prefix =
     process.platform === 'darwin' ? ['/usr/bin/env', `HOME=${home}`, `USERPROFILE=${home}`] : []
 
@@ -172,12 +171,12 @@ export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string
     ...(launch.provider === 'codex'
       ? { CODEX_EXECUTABLE: launch.cliPath, NUPHOS_CODEX_AUTH_DIRECTORY: launch.agentHome }
       : {}),
-    OPENAB_RUNTIME_LOGIN_COMMAND: [
+    OPENAB_RUNTIME_LOGIN_COMMAND: JSON.stringify([
       ...prefix,
       launch.nodeExecPath,
       wrapper,
       ...(launch.provider === 'codex' ? ['--install'] : []),
-    ].join(' '),
+    ]),
   }
 }
 
@@ -213,8 +212,8 @@ export function openabEnv(launch: LocalRuntimeLaunch): Record<string, string> {
 /**
  * The jobs this runtime offers: everywhere the bundled attachment and session-home programs
  * (v2 takes a home generation); on a machine Nuphos made also `panel`. openab gives a job its
- * own HOME and splits its command on whitespace, so Electron's run-as-Node switch and the
- * user's HOME, where session homes are, ride in through `env`. A job with a space is left out.
+ * own HOME, so Electron's run-as-Node switch and the user's HOME, where session homes are,
+ * ride in through `env`. The jobs go as a JSON object of argv arrays, so a path may hold a space.
  */
 function runtimeJobs(launch: LocalRuntimeLaunch): Record<string, string> {
   const program = (file: string) => path.join(launch.bundle.root, file)
@@ -231,12 +230,14 @@ function runtimeJobs(launch: LocalRuntimeLaunch): Record<string, string> {
     ...(launch.ownsMachine
       ? [job('panel', [], '--max-old-space-size=512', program('panel-job.mjs'))]
       : []),
-  ].filter(({ argv, program }) => !argv.some((arg) => /\s/.test(arg)) && existsSync(program))
+  ].filter((entry) => existsSync(entry.program))
 
   if (process.platform === 'win32' || jobs.length === 0) return {}
 
   return {
-    OPENAB_RUNTIME_JOBS: jobs.map(({ name, argv }) => `${name}=${argv.join(' ')}`).join(';'),
+    OPENAB_RUNTIME_JOBS: JSON.stringify(
+      Object.fromEntries(jobs.map(({ name, argv }) => [name, argv])),
+    ),
     // The dashboard panel execution budget, as in the runtime image.
     ...(jobs.some(({ name }) => name === 'panel')
       ? { OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS: '300000' }

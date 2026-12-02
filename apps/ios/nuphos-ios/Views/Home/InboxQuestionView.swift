@@ -54,7 +54,7 @@ struct InboxQuestionView: View {
                         .accessibilityIdentifier("inbox.body")
                 }
                 if let desktop = question.request.desktop {
-                    ComputerPreview(teamId: inbox.teamId, sessionId: question.sessionId, desktop: desktop, bot: question.title) {
+                    ComputerPreview(teamId: inbox.teamId, sessionId: question.sessionId, desktop: desktop) {
                         answer(DecisionAnswer(choices: [question.request.options?.first ?? "I'm done"]))
                     }
                     .padding(.top, 18)
