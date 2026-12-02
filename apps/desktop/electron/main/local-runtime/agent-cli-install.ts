@@ -127,7 +127,7 @@ export function installAgentCli(
   if (!command)
     return Promise.reject(
       new Error(
-        WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)
+        process.platform === 'win32' && WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)
           ? `${LOCAL_AGENT_NAMES[provider]} runs as a local runtime on macOS and Linux.`
           : 'Install Node.js from https://nodejs.org there, then try again.',
       ),
