@@ -7,14 +7,17 @@ import { after, before, mock, test } from 'node:test'
 let importLocalSession: typeof import('./local-session-import.ts').importLocalSession
 const calls: { method: string; route: string; body: unknown }[] = []
 const originalHome = process.env.HOME
+const originalConfigHome = process.env.XDG_CONFIG_HOME
+let home: string
 let sessionPath: string
 
 before(async () => {
   // A real session log under a temp HOME, so the import goes through the same
   // listing the composer menu shows instead of a mocked allow-list.
-  const home = mkdtempSync(path.join(os.tmpdir(), 'import-home-'))
+  home = mkdtempSync(path.join(os.tmpdir(), 'import-home-'))
 
   process.env.HOME = home
+  process.env.XDG_CONFIG_HOME = path.join(home, '.config')
   const projects = path.join(home, '.claude', 'projects', 'repo')
 
   mkdirSync(projects, { recursive: true })
@@ -38,6 +41,7 @@ before(async () => {
 
 after(() => {
   process.env.HOME = originalHome
+  process.env.XDG_CONFIG_HOME = originalConfigHome
 })
 
 const args = { teamId: 'team', runtimeId: 'runtime-1', agentRuntime: 'claude-code' as const }
@@ -76,5 +80,65 @@ test('imports a listed session as a new conversation stamped with the runtime', 
   assert.deepEqual(
     body.messages.map((message) => message.role),
     ['user'],
+  )
+})
+
+test('imports a Claude Desktop session with its side sessions nested under it', async () => {
+  const projects = path.join(home, '.claude', 'projects', 'demo')
+  const records = path.join(home, '.config', 'Claude', 'claude-code-sessions', 'acct', 'org')
+  // Claude Desktop keeps one record per session; a side session names the
+  // record of the session that started it.
+  const sessions = [
+    { id: 'plan', parent: null, prompt: 'Plan the demo site' },
+    { id: 'footer', parent: 'plan', prompt: 'Write the footer' },
+    { id: 'links', parent: 'footer', prompt: 'Check the footer links' },
+  ]
+
+  mkdirSync(projects, { recursive: true })
+  mkdirSync(records, { recursive: true })
+  for (const session of sessions) {
+    writeFileSync(
+      path.join(projects, `cli-${session.id}.jsonl`),
+      `${JSON.stringify({ type: 'user', message: { role: 'user', content: session.prompt } })}\n`,
+    )
+    writeFileSync(
+      path.join(records, `local_${session.id}.json`),
+      JSON.stringify({
+        sessionId: `local_${session.id}`,
+        cliSessionId: `cli-${session.id}`,
+        ...(session.parent
+          ? { spawnedFrom: { sessionId: `local_${session.parent}`, sideSession: true } }
+          : {}),
+      }),
+    )
+  }
+  calls.length = 0
+
+  const result = await importLocalSession({
+    source: 'claude-code',
+    id: path.join(projects, 'cli-plan.jsonl'),
+    withChildren: true,
+    ...args,
+  })
+  const imported = new Map<string, string>()
+  const parents = new Map<string, unknown>()
+
+  for (const call of calls) {
+    const [, id, kind] = /^\/agent\/conversations\/([^/]+)\/(\w+)/u.exec(call.route) ?? []
+
+    if (kind === 'transcript') imported.set((call.body as { title: string }).title, id ?? '')
+    if (kind === 'parent')
+      parents.set(id ?? '', (call.body as { parentSessionId: string }).parentSessionId)
+  }
+
+  assert.equal(result.children, 2)
+  assert.deepEqual(
+    [...imported.keys()],
+    ['Plan the demo site', 'Write the footer', 'Check the footer links'],
+  )
+  assert.equal(parents.get(imported.get('Write the footer') ?? ''), result.sessionId)
+  assert.equal(
+    parents.get(imported.get('Check the footer links') ?? ''),
+    imported.get('Write the footer'),
   )
 })
