@@ -1,3 +1,4 @@
+import { config } from '@/config'
 import { getConversationPreviewAttachment, isConversationArchived } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
@@ -20,7 +21,7 @@ import { closeAutonomousTranscript, RUNTIME_CWD, sessionWorking } from './team-o
 
 import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
 
-export const REATTACH_DELAYS_MS = [0, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000]
+export const REATTACH_DELAYS_MS = config.agent.sessionReattachDelaysMs
 
 type Sleep = (ms: number) => Promise<void>
 const sleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))

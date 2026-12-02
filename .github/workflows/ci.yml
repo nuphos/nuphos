@@ -581,17 +581,19 @@ jobs:
         part: ['1', '1b', bots, '2', '2b', standalone]
     needs: changes
     # On dispatch and workflow_call `changes` is skipped, which skips this job unless the
-    # condition says otherwise. Not in the merge queue: one flaky run there ejects the PR and
-    # rebuilds every group behind it. Not on main after a merge either: the nightly run and the
-    # run before each release cover every shard. It is not a required check (#2930).
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true') }}
+    # condition says otherwise. In the merge queue the shards a group reaches are required
+    # through `ok`; on a pull request they run as advice and their result does not fail `ok`
+    # (#5695). Not on main after a merge: the nightly run and the run before each release cover
+    # every shard.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
     # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04' }}
     # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
-    # Nightly and release runs, hosted real-disk and fork runs each get a group of their own.
+    # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
+    # their own: a queued group must not wait behind pull requests.
     concurrency:
-      group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
+      group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
     # The Bot chats take about 15 minutes with openab from the cache, the other shards of the
     # main scenarios about 11 to 13 and the standalone leg about 9. A change to prepare.mjs or the
@@ -609,12 +611,12 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: ${{ inputs.no_cache == true }}
-      # On a pull request, whether the change reaches this shard; anything outside
-      # scripts/e2e reaches all of them. Other events run every shard.
+      # On a pull request or a merge group, whether the change reaches this shard; anything
+      # outside scripts/e2e reaches all of them. Other events run every shard.
       - id: plan
         name: Does the change reach this shard
         env:
-          E2E_CHANGED: ${{ github.event_name == 'pull_request' && needs.changes.outputs.e2e_changed || '' }}
+          E2E_CHANGED: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e_changed || '' }}
         run: bun scripts/e2e/affected.ts '${{ matrix.part }}'
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         if: steps.plan.outputs.run == 'true'
@@ -1170,9 +1172,15 @@ jobs:
             ["format", "changes", "ios", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
             "desktop-checks"]
+          # What a merge group must also pass: the e2e shards it reaches. A shard the group cannot
+          # reach skips its steps and passes; a cancelled or failed one fails the group (#5695).
+          QUEUE: ${{ github.event_name == 'merge_group' && 'true' || 'false' }}
+          QUEUE_REQUIRED: '["e2e"]'
         run: |
-          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" '
-            to_entries[]
+          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" \
+            --argjson queue "$QUEUE" --argjson queued "$QUEUE_REQUIRED" '
+            ($required + (if $queue then $queued else [] end)) as $required
+            | to_entries[]
             | select($full or (.key | IN($required[])))
             | select(.value.result | IN("success", "skipped") | not)
             | "\(.key): \(.value.result)"' <<< "$NEEDS")"

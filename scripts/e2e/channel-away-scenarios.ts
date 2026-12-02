@@ -81,7 +81,7 @@ export const channelAwayScenarios: Scenario[] = [
         const since = new Date().toISOString()
 
         await post('While it is away E2E_DELIVERY:away')
-        // A reconnecting runtime gets a minute before the post counts as undelivered.
+        // A reconnecting runtime gets a grace (20 s here) before the post counts as undelivered.
         await until(
           'the post’s couldn’t-reply record',
           async () => failures(stack, channelId).some((at) => at > since),
@@ -126,8 +126,8 @@ export const channelAwayScenarios: Scenario[] = [
         await post('While it is away E2E_DELIVERY:away-long')
         await failsAfter(start, 'the first post’s couldn’t-reply record')
         // A post after that failure is a new wake, so it fails again once its own wait is
-        // over. Past every reattach attempt (about 108 s) by then, so only the Bot's next
-        // connection can wake it.
+        // over. Past every reattach attempt (33 s here, see backend-env.ts) by then, so only
+        // the Bot's next connection can wake it.
         const first = lines().at(-1)!
 
         await post('Still away E2E_DELIVERY:away-long-2')
@@ -138,7 +138,9 @@ export const channelAwayScenarios: Scenario[] = [
       })
       const answered = await shown(
         page,
-        page.getByText('POSTED E2E_DELIVERY:away-long-2', { exact: true }).first(),
+        // Its session is past reattaching, so it reads the chat's history on a new one, and the
+        // fixture may add who asked (` from=…`).
+        page.getByText('POSTED E2E_DELIVERY:away-long-2').first(),
         150_000,
         'bot-away-long-answered-light.png',
       )
