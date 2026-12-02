@@ -34,6 +34,7 @@ import type {
   PosthogIntegrationBinding,
   ResendIntegrationBinding,
   FigmaIntegrationBinding,
+  SupabaseIntegrationBinding,
   TrelloIntegrationBinding,
   SecureframeIntegrationBinding,
   SlackWorkspaceBinding,
@@ -114,6 +115,7 @@ export type TeamByosBindings = {
   resendIntegrations?: ResendIntegrationBinding[]
   trelloIntegrations?: TrelloIntegrationBinding[]
   figmaIntegrations?: FigmaIntegrationBinding[]
+  supabaseIntegrations?: SupabaseIntegrationBinding[]
   posthogIntegrations?: PosthogIntegrationBinding[]
   plaudAccounts?: PlaudAccountBinding[]
   instaboxAccounts?: InstaboxAccountBinding[]

@@ -30,6 +30,7 @@ export type AgentCredentialAccess = {
   trelloIntegrationIds?: string[]
   posthogIntegrationIds?: string[]
   figmaIntegrationIds?: string[]
+  supabaseIntegrationIds?: string[]
   plaudAccountIds?: string[]
   // Optional for docs written before these left self-discovery for selection.
   githubInstallationIds?: string[]
@@ -42,6 +43,7 @@ export type AgentCredentialAccess = {
   instaboxAccountIds?: string[]
   // Optional for docs older than device selection; devices are user-owned, never team-shared.
   deviceIds?: string[]
+  mcpServerIds?: string[] // remote MCP servers ticked here; absent or empty selects none
   teamIdentity?: ('github' | 'linear')[] // act as the team, not a member's Personal Credential
   personalCredentialIds?: PersonalCredentialProvider[] // the owner's own, with no team binding
   updatedAt: Date

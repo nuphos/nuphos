@@ -107,6 +107,9 @@ export function conversationPrompt(value: string | null): string | null {
 
 // Harness tags are snake_case or kebab-case; plain HTML a person pastes is not.
 const LEADING_TAG_BLOCK = /^<([a-z]+[_-][\w-]*)>[\s\S]*?<\/\1>/u
+// Claude Desktop opens a side session with the parent's context ahead of its task.
+const SIDE_SESSION_HEADER =
+  /^(?:Background \(from the session that started this one\):\n[\s\S]*?\n\nTask:\n|Task \(from the session that started this one\):\n)/u
 
 export function cleanSessionTitle(value: string | null, fallback: string): string {
   const cleaned = value?.replace(/\s+/g, ' ').trim()
@@ -202,7 +205,7 @@ async function readSessionPreview(
       }
     }
 
-    const title = (aiTitle ?? firstUser)?.trim()
+    const title = (aiTitle ?? firstUser?.replace(SIDE_SESSION_HEADER, ''))?.trim()
 
     return title ? { title, subtitle: cwd } : null
   } finally {
@@ -220,27 +223,22 @@ export async function listLocalAgentSessions(
   )
     .flat()
     .sort((a, b) => b.mtimeMs - a.mtimeMs)
-    // Headroom for the sessions the preview drops.
-    .slice(0, 24)
+  const sessions: LocalAgentSessionInfo[] = []
 
-  const sessions = await Promise.allSettled(
-    files.map(async (file) => {
-      const preview = await readSessionPreview(file.path)
+  // One at a time: each preview buffers up to 512 KB.
+  for (const file of files) {
+    const preview = await readSessionPreview(file.path).catch(() => null)
 
-      if (!preview) return null
-
-      return {
-        id: file.path,
-        source,
-        path: file.path,
-        title: cleanSessionTitle(preview.title, ''),
-        subtitle: preview.subtitle ?? compactSessionPath(path.dirname(file.path)),
-        updatedAt: new Date(file.mtimeMs).toISOString(),
-      }
-    }),
-  )
+    if (!preview) continue
+    sessions.push({
+      id: file.path,
+      source,
+      path: file.path,
+      title: cleanSessionTitle(preview.title, ''),
+      subtitle: preview.subtitle ?? compactSessionPath(path.dirname(file.path)),
+      updatedAt: new Date(file.mtimeMs).toISOString(),
+    })
+  }
 
   return sessions
-    .flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []))
-    .slice(0, 8)
 }

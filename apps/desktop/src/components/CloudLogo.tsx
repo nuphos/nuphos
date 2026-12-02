@@ -36,6 +36,7 @@ type Props = {
     | 'sonarqube'
     | 'notion'
     | 'figma'
+    | 'supabase'
     | 'upstash'
     | 'resend'
     | 'instabox'
@@ -89,6 +90,7 @@ const SRC = {
   // swap to black in light theme (same split as GitHub/Tailscale below).
   notion: '/notion-dark.svg',
   figma: '/figma.svg',
+  supabase: '/supabase.svg',
   upstash: 'https://cdn.simpleicons.org/upstash/00E9A3',
   // Resend's mark is monochrome; no local asset, keep the CDN source.
   resend: 'https://cdn.simpleicons.org/resend/FFFFFF',

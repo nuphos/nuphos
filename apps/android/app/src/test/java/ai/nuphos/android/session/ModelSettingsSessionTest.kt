@@ -66,5 +66,19 @@ class ModelSettingsSessionTest {
         assertNotSame(previous, session.modelSettings)
         session.disposeForConsent()
     }
+    @Test fun aPickHeldDuringAReplySurvivesTheAppQuitting() = runTest {
+        val kept = LaunchChats(kotlin.io.path.createTempDirectory("held-model").toFile())
+        suspend fun open() = ChatSession("synthetic", "team", sessionId = "chat", aiAllowed = { true }, kept = kept, readDetail = { _, _, _ ->
+            AgentConversationDetail(runtimeId = "r", agentRuntime = "codex", isOwner = true, messages = emptyList())
+        }).also { opened += it; it.load(); it.activateModelSettings(true) }
+        // Picked while the agent is replying, then the app is killed before the reply ends (#5613).
+        open().modelSettings!!.restorePending(mapOf("model" to "b"))
+        val relaunched = open()
+        assertEquals(mapOf("model" to "b"), relaunched.modelSettings!!.pending)
+        // Once it is no longer held, the next launch does not hold it again.
+        relaunched.modelSettings!!.cancelPending()
+        assertNull(kept.read("synthetic", "chat.model"))
+        assertTrue(open().modelSettings!!.pending.isEmpty())
+    }
 
 }

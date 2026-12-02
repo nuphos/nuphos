@@ -138,13 +138,37 @@ export function outdatedCopy(box: string, fix: { update?: () => void; hint?: str
   return { text: fix.hint ? `${text} ${fix.hint}` : text, action: null }
 }
 
+/**
+ * A Box's free model credit, used up or running low. Connect a model opens the agent's own
+ * sign-in, where the person adds a provider of their own; a new chat that has nothing on the
+ * free model yet can instead just start on another agent.
+ */
+export function creditCopy(
+  kind: 'creditOut' | 'creditLow',
+  box: string,
+  fix: { connect?: () => void; switchAgent?: () => void },
+): BannerCopy {
+  const text =
+    kind === 'creditOut'
+      ? t('{box}’s free model credit is used up. Its free model can’t answer anymore.', { box })
+      : t('{box}’s free model credit is running low.', { box })
+
+  if (kind === 'creditOut' && fix.switchAgent)
+    return { text, action: { label: t('Switch runtime'), run: fix.switchAgent } }
+
+  return { text, action: fix.connect ? { label: t('Connect a model'), run: fix.connect } : null }
+}
+
 /** The banner for what is wrong with the agent's computer, which still takes the message. */
 export function noticeCopy(
   notice: ComputerNotice | null,
-  fix: Parameters<typeof outdatedCopy>[1] & { clear?: () => void },
+  fix: Parameters<typeof outdatedCopy>[1] &
+    Parameters<typeof creditCopy>[2] & { clear?: () => void },
 ): BannerCopy {
   if (!notice) return { text: '', action: null }
   if (notice.kind === 'paused') return pausedCopy(notice.label)
+  if (notice.kind === 'creditOut' || notice.kind === 'creditLow')
+    return creditCopy(notice.kind, notice.label, fix)
 
   return notice.kind === 'disk' ? diskFullCopy(notice, fix.clear) : outdatedCopy(notice.label, fix)
 }

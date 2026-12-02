@@ -28,6 +28,7 @@ export const appConfigApi = {
   },
   appGetAppIcon: (): Promise<string> => ipcRenderer.invoke('app:getAppIcon'),
   appSetAppIcon: (icon: string): Promise<void> => ipcRenderer.invoke('app:setAppIcon', icon),
+  appSetDockBadge: (count: number): Promise<void> => ipcRenderer.invoke('app:setDockBadge', count),
   appGetLoginItem: (): Promise<LoginItemState> => ipcRenderer.invoke('app:getLoginItem'),
   appSetLoginItem: (openAtLogin: boolean): Promise<LoginItemState> =>
     ipcRenderer.invoke('app:setLoginItem', openAtLogin),

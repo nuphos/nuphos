@@ -83,7 +83,13 @@ final class ChatSession {
     private(set) var sessionConfig: SessionConfigState?
     private(set) var sessionConfigError: String?
     private(set) var sessionConfigSaving = false
-    private(set) var pendingModelSettings: [String: String] = [:]
+    /// Choices held until the reply ends. Kept on disk, so quitting before then does not drop them (#5613).
+    private(set) var pendingModelSettings: [String: String] = [:] {
+        didSet {
+            guard pendingModelSettings != oldValue, let data = try? JSONEncoder().encode(pendingModelSettings) else { return }
+            LaunchCache.storeChat(data, as: "\(sessionId).model", token: token)
+        }
+    }
     private var sessionConfigRequest = UUID()
 
     private(set) var initialModelTitle: String?
@@ -355,6 +361,10 @@ final class ChatSession {
             loaded = true
             // What the server sent is never written back to it.
             lastSyncedSignature = signature()
+        }
+        if let data = LaunchCache.chat("\(sessionId).model", token: token),
+           let pending = try? JSONDecoder().decode([String: String].self, from: data) {
+            pendingModelSettings = pending
         }
     }
 

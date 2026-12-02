@@ -28,6 +28,7 @@ mock.module('../app-paths.ts', { namedExports: { leftAloneDir: null } })
 mock.module('../device-identity.ts', {
   namedExports: {
     readDeviceIdentity: () => ({ deviceId: 'dev-device', label: 'M5', createdAt: '' }),
+    thisMachineDeviceIds: () => ['dev-device'],
     setDeviceLabel: () => {
       throw new Error('not used')
     },

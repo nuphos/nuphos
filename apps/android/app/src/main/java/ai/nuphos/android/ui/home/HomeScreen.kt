@@ -419,6 +419,18 @@ fun HomeScreen(
         }
     }
 
+    // While no runtime is usable and a Box is on its way, Home reads the runtimes again every 3 s on any tab,
+    // as iOS's poll does (#5538): a Box coming up or its host coming back then shows without leaving. With no
+    // Box on its way or a usable runtime, the store reads no runtimes here.
+    LaunchedEffect(store, store.selectedTeam?.id, store.workspaceRevision, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(3_000)
+                store.pollRuntimes()
+            }
+        }
+    }
+
     fun selectPage(destination: HomePage) {
         if (destination == current) return
         pagePicked = true

@@ -117,6 +117,25 @@ export function buildFigmaCredentialSections(
   ]
 }
 
+export function buildSupabaseCredentialSections(
+  integrations: AgentCredentialOptions['supabaseIntegrations'],
+): CredentialSection[] {
+  if (integrations.length === 0) return []
+
+  return [
+    {
+      id: 'supabase',
+      provider: 'supabase' as const,
+      title: 'Supabase',
+      items: integrations.map((integration) => ({
+        id: integration.integrationId,
+        label: integration.label,
+        sublabel: integration.handle,
+      })),
+    },
+  ]
+}
+
 export function buildUpstashCredentialSections(
   accounts: AgentCredentialOptions['upstashAccounts'],
 ): CredentialSection[] {

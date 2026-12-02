@@ -146,6 +146,11 @@ function selectedCredentialAccess(
       options.figmaIntegrations ?? [],
       byIntegrationId,
     ),
+    supabaseIntegrationIds: keep(
+      selection.supabaseIntegrationIds,
+      options.supabaseIntegrations ?? [],
+      byIntegrationId,
+    ),
     resendIntegrationIds: keep(
       selection.resendIntegrationIds,
       options.resendIntegrations,
@@ -164,6 +169,13 @@ function selectedCredentialAccess(
     // Any of the user's own devices, online or not; whether one is usable is
     // checked each time a tool uses it.
     deviceIds: keep(selection.deviceIds, options.devices, (device) => device.deviceId),
+    // Validated against the caller's authorized team MCP server catalog (admin-only):
+    // ids from another team or requested by a non-admin are dropped here.
+    mcpServerIds: keep(
+      selection.mcpServerIds?.map((id) => id.toLowerCase()),
+      options.mcpServers ?? [],
+      (server) => server.id.toLowerCase(),
+    ),
     ...(selection.teamIdentity ? { teamIdentity: selection.teamIdentity } : {}),
     ...resolveConnectorCredentialAccess(selection, options),
   }

@@ -202,13 +202,11 @@ export type ResendIntegrationBinding = {
   access?: BindingAccess
 }
 
-// Figma through a Composio-managed OAuth connection, like Trello. Composio holds
-// the grant; the binding keeps only the connected account and the Figma user it
-// was authorized as, from the profile read on the callback.
-export type FigmaIntegrationBinding = {
+// A connector reached through Composio (Figma, Supabase). Composio holds the grant; the
+// binding keeps the connected account and the provider identity read on the callback.
+type ComposioIntegrationBinding = {
   id: ObjectId
   label: string
-  figmaUserId: string
   handle: string
   email: string | null
   composioAccountId: string
@@ -217,6 +215,9 @@ export type FigmaIntegrationBinding = {
   createdAt: Date
   access?: BindingAccess
 }
+
+export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
+export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseOrgId: string }
 
 // A team's own instabox account, for Boxes billed to it instead of the deployment's
 // account. The API key is static (no expiry or refresh), so only it is stored.

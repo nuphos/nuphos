@@ -25,6 +25,7 @@ export type AgentCredentialSelection = {
   trelloIntegrationIds?: string[]
   posthogIntegrationIds?: string[]
   figmaIntegrationIds?: string[]
+  supabaseIntegrationIds?: string[]
   plaudAccountIds?: string[]
   githubInstallationIds?: string[]
   gitlabBindingIds?: string[]
@@ -35,6 +36,8 @@ export type AgentCredentialSelection = {
   cloudflareAccountIds?: string[]
   instaboxAccountIds?: string[]
   deviceIds?: string[]
+  /** Team remote MCP servers enabled for this conversation. Absent or empty means none. */
+  mcpServerIds?: string[]
   teamIdentity?: ('github' | 'linear')[]
   /** The owner's own Personal Credentials this conversation may use, without a team binding. */
   personalCredentialIds?: PersonalCredentialProvider[]
@@ -147,6 +150,7 @@ export type AgentCredentialOptions = {
   }[]
   trelloIntegrations?: { integrationId: string; label: string; username: string }[]
   figmaIntegrations?: { integrationId: string; label: string; handle: string }[]
+  supabaseIntegrations?: { integrationId: string; label: string; handle: string }[]
   resendIntegrations: {
     integrationId: string
     label: string
@@ -218,5 +222,14 @@ export type AgentCredentialOptions = {
     available: boolean
     /** Present for a Box (a cloud machine Nuphos made); `ready` once its machine exists, so it can be woken while offline. */
     box?: { ready: boolean }
+  }[]
+  /**
+   * Team remote MCP servers this caller may select on a conversation.
+   * Opt-in and administrator-only; non-admins receive no servers (and never URLs).
+   */
+  mcpServers?: {
+    id: string
+    name: string
+    url?: string
   }[]
 }

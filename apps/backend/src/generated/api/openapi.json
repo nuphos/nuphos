@@ -538,6 +538,31 @@
                         "additionalProperties": false
                       }
                     },
+                    "supabaseIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "resendIntegrations": {
                       "type": "array",
                       "items": {
@@ -596,6 +621,32 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "mcpServers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "default": []
                     }
                   },
                   "required": [
@@ -827,6 +878,14 @@
                         },
                         "default": []
                       },
+                      "supabaseIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
                       "githubInstallationIds": {
                         "type": "array",
                         "items": {
@@ -913,6 +972,13 @@
                           "minLength": 1
                         },
                         "default": []
+                      },
+                      "mcpServerIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        }
                       },
                       "allCredentials": {
                         "type": "boolean"
@@ -1077,6 +1143,13 @@
                             "pattern": "^[a-f0-9]{24}$"
                           }
                         },
+                        "supabaseIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
                         "githubInstallationIds": {
                           "type": "array",
                           "items": {
@@ -1161,6 +1234,13 @@
                           "items": {
                             "type": "string",
                             "minLength": 1
+                          }
+                        },
+                        "mcpServerIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
                           }
                         },
                         "allCredentials": {
@@ -1682,6 +1762,31 @@
                             "additionalProperties": false
                           }
                         },
+                        "supabaseIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "resendIntegrations": {
                           "type": "array",
                           "items": {
@@ -1740,6 +1845,32 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "mcpServers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "default": []
                         }
                       },
                       "required": [

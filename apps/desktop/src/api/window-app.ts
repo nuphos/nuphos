@@ -111,6 +111,7 @@ export type WindowAppApi = {
   appSetNativeTheme(source: 'system' | 'light' | 'dark'): Promise<void>
   appGetAppIcon(): Promise<string>
   appSetAppIcon(icon: string): Promise<void>
+  appSetDockBadge(count: number): Promise<void>
   appGetLoginItem(): Promise<LoginItemState>
   appSetLoginItem(openAtLogin: boolean): Promise<LoginItemState>
   onNativeThemeUpdated(cb: (payload: { shouldUseDarkColors: boolean }) => void): () => void

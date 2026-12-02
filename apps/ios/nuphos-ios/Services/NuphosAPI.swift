@@ -12,10 +12,18 @@ extension NuphosAPI {
     }
 
     /// `GET /teams`. The desktop allows a long timeout here.
-    static func teams(token: String) async throws -> [Team] {
+    static func teams(token: String, timeout: TimeInterval = 60) async throws -> [Team] {
         struct Envelope: Decodable { let teams: [Team] }
-        let envelope: Envelope = try await get("teams", token: token, timeout: 60)
+        let envelope: Envelope = try await get("teams", token: token, timeout: timeout)
         return envelope.teams
+    }
+
+    /// `GET /invitations`: how many invitations to a workspace this account has not answered yet.
+    static func pendingInvitations(token: String, timeout: TimeInterval = 20) async throws -> Int {
+        struct Invitation: Decodable { let acceptedAt: String?; let rejectedAt: String? }
+        struct Envelope: Decodable { let invitations: [Invitation]? }
+        let envelope: Envelope = try await get("invitations", token: token, timeout: timeout)
+        return (envelope.invitations ?? []).filter { $0.acceptedAt == nil && $0.rejectedAt == nil }.count
     }
 
     /// `GET /teams/:id/members?includeRemoved=true`. Removed members are
