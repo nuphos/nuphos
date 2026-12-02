@@ -59,7 +59,9 @@ permissions:
   contents: read
   pull-requests: read
 
-# Linux jobs run on GitHub's hosted runners, the same for a fork as for this repository.
+# Most Linux jobs run on instabox-medium (amd64, outside the hosted-runner concurrency
+# limit). Only this repository's own code runs there; a fork's pull request stays
+# on GitHub's hosts.
 #
 # Three tiers, each summed up by the `ok` job, the one required check:
 # - pull requests and the merge queue run the fast checks for what changed (PRs also run
@@ -69,6 +71,10 @@ permissions:
 # - every release (workflow_call) runs everything at once, on hosted Macs.
 # A Linux job runs in full mode when `inputs.nightly || inputs.ref`, a macOS job when
 # `inputs.ref || inputs.macos` or on the schedule.
+#
+# The macOS jobs run on the maintainers' Mac (label nuphos-m1) when the repository variable
+# NUPHOS_M1 is `true`, for this repository's own code and never for a release; otherwise,
+# and always until that Mac is back, on GitHub's hosted Macs.
 jobs:
   # Every PR in a merge group already passed format on pull_request, so the merge
   # queue skips it (a skipped job still satisfies its required check); it runs
@@ -77,7 +83,7 @@ jobs:
   format:
     name: Format (prettier --check)
     if: github.event_name == 'pull_request' || github.event_name == 'push' || (inputs.nightly || inputs.ref)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,7 +104,7 @@ jobs:
   dco:
     name: DCO
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - name: Skip in the merge queue
         if: github.event_name == 'merge_group'
@@ -124,7 +130,7 @@ jobs:
   changes:
     name: Detect changed apps
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     outputs:
       # A version-only diff (a release PR) skips these; see the step below.
       backend: ${{ steps.filter.outputs.backend == 'true' && steps.bump.outputs.version_only != 'true' }}
@@ -279,11 +285,12 @@ jobs:
     needs: changes
     # Each PR in the merge queue already passed this; a Mac is too scarce to build it twice.
     if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.ios == 'true') }}
-    runs-on: xcode-27
+    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'xcode-27' }}
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      # nuphos-m1 has only its default Xcode; the hosted image pins the release's.
+      DEVELOPER_DIR: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.1.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -310,7 +317,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.cli == 'true') }}
     # The image ships rustup and a stable toolchain.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -349,7 +356,7 @@ jobs:
     needs: changes
     # Not in the merge queue: each PR already passed it, and macOS runners are scarce.
     if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true') }}
-    runs-on: macos-15
+    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'macos-15' }}
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-cli-macos
     defaults:
@@ -404,7 +411,7 @@ jobs:
           ${{ (github.event_name == 'merge_group' || inputs.nightly && !inputs.macos) && fromJSON('["ubuntu-24.04-arm"]') ||
           (github.event_name == 'schedule' || inputs.macos && !inputs.nightly) && fromJSON('["macos-15"]') ||
           fromJSON('["ubuntu-24.04-arm", "macos-15"]') }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-15' && vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || matrix.os }}
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-skill-install-${{ matrix.os }}
     steps:
@@ -419,7 +426,7 @@ jobs:
     name: openab (clippy + test)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.openab == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -451,7 +458,7 @@ jobs:
     name: Backend (typecheck + test + docker build)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.backend == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     # The runtime-state store's compare-and-set is a Lua script; its suite runs
     # only against a real Redis (TEST_REDIS_URL below).
@@ -583,11 +590,13 @@ jobs:
     # rebuilds every group behind it. Not on main after a merge either: the nightly run and the
     # run before each release cover every shard. It is not a required check (#2930).
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true') }}
-    runs-on: ubuntu-24.04
+    # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
+    # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04' }}
     # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
     # Nightly and release runs, hosted real-disk and fork runs each get a group of their own.
     concurrency:
-      group: e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
+      group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
     # The Bot chats take about 15 minutes with openab from the cache, the other shards of the
     # main scenarios about 11 to 13 and the standalone leg about 9. A change to prepare.mjs or the
@@ -800,7 +809,7 @@ jobs:
     name: Desktop (typecheck, tests, build)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.desktop == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -865,7 +874,7 @@ jobs:
       ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') ||
       (github.event_name != 'merge_group' && needs.changes.outputs.desktop == 'true' &&
       needs.changes.outputs.desktop_package == 'true')) }}
-    runs-on: macos-26
+    runs-on: ${{ vars.NUPHOS_M1 == 'true' && !inputs.ref && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'macos-26' }}
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-desktop
     steps:
@@ -923,7 +932,7 @@ jobs:
     needs: changes
     # On push, changes is skipped, so !cancelled() keeps this job from skipping with it.
     if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.nightly || inputs.ref) || needs.changes.outputs.backend == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -973,7 +982,7 @@ jobs:
     name: Desktop lint
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.nightly || inputs.ref) || needs.changes.outputs.desktop == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1020,7 +1029,7 @@ jobs:
     name: Dev scripts
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.dev_scripts == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1048,7 +1057,7 @@ jobs:
         run: node --test scripts/release-workflows.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
-      - name: Test that the release workflows use no cache
+      - name: Test the CI tiers and the ok check
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
         run: node --test scripts/compare-ios-ui-results.test.mjs
@@ -1067,7 +1076,7 @@ jobs:
     name: Lint config integrity
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.lint_config == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1104,7 +1113,7 @@ jobs:
     name: Import cycles
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.import_cycles == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1155,7 +1164,7 @@ jobs:
     if: always()
     # It only reads the results of the jobs it waits for.
     timeout-minutes: 5
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - name: Check the results
         env:
