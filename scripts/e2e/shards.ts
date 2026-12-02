@@ -201,6 +201,11 @@ const shard1b: Scenario[] = [
   ...triggerLinkScenarios,
   // After every turn of this shard: it reads what the backend logged for them.
   runEndTraceScenario,
+  // Self-contained, so they balance the shards from here (#5695): about 37 seconds for slow
+  // ps and 36 for each proxy, which 2b no longer waits on.
+  ...slowPsScenarios,
+  // Another app of its own per proxy, reaching the backend only through it, which it quits again.
+  ...proxyScenarios,
 ]
 
 const bots: Scenario[] = [
@@ -250,9 +255,6 @@ const shard2b: Scenario[] = [
   ...modelRecoveryScenarios,
   // A second computer of its own, which it stops again.
   ...tunnelScenarios,
-  ...slowPsScenarios,
-  // Another app of its own per proxy, reaching the backend only through it, which it quits again.
-  ...proxyScenarios,
   ...terminalScenarios,
   ...cliBrowserScenarios,
   // Imports a Bot of its own and makes another with "+".

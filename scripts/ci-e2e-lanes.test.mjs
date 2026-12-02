@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
@@ -8,7 +9,7 @@ function job(name) {
   const start = ci.indexOf(`\n  ${name}:\n`)
   const end = ci.slice(start + 1).search(/\n {2}[a-z0-9_-]+:\n/u)
 
-  return ci.slice(start, start + 1 + end)
+  return end === -1 ? ci.slice(start) : ci.slice(start, start + 1 + end)
 }
 
 const group = job('e2e').match(/^ {4}concurrency:\n {6}group: (.+)$/mu)?.[1] ?? ''
@@ -36,7 +37,7 @@ test('a push to main does not run e2e', () => {
 
   assert.match(
     condition,
-    /github\.event_name == 'pull_request' && needs\.changes\.outputs\.e2e == 'true'/u,
+    /\(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\) && needs\.changes\.outputs\.e2e == 'true'/u,
   )
   assert.doesNotMatch(condition, /'push'/u)
 })
@@ -57,4 +58,52 @@ test('a nightly dispatch runs e2e even when it also asks for macOS', () => {
     condition,
     /github\.event_name == 'workflow_dispatch' && \(inputs\.nightly \|\| !inputs\.macos\)/u,
   )
+})
+
+// The merge queue runs the shards a group reaches in groups of its own, not in a pull request lane.
+test('e2e in the merge queue has a group of its own', () => {
+  assert.match(
+    group,
+    /github\.event_name == 'merge_group' && format\('queue-\{0\}', github\.run_id\)/u,
+  )
+})
+
+// On a pull request e2e only advises; a merge group must pass the shards it reaches (#5695).
+test('ok needs e2e in a merge group but not on a pull request', () => {
+  const ok = job('ok')
+  const value = (name) =>
+    ok.match(new RegExp(`^ {10}${name}: >-\\n((?: {12}.+\\n)+)`, 'mu'))?.[1] ??
+    ok.match(new RegExp(`^ {10}${name}: '(.+)'$`, 'mu'))?.[1]
+  const script = ok.match(/bad="\$\(jq -r ([\s\S]+?) <<< "\$NEEDS"\)"/u)?.[1]
+
+  assert.ok(script, 'the jq in ok has moved')
+  assert.match(
+    ok,
+    /^ {10}QUEUE: \$\{\{ github\.event_name == 'merge_group' && 'true' \|\| 'false' \}\}$/mu,
+  )
+  assert.deepEqual(JSON.parse(value('QUEUE_REQUIRED')), ['e2e'])
+  assert.ok(!JSON.parse(value('REQUIRED')).includes('e2e'))
+
+  const filter = script.match(/'\n([\s\S]+)'$/u)[1]
+  const bad = (queue, e2e) => {
+    const args = {
+      full: 'false',
+      required: value('REQUIRED').replace(/\s+/gu, ' '),
+      queue: String(queue),
+      queued: value('QUEUE_REQUIRED'),
+    }
+    const needs = { format: { result: 'success' }, e2e: { result: e2e } }
+
+    return execFileSync(
+      'jq',
+      ['-r', ...Object.entries(args).flatMap((arg) => ['--argjson', ...arg]), filter],
+      { encoding: 'utf8', input: JSON.stringify(needs) },
+    ).trim()
+  }
+
+  for (const result of ['failure', 'cancelled']) {
+    assert.equal(bad(false, result), '', `a pull request fails ok on e2e ${result}`)
+    assert.equal(bad(true, result), `e2e: ${result}`)
+  }
+  for (const result of ['success', 'skipped']) assert.equal(bad(true, result), '')
 })
