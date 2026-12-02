@@ -64,8 +64,14 @@ export const browserHandBackScenarios: Scenario[] = [
             (entry) =>
               entry.event === 'start' && entry.sessionId === session && !entry.markers?.length,
           )
-      // The app's windows; a dock tab's page is a webview, not one of them.
-      const windows = () => page.context().pages()
+      const browser = page.context().browser()
+
+      if (!browser) throw new Error('the app is not attached over CDP')
+      const cdp = await browser.newBrowserCDPSession()
+      // The app's windows. Playwright lists a dock tab's webview as a page too, so ask Chromium.
+      const windows = async () =>
+        (await cdp.send('Target.getTargets')).targetInfos.filter(({ type }) => type === 'page')
+          .length
       const dockTab = (url: string) =>
         page.locator(`button[data-page-path$="${encodeURIComponent(url)}"]`)
 
@@ -76,10 +82,10 @@ export const browserHandBackScenarios: Scenario[] = [
         const second = `${site}/second`
 
         await newTask(page)
-        const before = windows().length
+        const before = await windows()
         const tab = tabOf((await browse({ action: 'open', url: first })).answer)
 
-        if (windows().length !== before) throw new Error('open made a window of its own')
+        if ((await windows()) !== before) throw new Error('open made a window of its own')
         const popupOpened = page.context().waitForEvent('page')
 
         await browse({ action: 'eval', tab, script: 'document.querySelector("button").click(); 1' })
@@ -91,7 +97,7 @@ export const browserHandBackScenarios: Scenario[] = [
 
         const shown = await browse({ action: 'show', tab })
 
-        if (windows().length !== before + 1) throw new Error('show made a window of its own')
+        if ((await windows()) !== before + 1) throw new Error('show made a window of its own')
         await dockTab(first).waitFor()
         await until('the sign-in popup to come on screen with its tab', async () =>
           (await popup.evaluate(() => document.visibilityState)) === 'visible',
