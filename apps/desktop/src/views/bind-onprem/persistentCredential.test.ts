@@ -22,3 +22,11 @@ test('grants the credential complete Kubernetes access for Nuphos features', () 
   assert.match(command, /--serviceaccount=nuphos-relay:nuphos/)
   assert.doesNotMatch(command, /--clusterrole=view/)
 })
+
+test('the read-only preset binds the built-in view role instead of cluster-admin', () => {
+  const command = persistentCredentialCommand('acme-dc1', 'read-only')
+
+  assert.match(command, /clusterrolebinding nuphos-view/)
+  assert.match(command, /--clusterrole=view/)
+  assert.doesNotMatch(command, /cluster-admin/)
+})

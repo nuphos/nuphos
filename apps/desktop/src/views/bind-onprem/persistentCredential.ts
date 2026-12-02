@@ -1,11 +1,22 @@
-export function persistentCredentialCommand(clusterName: string): string {
-  // On-prem connectors back the complete Kubernetes console, including exec, port-forward,
-  // workload mutations and node terminals. A view-only binding leaves those product paths broken.
+/** Built-in ClusterRoles only, so the script never ships a role definition of its own. */
+export type CredentialPreset = 'full' | 'read-only'
+
+const PRESET_ROLE: Record<CredentialPreset, string> = {
+  full: 'cluster-admin',
+  'read-only': 'view',
+}
+
+export function persistentCredentialCommand(
+  clusterName: string,
+  preset: CredentialPreset = 'full',
+): string {
+  const role = PRESET_ROLE[preset]
+
   return [
     `kubectl create namespace nuphos-relay --dry-run=client -o yaml | kubectl apply -f -`,
     `kubectl create serviceaccount nuphos -n nuphos-relay --dry-run=client -o yaml | kubectl apply -f -`,
-    `kubectl create clusterrolebinding nuphos-cluster-admin \\`,
-    `  --clusterrole=cluster-admin --serviceaccount=nuphos-relay:nuphos \\`,
+    `kubectl create clusterrolebinding nuphos-${role} \\`,
+    `  --clusterrole=${role} --serviceaccount=nuphos-relay:nuphos \\`,
     `  --dry-run=client -o yaml | kubectl apply -f -`,
     `kubectl apply -f - <<'TOKEN_EOF'`,
     `apiVersion: v1`,
