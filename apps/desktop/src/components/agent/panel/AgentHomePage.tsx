@@ -85,7 +85,7 @@ export function AgentHomePage({
   /** The project the task starts in, named instead of the greeting. */
   project?: string | null
   /** Continue a local Claude Code / Codex session on the selected agent. */
-  onImportSession?: (session: LocalAgentSessionInfo) => void
+  onImportSession?: (session: LocalAgentSessionInfo, withChildren?: boolean) => void
   /** Administrators can make their home layout the team default. */
   isTeamAdmin?: boolean
   /** Opens a conversation picked from a home card. */
