@@ -1162,6 +1162,8 @@ jobs:
       - lint-config-integrity
       - import-cycles
     if: always()
+    # It only reads the results of the jobs it waits for.
+    timeout-minutes: 5
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - name: Check the results
