@@ -74,7 +74,8 @@ export function WorkspaceTabItem({
   const canFavorite = !isPermanentSidebarPage(meta.location.href)
   const favorited = canFavorite && isFavorited(tab.scope.teamId, meta.location.href)
   // A phone watching this tab is never silent: its glyph takes the favorite's slot, and stops it.
-  const viewedFromPhone = useWatchedDockTab(tab.id) !== undefined
+  const watch = useWatchedDockTab(tab.id)
+  const viewedFromPhone = watch !== undefined && !watch.agent
   const trailingSlot = canFavorite || viewedFromPhone
   const tabStyle: CSSProperties & {
     '--tab-drag-x'?: string

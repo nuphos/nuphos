@@ -16,6 +16,8 @@ export const deviceApi = {
   deviceSetLabel: (label: string) => window.api.deviceSetLabel(label),
   /** Ends a phone watching this dock tab (`dock-tabs.ts`). */
   stopDockTabWatch: (tabId: string) => window.api.stopDockTabWatch(tabId),
+  /** The person came to an agent's dock tab, or left it; leaving one it was shown wakes the agent. */
+  agentTabOnScreen: (tabId: string, shown: boolean) => window.api.agentTabOnScreen(tabId, shown),
   deviceListAudit: (before?: string) => window.api.deviceListAudit(before),
   localRuntimeApplyApiKey: (provider: 'claude-code' | 'codex', key: string | null) =>
     window.api.localRuntimeApplyApiKey(provider, key),

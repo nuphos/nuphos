@@ -25,6 +25,8 @@ const browserSession = {
 const externalUrls: string[] = []
 /** The window a popup's opener lives in. */
 let opener: { isVisible: () => boolean } | null = null
+/** Whether the opener is an agent's tab the person is not looking at. */
+let agentTabOffScreen = false
 
 before(async () => {
   mock.module('electron', {
@@ -38,6 +40,9 @@ before(async () => {
         },
       },
     },
+  })
+  mock.module('./local-runtime/browser-tabs.ts', {
+    namedExports: { opensHiddenPopups: () => agentTabOffScreen },
   })
   const { initWebviewGuard } = await import('./webview-guard.ts')
 
@@ -263,6 +268,26 @@ test("a hidden agent tab's popup stays hidden and unparented; a shown page's pop
     assert.deepEqual([options()?.show, options()?.parent], [undefined, opener])
   } finally {
     opener = null
+  }
+})
+
+test("an agent's dock tab keeps its popup hidden while the person is not looking at it", () => {
+  const { open } = guest(true)
+  const options = () =>
+    open('https://accounts.google.com/o/oauth2/v2/auth', 'new-window').overrideBrowserWindowOptions
+
+  opener = { isVisible: () => true }
+  try {
+    agentTabOffScreen = true
+    assert.deepEqual(
+      [options()?.show, options()?.opacity, options()?.parent],
+      [false, 0, undefined],
+    )
+    agentTabOffScreen = false
+    assert.deepEqual([options()?.show, options()?.parent], [undefined, opener])
+  } finally {
+    opener = null
+    agentTabOffScreen = false
   }
 })
 

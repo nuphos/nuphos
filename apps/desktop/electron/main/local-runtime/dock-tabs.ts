@@ -36,7 +36,7 @@ export const watchDockTab: WatchTab = async (session, tab, width, height, end) =
     return { refused: 'Viewing was stopped on the Mac. Try again in a moment.' }
   if (viewing.has(tab)) return { refused: 'This tab is already open on another phone.' }
   for (const window of BrowserWindow.getAllWindows()) {
-    // An agent's tab and an extension's page are windows on the browser session; only the app's own answer.
+    // A browser popup and an extension's page are windows on the browser session; only the app's own answer.
     if (window.isDestroyed() || window.webContents.session === browserSession()) continue
     const call = `window.nuphosWatchDockTab?.(${[session, tab, width, height].map((v) => JSON.stringify(v)).join(', ')}) ?? null`
     const unwatch = () => {
