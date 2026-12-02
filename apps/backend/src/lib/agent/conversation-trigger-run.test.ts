@@ -37,7 +37,7 @@ describe('normalizeConversationTriggerRun', () => {
   })
 
   test('every kind the executor can write survives the round trip', () => {
-    for (const kind of ['scheduled', 'webhook', 'manual'] as const) {
+    for (const kind of ['scheduled', 'webhook', 'event', 'manual'] as const) {
       expect(
         normalizeConversationTriggerRun({ trigger: { id: '6512f0a1b2c3d4e5f6a7b8c9', kind } }),
       ).toEqual({ id: '6512f0a1b2c3d4e5f6a7b8c9', kind })
