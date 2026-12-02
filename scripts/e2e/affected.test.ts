@@ -56,6 +56,20 @@ test('a scenario file runs only the shards that load it', () => {
   assert.deepEqual(affectedShards(['scripts/e2e/run-host-cli.ts']), ['standalone'])
 })
 
+// Shard 1 calls connectorSharingFlow inside a scenario it writes inline.
+test('a scenario a shard writes inline runs that shard', () => {
+  assert.deepEqual(affectedShards(['scripts/e2e/connector-sharing-scenarios.ts']), ['1'])
+})
+
+// run-entry-points.ts names run.ts in a comment; that must not pull every scenario into the leg.
+test('the standalone leg does not reach the scenarios through run.ts', () => {
+  const reach = closure(standaloneEntries)
+
+  assert.ok(!reach.has('run.ts'))
+  assert.ok(!reach.has('shards.ts'))
+  assert.ok(!reach.has('connector-sharing-scenarios.ts'))
+})
+
 test('a helper every scenario loads runs every shard', () => {
   assert.deepEqual(affectedShards(['scripts/e2e/ui.ts']), all)
 })
