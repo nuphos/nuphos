@@ -23,7 +23,7 @@ const holdingStatus = (display: number) =>
     : t('You have the desktop; Nuphos’s input tools wait until you hand it back.')
 
 /**
- * A conversation's own desktop on its Box, watched over the Box's tunnel;
+ * A conversation's desktop on its Box, which all of them share, watched over the Box's tunnel;
  * `display` is the X display number, or 0 for a Mac's own screen, which
  * Nuphos serves itself with no Mac account. View-only until the owner takes it over:
  * the backend drops the viewer's input until then, and taking over also makes
