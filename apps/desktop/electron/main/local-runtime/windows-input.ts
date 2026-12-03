@@ -112,7 +112,10 @@ export class WindowsInput {
     const modifiers = [...this.modifiers]
     const named = KEYS[keysym]
     const char = typed(keysym)
-    // A shortcut (⌃C, ⊞R) is a key press; plain text is typed, shift and all.
+    // A shortcut (⌃C, ⊞R) is a key press; plain text is typed, shift and all. A shortcut is
+    // press_key and never the driver's hotkey: hotkey wants the shortcut's UIA AcceleratorKey and
+    // otherwise posts WM_KEYDOWN/WM_KEYUP, which a modern XAML app (Notepad and the other inbox
+    // apps) publishes none of and ignores, while press_key's SendInput it does read.
     const shortcut = modifiers.some((held) => held !== 'shift')
 
     if (named) this.act('press_key', { ...FOREGROUND, key: named, modifiers })
