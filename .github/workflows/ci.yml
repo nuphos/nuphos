@@ -297,13 +297,14 @@ jobs:
       # The simulator boots while the app builds. The script suites wait: they compile
       # too, and run beside the build they doubled both (run 47070202673).
       - parallel:
+          # Only the arch this Mac's simulator runs: a generic destination builds x86_64 too.
           - name: Build for testing on the iOS Simulator
             working-directory: apps/ios
             run: |
               set -euo pipefail
               xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
                 -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-                CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
+                ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
           - name: Boot an iPhone simulator
             run: |
               set -euo pipefail

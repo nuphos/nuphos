@@ -60,7 +60,10 @@ enum TransferFilesTests {
                              _ links: Links, _ root: URL) async -> [String: URL] {
         do {
             return try await TransferFiles.localCopies(of: wanted, tapped: tapped, links: { try links.read() }, root: root, session: session)
-        } catch { Issue.record("open failed: \(error)") }
+        } catch {
+            Issue.record("open failed: \(error)")
+            return [:]
+        }
     }
 
     private static func reopensFromDiskWithoutTheNetwork() async {
