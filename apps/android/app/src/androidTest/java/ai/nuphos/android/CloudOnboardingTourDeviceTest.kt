@@ -7,7 +7,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,7 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The cloud tour's first two pages (#5679), written for the smallest supported phone: a 320 x 640 dp
+ * The cloud tour's pages (#5679), written for the smallest supported phone: a 320 x 640 dp
  * screen at density 1 (API 34). Each page's button must come up whole on screen and work, and system
  * back must walk back through the pages.
  */
@@ -103,11 +107,65 @@ class CloudOnboardingTourDeviceTest {
         compose.onNodeWithTag("onboarding.continue").assertWhollyOnScreen()
     }
 
-    @Test fun theComputerPageEndsTheTourForNow() {
+    @Test fun theComputerPageGoesToTheTools() {
         showTour(startPage = 1)
         waitForTag("onboarding.next", timeout = 30_000)
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().performClick()
+        waitForTag("onboarding.page.2")
+        compose.onNodeWithText(app.getString(R.string.onboarding_tools_title)).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, finished) }
+    }
+
+    @Test fun toolPicksTurnSkipIntoContinueAndOutliveThePage() {
+        showTour(startPage = 2)
+        waitForTag("onboarding.next")
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_skip)))
+        compose.onNodeWithTag("onboarding.tool.gmail").assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.slack").performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.slack").performClick().assertIsOff()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
+            .performClick()
+        waitForTag("onboarding.page.3")
+        compose.onNodeWithText(app.getString(R.string.onboarding_notifications_title)).assertIsDisplayed()
+        // Back on the tools page, played again, with the picks kept.
+        pressBack()
+        waitForTag("onboarding.page.2")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.page.3") == 0 }
+        compose.onNodeWithTag("onboarding.tool.gmail").assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.slack").assertIsOff()
+        waitForTag("onboarding.next")
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
+    }
+
+    @Test fun theLastToolIsReachableOnASmallPhone() {
+        showTour(startPage = 2)
+        waitForTag("onboarding.next")
+        compose.onNodeWithTag("onboarding.tool.posthog").performScrollTo().assertIsDisplayed().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen()
+    }
+
+    @Test fun theNotificationsPageEndsTheTourForNow() {
+        // Notifications are allowed (see init), so the page says so and offers Continue.
+        showTour(startPage = 3)
+        waitForTag("onboarding.next", timeout = 15_000)
+        compose.onNodeWithText(app.getString(R.string.onboarding_notifications_on)).assertIsDisplayed()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
+            .performClick()
         compose.runOnIdle { assertEquals(1, finished) }
+    }
+
+    @Test fun backWalksFromTheNotificationsToTheFirstPage() {
+        showTour(startPage = 3)
+        compose.onNodeWithTag("onboarding.page.3").assertIsDisplayed()
+        pressBack()
+        waitForTag("onboarding.page.2")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.page.3") == 0 }
+        compose.onNodeWithTag("onboarding.back").performClick()
+        waitForTag("onboarding.page.1")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.page.2") == 0 }
+        pressBack()
+        waitForTag("onboarding.page.0")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.back") == 0 }
     }
 
     @Test fun theDockOpensAndClosesByHand() {
