@@ -188,6 +188,9 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
   }
+  // After the wait, so the write lands in whatever the turn has become meanwhile.
+  if (text.includes('E2E_LATE_INSTRUCTION'))
+    await instruction({ log, send, sessionId, marker, late: true })
   if (text.includes('E2E_RECHECK')) await recheck({ log, sessionId })
   if (text.includes('E2E_HOLD')) {
     reportWorking(send, sessionId)
