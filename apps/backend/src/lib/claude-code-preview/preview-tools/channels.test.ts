@@ -143,6 +143,35 @@ test('an agent opens a channel as its owner and invites teammates', async () => 
   })
 })
 
+// channel_read leaves out the reader's own posts, so the result is the only place
+// an agent learns its opening words went out; without it, it posted them again.
+test('an agent that opens a channel with words is told they were posted', async () => {
+  const withWords = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'Refunds',
+    people: ['alice'],
+    message: 'The refund account is empty.',
+  })
+  const { channelId, posted } = (
+    withWords as { structuredContent: { channelId: string; posted: boolean } }
+  ).structuredContent
+
+  expect(posted).toBe(true)
+  expect(appended).toHaveLength(1)
+  // Its own opening words are not news to it, so reading shows nothing.
+  await agentConversations().updateOne({ sessionId: channelId }, { $set: { messageCount: 1 } })
+  await agentMessages().insertOne({
+    sessionId: channelId,
+    userId: 'owner',
+    index: 0,
+    parts: [{ type: 'text', text: 'The refund account is empty.' }],
+    metadata: { sender: { type: 'agent', id: 'agent-a', displayName: 'A' } },
+  } as never)
+  expect(await tools('agent-a').channel_read?.({ label: 'x', channelId })).toMatchObject({
+    structuredContent: { messages: [] },
+  })
+})
+
 // A named chat with the Bot alone would be its 1:1 chat, which is called by the Bot.
 test('a chat an agent opens and names is a group, even with no one else in it', async () => {
   const result = await tools('agent-a').channel_create?.({
@@ -152,6 +181,7 @@ test('a chat an agent opens and names is a group, even with no one else in it', 
   })
   const { channelId } = (result as { structuredContent: { channelId: string } }).structuredContent
 
+  expect(result).toMatchObject({ structuredContent: { posted: false } })
   expect(await agentConversations().findOne({ sessionId: channelId })).toMatchObject({
     title: 'Launch',
     group: true,
