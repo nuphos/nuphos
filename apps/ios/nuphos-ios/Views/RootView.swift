@@ -46,9 +46,13 @@ struct RootView: View {
                 if session.unverified { Task { await session.restore() } }
             }
         }
+        // On iOS, notifications are asked for once Home opens (MobileOnboardingEntry), after AI data
+        // sharing and the cloud tour, so the system prompt never covers either.
+        #if !os(iOS) || NUPHOS_SHARE_EXTENSION
         .task(id: "\(session.generation)/\(isSignedIn)") {
             if isSignedIn { await session.activatePush() }
         }
+        #endif
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
         // A request that needs a recent code waits on this sheet (StepUp.swift).
         .onAppear { stepUp.present = presentStepUp }

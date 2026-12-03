@@ -36,6 +36,8 @@ struct MobileOnboardingEntry: View {
                     }
             case .home:
                 HomeView(user: user, firstBotChat: firstBotChat)
+                    // Only now, past AI data sharing and the tour, so the system prompt covers neither.
+                    .task { await session.activatePush() }
             }
         }
         .animation(.easeOut(duration: 0.25), value: phase)

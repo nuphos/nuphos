@@ -105,6 +105,42 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
                       "a new second account on the same device was not shown the onboarding tour")
     }
 
+    /// The local backend's free Box is listed but never starts, like a real one stuck starting: a
+    /// minute in, the claim screen offers Continue, which goes Home while the computer keeps starting.
+    /// Notifications are not asked for until Home, so the system prompt covers neither AI data
+    /// sharing nor the tour.
+    func testAFreeComputerStillStartingAfterAMinuteOffersContinueHome() throws {
+        let app = launch()
+        signIn(app, email: "monica.hall+\(run)@example.com")
+        XCTAssertTrue(waitFor(tour(app), timeout: 30, never: [home(app)]),
+                      "a new account with no workspace landed on Home instead of the onboarding tour")
+        let claim = app.buttons["Claim my computer"]
+        for _ in 0..<20 where !(claim.exists && claim.isHittable) {
+            if let next = ["Continue", "Next", "Later", "Skip"].lazy.map({ app.buttons[$0].firstMatch })
+                .first(where: { $0.exists && $0.isHittable }) {
+                next.tap()
+            }
+            sleep(2)
+        }
+        XCTAssertTrue(claim.isHittable, "the tour never offered the free computer")
+        claim.tap()
+
+        let slow = app.descendants(matching: .any)["onboarding.claim.slow"].firstMatch
+        XCTAssertTrue(waitFor(slow, timeout: 120, never: [home(app)]),
+                      "a computer still starting after a minute does not say it is taking longer")
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5) && next.isHittable, "the slow computer offers no Continue")
+        capture("Free computer taking longer than usual")
+        XCTAssertEqual(alertsSeen, 0, "the notification prompt showed before Home, over consent or the tour")
+
+        next.tap()
+        XCTAssertTrue(home(app).waitForExistence(timeout: 20), "Continue on a slow computer did not lead Home")
+        let prompt = springboard.alerts.firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 15), "Home did not ask for notifications")
+        capture("Notification prompt on Home")
+        dismissSystemAlert()
+    }
+
     // MARK: App
 
     private func launch() -> XCUIApplication {
@@ -165,8 +201,9 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             dismissSystemAlert()
-            if let shown = never.first(where: { $0.exists }) {
-                capture("Unexpected \(shown.identifier.isEmpty ? shown.label : shown.identifier)")
+            // Named by position: reading the element again could race it disappearing.
+            if let shown = never.firstIndex(where: { $0.exists }) {
+                capture("Unexpected screen \(shown)")
                 return false
             }
             if element.exists { return true }
@@ -176,10 +213,14 @@ final class MobileOnboardingReleaseUITests: XCTestCase {
         return false
     }
 
-    /// A Release build asks for notifications after sign-in.
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    /// System alerts dismissed so far: a Release build asks for notifications once Home opens.
+    private var alertsSeen = 0
+
     private func dismissSystemAlert() {
-        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        let alert = springboard.alerts.firstMatch
         guard alert.exists else { return }
+        alertsSeen += 1
         let deny = alert.buttons["Don’t Allow"]
         (deny.exists ? deny : alert.buttons.firstMatch).tap()
     }

@@ -5975,6 +5975,36 @@
     "Before you use AI agents" : {
       "comment" : "Legal text",
       "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de usar agentes de IA"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sebelum Anda menggunakan agen AI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI エージェントを使う前に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 에이전트를 사용하기 전에"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ก่อนใช้งานเอเจนต์ AI"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6498,6 +6528,36 @@
     "By continuing, you agree to our [Terms of Service](https://nuphos.ai/terms) and [Privacy Policy](https://nuphos.ai/privacy)." : {
       "comment" : "Legal text",
       "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al continuar, aceptas nuestros [Términos del servicio](https://nuphos.ai/terms) y nuestra [Política de privacidad](https://nuphos.ai/privacy)."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dengan melanjutkan, Anda menyetujui [Ketentuan Layanan](https://nuphos.ai/terms) dan [Kebijakan Privasi](https://nuphos.ai/privacy) kami."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続行すると、[利用規約](https://nuphos.ai/terms)と[プライバシーポリシー](https://nuphos.ai/privacy)に同意したことになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속하면 [서비스 약관](https://nuphos.ai/terms) 및 [개인정보 처리방침](https://nuphos.ai/privacy)에 동의하는 것으로 간주됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อดำเนินการต่อ แสดงว่าคุณยอมรับ[ข้อกำหนดการให้บริการ](https://nuphos.ai/terms)และ[นโยบายความเป็นส่วนตัว](https://nuphos.ai/privacy)ของเรา"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12823,6 +12883,52 @@
         }
       }
     },
+    "Couldn't open chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir el chat"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat membuka chat"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チャットを開けませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "채팅을 열 수 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดแชทไม่สำเร็จ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开聊天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開啟聊天"
+          }
+        }
+      }
+    },
     "Couldn't reach your Mac" : {
       "localizations" : {
         "es" : {
@@ -14804,6 +14910,36 @@
     "Depending on your runtime and model, this includes Anthropic (Claude), OpenAI (Codex), xAI (Grok), Google (Antigravity), DeepSeek (DeepSeek Harness), the model provider an OpenCode runtime uses (OpenCode Zen when it is not signed in to one), or Amazon Web Services. When tracing is enabled, Nuphos stores AI execution traces, which can include conversation and tool content, for diagnostics and service improvement." : {
       "comment" : "Legal text",
       "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Según tu entorno de ejecución y modelo, esto incluye a Anthropic (Claude), OpenAI (Codex), xAI (Grok), Google (Antigravity), DeepSeek (DeepSeek Harness), el proveedor de modelos que usa un entorno de OpenCode (OpenCode Zen si no has iniciado sesión en ninguno) o Amazon Web Services. Cuando el rastreo está activado, Nuphos guarda los registros de ejecución de la IA, que pueden incluir contenido de conversaciones y herramientas, para diagnóstico y mejora del servicio."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tergantung runtime dan model Anda, ini mencakup Anthropic (Claude), OpenAI (Codex), xAI (Grok), Google (Antigravity), DeepSeek (DeepSeek Harness), penyedia model yang digunakan runtime OpenCode (OpenCode Zen jika tidak masuk ke penyedia mana pun), atau Amazon Web Services. Jika pelacakan diaktifkan, Nuphos menyimpan jejak eksekusi AI, yang dapat mencakup isi percakapan dan alat, untuk diagnostik dan peningkatan layanan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用するランタイムとモデルに応じて、Anthropic（Claude）、OpenAI（Codex）、xAI（Grok）、Google（Antigravity）、DeepSeek（DeepSeek Harness）、OpenCode ランタイムが使うモデルプロバイダー（どのプロバイダーにもサインインしていない場合は OpenCode Zen）、または Amazon Web Services が含まれます。トレースが有効な場合、Nuphos は診断とサービス改善のために AI の実行トレースを保存します。これには会話やツールの内容が含まれることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용하는 런타임과 모델에 따라 Anthropic(Claude), OpenAI(Codex), xAI(Grok), Google(Antigravity), DeepSeek(DeepSeek Harness), OpenCode 런타임이 사용하는 모델 제공업체(어떤 제공업체에도 로그인하지 않은 경우 OpenCode Zen) 또는 Amazon Web Services가 포함됩니다. 추적이 켜져 있으면 Nuphos는 진단과 서비스 개선을 위해 AI 실행 추적을 저장하며, 여기에는 대화와 도구 내용이 포함될 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขึ้นอยู่กับรันไทม์และโมเดลที่คุณใช้ ซึ่งรวมถึง Anthropic (Claude), OpenAI (Codex), xAI (Grok), Google (Antigravity), DeepSeek (DeepSeek Harness), ผู้ให้บริการโมเดลที่รันไทม์ OpenCode ใช้ (OpenCode Zen เมื่อไม่ได้ลงชื่อเข้าใช้ผู้ให้บริการใด) หรือ Amazon Web Services เมื่อเปิดการติดตาม Nuphos จะจัดเก็บร่องรอยการทำงานของ AI ซึ่งอาจมีเนื้อหาการสนทนาและเครื่องมือ เพื่อการวินิจฉัยและปรับปรุงบริการ"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24719,6 +24855,36 @@
     "Only share information you are authorized to share. You can decline and still manage your account or request its deletion. You can withdraw permission in Account → AI data sharing. Withdrawal stops new AI use from this app; it does not undo completed transfers or stop work already running, including work started on other devices or by scheduled agents." : {
       "comment" : "Legal text",
       "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparte solo información que tengas autorización para compartir. Puedes rechazarlo y seguir gestionando tu cuenta o solicitar su eliminación. Puedes retirar el permiso en Cuenta → Uso compartido de datos con IA. Retirarlo detiene el uso nuevo de la IA desde esta app; no deshace las transferencias completadas ni detiene el trabajo que ya está en curso, incluido el iniciado en otros dispositivos o por agentes programados."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bagikan hanya informasi yang boleh Anda bagikan. Anda dapat menolak dan tetap mengelola akun atau meminta penghapusannya. Anda dapat menarik izin di Akun → Berbagi data AI. Penarikan menghentikan penggunaan AI baru dari aplikasi ini; penarikan tidak membatalkan transfer yang sudah selesai atau menghentikan pekerjaan yang sedang berjalan, termasuk pekerjaan yang dimulai di perangkat lain atau oleh agen terjadwal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有する権限のある情報だけを共有してください。同意しなくても、アカウントの管理や削除の申請はできます。同意は「アカウント → AI データ共有」でいつでも取り消せます。取り消すと、このアプリでの新しい AI の利用は停止しますが、完了した送信は取り消されず、他のデバイスやスケジュールされたエージェントが開始したものを含め、実行中の作業も停止しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공유할 권한이 있는 정보만 공유하세요. 거부해도 계정을 관리하거나 계정 삭제를 요청할 수 있습니다. 동의는 계정 → AI 데이터 공유에서 철회할 수 있습니다. 철회하면 이 앱에서 새로운 AI 사용이 중지되지만, 이미 완료된 전송은 되돌려지지 않으며 다른 기기나 예약된 에이전트가 시작한 작업을 포함해 이미 실행 중인 작업도 중지되지 않습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชร์เฉพาะข้อมูลที่คุณได้รับอนุญาตให้แชร์ คุณสามารถปฏิเสธและยังคงจัดการบัญชีหรือขอลบบัญชีได้ คุณถอนการอนุญาตได้ที่ บัญชี → การแชร์ข้อมูล AI การถอนจะหยุดการใช้ AI ใหม่จากแอปนี้ แต่จะไม่ยกเลิกการส่งข้อมูลที่เสร็จสิ้นแล้ว หรือหยุดงานที่กำลังทำงานอยู่ รวมถึงงานที่เริ่มจากอุปกรณ์อื่นหรือจากเอเจนต์ที่ตั้งเวลาไว้"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36400,6 +36566,52 @@
         }
       }
     },
+    "Taking longer than usual" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está tardando más de lo habitual"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Butuh waktu lebih lama dari biasanya"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いつもより時間がかかっています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평소보다 오래 걸리고 있습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้เวลานานกว่าปกติ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比平常久一些"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比平常久一些"
+          }
+        }
+      }
+    },
     "Task" : {
       "localizations" : {
         "es" : {
@@ -42527,6 +42739,36 @@
     "Using an agent sends your prompts, conversation history, uploaded images and files, and relevant results from connected tools to the providers needed to carry out your request." : {
       "comment" : "Legal text",
       "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al usar un agente, se envían tus instrucciones, el historial de conversación, las imágenes y archivos que subas y los resultados relevantes de las herramientas conectadas a los proveedores necesarios para llevar a cabo tu solicitud."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menggunakan agen akan mengirim prompt, riwayat percakapan, gambar dan file yang diunggah, serta hasil terkait dari alat yang terhubung ke penyedia yang diperlukan untuk menjalankan permintaan Anda."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントを使うと、プロンプト、会話履歴、アップロードした画像やファイル、接続したツールの関連する結果が、リクエストの実行に必要なプロバイダーに送信されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트를 사용하면 프롬프트, 대화 기록, 업로드한 이미지와 파일, 연결된 도구의 관련 결과가 요청을 처리하는 데 필요한 제공업체로 전송됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การใช้เอเจนต์จะส่งพรอมต์ ประวัติการสนทนา รูปภาพและไฟล์ที่อัปโหลด รวมถึงผลลัพธ์ที่เกี่ยวข้องจากเครื่องมือที่เชื่อมต่อ ไปยังผู้ให้บริการที่จำเป็นต่อการดำเนินการตามคำขอของคุณ"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44171,6 +44413,36 @@
     "Who receives this data" : {
       "comment" : "Legal text",
       "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quién recibe estos datos"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siapa yang menerima data ini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデータを受け取る相手"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 데이터를 받는 곳"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผู้ที่ได้รับข้อมูลนี้"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -44827,6 +45099,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之後只有在有人把你加回來時，你才能回來。"
+          }
+        }
+      }
+    },
+    "You can continue now. Your computer keeps starting in the background." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya puedes continuar. Tu ordenador seguirá iniciándose en segundo plano."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda bisa lanjut sekarang. Komputer Anda akan terus dinyalakan di latar belakang."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このまま続行できます。コンピュータはバックグラウンドで起動を続けます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 계속할 수 있습니다. 컴퓨터는 백그라운드에서 계속 시작됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณดำเนินการต่อได้เลย คอมพิวเตอร์ของคุณจะเริ่มทำงานต่อในเบื้องหลัง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你现在可以继续，电脑会在后台继续启动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你現在可以繼續，電腦會在背景繼續啟動。"
           }
         }
       }
@@ -45524,6 +45842,36 @@
     "Your choice" : {
       "comment" : "Legal text",
       "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tú decides"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilihan Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたの選択"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택은 사용자에게"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ทางเลือกของคุณ"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
