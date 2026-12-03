@@ -35,6 +35,10 @@ final class ChatSession {
     var ownsChat: Bool { loaded && isOwner && !readOnly }
     private(set) var readOnly = false
     private(set) var loaded = false
+    /// On screen is the read this device kept, until a read of the server's lands: `load()`'s,
+    /// or the idle poll's when that one is slow or failed. Nothing can be sent until then,
+    /// so the kept read is never built on or written back.
+    private(set) var fromDevice = false
     private(set) var loadError: String?
     /// The user asked for the stream to stop; suppresses error copy.
     private(set) var stoppedByUser = false
@@ -83,7 +87,13 @@ final class ChatSession {
     private(set) var sessionConfig: SessionConfigState?
     private(set) var sessionConfigError: String?
     private(set) var sessionConfigSaving = false
-    private(set) var pendingModelSettings: [String: String] = [:]
+    /// Choices held until the reply ends. Kept on disk, so quitting before then does not drop them (#5613).
+    private(set) var pendingModelSettings: [String: String] = [:] {
+        didSet {
+            guard pendingModelSettings != oldValue, let data = try? JSONEncoder().encode(pendingModelSettings) else { return }
+            LaunchCache.storeChat(data, as: "\(sessionId).model", token: token)
+        }
+    }
     private var sessionConfigRequest = UUID()
 
     private(set) var initialModelTitle: String?
@@ -173,7 +183,7 @@ final class ChatSession {
     var canSteer: Bool { !readOnly && isNativeRuntime && allows("steer") && !allows("reply") && !steeringPending }
     var canReply: Bool { !readOnly && (!isNativeRuntime || allows("reply")) }
     var canCancel: Bool { !readOnly && !isStopping && (isNativeRuntime ? allows("cancel") : transportStreaming) }
-    var canSubmit: Bool { loaded && loadError == nil && !readOnly && failedSubmission == nil && !submitting && !awaitingAdmission && !steeringPending && (!isNativeRuntime || isNew || allows("send") || canReply || canSteer || runtimeMayAcceptLater) }
+    var canSubmit: Bool { loaded && !fromDevice && loadError == nil && !readOnly && failedSubmission == nil && !submitting && !awaitingAdmission && !steeringPending && (!isNativeRuntime || isNew || allows("send") || canReply || canSteer || runtimeMayAcceptLater) }
     /// A message the agent cannot take now still goes: it waits in the
     /// session queue, as on Desktop.
     private var runtimeMayAcceptLater: Bool { runtimeObservation?.mayAcceptLater ?? true }
@@ -353,8 +363,13 @@ final class ChatSession {
             adopt(cached)
             messages = cached.messages
             loaded = true
+            fromDevice = true
             // What the server sent is never written back to it.
             lastSyncedSignature = signature()
+        }
+        if let data = LaunchCache.chat("\(sessionId).model", token: token),
+           let pending = try? JSONDecoder().decode([String: String].self, from: data) {
+            pendingModelSettings = pending
         }
     }
 
@@ -390,6 +405,7 @@ final class ChatSession {
             let observedAt = ProcessInfo.processInfo.systemUptime
             let detail = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId)
             if let shown, streaming || signature() != shown { return }
+            fromDevice = false
             serverTail = ServerTail(detail)
             adopt(detail)
             var msgs = detail.messages
@@ -1126,6 +1142,7 @@ final class ChatSession {
 
     private func adoptTranscript(from detail: AgentConversationDetail) {
         serverTail = ServerTail(detail)
+        fromDevice = false
         let serverTotal = (detail.messagesFirstIndex ?? 0) + detail.messages.count
         let localTotal = baseIndex + messages.count
         guard serverTotal >= localTotal, !detail.messages.isEmpty else { return }

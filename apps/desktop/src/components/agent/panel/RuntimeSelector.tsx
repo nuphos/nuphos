@@ -11,6 +11,7 @@ import { RuntimeUsageBar } from '../../../views/settings/RuntimeUsageBar'
 import { useAgentDevices } from '../../../views/settings/useAgentDevices'
 import { ConfirmDialog } from '../../ConfirmDialog'
 import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
+import { fieldClass } from '../../ui/input-group'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../ui/menu'
 import { SummaryMenuNote, SummaryMenuRow } from '../summary/ChatSummaryRows'
 
@@ -43,6 +44,8 @@ export type RuntimeControl = {
   shareApproval?: 'pending' | 'denied' | null
   /** Provider usage per runtime id, for the trigger and the list. */
   quotas?: ReadonlyMap<string, RuntimeQuota>
+  /** The model the selected agent answers with, once known: a Box's free one is warned about. */
+  model?: string
   /** Picks the agent: the one a new conversation starts on, or — for an open
    *  conversation — the one it moves to. Absent, the list still shows each agent's
    *  state and fixes, with nothing to pick. */
@@ -100,6 +103,7 @@ export function RuntimeSelector({
   emptyLabel,
   onClear,
   asRow,
+  asField,
 }: RuntimeControl & {
   /** Lets the composer open the list, e.g. from the agent-status banner. */
   menuOpen?: boolean
@@ -112,6 +116,8 @@ export function RuntimeSelector({
   onClear?: () => void
   /** A row of a details panel, opening the list under it, instead of a composer chip. */
   asRow?: boolean
+  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. */
+  asField?: boolean
 }) {
   const owner = useThisComputer()
   const selected = value?.id ? options.find((instance) => instance.id === value.id) : undefined
@@ -153,7 +159,9 @@ export function RuntimeSelector({
           className="h-3 w-16 rounded bg-state-selected animate-pulse motion-reduce:animate-none"
         />
       ) : (
-        <span className="min-w-0 max-w-40 truncate">{label}</span>
+        <span className={clsx('min-w-0 truncate', asField ? 'flex-1 text-left' : 'max-w-40')}>
+          {label}
+        </span>
       )}
       {value?.id && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
       {dot && (
@@ -168,10 +176,12 @@ export function RuntimeSelector({
     </>
   )
   const title = value ? `${label} · ${agentProvider(value.provider).label}` : label
-  const classes = clsx(
-    hero ? 'h-8 px-2.5' : 'h-7 px-2',
-    'flex min-w-0 max-w-fit grow basis-24 items-center gap-1.5 overflow-hidden rounded-full text-[12px] text-secondary',
-  )
+  const classes = asField
+    ? clsx(fieldClass, 'flex h-9 min-w-0 items-center gap-1.5 overflow-hidden')
+    : clsx(
+        hero ? 'h-8 px-2.5' : 'h-7 px-2',
+        'flex min-w-0 max-w-fit grow basis-24 items-center gap-1.5 overflow-hidden rounded-full text-[12px] text-secondary',
+      )
 
   return (
     <>
@@ -209,13 +219,21 @@ export function RuntimeSelector({
             data-keep=""
             aria-label={t('Runtime: {label}', { label })}
             title={title}
-            className={`${classes} transition-colors hover:bg-state-hover hover:text-main`}
+            className={clsx(
+              classes,
+              'transition-colors',
+              asField ? 'hover:border-line-focus' : 'hover:bg-state-hover hover:text-main',
+            )}
           >
             {content}
             <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
           </MenuTrigger>
         )}
-        <MenuContent side={asRow ? 'bottom' : 'top'} align="end" className="w-72">
+        <MenuContent
+          side={asRow ? 'bottom' : 'top'}
+          align={asField ? 'start' : 'end'}
+          className={asField ? 'w-[var(--anchor-width)] min-w-72' : 'w-72'}
+        >
           {error && <p className="px-2 py-2 text-xs text-error">{error}</p>}
           {!loading && !error && groups.length === 0 && (
             <p className="px-2 py-2 text-xs text-tertiary">

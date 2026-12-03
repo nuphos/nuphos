@@ -43,39 +43,38 @@ export async function listRuntimeInstances(
   teamId: string,
   userId?: string,
 ): Promise<RuntimeInstance[]> {
-  const groups = await Promise.all(
-    OPENAB_PROVIDERS.map(async (provider) => {
-      // Every registered runtime owns its login and reports it through its status.
-      const registered: RuntimeInstance[] = (await listTeamRuntimes(teamId, provider)).map(
-        (runtime) => ({
-          id: runtime.id,
-          provider,
-          label: runtime.label ?? `${runtimeLabel(provider)} · ${runtime.id.slice(0, 6)}`,
-          status: runtime.status,
-          kind: 'external' as const,
-          ...(runtime.connection ? { connection: runtime.connection } : {}),
-          createdAt: runtime.createdAt,
-        }),
-      )
-      const development = developmentRuntimeEndpoint(provider)
+  const registered = await listTeamRuntimes(teamId, 'all')
+  const groups = OPENAB_PROVIDERS.map((provider) => {
+    // Every registered runtime owns its login and reports it through its status.
+    const own: RuntimeInstance[] = registered
+      .filter((runtime) => runtime.provider === provider)
+      .map((runtime) => ({
+        id: runtime.id,
+        provider,
+        label: runtime.label ?? `${runtimeLabel(provider)} · ${runtime.id.slice(0, 6)}`,
+        status: runtime.status,
+        kind: 'external' as const,
+        ...(runtime.connection ? { connection: runtime.connection } : {}),
+        createdAt: runtime.createdAt,
+      }))
+    const development = developmentRuntimeEndpoint(provider)
 
-      return [
-        ...registered,
-        ...(development
-          ? [
-              {
-                id: development.runtimeId,
-                provider,
-                label: `${runtimeLabel(provider)} (local development)`,
-                status: 'active' as const,
-                kind: 'development' as const,
-                createdAt: '',
-              },
-            ]
-          : []),
-      ]
-    }),
-  )
+    return [
+      ...own,
+      ...(development
+        ? [
+            {
+              id: development.runtimeId,
+              provider,
+              label: `${runtimeLabel(provider)} (local development)`,
+              status: 'active' as const,
+              kind: 'development' as const,
+              createdAt: '',
+            },
+          ]
+        : []),
+    ]
+  })
 
   return [...groups.flat(), ...(userId ? await listOwnLocalRuntimes(teamId, userId) : [])]
 }
@@ -92,10 +91,8 @@ export async function withRuntimeReadiness(
   teamId: string,
   instances: RuntimeInstance[],
 ): Promise<RuntimeInstance[]> {
-  const endpoints = await Promise.all(
-    OPENAB_PROVIDERS.map((provider) => resolveTeamRuntimeEndpoints(teamId, provider)),
-  )
-  const reachable = new Set(endpoints.flat().map((endpoint) => endpoint.runtimeId))
+  const endpoints = await resolveTeamRuntimeEndpoints(teamId, 'all')
+  const reachable = new Set(endpoints.map((endpoint) => endpoint.runtimeId))
 
   return instances.map((instance) =>
     instance.kind === 'external' && instance.status === 'active' && !reachable.has(instance.id)

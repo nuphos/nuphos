@@ -56,7 +56,10 @@ const boundaries: Record<string, Record<string, unknown>> = {
     dialDeviceTunnel: (url: string) => new WebSocket(url),
     syncDeviceRegistration: noop,
   },
-  '../device-identity.ts': { readDeviceIdentity: () => ({ deviceId: 'test-device' }) },
+  '../device-identity.ts': {
+    readDeviceIdentity: () => ({ deviceId: 'test-device' }),
+    thisMachineDeviceIds: () => ['test-device'],
+  },
   '../device-metrics.ts': {
     readDeviceMetrics: async () => {
       samples += 1

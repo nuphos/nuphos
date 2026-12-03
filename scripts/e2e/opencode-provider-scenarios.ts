@@ -12,10 +12,10 @@ import {
   symlinkSync,
 } from 'node:fs'
 import { createServer } from 'node:http'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { artifacts, until } from './processes.ts'
+import { artifacts, home, until } from './processes.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -65,7 +65,7 @@ async function stub(name: string, asked: string[]): Promise<{ url: string; serve
 
 /** OpenCode from npm where this computer looks for it; one already there is used as it is. */
 function installOpenCode(): () => void {
-  const link = join(homedir(), '.local', 'bin', 'opencode')
+  const link = join(home, '.local', 'bin', 'opencode')
 
   if (existsSync(link)) return () => {}
   const dir = mkdtempSync(join(tmpdir(), 'nuphos-e2e-opencode-'))

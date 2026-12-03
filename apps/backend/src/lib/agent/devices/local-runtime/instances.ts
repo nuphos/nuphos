@@ -7,7 +7,7 @@ import { runtimePresenceStore } from './presence'
 import { agentInstanceSchema } from './protocol'
 import { DeviceRuntimeSocket } from './socket'
 
-import type { AgentInstance, RemovableAgent } from './protocol'
+import type { AgentInstance, LocalAgentProvider, RemovableAgent } from './protocol'
 import type { DeviceRuntimeSocketDeps } from './socket'
 
 /** The Claude Code tokens a computer found among the items shared with it; never a value. */
@@ -32,20 +32,41 @@ const vaultTokensSchema = z.object({
 
 export type VaultTokens = z.infer<typeof vaultTokensSchema>
 
+/** Every item shared with a computer, by owner (id and name) and item name; never a value. */
+const vaultSharedSchema = z.object({
+  vaults: z.array(z.string().max(64)).max(100),
+  items: z
+    .array(
+      z.object({
+        userId: z.string().max(64),
+        name: z.string().max(200),
+        item: z.string().max(128),
+      }),
+    )
+    .max(1000),
+})
+
+export type VaultShared = z.infer<typeof vaultSharedSchema>
+
 const responseSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
     instance: agentInstanceSchema.optional(),
-    display: z.number().int().min(0).max(255).optional(),
+    display: z.number().int().min(0).optional(),
     enabled: z.boolean().optional(),
     vault: vaultTokensSchema.optional(),
+    shared: vaultSharedSchema.optional(),
+    path: z.string().max(4096).optional(),
   }),
   z.object({ ok: z.literal(false), error: z.string().max(500) }),
 ])
 
 type Target = { userId: string; actorId: string; deviceId: string; teamId: string }
 type Options = { deps?: DeviceRuntimeSocketDeps; timeoutMs?: number }
-type Answer = { instance?: AgentInstance; display?: number; enabled?: boolean; vault?: VaultTokens }
+type Answer = Omit<Extract<z.infer<typeof responseSchema>, { ok: true }>, 'ok'>
+
+const invalid = () =>
+  new AppError(502, 'agent_instance_invalid_response', 'The computer returned an invalid answer.')
 
 /** One request over the device's own tunnel; the host answers once and closes. */
 function requestInstances(
@@ -54,6 +75,7 @@ function requestInstances(
     method:
       | 'create'
       | 'commit'
+      | 'install'
       | 'remove'
       | 'reset'
       | 'desktop'
@@ -61,6 +83,8 @@ function requestInstances(
       | 'autoInstall'
       | 'vaultTokens'
       | 'useVaultToken'
+      | 'vaultList'
+      | 'vaultGet'
   } & Record<string, unknown>,
   options: Options,
 ): Promise<Answer> {
@@ -106,13 +130,7 @@ function requestInstances(
           throw new Error('The computer returned a different agent instance')
         finish(undefined, response)
       } catch {
-        finish(
-          new AppError(
-            502,
-            'agent_instance_invalid_response',
-            'The computer returned an invalid answer.',
-          ),
-        )
+        finish(invalid())
       }
     })
     void socket.connect()
@@ -132,27 +150,25 @@ export async function createLocalAgentInstance(
     options,
   )
 
-  if (!created)
-    throw new AppError(
-      502,
-      'agent_instance_invalid_response',
-      'The computer returned an invalid answer.',
-    )
+  if (!created) throw invalid()
 
   return created
 }
 
-/**
- * Tells the host a sign-in succeeded; the host checks the login itself. An added agent
- * (named by its instance id) is kept from then on; the computer's own agent (named by its
- * provider) is listed signed in at once.
- */
+/** Tells the host a sign-in succeeded; the host checks the login itself. An added agent (named by
+ *  its instance id) is kept from then on; the computer's own (named by its provider) is listed
+ *  signed in at once. */
 export async function commitLocalAgentInstance(
   target: Target,
   agent: RemovableAgent,
   options: Options = {},
 ): Promise<void> {
   await requestInstances(target, { method: 'commit', ...agent }, options)
+}
+
+/** Has the computer install its own agent's missing CLI, which runs on after this answers. */
+export async function installLocalDefaultAgent(target: Target, provider: LocalAgentProvider) {
+  await requestInstances(target, { method: 'install', provider }, {})
 }
 
 /** Stops an agent and deletes what it stored. Removing a gone agent succeeds. */
@@ -191,12 +207,7 @@ export async function openLocalDesktop(
     { timeoutMs: 30_000, ...options },
   )
 
-  if (display === undefined)
-    throw new AppError(
-      502,
-      'agent_instance_invalid_response',
-      'The computer returned an invalid answer.',
-    )
+  if (display === undefined) throw invalid()
 
   return display
 }
@@ -209,12 +220,7 @@ export async function setLocalAutoInstall(
 ): Promise<{ enabled: boolean }> {
   const answer = await requestInstances(target, { method: 'autoInstall', enabled }, options)
 
-  if (typeof answer.enabled !== 'boolean')
-    throw new AppError(
-      502,
-      'agent_instance_invalid_response',
-      'The computer returned an invalid answer.',
-    )
+  if (typeof answer.enabled !== 'boolean') throw invalid()
 
   return { enabled: answer.enabled }
 }
@@ -237,12 +243,7 @@ export async function listLocalVaultTokens(
     { timeoutMs: 30_000, ...options },
   )
 
-  if (!vault)
-    throw new AppError(
-      502,
-      'agent_instance_invalid_response',
-      'The computer returned an invalid answer.',
-    )
+  if (!vault) throw invalid()
 
   return vault
 }
@@ -263,4 +264,36 @@ export async function useLocalVaultToken(
     { method: 'useVaultToken', instanceId, vault: token },
     { timeoutMs: 45_000, ...options },
   )
+}
+
+/** Every item shared with the computer, by owner and name; the computer lists them, never a value. */
+export async function listLocalVaultItems(
+  target: Target,
+  options: Options = {},
+): Promise<VaultShared> {
+  const { shared } = await requestInstances(target, { method: 'vaultList' }, options)
+
+  if (!shared) throw invalid()
+
+  return shared
+}
+
+/**
+ * Has the computer open one item shared with it, with its own key, into a file only its OS
+ * user can read. Only the file's path comes back; the value stays on the computer.
+ */
+export async function readLocalVaultItem(
+  target: Target,
+  ref: { owner: string; item: string },
+  options: Options = {},
+): Promise<string> {
+  const { path } = await requestInstances(
+    target,
+    { method: 'vaultGet', vault: ref },
+    { timeoutMs: 30_000, ...options },
+  )
+
+  if (!path) throw invalid()
+
+  return path
 }

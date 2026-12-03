@@ -129,7 +129,8 @@ fun ConversationScreen(
     // A chat named by a link before the list knew it: show it as a chat once its detail says so.
     if (session.isChannel) {
         ai.nuphos.android.ui.chats.ChannelScreen(sessionId = sessionId, onBack = onBack, onLink = rememberLinkHandler(nav),
-            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
+            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
+            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
         return
     }
     val auth = LocalAuthSession.current
@@ -189,7 +190,7 @@ fun ConversationScreen(
         store.pendingPrompt = null
         if (fresh && prompt != null) {
             session.send(prompt)
-        } else if (!session.loaded) {
+        } else if (session.needsLoad) {
             session.load()
         }
     }
@@ -264,6 +265,8 @@ fun ConversationScreen(
         )
     }
     val chatCanvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
+    var desktop by remember(session, store.workspaceRevision) { mutableStateOf(false) }
+    ai.nuphos.android.desktop.ConversationDesktopLayout(session, store, desktop, onClose = { desktop = false }) {
     Scaffold(
         containerColor = chatCanvas,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -299,7 +302,8 @@ fun ConversationScreen(
                             Icon(painterResource(R.drawable.ic_task_summary), stringResource(R.string.chat_summary_open))
                         }
                     }
-                    ConversationMenu(session, store, onBack, onChooseRuntime = { showAgent = true })
+                    ConversationMenu(session, store, onBack, onOpenDesktop = { desktop = true }, onOpenConversation = rememberLinkHandler(nav),
+                        onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } }, onChooseRuntime = { showAgent = true })
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = chatCanvas),
             )
@@ -558,6 +562,8 @@ fun ConversationScreen(
                 }
             }
         }
+    }
+
     }
 
     toolDetail?.let { part ->

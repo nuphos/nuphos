@@ -112,7 +112,10 @@ const inUse = async (dir, byHome) => {
     // No working directory: the process has exited, possibly an unreaped
     // zombie whose environ is unreadable. An unreadable process in the
     // runtime's tree counts as a user, since keeping a home is always safe;
-    // one outside it (a host's systemd --user) is not a session.
+    // one outside it (a host's systemd --user) is not a session, and neither
+    // is one that exits during the scan: its environ stops being readable
+    // before its working directory does, and by then it is gone or flagged
+    // PF_EXITING (0x4, the ninth field of /proc/<pid>/stat).
     const cwd = await fs
       .readlink('/proc/' + pid + '/cwd')
       .catch((err) => (err.code === 'ENOENT' || err.code === 'ESRCH' ? null : ''))
@@ -120,6 +123,8 @@ const inUse = async (dir, byHome) => {
     const env = await fs.readFile('/proc/' + pid + '/environ', 'utf8').catch(() => null)
     if (env === null || cwd === '') {
       if (!inTree) continue
+      const stat = await fs.readFile('/proc/' + pid + '/stat', 'utf8').catch(() => '')
+      if (!stat || stat.slice(stat.lastIndexOf(')') + 2).split(' ')[6] & 4) continue
       const comm = await fs.readFile('/proc/' + pid + '/comm', 'utf8').catch(() => '?')
       unreadable = pid + ' ' + comm.trim()
       return true

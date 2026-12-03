@@ -26,7 +26,7 @@ function deps(overrides: Partial<CliAutoUpdateDeps> = {}) {
     version: '0.22.0',
     home: mkdtempSync(path.join(tmpdir(), 'cli-auto-update-')),
     latest: async () => '0.23.0',
-    busy: () => false,
+    busy: async () => false,
     update: async () => {
       calls.update++
 
@@ -54,7 +54,7 @@ test('a computer with a newer CLI out and no task running updates itself, once',
 
 test('it waits while a task runs, and updates at the first check between turns (#4210)', async () => {
   let running = true
-  const { value, calls } = deps({ busy: () => running })
+  const { value, calls } = deps({ busy: async () => running })
 
   assert.equal(await checkCliUpdate(value), null)
   assert.equal(calls.update, 0)

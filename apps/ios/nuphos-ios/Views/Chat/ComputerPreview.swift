@@ -9,8 +9,6 @@ struct ComputerPreview: View {
     /// The conversation that asked: its display is reached through it.
     let sessionId: String
     let desktop: AgentConversation.ComputerDesktop
-    /// The Bot whose computer it is, named in the sign-in note.
-    let bot: String
     /// Answers the question with I'm done.
     let done: () -> Void
 
@@ -60,7 +58,7 @@ struct ComputerPreview: View {
             .disabled(live?.phase != .live)
             .opacity(live?.phase == .live ? 1 : 0.45)
             .accessibilityIdentifier("computer.takeOver")
-            Label(String(localized: "You sign in on \(desktop.title), \(bot)’s computer, and it stays signed in there. The site may email you about a sign-in from a new device."),
+            Label(String(localized: "You sign in on \(desktop.title), and it stays signed in there. The site may email you about a sign-in from a new device."),
                   systemImage: "checkmark.shield")
                 .font(Theme.Text.caption)
                 .foregroundStyle(Theme.muted)
@@ -81,7 +79,9 @@ struct ComputerPreview: View {
                     .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
             }
         }
+        // Full screen even where wide: beside this card, the desktop would be laid out inside it (#5557).
         .desktop($held)
+        .environment(\.desktopBeside, nil)
     }
 
     private func takeOver() {
@@ -91,7 +91,7 @@ struct ComputerPreview: View {
     }
 
     private func session(takingOver: Bool) -> DesktopSession {
-        let session = DesktopSession(teamId: teamId, sessionId: sessionId, token: store.token, display: desktop.display)
+        let session = DesktopSession(teamId: teamId, sessionId: sessionId, token: store.token, display: desktop.display, device: desktop.deviceId)
         session.takesOver = takingOver
         if takingOver { session.handOff = (desktop.title, done) }
         return session

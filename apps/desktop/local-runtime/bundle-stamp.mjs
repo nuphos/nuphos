@@ -34,6 +34,7 @@ export const RUNTIME_DIR = join(here, '../../runtime/image')
 export const OPENAB_DIR = join(here, '../../runtime/openab')
 export const RUNTIME_SOURCES = [
   'runtime-defaults.mjs',
+  'cmd-shell.mjs',
   'claude-login.mjs',
   'codex-login.mjs',
   'panel-job.mjs',
@@ -52,6 +53,7 @@ export const RUNTIME_SOURCES = [
   'pi-acp/package.json',
   'pi-acp/package-lock.json',
   'cursor-login.mjs',
+  'codebuddy-login.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'mcp-bridge-config.mjs',
@@ -71,6 +73,7 @@ export const RUNTIME_SOURCES = [
     'default-effort.mjs',
     'project-instructions.mjs',
     'ask-user-question.mjs',
+    'mcp-delivery.mjs',
   ].map((file) => `claude-agent-acp/${file}`),
   ...[
     'package.json',

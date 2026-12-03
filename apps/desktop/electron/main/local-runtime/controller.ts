@@ -62,6 +62,7 @@ export class LocalRuntimeController {
         {
           refreshDefault: (provider, restart, read) => this.refresh(restart, [provider], read),
           pauseDefault: this.whileStopped,
+          agents: this.agents,
         },
       )
     this.deps = deps
@@ -120,7 +121,7 @@ export class LocalRuntimeController {
 
     return [launches]
   }
-  /** Checks agents again; `signedIn` after a sign-in through Nuphos, to read their models now. */
+  /** Checks agents again; `signedIn` after a Nuphos sign-in, to read models without delaying its commit. */
   async refresh(restart = false, providers = this.providers, signedIn = false) {
     const userId = this.userId
 
@@ -146,7 +147,7 @@ export class LocalRuntimeController {
       providers.map(async (provider) => {
         if (restart || !this.agents[provider].process || moved.has(provider))
           await this.launch(provider)
-        else if (signedIn) await rereadModels(this.agents[provider])
+        else if (signedIn) void rereadModels(this.agents[provider])
       }),
     )
     await Promise.all(this.providers.map((provider) => this.usage.sample(provider)))
@@ -194,14 +195,13 @@ export class LocalRuntimeController {
   runtime(provider: LocalAgentProvider) {
     return this.agents[provider].runtime
   }
-  /**
-   * The running agent, for a stream that asks for it. One whose CLI is missing or gone (the
-   * Claude app deletes its old copy as it updates) is looked for again; nothing else would.
-   */
+  /** The running agent, for a stream that asks for it. One whose CLI is missing or gone is looked
+   *  for again (the Claude app deletes its old copy as it updates), unless it is being installed. */
   runtimeForStream(provider: LocalAgentProvider) {
     const agent = this.agents[provider]
     const path = cliPath(agent.cli)
 
+    if (agent.install?.installing) return null
     if (agent.cli?.installed !== false && (!path || executable(path))) return agent.runtime
     agent.recheck ??= this.launch(provider, true).finally(() => {
       agent.recheck = undefined

@@ -33,6 +33,9 @@ export const queryKeys = {
   /** Under `runtimeInstances`, so a change to the agents reads their status again too. */
   runtimeStatus: (teamId: string, runtimeId: string) =>
     [...queryKeys.runtimeInstances(teamId), runtimeId, 'status'] as const,
+  /** The model a runtime answers with by default. Under `runtimeInstances`, like its status. */
+  runtimeModel: (teamId: string, runtimeId: string) =>
+    [...queryKeys.runtimeInstances(teamId), runtimeId, 'model'] as const,
   runtimeMetrics: (teamId: string, runtimeId: string, hours: number) =>
     [...queryKeys.team(teamId), 'runtime-metrics', runtimeId, hours] as const,
   runtimeFallback: (teamId: string) => [...queryKeys.team(teamId), 'runtime-fallback'] as const,
@@ -46,6 +49,7 @@ export const queryKeys = {
   memories: (teamId: string, scope: string, state = 'live') =>
     [...queryKeys.memoryScope(teamId, scope), state] as const,
   webhooks: (teamId: string) => [...queryKeys.team(teamId), 'webhooks'] as const,
+  mcpServers: (teamId: string) => [...queryKeys.team(teamId), 'mcp-servers'] as const,
   grafanaInstances: (teamId: string) => [...queryKeys.team(teamId), 'grafana'] as const,
   /** Under `grafanaInstances`, so refreshing the bindings refreshes what was read through them. */
   grafana: (teamId: string, instanceId: string, ...rest: string[]) =>

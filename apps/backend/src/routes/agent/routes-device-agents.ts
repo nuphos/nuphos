@@ -7,6 +7,7 @@ import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import {
   createLocalAgentInstance,
+  installLocalDefaultAgent,
   removeLocalAgentInstance,
 } from '@/lib/agent/devices/local-runtime/instances'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
@@ -26,14 +27,14 @@ import { AppError } from '@/lib/errors'
 import { isTeamIdShape } from '@/lib/team-id'
 import { zv } from '@/lib/validate'
 
+import { existingAgent, ownPendingAgent } from './device-agent-host'
 import { vaultTokenDeps, vaultTokenRoutes } from './routes-device-vault-tokens'
 import { readTeamIdCandidate } from './team-scope'
 
+import type { HostDevice } from './device-agent-host'
 import type { VaultTokenDeps } from './routes-device-vault-tokens'
 import type { DeviceAccessLevel } from '@/lib/agent/devices/box-access'
-import type { LocalRuntimePresence } from '@/lib/agent/devices/local-runtime/presence'
 import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
-import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
@@ -56,6 +57,7 @@ export type DeviceAgentRouteDeps = {
   isMember: typeof isActiveTeamMember
   getPresence: ReturnType<typeof runtimePresenceStore>['get']
   createInstance: typeof createLocalAgentInstance
+  installDefault: typeof installLocalDefaultAgent
   removeInstance: typeof removeLocalAgentInstance
   forgetAgent: typeof removeDeviceAgent
   renameAgent: typeof renameDeviceAgent
@@ -64,36 +66,6 @@ export type DeviceAgentRouteDeps = {
   recordRemoval: typeof recordAgentRemoval
   settle: typeof settleIfConnected
 } & VaultTokenDeps
-
-export type HostDevice = {
-  target: { userId: string; actorId: string; deviceId: string; teamId: string }
-  device: AgentDevice
-  presence: LocalRuntimePresence
-}
-
-/** An agent the host already has, signed in or still pending. */
-function existingAgent({ device, presence }: HostDevice, instanceId: string): boolean {
-  return (
-    device.agents?.some((agent) => agent.instanceId === instanceId) === true ||
-    presence.status?.instances?.some((instance) => instance.instanceId === instanceId) === true
-  )
-}
-
-/** The caller added this agent and it never signed in, so cancelling its setup may remove it. */
-function ownPendingAgent({ device, presence, target }: HostDevice, instanceId: string): boolean {
-  const reported = presence.status?.instances?.find(
-    (instance) => instance.instanceId === instanceId,
-  )
-
-  return (
-    device.addedAgents?.some(
-      (entry) => entry.instanceId === instanceId && entry.userId === target.actorId,
-    ) === true &&
-    !device.agents?.some((agent) => agent.instanceId === instanceId) &&
-    // An older host reports no state, so only a reported pending one counts.
-    (!reported || reported.state === 'pending')
-  )
-}
 
 const isNotFound = (error: unknown) =>
   error instanceof Error && 'status' in error && error.status === 404
@@ -104,6 +76,7 @@ export function createDeviceAgentRoutes(
     isMember: isActiveTeamMember,
     getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
     createInstance: createLocalAgentInstance,
+    installDefault: installLocalDefaultAgent,
     removeInstance: removeLocalAgentInstance,
     ...vaultTokenDeps,
     forgetAgent: removeDeviceAgent,
@@ -172,6 +145,20 @@ export function createDeviceAgentRoutes(
         `Nuphos on this computer is too old to add ${runtimeLabel(body.provider)}. Update it there, then try again.`,
       )
     const { deviceId } = target
+
+    // Its sign-in is the computer's one OS sign-in, so adding it installs the computer's own.
+    if (body.provider === 'antigravity') {
+      await deps.installDefault(target, body.provider)
+
+      return c.json(
+        {
+          provider: body.provider,
+          label: runtimeLabel(body.provider),
+          runtimeId: localRuntimeId({ userId: device.userId, deviceId, provider: body.provider }),
+        },
+        201,
+      )
+    }
     const instanceId = body.instanceId ?? randomUUID()
     // The host answers an id it has as a retry, so only a new agent is noted, and before the
     // host makes it: a status report then never lists the agent without its addition.

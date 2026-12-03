@@ -32,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.automirrored.outlined.Reply
@@ -54,7 +53,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -111,7 +109,7 @@ import androidx.compose.ui.res.stringResource
 /** A chat opened from the list, a link or a notification. It never runs an agent turn. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Unit, onOpenTask: ((String) -> Unit)? = null) {
+fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Unit, onOpenTask: ((String) -> Unit)? = null, onOpenConnectors: () -> Unit = {}) {
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
     val teamId = store.selectedTeam?.id
@@ -162,7 +160,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
         ((viewerId != null && session.agents.any { it.sessionId == botFace.id && it.ownerId == viewerId }) || bot?.readAllowed == true)
     LaunchedEffect(bot, lifecycle) {
         if (bot == null) return@LaunchedEffect
-        if (!bot.loaded) bot.load()
+        if (bot.needsLoad) bot.load()
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { bot.pollWhileIdle() }
     }
     // Opens a Task over this chat, so Back returns here.
@@ -208,10 +206,9 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             canManage = bot.canManage)
     }
     var desktop by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
-    if (desktop && bot != null) ai.nuphos.android.desktop.DesktopScreen(bot, store) { desktop = false }
     var dock by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     if (dock && bot != null && bot.isOwner && bot.canManage) {
-        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store) { dock = false }
+        ai.nuphos.android.ui.chat.BrowserDockDialog(bot, store, onOpenDesktop = { desktop = true }, onOpenConversation = onLink, onOpenConnectors = onOpenConnectors) { dock = false }
     }
     // Posts never carry the Bot's tool calls, so what it made comes from its own conversation,
     // already read and polled above, and only for a viewer who may open it.
@@ -231,6 +228,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             isCurrent = { auth.aiAllowed && store.workspaceRevision == workspaceRevision && store.selectedTeam?.id == session.teamId },
             onDismiss = { switching = false })
     }
+    ai.nuphos.android.desktop.ConversationDesktopLayout(bot, store, desktop, onClose = { desktop = false }) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -284,7 +282,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
                     val consent = AiAccess.revision
                     ChannelTranscript(session, items, viewerId, onLink, allowed = {
                         AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed
-                    }, onSwitchAgent = { id -> if (id == bot?.sessionId) switching = true })
+                    })
                 }
             }
         }
@@ -304,6 +302,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             ChannelComposer(session)
         }
         }
+    }
     }
 }
 
@@ -474,7 +473,7 @@ private fun EmptyChat(faces: List<ai.nuphos.android.model.ChatFace>, title: Stri
 /** Newest at the bottom; the list opens there and keeps the reader's place while reading older posts. */
 @Composable
 internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>, viewerId: String?, onLink: (String) -> Unit, allowed: () -> Boolean = { true },
-                                downloads: TransferDownloads = remember { TransferDownloads() }, onSwitchAgent: ((String) -> Unit)? = null) {
+                                downloads: TransferDownloads = remember { TransferDownloads() }) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val connect = rememberQuestionConnect(session.open, allowed)
@@ -511,10 +510,10 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
             if (flashed == reply.id) flashed = null
         }
     }
-    // Opened from a wake-up's line: once loaded, go to the post it named. A post no longer
-    // loaded leaves the transcript at its newest post.
-    LaunchedEffect(session.loaded, reversed.size) {
-        if (!session.loaded) return@LaunchedEffect
+    // Opened from a wake-up's line: once read in this launch, go to the post it named (a kept read
+    // may not have it yet). A post no longer loaded leaves the transcript at its newest post.
+    LaunchedEffect(session.needsLoad, reversed.size) {
+        if (session.needsLoad) return@LaunchedEffect
         ChannelPostJump.pending.remove(session.channelId)?.let { id -> jump(ChannelReply(id, "", "")) }
     }
     // Your own send returns the transcript to the end.
@@ -524,7 +523,6 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         handledSubmission = session.lastSubmittedKey
     }
     val scrollToLatest = stringResource(R.string.chats_scroll_to_latest)
-    val uri = LocalUriHandler.current
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
@@ -542,16 +540,6 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         is ChannelItem.Paused -> PausedLine(item.text)
                         is ChannelItem.Record -> RecordLine(item.text)
                         is ChannelItem.AnsweredInInbox -> AnsweredInInboxLine(item.post.isMine(viewerId))
-                        is ChannelItem.ReplyFailed -> {
-                            val agentId = item.event.agentId
-                            // Only an agent's owner can move it, and only when the agent itself was the cause.
-                            val owned = session.agents.any { it.sessionId == agentId && it.ownerId == viewerId }
-                            ReplyFailedLine(item.event,
-                                onVerify = item.event.verifyUrl?.takeIf { item.actionable && owned }?.let { url -> { uri.openUri(url) } },
-                                onSwitch = onSwitchAgent?.takeIf { item.actionable && owned && item.event.cause in AGENT_CAUSES && agentId != null }
-                                    ?.let { switch -> { switch(agentId!!) } },
-                                onRetry = agentId?.takeIf { item.actionable && allowed() }?.let { id -> { session.retry(id, scope) } })
-                        }
                         is ChannelItem.Typing -> Unit
                         is ChannelItem.Card -> Box(Modifier.padding(top = 12.dp)) { ai.nuphos.android.ui.chat.ToolCardView(item.card) }
                         // A Bot's chat: what the Bot and the agents under it wait on, where it was asked.
@@ -722,31 +710,6 @@ private fun AnsweredInInboxLine(mine: Boolean) {
 private fun RecordLine(text: String) {
     Text(text, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("channel-record"),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-private val AGENT_CAUSES = setOf("usage_limit", "auth", "offline")
-
-/** An agent could not reply: what happened and why, when its usage returns, and the fixes: Verify, Switch runtime, Retry. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ReplyFailedLine(event: ai.nuphos.android.model.AgentConversationDetail.TimelineEvent, onVerify: (() -> Unit)?, onSwitch: (() -> Unit)?, onRetry: (() -> Unit)?) {
-    val resets = ai.nuphos.android.ui.agent.resetsInText(ai.nuphos.android.ui.agent.ResetsIn.of(event.resetsAt.takeIf { event.cause == "usage_limit" }))
-        ?.let { stringResource(R.string.chats_usage_resets, it) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-        .padding(horizontal = 14.dp, vertical = 10.dp).testTag("channel-reply-failed"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
-            Text(listOfNotNull(event.text, resets).joinToString(" "), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        // Three fixes do not fit a phone's width on one line, so they wrap.
-        if (onVerify != null || onSwitch != null || onRetry != null) FlowRow(Modifier.padding(start = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            onVerify?.let { OutlinedButton(onClick = it) { Text(stringResource(R.string.chats_verify_with_anthropic)) } }
-            onSwitch?.let { OutlinedButton(onClick = it) { Text(stringResource(R.string.chats_switch_runtime)) } }
-            onRetry?.let { TextButton(onClick = it) { Text(stringResource(R.string.chats_retry)) } }
-        }
-    }
 }
 
 /** A row new to the transcript rises into place once. System animation settings apply as to any animation. */

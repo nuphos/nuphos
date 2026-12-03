@@ -39,6 +39,7 @@ import { reportWorking, steer } from './fixture-steering.mjs'
 import { retune } from './fixture-retune.mjs'
 import { refuse } from './fixture-turn-refusals.mjs'
 import { CLAUDE_TURN_QUOTA, CLAUDE_TURN_USAGE } from './fixture-usage.mjs'
+import { visualize } from './fixture-visualize.mjs'
 
 const send = (message) =>
   process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
@@ -169,6 +170,7 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   if (text.includes('E2E_PERMISSION')) await permission(sessionId, marker)
   scriptedUpdates({ send, sessionId, text })
   fileLink({ send, sessionId, text })
+  visualize({ send, sessionId, text })
   scriptedPlan({ send, sessionId, text })
   if (text.includes('E2E_CALL')) await callNamed({ log, sessionId, text })
   if (text.includes('E2E_ACK_WORK')) await confirmWork({ log, sessionId, marker, text })

@@ -51,6 +51,8 @@ class ChatSession(
     private val steerRuntime: suspend (String, String, String, String) -> String = RuntimeApi::steer,
     private val readBypass: suspend (String, String) -> Boolean = AgentChatApi::bypass,
     private val readEvents: (okhttp3.Request) -> kotlinx.coroutines.flow.Flow<ai.nuphos.android.data.SseEvent> = { SseClient.events(it) },
+    private val kept: LaunchChats? = null,
+    private val writeTranscript: suspend (String, String, String, String, List<ChatMessage>, Int?) -> String? = AgentChatApi::putTranscript,
 ) {
     private val localSenders = ai.nuphos.android.model.LocalMessageSenders()
     private var localSenderKey: String? = null
@@ -76,7 +78,14 @@ class ChatSession(
     private var modelScopeActive = false
     private var modelViewCurrent: () -> Boolean = { false }
     private var modelScopeRevision = 0L
-    private var pausedModelPending: Map<String, String> = emptyMap()
+    // What an earlier launch still held, as iOS `ChatSession.pendingModelSettings` (#5613).
+    private var pausedModelPending: Map<String, String> = kept?.read(token, "$sessionId.model")
+        ?.let { runCatching { ai.nuphos.android.data.Http.json.decodeFromString(HELD_PICK, it) }.getOrNull() }
+        .orEmpty()
+    private fun keepHeld(pick: Map<String, String>) {
+        if (pick.isEmpty()) kept?.remove(token, "$sessionId.model")
+        else kept?.write(token, "$sessionId.model", ai.nuphos.android.data.Http.json.encodeToString(HELD_PICK, pick))
+    }
     private var modelRuntimeKey: Pair<String?, String?>? = null
     var modelSettings by mutableStateOf<ModelSettingsStore?>(null)
         private set
@@ -89,7 +98,7 @@ class ChatSession(
     }
     private fun resetModelSettings(preservePending: Boolean = false) {
         if (preservePending) modelSettings?.let { pausedModelPending = it.pending.toMap() }
-        else pausedModelPending = emptyMap()
+        else { pausedModelPending = emptyMap(); keepHeld(emptyMap()) }
         modelScopeRevision++
         modelSettings?.invalidate()
         modelSettings = null
@@ -101,6 +110,7 @@ class ChatSession(
             streaming = { isStreaming || runtimeObservation?.let { it.fresh(RuntimeObservation.now()) && it.phase !in setOf("idle", "dormant", "cancelled") } == true || submissionPending },
             read = { ai.nuphos.android.data.ModelSettingsApi.read(token, teamId, sessionId) },
             write = { id, value -> ai.nuphos.android.data.ModelSettingsApi.write(token, teamId, sessionId, id, value) },
+            held = ::keepHeld,
         ).also { it.restorePending(pausedModelPending) }
         pausedModelPending = emptyMap()
     }
@@ -324,7 +334,7 @@ class ChatSession(
     )
     internal fun activateQueue(current: () -> Boolean) { serverQueue.invalidate(); queueCurrent = current }
     internal fun deactivateQueue() { queueCurrent = { false }; serverQueue.invalidate() }
-    val canSubmit get() = serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
+    val canSubmit get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
     val canCancel get() = permissions.cancel && !cancelRequested && (if (isNative) runtimeObservation?.allows("cancel", RuntimeObservation.now()) == true else isStreaming)
     val runtimeLabel get() = if (isNative) {
         val observation = runtimeObservation
@@ -398,6 +408,15 @@ class ChatSession(
     var draftAccessInvalidated by mutableStateOf(false)
         private set
 
+    /**
+     * On screen is the read an earlier launch kept, until `load()` reads the chat again. Nothing can be
+     * sent until then, so the kept read is never written back over what the server holds.
+     */
+    var fromDevice by mutableStateOf(false)
+        private set
+    /** Not read yet in this launch: opening the chat reads it, even one already showing a kept read. */
+    val needsLoad get() = !loaded || fromDevice
+
     suspend fun load() {
         if (!hasAiAccess) return
         recallRows = emptySet()
@@ -409,6 +428,8 @@ class ChatSession(
             val watchReadRevision = watchRevision
             val detail = readDetail(token, teamId, sessionId)
             if (!hasAiAccess || detailGeneration != detailLoadGeneration) return
+            fromDevice = false
+            keep(detail)
             refreshMetadata(detail, observedAt, watchReadRevision)
             var msgs = detail.messages
             baseIndex = detail.messagesFirstIndex ?: 0
@@ -444,6 +465,43 @@ class ChatSession(
             loadError = e.message
             loaded = true
         }
+    }
+
+    /** What a read showed, for the next launch to open on; written off the main thread. */
+    private suspend fun keep(detail: AgentConversationDetail) {
+        val cache = kept ?: return
+        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cache.keep(token, sessionId, detail) } }
+            .exceptionOrNull()?.let { if (it is CancellationException) throw it }
+    }
+
+    /**
+     * Opens on the read an earlier launch kept, as a messaging app does; `load()` reads it again.
+     * Only what the read showed: nothing it said about a run, a runtime or a question still holds.
+     */
+    private fun openOnKept() {
+        if (!hasAiAccess) return
+        val detail = kept?.detail(token, sessionId) ?: return
+        isBot = detail.avatar != null && !detail.isChannel
+        shareable = detail.shareable ?: !isBot
+        isArchived = detail.archivedAt != null
+        readOnly = detail.readOnly ?: false
+        isOwner = detail.isOwner ?: false
+        manages = detail.canManage ?: isOwner
+        archives = detail.canArchive ?: manages
+        agentRuntime = detail.agentRuntime
+        runtimeId = detail.runtimeId
+        runtimeDeviceLabel = detail.runtimeLabel?.takeIf { it.isNotBlank() }
+        timelineEvents = detail.timelineEvents
+        detail.title?.takeIf { it.isNotEmpty() }?.let { title = it }
+        if (detail.isChannel) markChannel()
+        credentialAccess = CredentialSelection(detail.credentialAccess ?: JsonValue.Obj(emptyMap()))
+        followsBot = detail.credentialSource != null
+        baseIndex = detail.messagesFirstIndex ?: 0
+        messages = detail.messages
+        loaded = true
+        fromDevice = true
+        // What the server sent is never written back to it.
+        lastSyncedSignature = signature()
     }
 
     var uploadDraft by mutableStateOf<ComposerSubmission?>(null)
@@ -987,8 +1045,10 @@ class ChatSession(
         agentRuntime = detail.agentRuntime
         val key = runtimeId to agentRuntime
         if (modelRuntimeKey != key || (modelSettings == null && modelScopeActive)) {
+            // The first read keeps what an earlier launch held; a moved runtime drops it.
+            val first = modelRuntimeKey == null
             modelRuntimeKey = key
-            resetModelSettings()
+            resetModelSettings(preservePending = first)
         }
         runtimeDeviceLabel = detail.runtimeLabel?.takeIf { it.isNotBlank() }
         detail.runtimeState?.let { receiveRuntime(it, observedAt) }
@@ -1166,7 +1226,7 @@ class ChatSession(
         reconcileAdmission(detail)
         if (isStreaming) { recallRows = emptySet(); readTranscript = null; return }
         val serverTotal = (detail.messagesFirstIndex ?: 0) + detail.messages.size
-        if (isNative || serverTotal >= baseIndex + messages.size) adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0)
+        if (isNative || serverTotal >= baseIndex + messages.size) { adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0); keep(detail) }
         recordReadTranscript(detail)
         lastSyncedSignature = signature()
     }
@@ -1207,6 +1267,7 @@ class ChatSession(
                     adoptMessages(detail.messages, detail.messagesFirstIndex ?: 0)
                     recordReadTranscript(detail)
                     lastSyncedSignature = signature()
+                    keep(detail)
                 } else if (!isStreaming && messages == detail.messages) {
                     recordReadTranscript(detail)
                 } else {
@@ -1636,7 +1697,7 @@ class ChatSession(
         if (sig == lastSyncedSignature) return
         val wire = messages.map { it.forWire }
         try {
-            val skipped = AgentChatApi.putTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else (transcriptRebasedTo ?: baseIndex))
+            val skipped = writeTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else (transcriptRebasedTo ?: baseIndex))
             if (skipped in setOf("server_authoritative", "slack_bound")) serverOwnedTranscript = true
             lastSyncedSignature = sig
         } catch (e: AgentChatApi.Conflict.TranscriptOutOfSync) {
@@ -1647,7 +1708,7 @@ class ChatSession(
             }
             if (!hasAiAccess) return
             runCatching {
-                AgentChatApi.putTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else transcriptRebasedTo)
+                writeTranscript(token, teamId, sessionId, title, wire, if (transcriptFullResend) null else transcriptRebasedTo)
             }.onSuccess { lastSyncedSignature = sig }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -1744,7 +1805,9 @@ class ChatSession(
         private const val TAG = "nuphos.chat"
         private val GATEWAY = setOf(502, 503, 504, 520, 521, 522, 523, 524)
 
-        fun fresh(token: String, teamId: String, binding: ai.nuphos.android.data.RuntimeBinding? = null) = ChatSession(token, teamId, creationRuntimeBinding = binding).also { it.loaded = true }
+        /** A chat that does not exist yet. It keeps what it holds where every chat does (#5636). */
+        fun fresh(token: String, teamId: String, binding: ai.nuphos.android.data.RuntimeBinding? = null, kept: LaunchChats? = null) =
+            ChatSession(token, teamId, creationRuntimeBinding = binding, kept = kept).also { it.loaded = true }
 
         fun phaseLabel(phase: String?): String? = when (phase) {
             "request-accepted" -> Words(R.string.convtext_phase_starting)
@@ -1760,4 +1823,10 @@ class ChatSession(
             else -> null
         }
     }
+
+    // Last, once every property above holds its first value.
+    init { openOnKept() }
 }
+
+private val HELD_PICK = kotlinx.serialization.builtins.MapSerializer(
+    kotlinx.serialization.serializer<String>(), kotlinx.serialization.serializer<String>())

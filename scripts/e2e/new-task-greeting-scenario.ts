@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import { checkDropFrame } from './drop-overlay-scenarios.ts'
 import { LAPTOP, laptopOnline } from './laptop-fixture.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, pickInRow, pickInSubmenu } from './ui.ts'
@@ -14,6 +15,7 @@ export const newTaskGreetingScenario: Scenario = {
 
     try {
       await newTask(page)
+      await checkDropFrame(page, 'a new Task')
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       await pickInRow(page, LAPTOP, /Claude Code/)
       const banner = page.getByRole('status').filter({ hasText: `${LAPTOP}’s disk is almost full` })

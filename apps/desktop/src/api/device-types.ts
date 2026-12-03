@@ -122,6 +122,7 @@ export type LocalRuntimeState = {
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string
+  machineDeviceIds?: string[]
 }
 
 /** The agents a custom provider can stand in for: the CLI sign-ins, and OpenCode per runtime. */

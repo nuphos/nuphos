@@ -21,10 +21,9 @@ import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 
 @Composable
-fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> Unit, onChooseRuntime: (() -> Unit)? = null) {
+fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> Unit, onOpenDesktop: () -> Unit, onOpenConversation: (String) -> Unit, onOpenConnectors: () -> Unit, onChooseRuntime: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var open by remember(session, store.workspaceRevision) { mutableStateOf(false) }
-    var desktop by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var share by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var rename by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var archive by remember(session, store.workspaceRevision) { mutableStateOf(false) }
@@ -53,7 +52,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
             open = false
             share = true
         })
-        if (session.canOpenDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_desktop)) }, leadingIcon = { Icon(Icons.Outlined.DesktopWindows, null) }, onClick = { open = false; desktop = true })
+        if (session.canOpenDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_desktop)) }, leadingIcon = { Icon(Icons.Outlined.DesktopWindows, null) }, onClick = { open = false; onOpenDesktop() })
         if (session.isOwner && session.canManage) DropdownMenuItem(
             text = { Text(stringResource(R.string.chat_dock_browser_tabs)) },
             onClick = { open = false; dock = true },
@@ -75,8 +74,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
                 enabled = !busy && (!session.isBot || store.canArchiveBot(session.sessionId)), onClick = { open = false; archive = true })
     }
     }
-    if (dock && session.isOwner && session.canManage) BrowserDockDialog(session, store) { dock = false }
-    if (desktop) ai.nuphos.android.desktop.DesktopScreen(session, store) { desktop = false }
+    if (dock && session.isOwner && session.canManage) BrowserDockDialog(session, store, onOpenDesktop, onOpenConversation, onOpenConnectors) { dock = false }
     if (share && session.shareable) {
         val sharing = remember(session) { session.sharingState() }
         ShareSessionSheet(sharing, ConversationActions.shareUrl(session.teamId, session.sessionId)) { share = false }

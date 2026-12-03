@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
-import { answered, recordInChannel } from './decision-channel-reply'
+import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
 import { COMPUTER_OPTIONS, ownBody } from './tools-skilled/decision-tools'
@@ -135,10 +135,27 @@ export async function answerDecision(args: {
     throw new AppError(409, 'decision_already_answered', 'This question is no longer open')
   const who = { displayName: actor.displayName, owner: actor.id === conversation.userId }
   const answer = withHandBack(request, args.answer)
+  const asked = await placed(conversation, request)
 
-  await wakeAsker(conversation, request, teamId, answerNotice(request, answer, who))
-  if (request.channelId) await recordInChannel(conversation, request, answer, actor)
-  await tellAbout(conversation, request, answer, who, teamId)
+  await wakeAsker(conversation, asked, teamId, answerNotice(asked, answer, who))
+  if (asked.channelId) await recordInChannel(conversation, asked, answer, actor)
+  await tellAbout(conversation, asked, answer, who, teamId)
+}
+
+/**
+ * The question as asked in the owner's chat with the Bot, the only channel told of it: one asked
+ * before that rule may name a channel others read, which is dropped.
+ */
+async function placed(
+  conversation: AgentConversation,
+  request: InputRequest,
+): Promise<InputRequest> {
+  const { channelId, ...unplaced } = request
+
+  return channelId &&
+    channelId === (await ownerBotChat(conversation.sessionId, conversation.userId))
+    ? request
+    : unplaced
 }
 
 /**
@@ -164,7 +181,7 @@ export async function dismissDecision(args: {
 
   await wakeAsker(
     conversation,
-    request,
+    await placed(conversation, request),
     teamId,
     [
       `Your question (requestId ${request.id}) was dismissed by ${by}: no answer is coming.`,

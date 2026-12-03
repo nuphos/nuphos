@@ -8,6 +8,7 @@ import { runtimeIsExecuting, runtimeAllows } from '../../../lib/runtimeExecution
 import { cardAsides } from '../../../views/inbox/dismissQuestion'
 import { cardAnswers } from '../../../views/inbox/useInbox'
 import { PermissionResumeContext } from '../permissionResumeContext'
+import { VisualizePromptContext, useLocalPromptSeed } from '../visualize/visualizePromptContext'
 
 import { ChatColumn } from './ChatColumn'
 import { Composer } from './Composer'
@@ -89,6 +90,12 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
     [activeMessages, currentUserId, foreignChat],
   )
   const turnRetry = useFailedTurnRetry(activeTab, currentUserId, foreignChat, sendInActive)
+  // Visualizations and follow-up chips seed this conversation's own composer.
+  const prompt = useLocalPromptSeed(
+    pendingPromptReady,
+    onPromptConsumed,
+    Boolean(activeTab && !activeTab.readOnly),
+  )
   // Every message in the transcript receives these handlers. Stable identities
   // keep the messages memoized when this page renders again — opening the dock,
   // a background refresh — instead of rendering the whole transcript each time.
@@ -184,26 +191,28 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
               >
                 <TurnSwitchAgentContext.Provider value={turnSwitch}>
                   <TurnRetryContext.Provider value={turnRetry}>
-                    <RetainedConversations
-                      tabs={c.tabs}
-                      shown={shown}
-                      visible={c.visible && c.showingConversationPage}
-                      teamId={teamId}
-                      isTeamAdmin={isTeamAdmin}
-                      currentUrl={url}
-                      sidebar={isSidebarMode}
-                      composer={composer}
-                      onLoadEarlier={(tabId) => void loadEarlierMessages(tabId)}
-                      onMessageFeedback={handleMessageFeedback}
-                      // Only show docking where a sidebar host exists.
-                      onDockToSidebar={
-                        variant === 'page' && onDockToSidebar ? dockCurrentSession : undefined
-                      }
-                      activePlanCanAct={activePlanCanAct}
-                      onOpenNuphosLink={onOpenNuphosLink}
-                      onOpenAgentSettings={onOpenAgentSettings}
-                      onEditMessage={editMessage}
-                    />
+                    <VisualizePromptContext.Provider value={prompt.actions}>
+                      <RetainedConversations
+                        tabs={c.tabs}
+                        shown={shown}
+                        visible={c.visible && c.showingConversationPage}
+                        teamId={teamId}
+                        isTeamAdmin={isTeamAdmin}
+                        currentUrl={url}
+                        sidebar={isSidebarMode}
+                        composer={composer}
+                        onLoadEarlier={(tabId) => void loadEarlierMessages(tabId)}
+                        onMessageFeedback={handleMessageFeedback}
+                        // Only show docking where a sidebar host exists.
+                        onDockToSidebar={
+                          variant === 'page' && onDockToSidebar ? dockCurrentSession : undefined
+                        }
+                        activePlanCanAct={activePlanCanAct}
+                        onOpenNuphosLink={onOpenNuphosLink}
+                        onOpenAgentSettings={onOpenAgentSettings}
+                        onEditMessage={editMessage}
+                      />
+                    </VisualizePromptContext.Provider>
                   </TurnRetryContext.Provider>
                 </TurnSwitchAgentContext.Provider>
               </ConnectCardContext.Provider>
@@ -231,8 +240,8 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
                         agentMenu={agentMenu}
                         modelSession={modelSession}
                         bypassControl={bypassControl}
-                        pendingSeed={pendingPromptReady}
-                        onSeedConsumed={onPromptConsumed}
+                        pendingSeed={prompt.seed}
+                        onSeedConsumed={prompt.consumed}
                         sidebar={isSidebarMode}
                         dropRegisterRef={conversationDropRef}
                         draftKey={composerDraftKey(teamId, c.composerDraftId ?? shown.sessionId)}
@@ -264,8 +273,8 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
                       agentMenu={agentMenu}
                       modelSession={modelSession}
                       bypassControl={bypassControl}
-                      pendingSeed={pendingPromptReady}
-                      onSeedConsumed={onPromptConsumed}
+                      pendingSeed={prompt.seed}
+                      onSeedConsumed={prompt.consumed}
                       sidebar={isSidebarMode}
                       dropRegisterRef={conversationDropRef}
                       draftKey={composerDraftKey(teamId, c.composerDraftId ?? shown.sessionId)}

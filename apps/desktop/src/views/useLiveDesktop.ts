@@ -40,9 +40,9 @@ function awaitPicture(host: HTMLElement, shown: () => void, failed: () => void):
  */
 export function useLiveDesktop(
   id: string | undefined,
-  target: { teamId: string; sessionId: string | undefined; display: number },
+  target: { teamId: string; sessionId: string | undefined; display: number; deviceId?: string },
 ) {
-  const { teamId, sessionId, display } = target
+  const { teamId, sessionId, display, deviceId } = target
   const host = useRef<HTMLDivElement>(null)
   const rfbRef = useRef<RFB | null>(null)
   const channelRef = useRef<IpcVncChannel | null>(null)
@@ -58,7 +58,7 @@ export function useLiveDesktop(
     const attach =
       (Rfb: typeof RFB): DesktopAttach<null> =>
       (_link, { opened, closed }) => {
-        const channel = new IpcVncChannel(id).open({ teamId, sessionId, display })
+        const channel = new IpcVncChannel(id).open({ teamId, sessionId, display, deviceId })
         const rfb = new Rfb(element, channel as unknown as WebSocket, { shared: true })
 
         rfb.viewOnly = true
@@ -103,7 +103,7 @@ export function useLiveDesktop(
       stopped = true
       connection?.stop()
     }
-  }, [id, sessionId, teamId, display])
+  }, [id, sessionId, teamId, display, deviceId])
 
   /** Takes the desktop over, or hands it back to the agent. */
   const hold = (next: boolean) => {

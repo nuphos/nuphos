@@ -347,6 +347,33 @@ describe('local runtime tunnel', () => {
     expect(await installing()).toBe(true)
   })
 
+  test('the computer’s own agent shows in presence as soon as it installs, not at the next heartbeat', async () => {
+    const presence = createMemoryPresenceStore()
+    const desktop = await connectDesktop(createLocalTunnelBus(), presence, new Set(['t1']), {
+      recordAgents: async () => {},
+    })
+    const report = (antigravity: { installed: boolean; loggedIn: boolean; installing?: true }) =>
+      desktop.send({
+        t: 'status',
+        status: {
+          agents: {
+            'claude-code': { cli: { installed: true, loggedIn: true } },
+            antigravity: { cli: antigravity },
+          },
+        },
+      })
+    const installing = async () =>
+      (await presence.get(owner.userId, owner.deviceId))?.status?.agents.antigravity?.cli.installing
+
+    report({ installed: false, loggedIn: false })
+    for (let i = 0; i < 100 && !(await presence.get(owner.userId, owner.deviceId))?.status; i++)
+      await tick()
+    // The heartbeat is a minute away: only the status report itself can write this.
+    report({ installed: false, loggedIn: false, installing: true })
+    for (let i = 0; i < 100 && (await installing()) !== true; i++) await tick()
+    expect(await installing()).toBe(true)
+  })
+
   test('a newer connection from the same computer supersedes the old one', async () => {
     const bus = createLocalTunnelBus()
     const presence = createMemoryPresenceStore()

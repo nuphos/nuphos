@@ -56,62 +56,16 @@ describe('session timeline events', () => {
     })
   })
 
-  test('an agent that could not reply reads as the chat’s own line', () => {
-    const failed: ConversationTimelineEvent[] = [
-      { kind: 'agent_reply_failed', at, actorId: 'system', agentName: 'Ops', reason: 'No agent.' },
-      { kind: 'agent_reply_failed', at, actorId: 'system', agentName: 'Ops' },
-      {
-        kind: 'agent_reply_failed',
-        at,
-        actorId: 'system',
-        agentId: 'ops',
-        agentName: 'Ops',
-        cause: 'usage_limit',
-        reason: 'its Claude Code account hit its usage limit.',
-        resetsAt: '2026-11-10T16:00:00.000Z',
-      },
-      {
-        kind: 'agent_reply_failed',
-        at,
-        actorId: 'system',
-        agentId: 'ops',
-        agentName: 'Ops',
-        cause: 'usage_limit',
-        reason: 'its Claude Code account must be verified with Anthropic.',
-        verifyUrl: 'https://portal.anthropic.com/verify',
-      },
-    ]
+  test('an agent that could not reply is a record, not a line', () => {
+    const failed: ConversationTimelineEvent = {
+      kind: 'agent_reply_failed',
+      at,
+      actorId: 'system',
+      agentId: 'ops',
+    }
 
-    expect(serializeTimelineEvents(failed, people)).toEqual([
-      {
-        kind: 'agent_reply_failed',
-        at: at.toISOString(),
-        text: 'Ops couldn’t reply: No agent.',
-        cause: 'other',
-      },
-      {
-        kind: 'agent_reply_failed',
-        at: at.toISOString(),
-        text: 'Ops couldn’t reply.',
-        cause: 'other',
-      },
-      {
-        kind: 'agent_reply_failed',
-        at: at.toISOString(),
-        text: 'Ops couldn’t reply: its Claude Code account hit its usage limit.',
-        agentId: 'ops',
-        cause: 'usage_limit',
-        resetsAt: '2026-11-10T16:00:00.000Z',
-      },
-      {
-        kind: 'agent_reply_failed',
-        at: at.toISOString(),
-        text: 'Ops couldn’t reply: its Claude Code account must be verified with Anthropic.',
-        agentId: 'ops',
-        cause: 'usage_limit',
-        verifyUrl: 'https://portal.anthropic.com/verify',
-      },
-    ])
+    expect(serializeTimelineEvents([failed], people)).toEqual([])
+    expect(timelineEventUserIds([failed])).toEqual([])
   })
 
   test('an edit run in a fork links to the fork', () => {

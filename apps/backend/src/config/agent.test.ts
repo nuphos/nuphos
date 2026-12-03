@@ -1,0 +1,54 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+
+import { agentConfig } from './agent'
+
+const keys = [
+  'NODE_ENV',
+  'NUPHOS_LOCAL_STACK',
+  'NUPHOS_TURN_OFFLINE_GRACE_MS',
+  'NUPHOS_SESSION_REATTACH_DELAYS_MS',
+] as const
+const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
+
+afterEach(() => {
+  for (const key of keys) {
+    const value = previous[key]
+
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+})
+
+const shortened = (nodeEnv: string) => {
+  process.env.NODE_ENV = nodeEnv
+  process.env.NUPHOS_LOCAL_STACK = 'true'
+  process.env.NUPHOS_TURN_OFFLINE_GRACE_MS = '20000'
+  process.env.NUPHOS_SESSION_REATTACH_DELAYS_MS = '0,1000,2000'
+
+  return agentConfig()
+}
+
+describe('agent host away timers', () => {
+  test('a local stack may shorten them', () => {
+    const config = shortened('development')
+
+    expect(config.turnOfflineGraceMs).toBe(20_000)
+    expect(config.sessionReattachDelaysMs).toEqual([0, 1_000, 2_000])
+  })
+
+  test('production keeps the defaults', () => {
+    const config = shortened('production')
+
+    expect(config.turnOfflineGraceMs).toBe(60_000)
+    expect(config.sessionReattachDelaysMs).toEqual([0, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000])
+  })
+
+  test('a malformed delay list keeps the default', () => {
+    shortened('development')
+    process.env.NUPHOS_SESSION_REATTACH_DELAYS_MS = '0,soon,2000'
+
+    expect(agentConfig().sessionReattachDelaysMs).toEqual([
+      0, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000,
+    ])
+  })
+})

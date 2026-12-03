@@ -12,9 +12,9 @@ const COMPUTER = 'E2E full-disk computer'
 const layout = (page: Page) =>
   page.evaluate(() => {
     const front = (el: Element) => !el.closest('[inert]') && (el as HTMLElement).offsetParent
-    const scroller = [...document.querySelectorAll<HTMLElement>('.header-edge.selectable')].find(
-      front,
-    )!
+    const scroller = [
+      ...document.querySelectorAll<HTMLElement>('[data-takeover-area] .overflow-y-auto.selectable'),
+    ].find(front)!
 
     scroller.scrollTop = scroller.scrollHeight
     const newest = [...scroller.querySelectorAll('.group\\/post')].at(-1)

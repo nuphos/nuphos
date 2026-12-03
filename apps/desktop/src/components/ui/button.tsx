@@ -5,7 +5,7 @@ import { Children, forwardRef } from 'react'
 import { capCenterClass } from './input-group'
 
 export type ButtonVariant = 'primary' | 'neutral' | 'secondary' | 'ghost' | 'destructive'
-export type ButtonSize = 'icon-sm' | 'sm' | 'md' | 'lg'
+export type ButtonSize = 'icon-sm' | 'xs' | 'sm' | 'md' | 'lg'
 
 export type ButtonProps = Omit<BaseButton.Props, 'className'> & {
   variant?: ButtonVariant
@@ -22,8 +22,12 @@ const baseClasses =
   'focus-visible:ring-offset-surface-sheet ' +
   'disabled:cursor-not-allowed data-[disabled]:cursor-not-allowed'
 
+// Size classes are joined with clsx, not merged: a caller's h-/px-/text- class does
+// not reliably beat these (the stylesheet order decides), so add a size instead.
 const sizeClasses: Record<ButtonSize, string> = {
   'icon-sm': 'h-6 w-6 rounded-md p-0 text-[13px]',
+  // Compact, for an action inside a slim row such as the composer status banner.
+  xs: 'h-6 rounded-md px-2 text-[12px]',
   sm: 'h-8 rounded-lg px-2.5 text-[13px]',
   md: 'h-9 rounded-[10px] px-3 text-[14px]',
   lg: 'rounded-[10px] px-3.5 py-2.5 text-[16px]',

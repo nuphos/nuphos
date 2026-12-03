@@ -204,7 +204,7 @@ export function createCliBrowser(launch: () => Browser, harDir: string, pool?: s
 
   return async function run(call: BrowserCall): Promise<CuaToolResult> {
     if (!call.session) return failed('session is required.')
-    if (pool && humanHolds(pool, call.session)) return failed(HELD)
+    if (pool && humanHolds(pool)) return failed(HELD)
     const mine = [...tabs.values()].filter((t) => t.conversation === call.session)
 
     if (call.action === 'tabs')

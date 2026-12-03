@@ -21,13 +21,14 @@ import { channelUploadPart, resolveChannelFiles } from '@/lib/agent/channel-atta
 import { greetFromTask } from '@/lib/agent/bot-onboarding'
 import { withPresence } from '@/lib/agent/channel-agent-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
-import { postChannelMessage, wakeChannelAgents } from '@/lib/agent/channel-chat'
+import { postChannelMessage } from '@/lib/agent/channel-chat'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { AppError } from '@/lib/errors'
 
 import { buildConversationOwnerMap } from './conversation-view'
+import { postAsBot, readAsBot } from './routes-channels-bot'
 import {
   assertConversationSendable,
   readTeamIdCandidate,
@@ -196,22 +197,6 @@ channelRoutes.delete('/conversations/:sessionId/agents/:agentSessionId', async (
   return c.body(null, 204)
 })
 
-// Retry after an agent could not reply: it reads again what it has not read yet.
-channelRoutes.post('/conversations/:sessionId/agents/:agentSessionId/wake', async (c) => {
-  const teamId = await requireTeam(c)
-  const channel = channelOrNotFound(
-    await assertConversationSendable(c.req.param('sessionId'), c.get('userId'), teamId),
-  )
-  const agentSessionId = c.req.param('agentSessionId')
-
-  if (!channel.agentSessionIds?.includes(agentSessionId))
-    throw new AppError(404, 'not_found', 'This agent is not in the channel')
-  // A person's wake, as their post would be, but for this agent alone.
-  await wakeChannelAgents({ ...channel, teamId, agentSessionIds: [agentSessionId] }, undefined)
-
-  return c.body(null, 204)
-})
-
 // A file posted here, for anyone who can read the chat.
 channelRoutes.get('/conversations/:sessionId/attachments/:groupId', async (c) => {
   const teamId = await requireTeam(c)
@@ -222,10 +207,28 @@ channelRoutes.get('/conversations/:sessionId/attachments/:groupId', async (c) =>
   return c.json(await resolveChannelFiles(channel, c.req.param('groupId')))
 })
 
+// A Bot token's read of a channel its Bot is in (`routes-channels-bot`).
+channelRoutes.get('/conversations/:sessionId/channel-messages', async (c) => {
+  const botSessionId = c.get('cliToken')?.botSessionId
+
+  if (!botSessionId) throw new AppError(403, 'forbidden', 'Only a Bot token reads a channel here')
+
+  return c.json(await readAsBot(c, botSessionId))
+})
+
 // Records the message and wakes the channel's agents; each decides whether to answer.
 channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
+  const token = c.get('cliToken')
+
+  // A Bot token posts as its Bot, the way the Bot's own channel_post does.
+  if (token?.botSessionId) {
+    const text = requireText(body.text, 'text', MAX_MESSAGE_LENGTH)
+    const replyTo = typeof body.replyTo === 'number' ? body.replyTo : undefined
+
+    return c.json(await postAsBot(c, token.botSessionId, text, replyTo), 201)
+  }
   const teamId = await requireTeam(c, body)
   const channel = channelOrNotFound(
     await assertConversationSendable(c.req.param('sessionId'), userId, teamId),
