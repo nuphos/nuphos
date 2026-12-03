@@ -76,8 +76,11 @@ chat_sources=(
   nuphos-ios/Views/Theme.swift \
   nuphos-ios/Services/Passkeys.swift \
   nuphos-ios/Services/Chat/SSEClient.swift \
+  ShareSupport/SubmissionAdmission.swift \
+  nuphos-ios/Services/BotShareSuggestions.swift \
   nuphos-ios/Services/Chat/ChannelSession.swift)
-for chat_test in CancelledLoadTests ChannelPushTests ChannelWakeTests ExpiredFilesTests HeldFilesTests QueueHoldTests StaleLinksTests UploadProgressTests; do
+# A Bot the share sheet suggests, and a chat the share extension posts to (#5732).
+for chat_test in BotShareSuggestionTests CancelledLoadTests ChannelPushTests ChannelWakeTests ExpiredFilesTests HeldFilesTests QueueHoldTests StaleLinksTests UploadProgressTests; do
   swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
     -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
     "${chat_sources[@]}" "tests/$chat_test.swift" -o "$test_dir/$chat_test"
@@ -109,7 +112,6 @@ swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk
   nuphos-ios/Views/Components/AvatarView.swift \
   nuphos-ios/Views/Home/HomePage.swift \
   nuphos-ios/Views/Home/NewBox.swift \
-  ShareSupport/SubmissionAdmission.swift \
   ShareSupport/SharedShareSession.swift \
   "tests/$store_test.swift" -o "$test_dir/$store_test"
 "$test_dir/$store_test"

@@ -47,6 +47,9 @@ final class ChannelSession {
     var viewerId: String?
     var me: ChatMessage.Sender?
 
+    /// The share extension's identity check, run before a post leaves, as a Task's is.
+    @ObservationIgnored var admissionCheck: (() throws -> Void)?
+
     private let token: String
     private var revision: AgentConversationDetail.ChannelRevision?
     /// A resend of the same post reuses its id, so a post that did land is not doubled.
@@ -323,14 +326,20 @@ final class ChannelSession {
                 var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
                 if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
                 if let upload {
-                    let group = try await WorkspaceAPI.upload(
-                        token: token, team: teamId, attachments: upload.attachments, progress: upload.progress)
+                    let group = try await SubmissionAdmission.prepare(check: admissionCheck) {
+                        try await WorkspaceAPI.upload(
+                            token: token, team: teamId, attachments: upload.attachments, progress: upload.progress)
+                    }
                     body["upload"] = .string(group.groupId)
                 }
+                try admissionCheck?()
                 _ = try await AgentChatAPI.send(
                     "POST", "agent/conversations/\(channelId)/channel-messages",
                     query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue.object(body))
                 retry = nil
+                if let botId {
+                    BotShareSuggestions.donate(botId: botId, name: title, provider: faces.first { $0.id == botId }?.agent?.provider)
+                }
                 await refresh(force: true)
             } catch {
                 sending.removeAll { $0.id == id }

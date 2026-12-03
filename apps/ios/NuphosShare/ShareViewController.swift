@@ -3,6 +3,7 @@ import SwiftUI
 import Observation
 import Darwin
 import UniformTypeIdentifiers
+import Intents
 
 /// The extension only receives content. Editing and preparation use the same
 /// ChatComposerBar and ComposerSubmission implementation as the containing app.
@@ -35,6 +36,7 @@ final class ShareViewController: UIViewController {
         } catch { model.error = error.localizedDescription }
 
         model.discardFiles = { [weak self] in self?.cleanup() }
+        model.suggested = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
         let host = UIHostingController(rootView: ShareConversationView(model: model, cancel: { [weak self] in self?.cancelShare() }))
         addChild(host); view.addSubview(host.view); host.view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor), host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor), host.view.topAnchor.constraint(equalTo: view.topAnchor), host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
@@ -145,7 +147,7 @@ final class ShareViewController: UIViewController {
     }
     private func cancelShare() {
         guard !finished else { return }
-        finished = true; model.epoch = UUID(); model.cancelled = true; model.openChat?.session?.cancelSending(); model.store?.follow(nil); task?.cancel(); cleanup()
+        finished = true; model.epoch = UUID(); model.cancelled = true; model.openChat?.session?.cancelSending(); model.store?.follow(nil); model.store?.poll(nil); task?.cancel(); cleanup()
         extensionContext?.cancelRequest(withError: NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError))
     }
     private func cleanup() {
@@ -173,6 +175,10 @@ private final class ShareComposerModel {
     var cancelled = false
     var discardFiles: (() -> Void)?
     var identityInvalidated = false
+    /// The conversation a share sheet suggestion was for (#5732).
+    var suggested: String?
+    /// The Bot whose chat this share goes to: the suggestion's, or one picked from Bots.
+    var bot: String?
     var ready: Bool { loaded && store != nil && error == nil }
 
     func restore() async {
@@ -186,11 +192,31 @@ private final class ShareComposerModel {
             self.lease = lease
             try await auth.restoreForSharing(lease)
             let store = AgentStore(token: lease.token, loadsHistory: false)
-            if let user = auth.user { store.me = ChatMessage.Sender(name: user.name, avatarURL: user.avatarURL) }
+            if let user = auth.user { store.me = ChatMessage.Sender(name: user.name, avatarURL: user.avatarURL); store.userId = user.id }
             try await store.prepareForSharing(lease)
+            await store.loadChannels()
             self.lease = lease
             self.store = store
             error = nil
+            if let suggested {
+                bot = BotShareSuggestions.botId(for: suggested, bots: store.bots, chats: store.channels)
+                self.suggested = nil
+            }
+            await openBot()
+        } catch { self.error = error.localizedDescription }
+    }
+    /// The Bot's 1:1 chat, made if it has none, with what was shared in its composer.
+    func openBot() async {
+        guard let store, let botId = bot else { return }
+        do {
+            guard let channel = try await store.botChannel(botId: botId) else { return }
+            bot = nil
+            channel.unsent = ComposerSubmission(text: text, attachments: attachments)
+            channel.admissionCheck = { [weak self] in
+                guard let self, !cancelled else { throw CancellationError() }
+                try validateAdmission()
+            }
+            openChat = AgentPage.OpenChat(channel: channel)
         } catch { self.error = error.localizedDescription }
     }
     func validateAdmission() throws {
@@ -205,6 +231,7 @@ private final class ShareComposerModel {
                 catch {
                     openChat?.session?.cancelSending()
                     store?.follow(nil)
+                    store?.poll(nil)
                     if (error as? SharedShareSession.Failure).map({ if case .changed = $0 { return true }; return false }) == true {
                         identityInvalidated = true
                         text = ""; attachments = []; discardFiles?()
@@ -218,10 +245,10 @@ private final class ShareComposerModel {
     }
 }
 
-/// Polls and reads the conversation Sharing pushed. The app's HomeView does this
-/// for its open conversation, and the extension has no HomeView.
+/// Polls and reads the conversation or Bot chat Sharing pushed. The app's HomeView
+/// does this for its open one, and the extension has no HomeView.
 private struct FollowWhileShown: ViewModifier {
-    let session: ChatSession
+    let chat: AgentPage.OpenChat
     /// False once the share was cancelled or its identity is no longer valid.
     let permitted: Bool
     @Environment(AgentStore.self) private var store
@@ -239,6 +266,8 @@ private struct FollowWhileShown: ViewModifier {
 
     private func update() {
         let open = ShareFollowState(shown: shown, active: scenePhase == .active, permitted: permitted).isOpen
+        if let channel = chat.channel { return store.poll(open ? channel : nil) }
+        guard let session = chat.session else { return }
         store.unread.setReading(open, reader: reader, team: session.teamId, session: session.sessionId)
         if open { store.follow(session) } else { store.unfollow(session) }
     }
@@ -264,13 +293,16 @@ private struct ShareConversationView: View {
                     .environment(store)
                     .environment(model.auth)
                     .navigationDestination(item: $model.openChat) { chat in
-                        // Sharing only starts agent conversations, never chats.
-                        if let session = chat.session {
-                            ConversationView(session: session, initialPrompt: chat.prompt, temporaryDirectory: model.temporaryDirectory)
-                                .modifier(FollowWhileShown(session: session, permitted: model.ready && !model.cancelled))
-                                .environment(store)
-                                .environment(model.auth)
+                        Group {
+                            if let session = chat.session {
+                                ConversationView(session: session, initialPrompt: chat.prompt, temporaryDirectory: model.temporaryDirectory)
+                            } else if let channel = chat.channel {
+                                ChannelView(channel: channel)
+                            }
                         }
+                        .modifier(FollowWhileShown(chat: chat, permitted: model.ready && !model.cancelled))
+                        .environment(store)
+                        .environment(model.auth)
                     }
                 } else if let error = model.error {
                     ContentUnavailableView {
@@ -282,7 +314,18 @@ private struct ShareConversationView: View {
             }
             .navigationTitle(model.store?.selectedTeam?.name ?? String(localized: "New conversation"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
+                if model.ready, let bots = model.store?.bots.filter(\.isBot), !bots.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            ForEach(bots) { bot in
+                                Button(bot.displayTitle) { model.bot = bot.sessionId; Task { await model.openBot() } }
+                            }
+                        } label: { Label("Bots", systemImage: "person.2") }
+                    }
+                }
+            }
             .task { await model.monitorIdentity() }
         }
         .tint(Theme.heading)

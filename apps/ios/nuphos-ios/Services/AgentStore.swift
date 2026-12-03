@@ -805,7 +805,8 @@ final class AgentStore {
     }
 
     /// Strictly the containing app's workspace: no fallback to the first team,
-    /// and no conversation/favorites/history request on the share entry path.
+    /// and no conversation/favorites/history request here. The share extension
+    /// reads only its chats and Bots after this, to share to a Bot (#5732).
     func prepareForSharing(_ lease: SharedShareSession.Record) async throws {
         isShareEntry = true
         guard let context = lease.context else { throw SharedShareSession.Failure.workspace }
