@@ -1,5 +1,8 @@
 /** The connectors a new Bot's owner picked during onboarding, kept for its first chat. */
 export const onboardingConnectorNames = [
+  'Gmail',
+  'Google Drive',
+  'Google Calendar',
   'Linear',
   'Jira',
   'Asana',
@@ -10,6 +13,42 @@ export const onboardingConnectorNames = [
 ] as const
 
 export type OnboardingConnectorName = (typeof onboardingConnectorNames)[number]
+
+/** A small read-only first task per tool, in English and Traditional Chinese, as on iOS. */
+const TRY_TASKS: Record<OnboardingConnectorName, { en: string; zhTW: string }> = {
+  Gmail: {
+    en: 'sum up my three most recent emails without sending anything',
+    zhTW: '摘要我最近的三封信，只讀不寄',
+  },
+  'Google Drive': {
+    en: 'list up to three files I edited recently without changing anything',
+    zhTW: '列出我最近編輯過的最多三個檔案，不做任何修改',
+  },
+  'Google Calendar': {
+    en: 'list my next three events without changing anything',
+    zhTW: '列出我接下來的三個行程，不做任何修改',
+  },
+  Linear: { en: 'list up to three of my open issues', zhTW: '列出我手上最多三筆待辦事項' },
+  Jira: { en: 'list up to three tickets assigned to me', zhTW: '列出最多三張指派給我的工單' },
+  Asana: { en: 'list up to three of my open tasks', zhTW: '列出我手上最多三個未完成的任務' },
+  Trello: { en: 'sum up up to three cards on my boards', zhTW: '摘要我看板上最多三張卡片' },
+  Plaud: { en: 'sum up my most recent recording', zhTW: '摘要我最近的一段錄音' },
+  GitHub: {
+    en: 'list up to three recent pull requests or issues that need my attention',
+    zhTW: '列出最多三個需要我注意的 PR 或 issue',
+  },
+  Sentry: { en: 'list up to three recent unresolved errors', zhTW: '列出最多三個最近未解決的錯誤' },
+}
+
+/** What a tool's Try button sends once it is connected, in the onboarding language. */
+export function tryPrompt(name: OnboardingConnectorName, language: string) {
+  const task = TRY_TASKS[name]
+
+  if (language === 'zh-TW') return `${name} 已連接。請${task.zhTW}，用繁體中文說明。`
+  const spoken = new Intl.DisplayNames(['en'], { type: 'language' }).of(language) ?? language
+
+  return `${name} is connected. Please ${task.en}, and reply in ${spoken}.`
+}
 
 const storageKey = (channelId: string) => `nuphos.onboardingConnectors.${channelId}`
 

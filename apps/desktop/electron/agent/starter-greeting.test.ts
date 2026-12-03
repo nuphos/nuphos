@@ -7,7 +7,9 @@ const LOCALES = ['en', 'zh-TW', 'zh-CN', 'ja', 'ko', 'th', 'id', 'es']
 const INVITES: [string, readonly string[]][] = [
   ['no tool', []],
   ['only Linear', ['Linear']],
+  ['one other tool', ['Gmail']],
   ['other tools', ['GitHub', 'Notion']],
+  ['three tools', ['Gmail', 'Linear', 'Sentry']],
 ]
 // Box, gift and trial credit, in every language the greeting speaks.
 const BOX_WORDS =
@@ -54,11 +56,64 @@ test('the own-computer wording is the agreed English and Traditional Chinese', (
     [
       '歡迎！我是你的第一個 Bot，在這台電腦的 Claude Code 上工作，用的是你自己的帳號。你可以先交給我一件小事，看看 Bot 能怎麼幫你。',
       '我做的事會用到你自己的 Claude Code 方案，跟你平常自己用一樣。這台電腦要開著、連上網路，我才能回覆你。',
-      '你剛才選了GitHub、Notion。選下方想連接的工具，我們就能一起跑一個小任務。',
+      '你剛才選了 GitHub 和 Notion。選下方想連接的工具，我們就能一起跑一個小任務。',
     ].join('\n\n'),
   )
 })
 
 test('an unknown locale falls back to English', () => {
   assert.match(starterGreeting('fr', [], 'codex'), /^Welcome! I’m your first Bot/)
+})
+
+test('a single Google pick is named in every language, not greeted as nothing picked', () => {
+  for (const locale of LOCALES) {
+    for (const runtime of ['opencode', 'codex']) {
+      const text = starterGreeting(locale, ['Gmail'], runtime)
+      const none = starterGreeting(locale, [], runtime)
+
+      assert.ok(text.includes('Gmail'), `${locale}/${runtime}: ${text}`)
+      assert.notEqual(text, none)
+    }
+  }
+})
+
+test('one pick points at its own Connect button, in every language', () => {
+  const buttons: Record<string, string> = {
+    en: 'Connect Gmail',
+    'zh-TW': '「連接 Gmail」',
+    'zh-CN': '“连接 Gmail”',
+    ja: '「Gmail を接続」',
+    ko: '"Gmail 연결"',
+    th: '"เชื่อมต่อ Gmail"',
+    id: 'Hubungkan Gmail',
+    es: 'Conectar Gmail',
+  }
+
+  for (const locale of LOCALES) {
+    for (const runtime of ['opencode', 'claude-code']) {
+      const text = starterGreeting(locale, ['Gmail'], runtime)
+
+      assert.ok(text.includes(buttons[locale]), `${locale}/${runtime}: ${text}`)
+    }
+  }
+})
+
+const invitation = (locale: string, tools: string[]) =>
+  starterGreeting(locale, tools, 'opencode').split('\n\n').at(-1)
+
+test('several picks are listed as each language reads them', () => {
+  assert.match(invitation('en', ['Gmail', 'Linear']) ?? '', /^You picked Gmail and Linear\. /)
+  assert.match(
+    invitation('en', ['Gmail', 'Linear', 'Sentry']) ?? '',
+    /^You picked Gmail, Linear, and Sentry\. /,
+  )
+  assert.match(
+    invitation('zh-TW', ['Gmail', 'Linear', 'Sentry']) ?? '',
+    /^你剛才選了 Gmail、Linear 和 Sentry。/,
+  )
+  assert.match(
+    invitation('es', ['Gmail', 'Linear', 'Sentry']) ?? '',
+    /^Has elegido Gmail, Linear y Sentry\. /,
+  )
+  assert.match(invitation('ja', ['Gmail', 'Linear']) ?? '', /^Gmail と Linear を選びましたね。/)
 })
