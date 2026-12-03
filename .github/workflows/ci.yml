@@ -327,7 +327,18 @@ jobs:
           set -euo pipefail
           xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
             -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
-            -only-testing:nuphos-iosTests -parallel-testing-enabled YES \
+            -only-testing:nuphos-iosTests -skip-testing:nuphos-iosTests/PreviewIsolationTests \
+            -parallel-testing-enabled YES CODE_SIGNING_ALLOWED=NO test-without-building
+      # Preview mode, once installed, holds for the life of the process: it moves the API host,
+      # blocks the network and turns off the launch cache. Every other suite runs in the
+      # same process and at the same time, so this one gets a process of its own.
+      - name: Preview isolation tests
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
+            -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
+            -only-testing:nuphos-iosTests/PreviewIsolationTests \
             CODE_SIGNING_ALLOWED=NO test-without-building
       - name: Test the Mac Catalyst and script suites
         run: bash apps/ios/tests/run.sh
