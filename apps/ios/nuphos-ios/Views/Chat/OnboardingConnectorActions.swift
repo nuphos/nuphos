@@ -94,6 +94,11 @@ struct OnboardingConnectorActions: View {
 
     private func available(for connector: Item) async -> [CredentialCatalog.Item] {
         await store.loadCredentialOptions(force: true)
+        return loaded(for: connector)
+    }
+
+    /// The selectable credentials for `connector` in the options already loaded.
+    private func loaded(for connector: Item) -> [CredentialCatalog.Item] {
         let selectionKey = connector.connector == nil ? "personalCredentialIds" : CredentialCatalog.connectKeys[connector.key]
         return store.credentialCatalog?.answering([connector.key]).allItems.filter {
             $0.selectable && $0.provider.selectionKey == selectionKey
@@ -164,8 +169,9 @@ struct OnboardingConnectorActions: View {
               let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: target.teamId, sessionId: botId, tail: 1)
         else { return }
         let selection = CredentialSelection(json: detail.credentialAccess ?? .object([:]))
-        for item in items {
-            if await available(for: item).contains(where: selection.contains) { connected.insert(item.key) }
+        await store.loadCredentialOptions(force: true)
+        for item in items where loaded(for: item).contains(where: selection.contains) {
+            connected.insert(item.key)
         }
     }
 

@@ -114,6 +114,9 @@ const connectors: Record<OnboardingConnectorName, ConnectorFlow> = {
   },
 }
 
+/** How long a Connect button waits for the browser sign-in before it can be pressed again. */
+const SIGN_IN_WAIT_MS = 10 * 60 * 1000
+
 function buttonLabel(name: OnboardingConnectorName, connecting: boolean, connected: boolean) {
   if (connecting) return t('Connecting…')
 
@@ -152,10 +155,15 @@ export function OnboardingConnectorActions({
       setSigningIn(undefined)
       void bound(signingIn)
     }
+    // A sign-in left unfinished in the browser sends no deep link: give the button back.
+    const abandoned = window.setTimeout(() => setSigningIn(undefined), SIGN_IN_WAIT_MS)
 
     window.addEventListener(PERSONAL_CREDENTIALS_CHANGED, done)
 
-    return () => window.removeEventListener(PERSONAL_CREDENTIALS_CHANGED, done)
+    return () => {
+      window.clearTimeout(abandoned)
+      window.removeEventListener(PERSONAL_CREDENTIALS_CHANGED, done)
+    }
     // bound reads only state setters and props that do not change while signing in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signingIn])
@@ -176,8 +184,9 @@ export function OnboardingConnectorActions({
       const own = connectors[name].personal
 
       if (choices.length === 0 && own) {
+        // Waits for the deep link while the browser is open; without one, nothing is granted.
         setSigningIn(name)
-        await connectPersonalCredential(own, teamId)
+        if (!(await connectPersonalCredential(own, teamId))) setSigningIn(undefined)
       } else if (choices.length === 0) setBinding(name)
       else if (choices.length === 1) await grant(name, choices[0].id)
       else setChoosing({ name, choices })
@@ -263,11 +272,11 @@ export function OnboardingConnectorActions({
             <button
               key={name}
               type="button"
-              disabled={Boolean(active ?? binding)}
+              disabled={Boolean(active ?? binding ?? signingIn)}
               className="rounded-full border border-main bg-surface-sheet px-3 py-1 text-xs text-main transition-colors hover:bg-[linear-gradient(var(--color-state-hover),var(--color-state-hover))] disabled:opacity-50"
               onClick={() => (connected.includes(name) ? tryConnector(name) : void connect(name))}
             >
-              {buttonLabel(name, active === name, connected.includes(name))}
+              {buttonLabel(name, active === name || signingIn === name, connected.includes(name))}
             </button>
           ))}
       {Dialog && binding && (

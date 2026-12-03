@@ -48,7 +48,7 @@ test('the own-computer wording is the agreed English and Traditional Chinese', (
     [
       'Welcome! I’m your first Bot. I work in Codex on this computer, signed in with your own account, so you can give me a small task and see what a Bot can do.',
       'What I do uses your own Codex plan, just like when you use it yourself. This computer needs to be on and online for me to reply.',
-      'You picked Linear. Click Connect Linear below, and I’ll take a look at what’s on your to-do list.',
+      'You picked Linear. Click Connect Linear below, and we can try a small task together.',
     ].join('\n\n'),
   )
   assert.equal(
@@ -98,8 +98,9 @@ test('one pick points at its own Connect button, in every language', () => {
   }
 })
 
-const invitation = (locale: string, tools: string[]) =>
-  starterGreeting(locale, tools, 'opencode').split('\n\n').at(-1)
+const invitationOn = (locale: string, tools: string[], runtime: string) =>
+  starterGreeting(locale, tools, runtime).split('\n\n').at(-1) ?? ''
+const invitation = (locale: string, tools: string[]) => invitationOn(locale, tools, 'opencode')
 
 test('several picks are listed as each language reads them', () => {
   assert.match(invitation('en', ['Gmail', 'Linear']) ?? '', /^You picked Gmail and Linear\. /)
@@ -116,4 +117,36 @@ test('several picks are listed as each language reads them', () => {
     /^Has elegido Gmail, Linear y Sentry\. /,
   )
   assert.match(invitation('ja', ['Gmail', 'Linear']) ?? '', /^Gmail と Linear を選びましたね。/)
+})
+
+test('Linear takes the same single-pick path as every other tool', () => {
+  for (const locale of LOCALES) {
+    for (const runtime of ['opencode', 'codex']) {
+      const linear = invitationOn(locale, ['Linear'], runtime)
+      const github = invitationOn(locale, ['GitHub'], runtime)
+
+      assert.equal(linear, github.replaceAll('GitHub', 'Linear'), `${locale}/${runtime}`)
+    }
+  }
+})
+
+test('a Google pick says it signs in with the member’s own Google account', () => {
+  assert.equal(
+    invitation('en', ['Gmail']),
+    'You picked Gmail. Click Connect Gmail below to try a small task with your trial credit. Google tools sign in with your own Google account.',
+  )
+  assert.equal(
+    invitation('zh-TW', ['Google Calendar', 'Linear']),
+    '你剛才選了 Google Calendar 和 Linear。選下方想連接的工具，就能用試用額度跑一個小任務。Google 的工具會用你自己的 Google 帳號登入。',
+  )
+  for (const locale of LOCALES) {
+    for (const runtime of ['opencode', 'claude-code']) {
+      assert.match(
+        invitationOn(locale, ['Gmail'], runtime),
+        /Google .*Google/,
+        `${locale}/${runtime}`,
+      )
+      assert.doesNotMatch(invitationOn(locale, ['GitHub', 'Linear'], runtime), /Google/, locale)
+    }
+  }
 })

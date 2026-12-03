@@ -33,6 +33,8 @@ enum OnboardingConnectors {
     }
 
     /// Every tool the tour can offer, in Desktop's categories and order (connectorCategories.ts, personal first).
+    /// Only tools the phone can connect are listed: Slack, Discord, GitLab, Cloudflare and PostHog
+    /// join when the phone can finish their sign-in.
     static let tools: [Tool] = [
         Tool(key: "gmail", title: "Gmail", logo: "logo-gmail", group: "Personal", kind: .personal,
              task: "sum up your recent mail", taskZh: "整理最近的信",
@@ -46,12 +48,6 @@ enum OnboardingConnectors {
              task: "see what’s coming up on your calendar", taskZh: "看看接下來的行程",
              tryPrompt: "Google Calendar is connected. Please list my next three events without changing anything.",
              instruction: "list their next three events without changing anything"),
-        Tool(key: "slack", title: "Slack", logo: "logo-slack", group: "Communication", kind: .team,
-             task: "catch you up on recent messages", taskZh: "整理最近的訊息",
-             tryPrompt: "", instruction: "sum up a few recent messages without posting anything"),
-        Tool(key: "discord", title: "Discord", logo: "logo-discord", group: "Communication", kind: .team,
-             task: "catch you up on recent messages", taskZh: "整理最近的訊息",
-             tryPrompt: "", instruction: "sum up a few recent messages without posting anything"),
         Tool(key: "linear", title: "Linear", logo: "logo-linear", group: "Projects & tasks", kind: .team,
              task: "see what’s on your to-do list", taskZh: "看看手上有哪些待辦",
              tryPrompt: "Linear is connected. Please list up to three of my open issues.",
@@ -76,19 +72,10 @@ enum OnboardingConnectors {
              task: "catch you up on recent pull requests and issues", taskZh: "整理最近的 PR 和 issue",
              tryPrompt: "GitHub is connected. Please list up to three recent pull requests or issues that need my attention.",
              instruction: "list up to three recent pull requests or issues that need their attention"),
-        Tool(key: "gitlab", title: "GitLab", logo: "logo-gitlab", group: "Code", kind: .team,
-             task: "catch you up on recent merge requests", taskZh: "整理最近的 merge request",
-             tryPrompt: "", instruction: "list up to three recent merge requests"),
-        Tool(key: "cloudflare", title: "Cloudflare", logo: "logo-cloudflare", group: "Cloud", kind: .team,
-             task: "check on your sites", taskZh: "看看你的網站狀態",
-             tryPrompt: "", instruction: "list their zones without changing anything"),
         Tool(key: "sentry", title: "Sentry", logo: "logo-sentry", group: "Monitoring", kind: .team,
              task: "see which errors happened recently", taskZh: "看看最近發生了哪些錯誤",
              tryPrompt: "Sentry is connected. Please list up to three recent unresolved errors.",
              instruction: "list up to three recent unresolved errors"),
-        Tool(key: "posthog", title: "PostHog", logo: "logo-posthog", group: "Monitoring", kind: .team,
-             task: "sum up how your product is being used", taskZh: "整理產品的使用狀況",
-             tryPrompt: "", instruction: "sum up last week’s top events"),
     ]
 
     static func tool(_ key: String) -> Tool? { tools.first { $0.key == key } }

@@ -29,14 +29,12 @@ enum OnboardingConnectorsTests {
         check(groups.count == Set(groups).count, "each group appears once, got \(groups)")
         check(!groups.contains("Communication") && !groups.contains("Cloud"), "groups with nothing connectable are dropped")
 
-        // Every offered tool can be tried; the ones left out are exactly those with no phone sign-in.
+        // Every row can be connected and tried; tools without a phone sign-in are not in the table.
         for tool in OnboardingConnectors.tools {
-            let offered = OnboardingConnectors.isConnectable(tool, connectKeys: connectKeys)
-            check(offered != unconnectable.contains(tool.key), "\(tool.key) connectable: \(offered)")
-            if offered {
-                check(!tool.tryPrompt.key.isEmpty && !tool.task.isEmpty && !tool.taskZh.isEmpty && !tool.instruction.isEmpty,
-                      "\(tool.key) has a try prompt, task and instruction")
-            }
+            check(OnboardingConnectors.isConnectable(tool, connectKeys: connectKeys), "\(tool.key) is connectable")
+            check(!unconnectable.contains(tool.key), "\(tool.key) has no phone sign-in")
+            check(!tool.tryPrompt.key.isEmpty && !tool.task.isEmpty && !tool.taskZh.isEmpty && !tool.instruction.isEmpty,
+                  "\(tool.key) has a try prompt, task and instruction")
         }
 
         // Picks keep the table's order and drop stale picks of tools the tour no longer offers.
@@ -103,7 +101,7 @@ enum OnboardingConnectorsTests {
         if let data = FileManager.default.contents(atPath: catalogPath),
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let strings = json["strings"] as? [String: Any] {
-            for tool in OnboardingConnectors.tools where !tool.tryPrompt.key.isEmpty {
+            for tool in OnboardingConnectors.tools {
                 let entry = (strings[tool.tryPrompt.key] as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
                 for locale in ["zh-Hant", "zh-Hans", "ja", "ko", "th", "id", "es"] {
                     check(entry[locale] != nil, "\(tool.key)'s try prompt has \(locale)")

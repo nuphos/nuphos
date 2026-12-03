@@ -8,7 +8,8 @@ type Words = {
   introduction: string
   trial: string
   none: string
-  linear: string
+  /** Added after the invitation when a picked tool is the member's own Google account. */
+  google: string
   one: (name: string) => string
   picked: (names: string) => string
 }
@@ -25,8 +26,7 @@ const WORDS: Record<string, Words> = {
     trial:
       'This Box is yours to try for now. When you want to keep going, I can help you connect your own AI subscription, or use this computer you’re on right now.',
     none: 'What would you like to try first?',
-    linear:
-      'You picked Linear. Click Connect Linear below to try using your trial credit to see what’s on your to-do list.',
+    google: ' Google tools sign in with your own Google account.',
     one: (name) =>
       `You picked ${name}. Click Connect ${name} below to try a small task with your trial credit.`,
     picked: (names) =>
@@ -39,7 +39,7 @@ const WORDS: Record<string, Words> = {
     trial:
       '這台 Box 是暫時給你試用的。等你想繼續使用，我可以帶你連接自己的 AI 訂閱，或直接使用你現在這台電腦。',
     none: '想先試哪件小事？',
-    linear: '你剛才選了 Linear。點下方的「連接 Linear」，我就能用試用額度幫你看看手上有哪些待辦。',
+    google: 'Google 的工具會用你自己的 Google 帳號登入。',
     one: (name) => `你剛才選了 ${name}。點下方的「連接 ${name}」，就能用試用額度跑一個小任務。`,
     picked: (names) => `你剛才選了 ${names}。選下方想連接的工具，就能用試用額度跑一個小任務。`,
   },
@@ -50,7 +50,7 @@ const WORDS: Record<string, Words> = {
     trial:
       '这台 Box 是暂时给你试用的。等你想继续使用，我可以帮你连接自己的 AI 订阅，或直接使用你现在这台电脑。',
     none: '想先试哪件小事？',
-    linear: '你刚才选了 Linear。点下方的“连接 Linear”，我就能用试用额度帮你看看手上有哪些待办。',
+    google: 'Google 的工具会用你自己的 Google 账号登录。',
     one: (name) => `你刚才选了 ${name}。点下方的“连接 ${name}”，就能用试用额度跑一个小任务。`,
     picked: (names) => `你刚才选了 ${names}。选下方想连接的工具，就能用试用额度跑一个小任务。`,
   },
@@ -61,8 +61,7 @@ const WORDS: Record<string, Words> = {
     trial:
       'この Box はお試し用です。続けて使いたくなったら、ご自身の AI サブスクリプションをつなぐか、いま使っているこのコンピュータを使えるようにお手伝いします。',
     none: 'まず何を試してみますか？',
-    linear:
-      'Linear を選びましたね。下の「Linear を接続」をクリックすると、試用クレジットであなたの ToDo を確認できます。',
+    google: 'Google のツールは、ご自身の Google アカウントでログインします。',
     one: (name) =>
       `${name} を選びましたね。下の「${name} を接続」をクリックすると、試用クレジットで小さな作業を試せます。`,
     picked: (names) =>
@@ -75,8 +74,7 @@ const WORDS: Record<string, Words> = {
     trial:
       '이 Box는 체험용이에요. 계속 사용하고 싶을 때 내 AI 구독을 연결하거나, 지금 쓰고 있는 이 컴퓨터를 사용하도록 도와드릴게요.',
     none: '먼저 어떤 일을 해 볼까요?',
-    linear:
-      'Linear를 고르셨네요. 아래 "Linear 연결"을 클릭하면 체험 크레딧으로 할 일 목록을 확인해 드릴게요.',
+    google: ' Google 도구는 본인의 Google 계정으로 로그인해요.',
     one: (name) =>
       `${name}을(를) 고르셨네요. 아래 "${name} 연결"을 클릭하면 체험 크레딧으로 작은 작업을 해 볼 수 있어요.`,
     picked: (names) =>
@@ -89,8 +87,7 @@ const WORDS: Record<string, Words> = {
     trial:
       'Box เครื่องนี้ให้คุณทดลองใช้ชั่วคราว เมื่ออยากใช้งานต่อ ฉันช่วยเชื่อมต่อการสมัครสมาชิก AI ของคุณเอง หรือใช้คอมพิวเตอร์เครื่องที่คุณใช้อยู่ตอนนี้ได้',
     none: 'อยากลองงานไหนก่อนดี?',
-    linear:
-      'คุณเลือก Linear คลิก "เชื่อมต่อ Linear" ด้านล่าง แล้วฉันจะใช้เครดิตทดลองดูว่าคุณมีงานอะไรค้างอยู่บ้าง',
+    google: ' เครื่องมือของ Google จะลงชื่อเข้าใช้ด้วยบัญชี Google ของคุณเอง',
     one: (name) =>
       `คุณเลือก ${name} คลิก "เชื่อมต่อ ${name}" ด้านล่าง แล้วลองงานเล็ก ๆ ด้วยเครดิตทดลองได้เลย`,
     picked: (names) =>
@@ -103,8 +100,7 @@ const WORDS: Record<string, Words> = {
     trial:
       'Box ini untuk dicoba dulu. Saat Anda ingin lanjut, saya bisa membantu menghubungkan langganan AI Anda sendiri, atau memakai komputer yang sedang Anda gunakan sekarang.',
     none: 'Apa yang ingin Anda coba dulu?',
-    linear:
-      'Anda memilih Linear. Klik Hubungkan Linear di bawah untuk memakai kredit uji coba melihat daftar tugas Anda.',
+    google: ' Alat Google masuk dengan akun Google Anda sendiri.',
     one: (name) =>
       `Anda memilih ${name}. Klik Hubungkan ${name} di bawah untuk mencoba tugas kecil dengan kredit uji coba Anda.`,
     picked: (names) =>
@@ -117,14 +113,16 @@ const WORDS: Record<string, Words> = {
     trial:
       'Este Box es para que lo pruebes por ahora. Cuando quieras seguir, te ayudo a conectar tu propia suscripción de IA o a usar esta computadora que estás usando ahora.',
     none: '¿Qué te gustaría probar primero?',
-    linear:
-      'Has elegido Linear. Haz clic en Conectar Linear abajo para usar tu crédito de prueba y ver tus tareas pendientes.',
+    google: ' Las herramientas de Google inician sesión con tu propia cuenta de Google.',
     one: (name) =>
       `Has elegido ${name}. Haz clic en Conectar ${name} abajo para probar una tarea pequeña con tu crédito de prueba.`,
     picked: (names) =>
       `Has elegido ${names}. Elige abajo una herramienta para conectarla y prueba una tarea pequeña con tu crédito de prueba.`,
   },
 }
+
+/** The tools that sign in to the member's own Google account rather than a team connector. */
+const GOOGLE_TOOLS = new Set(['Gmail', 'Google Drive', 'Google Calendar'])
 
 /** "A and B", "A, B, and C": every name is a tool with a Connect button below (connectableTools). */
 function listNames(names: readonly string[], [between, two, last]: Words['list']) {
@@ -136,11 +134,12 @@ function listNames(names: readonly string[], [between, two, last]: Words['list']
 /** What to do first: ask when nothing was picked, else point at the picked tools' Connect buttons. */
 function invite(connectors: readonly string[], words: Words, local: LocalWords | null) {
   if (!connectors.length) return words.none
-  if (connectors.length > 1)
-    return (local?.picked ?? words.picked)(listNames(connectors, words.list))
-  if (connectors[0] === 'Linear') return local?.linear ?? words.linear
+  const google = connectors.some((name) => GOOGLE_TOOLS.has(name)) ? words.google : ''
 
-  return (local?.one ?? words.one)(connectors[0])
+  if (connectors.length > 1)
+    return (local?.picked ?? words.picked)(listNames(connectors, words.list)) + google
+
+  return (local?.one ?? words.one)(connectors[0]) + google
 }
 
 /**
