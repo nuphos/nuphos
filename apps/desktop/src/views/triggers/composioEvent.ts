@@ -15,7 +15,9 @@ const EVENT_SUMMARIES: Partial<Record<string, () => string>> = {
  * account) reads in place of a schedule. An event this build does not know is
  * still described, so a newer backend never shows a webhook's text.
  */
-export function composioEventSummary(composio: AgentTriggerComposio | undefined): string {
+export function composioEventSummary(
+  composio: Pick<AgentTriggerComposio, 'event' | 'config'> | undefined,
+): string {
   const minutes = composio?.config?.minutesBeforeStart
 
   if (composio?.event === 'google-calendar.event_starting_soon' && typeof minutes === 'number') {
