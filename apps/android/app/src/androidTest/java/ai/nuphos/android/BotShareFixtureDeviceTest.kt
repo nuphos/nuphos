@@ -7,6 +7,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -18,10 +26,13 @@ import ai.nuphos.android.model.Team
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
+import ai.nuphos.android.session.BotShareShortcuts
 import ai.nuphos.android.session.ComposerDrafts
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.chat.ChatComposer
 import ai.nuphos.android.ui.chat.NewTaskSheet
+import ai.nuphos.android.ui.chat.SendRequest
 import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.cancel
 import okhttp3.OkHttpClient
@@ -38,7 +49,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A share can go to one of the viewer's Bots instead of a new task (#5751): the New task sheet
- * offers them, and the chosen Bot's 1:1 chat opens with the shared words in its composer.
+ * offers them, and the chosen Bot's 1:1 chat opens with the shared words in its composer. The share
+ * sheet suggests a Bot only while it is listed and the viewer is signed in.
  * HTTP is synthetic and socket-free; nothing is posted.
  */
 @RunWith(AndroidJUnit4::class)
@@ -52,6 +64,7 @@ class BotShareFixtureDeviceTest {
     private var auth: AuthSession? = null
     private var savedAccess: Any? = null
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuphosApplication
+    private val shortcutScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
 
     @Suppress("UNCHECKED_CAST") private fun access() = AiAccess::class.java.getDeclaredField("state")
         .also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
@@ -97,6 +110,9 @@ class BotShareFixtureDeviceTest {
     }
 
     @After fun after() {
+        shortcutScope.cancel()
+        BotShareShortcuts.forgetAll(app)
+        app.incomingShares.cancel()
         auth?.composerDrafts?.clear()
         auth?.let { (AuthSession::class.java.getDeclaredField("scope").also { f -> f.isAccessible = true }
             .get(it) as kotlinx.coroutines.CoroutineScope).cancel() }
@@ -107,7 +123,7 @@ class BotShareFixtureDeviceTest {
         originals.forEach { (name, client) -> Http::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(null, client) }
     }
 
-    private fun render(forShare: Boolean, dark: Boolean = false, chatDraft: String? = null) {
+    private fun signIn(chatDraft: String? = null): AuthSession {
         val auth = AuthSession(app, app.tokenStore).also { auth = it }
         AuthSession::class.java.getDeclaredField("token").also { it.isAccessible = true }.set(auth, token)
         @Suppress("UNCHECKED_CAST") (AuthSession::class.java.getDeclaredField("state\$delegate")
@@ -116,11 +132,31 @@ class BotShareFixtureDeviceTest {
         auth.composerDrafts.onIdentity(NuphosUser.preview.id)
         auth.composerDrafts.clear()
         chatDraft?.let { auth.composerDrafts.bind(NuphosUser.preview.id, team.id, ComposerDrafts.Destination.Chat("chat-scout"))!!.write(it) }
+        return auth
+    }
+
+    /** A system share of [text], waiting for New task as MainActivity leaves one. */
+    private fun pendingShare(text: String) {
+        kotlinx.coroutines.runBlocking {
+            app.incomingShares.identityReset()
+            app.incomingShares.bindAccount(NuphosUser.preview.id)
+            app.incomingShares.cancel()
+            app.incomingShares.awaitIdle()
+            val id = requireNotNull(app.incomingShares.begin(NuphosUser.preview.id))
+            app.incomingShares.loaded(id, text, emptyList())
+            assertTrue(app.incomingShares.choose(id, ComposerDrafts.Key(NuphosUser.preview.id, team.id, ComposerDrafts.Destination.NewChat)))
+        }
+        compose.waitUntil(8_000) { app.incomingShares.state.value?.destination != null }
+    }
+
+    private fun render(share: String?, dark: Boolean = false, chatDraft: String? = null) {
+        val auth = signIn(chatDraft)
+        share?.let(::pendingShare)
         compose.setContent {
             NuphosTheme(darkTheme = dark) { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                 val nav = rememberNavController()
                 NavHost(nav, startDestination = "home") {
-                    composable("home") { NewTaskSheet(nav, forShare = forShare) {} }
+                    composable("home") { NewTaskSheet(nav) {} }
                     composable("channel/{id}") { entry ->
                         val id = entry.arguments?.getString("id").orEmpty()
                         Text("Opened $id")
@@ -146,8 +182,10 @@ class BotShareFixtureDeviceTest {
     }
 
     private fun shareToScout(dark: Boolean, chatDraft: String? = null, expected: String = SHARED, shotName: String? = null) {
-        render(forShare = true, dark = dark, chatDraft = chatDraft)
-        compose.onNode(hasSetTextAction()).performTextReplacement(SHARED)
+        render(share = SHARED, dark = dark, chatDraft = chatDraft)
+        // The share lands in New task first, as it does from the system share sheet.
+        compose.waitUntil(8_000) { app.incomingShares.state.value == null &&
+            compose.onAllNodes(hasSetTextAction() and hasText(SHARED)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("new-task-bots").assertIsEnabled().performClick()
         compose.onNodeWithText("Scout").assertIsDisplayed()
         compose.onNodeWithText("Ledger").assertIsDisplayed()
@@ -174,9 +212,73 @@ class BotShareFixtureDeviceTest {
         shareToScout(dark = true, chatDraft = "Earlier draft", expected = "$SHARED\n\nEarlier draft", shotName = "06-bot-chat-with-draft-dark")
 
     @Test fun aNewTaskWithoutAShareOffersNoBots() {
-        render(forShare = false)
+        render(share = null)
         compose.onNodeWithTag("new-task-bots").assertDoesNotExist()
         compose.onNodeWithTag("new-task-cancel").assertIsDisplayed()
+    }
+
+    /** A hand-off the composer does not complete ends in `refused`, which is what frees the sheet's Bots menu. */
+    @Test fun aRefusedHandOffIsResolvedAndKeepsTheWords() {
+        val auth = signIn()
+        var request by mutableStateOf<SendRequest?>(null)
+        var refused = 0
+        val offered = mutableListOf<String>()
+        compose.setContent {
+            NuphosTheme { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
+                Column {
+                    Button(onClick = {}, enabled = request == null, modifier = Modifier.testTag("bots")) { Text("Bots") }
+                    ChatComposer(isStreaming = false, onSend = { false }, canSubmit = false, sendRequest = request)
+                }
+            } }
+        }
+        compose.onNode(hasSetTextAction()).performTextInput(SHARED)
+        compose.runOnIdle {
+            lateinit var refusing: SendRequest
+            refusing = SendRequest(refused = { refused++; if (request === refusing) request = null }) { offered += it.text; false }
+            request = refusing
+        }
+        compose.waitUntil(8_000) { refused == 1 }
+        compose.onNodeWithTag("bots").assertIsEnabled()
+        compose.onNode(hasSetTextAction() and hasText(SHARED)).assertExists()
+        assertEquals(listOf(SHARED), offered)
+        // Accepted: nothing to resolve, and the words have moved on.
+        compose.runOnIdle {
+            lateinit var accepting: SendRequest
+            accepting = SendRequest(refused = { refused++ }) { offered += it.text; request = null; true }
+            request = accepting
+        }
+        compose.waitUntil(8_000) { offered.size == 2 && compose.onAllNodes(hasSetTextAction() and hasText(SHARED)).fetchSemanticsNodes().isEmpty() }
+        compose.runOnIdle { assertEquals(1, refused) }
+        assertEquals(emptyList<String>(), writes.toList())
+    }
+
+    private fun botShortcuts() = ShortcutManagerCompat.getShortcuts(app,
+        ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED)
+        .map { it.id }.filter { BotShareShortcuts.botId(it) != null }.sorted()
+
+    private fun push(vararg botIds: String) {
+        val scout = store.bots.first { it.sessionId == "bot-scout" }
+        compose.runOnIdle { botIds.forEach { BotShareShortcuts.push(app, scout.copy(sessionId = it), team.id, "chat-$it", shortcutScope) { true } } }
+        compose.waitUntil(8_000) { botShortcuts() == botIds.map(BotShareShortcuts::id).sorted() }
+    }
+
+    @Test fun signingOutForgetsEveryBotShortcut() {
+        render(share = null)
+        push("bot-scout", "bot-ledger")
+        // The application's own identity-reset hook, as sign-out runs it.
+        compose.runOnIdle { app.authSession.onIdentityReset() }
+        assertEquals(emptyList<String>(), botShortcuts())
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+    }
+
+    @Test fun aBotsListingForgetsBotsItNoLongerHas() {
+        render(share = null)
+        // An archived Bot, or one from another team: not in this workspace's listing.
+        push("bot-scout", "bot-gone")
+        compose.runOnIdle { store.refresh() }
+        compose.waitUntil(8_000) { botShortcuts() == listOf(BotShareShortcuts.id("bot-scout")) }
+        BotShareShortcuts.reconcile(app, emptySet())
+        assertEquals(emptyList<String>(), botShortcuts())
     }
 
     private companion object {
