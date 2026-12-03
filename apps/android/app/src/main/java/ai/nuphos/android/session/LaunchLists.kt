@@ -20,13 +20,15 @@ class LaunchLists(private val store: Store, private val clock: () -> Long = Syst
         fun keys(): Set<String>
     }
 
-    /** The lists of one workspace: the Tasks page's first page, and the chats and Bots once they loaded. */
+    /** The lists of one workspace: the Tasks page's first page, and the chats, Bots and pins once they loaded. */
     @Serializable
     data class Lists(
         val team: Team,
         val conversations: List<AgentConversation>? = null,
         val channels: List<AgentConversation>? = null,
         val bots: List<AgentConversation>? = null,
+        /** The pinned Bots and chats by session id, in shelf order. */
+        val pins: List<String>? = null,
         val savedAt: Long = 0,
     ) {
         /** The rows each list keeps, as many as one listing reads. */
