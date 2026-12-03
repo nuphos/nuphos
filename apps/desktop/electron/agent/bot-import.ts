@@ -123,7 +123,7 @@ async function previewBotImport(
       failure?.error?.message ??
         (response.status === 413
           ? 'This Nuphos server does not accept a ZIP this large. Remove large files from the export, or ask its admin to raise the upload limit.'
-          : `The Nuphos server did not accept the export (HTTP ${String(response.status)}). Try again later.`),
+          : `The Nuphos server did not accept the export (HTTP ${String(response.status)}).`),
     )
   }
 
