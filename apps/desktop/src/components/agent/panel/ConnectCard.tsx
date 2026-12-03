@@ -200,14 +200,11 @@ export function DecisionToolPart({
   part,
   now,
   teamId,
-  canAct,
   canReply,
 }: {
   part: ToolPart
   now: number
   teamId?: string
-  /** The latest idle reply. */
-  canAct: boolean
   canReply: boolean
 }) {
   const openQuestions = useContext(ConnectCardContext)?.openQuestions
@@ -218,10 +215,7 @@ export function DecisionToolPart({
   const choice = failed || connect || secret || computer ? null : parseChoiceRequest(part.input)
   const requestId = decisionRequestId(part.output)
   const state = (card: Omit<DecisionCardRef, 'toolCallId' | 'requestId'>) =>
-    cardAnswerState({ toolCallId: part.toolCallId, requestId, ...card }, openQuestions, {
-      latestIdle: canAct,
-      canReply,
-    })
+    cardAnswerState({ toolCallId: part.toolCallId, requestId, ...card }, openQuestions, canReply)
 
   if (connect) {
     const card = {
@@ -259,7 +253,7 @@ export function DecisionToolPart({
       <ChoiceCard
         {...choice}
         toolCallId={part.toolCallId}
-        canAct={answer === 'open'}
+        state={answer}
         // An integration naming what this app cannot connect: never words the server refuses.
         selectOnly={answeredBySelection(part.input) && answer !== 'closed'}
       />

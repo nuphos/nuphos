@@ -180,7 +180,6 @@ export const AssistantMessage = memo(
           sessionId,
           onOpen: onOpenNuphosLink,
           now,
-          canAct: isLatestReply && !streaming && canActOnPlans,
           canReply: canReplyToQuestions,
           canApprove: isTeamAdmin && canActOnPlans,
         })
