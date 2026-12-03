@@ -16,10 +16,7 @@ function reattachDelays(): number[] {
     : SESSION_REATTACH_DELAYS_MS
 }
 
-/** `key` on a local stack, else undefined so the runtime tunnel keeps its own default. */
-function tunnelTimer(localStack: boolean, key: string): number | undefined {
-  return localStack && optional(key) ? boundedInt(key, 0, { min: 500, max: 60_000 }) : undefined
-}
+const TUNNEL_TIMER_BOUNDS = { min: 500, max: 60_000 }
 
 export function agentConfig() {
   // Set by deploy/compose, `bun run dev` and the e2e stack. Never applies to production backends.
@@ -66,8 +63,15 @@ export function agentConfig() {
     // How often the backend pings a computer's runtime tunnel, and the silence that ends it
     // (5 s and 15 s by default). Only a local stack may shorten them. Keep the ping below the
     // Desktop's idle timeout, and that below this one, as the defaults are: 5 < 12 < 15.
-    tunnelHeartbeatMs: tunnelTimer(localStack, 'NUPHOS_TUNNEL_HEARTBEAT_MS'),
-    tunnelIdleTimeoutMs: tunnelTimer(localStack, 'NUPHOS_TUNNEL_IDLE_TIMEOUT_MS'),
+    // Unset, they stay undefined and the tunnel keeps its own defaults.
+    tunnelHeartbeatMs:
+      localStack && optional('NUPHOS_TUNNEL_HEARTBEAT_MS')
+        ? boundedInt('NUPHOS_TUNNEL_HEARTBEAT_MS', 0, TUNNEL_TIMER_BOUNDS)
+        : undefined,
+    tunnelIdleTimeoutMs:
+      localStack && optional('NUPHOS_TUNNEL_IDLE_TIMEOUT_MS')
+        ? boundedInt('NUPHOS_TUNNEL_IDLE_TIMEOUT_MS', 0, TUNNEL_TIMER_BOUNDS)
+        : undefined,
     ragApiKey: optional('RAG_API_KEY'),
     tavilyApiKey: optional('TAVILY_API_KEY'),
     firecrawlApiKey: optional('FIRECRAWL_API_KEY'),
