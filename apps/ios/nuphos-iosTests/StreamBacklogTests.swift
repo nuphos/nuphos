@@ -116,7 +116,8 @@ enum StreamBacklogTests {
             deadline.timeIntervalSince(now) <= StreamBacklog.holdWindow,
             "the wait must be bounded by the hold window"
         )
-        #expect(backlog.framesDue(at: now).isEmpty, "nothing is due before the window is up")
+        let early = backlog.framesDue(at: now)
+        #expect(early.isEmpty, "nothing is due before the window is up")
         let due = backlog.framesDue(at: deadline)
         #expect(!due.isEmpty, "the held frames land on their own once the window is up")
         #expect(!backlog.isHolding && backlog.deadline == nil)

@@ -294,10 +294,9 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # The build, the simulator's boot and the suites that run without one overlap on this Mac.
+      # The simulator boots while the app builds. The script suites wait: they compile
+      # too, and run beside the build they doubled both (run 47070202673).
       - parallel:
-          - name: Test the Mac Catalyst and script suites
-            run: bash apps/ios/tests/run.sh
           - name: Build for testing on the iOS Simulator
             working-directory: apps/ios
             run: |
@@ -329,6 +328,8 @@ jobs:
             -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
             -only-testing:nuphos-iosTests -parallel-testing-enabled YES \
             CODE_SIGNING_ALLOWED=NO test-without-building
+      - name: Test the Mac Catalyst and script suites
+        run: bash apps/ios/tests/run.sh
       # A string added in code without a catalog entry would ship untranslated.
       - name: Check that the string catalog matches the code
         working-directory: apps/ios

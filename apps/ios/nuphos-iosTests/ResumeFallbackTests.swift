@@ -28,38 +28,42 @@ enum ResumeFallbackTests {
         let resumed = ResumeFallback.resumes(explicit: false, reconnects: 1, framesReceived: 0)
         #expect(resumed, "a reconnect resumes the run")
 
-        #expect(
-            fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: resumed, framesReceived: 0, explicit: false, nativeRuntime: true),
-            "a reconnect that finds no conversation sends the turn again fresh"
-        )
+        // #expect captures its operands immutably, so each mutating call is made first.
+        let fresh = fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: resumed, framesReceived: 0, explicit: false, nativeRuntime: true)
+        #expect(fresh, "a reconnect that finds no conversation sends the turn again fresh")
     }
 
     /// A fresh send that again finds no conversation surfaces the error.
     private static func startsOverOnlyOnce() {
         var fallback = ResumeFallback()
-        #expect(fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: true))
-        #expect(
-            !fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: true),
-            "the fresh start happens at most once per turn"
-        )
+        let first = fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: true)
+        #expect(first)
+        let second = fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: true)
+        #expect(!second, "the fresh start happens at most once per turn")
     }
 
     /// A 404 after frames arrived, or on an explicit resume, is a real error.
     private static func keepsARunThatAlreadyStreamed() {
         var fallback = ResumeFallback()
-        #expect(!fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: true, framesReceived: 3, explicit: false, nativeRuntime: false))
-        #expect(!fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: true, framesReceived: 0, explicit: true, nativeRuntime: false))
-        #expect(!fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: false, framesReceived: 0, explicit: false, nativeRuntime: false))
-        #expect(!fallback.sendsFresh(status: 404, body: #"{"error":{"code":"runtime_not_found"}}"#, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: false))
+        let afterFrames = fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: true, framesReceived: 3, explicit: false, nativeRuntime: false)
+        #expect(!afterFrames)
+        let explicitResume = fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: true, framesReceived: 0, explicit: true, nativeRuntime: false)
+        #expect(!explicitResume)
+        let notResumed = fallback.sendsFresh(status: 404, body: conversationNotFound, resumed: false, framesReceived: 0, explicit: false, nativeRuntime: false)
+        #expect(!notResumed)
+        let runtimeGone = fallback.sendsFresh(status: 404, body: #"{"error":{"code":"runtime_not_found"}}"#, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: false)
+        #expect(!runtimeGone)
     }
 
     /// A gone stream starts over on the Nuphos runtime only: a Claude Code /
     /// Codex runtime may already hold the message.
     private static func leavesANativeStreamGoneAlone() {
         var nuphos = ResumeFallback()
-        #expect(nuphos.sendsFresh(status: 409, body: streamNotResumable, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: false))
+        let onNuphos = nuphos.sendsFresh(status: 409, body: streamNotResumable, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: false)
+        #expect(onNuphos)
         var native = ResumeFallback()
-        #expect(!native.sendsFresh(status: 409, body: streamNotResumable, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: true))
+        let onNative = native.sendsFresh(status: 409, body: streamNotResumable, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: true)
+        #expect(!onNative)
     }
 
     private static let question = ChatMessage(id: "u1", role: .user, parts: [])
@@ -92,7 +96,9 @@ enum ResumeFallbackTests {
         let shown = local + [ChatMessage(id: "a1", role: .assistant, parts: [])]
         #expect(ResumeFallback.afterStreamGone(stored: shown, activeRun: nil, sent: "u1") == .replied)
         var fallback = ResumeFallback()
-        #expect(fallback.sendsFresh(status: 409, body: streamNotResumable, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: false))
-        #expect(!fallback.sendsFresh(status: 409, body: streamNotResumable, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: false), "only once per turn")
+        let first = fallback.sendsFresh(status: 409, body: streamNotResumable, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: false)
+        #expect(first)
+        let second = fallback.sendsFresh(status: 409, body: streamNotResumable, resumed: true, framesReceived: 0, explicit: false, nativeRuntime: false)
+        #expect(!second, "only once per turn")
     }
 }
