@@ -1226,7 +1226,8 @@ jobs:
   android:
     name: Android (tests, lint)
     needs: changes
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && needs.changes.outputs.android == 'true') }}
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -1308,7 +1309,8 @@ jobs:
   deploy:
     name: Self-hosting (Compose, Helm, Railway)
     needs: changes
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -1356,7 +1358,8 @@ jobs:
   runtime-adapters:
     name: Runtime adapters
     needs: changes
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -1399,7 +1402,8 @@ jobs:
     # A real codex-acp session, dropped by the pool and restored with
     # session/load, on the platforms Desktop runs it (#3371).
     needs: changes
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
     strategy:
       fail-fast: false
       matrix:
@@ -1442,7 +1446,8 @@ jobs:
   runtime-image:
     name: Runtime image (${{ matrix.provider }})
     needs: changes
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -1483,7 +1488,8 @@ jobs:
   desktop-update:
     name: Desktop updates from the previous release (Linux)
     needs: changes
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && needs.changes.outputs.desktop_update == 'true') }}
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.desktop_update == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -1549,7 +1555,8 @@ jobs:
   desktop-windows:
     name: Desktop on Windows (agent CLIs, Codex login, Cua Driver, screen)
     needs: changes
-    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || github.event_name != 'merge_group' && (needs.changes.outputs.windows_agent_cli == 'true' || needs.changes.outputs.windows_codex_login == 'true' || needs.changes.outputs.windows_cua == 'true' || needs.changes.outputs.windows_screen == 'true')) }}
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && (needs.changes.outputs.windows_agent_cli == 'true' || needs.changes.outputs.windows_codex_login == 'true' || needs.changes.outputs.windows_cua == 'true' || needs.changes.outputs.windows_screen == 'true')) }}
     runs-on: windows-2025
     timeout-minutes: 45
     env:
