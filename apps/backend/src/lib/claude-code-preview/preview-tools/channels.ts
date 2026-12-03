@@ -202,6 +202,7 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
 
   return {
     channelId: sessionId,
+    posted: Boolean(channel && input.message),
     url: `/teams/${ctx.teamId}/agent/${sessionId}`,
     people: people.flatMap((member) => (member ? [{ id: member.id, name: member.name }] : [])),
     agents: [speaker.sessionId, ...agents],
