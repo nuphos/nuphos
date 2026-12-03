@@ -48,6 +48,13 @@ const REQUEST_TIMEOUT_MS = 10_000
 
 // mutable-content hands the alert to the iOS extension that shows the Agent's avatar.
 export const SESSION_ALERT_APS = { sound: 'default', category: 'REPLY', 'mutable-content': 1 }
+/** A reply the phone's Live Activity already shows: into Notification Center
+ *  without a sound, a banner or lighting the screen. */
+export const SESSION_QUIET_APS = {
+  category: 'REPLY',
+  'mutable-content': 1,
+  'interruption-level': 'passive',
+}
 
 export function apnsCredentials(): ApnsCredentials | null {
   const { keyId, teamId, bundleId, privateKey, environment } = config.apns
