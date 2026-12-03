@@ -218,6 +218,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				NuphosWidgets.entitlements,
 			);
 			target = 000000000000000200000000 /* NuphosWidgets */;
 		};
@@ -407,6 +408,7 @@
 			fileSystemSynchronizedGroups = (
 				000000000000000000000310 /* NuphosWidgets */,
 				000000000000000000000320 /* Shared */,
+				000000000000000000000520 /* BotAvatars */,
 			);
 			name = NuphosWidgets;
 			productName = NuphosWidgets;
@@ -819,6 +821,7 @@
 		000000000000000211000000 /* Debug configuration for PBXNativeTarget "NuphosWidgets" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = NuphosWidgets/NuphosWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6T873K59LQ;
@@ -842,6 +845,7 @@
 		000000000000000212000000 /* Release configuration for PBXNativeTarget "NuphosWidgets" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = NuphosWidgets/NuphosWidgets.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				PROVISIONING_PROFILE_SPECIFIER = "Nuphos Widgets App Store CI 2026-10";

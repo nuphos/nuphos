@@ -504,6 +504,7 @@ final class AuthSession {
         }
         Analytics.shared.track("logout")
         resetIdentity()
+        BotWidgetSnapshot.clear()
         addingAccount = false
         returnAccountID = nil
         clearLegacyToken()
