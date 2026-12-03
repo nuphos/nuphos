@@ -168,5 +168,27 @@
         "message": "Nuphos on this computer is too old to add Antigravity. Update it there, then try again."
       }
     }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/local_507f1f77bcf86cd799439011_macbook_antigravity/status": {
+    "status": 200,
+    "body": {
+      "online": true
+    }
+  },
+  "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/local_507f1f77bcf86cd799439011_macbook_antigravity/login": {
+    "status": 202,
+    "body": {
+      "attemptId": "attempt-antigravity",
+      "state": "awaiting_authorization",
+      "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback"
+    }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/local_507f1f77bcf86cd799439011_macbook_antigravity/login": {
+    "status": 200,
+    "body": {
+      "attemptId": "attempt-antigravity",
+      "state": "awaiting_authorization",
+      "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback"
+    }
   }
 }

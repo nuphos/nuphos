@@ -267,7 +267,7 @@ releases, so:
 - Give every job a `timeout-minutes` and every pull-request workflow a
   `concurrency` group with `cancel-in-progress: true`. A hung simulator or a
   superseded run otherwise holds a runner for hours.
-- Never run a fork's pull request on a self-hosted runner (`instabox-*`). The
+- Never run a fork's pull request on a self-hosted runner. The
   repository is public, so that runner would execute anyone's code.
 
 A workflow added only to capture screenshots or a recording for a pull request
