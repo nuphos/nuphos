@@ -2,31 +2,15 @@ import { clsx } from 'clsx'
 
 import { t } from '../../../i18n'
 import { composioConditions } from '../../../views/triggers/composioEvent'
-import { sourceScheduleRule, viewerSchedule } from '../../../views/triggers/scheduleDisplay'
+import { viewerTimeZone } from '../../../views/triggers/cronTime'
+import { sourceScheduleRule } from '../../../views/triggers/scheduleDisplay'
 import { Switch } from '../../ui/Switch'
 import { NextRuns } from '../panel/TriggerCardBody'
-import { untilRun } from '../panel/triggerCards'
+import { triggerSchedule } from '../panel/triggerSchedule'
 
 import { TriggerIcon } from './triggerIcon'
 
 import type { AgentTrigger } from '../../../api/agent-trigger-types'
-
-/**
- * What the row adds after its schedule, kept short so the line does not wrap: when it runs next,
- * or that it waits for a webhook. The switch already says a trigger is off.
- */
-function nextRunLabel(trigger: AgentTrigger, now: Date, exactDate?: string): string | null {
-  if (!trigger.enabled) return null
-  // A rule the viewer's clock cannot restate dates its next run rather than counting down to it.
-  if (exactDate) return t('Next: {time}', { time: exactDate })
-  if (trigger.nextRunAt)
-    return t('Next: {time}', { time: untilRun(new Date(trigger.nextRunAt), now) })
-  if (trigger.triggerType === 'webhook') return t('Waiting for webhook')
-  // Its summary already says it runs whenever the event happens.
-  if (trigger.triggerType === 'composio') return null
-
-  return t('No upcoming runs')
-}
 
 /** What narrows an email or calendar Trigger; other Triggers show their filters elsewhere. */
 function eventConditions(trigger: AgentTrigger): string[] {
@@ -35,9 +19,8 @@ function eventConditions(trigger: AgentTrigger): string[] {
     : []
 }
 
-/** The row's tooltip: the whole line, and for a cron rule the UTC rule a paused row cannot show. */
-function rowTitle(trigger: AgentTrigger, schedule: string, next: string | null): string {
-  if (next) return `${schedule} · ${next}`
+/** The row's tooltip also gives the source rule for cron schedules. */
+function rowTitle(trigger: AgentTrigger, schedule: string): string {
   if (trigger.triggerType === 'cron') return `${schedule}\n${sourceScheduleRule(trigger)}`
 
   return schedule
@@ -62,9 +45,11 @@ export function TriggerRow({
   /** Where to ask for a change when there is no Edit. */
   askHint?: string
 }) {
-  // The row pins the date beside the rule instead of letting a narrow row truncate it.
-  const { rule: schedule, nextRun } = viewerSchedule(trigger)
-  const next = nextRunLabel(trigger, new Date(), nextRun)
+  const rule = triggerSchedule(trigger, viewerTimeZone())
+  const schedule =
+    trigger.triggerType === 'webhook' && trigger.enabled && !trigger.nextRunAt
+      ? `${rule} · ${t('Waiting for webhook')}`
+      : rule
   const conditions = eventConditions(trigger)
 
   return (
@@ -75,7 +60,7 @@ export function TriggerRow({
           type="button"
           aria-expanded={open}
           aria-controls={`trigger-details-${trigger.id}`}
-          title={rowTitle(trigger, schedule, next)}
+          title={rowTitle(trigger, schedule)}
           onClick={onToggleOpen}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1.5 text-left"
         >
@@ -88,10 +73,7 @@ export function TriggerRow({
           />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[13px] leading-5 text-main">{trigger.name}</span>
-            <span className="flex min-w-0 text-xs leading-4 text-tertiary">
-              <span className="truncate">{schedule}</span>
-              {next && <span className="shrink-0">&nbsp;·&nbsp;{next}</span>}
-            </span>
+            <span className="break-words text-xs leading-4 text-tertiary">{schedule}</span>
           </span>
         </button>
         <Switch

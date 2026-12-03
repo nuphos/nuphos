@@ -99,16 +99,8 @@ async function mount(element = summary()) {
 test('a Trigger row opens its details, and its switch does not', async () => {
   const container = await mount(editBot())
 
-  // #4706: a day-of-month rule keeps its rule and dates its next run in the viewer's zone.
-  assert.match(
-    container.textContent ?? '',
-    /Runs on day 1 of each month at 01:00 UTC\s·\sNext: \w+ \d+/,
-  )
-  // The rule is what a narrow row cuts; the date beside it is not.
-  const [, scheduleLine] = container.querySelectorAll('.truncate')
-
-  assert.equal(scheduleLine?.textContent, 'Runs on day 1 of each month at 01:00 UTC')
-  assert.match(scheduleLine?.nextElementSibling?.textContent ?? '', /·\s?Next: \w+ \d+/)
+  assert.ok(container.textContent?.includes('Runs on day 1 of each month at 01:00 UTC'))
+  assert.doesNotMatch(container.textContent ?? '', /Next:/)
   assert.ok(!container.textContent?.includes('Schedule: 0 1 1 * *'))
   const row = container.querySelector<HTMLButtonElement>('button[aria-expanded]')
 
@@ -285,8 +277,7 @@ test('an email or calendar Trigger shows its mark and what narrows it, with no n
   listed = [trigger]
 })
 
-// #4706: a recurrence says when it repeats, not when it next runs, so the row still does.
-test('a row showing a recurrence keeps its next-run hint', async () => {
+test('a weekday row shows its recurrence and reveals the next runs when opened', async () => {
   trigger.cronExpression = '0 14 * * 1-5'
   trigger.timeZone = 'UTC'
   trigger.nextRunAt = '2099-01-02T14:00:00Z'
@@ -294,5 +285,12 @@ test('a row showing a recurrence keeps its next-run hint', async () => {
   const container = await mount()
 
   assert.ok(container.textContent?.includes('Weekdays at '), container.textContent ?? '')
-  assert.match(container.textContent ?? '', /Next: in \d+ days/)
+  assert.doesNotMatch(container.textContent ?? '', /Next:|Next runs/)
+  const row = container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+
+  assert.ok(row)
+  await act(async () => row.click())
+  assert.ok(container.textContent?.includes('Next runs, your time'))
+  assert.equal(container.querySelectorAll('li').length, 3)
+  assert.doesNotMatch(row.textContent ?? '', /Next:/)
 })
