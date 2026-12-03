@@ -562,7 +562,12 @@ internal fun RuntimeChoiceSheet(setup: ai.nuphos.android.session.RuntimeSetupSto
 }
 
 @Composable
-fun NewTaskComposer(nav: NavHostController, bottomPadding: Dp, onSubmitted: () -> Unit) {
+fun NewTaskComposer(
+    nav: NavHostController,
+    bottomPadding: Dp,
+    onSubmitted: () -> Unit,
+    sendRequest: ai.nuphos.android.ui.chat.SendRequest? = null,
+) {
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
     val auth = ai.nuphos.android.ui.LocalAuthSession.current
@@ -635,6 +640,7 @@ fun NewTaskComposer(nav: NavHostController, bottomPadding: Dp, onSubmitted: () -
         agent = selection,
         agentEnabled = setup != null && auth.aiAllowed,
         onChooseAgent = { setupVisible = true },
+        sendRequest = sendRequest,
     )
 }
 

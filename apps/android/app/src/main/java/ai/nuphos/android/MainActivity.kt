@@ -120,6 +120,9 @@ class MainActivity : ComponentActivity() {
                 android.widget.Toast.makeText(this@MainActivity, getString(R.string.shell_share_busy), android.widget.Toast.LENGTH_LONG).show()
                 return@launch
             }
+            // Shared through a Bot's Direct Share shortcut: its chat opens once the share has loaded (#5751).
+            app.incomingShares.suggestBot(id, ai.nuphos.android.session.BotShareShortcuts.botId(
+                captured.getStringExtra(androidx.core.content.pm.ShortcutManagerCompat.EXTRA_SHORTCUT_ID)))
             val remaining = try { app.incomingShares.remainingBytes() }
             catch (failure: Exception) {
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
