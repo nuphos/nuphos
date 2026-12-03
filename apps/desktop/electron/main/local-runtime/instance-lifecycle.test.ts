@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -189,6 +189,39 @@ test('remove stops the agent and deletes its directory, Keychain entry and recor
     instances.request({ method: 'remove', instanceId: '../escape' }, 'alice'),
     /Invalid/u,
   )
+})
+
+test('remove keeps the host answering while it deletes a large agent directory', async (t) => {
+  const { instances, dirOf } = setup(t)
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  const tree = path.join(dirOf(agent.instanceId), 'users', 'alice', 'workspace')
+
+  for (let d = 0; d < 200; d++) {
+    mkdirSync(path.join(tree, `d${d}`), { recursive: true })
+    for (let f = 0; f < 20; f++) writeFileSync(path.join(tree, `d${d}`, `f${f}`), 'x')
+  }
+  // A sync delete runs between two turns of the event loop, so no turn can see it half done.
+  let sawPartial = false
+  let removing = true
+  const watch = () => {
+    if (!removing) return
+    try {
+      if (readdirSync(tree).length < 200) sawPartial = true
+    } catch {
+      // Already gone.
+    }
+    setImmediate(watch)
+  }
+
+  setImmediate(watch)
+  await instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+  removing = false
+  assert.equal(existsSync(dirOf(agent.instanceId)), false)
+  assert.equal(sawPartial, true)
 })
 
 test('removing an added agent deletes its own custom provider key with its directory', async (t) => {
