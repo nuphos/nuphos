@@ -242,9 +242,13 @@ export function DecisionToolPart({
     )
   }
   if (computer) {
-    const open = state({ question: computer.question, options: [...COMPUTER_OPTIONS] }) === 'open'
-
-    return <ComputerCard {...computer} toolCallId={part.toolCallId} canAct={open} />
+    return (
+      <ComputerCard
+        {...computer}
+        toolCallId={part.toolCallId}
+        state={state({ question: computer.question, options: [...COMPUTER_OPTIONS] })}
+      />
+    )
   }
   if (choice) {
     const answer = state({ question: choice.question, options: choice.options })

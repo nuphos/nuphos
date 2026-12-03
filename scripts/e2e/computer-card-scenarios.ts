@@ -251,14 +251,14 @@ export const computerCardScenarios: Scenario[] = [
           document.documentElement.classList.remove('dark')
           document.documentElement.classList.add('light')
         })
+        await card
+          .getByText('This question is no longer open. It was answered elsewhere or withdrawn.')
+          .waitFor()
         await card.screenshot({ path: join(artifacts, 'computer-card-withdrawn.png') })
         await page.screenshot({ path: join(artifacts, 'computer-card-withdrawn-chat.png') })
         const offered = await card.getByRole('button', { name: /Take over|I.m done|Skip/u }).count()
 
         if (offered) throw new Error(`A withdrawn computer card offers ${String(offered)} buttons`)
-        await card
-          .getByText('This question is no longer open. It was answered elsewhere or withdrawn.')
-          .waitFor()
 
         await newTask(page)
         await pickAgent(page, 'E2E fixture agent')

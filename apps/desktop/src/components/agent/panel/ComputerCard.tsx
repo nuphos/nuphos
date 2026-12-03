@@ -10,7 +10,7 @@ import { DesktopScreen } from '../../../views/DesktopFrame'
 import { useLiveDesktop } from '../../../views/useLiveDesktop'
 import { AgentAvatar } from '../AgentAvatar'
 
-import { DecisionBody } from './ChoiceCard'
+import { DecisionBody, WhyNotOpen } from './ChoiceCard'
 import { useChatPane, useDesktopRatio } from './computerCardLayout'
 import { computerOutcome } from './computerCardModel'
 import { CardConversationContext, ConnectCardContext } from './connectCardContext'
@@ -19,6 +19,7 @@ import { DecisionTitle } from './DecisionTitle'
 import { useDecisionSubmit } from './useDecisionSubmit'
 
 import type { ComputerRequest } from './computerCardModel'
+import type { CardAnswerState } from './replyTarget'
 
 const [DONE, SKIP] = COMPUTER_OPTIONS
 
@@ -35,14 +36,15 @@ const outlined = clsx(
  * state. Take over fills the chat pane with it and pauses the agent's input
  * tools there; I'm done hands it back and answers the card, Skip answers it untouched.
  * The screen this window is on is not streamed: the person is already at it.
+ * While it can't be acted on, the card says why.
  */
 export function ComputerCard({
   toolCallId,
   question,
   body,
   desktop,
-  canAct,
-}: ComputerRequest & { toolCallId: string; canAct: boolean }) {
+  state,
+}: ComputerRequest & { toolCallId: string; state: CardAnswerState }) {
   const ctx = useContext(ConnectCardContext)
   const conversation = useContext(CardConversationContext)
   const recorded = useContext(DecisionAnswersContext).get(toolCallId)
@@ -60,7 +62,7 @@ export function ComputerCard({
     display: desktop.display,
     deviceId: desktop.deviceId,
   })
-  const interactive = Boolean(ctx?.answer) && canAct && !chosen
+  const interactive = Boolean(ctx?.answer) && state === 'open' && !chosen
   const outcome = computerOutcome(recorded?.option)
   const holding = live.holding && interactive
   const pane = useChatPane(live.host, holding)
@@ -134,7 +136,12 @@ export function ComputerCard({
             )}
           </div>
         )}
-        <ComputerStatus outcome={outcome} failed={failed} by={recorded?.by} />
+        <ComputerStatus
+          outcome={outcome}
+          failed={failed}
+          by={recorded?.by}
+          state={chosen ? 'open' : state}
+        />
         {interactive && (
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
             {!own && (
@@ -241,15 +248,17 @@ function outcomeText(outcome: NonNullable<ReturnType<typeof computerOutcome>>, b
     : t('Handed back after {duration}', { duration })
 }
 
-/** How the card ended, below the live view. */
+/** How the card ended, or why it can't be acted on, below the live view. */
 function ComputerStatus({
   outcome,
   failed,
   by,
+  state,
 }: {
   outcome: ReturnType<typeof computerOutcome>
   failed: boolean
   by: string | undefined
+  state: CardAnswerState
 }) {
   if (outcome)
     return (
@@ -259,7 +268,8 @@ function ComputerStatus({
       </div>
     )
 
-  return failed ? (
-    <div className="text-[12px] text-status-danger">{t('Could not send your answer')}</div>
-  ) : null
+  if (failed)
+    return <div className="text-[12px] text-status-danger">{t('Could not send your answer')}</div>
+
+  return <WhyNotOpen state={state} />
 }

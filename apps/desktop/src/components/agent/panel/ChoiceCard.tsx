@@ -190,6 +190,12 @@ function AnswerStatus({
     return (
       <div className="mt-2 text-[12px] text-status-danger">{t('Could not send your answer')}</div>
     )
+
+  return <WhyNotOpen state={state} className="mt-2" />
+}
+
+/** Why a card can't be acted on in this state; nothing when it can be or is still loading. */
+export function WhyNotOpen({ state, className }: { state: CardAnswerState; className?: string }) {
   const why = {
     open: null,
     loading: null,
@@ -198,7 +204,7 @@ function AnswerStatus({
     offline: t('You can read this question here but not answer it.'),
   }[state]
 
-  return why ? <div className="mt-2 text-[12.5px] text-secondary">{why}</div> : null
+  return why ? <div className={clsx('text-[12.5px] text-secondary', className)}>{why}</div> : null
 }
 
 /**
