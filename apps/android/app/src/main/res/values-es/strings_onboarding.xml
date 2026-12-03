@@ -44,4 +44,26 @@
     <string name="onboarding_computer_fri">vie</string>
     <string name="onboarding_computer_sam">1:1 con Sam</string>
     <string name="onboarding_computer_review">Revisión del T3\n15:00–16:00</string>
+    <string name="onboarding_skip">Omitir</string>
+    <string name="onboarding_tools_title">¿A qué debería poder llegar tu Bot?</string>
+    <string name="onboarding_tools_detail">Elige las herramientas que usas. Tu Bot te ayudará a conectarlas en el primer chat.</string>
+    <string name="onboarding_tools_personal">Personal</string>
+    <string name="onboarding_tools_communication">Comunicación</string>
+    <string name="onboarding_tools_projects">Proyectos y tareas</string>
+    <string name="onboarding_tools_docs">Documentos y conocimiento</string>
+    <string name="onboarding_tools_code">Código</string>
+    <string name="onboarding_tools_cloud">Nube</string>
+    <string name="onboarding_tools_monitoring">Supervisión</string>
+    <string name="onboarding_tools_more">AWS, Grafana, bases de datos y más de 20 se conectan desde Nuphos en tu ordenador.</string>
+    <string name="onboarding_notifications_title">Entérate cuando tu Bot te necesite</string>
+    <string name="onboarding_notifications_detail">Sigue el trabajo en marcha en la pantalla de bloqueo y recibe un aviso cuando termine o necesite una respuesta.</string>
+    <string name="onboarding_notifications_running">En curso</string>
+    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
+    <string name="onboarding_notifications_standup_done">Listo. 5 puntos clave y 2 tareas pendientes.</string>
+    <string name="onboarding_notifications_frida">Redacté respuestas a 3 correos. ¿Quieres revisarlas antes de que las envíe?</string>
+    <string name="onboarding_notifications_on">Las notificaciones están activadas</string>
+    <string name="onboarding_notifications_off">Las notificaciones de Nuphos están desactivadas. Actívalas en Ajustes.</string>
+    <string name="onboarding_notifications_later">Más tarde</string>
+    <string name="onboarding_notifications_open_settings">Abrir Ajustes</string>
+    <string name="onboarding_notifications_turn_on">Activar</string>
 </resources>
