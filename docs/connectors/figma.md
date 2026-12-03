@@ -90,10 +90,15 @@ comment is bounded to 10,000 characters, and only point pins are forwarded, not
 region pins.
 
 Comments are written as the authorizing member, and the same gate applies as to
-a read: access list, session selection, then the saved connected account.
+a read: access list, session selection, then the saved connected account. Adding
+a member to the access list therefore lets their agents post and delete comments
+under the authorizing member's name, so widen it the way a shared Trello board
+is widened.
 Composio's Figma app is Composio-managed, so Nuphos does not choose its OAuth
-scopes. When a grant predates comment access, Figma refuses the write and Nuphos
-returns `403 figma_reconnect_required`; reconnecting the binding fixes it.
+scopes. That app asks for `file_comments:write` alongside the read scopes, so a
+connection made under the earlier read-only release already carries it and needs
+no reconnect. If Composio ever drops the scope, Figma refuses the write and the
+call fails with `502 figma_tool_failed` like any other refusal.
 
 ## Disconnect and failures
 
@@ -104,7 +109,9 @@ app in Figma's account settings; revoke it there if that is also required.
 Missing configuration, declined or expired authorization, inactive accounts,
 access-list denial and missing session selection fail closed. When Composio
 reports an unsuccessful tool result, Nuphos returns `502 figma_tool_failed`
-with a generic message and the Composio log id when available. An expired or
+with a generic message and the Composio log id when available. For a write the
+message also says not to retry automatically, since a failed comment or reaction
+may still have landed in the file. An expired or
 revoked Figma token instead returns `403 figma_reconnect_required`. Some
 Composio HTTP 4xx responses can include Composio's error message.
 Figma and Composio both rate-limit requests;

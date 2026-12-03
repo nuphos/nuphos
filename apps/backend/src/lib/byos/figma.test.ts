@@ -1,20 +1,23 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
+import { config } from '@/config'
+import * as composioClient from '@/lib/composio'
 import { figmaUser } from '@/routes/figma-app'
 
 import {
   FIGMA_TOOLS,
   FIGMA_WRITE_TOOLS,
-  figmaScopeMissing,
+  executeFigmaTool,
   figmaTokenRevoked,
   figmaToolArguments,
 } from './figma'
 
 const KEY = 'AbCdEf0123456789'
+const byName = (a: string, b: string) => a.localeCompare(b)
 
 describe('Figma tool allow-list', () => {
   test('offers reads and the comment thread, nothing else', () => {
-    expect([...FIGMA_TOOLS].toSorted((a, b) => a.localeCompare(b))).toEqual([
+    expect([...FIGMA_TOOLS].toSorted(byName)).toEqual([
       'FIGMA_ADD_A_COMMENT_TO_A_FILE',
       'FIGMA_ADD_A_REACTION_TO_A_COMMENT',
       'FIGMA_DELETE_A_COMMENT',
@@ -28,7 +31,7 @@ describe('Figma tool allow-list', () => {
     ])
   })
   test('counts only the comment tools as writes', () => {
-    expect([...FIGMA_WRITE_TOOLS].toSorted((a, b) => a.localeCompare(b))).toEqual([
+    expect([...FIGMA_WRITE_TOOLS].toSorted(byName)).toEqual([
       'FIGMA_ADD_A_COMMENT_TO_A_FILE',
       'FIGMA_ADD_A_REACTION_TO_A_COMMENT',
       'FIGMA_DELETE_A_COMMENT',
@@ -125,20 +128,77 @@ describe('figmaTokenRevoked', () => {
   )
 })
 
-describe('figmaScopeMissing', () => {
-  test('recognizes a grant without comment access', () => {
-    expect(figmaScopeMissing('{"status":403,"err":"Invalid scope(s): file_comments:write"}')).toBe(
-      true,
-    )
+describe('a failed call', () => {
+  const account = {
+    status: 'ACTIVE',
+    user_id: 'team:member',
+    toolkit: { slug: 'figma' },
+    auth_config: { id: 'ac_figma' },
+  }
+  const realFetch = globalThis.fetch
+  const saved = { ...config.byos.composio }
+  const authConfigSpy = spyOn(composioClient, 'composioAuthConfigId').mockResolvedValue('ac_figma')
+
+  afterAll(() => authConfigSpy.mockRestore())
+  beforeEach(() => {
+    Object.assign(config.byos.composio, { apiKey: 'fixture-key' })
+    globalThis.fetch = ((url: string | URL | Request) => {
+      const target = url instanceof Request ? url.url : url.toString()
+
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(
+            target.includes('/tools/execute/')
+              ? {
+                  successful: false,
+                  data: {},
+                  error: 'fixture-secret-token',
+                  log_id: 'log_fixture',
+                }
+              : account,
+          ),
+        ),
+      )
+    }) as typeof fetch
   })
-  test.each([
-    ['{"status":403,"err":"Forbidden"}'],
-    ['{"status":401,"err":"Invalid token"}'],
-    ['{"err":"missing scope"}'],
-    ['not json'],
-    [undefined],
-  ])('treats %j as an ordinary failed call', (error) => {
-    expect(figmaScopeMissing(error)).toBe(false)
+  afterEach(() => {
+    globalThis.fetch = realFetch
+    Object.assign(config.byos.composio, saved)
+  })
+
+  async function failure(tool: string, args: Record<string, unknown>) {
+    const thrown: unknown = await executeFigmaTool('ca_fixture', 'team:member', tool, args).catch(
+      (error: unknown) => error,
+    )
+
+    return String(thrown)
+  }
+
+  const writeArguments: Record<string, Record<string, unknown>> = {
+    FIGMA_ADD_A_COMMENT_TO_A_FILE: { file_key: KEY, message: 'hi' },
+    FIGMA_DELETE_A_COMMENT: { file_key: KEY, comment_id: '1' },
+    FIGMA_ADD_A_REACTION_TO_A_COMMENT: { file_key: KEY, comment_id: '1', emoji: ':+1:' },
+    FIGMA_DELETE_A_REACTION: { file_key: KEY, comment_id: '1', emoji: '👍' },
+  }
+
+  test('warns not to retry a write, which may have landed anyway', async () => {
+    // Every write tool, so a new one cannot be added without this warning.
+    expect(Object.keys(writeArguments).toSorted(byName)).toEqual(
+      [...FIGMA_WRITE_TOOLS].toSorted(byName),
+    )
+    for (const [tool, args] of Object.entries(writeArguments)) {
+      const error = await failure(tool, args)
+
+      expect(error).toContain('Do not automatically retry a write.')
+      expect(error).toContain('Composio log log_fixture')
+      expect(error).not.toContain('fixture-secret-token')
+    }
+  })
+  test('leaves a failed read without that warning', async () => {
+    const error = await failure('FIGMA_GET_FILE_METADATA', { file_key: KEY })
+
+    expect(error).toContain('Composio log log_fixture')
+    expect(error).not.toContain('retry')
   })
 })
 

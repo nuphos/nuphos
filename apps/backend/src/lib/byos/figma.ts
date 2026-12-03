@@ -114,7 +114,7 @@ const TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
 }
 
 export const FIGMA_TOOLS = new Set(Object.keys(TOOL_SCHEMAS))
-/** Forwarded tools that change something in Figma, for prompts and logs. */
+/** Forwarded tools that change something in Figma: a failure may still have landed. */
 export const FIGMA_WRITE_TOOLS = new Set(Object.keys(WRITE_TOOL_SCHEMAS))
 
 export function figmaToolArguments(tool: string, args: Record<string, unknown>) {
@@ -209,26 +209,6 @@ export function figmaTokenRevoked(error: unknown): boolean {
   }
 }
 
-/**
- * Figma's refusal when the grant lacks `file_comments:write`, surfaced verbatim
- * by Composio. The auth config is Composio-managed, so the scopes come from
- * Composio's own Figma app and a connection made before it requested comment
- * access has to be reconnected rather than retried.
- */
-export function figmaScopeMissing(error: unknown): boolean {
-  if (typeof error !== 'string') return false
-  try {
-    const parsed: unknown = JSON.parse(error)
-
-    if (typeof parsed !== 'object' || parsed === null) return false
-    const body = parsed as { status?: unknown; err?: unknown }
-
-    return body.status === 403 && typeof body.err === 'string' && /scope/iu.test(body.err)
-  } catch {
-    return false
-  }
-}
-
 export async function executeFigmaTool(
   accountId: string,
   userId: string,
@@ -261,18 +241,16 @@ export async function executeFigmaTool(
       'figma_reconnect_required',
       'Figma no longer accepts this connection; reconnect Figma to continue',
     )
-  if (!result.successful && figmaScopeMissing(result.error))
-    throw new AppError(
-      403,
-      'figma_reconnect_required',
-      'This Figma connection was authorized without comment access; reconnect Figma to continue',
-    )
   if (!result.successful)
     throw new AppError(
       502,
       'figma_tool_failed',
       // The upstream error text can echo request URLs, so only Composio's log id goes out.
-      `Figma denied or could not complete this call (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).`,
+      // A failed comment or reaction may still have landed in the file, so the
+      // write tools say outright that this is not an error to retry on its own.
+      `Figma denied or could not complete this call (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).${
+        FIGMA_WRITE_TOOLS.has(tool) ? ' Do not automatically retry a write.' : ''
+      }`,
     )
 
   return { successful: true, data: result.data }

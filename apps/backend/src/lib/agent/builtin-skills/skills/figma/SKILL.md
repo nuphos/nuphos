@@ -116,13 +116,14 @@ printf '%s' '{"file_key":"KEY","message":"Button text clips at 320px.","client_m
   not look for another route.
 - **403**: the binding is not selected for this session, you are not on its
   access list, or (`figma_reconnect_required`) Figma no longer accepts the
-  connection — either it was revoked, or it was authorized without comment
-  access, which only a reconnect by a team administrator fixes. Stop and tell
-  the user; do not try another identity and do not retry the write.
+  connection, which only a reconnect by a team administrator fixes. Stop and
+  tell the user; do not try another identity and do not retry the write.
 - **404**: the binding was disconnected.
 - **502 `figma_tool_failed`**: Figma refused the call (wrong file key, no access
   to the file, a render too large, or a comment id from another file). Check the
-  key, render fewer nodes or a lower `scale`.
+  key, render fewer nodes or a lower `scale`. On a write, do not automatically
+  retry: the comment or reaction may have landed before the error, so read the
+  thread back with `FIGMA_GET_COMMENTS_IN_A_FILE` before posting anything again.
 - **429**: rate limited by Figma or Composio. Stop, wait and batch node ids into
   one call instead of many.
 
