@@ -87,19 +87,22 @@ import kotlin.math.roundToLong
 
 /**
  * What a new Nuphos Cloud account sees after agreeing to AI data sharing, as iOS
- * `CloudOnboardingTour`: Bots and Tasks, then the computer they work on. Each page plays every time
+ * `CloudOnboardingTour`: Bots and Tasks, the computer they work on, the tools they should reach,
+ * then notifications. Each page plays every time
  * it is shown, coming back to it included, and its button appears when it finishes. System back
  * returns to the previous page; on the first page it leaves the app as usual, and the tour opens
  * again on the next launch, since only finishing it settles the account.
  *
- * iOS goes on to the tools, notifications and claim pages. Until those pages come to Android, the
- * computer page's button ends the tour here, and the page dots already count iOS's four tour pages.
+ * iOS goes on to the claim page. Until it comes to Android, the notifications page's button ends the
+ * tour here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CloudOnboardingTour(more: @Composable () -> Unit, onFinish: () -> Unit, modifier: Modifier = Modifier, startPage: Int = 0) {
     // The pages pushed after the first, as iOS's navigation path.
     var path by rememberSaveable { mutableStateOf((1..min(startPage, LAST_PAGE)).toList()) }
+    // The tools page's picks (TourToolPicks), as iOS `onboarding.toolPicks`: a new run of the tour starts with none.
+    var toolPicks by rememberSaveable { mutableStateOf("") }
     val animate = !rememberReduceMotion()
     val current = path.lastOrNull() ?: 0
     BackHandler(enabled = path.isNotEmpty()) { path = path.dropLast(1) }
@@ -128,8 +131,10 @@ fun CloudOnboardingTour(more: @Composable () -> Unit, onFinish: () -> Unit, modi
             Box(Modifier.fillMaxSize().testTag("onboarding.page.$page")) {
                 when (page) {
                     0 -> AppDemoPage(animate, next = { path = path + 1 })
-                    // The last page on Android so far: the tools, notifications and claim pages follow it on iOS.
-                    else -> ComputerPage(animate, next = onFinish)
+                    1 -> ComputerPage(animate, next = { path = path + 2 })
+                    2 -> ToolsPage(animate, toolPicks, onPicks = { toolPicks = it }, next = { path = path + 3 })
+                    // The last page on Android so far: the claim page follows it on iOS, so it ends the tour for now.
+                    else -> NotificationsPage(animate, next = onFinish)
                 }
             }
         }
@@ -137,7 +142,7 @@ fun CloudOnboardingTour(more: @Composable () -> Unit, onFinish: () -> Unit, modi
 }
 
 /** The index of the last page this build has. */
-internal const val LAST_PAGE = 1
+internal const val LAST_PAGE = 3
 
 // MARK: - Shared pieces
 
@@ -222,7 +227,7 @@ internal object TourColors {
 }
 
 @Composable
-private fun TourHeader(title: String, detail: String, modifier: Modifier = Modifier) {
+internal fun TourHeader(title: String, detail: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, color = TourColors.heading, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
@@ -242,7 +247,7 @@ internal fun PageDots(current: Int) {
 
 /** Fades in and rises when the page has played; until then it can be neither seen nor tapped. */
 @Composable
-private fun Reveal(shown: Boolean, motion: TourMotion, content: @Composable () -> Unit) {
+internal fun Reveal(shown: Boolean, motion: TourMotion, content: @Composable () -> Unit) {
     val progress by animateFloatAsState(if (shown) 1f else 0f, motion.spec(), label = "reveal")
     val rise = with(LocalDensity.current) { 10.dp.toPx() }
     val hidden = if (shown) Modifier else Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
@@ -272,6 +277,10 @@ private fun FitArt(modifier: Modifier, edge: Dp, art: @Composable () -> Unit) {
     }
 }
 
+/** A screen with its status bar at the side (a folding phone's cover) has no room above a page's title. */
+@Composable
+internal fun rememberSideStatusBar(): Boolean = WindowInsets.statusBars.getTop(LocalDensity.current) == 0
+
 /** Title and detail, the art, then the button that fades in when the page has played. */
 @Composable
 internal fun TourLayout(
@@ -283,8 +292,7 @@ internal fun TourLayout(
     art: @Composable () -> Unit,
     actions: @Composable () -> Unit,
 ) {
-    // A screen with its status bar at the side (a folding phone's cover) has no room above the title.
-    val sideStatusBar = WindowInsets.statusBars.getTop(LocalDensity.current) == 0
+    val sideStatusBar = rememberSideStatusBar()
     val footer = @Composable {
         Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
