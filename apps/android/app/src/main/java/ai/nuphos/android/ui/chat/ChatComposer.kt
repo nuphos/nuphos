@@ -149,8 +149,11 @@ import java.io.InputStream
 import java.io.FilterInputStream
 import kotlin.math.abs
 
-/** A send [ChatComposer] runs once per request, to [send] instead of its own `onSend` (#5751). */
-class SendRequest(val send: (ComposerSubmission) -> Boolean)
+/**
+ * A send [ChatComposer] runs once per request, to [send] instead of its own `onSend` (#5751).
+ * Every outcome other than [send] accepting it ends in [refused], so the requester can try again.
+ */
+class SendRequest(val refused: () -> Unit = {}, val send: (ComposerSubmission) -> Boolean)
 
 /**
  * Collapsed this is a single-line capsule; once focused (or holding
@@ -553,7 +556,10 @@ fun ChatComposer(
     val resolvedMode = mode ?: store.permissionMode
 
     fun send(request: SendRequest? = null) {
-        if (!hasPayload || (request == null && !canSubmit) || !effectiveDraftingEnabled || picking || savingSend || incomingShare != null || voice.active) return
+        if (!hasPayload || (request == null && !canSubmit) || !effectiveDraftingEnabled || picking || savingSend || incomingShare != null || voice.active) {
+            request?.refused()
+            return
+        }
         val key = draft?.key
         val submittedText = text
         val submittedFiles = attachments.toList()
@@ -580,7 +586,7 @@ fun ChatComposer(
                     mentionLinks.clear()
                     if (fieldState.text.toString() == submittedText) fieldState.edit { replace(0, length, "") }
                     attachments.removeAll { file -> submittedFiles.any { it.id == file.id } }
-                }
+                } else request?.refused()
                 savingSend = false
             }
         }
@@ -600,7 +606,7 @@ fun ChatComposer(
         if (request === handledRequest || incomingShare != null || savingSend || picking || voice.active || !effectiveDraftingEnabled) return@LaunchedEffect
         handledRequest = request
         // Nothing to hand over: the destination opens with an empty composer.
-        if (hasPayload) send(request) else request.send(ComposerSubmission("", emptyList()))
+        if (hasPayload) send(request) else if (!request.send(ComposerSubmission("", emptyList()))) request.refused()
     }
 
     fun collapse() {

@@ -52,15 +52,13 @@ fun NewTaskLauncher(nav: NavHostController) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun NewTaskSheet(nav: NavHostController, forShare: Boolean? = null, onDismiss: () -> Unit) {
+internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
     val auth = LocalAuthSession.current
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
     val app = LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication
     // Opened for a system share: it can go to one of the viewer's Bots instead of a new task (#5751).
     val share = remember { app.incomingShares.state.value?.takeIf { it.destination?.destination == ai.nuphos.android.session.ComposerDrafts.Destination.NewChat } }
-    // [forShare] stands in for a share in fixtures, which have no system share to open the sheet for.
-    val sharing = forShare ?: (share != null)
     val bots = store.bots.filter { it.isBot }
     var sendRequest by remember { mutableStateOf<SendRequest?>(null) }
     fun openBot(botId: String) {
@@ -70,15 +68,17 @@ internal fun NewTaskSheet(nav: NavHostController, forShare: Boolean? = null, onD
             val chat = store.openBotChat(botId) ?: return@launch
             if (store.selectedTeam?.id != team || store.workspaceRevision != workspace) return@launch
             // The composer hands over what it holds through its own send checks; the chat's composer puts it first.
-            sendRequest = SendRequest { submission ->
+            // Refused, by the composer or here: the share stays here, and the menu can be used again.
+            lateinit var request: SendRequest
+            request = SendRequest(refused = { if (sendRequest === request) sendRequest = null }) { submission ->
                 val channel = store.channelSession(chat)?.takeIf { store.selectedTeam?.id == team && store.workspaceRevision == workspace }
-                // Refused: the share stays here, and the menu can be used again.
-                if (channel == null) { sendRequest = null; return@SendRequest false }
+                    ?: return@SendRequest false
                 if (submission.text.isNotEmpty() || submission.attachments.isNotEmpty()) channel.shared = submission
                 onDismiss()
                 nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
                 true
             }
+            sendRequest = request
         }
     }
     // A share through a Bot's Direct Share shortcut opens that Bot once the Bots are listed; any other id stays here.
@@ -110,7 +110,7 @@ internal fun NewTaskSheet(nav: NavHostController, forShare: Boolean? = null, onD
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.new_task_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (sharing && bots.isNotEmpty()) Box {
+            if (share != null && bots.isNotEmpty()) Box {
                 var menu by remember { mutableStateOf(false) }
                 IconButton(onClick = { menu = true }, enabled = store.openingBotId == null && sendRequest == null,
                     modifier = Modifier.testTag("new-task-bots")) {
