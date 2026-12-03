@@ -9,7 +9,16 @@ let effect: (() => (() => void) | undefined) | undefined
 let calls: string[] = []
 let listed: string[] = []
 let errorToasts = 0
-let resolveConversation = async () => ({ runtimeId: 'runtime', runtimeLabel: 'Local' })
+
+type Conversation = {
+  runtimeId: string
+  runtimeLabel: string
+  faces?: { id: string; name: string; agent?: object }[]
+}
+let resolveConversation: (id: string) => Promise<Conversation> = async (_id) => ({
+  runtimeId: 'runtime',
+  runtimeLabel: 'Local',
+})
 let list = async () => ({ entries: [], truncated: false })
 let read = async () => ({ name: 'report.txt', data: 'aGk=', size: 2 })
 let transfer = async () => ({
@@ -29,10 +38,10 @@ const tooLarge = () =>
 mock.module('../api.ts', {
   namedExports: {
     api: {
-      agentGetConversation: () => {
+      agentGetConversation: (id: string) => {
         calls.push('source')
 
-        return resolveConversation()
+        return resolveConversation(id)
       },
       atlasListRuntimeFiles: (
         _teamId: string,
@@ -302,6 +311,21 @@ test('refresh during preview reloads the visible file and ignores the older resp
   assert.deepEqual(render(true, 1).preview, { text: 'new' })
   assert.equal(render(true, 1).loading, false)
   assert.deepEqual(calls, ['source', 'list', 'read', 'read'])
+})
+
+test("a Bot's chat reads files from the Bot's own session and computer", async () => {
+  reset()
+  resolveConversation = async (id) =>
+    id === 'session'
+      ? { runtimeId: '', runtimeLabel: '', faces: [{ id: 'bot', name: 'Bot', agent: {} }] }
+      : { runtimeId: 'bot-computer', runtimeLabel: 'New computer' }
+  render()
+  await settle()
+  const source = render().source
+
+  assert.equal(source?.sessionId, 'bot')
+  assert.equal(source?.runtimeId, 'bot-computer')
+  assert.deepEqual(calls, ['source', 'source', 'list'])
 })
 
 test('failed source lookup and missing runtime can retry without remounting', async () => {

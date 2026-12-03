@@ -172,7 +172,7 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   fileLink({ send, sessionId, text })
   visualize({ send, sessionId, text })
   scriptedPlan({ send, sessionId, text })
-  if (text.includes('E2E_CALL')) await callNamed({ log, sessionId, text })
+  if (text.includes('E2E_CALL')) await callNamed({ log, send, sessionId, text })
   if (text.includes('E2E_ACK_WORK')) await confirmWork({ log, sessionId, marker, text })
   if (text.includes('E2E_PERSONAL_TOKEN')) await personalToken({ log, sessionId, marker, text })
   if (text.includes('E2E_REPORT_BACK')) await reportBack({ log, sessionId, marker })
@@ -188,6 +188,9 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
   }
+  // After the wait, so the write lands in whatever the turn has become meanwhile.
+  if (text.includes('E2E_LATE_INSTRUCTION'))
+    await instruction({ log, send, sessionId, marker, late: true })
   if (text.includes('E2E_RECHECK')) await recheck({ log, sessionId })
   if (text.includes('E2E_HOLD')) {
     reportWorking(send, sessionId)

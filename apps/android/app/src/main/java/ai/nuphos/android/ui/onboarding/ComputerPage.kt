@@ -176,7 +176,6 @@ internal fun ComputerPage(animate: Boolean, next: () -> Unit) {
                 }
             }
         },
-        // The last page on Android until the tools, notifications and claim pages arrive: it ends the tour.
         actions = { PrimaryButton(stringResource(R.string.onboarding_next), next, Modifier.testTag("onboarding.next")) },
     )
 }

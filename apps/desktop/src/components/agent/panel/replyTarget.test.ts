@@ -112,17 +112,16 @@ test('every open request of a conversation is a question, oldest first; settled 
   )
 })
 
-test('an open question stays answerable after later messages and during a turn', () => {
+test('the open-question record alone decides whether a card takes an answer', () => {
   const card = { toolCallId: 'call-1', question: 'API key for the fixture service' }
   const open = [{ id: 'call-1', question: card.question, secret: true as const }]
-  const busy = { latestIdle: false, canReply: true }
 
-  assert.equal(cardAnswerState(card, open, busy), 'open')
-  assert.equal(cardAnswerState({ ...card, toolCallId: 'native-1' }, open, busy), 'open')
-  assert.equal(cardAnswerState(card, [], busy), 'closed')
-  assert.equal(cardAnswerState(card, undefined, busy), 'busy')
-  assert.equal(cardAnswerState(card, undefined, { latestIdle: true, canReply: true }), 'open')
-  assert.equal(cardAnswerState(card, open, { latestIdle: true, canReply: false }), 'offline')
+  assert.equal(cardAnswerState(card, open, true), 'open')
+  assert.equal(cardAnswerState({ ...card, toolCallId: 'native-1' }, open, true), 'open')
+  // Withdrawn or answered elsewhere: closed, even in the latest reply.
+  assert.equal(cardAnswerState(card, [], true), 'closed')
+  assert.equal(cardAnswerState(card, undefined, true), 'loading')
+  assert.equal(cardAnswerState(card, open, false), 'offline')
 })
 
 test('a secret matches its request by id, else by secret name and text, and a tie matches none', () => {
@@ -151,5 +150,5 @@ test('a secret matches its request by id, else by secret name and text, and a ti
   assert.equal(matchInputRequest(card, unnamed), undefined)
   assert.equal(matchInputRequest(card, unnamed.slice(0, 1))?.id, 'r1')
   // A tie leaves the card disabled instead of answering the wrong request.
-  assert.equal(cardAnswerState(card, unnamed, { latestIdle: false, canReply: true }), 'closed')
+  assert.equal(cardAnswerState(card, unnamed, true), 'closed')
 })

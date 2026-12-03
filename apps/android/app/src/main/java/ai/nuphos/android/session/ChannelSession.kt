@@ -146,6 +146,8 @@ class ChannelSession(
         private set
     /** A post that could not be sent goes back into the composer. */
     var unsent by mutableStateOf<ComposerSubmission?>(null)
+    /** What was shared to this chat (#5751); the composer puts it above anything already typed. */
+    var shared by mutableStateOf<ComposerSubmission?>(null)
     /** The post the next one answers, quoted above the composer. */
     var replying by mutableStateOf<ChannelReply?>(null)
     /** Bumped by each Reply, so choosing the same post again still raises the keyboard. */
@@ -194,6 +196,7 @@ class ChannelSession(
     /** Shown at once; files upload first, then the post goes out with their group. */
     fun send(submission: ComposerSubmission, viewerId: String?, viewerName: String?, viewerAvatar: String?,
              scope: kotlinx.coroutines.CoroutineScope, allowed: () -> Boolean = { true },
+             posted: () -> Unit = {},
              newId: () -> String = { java.util.UUID.randomUUID().toString().lowercase() }): Boolean {
         val text = submission.text.trim()
         if (readOnly || !allowed() || (text.isEmpty() && submission.attachments.isEmpty())) return false
@@ -228,6 +231,8 @@ class ChannelSession(
                 if (!allowed() || readOnly) { drop(); return@launch }
                 transport.post(text, id, upload, reply?.id)
                 retry = null
+                // Only for the identity that posted: a Direct Share suggestion never outlives a sign-out (#5751).
+                if (allowed()) posted()
                 if (allowed()) refresh(force = true)
             } catch (e: CancellationException) {
                 // Left, or the scope ended: never posted later, never put back into another composer.

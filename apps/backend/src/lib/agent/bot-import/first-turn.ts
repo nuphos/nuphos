@@ -21,6 +21,7 @@ export function firstTurnPrompt(args: {
   greeting: string
   requirements: Requirement[]
   triggers: CreatedTrigger[]
+  waiting?: string[]
 }): string {
   const lines = [
     `You were just added to Nuphos as ${args.name}, from a template. Your owner is waiting in your private chat (channelId ${args.chatId}) for your first message; nothing has been said there yet.`,
@@ -44,7 +45,13 @@ export function firstTurnPrompt(args: {
   if (args.triggers.length > 0) {
     lines.push(
       '',
-      `Routines set up for you, turned off until your owner turns them on: ${args.triggers.map((item) => item.name).join(', ')}. Mention them in one short sentence and ask whether to turn them on.`,
+      `Routines set up for you, turned off until your owner turns them on: ${args.triggers.map((item) => item.name).join(', ')}. In one or two short sentences, name them, say plainly that none of them runs until they are on (so for now nothing wakes you), and end by asking for a one-word yes to turn them all on.`,
+    )
+  }
+  if (args.waiting?.length) {
+    lines.push(
+      '',
+      `Routines still waiting for an account to be connected: ${args.waiting.join(', ')}. They are saved in your memory; in one short sentence, say you will set them up once the account is connected.`,
     )
   }
   lines.push(
@@ -93,6 +100,7 @@ export async function startFirstTurn(
   item: ImportItem & { privateChatId: string },
   source: ImportedBot & { greeting: string },
   triggers: CreatedTrigger[],
+  waiting: string[] = [],
 ): Promise<void> {
   const chatId = item.privateChatId
 
@@ -129,6 +137,7 @@ export async function startFirstTurn(
         greeting: source.greeting,
         requirements: batch.manifest.requirements ?? [],
         triggers,
+        waiting,
       }),
       'agent.resource',
       systemSender(`nuphos:bot-template:${item.sessionId}`, 'Nuphos'),
