@@ -19,8 +19,15 @@ private func failure(_ session: URLSession, _ url: String) async -> String? {
 
 private let blocked = "Preview mode blocked this request"
 
+/// Preview mode, once installed, holds for the life of the process: it moves the API host,
+/// blocks the network and turns off the launch cache, which LaunchCacheTests then reads.
+/// So this suite runs only in a process of its own, started with
+/// TEST_RUNNER_NUPHOS_PREVIEW_ISOLATION=1, as ci.yml starts it.
+private let ownProcess = ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_ISOLATION"] == "1"
+
 struct PreviewIsolationTests {
-    @Test static func run() async {
+    @Test(.enabled(if: ownProcess, "needs a process of its own: set TEST_RUNNER_NUPHOS_PREVIEW_ISOLATION=1"))
+    static func run() async {
         let route = PreviewIsolation.route
         check(route(URL(string: "https://api.preview.invalid/teams")) == .fixture, "the preview API is the fixture")
         for url in ["https://api.nuphos.ai/agent/chat", "wss://api.nuphos.ai/x", "http://nuphos.ai/",

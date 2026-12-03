@@ -391,15 +391,23 @@ jobs:
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building
       # Preview mode, once installed, holds for the life of the process: it moves the API host,
       # blocks the network and turns off the launch cache. Every other suite runs in the
-      # same process and at the same time, so this one gets a process of its own.
+      # same process and at the same time, so this one gets a process of its own. The suite skips
+      # itself without TEST_RUNNER_NUPHOS_PREVIEW_ISOLATION, so a skip here must fail the step.
       - name: Preview isolation tests
         working-directory: apps/ios
+        env:
+          TEST_RUNNER_NUPHOS_PREVIEW_ISOLATION: '1'
         run: |
           set -euo pipefail
           xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
             -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
-            -only-testing:nuphos-iosTests/PreviewIsolationTests \
+            -only-testing:nuphos-iosTests/PreviewIsolationTests -resultBundlePath "$RUNNER_TEMP/preview.xcresult" \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/preview.xcresult" |
+            node -e '
+              const s = JSON.parse(require("fs").readFileSync(0, "utf8"))
+              console.log(`passed ${s.passedTests}, skipped ${s.skippedTests}, failed ${s.failedTests}`)
+              if (!(s.passedTests > 0) || s.skippedTests) process.exit(1)'
       # A string added in code without a catalog entry would ship untranslated.
       - name: Check that the string catalog matches the code
         working-directory: apps/ios
