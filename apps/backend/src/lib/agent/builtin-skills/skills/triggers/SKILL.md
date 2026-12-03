@@ -8,8 +8,9 @@ description: "Manage Nuphos cron and webhook Triggers."
 Every trigger belongs to one existing conversation (`targetSessionId`), and
 each cron or webhook fire is delivered into it. There is no team-wide trigger
 list: whoever can read that conversation can see its triggers, and only the
-conversation's owner can change them. Use the canonical API through the
-bundled script; do not call `trigger_*` bound tools.
+conversation's owner can change them. Triggers are not one-shot
+reminders; for that, see [One-time alarm](#one-time-alarm). Use the canonical
+API through the bundled script; do not call `trigger_*` bound tools.
 
 ```bash
 SCRIPT=skills/triggers/scripts/trigger-api.sh
@@ -70,25 +71,27 @@ already turned off stays off until you also send `{ "enabled": true }`.
 
 ## One-time alarm
 
-To be woken once, at a time you choose, pin the cron to that minute and day
-(UTC) and expire it a few minutes later, so it rings once:
+To wake this conversation once at a time you choose, for example to look at a
+`todos` note again, schedule work for yourself instead of creating a Trigger.
+It runs once, holds no Trigger slot and leaves nothing behind:
+
+```bash
+API=skills/_runtime/scripts/nuphos-api.sh
+bash "$API" POST "/teams/$TEAM/agent-reminders" @/tmp/alarm.json
+bash "$API" DELETE "/teams/$TEAM/agent-reminders/$ALARM"   # cancel before it rings
+```
 
 ```json
 {
-  "name": "Alarm: <todo id>",
-  "triggerType": "cron",
-  "cronExpression": "30 14 3 12 *",
-  "expiresAt": "2026-12-03T14:35:00Z",
-  "messageTemplate": "Alarm for note <todo id>: <title>. Delete this alarm, then act on the note, cross it off, or set the next alarm.",
-  "targetSessionId": "<sessionId>"
+  "kind": "task",
+  "text": "Alarm for note <todo id>: <title>. Act on it, cross it off, or set the next alarm.",
+  "dueAt": "2026-12-04T09:00:00Z",
+  "dedupeKey": "alarm-<todo id>-2026-12-04T09:00Z"
 }
 ```
 
-Each alarm costs a team Trigger slot until it is deleted, so keep one per open
-note. The turn an alarm wakes deletes that alarm, and crossing a note off
-before its alarm rings deletes the alarm named after it. Alarms for your own
-notes are created and deleted without asking the user, and the turn an alarm
-wakes may set the next one.
+The turn it wakes carries a confirmation call: send `{"outcome":"done"}` once you
+have dealt with the note. Your own alarms need no confirmation from the user.
 
 A webhook trigger can also carry `payloadFilters`, so deliveries you do not care
 about start no turn. Each rule is `{ "path": "action", "in": [...] }` and/or
@@ -134,12 +137,10 @@ CloudWatch alarm notifications arrive normalized. For monitoring alerts, load
 - List your own triggers first and avoid near-duplicates. If similar recurring work exists,
   ask whether to update it or create a separate trigger.
 - Cron expressions are always evaluated in UTC: convert the user's local time
-  to UTC when writing one, confirm both the UTC and local time before creating
-  (except a note's alarm), and restate `nextRuns` (UTC instants) in their
-  timezone after creation.
-- A conversation fired by a trigger must not create another trigger, except
-  the next one-time alarm for a note.
-- Confirm before DELETE (except a note's alarm); prefer PATCH `{ "enabled": false }` when reversible.
+  to UTC when writing one, confirm both the UTC and local time before creating,
+  and restate `nextRuns` (UTC instants) in their timezone after creation.
+- A conversation fired by a trigger must not create another trigger.
+- Confirm before DELETE; prefer PATCH `{ "enabled": false }` when reversible.
   When removing a webhook trigger, also remove or detach its sender in the
   provider if the user wants that; Nuphos does not do it.
 - `test-fire` only proves the message was queued for the bound conversation,
