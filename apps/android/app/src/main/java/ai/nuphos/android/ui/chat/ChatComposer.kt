@@ -149,6 +149,9 @@ import java.io.InputStream
 import java.io.FilterInputStream
 import kotlin.math.abs
 
+/** A send [ChatComposer] runs once per request, to [send] instead of its own `onSend` (#5751). */
+class SendRequest(val send: (ComposerSubmission) -> Boolean)
+
 /**
  * Collapsed this is a single-line capsule; once focused (or holding
  * text/attachments) it opens into runtime controls, the input on its own line,
@@ -170,6 +173,9 @@ fun ChatComposer(
     rejectedSubmission: ComposerSubmission? = null,
     promptSuggestion: () -> String? = { null },
     onRejectedRestored: () -> Unit = {},
+    /** A share sent here: taken in once, above any draft, as iOS does. */
+    sharedSubmission: ComposerSubmission? = null,
+    onSharedTaken: () -> Unit = {},
     onStop: (() -> Unit)? = null,
     /** A native runtime's turn isn't a stream here, but [onStop] still ends it. */
     stopsRuntimeTurn: Boolean = false,
@@ -193,6 +199,11 @@ fun ChatComposer(
     /** Each change raises the keyboard, as choosing to reply does. */
     focusRequest: Int = 0,
     autoFocus: Boolean = false,
+    /**
+     * Each new request hands what is in the composer to its own handler, through the same
+     * checks as the send button, without needing [canSubmit]: a share moving to a Bot's chat (#5751).
+     */
+    sendRequest: SendRequest? = null,
 ) {
     val store = LocalAgentStore.current
     val context = LocalContext.current
@@ -208,6 +219,7 @@ fun ChatComposer(
     val offersQueue = effectiveDraftingEnabled && (isStreaming || sendQueues)
     var savingSend by remember { mutableStateOf(false) }
     val latestSendAllowed by rememberUpdatedState(effectiveDraftingEnabled && canSubmit)
+    val latestDraftingEnabled by rememberUpdatedState(effectiveDraftingEnabled)
     val latestSendKey by rememberUpdatedState(draft?.key)
     val latestOnSend by rememberUpdatedState(onSend)
     var showComputers by remember(draft, store?.workspaceRevision) { mutableStateOf(false) }
@@ -404,6 +416,17 @@ fun ChatComposer(
         }
     }
 
+    LaunchedEffect(sharedSubmission, effectiveDraftingEnabled, savingSend) {
+        val shared = sharedSubmission ?: return@LaunchedEffect
+        if (savingSend || !effectiveDraftingEnabled) return@LaunchedEffect
+        val merged = listOf(shared.text, text).filter { it.isNotEmpty() }.joinToString("\n\n")
+        updateText(merged)
+        // A draft that could not be saved keeps the share where it is.
+        if (fieldState.text.toString() != merged) return@LaunchedEffect
+        attachments.addAll(0, shared.attachments)
+        onSharedTaken()
+    }
+
     LaunchedEffect(recalledFiles, effectiveDraftingEnabled, savingSend, attachments.size) {
         if (effectiveDraftingEnabled && !savingSend && recalledFiles.isNotEmpty()) {
             try {
@@ -529,8 +552,8 @@ fun ChatComposer(
     val resolvedSelection = selection ?: store.credentialSelection
     val resolvedMode = mode ?: store.permissionMode
 
-    fun send() {
-        if (!hasPayload || !canSubmit || !effectiveDraftingEnabled || picking || savingSend || incomingShare != null || voice.active) return
+    fun send(request: SendRequest? = null) {
+        if (!hasPayload || (request == null && !canSubmit) || !effectiveDraftingEnabled || picking || savingSend || incomingShare != null || voice.active) return
         val key = draft?.key
         val submittedText = text
         val submittedFiles = attachments.toList()
@@ -539,10 +562,11 @@ fun ChatComposer(
             var accepted = false
             try {
                 key?.let { incomingShares.checkWritable(it) }
-                if (!latestSendAllowed || latestSendKey != key || incomingShares.state.value != null ||
+                if (!(if (request == null) latestSendAllowed else latestDraftingEnabled) || latestSendKey != key || incomingShares.state.value != null ||
                     (key != null && (!incomingShares.isBound(key.accountId) || store.selectedTeam?.id != key.teamId)) ||
                     fieldState.text.toString() != submittedText || attachments.map { it.id } != submittedFiles.map { it.id }) return@launch
-                accepted = latestOnSend(ComposerSubmission(SessionMention.expand(submittedText, mentionLinks).trim(), submittedFiles))
+                val submission = ComposerSubmission(SessionMention.expand(submittedText, mentionLinks).trim(), submittedFiles)
+                accepted = request?.send?.invoke(submission) ?: latestOnSend(submission)
                 if (accepted) {
                     if (key != null) incomingShares.sent(key, submittedFiles) else incomingShares.handoff(submittedFiles)
                 }
@@ -567,6 +591,16 @@ fun ChatComposer(
             voiceSendRequested = false
             send() // Read the recomposed transcript and recheck the normal send guards.
         }
+    }
+
+    // Once a share has landed and nothing else is in progress; a request is handled once.
+    var handledRequest by remember { mutableStateOf<SendRequest?>(null) }
+    LaunchedEffect(sendRequest, incomingShare, savingSend, picking, voice.active, effectiveDraftingEnabled) {
+        val request = sendRequest ?: return@LaunchedEffect
+        if (request === handledRequest || incomingShare != null || savingSend || picking || voice.active || !effectiveDraftingEnabled) return@LaunchedEffect
+        handledRequest = request
+        // Nothing to hand over: the destination opens with an empty composer.
+        if (hasPayload) send(request) else request.send(ComposerSubmission("", emptyList()))
     }
 
     fun collapse() {

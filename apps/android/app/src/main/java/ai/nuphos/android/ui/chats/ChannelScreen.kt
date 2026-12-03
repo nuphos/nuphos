@@ -814,6 +814,8 @@ private fun ChannelComposer(session: ChannelSession) {
         // A post that failed goes back into the composer.
         rejectedSubmission = session.unsent,
         onRejectedRestored = { session.unsent = null },
+        sharedSubmission = session.shared,
+        onSharedTaken = { session.shared = null },
         placeholder = stringResource(R.string.chats_message_placeholder, session.title),
         // Choosing to reply raises the keyboard.
         focusRequest = session.replyRequests,

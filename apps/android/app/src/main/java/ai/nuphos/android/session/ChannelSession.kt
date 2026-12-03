@@ -146,6 +146,8 @@ class ChannelSession(
         private set
     /** A post that could not be sent goes back into the composer. */
     var unsent by mutableStateOf<ComposerSubmission?>(null)
+    /** What was shared to this chat (#5751); the composer puts it above anything already typed. */
+    var shared by mutableStateOf<ComposerSubmission?>(null)
     /** The post the next one answers, quoted above the composer. */
     var replying by mutableStateOf<ChannelReply?>(null)
     /** Bumped by each Reply, so choosing the same post again still raises the keyboard. */

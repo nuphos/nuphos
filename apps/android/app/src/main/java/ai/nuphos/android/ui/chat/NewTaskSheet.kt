@@ -19,6 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.People
+import kotlinx.coroutines.launch
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
@@ -49,8 +52,48 @@ fun NewTaskLauncher(nav: NavHostController) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
+internal fun NewTaskSheet(nav: NavHostController, forShare: Boolean? = null, onDismiss: () -> Unit) {
     val auth = LocalAuthSession.current
+    val store = LocalAgentStore.current
+    val scope = rememberCoroutineScope()
+    val app = LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication
+    // Opened for a system share: it can go to one of the viewer's Bots instead of a new task (#5751).
+    val share = remember { app.incomingShares.state.value?.takeIf { it.destination?.destination == ai.nuphos.android.session.ComposerDrafts.Destination.NewChat } }
+    // [forShare] stands in for a share in fixtures, which have no system share to open the sheet for.
+    val sharing = forShare ?: (share != null)
+    val bots = store.bots.filter { it.isBot }
+    var sendRequest by remember { mutableStateOf<SendRequest?>(null) }
+    fun openBot(botId: String) {
+        val team = store.selectedTeam?.id ?: return
+        val workspace = store.workspaceRevision
+        scope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
+            val chat = store.openBotChat(botId) ?: return@launch
+            if (store.selectedTeam?.id != team || store.workspaceRevision != workspace) return@launch
+            // The composer hands over what it holds through its own send checks; the chat's composer puts it first.
+            sendRequest = SendRequest { submission ->
+                val channel = store.channelSession(chat)?.takeIf { store.selectedTeam?.id == team && store.workspaceRevision == workspace }
+                // Refused: the share stays here, and the menu can be used again.
+                if (channel == null) { sendRequest = null; return@SendRequest false }
+                if (submission.text.isNotEmpty() || submission.attachments.isNotEmpty()) channel.shared = submission
+                onDismiss()
+                nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
+                true
+            }
+        }
+    }
+    // A share through a Bot's Direct Share shortcut opens that Bot once the Bots are listed; any other id stays here.
+    store.botChatError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { store.clearBotChatError() },
+            text = { Text(message) },
+            dismissButton = { TextButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { TextButton(onClick = {
+                val botId = store.botChatFailedId
+                store.clearBotChatError()
+                botId?.let(::openBot)
+            }) { Text(stringResource(R.string.try_again)) } },
+        )
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.composed {
@@ -60,6 +103,19 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.new_task_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (sharing && bots.isNotEmpty()) Box {
+                var menu by remember { mutableStateOf(false) }
+                IconButton(onClick = { menu = true }, enabled = store.openingBotId == null && sendRequest == null,
+                    modifier = Modifier.testTag("new-task-bots")) {
+                    Icon(Icons.Outlined.People, contentDescription = stringResource(R.string.chats_bots))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    bots.forEach { bot ->
+                        DropdownMenuItem(text = { Text(bot.displayTitle) }, onClick = { menu = false; openBot(bot.sessionId) },
+                            modifier = Modifier.testTag("new-task-bot-${bot.sessionId}"))
+                    }
+                }
+            }
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("new-task-cancel")) { Text(stringResource(R.string.new_task_cancel)) }
         }
         Column(Modifier.fillMaxWidth().weight(1f).layout { measurable, constraints ->
@@ -91,6 +147,6 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
             Text(if (firstName.isEmpty()) stringResource(R.string.new_task_welcome)
                 else stringResource(R.string.new_task_welcome_name, firstName), style = MaterialTheme.typography.headlineSmall)
         }
-        NewTaskComposer(nav, bottomPadding = if (WindowInsets.isImeVisible) 0.dp else 8.dp, onSubmitted = onDismiss)
+        NewTaskComposer(nav, bottomPadding = if (WindowInsets.isImeVisible) 0.dp else 8.dp, onSubmitted = onDismiss, sendRequest = sendRequest)
     }
 }
