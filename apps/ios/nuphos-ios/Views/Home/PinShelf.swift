@@ -34,12 +34,14 @@ struct PinShelf: View {
             // and a lower bubble the lower half of the faces under it.
             .overlay(alignment: .topLeading) {
                 let faces = pins.map(bubbled)
+                // A face with a dot keeps its column, as Desktop's `bubbleSpan`, so no bubble hides the dot.
+                let marked = pins.indices.map { !faces[$0] && state(pins[$0]).map { $0 != .running } == true }
                 let top = Self.lanes(pins.indices.map { faces[$0] ? pressing(pins[$0]) : nil })
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
                         if faces[i], let last = row.lastMessage {
                             // Each lane lends room on its own: a bubble in the other lane leaves this one free.
-                            let peers = faces.indices.map { faces[$0] && top[$0] == top[i] }
+                            let peers = faces.indices.map { marked[$0] || faces[$0] && top[$0] == top[i] }
                             let before = Self.reach(peers, i, -1)
                             let after = Self.reach(peers, i, 1)
                             PinBubble(text: last.text, waiting: state(row) == .waiting, below: !top[i],
@@ -47,8 +49,8 @@ struct PinShelf: View {
                                 // A lower bubble ends 2pt above the name: face 64, spacing 6.
                                 .frame(width: before + Self.tile + after, height: Self.lane + (top[i] ? Self.overlap : 68))
                                 .offset(x: CGFloat(i) * Self.pitch - before)
-                        } else if let state = state(row), state != .running {
-                            let waiting = state == .waiting
+                        } else if marked[i] {
+                            let waiting = state(row) == .waiting
                             ListRowMetrics.dot(waiting ? Theme.attention : Theme.unread)
                                 .accessibilityElement()
                                 .accessibilityLabel(waiting ? String(localized: "Needs your input") : String(localized: "Unread reply"))

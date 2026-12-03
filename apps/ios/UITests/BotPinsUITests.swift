@@ -357,6 +357,22 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any)["PinMark-atlas"].label, "Unread reply")
     }
 
+    /// A neighbour's bubble never borrows a marked face's column, so the dot stays in view,
+    /// as Desktop's `bubbleSpan` keeps a marked column.
+    func testANeighbourBubbleLeavesTheMarkInView() throws {
+        let desk = "Ready to tag v2.4 when CI is green.", scout = "Found 3 competitor launches this week."
+        let app = try launchPins(["desk": ("unread", desk), "atlas": ("mine-unread", "Ship the v2.4 notes after lunch."),
+                                  "scout": ("unread", scout)])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        let mark = app.descendants(matching: .any)["PinMark-atlas"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "Atlas shows no mark")
+        let before = app.staticTexts[desk].firstMatch, after = app.staticTexts[scout].firstMatch
+        XCTAssertTrue(before.waitForExistence(timeout: 5) && after.exists, "A neighbour lost its bubble")
+        shot("pin-mark-between-bubbles")
+        XCTAssertLessThan(before.frame.maxX, mark.frame.minX, "Release Desk's bubble covers Atlas's mark")
+        XCTAssertGreaterThan(after.frame.minX, mark.frame.maxX, "Scout's bubble covers Atlas's mark")
+    }
+
     /// Someone else's newest post still bubbles, and its face carries no mark.
     func testAnotherPostStillBubbles() throws {
         let asked = "Approve the v2.4 release notes?"
