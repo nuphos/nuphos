@@ -33,14 +33,10 @@ struct BotWidgetSnapshot: Codable, Equatable {
         var id: String { "\(teamId)/\(sessionId)" }
     }
 
-    /// The signed-in account; another account starts a fresh file.
-    var account: String
-    /// Every team the app has listed since sign-in, each replaced when it is listed again.
+    /// The selected team's Bots, as its Bots page lists them.
     var bots: [Bot]
-    var updatedAt: Date
 
     static let kinds = ["ai.nuphos.widget.bot", "ai.nuphos.widget.bots"]
-    static let perTeam = 20
 
     /// Small, Automatic: the Bot that has waited on the viewer longest, else the newest
     /// unread reply. Nil is All caught up; a turn alone waits on nobody.
@@ -57,6 +53,12 @@ struct BotWidgetSnapshot: Codable, Equatable {
     /// All caught up: the most recently active Bots.
     var recent: [Bot] { bots.sorted { $0.lastActiveAt > $1.lastActiveAt } }
 
+    /// Medium: the picked Bots in the order picked, then Automatic fills the rest of three.
+    func columns(picked: [String]) -> [Bot] {
+        let mine = picked.compactMap { id in bots.first { $0.id == id } }
+        return Array((mine + ranked.filter { !mine.contains($0) }).prefix(3))
+    }
+
     // MARK: - Storage
 
     private static var url: URL? {
@@ -64,42 +66,33 @@ struct BotWidgetSnapshot: Codable, Equatable {
             .appending(path: "widgets/snapshot.json")
     }
 
-    /// A turn that the file still says is running an hour later is no longer news.
-    static func load(now: Date = .now) -> BotWidgetSnapshot? {
-        guard let url, let data = try? Data(contentsOf: url),
-              var snapshot = try? JSONDecoder.snapshot.decode(BotWidgetSnapshot.self, from: data) else { return nil }
-        if now.timeIntervalSince(snapshot.updatedAt) > 3600 {
-            for index in snapshot.bots.indices where snapshot.bots[index].state == .running {
-                snapshot.bots[index].state = .read
-            }
+    static func load() -> BotWidgetSnapshot? { url.flatMap(load) }
+
+    /// The app listed the selected team's Bots.
+    static func write(bots: [Bot]) {
+        coordinate(.forMerging) { url in
+            guard load(url) != BotWidgetSnapshot(bots: bots) else { return }
+            BotWidgetSnapshot(bots: bots).save(url)
         }
-        return snapshot
     }
 
-    /// The app listed `team`: its Bots replace the ones stored for it.
-    static func write(account: String, team: String, bots: [Bot]) {
-        let stored = load().flatMap { $0.account == account ? $0 : nil }
-        let others = stored?.bots.filter { $0.teamId != team } ?? []
-        let mine = Array(bots.sorted { $0.lastActiveAt > $1.lastActiveAt }.prefix(perTeam))
-        guard stored == nil || stored?.bots != others + mine else { return }
-        BotWidgetSnapshot(account: account, bots: others + mine, updatedAt: .now).save()
-    }
-
-    /// A push about a Bot or its chat: its newest post, unread, unless a question still waits.
+    /// A push about a Bot or its chat: its newest post, unread, unless a question still waits on it.
     static func received(sessionId: String, text: String) {
-        guard var snapshot = load(),
-              let index = snapshot.bots.firstIndex(where: { $0.sessionId == sessionId || $0.botId == sessionId }) else { return }
-        snapshot.bots[index].lastMessage = plain(text)
-        snapshot.bots[index].lastActiveAt = .now
-        if snapshot.bots[index].state != .waiting { snapshot.bots[index].state = .unread }
-        snapshot.updatedAt = .now
-        snapshot.save()
+        coordinate(.forMerging) { url in
+            guard var snapshot = load(url),
+                  let index = snapshot.bots.firstIndex(where: { $0.sessionId == sessionId || $0.botId == sessionId }) else { return }
+            snapshot.bots[index].lastMessage = plain(text)
+            if snapshot.bots[index].state != .waiting {
+                snapshot.bots[index].state = .unread
+                snapshot.bots[index].lastActiveAt = .now
+            }
+            snapshot.save(url)
+        }
     }
 
     /// Signing out leaves nothing behind for the widget.
     static func clear() {
-        guard let url else { return }
-        try? FileManager.default.removeItem(at: url)
+        coordinate(.forDeleting) { try? FileManager.default.removeItem(at: $0) }
         reload()
     }
 
@@ -111,8 +104,19 @@ struct BotWidgetSnapshot: Codable, Equatable {
         return String(text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces).prefix(280))
     }
 
-    private func save() {
-        guard let url = Self.url, let data = try? JSONEncoder.snapshot.encode(self) else { return }
+    /// The app and the notification extension both change the file: one at a time.
+    private static func coordinate(_ options: NSFileCoordinator.WritingOptions, _ change: (URL) -> Void) {
+        guard let url else { return }
+        var error: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: options, error: &error, byAccessor: change)
+    }
+
+    private static func load(_ url: URL) -> BotWidgetSnapshot? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder.snapshot.decode(BotWidgetSnapshot.self, from: $0) }
+    }
+
+    private func save(_ url: URL) {
+        guard let data = try? JSONEncoder.snapshot.encode(self) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: .atomic)
         Self.reload()

@@ -333,6 +333,7 @@ final class AuthSession {
         ComposerDrafts.clear()
         LaunchCache.clear()
         TransferFiles.clear()
+        BotWidgetSnapshot.clear()
     }
 
     func activatePush() async {
@@ -504,7 +505,6 @@ final class AuthSession {
         }
         Analytics.shared.track("logout")
         resetIdentity()
-        BotWidgetSnapshot.clear()
         addingAccount = false
         returnAccountID = nil
         clearLegacyToken()

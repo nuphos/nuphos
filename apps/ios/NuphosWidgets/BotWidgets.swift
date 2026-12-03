@@ -86,7 +86,7 @@ struct BotProvider: AppIntentTimelineProvider {
 
     /// A picked Bot always, read or not; otherwise the Bot that needs the viewer, or All caught up.
     func entry(_ configuration: BotIntent, now: Date = .now) -> BotEntry {
-        guard let snapshot = BotWidgetSnapshot.load(now: now) else { return BotEntry(date: now, content: .signedOut) }
+        guard let snapshot = BotWidgetSnapshot.load() else { return BotEntry(date: now, content: .signedOut) }
         guard !snapshot.bots.isEmpty else { return BotEntry(date: now, content: .noBots) }
         if let picked = configuration.bot {
             let bot = snapshot.bots.first { $0.id == picked.id }
@@ -108,15 +108,11 @@ struct BotsProvider: AppIntentTimelineProvider {
         Timeline(entries: [entry(configuration)], policy: .after(.now.addingTimeInterval(30 * 60)))
     }
 
-    /// Picked Bots in the order picked; one that is gone gives its column to the next default Bot.
+    /// Picked Bots in the order picked, then the Bots that need the viewer first, three in all.
     func entry(_ configuration: BotsIntent, now: Date = .now) -> BotEntry {
-        guard let snapshot = BotWidgetSnapshot.load(now: now) else { return BotEntry(date: now, content: .signedOut) }
+        guard let snapshot = BotWidgetSnapshot.load() else { return BotEntry(date: now, content: .signedOut) }
         guard !snapshot.bots.isEmpty else { return BotEntry(date: now, content: .noBots) }
-        let wanted = configuration.bots ?? []
-        let picked = wanted.compactMap { entity in snapshot.bots.first { $0.id == entity.id } }
-        let rest = snapshot.ranked.filter { !picked.contains($0) }
-        let count = wanted.isEmpty ? 3 : wanted.count
-        return BotEntry(date: now, content: .bots(picked + rest.prefix(count - picked.count)))
+        return BotEntry(date: now, content: .bots(snapshot.columns(picked: (configuration.bots ?? []).map(\.id))))
     }
 }
 
@@ -219,23 +215,24 @@ private struct PostBubble: View {
 }
 
 private enum WidgetText {
-    /// Replies can hold customer data, so a locked device shows only what kind of post it is.
-    static func post(_ bot: WidgetBot, locked: Bool) -> String {
-        switch bot.state {
-        case .running: String(localized: "Working…")
-        case .waiting where locked: String(localized: "Needs your input")
-        case _ where locked: String(localized: "New post")
-        default: bot.lastMessage ?? String(localized: "No posts yet")
-        }
-    }
-
     static func status(_ bot: WidgetBot) -> String {
         switch bot.state {
         case .waiting: String(localized: "Needs your input")
         case .running: String(localized: "Working…")
         case .unread: String(localized: "New post")
-        case .read: ""
+        case .read: String(localized: "No new posts")
         }
+    }
+
+    /// Replies can hold customer data, so a locked device shows only what kind of post it is.
+    static func post(_ bot: WidgetBot, locked: Bool) -> String {
+        locked || bot.state == .running ? status(bot) : bot.lastMessage ?? String(localized: "No posts yet")
+    }
+
+    /// What VoiceOver reads, redacted the same way as the bubble.
+    static func label(_ bot: WidgetBot, locked: Bool) -> Text {
+        let post = locked ? nil : bot.lastMessage
+        return Text(verbatim: [bot.name, status(bot), post].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -258,8 +255,8 @@ struct BotWidgetView: View {
         case .caughtUp(let bots): CaughtUp(bots: bots)
         case .missing:
             EmptyCard(circles: 1, title: "Bot not found", message: "Touch and hold to pick another Bot.")
-        case .noBots, .bots: EmptyCard(circles: 1, title: "No Bots yet", message: nil)
         case .signedOut: SignedOut(message: nil)
+        default: EmptyCard(circles: 1, title: "No Bots yet", message: nil)
         }
     }
 }
@@ -270,7 +267,7 @@ struct BotsWidgetView: View {
 
     var body: some View {
         switch entry.content {
-        case .bots(let bots), .caughtUp(let bots):
+        case .bots(let bots):
             HStack(spacing: 6) {
                 ForEach(bots) { bot in
                     Link(destination: bot.link ?? SessionLink.conversations) { Column(bot: bot) }
@@ -292,6 +289,7 @@ struct BotsWidgetView: View {
 /// Small: the post on top, the Bot's face rising from the bottom edge.
 private struct SmallBot: View {
     let bot: WidgetBot
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         PostBubble(bot: bot, lines: 4)
@@ -303,14 +301,14 @@ private struct SmallBot: View {
             .clipped()
             .containerBackground(Theme.widgetCard, for: .widget)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: [bot.name, WidgetText.status(bot), bot.lastMessage ?? ""]
-                .filter { !$0.isEmpty }.joined(separator: ", ")))
+            .accessibilityLabel(WidgetText.label(bot, locked: redaction.contains(.privacy)))
     }
 }
 
 /// Medium: one Bot per column, its post over its face, its name below.
 private struct Column: View {
     let bot: WidgetBot
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         VStack(spacing: 4) {
@@ -332,10 +330,10 @@ private struct Column: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-        .frame(width: 112)
+        // 112pt as designed, narrower where three would not fit inside the 8pt edges.
+        .frame(maxWidth: 112)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [bot.name, WidgetText.status(bot), bot.lastMessage ?? ""]
-            .filter { !$0.isEmpty }.joined(separator: ", ")))
+        .accessibilityLabel(WidgetText.label(bot, locked: redaction.contains(.privacy)))
     }
 
     private var dot: Color? {
@@ -439,8 +437,8 @@ private struct LockRectangle: View {
                 .widgetURL(bot.link)
             case .caughtUp: Text("All caught up").font(.headline)
             case .missing: Text("Bot not found").font(.headline)
-            case .noBots, .bots: Text(verbatim: "Nuphos").font(.headline)
             case .signedOut: Text("Sign in to Nuphos").font(.headline)
+            default: Text(verbatim: "Nuphos").font(.headline)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -458,8 +456,6 @@ private struct LockCircle: View {
             switch content {
             case .bot(let bot):
                 WidgetFace(bot: bot, size: 46).widgetURL(bot.link)
-            case .caughtUp(let bots) where !bots.isEmpty:
-                WidgetFace(bot: bots[0], size: 46)
             default:
                 Image("NuphosMark").resizable().widgetAccentedRenderingMode(.desaturated).scaledToFit().padding(10)
             }

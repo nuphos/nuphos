@@ -186,7 +186,7 @@ final class AgentStore {
     var widgetBots: [BotWidgetSnapshot.Bot] {
         guard let team = selectedTeam?.id else { return [] }
         return botsList.compactMap { row in
-            guard let bot = bot(of: row), bot.avatar != nil else { return nil }
+            guard let bot = bot(of: row) else { return nil }
             return BotWidgetSnapshot.Bot(
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
@@ -196,9 +196,9 @@ final class AgentStore {
     }
 
     /// Hands the widgets what the Bots page shows now. The share extension lists Bots too, but never publishes.
-    func publishWidgets() {
-        guard !isShareEntry, channelsLoaded, let team = selectedTeam?.id else { return }
-        BotWidgetSnapshot.write(account: LaunchCache.accountKey(token), team: team, bots: widgetBots)
+    func publishWidgets(_ bots: [BotWidgetSnapshot.Bot]) {
+        guard !isShareEntry else { return }
+        BotWidgetSnapshot.write(bots: bots)
     }
 
     /// What a Bot dispatched itself: its direct threads, not Bots.
