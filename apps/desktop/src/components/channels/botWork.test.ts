@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { botWorkOf, heldWords, runStartedAt, stepOf, workSince } from './botWork.ts'
+import { botWorkOf, runStartedAt, stepOf, workSince } from './botWork.ts'
 
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 import type { Run } from '../sidebar/bot-activity.ts'
@@ -35,23 +35,19 @@ test('a resting Bot and a failed one show nothing', () => {
   assert.equal(botWorkOf(undefined, [], 'c'), null)
 })
 
-test("a turn this chat started is the chat's; one from a sub-agent's report says so", () => {
-  const kid = run('Preview', idle)
-  const chat = botWorkOf(run('bot', turn({ channelIds: ['c'] })), [kid], 'c')
+test("the pill speaks for a turn this chat woke, and of none that it did not", () => {
+  const chat = botWorkOf(run('bot', turn({ channelIds: ['c'] })), [], 'c')
 
   assert.equal(chat?.kind, 'turn')
-  assert.equal(chat?.kind === 'turn' && chat.reason, 'chat')
-  const report = botWorkOf(
-    run('bot', turn(), { lastMessage: { text: 'done', from: 'Preview' } }),
-    [kid],
-    'c',
-  )
+  // A Trigger, another chat or a sub-agent's report woke this one: the Bot's
+  // face says it works, and this chat is told nothing it cannot act on.
+  assert.equal(botWorkOf(run('bot', turn()), [], 'c'), null)
+  assert.equal(botWorkOf(run('bot', turn({ channelIds: ['elsewhere'] })), [], 'c'), null)
+  // What waits for someone here is still said, whichever chat woke the turn.
+  const kid = run('Preview', turn())
+  const waiting = botWorkOf(run('bot', turn({ channelIds: ['elsewhere'] })), [kid], 'c')
 
-  assert.equal(report?.kind === 'turn' && report.reason, 'report')
-  // Woken by anything else, a schedule say, or a turn about another chat.
-  const other = botWorkOf(run('bot', turn({ channelIds: ['elsewhere'] })), [kid], 'c')
-
-  assert.equal(other?.kind === 'turn' && other.reason, 'other')
+  assert.equal(waiting?.kind, 'waiting')
 })
 
 test('a running shell command outranks a tool, which outranks thinking', () => {
@@ -203,50 +199,6 @@ test("the agent's own words for a call outrank the command and the tool's name",
     stepOf(turn({ tools: [{ id: 'c', status: 'in_progress', title: 'Terminal' }] })),
     { kind: 'tool', title: 'Terminal' },
   )
-})
-
-test('the bubble keeps the last words through the quiet between two calls', () => {
-  const said = turn({
-    tools: [
-      { id: 'c', status: 'in_progress', title: 'mcp__a__b', description: 'Reading the plan' },
-    ],
-  })
-
-  assert.equal(heldWords('', said, true), 'Reading the plan')
-  // Between two calls nothing is running; the words stand rather than the dots.
-  assert.equal(heldWords('Reading the plan', turn(), true), 'Reading the plan')
-  // A step that says nothing about itself is work of its own, not the last
-  // sentence still going: the dots say that honestly.
-  assert.equal(
-    heldWords(
-      'Reading the plan',
-      turn({ tools: [{ id: 'd', status: 'in_progress', title: 'Edit' }] }),
-      true,
-    ),
-    '',
-  )
-  assert.equal(
-    heldWords(
-      'Reading the plan',
-      turn({
-        tools: [{ id: 'd', terminal: { terminalId: 't', command: 'bun test', status: 'running' } }],
-      }),
-      true,
-    ),
-    '',
-  )
-  // A question is not a step: its card in the chat answers it, so the dots return.
-  assert.equal(
-    heldWords(
-      'Reading the plan',
-      turn({ requests: [{ waitId: 'w', kind: 'x', createdAt: 1 }] }),
-      true,
-    ),
-    '',
-  )
-  // The turn is over: the next one starts from the dots again.
-  assert.equal(heldWords('Reading the plan', said, false), '')
-  assert.equal(heldWords('', turn(), true), '')
 })
 
 test("a tool call the Bot's turn waits on asks its owner, by the tool's title", () => {

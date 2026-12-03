@@ -55,27 +55,23 @@ test('the words of a turn answering elsewhere stay out of this chat', () => {
   assert.ok(!said.includes('Checking how the Bot list is filtered'))
 })
 
-test("a described step is shown in the Bot's own words, in place of the dots", () => {
+test('a described step is what hovering the dots says, not what the chat shows', () => {
   states.set('bot', running())
   const said = render()
 
-  assert.ok(said.includes('Checking how the Bot list is filtered'))
-  assert.ok(!said.includes('t-typing-dot'))
-  // One line, cut where the bubble ends, with the whole of it in the tooltip.
-  assert.ok(said.includes('whitespace-nowrap'))
+  // The dots are the whole of it; seeing one step invites reading the next.
+  assert.ok(said.includes('t-typing-dot'))
   assert.ok(said.includes('title="Checking how the Bot list is filtered"'))
-  // Blocked on a question, the step is not running: the dots stand instead.
+  assert.ok(!said.includes('>Checking how the Bot list is filtered'))
+  // Held on a question, the step is not running: the card in the chat answers it.
   states.set(
     'bot',
     running({ requests: [{ waitId: 'w', kind: 'agent-permission', createdAt: 1 }] }),
   )
-  assert.ok(render().includes('t-typing-dot'))
-  // A tool that said nothing keeps its name out of the chat.
+  assert.ok(!render().includes('title='))
+  // A tool that said nothing keeps its name out of the chat, hover and all.
   states.set('bot', running({ tools: [{ id: 'c', status: 'in_progress', title: 'Terminal' }] }))
-  const bare = render()
-
-  assert.ok(bare.includes('t-typing-dot'))
-  assert.ok(!bare.includes('Terminal'))
+  assert.ok(!render().includes('Terminal'))
 })
 
 test('idle, disconnected and reconnecting Bots do not look like they are composing', () => {

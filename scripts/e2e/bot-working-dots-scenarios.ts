@@ -73,15 +73,18 @@ export const botWorkingDotsScenarios: Scenario[] = [
     },
   },
   {
-    // #5087: the dots said only that the Bot was working. A call that describes
-    // itself says what it is doing, in the Bot's own words, in their place.
-    name: 'a working Bot says what it is doing, in its own words, under the chat',
+    // #5087: the dots say that the Bot works. What it is doing is a hover away:
+    // a call that describes itself puts its own words on them.
+    name: 'a working Bot says what it is doing when its dots are hovered',
     run: async (page, stack) => {
       const first = 'Reading the release notes for the Northwind demo'
       const long =
         'Comparing those release notes against the changelog, so the weekly summary names every change the demo project shipped'
       const bubble = page.locator('[role="status"].t-panel-slide:visible').first()
-      const dots = async () => bubble.locator('.t-typing-dot').count()
+      const dots = bubble.locator('.t-typing-dot')
+      const hovered = bubble.locator('[title]')
+      const says = async () =>
+        (await hovered.count()) > 0 ? ((await hovered.first().getAttribute('title')) ?? '') : ''
       const shot = async (name: string) => {
         await page.evaluate(() => {
           document.documentElement.classList.remove('dark')
@@ -98,27 +101,22 @@ export const botWorkingDotsScenarios: Scenario[] = [
       await until('the held turn to start', async () =>
         agentEvents(stack).includes('start E2E_DELIVERY:bot-words'),
       )
-      // Nothing said yet: the dots stand, as they always did.
-      await bubble.locator('.t-typing-dot').first().waitFor()
+      // Nothing said yet: the dots stand, and have nothing to say on a hover.
+      await dots.first().waitFor()
+      if (await says()) throw new Error('The bubble spoke before the Bot said anything')
       await shot('dots')
-      // The call says what it is for, and those words take the dots' place.
-      await bubble.getByText(first).waitFor()
-      if ((await dots()) > 0) throw new Error('The dots stayed beside the words the Bot said')
+      // The call says what it is for, and the dots carry those words for a hover.
+      await until("the call's words to reach the bubble", async () => (await says()) === first)
+      if ((await dots.count()) !== 3) throw new Error('The words took the place of the dots')
+      await bubble.hover()
       await shot('words')
-      // A longer one follows, cut to the single line the bubble keeps.
-      await bubble.getByText(long).waitFor()
-      await shot('words-long')
-      // Both calls are over and nothing else runs: the last words stand rather than
-      // flashing the dots back between two steps.
-      await page.waitForTimeout(3_000)
-      await bubble.getByText(long).waitFor()
-      if ((await dots()) > 0) throw new Error('The dots came back between two steps')
-      // A step the runtime does not describe is work of its own: the words it does
-      // not cover give way to the dots rather than standing for it.
-      await bubble.locator('.t-typing-dot').first().waitFor()
+      // A longer one follows, whole: the hover is not cut to a line of chat.
+      await until('the next step to take its place', async () => (await says()) === long)
+      if ((await dots.count()) !== 3) throw new Error('The dots left while the Bot worked')
+      // A step the runtime does not describe says nothing rather than standing
+      // in with the last words.
+      await until('an undescribed step to leave the dots alone', async () => !(await says()))
       await shot('plain-step')
-      if (await bubble.getByText(long).isVisible())
-        throw new Error('The bubble kept the last words through an undescribed step')
       await cancelBotTurn(stack, 'E2E Bot')
       await until('the held turn to stop', async () =>
         agentEvents(stack).includes('cancelled E2E_DELIVERY:bot-words'),

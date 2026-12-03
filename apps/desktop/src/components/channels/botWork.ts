@@ -21,7 +21,7 @@ export type Step =
  * the sidebar. Null when the Bot rests, or its row says something else (failed).
  */
 export type BotWork =
-  | { kind: 'turn'; step: Step; reason: 'chat' | 'report' | 'other'; kids: Run[] }
+  | { kind: 'turn'; step: Step; kids: Run[] }
   | { kind: 'onboarding'; kids: Run[] }
   | { kind: 'waiting'; kids: Run[] }
   | { kind: 'background'; kids: Run[] }
@@ -53,42 +53,9 @@ export function stepOf(runtimeState: RuntimeExecution | undefined): Step {
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
-/**
- * The words the chat's typing bubble shows: the step's own, and the last ones
- * through the quiet between two calls, where nothing runs, so the dots do not
- * flash back. Empty is the dots: a step that says nothing about itself is not
- * the last sentence still going, a bubble that is closed forgets what it said,
- * so the next turn starts over, and a turn blocked on a question is not running
- * a step any more — its card in the chat is what answers it.
- */
-export function heldWords(
-  previous: string,
-  runtimeState: RuntimeExecution | undefined,
-  open: boolean,
-): string {
-  if (!open || runtimeState?.requests?.length) return ''
-  const step = stepOf(runtimeState)
-
-  if (step.kind === 'words') return step.text
-
-  return step.kind === 'thinking' ? previous : ''
-}
-
 /** The sub-agents still at work or asking, in their listed order. */
 export function activeKids(kids: Run[]): Run[] {
   return kids.filter((kid) => subAgentState(kid.conversation, kid.runtimeState) !== 'done')
-}
-
-/**
- * Why the Bot's own turn runs: a post in this chat, a sub-agent's report (the
- * Bot's newest message came from one of its sub-agents), or something else,
- * such as a schedule.
- */
-function reasonOf(bot: Run, kids: Run[], channelId: string): 'chat' | 'report' | 'other' {
-  if (runtimeTypingIn(bot.runtimeState, channelId)) return 'chat'
-  const from = bot.conversation.lastMessage?.from
-
-  return from && kids.some((kid) => kid.conversation.title === from) ? 'report' : 'other'
 }
 
 export function botWorkOf(bot: Run | undefined, kids: Run[], channelId: string): BotWork | null {
@@ -123,14 +90,19 @@ export function botWorkOf(bot: Run | undefined, kids: Run[], channelId: string):
     bot &&
     activity.run === bot &&
     runtimeTurnActive(bot.runtimeState)
-  )
-    return {
-      kind: 'turn',
-      // The Bot's own words are already the chat's latest post; its tools say more.
-      step: stepOf(bot.runtimeState),
-      reason: reasonOf(bot, kids, channelId),
-      kids: working,
-    }
+  ) {
+    // A turn this chat did not wake is the Bot's own business: its face says it
+    // works, and this chat is told only what still waits for someone here.
+    if (runtimeTypingIn(bot.runtimeState, channelId))
+      return {
+        kind: 'turn',
+        // The Bot's own words are already the chat's latest post; its tools say more.
+        step: stepOf(bot.runtimeState),
+        kids: working,
+      }
+
+    return working.length > 0 ? { kind: 'waiting', kids: working } : null
+  }
   if (activity.kind === 'working') return { kind: 'waiting', kids: working }
   if (activity.kind === 'background')
     return working.length > 0

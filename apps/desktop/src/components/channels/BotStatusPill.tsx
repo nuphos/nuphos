@@ -37,18 +37,12 @@ function waitingText(work: BotWork & { kind: 'waiting' }): string {
     : t('Waiting on {count} Tasks: {names}', { count: work.kids.length, names })
 }
 
-/**
- * The one line the pill says: what the Bot does for this chat, or, for a turn
- * answering somewhere else, only that it works there. A step of that turn says
- * nothing about this chat, so it is named rather than quoted.
- */
+/** The one line the pill says: what the Bot does for this chat, and since when. */
 function workText(work: BotWork): string {
   if (work.kind === 'onboarding') return t('Getting started')
   if (work.kind === 'asking') return askingText(work)
   if (work.kind === 'waiting') return waitingText(work)
   if (work.kind === 'background') return t('Working in the background')
-  if (work.reason === 'report') return t("Handling a Task's report")
-  if (work.reason === 'other') return t('Working outside this chat')
 
   return stepText(work.step)
 }

@@ -128,21 +128,12 @@ export function CollapsedWorkView({
   )
 }
 
-export function LoadingText({
-  children,
-  className,
-  fallback,
-}: {
-  children: string
-  className?: string
-  /** Stands in while there are no words, and swaps for the first ones as two lines do. */
-  fallback?: ReactNode
-}) {
+export function LoadingText({ children, className }: { children: string; className?: string }) {
   const { ref, text } = useTextSwap<HTMLSpanElement>(children)
 
   return (
-    <span ref={ref} className={clsx('t-text-swap', text && 'codex-shimmer-text', className)}>
-      {text || fallback}
+    <span ref={ref} className={clsx('codex-shimmer-text t-text-swap', className)}>
+      {text}
     </span>
   )
 }
