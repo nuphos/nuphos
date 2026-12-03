@@ -233,7 +233,7 @@ private final class ShareModel {
             do {
                 // Making the chat is a post too: only in this share's sign-in.
                 try validateIdentity()
-                guard let channel = try await store.botChannel(botId: bot.sessionId) else { throw SharedShareSession.Failure.noChat }
+                guard let channel = try await store.botChannel(botId: bot.sessionId) else { throw URLError(.resourceUnavailable) }
                 try await channel.post(submission) { try self.validateIdentity() }
                 sent = true
                 try await Task.sleep(for: .milliseconds(600))
@@ -298,7 +298,7 @@ private struct ShareSheet: View {
                 }
             }
             .frame(height: 56).padding(.horizontal, 16).padding(.top, 12)
-            .opacity(model.sent ? 0 : 1)
+            .opacity(model.sent ? 0 : 1).allowsHitTesting(!model.sent)
             if let store = model.store, model.ready {
                 content.environment(store)
             } else if let error = model.error {
@@ -342,7 +342,7 @@ private struct ShareSheet: View {
                         SendingTrack()
                     }
                 } else if model.failed {
-                    Label("Couldn’t send. Try again.", systemImage: "exclamationmark.circle")
+                    Label("Couldn't send. Try again.", systemImage: "exclamationmark.circle")
                         .font(.footnote.weight(.medium)).foregroundStyle(Theme.attention)
                 }
             }
@@ -402,7 +402,7 @@ private struct ShareSheet: View {
         }
         let shape = RoundedRectangle(cornerRadius: 22)
         return VStack(alignment: .leading, spacing: 0) {
-            Text(bots.isEmpty ? "No Bots" : "BOTS").font(.caption.weight(.semibold)).tracking(0.24).foregroundStyle(Theme.muted)
+            Text(bots.isEmpty ? "No Bots" : "Bots").textCase(bots.isEmpty ? nil : .uppercase).font(.caption.weight(.semibold)).tracking(0.24).foregroundStyle(Theme.muted)
                 .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 2)
             ViewThatFits(in: .vertical) { rows; ScrollView { rows } }
         }
