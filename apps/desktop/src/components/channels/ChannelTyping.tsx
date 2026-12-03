@@ -54,8 +54,11 @@ export function Typing({ agents, channelId }: { agents: ChannelAgent[]; channelI
   const crew = working.map((agent) => agent.sessionId).join(' ')
   const crowd = working.length > 1 ? crowdWords(working.map((agent) => agent.title)) : ''
   // Working alone, it says what it is doing, and keeps its last words through a
-  // step that describes none. A crew of one is that one's session id.
-  const words = crowd || heldWords(held.words, states.get(crew), working.length === 1)
+  // step that describes none — its own last words: a crew that changed is
+  // another speaker, and its sentence is not theirs to go on saying. A crew of
+  // one is that one's session id.
+  const previous = crew === held.crew ? held.words : ''
+  const words = crowd || heldWords(previous, states.get(crew), working.length === 1)
   const faces = open ? working.map(faceOf) : held.faces
 
   if (crew !== held.crew || words !== held.words) setHeld({ crew, words, faces })

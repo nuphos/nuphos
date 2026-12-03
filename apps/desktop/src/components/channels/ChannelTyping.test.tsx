@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
-import { createElement } from 'react'
+import { Window } from 'happy-dom'
+import { act, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { ChannelAgent } from '../../api'
@@ -20,6 +21,11 @@ mock.module('../../lib/agentRuntimeStates', () => ({
   subscribeRuntimeStates: () => noop,
 }))
 mock.module('../agent/AgentAvatar', () => ({ AgentAvatar: () => null }))
+// The line cross-fades a step into the next, which leaves the words a frame
+// behind; read straight through, a render says what it says.
+mock.module('../../hooks/useTextSwap', () => ({
+  useTextSwap: (text: string) => ({ ref: { current: null }, text }),
+}))
 const { Typing } = await import('./ChannelTyping')
 const agents = [{ sessionId: 'bot', title: 'Atlas' }] as ChannelAgent[]
 const render = () => renderToStaticMarkup(createElement(Typing, { agents, channelId: 'chat' }))
@@ -135,6 +141,58 @@ test('a crowd at work is one line that names it, not a line each', () => {
   assert.ok(working(3).includes('Jack, Jesse and 1 other are working…'))
   // Down to one, the line says what that one is doing again.
   assert.ok(working(1).includes('Checking how the Bot list is filtered'))
+})
+
+test('words a crowd said are not kept for the one Bot left working', async () => {
+  // Held words belong to whoever said them, and that only shows across renders:
+  // `renderToStaticMarkup` starts from empty state every call, so this one mounts
+  // a root and renders into it twice.
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const originals = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const pair = [
+    { sessionId: 'jack', title: 'Jack' },
+    { sessionId: 'jesse', title: 'Jesse' },
+  ] as ChannelAgent[]
+  const show = () =>
+    act(() => root.render(createElement(Typing, { agents: pair, channelId: 'chat' })))
+
+  try {
+    states.clear()
+    states.set('jack', running())
+    states.set('jesse', running())
+    await show()
+    assert.ok(container.innerHTML.includes('Jack and Jesse are working…'))
+    // Jesse stops, and Jack's own call describes nothing. A sentence about the two
+    // of them is not his to go on saying beside his face alone.
+    states.delete('jesse')
+    states.set('jack', running({ tools: [{ id: 'c', status: 'in_progress', title: 'Terminal' }] }))
+    await show()
+    assert.ok(!container.innerHTML.includes('Jack and Jesse are working…'))
+    assert.ok(container.innerHTML.includes('Thinking…'))
+  } finally {
+    await act(() => root.unmount())
+    for (const [key, descriptor] of originals)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+  }
 })
 
 test('idle, disconnected and reconnecting Bots do not look like they are composing', () => {
