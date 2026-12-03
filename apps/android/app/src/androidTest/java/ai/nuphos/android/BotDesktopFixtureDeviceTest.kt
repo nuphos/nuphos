@@ -373,7 +373,9 @@ class BotDesktopFixtureDeviceTest {
     @Test fun browserDockOpensUnsupportedRecentAndLegacyFavoritesOnMac() {
         dockFallbacks = true
         render("chat-box", listBots = true)
-        compose.onNodeWithContentDescription("Dock").performClick()
+        val dock = compose.activity.getString(R.string.chat_dock_browser_tabs)
+        compose.waitUntilExactlyOneExists(hasContentDescription(dock), timeoutMillis = 5_000)
+        compose.onNodeWithContentDescription(dock).performClick()
         compose.waitUntilExactlyOneExists(hasText("Legacy favorite"), timeoutMillis = 5_000)
         compose.onNodeWithText("Legacy favorite").performClick()
         compose.waitUntilExactlyOneExists(hasText("Legacy favorite is open on your Mac."), timeoutMillis = 5_000)
