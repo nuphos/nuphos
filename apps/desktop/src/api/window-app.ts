@@ -52,6 +52,12 @@ export type LoginItemState = { supported: boolean; openAtLogin: boolean }
 export type WindowAppApi = {
   claimFirstLaunchIntro?(): Promise<boolean>
   authUpdateProfile(input: { name: string; username: string; avatarURL: string }): Promise<UserInfo>
+  /** The AI data sharing notice this build shows, and whether the account agreed to it. */
+  authAIConsent(): Promise<{ version: string; accepted: boolean }>
+  authSetAIConsent(accepted: boolean): Promise<{ version: string; accepted: boolean }>
+  /** Shows a first notification, which is what makes macOS ask for permission. */
+  appRequestNotifications(): Promise<'shown' | 'failed' | 'pending' | 'unsupported'>
+  appOpenNotificationSettings(): Promise<void>
   atlasListPersonalCredentials(): Promise<PersonalCredential[]>
   atlasStartPersonalCredential(
     provider: PersonalCredentialProvider,
@@ -105,6 +111,7 @@ export type WindowAppApi = {
   appSetNativeTheme(source: 'system' | 'light' | 'dark'): Promise<void>
   appGetAppIcon(): Promise<string>
   appSetAppIcon(icon: string): Promise<void>
+  appSetDockBadge(count: number): Promise<void>
   appGetLoginItem(): Promise<LoginItemState>
   appSetLoginItem(openAtLogin: boolean): Promise<LoginItemState>
   onNativeThemeUpdated(cb: (payload: { shouldUseDarkColors: boolean }) => void): () => void

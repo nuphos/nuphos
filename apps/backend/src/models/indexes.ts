@@ -41,6 +41,7 @@ import { setupUserSessionIndexes } from '@/lib/identity/sessions'
 import { setupSocialAuthIndexes } from '@/lib/identity/social-store'
 import { setupTokenRevocationIndexes } from '@/lib/internal-token/revocation'
 import { setupLarkAgentIndexes } from '@/lib/lark/agent-bot'
+import { setupTeamMcpServerIndexes } from '@/lib/mcp/team-servers'
 import { setupNativeAuthIndexes } from '@/lib/native-auth'
 import { logEvent } from '@/lib/observability'
 import { setupPushDeviceIndexes } from '@/lib/push/devices'
@@ -49,6 +50,7 @@ import { setupSlackAgentIndexes } from '@/lib/slack/agent-bot'
 import { unwatchExternalChats } from '@/lib/slack/external-chats'
 import { setupVaultIndexes } from '@/lib/vault'
 import { setupWebhookIndexes } from '@/lib/webhooks/store'
+import { ensureBoardIndexes } from '@/models/boards'
 import { setupCoreIndexes } from '@/models/indexes-core'
 import { agentInstructions } from '@/models/instructions'
 import {
@@ -83,6 +85,7 @@ export async function tolerateIndexConflict(
 export async function setupIndexes(): Promise<void> {
   const groups: [string, () => Promise<unknown>][] = [
     ['core', setupCoreIndexes],
+    ['boards', ensureBoardIndexes],
     ['identity', setupIdentityIndexes],
     ['email-otp', setupEmailOtpIndexes],
     ['vault', setupVaultIndexes],
@@ -141,6 +144,7 @@ export async function setupIndexes(): Promise<void> {
     ['agent-device-runtime-sessions', setupLocalRuntimeActivityIndexes],
     ['runtime-auth-refusals', setupRuntimeAuthRefusalIndexes],
     ['agent-instructions', setupAgentInstructionIndexes],
+    ['team-mcp-servers', setupTeamMcpServerIndexes],
     ['team-webhooks', setupWebhookIndexes],
     // Idempotent cleanup, not an index; remove once every deployment ran it.
     ['slack-external-chats-unwatched', unwatchExternalChats],

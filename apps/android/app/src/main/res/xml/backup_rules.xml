@@ -5,4 +5,5 @@
     <exclude domain="sharedpref" path="nuphos.voice.xml" />
     <exclude domain="sharedpref" path="nuphos.secure.fallback.xml" />
     <exclude domain="sharedpref" path="nuphos.composer-drafts.xml" />
+    <exclude domain="sharedpref" path="nuphos.launch-lists.xml" />
 </full-backup-content>

@@ -40,6 +40,25 @@ test('Bots never receive task Idle classification, but removing their avatar res
   assert.equal(item(null).bot, undefined)
   assert.equal(item(null).taskState, 'idle')
 })
+
+test('a Task held on a tool approval asks for attention instead of showing it runs', () => {
+  const task = { ...conversation, avatar: undefined, parentSessionId: 'parent' }
+  const approving = {
+    state: 'active' as const,
+    requests: [{ waitId: 'w1', kind: 'agent-permission', ref: 'tool-1', createdAt: 1 }],
+  }
+  const shown = chatSidebarItem({
+    conversation: task,
+    teamId: 'team-a',
+    active: false,
+    runtimeState: approving,
+    unread: false,
+  })
+
+  assert.equal(shown.taskState, 'attention')
+  assert.equal(shown.dot, 'waiting')
+})
+
 const working = { state: 'active' as const, schemaVersion: 2, phase: 'running' }
 const row = (sessionId: string, fields: Partial<AgentConversation> = {}): AgentConversation => ({
   sessionId,
@@ -185,9 +204,9 @@ test('a pinned face receives its actual rendering size rather than a larger wrap
     size: 56,
   })
 
-  assert.ok(isValidElement<{ size: number; sidebar: boolean }>(result))
-  assert.equal(result.props.size, 56)
-  assert.equal(result.props.sidebar, false)
+  const html = markup(result)
+
+  assert.equal((html.match(/width:56px;height:56px/g) ?? []).length, 2, html)
 })
 
 test('Bots show actual sub-agents directly, without a duplicate own Task', () => {
@@ -236,7 +255,7 @@ test('a Bot an agent nested is a top-level Bot; a nested Task keeps its parent',
   assert.equal(nested(null).parentKey, 'agent-session:lead')
 })
 
-test('a Bot question stays out of the preview, which keeps the newest post', () => {
+test('a Bot question stays out of the preview, which keeps the newest post, and wins the dot', () => {
   const chat = {
     ...item(),
     key: 'chat',
@@ -270,7 +289,8 @@ test('a Bot question stays out of the preview, which keeps the newest post', () 
       openId: undefined,
     })
 
-    assert.equal(row?.dot, unread ? 'unread' : null)
+    // A pinned face says the question over its face, as it does an unread post.
+    assert.equal(row?.dot, 'waiting')
     assert.equal(row.previewNode, undefined)
     assert.equal(row.preview, 'The newest reply posted in this chat')
   }
@@ -373,4 +393,19 @@ test("a Bot whose last run failed keeps the chat's newest post, with the alert m
   assert.equal(failedRow.preview, 'The newest reply posted in this chat')
   assert.ok(isValidElement<{ runtimeState: unknown }>(failedRow.trailing))
   assert.equal(failedRow.trailing.props.runtimeState, failed, 'the alert mark still says it failed')
+})
+
+test('an unread Bot with no failure leaves the mark empty, so its pinned face shows the dot', () => {
+  const [unreadRow] = botChatRows({
+    chat: { ...item(), key: 'chat', channel: true },
+    bot: { conversation, runtimeState: { state: 'idle', schemaVersion: 2 } },
+    kids: [],
+    faces: [],
+    teamId: 'team-a',
+    unread: true,
+    openId: undefined,
+  })
+
+  assert.equal(unreadRow?.dot, 'unread')
+  assert.equal(unreadRow.trailing, undefined)
 })

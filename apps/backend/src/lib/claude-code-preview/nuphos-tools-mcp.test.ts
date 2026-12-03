@@ -2,12 +2,8 @@ import { describe, expect, test } from 'bun:test'
 
 import { toolResult } from '@/lib/mcp/protocol'
 
-import {
-  mergeToolHandlers,
-  NUPHOS_TOOLS_INSTRUCTIONS,
-  nuphosToolsSurface,
-  toolsHash,
-} from './nuphos-tools-mcp'
+import { NUPHOS_TOOLS_INSTRUCTIONS, nuphosToolsSurface, toolsHash } from './nuphos-tools-mcp'
+import { mergeToolHandlers } from './preview-tool-context'
 
 import type { PreviewToolContext, PreviewToolModule } from './preview-tool-context'
 

@@ -76,6 +76,13 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
     await render()
     assert.equal(button(), null)
 
+    // A Bot getting started opens its Task as well, so a stalled setup can be seen (#5660).
+    reading = { work: { kind: 'onboarding', kids: [] }, since: undefined }
+    await render((botId) => opened.push(botId))
+    assert.equal(container.textContent, 'Getting started')
+    await act(() => button()?.click())
+    assert.deepEqual(opened, ['bot', 'bot'])
+
     // A step reads as the chat shows it, so compaction is not "Using Context compacting".
     reading = {
       work: {

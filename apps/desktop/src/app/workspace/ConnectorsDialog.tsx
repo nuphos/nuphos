@@ -227,6 +227,9 @@ function ConnectorsList({
       secureframeIntegrations={accounts?.secureframe ?? []}
       sonarqubeIntegrations={accounts?.sonarqube ?? []}
       notionIntegrations={accounts?.notion ?? []}
+      figmaIntegrations={accounts?.figma ?? []}
+      supabaseIntegrations={accounts?.supabase ?? []}
+      vercelIntegrations={accounts?.vercel ?? []}
       onpremClusters={accounts?.onprem ?? []}
       upstashAccounts={accounts?.upstash ?? []}
       resendIntegrations={accounts?.resend ?? []}

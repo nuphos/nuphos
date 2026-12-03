@@ -36,6 +36,8 @@ import ai.nuphos.android.model.CredentialDraft
 class AgentStore(
     private val token: String,
     context: Context,
+    private val launchLists: LaunchLists = LaunchLists.preferences(context),
+    private val launchChats: LaunchChats = LaunchChats.cache(context),
 ) {
     enum class Phase { Idle, Loading, Loaded, Failed }
 
@@ -120,6 +122,8 @@ class AgentStore(
         refreshRequests.start(storeScope) {
             if (selectedTeam == null) loadTeams()
             else kotlinx.coroutines.coroutineScope {
+                // A list opened from the device keeps its team while the memberships could not be read.
+                if (teamsPhase == Phase.Failed) launch { loadTeams() }
                 // First, so the list read below finds the archived rows already being read.
                 launch { loadArchived() }
                 launch { reload() }
@@ -210,9 +214,34 @@ class AgentStore(
     val hasSelectableRuntimes get() = creationRuntimes?.any { it.selectable }
     private var runtimesGeneration = 0
     private var runtimesListedFor: Long? = null
+    private var runtimesListing: kotlinx.coroutines.Job? = null
+    /** The workspace's devices as Home's refresh last read them, for whether a Box is on its way. Null until read. */
+    private var agentDevices: List<ai.nuphos.android.data.RuntimeDevice>? = null
+    private var devicesListing: kotlinx.coroutines.Job? = null
 
     fun refreshRuntimes() = listRuntimes(force = true)
-    private fun listRuntimes(force: Boolean) {
+    /**
+     * Home's periodic refresh, as iOS's poll does: while no runtime is usable and a Box is on its way, the
+     * runtimes and devices are read again. A listing still on its way is not started again.
+     */
+    fun pollRuntimes() {
+        if (runtimesListing?.isActive == true || devicesListing?.isActive == true) return
+        val reads = RuntimePoll.reads(creationRuntimes, agentDevices)
+        if (reads.runtimes) listRuntimes(force = true, devices = true)
+        else if (reads.devices) listDevices()
+    }
+    private fun listDevices() {
+        if (disposed || !hasAiAccess()) return
+        val team = selectedTeam ?: return
+        val workspace = workspaceRevision
+        devicesListing = storeScope.launch {
+            val devices = try { ai.nuphos.android.data.AgentRuntimeApi(token, team.id).devices(metrics = false) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            if (devices != null && !disposed && selectedTeam?.id == team.id && workspaceRevision == workspace) agentDevices = devices
+        }
+    }
+    /** `devices`: read the devices whatever the catalog says, as Home's refresh does while a Box is on its way. */
+    private fun listRuntimes(force: Boolean, devices: Boolean = false) {
         if (disposed || !hasAiAccess()) return
         val team = selectedTeam ?: return
         if (!force && runtimesListedFor == workspaceRevision) return
@@ -220,16 +249,19 @@ class AgentStore(
         val generation = ++runtimesGeneration
         val workspace = workspaceRevision
         val consent = AiAccess.revision
-        storeScope.launch {
+        runtimesListing = storeScope.launch {
             val catalog = try { ai.nuphos.android.data.AgentRuntimeApi(token, team.id).catalog() }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             // An empty workspace may already have a Box on its way, as a new account's free one is.
-            val starting = if (catalog?.isEmpty() != true) null else try {
-                val devices = ai.nuphos.android.data.AgentRuntimeApi(token, team.id).devices(metrics = false)
-                ai.nuphos.android.data.ComputerPresence.starting(devices)?.label
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { startingBox }
-            if (catalog != null && !disposed && hasAiAccess() && AiAccess.revision == consent && selectedTeam?.id == team.id &&
-                workspaceRevision == workspace && generation == runtimesGeneration) {
+            val listed = if (!devices && catalog?.isEmpty() != true) null else try {
+                ai.nuphos.android.data.AgentRuntimeApi(token, team.id).devices(metrics = false)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            val starting = RuntimePoll.startingBox(catalog, listed, startingBox)
+            val current = !disposed && hasAiAccess() && AiAccess.revision == consent && selectedTeam?.id == team.id &&
+                workspaceRevision == workspace && generation == runtimesGeneration
+            // A failed catalog still keeps the devices, so the refresh goes on while a Box is on its way.
+            if (current && listed != null) agentDevices = listed
+            if (catalog != null && current) {
                 hasRuntimes = catalog.isNotEmpty()
                 creationRuntimes = catalog
                 startingBox = starting
@@ -429,6 +461,7 @@ class AgentStore(
             BotFaces.learn(channels)
             channelsLoaded = true
             rememberHasChats()
+            if (query.isEmpty()) rememberLists(team, channels = channels, bots = bots)
             if (current()) loadFavorites()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -498,7 +531,7 @@ class AgentStore(
         if (channelSessions.size >= RETAINED_CHATS) channelSessions.remove(channelSessions.keys.first())
         return channelSessions.getOrPut(key) {
             ChannelSession(team.id, sessionId, title ?: channel(sessionId)?.displayTitle ?: strings.getString(R.string.shell_chat_fallback_title),
-                ChannelSession.Api(token, team.id, sessionId))
+                ChannelSession.Api(token, team.id, sessionId), launchChats.Login(token))
                 // The list row's icon shows at once; the chat's own load keeps it current.
                 .also { session ->
                     val row = channel(sessionId)
@@ -528,10 +561,12 @@ class AgentStore(
         hasRuntimes = null
         creationRuntimes = null
         startingBox = null
+        agentDevices = null
         channelGeneration++
         channels = emptyList()
         bots = emptyList()
         channelsLoaded = false
+        listsFromCache = false
         unfinishedBotChats.clear()
         openingBotId = null
         clearBotChatError()
@@ -985,7 +1020,11 @@ class AgentStore(
             teamsPhase = Phase.Loaded
             val remembered = prefs.getString(LAST_TEAM_KEY, null)
             val pick = loaded.firstOrNull { it.id == remembered } ?: loaded.firstOrNull()
-            if (pick != selectedTeam) {
+            if (listsFromCache && pick != null && pick.id == selectedTeam?.id) {
+                // The team the device's lists showed is still a membership: refresh them in place.
+                selectedTeam = pick
+                reload()
+            } else if (pick != selectedTeam) {
                 workspaceRevision++
                 rowActionSessionId = null
                 rowActionError = null
@@ -1006,7 +1045,8 @@ class AgentStore(
             if (e is NuphosApi.Failure.Unauthorized) onExpired()
             teamsPhase = Phase.Failed
             phaseError = e.message
-            if (teams.isEmpty()) {
+            // Lists opened from the device stay; Try again reads the memberships with them.
+            if (teams.isEmpty() && selectedTeam == null) {
                 phase = Phase.Failed
             }
         }
@@ -1137,6 +1177,8 @@ class AgentStore(
             hasMore = page.hasMore
             phase = Phase.Loaded
             phaseError = null
+            listsFromCache = false
+            if (search.isEmpty()) rememberLists(team, conversations = conversations)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1200,6 +1242,7 @@ class AgentStore(
                 teamId = forConversation.teamId ?: selectedTeam?.id.orEmpty(),
                 sessionId = forConversation.sessionId,
                 title = forConversation.displayTitle,
+                kept = launchChats,
             )
         }
     }
@@ -1211,6 +1254,7 @@ class AgentStore(
                 teamId = selectedTeam?.id.orEmpty(),
                 sessionId = sessionId,
                 title = title,
+                kept = launchChats,
             )
         }
     }
@@ -1238,7 +1282,7 @@ class AgentStore(
         if (selection != null && (!selection.valid || selection.teamId != team.id || selection.reselectionRequired)) return null
         val model = bindNewModelSettings(selection)
         if (model != null && !model.canStart) return null
-        val session = ChatSession.fresh(token, team.id, selection?.binding)
+        val session = ChatSession.fresh(token, team.id, selection?.binding, launchChats)
         session.presetPermissionMode(permissionMode)
         session.presetModelSettings(model?.initialPick.orEmpty())
         session.credentialAccess = credentialSelection
@@ -1266,6 +1310,44 @@ class AgentStore(
         sessions.clear()
         pendingPrompt?.attachments?.forEach { it.releaseOwnedCopy() }
         pendingPrompt = null
+    }
+
+    // MARK: Launch lists (#5221): the lists this account last read, shown before the first read answers.
+
+    /** Whether the shown lists came from the device and have not been read from the server since. */
+    private var listsFromCache = false
+    /** The record last read from or written to the device, so a poll that changed nothing writes nothing. */
+    private var savedLists: LaunchLists.Lists? = null
+
+    private fun rememberLists(team: Team, conversations: List<AgentConversation>? = null,
+        channels: List<AgentConversation>? = null, bots: List<AgentConversation>? = null) {
+        if (disposed || !hasAiAccess()) return
+        val kept = savedLists?.takeIf { it.team.id == team.id }
+        val next = LaunchLists.Lists(team, conversations ?: kept?.conversations, channels ?: kept?.channels,
+            bots ?: kept?.bots).bounded()
+        if (next == kept?.copy(savedAt = 0)) return
+        savedLists = next
+        launchLists.remember(token, next)
+    }
+
+    init {
+        // Paint what this account last read; the first listing then refreshes it in place.
+        launchLists.read(token)?.takeIf { hasAiAccess() }?.let { cached ->
+            savedLists = cached.copy(savedAt = 0)
+            selectedTeam = cached.team
+            listsFromCache = true
+            cached.conversations?.let { rows ->
+                conversations = rows
+                BotFaces.learn(rows)
+                phase = Phase.Loaded
+            }
+            if (cached.channels != null && cached.bots != null) {
+                channels = cached.channels
+                bots = cached.bots
+                BotFaces.learn(cached.channels)
+                channelsLoaded = true
+            }
+        }
     }
 
     companion object {

@@ -34,8 +34,6 @@ export const LIVE_ACTIVITY_RETRY_MS = [5_000, 30_000, 120_000]
 // iOS ends a card 8 hours after it starts; an older token shows nothing.
 export const LIVE_ACTIVITY_LIFETIME_MS = 8 * 60 * 60 * 1000
 
-export { LIVE_ACTIVITY_ROWS, liveActivityCard } from './live-activity-card'
-
 /** The status the app shows for this runtime state (iOS `AgentThreadBadge`). */
 export function liveActivityPhase(state: SessionExecutionState): LiveActivityPhase {
   if (state.schemaVersion !== 2 || state.state === 'disconnected' || state.state === 'unsupported')
@@ -61,6 +59,10 @@ export type LiveActivityDeps = {
   schedule: (work: () => void, delayMs: number) => void
 }
 
+/** The app icon the phone showing this card picked, for the card's mark. */
+const cardIcon = async (deps: LiveActivityDeps, { userId, deviceId }: LiveActivityToken) =>
+  deviceId ? (await deps.devices(userId)).find((d) => d.deviceId === deviceId)?.appIcon : null
+
 /** Sends each token its whole card as an update: the card stays up between
  *  turns so the next one reuses it, and ends once it has sat idle (see
  *  `live-activity-idle`). A token is dropped only once APNs says it is dead;
@@ -83,7 +85,7 @@ async function deliver(
     tokens.map(async (token) => {
       try {
         const listed = await deps.liveActivities.forToken(token.token)
-        const card = liveActivityCard(listed)
+        const card = liveActivityCard(listed, await cardIcon(deps, token))
         const idle = idleWindow(listed)
         const response = await deps.send(credentials, {
           deviceToken: token.token,
@@ -204,12 +206,12 @@ async function join(deps: LiveActivityDeps, session: LiveActivitySession): Promi
       }
       const starts = (await deps.devices(userId)).flatMap(({ deviceId, environment, ...d }) =>
         d.liveActivityStartToken && !cards.some((c) => c.deviceId === deviceId)
-          ? [{ deviceId, deviceToken: d.liveActivityStartToken, environment }]
+          ? [{ deviceId, deviceToken: d.liveActivityStartToken, environment, icon: d.appIcon }]
           : [],
       )
 
       await Promise.all(
-        starts.map(async ({ deviceId, deviceToken, environment }) => {
+        starts.map(async ({ deviceId, deviceToken, environment, icon }) => {
           const pending = { sessionId: session.sessionId, ...row }
 
           if (!(await deps.startCard(userId, deviceId, pending))) return
@@ -219,14 +221,18 @@ async function join(deps: LiveActivityDeps, session: LiveActivitySession): Promi
               environment,
               pushType: 'liveactivity',
               priority: 5,
-              // No `alert`: it would expand the Dynamic Island on every turn.
               payload: {
                 aps: {
                   timestamp: Math.floor(deps.now() / 1000),
                   event: 'start',
                   'attributes-type': 'TurnActivityAttributes',
                   attributes: {},
-                  'content-state': liveActivityCard([{ ...session, ...row }]),
+                  'content-state': liveActivityCard([{ ...session, ...row }], icon),
+                  // A start without an alert is dropped: iOS logs "Received
+                  // start without an alert configuration" and no card appears.
+                  // Only a start carries one; the card now stays up between
+                  // turns, so this does not alert on every turn.
+                  alert: { title: row.title, body: 'Running' },
                 },
               },
             })

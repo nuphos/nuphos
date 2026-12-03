@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { CornerUpLeft, X } from 'lucide-react'
+import { useContext } from 'react'
 
 import { t } from '../../i18n'
 import { showBotAccess } from '../../lib/botDetailsPanel'
@@ -7,6 +8,8 @@ import { AgentAvatar } from '../agent/AgentAvatar'
 import { Avatar } from '../Avatar'
 import { Button } from '../ui/button'
 import { IconButton } from '../ui/icon-button'
+
+import { ChatIconSize } from './chatIconSize'
 
 import type { AgentMessageReply, ChannelFace } from '../../api'
 
@@ -28,7 +31,7 @@ export function ChatIcon({
   faces,
   title,
   size: given = 22,
-  sidebar = false,
+  sidebar: inSidebar = false,
   looping = false,
   className,
 }: {
@@ -41,7 +44,10 @@ export function ChatIcon({
   looping?: boolean
   className?: string
 }) {
-  const size = sidebar ? 36 : given
+  const override = useContext(ChatIconSize)
+  // The pin shelf draws faces larger than a sidebar row's 36px, so its explicit size turns that off.
+  const sidebar = inSidebar && override === undefined
+  const size = override ?? (sidebar ? 36 : given)
   const members = (faces ?? []).slice(0, CHAT_CLUSTER.length)
 
   if (!members[0])
@@ -122,12 +128,13 @@ function Face({
   face,
   size,
   sidebar,
-  showBadge = true,
+  showBadge,
   looping,
 }: {
   face: ChannelFace
   size: number
   sidebar?: boolean
+  /** False inside a group chat's cluster, whose faces carry no badge. */
   showBadge?: boolean
   looping?: boolean
 }) {

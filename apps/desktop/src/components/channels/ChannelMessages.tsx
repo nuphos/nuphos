@@ -11,7 +11,6 @@ import { CONVERSATION_TAIL_LIMIT } from '../agent/panel/taskTranscript'
 import { ContextMenu } from '../ContextMenu'
 
 import { endsInboxAnswer, replyTo } from './channelReply'
-import { ChannelReplyFailed } from './ChannelReplyFailed'
 import { ChannelMessage } from './ChannelPost'
 import { sentSinceOpening, startsTimeGap, timeGapLabel } from './chatTime'
 import { Typing } from './ChannelTyping'
@@ -23,7 +22,6 @@ import type {
   AgentTimelineEvent,
   ChannelAgent,
 } from '../../api'
-import type { ChannelFixes } from './ChannelReplyFix'
 import type { ReactNode } from 'react'
 
 /** Who posted: the sender's id, so consecutive posts from one sender form a run. */
@@ -93,7 +91,6 @@ export function ChannelMessages({
   channelId,
   onReply,
   extraRows = [],
-  fixes,
 }: {
   botId?: string
   messages: AgentPersistedMessage[]
@@ -108,8 +105,6 @@ export function ChannelMessages({
   onReply?: (reply: AgentMessageReply) => void
   /** Other lines in the timeline, such as the questions a Bot's chat waits on. */
   extraRows?: TimelineRow[]
-  /** What the workspace lends to repair an agent that could not reply. */
-  fixes?: ChannelFixes
 }) {
   const renderAgentLink = useAgentLinks(teamId, onOpenNuphosLink)
 
@@ -137,8 +132,6 @@ export function ChannelMessages({
   )
   const [openedAt] = useState(Date.now)
   const [menu, setMenu] = useState<{ reply: AgentMessageReply; x: number; y: number } | null>(null)
-  const lastEvent = events.at(-1)
-  const lastPostAt = Math.max(0, ...messages.map(postedAt))
   const { from, showEarlier } = useRecentPosts(messages, channelId)
   // Posts and timeline lines in the order they happened.
   const rows: TimelineRow[] = [
@@ -191,26 +184,12 @@ export function ChannelMessages({
       }
     }),
     ...events
-      .filter((event) => event.kind === 'agents_paused' || event.kind === 'agent_reply_failed')
+      .filter((event) => event.kind === 'agents_paused')
       .filter((event) => from === 0 || stamp(event.at) >= postedAt(messages[from]!))
       .map((event) => ({
         at: stamp(event.at),
         key: `event-${event.kind}-${event.at}`,
-        node:
-          event.kind === 'agents_paused' ? (
-            <Notice event={event} />
-          ) : (
-            <ChannelReplyFailed
-              event={event}
-              channelId={channelId}
-              teamId={teamId}
-              // Only the newest line: anything after it, a post or a reply, moved past it.
-              actionable={event === lastEvent && stamp(event.at) >= lastPostAt}
-              ownedAgents={owned}
-              onOpenSession={onOpenSession}
-              fixes={fixes}
-            />
-          ),
+        node: <Notice event={event} />,
       })),
     ...extraRows,
   ].sort((a, b) => a.at - b.at)

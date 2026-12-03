@@ -45,8 +45,15 @@ export type RuntimeExecution = {
   commands?: AgentCommand[]
   /** The channels the running turn answers; only those show it typing. */
   channelIds?: string[]
+  /** How the runtime's last prompt ended; cleared when it takes the next one. */
+  lastOutcome?: unknown
   epoch?: string
   revision?: number
+}
+
+/** Which failed request a snapshot reports; the runtime gives its outcome no id of its own. */
+export function failureOf(snapshot: RuntimeExecution | undefined): string | undefined {
+  return snapshot?.phase === 'failed' ? JSON.stringify(snapshot.lastOutcome ?? null) : undefined
 }
 
 /** A transport, a buffered frame, and a tool card cannot authorize execution. */
@@ -96,6 +103,11 @@ export function runtimeBackgroundRunning(snapshot: RuntimeExecution | undefined)
 }
 
 export type ChatRowIndicator = 'turn' | 'error' | 'background' | 'unread' | 'none'
+
+/** A tool call the turn holds until someone approves or denies it. */
+export function isToolApproval(request: RuntimeRequest): boolean {
+  return request.kind === 'agent-permission' && Boolean(request.ref)
+}
 
 /** A running turn outranks a stopped runtime, then background work, then an unread reply. */
 export function chatRowIndicator(

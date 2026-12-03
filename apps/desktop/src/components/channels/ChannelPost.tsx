@@ -12,6 +12,7 @@ import { parseMessageMetadata } from '../agent/panel/messageMetadata'
 import { ReplyQuote } from '../agent/panel/ReplyQuote'
 import { fill } from '../agent/panel/timelineFill'
 import { Rule } from '../agent/panel/timelineParts'
+import { hasVisualizeFence } from '../agent/visualize/visualizeSandbox'
 import { Avatar } from '../Avatar'
 
 import { ChannelFiles } from './ChannelFiles'
@@ -82,10 +83,15 @@ export function ChannelMessage({
   const { sender } = metadata
   const agentId = sender.type === 'agent' ? (metadata.sourceSessionId ?? sender.id) : null
   const open = agentId && ownAgent ? () => onOpenSession(agentId) : null
+  // A live visualization takes the column's full width, as wide as the longest
+  // text bubble, instead of shrinking the bubble to its words.
+  const wide = Boolean(agentId) && hasVisualizeFence(text)
   const body = (
     <MessageResponse
       teamId={teamId}
       className="[&_p]:whitespace-pre-wrap"
+      // An agent's ```nuphos-visualize runs live, as in its own conversation; a person's stays code.
+      visualize={Boolean(agentId)}
       renderLink={links.renderLink}
       onLinkClick={links.onLinkClick}
     >
@@ -140,12 +146,12 @@ export function ChannelMessage({
           )}
           {answered}
         </div>
-        <div className="w-7 shrink-0">
+        <div className="w-[33px] shrink-0">
           {first && (
             <Avatar
               src={trustedAvatarURL(sender.avatarURL)}
               name={sender.displayName}
-              size={28}
+              size={33}
               className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
             />
           )}
@@ -164,27 +170,33 @@ export function ChannelMessage({
   return (
     <>
       <div className="group/post flex w-full items-start gap-2.5">
-        <div className="w-7 shrink-0">
+        <div className="w-[33px] shrink-0">
           {first &&
             (agentId ? (
               // Your own agent's face and name open its session.
               open ? (
                 <button type="button" tabIndex={-1} onClick={open} className="rounded-full">
-                  <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={28} />
+                  <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={33} />
                 </button>
               ) : (
-                <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={28} />
+                <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={33} />
               )
             ) : (
               <Avatar
                 src={trustedAvatarURL(sender.avatarURL)}
                 name={sender.displayName}
-                size={28}
+                size={33}
                 className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
               />
             ))}
         </div>
-        <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-start gap-1 rounded-2xl">
+        <div
+          {...post}
+          className={clsx(
+            'flex min-w-0 max-w-[85%] flex-col items-start gap-1 rounded-2xl',
+            wide && 'w-full',
+          )}
+        >
           {first && (
             <div className="flex max-w-full items-center gap-2 px-1 text-xs leading-4">
               {open ? (
@@ -207,6 +219,7 @@ export function ChannelMessage({
             <div
               className={clsx(
                 'max-w-full rounded-2xl rounded-tl-md bg-state-selected px-3.5 py-2 break-words',
+                wide && 'w-full',
                 fresh && 't-bubble-in',
               )}
             >

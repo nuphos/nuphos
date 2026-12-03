@@ -1,5 +1,5 @@
-// #4960: a Task's to-do list and open Inbox questions ride on each later turn as one Pending line,
-// written by the real backend and read by the agent, and the line goes once both are cleared.
+// #4960: a Task's open notes and Inbox questions ride on each later turn as one Pending block,
+// written by the real backend and read by the agent, and the block goes once both are cleared.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -22,7 +22,7 @@ async function turn(page: Page, text: string, marker: string) {
 
 export const todoScenarios: Scenario[] = [
   {
-    name: "a Task's open to-dos and Inbox questions ride on its next turn as a Pending line",
+    name: "a Task's open to-dos and Inbox questions ride on its next turn as a Pending block",
     run: async (page, stack) => {
       const calls = (name: string) =>
         agentLog(stack).filter((entry) => entry.event === 'called' && entry.name === name)
@@ -59,8 +59,9 @@ export const todoScenarios: Scenario[] = [
 
       writeFileSync(join(artifacts, 'todo-pending-line.txt'), next ?? '(none)')
       must(
-        next === 'Pending: inbox 1 (oldest <1h), todos 1 (oldest <1h).',
-        `the next turn to carry the Pending line, got ${String(next)}`,
+        next ===
+          `Pending: inbox 1 (oldest <1h), todos 1 (oldest <1h).\n- ${String(todoId)} (<1h): Ship the E2E draft`,
+        `the next turn to carry the Pending block, got ${String(next)}`,
       )
 
       await turn(
@@ -79,7 +80,7 @@ export const todoScenarios: Scenario[] = [
       await turn(page, 'Anything left?', 'todo-clear')
       const cleared = pendingOf('E2E_DELIVERY:todo-clear')?.pending
 
-      must(cleared === undefined, `no Pending line once both are cleared, got ${String(cleared)}`)
+      must(cleared === undefined, `no Pending block once both are cleared, got ${String(cleared)}`)
     },
   },
 ]

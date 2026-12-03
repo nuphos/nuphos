@@ -24,6 +24,7 @@ export {
   upsertConversationShell,
 } from './db/conversations'
 export {
+  archivedConversations,
   clearConversationPreviewLocalTools,
   clearConversationPreviewTurn,
   consumeConversationRetracted,

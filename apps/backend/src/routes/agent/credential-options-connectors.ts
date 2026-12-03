@@ -13,6 +13,9 @@ type ConnectorKeys =
   | 'posthogIntegrations'
   | 'plaudAccounts'
   | 'trelloIntegrations'
+  | 'figmaIntegrations'
+  | 'supabaseIntegrations'
+  | 'vercelIntegrations'
   | 'cloudflareAccounts'
   | 'instaboxAccounts'
 
@@ -29,6 +32,9 @@ export type ConnectorCredentialOptions = Pick<
   | 'posthogIntegrations'
   | 'plaudAccounts'
   | 'trelloIntegrations'
+  | 'figmaIntegrations'
+  | 'supabaseIntegrations'
+  | 'vercelIntegrations'
   | 'cloudflareAccounts'
   | 'instaboxAccounts'
 >
@@ -43,6 +49,9 @@ export const emptyConnectorCredentialOptions = (): ConnectorCredentialOptions =>
   posthogIntegrations: [],
   plaudAccounts: [],
   trelloIntegrations: [],
+  figmaIntegrations: [],
+  supabaseIntegrations: [],
+  vercelIntegrations: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
 })
@@ -57,6 +66,9 @@ export const connectorCredentialOptionsProjection = {
   posthogIntegrations: 1,
   plaudAccounts: 1,
   trelloIntegrations: 1,
+  figmaIntegrations: 1,
+  supabaseIntegrations: 1,
+  vercelIntegrations: 1,
   cloudflareAccounts: 1,
   instaboxAccounts: 1,
 } as const
@@ -124,6 +136,27 @@ export function connectorCredentialOptions(
       label: binding.label,
       username: binding.username,
     }))
+  const figmaIntegrations = (doc?.figmaIntegrations ?? [])
+    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .map((binding) => ({
+      integrationId: binding.id.toHexString(),
+      label: binding.label,
+      handle: binding.handle,
+    }))
+  const supabaseIntegrations = (doc?.supabaseIntegrations ?? [])
+    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .map((binding) => ({
+      integrationId: binding.id.toHexString(),
+      label: binding.label,
+      handle: binding.handle,
+    }))
+  const vercelIntegrations = (doc?.vercelIntegrations ?? [])
+    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .map((binding) => ({
+      integrationId: binding.id.toHexString(),
+      label: binding.label,
+      handle: binding.handle,
+    }))
   const plaudAccounts = (doc?.plaudAccounts ?? [])
     .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
     .map((binding) => ({ bindingId: binding.id.toHexString(), label: binding.label }))
@@ -151,6 +184,9 @@ export function connectorCredentialOptions(
     posthogIntegrations,
     plaudAccounts,
     trelloIntegrations,
+    figmaIntegrations,
+    supabaseIntegrations,
+    vercelIntegrations,
     cloudflareAccounts,
     instaboxAccounts,
   }

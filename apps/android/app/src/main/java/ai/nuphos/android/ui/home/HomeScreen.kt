@@ -296,7 +296,8 @@ fun HomeRoute(
                         else if (!fresh && agentStore.channel(id) != null)
                             ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
                                 onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
-                                onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
+                                onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
+                            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
                         else ConversationScreen(sessionId = id, fresh = fresh, onBack = { nav.popBackStack() }, nav = nav,
                             newChat = wide)
                     }
@@ -305,7 +306,18 @@ fun HomeRoute(
                         if (membershipsLoading) SplashScreen()
                         else ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
                             onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
-                            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
+                            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
+                            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
+                    }
+                    composable("dock-connectors") {
+                        if (membershipsLoading) SplashScreen()
+                        else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.chat_back)) }
+                                Text(stringResource(R.string.shell_page_connectors), style = MaterialTheme.typography.titleLarge)
+                            }
+                            Box(Modifier.weight(1f)) { ConnectorsPage() }
+                        }
                     }
                     composable("plan/{id}") { entry ->
                         val id = entry.arguments?.getString("id").orEmpty()
@@ -403,6 +415,18 @@ fun HomeScreen(
             while (true) {
                 inbox.refresh()
                 delay(15_000)
+            }
+        }
+    }
+
+    // While no runtime is usable and a Box is on its way, Home reads the runtimes again every 3 s on any tab,
+    // as iOS's poll does (#5538): a Box coming up or its host coming back then shows without leaving. With no
+    // Box on its way or a usable runtime, the store reads no runtimes here.
+    LaunchedEffect(store, store.selectedTeam?.id, store.workspaceRevision, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(3_000)
+                store.pollRuntimes()
             }
         }
     }

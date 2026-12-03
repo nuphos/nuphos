@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { LOCAL_AGENT_PROVIDERS } from '../../../api/local-agent-providers.ts'
+
 import {
   ASK_OPEN_MS,
   askState,
@@ -118,15 +120,19 @@ test("an ended sign-in on this computer is renewed by the CLI's own login, which
   })
 })
 
-test('Grok Build on this computer signs in with the runtime sign-in, as in settings', () => {
-  const runtimeId = 'local_u-editor_dev-1_grok'
-  const instance = { ...managed, id: runtimeId, kind: 'local' as const }
+test("every other agent on this computer signs in with the runtime sign-in, not Claude's", () => {
+  // Antigravity once opened the Claude sign-in (#5576); Grok Build a card with nothing to press.
+  for (const provider of LOCAL_AGENT_PROVIDERS) {
+    if (provider === 'claude-code' || provider === 'codex') continue
+    const runtimeId = `local_u-editor_dev-1_${provider}`
+    const instance = { ...managed, id: runtimeId, provider, kind: 'local' as const }
 
-  // It has no CLI sign-in here, and a card with nothing to press was the old answer.
-  assert.deepEqual(signInRoute({ ...base, runtimeId, instance, onThisComputer: true }), {
-    kind: 'dialog',
-    instance,
-  })
+    assert.deepEqual(
+      signInRoute({ ...base, runtimeId, instance, onThisComputer: true }),
+      { kind: 'dialog', instance },
+      provider,
+    )
+  }
 })
 
 test("an added agent on this computer signs in through the runtime, not the default agent's CLI", () => {

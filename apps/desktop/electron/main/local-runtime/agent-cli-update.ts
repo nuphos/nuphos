@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process'
 
+import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
+
 import { LOCAL_AGENT_PROVIDERS, findAgentCli } from './agent-cli.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -21,12 +23,13 @@ export function updateAgentCli(
   const file = NPM_PACKAGE[provider] ? findAgentCli(provider, env) : null
 
   if (!file) return Promise.reject(new Error('Install the runtime on this computer first.'))
+  const command = cmdShell(file, ['update'])
 
   return new Promise((resolve, reject) => {
     execFile(
-      file,
-      ['update'],
-      { env, timeout: UPDATE_TIMEOUT_MS, shell: file.endsWith('.cmd') },
+      command.file,
+      command.args,
+      { env, timeout: UPDATE_TIMEOUT_MS, shell: command.shell },
       (error) => (error ? reject(new Error(error.message)) : resolve()),
     )
   })

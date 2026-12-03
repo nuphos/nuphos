@@ -22,6 +22,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let dsh = Self(rawValue: "dsh")
         static let pi = Self(rawValue: "pi")
         static let cursor = Self(rawValue: "cursor")
+        static let codebuddy = Self(rawValue: "codebuddy")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -129,6 +130,7 @@ extension RuntimeInstance.Provider {
         case "dsh": "DeepSeek Harness"
         case "pi": "Pi"
         case "cursor": "Cursor"
+        case "codebuddy": "CodeBuddy"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
         }
@@ -138,6 +140,7 @@ extension RuntimeInstance.Provider {
 /// Provider usage for one agent (`GET /teams/:id/agent-runtimes/quota`).
 struct RuntimeQuota: Decodable, Sendable {
     struct Window: Decodable, Sendable {
+        var id: String?
         let label: String
         let usedPercent: Double
         let resetsAt: Date?
@@ -182,7 +185,25 @@ struct RuntimeQuota: Decodable, Sendable {
     let available: Bool
     /// Why there are no figures, in the agent's own words.
     let reason: String?
-    let windows: [Window]
+    private(set) var windows: [Window]
+
+    /// A new account's first Box comes with free credit for one model, which its OpenCode uses
+    /// until the person picks a model of their own (Desktop's `creditNotice`).
+    static let giftModel = "openrouter/deepseek/deepseek-v4.1-flash"
+    static let freeCreditWindow = "free_credit"
+
+    var reportsFreeCredit: Bool { windows.contains { $0.id == Self.freeCreditWindow } }
+
+    /// The usage as the agent's model spends it: a runtime off the gift model no longer spends
+    /// the free credit, so an empty one says nothing about it. An unknown model drops it too.
+    func spent(by model: String?) -> RuntimeQuota {
+        guard let model, model == Self.giftModel || model.hasPrefix("\(Self.giftModel)/") else {
+            var quota = self
+            quota.windows.removeAll { $0.id == Self.freeCreditWindow }
+            return quota
+        }
+        return self
+    }
 
     var needsSignIn: Bool { !available && reason == "Sign in required" }
 

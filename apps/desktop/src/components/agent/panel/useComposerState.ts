@@ -236,20 +236,20 @@ export function useComposerState({
   }, [focusKey])
 
   // Hidden until shown in front, as a chat's pane is while its kind loads, it takes the caret
-  // then (#5447); a pane on screen that a click brings forward does not.
+  // then (#5447), also when it mounted hidden with autoFocus already on (#5692); a pane on
+  // screen that a click brings forward does not. Not cancelled by the next render, which may
+  // come before the frame.
   const wasHidden = useRef(false)
 
   useEffect(() => {
-    if (!autoFocus) wasHidden.current = ref.current?.checkVisibility() === false
+    const hidden = ref.current?.checkVisibility() === false
+
+    if (hidden || !autoFocus) wasHidden.current = hidden
+    else if (wasHidden.current && !readOnly) {
+      wasHidden.current = false
+      focusAtEndSoon(ref)
+    }
   })
-
-  useEffect(() => {
-    if (!autoFocus || readOnly || !wasHidden.current) return
-    wasHidden.current = false
-
-    return focusAtEndSoon(ref)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoFocus])
 
   useEffect(() => {
     const next = readOnly

@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">การควบคุมซอร์สโค้ด</string>
     <string name="connectors_category_project_management">การจัดการโปรเจกต์</string>
     <string name="connectors_category_document">เอกสาร</string>
+    <string name="connectors_category_design">การออกแบบ</string>
     <string name="connectors_category_email">อีเมล</string>
     <string name="connectors_category_messaging">การส่งข้อความ</string>
     <string name="connectors_category_other">อื่นๆ</string>

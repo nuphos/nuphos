@@ -12,7 +12,7 @@ import type { OpenabProcessOptions, RunningRuntime } from './openab-process.ts'
 import type { SleepState } from './sleep-prevention.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 import type { LocalConnection } from './tunnel-streams.ts'
-import type { VaultToken } from './vault-token.ts'
+import type { ComputerVault } from './vault-token.ts'
 
 export type LocalAgentState = {
   /** This build ships the agent for this platform. */
@@ -38,6 +38,8 @@ export type LocalRuntimeState = {
 export type LocalRuntimeViewState = LocalRuntimeState & {
   detectionDisabled?: boolean
   deviceId: string
+  /** The ids this machine runs Nuphos as (device-identity.ts). */
+  machineDeviceIds: string[]
   sleepPrevention: SleepState
   /** This account's own model providers; the keys stay in the credential store. */
   customProviders?: Partial<Record<CustomProviderAgent, CustomProvider>>
@@ -76,8 +78,8 @@ export type LocalRuntimeControllerDeps = {
   backendUrl: string
   /** `fresh` reads the shell again instead of reusing what it said when the app started. */
   userEnv: (fresh?: boolean) => Promise<NodeJS.ProcessEnv>
-  /** The Claude Code tokens shared with this computer, each an added agent; null when unknown. */
-  vaultTokens?: () => Promise<VaultToken[] | null>
+  /** What is shared with this computer through the Vault; an added Claude Code agent can sign in with a token from it. */
+  vault?: ComputerVault
   probeCli: (
     provider: LocalAgentProvider,
     env: NodeJS.ProcessEnv,
@@ -138,6 +140,8 @@ export type Agent = {
   paused?: Promise<unknown>
   /** The last model read, which runs the agent's CLI on its home. */
   probing?: Promise<unknown>
+  /** Its missing CLI being installed at a teammate's request, or why that failed. */
+  install?: { installing?: true; error?: string }
 }
 
 export function userDir(dataDir: string, userId: string, ...parts: string[]): string {

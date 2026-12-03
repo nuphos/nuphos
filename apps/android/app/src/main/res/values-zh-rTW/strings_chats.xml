@@ -48,12 +48,9 @@
     <string name="chats_scroll_to_latest">捲動到最新訊息</string>
     <string name="chats_post_actions">訊息動作</string>
     <string name="chats_select_text">選取文字</string>
+    <string name="chats_answered_in_inbox">已在收件匣回答</string>
     <string name="chats_reply">回覆</string>
     <string name="chats_copy">複製</string>
-    <string name="chats_usage_resets">用量%1$s。</string>
-    <string name="chats_verify_with_anthropic">前往 Anthropic 驗證</string>
-    <string name="chats_switch_runtime">切換執行環境</string>
-    <string name="chats_retry">重試</string>
     <string name="chats_send_failed_title">無法傳送訊息</string>
     <string name="chats_message_placeholder">傳訊息到 %1$s</string>
     <string name="chats_replying_to">回覆 %1$s</string>

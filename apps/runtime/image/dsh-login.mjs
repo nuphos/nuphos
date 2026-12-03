@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { cmdShell } from './cmd-shell.mjs'
 import { pastedAddress } from './opencode-login.mjs'
 
 // A computer running DSH as a local agent names its own CLI and the home it runs with.
@@ -96,7 +97,11 @@ function freePort() {
 
 function dshVersion() {
   return new Promise((resolve) => {
-    const child = spawn(DSH_EXECUTABLE, ['--version'], { stdio: ['ignore', 'pipe', 'ignore'] })
+    const command = cmdShell(DSH_EXECUTABLE, ['--version'])
+    const child = spawn(command.file, command.args, {
+      shell: command.shell,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
     let output = ''
     child.stdout.on('data', (chunk) => (output += chunk))
     child.once('error', () => resolve(undefined))
@@ -111,7 +116,10 @@ export async function startSignIn({ method }) {
   const patch = join(dir, 'sign-in.patch.yml')
   await writeFile(patch, signInPatch({ plugin: PLUGIN, port }), { mode: 0o600 })
   const version = await dshVersion()
-  const child = spawn(DSH_EXECUTABLE, ['--profile', 'acp', '--patch', patch], {
+  // The patch is in the temporary directory, whose path has spaces on Windows.
+  const command = cmdShell(DSH_EXECUTABLE, ['--profile', 'acp', '--patch', patch])
+  const child = spawn(command.file, command.args, {
+    shell: command.shell,
     // Not the gateway's environment: no transport keys or session tokens.
     env: {
       HOME,

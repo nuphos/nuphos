@@ -254,8 +254,9 @@ export const BOX_PLANS = [
 
 /**
  * Sessions a Box of `memMiB` runs at once: 2 GiB for the system, the host and the Box's
- * own desktop, then 1.75 GiB a session (an agent of ~180–300 MB plus the desktop
- * it may start: Xvnc, XFCE and Chromium). 8 GiB → 3, 16 GiB → 8.
+ * one desktop (Xvnc, XFCE and Chromium), which every session shares, then 1.75 GiB a
+ * session: an agent of ~180–300 MB, plus the room a desktop of its own took before
+ * sessions shared one (#5547), so the count errs low. 8 GiB → 3, 16 GiB → 8.
  */
 export function boxSessions(memMiB: number): number {
   return Math.max(1, Math.floor((memMiB - 2048) / 1792))

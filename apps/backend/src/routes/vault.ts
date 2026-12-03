@@ -18,7 +18,7 @@ import {
 import {
   getVaultItemForComputer,
   offerComputerKey,
-  vaultOwnersSharingWithComputer,
+  vaultItemsSharedWithComputer,
 } from '@/lib/vault-computer'
 import { requireAuth } from '@/middleware/auth'
 import { liveDevice } from '@/routes/agent/router'
@@ -35,10 +35,10 @@ export const vaultRoutes = new Hono<{ Variables: AuthVariables }>()
 // A computer reaches three routes with its own device credential, registered before
 // requireAuth, which refuses one. When it joins, it offers its own key to its
 // owner's vault; once a device linked to it is approved, it reads an item with that
-// device's key only. It also asks whose vaults share an item with it, to run each
-// one's shared Claude Code token as its own agent.
+// device's key only. It also lists what is shared with it, to offer the Claude Code
+// tokens among them when a runtime is added.
 vaultRoutes.post('/computer/devices', (c) => offerKeyFromComputer(c))
-vaultRoutes.get('/computer/items', (c) => listComputerSharers(c))
+vaultRoutes.get('/computer/items', (c) => listComputerItems(c))
 vaultRoutes.get('/computer/items/:name', (c) => readComputerItem(c))
 
 async function computerOf(c: Context, live: typeof liveDevice) {
@@ -85,18 +85,16 @@ export async function readComputerItem(
 }
 
 /** Separate from the route so its credential check can be tested without a database. */
-export async function listComputerSharers(
+export async function listComputerItems(
   c: Context,
-  deps: { liveDevice: typeof liveDevice; owners: typeof vaultOwnersSharingWithComputer } = {
+  deps: { liveDevice: typeof liveDevice; shared: typeof vaultItemsSharedWithComputer } = {
     liveDevice,
-    owners: vaultOwnersSharingWithComputer,
+    shared: vaultItemsSharedWithComputer,
   },
 ) {
   const { userId, deviceId } = await computerOf(c, deps.liveDevice)
 
-  return c.json({
-    owners: await deps.owners({ userId, deviceId }, nameParam(c.req.query('name') ?? '')),
-  })
+  return c.json(await deps.shared({ userId, deviceId }))
 }
 
 vaultRoutes.use('*', requireAuth)
@@ -161,7 +159,7 @@ vaultRoutes.put(
 // credential: only the devices linked to their own computer, and only that device's key.
 // Separate so its scoping can be tested without a database.
 export function ownComputerRoutes(
-  deps = { owners: vaultOwnersSharingWithComputer, getItem: getVaultItemForComputer },
+  deps = { shared: vaultItemsSharedWithComputer, getItem: getVaultItemForComputer },
 ) {
   const own = (c: Context<{ Variables: AuthVariables }>) => {
     const deviceId = c.req.param('deviceId') ?? ''
@@ -172,9 +170,7 @@ export function ownComputerRoutes(
   }
 
   return new Hono<{ Variables: AuthVariables }>()
-    .get('/computers/:deviceId/items', async (c) =>
-      c.json({ owners: await deps.owners(own(c), nameParam(c.req.query('name') ?? '')) }),
-    )
+    .get('/computers/:deviceId/items', async (c) => c.json(await deps.shared(own(c))))
     .get('/computers/:deviceId/items/:name', async (c) =>
       c.json(await deps.getItem(c.req.query('user') ?? '', own(c), nameParam(c.req.param('name')))),
     )

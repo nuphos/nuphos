@@ -58,7 +58,7 @@ export async function postChannelMessage(
   await bumpConversationActivity(channel.sessionId, channel.userId)
   await notePost({ ...channel, teamId }, post, authorSessionId !== undefined)
   if (authorSessionId) {
-    // It replied: its couldn't-reply line no longer says how it is.
+    // It replied: its couldn't-reply record no longer says how it is.
     await clearReplyFailed(channel.sessionId, authorSessionId)
     await agentConversations().updateOne(
       { sessionId: authorSessionId },
@@ -121,10 +121,13 @@ export async function postAsAgent(
   files: object[] = [],
   /** The index of the one post it answers, which it then quotes unless that post is the newest. */
   replyTo?: number,
-): Promise<void> {
+  /** The Bot token a script posted with, kept for audit. */
+  cliTokenId?: string,
+): Promise<string | undefined> {
   const channel = await getConversationBySessionId(channelId)
 
-  if (!channel || !isChannel(channel) || !channel.agentSessionIds?.includes(agent.sessionId)) return
+  if (!channel || !isChannel(channel) || !channel.agentSessionIds?.includes(agent.sessionId))
+    return undefined
   const quote = await replyQuote(channel, replyTo)
   // Under the newest post a quote only repeats it. Slack threads by the quote, so keeps it.
   const later = { sessionId: channel.sessionId, userId: channel.userId, index: { $gt: replyTo } }
@@ -154,11 +157,14 @@ export async function postAsAgent(
         sentAt: new Date().toISOString(),
         ...(shown ? { replyTo: quote } : {}),
         ...(createdTriggers.length > 0 ? { createdTriggers } : {}),
+        ...(cliTokenId ? { cliTokenId } : {}),
       },
       files,
     },
     agent.sessionId,
   )
+
+  return id
 }
 
 /**

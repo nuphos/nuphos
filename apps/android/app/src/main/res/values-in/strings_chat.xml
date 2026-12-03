@@ -224,7 +224,6 @@
     <string name="chat_bot_instructions_edit">Edit instruksi</string>
     <string name="chat_bot_instructions_none">Belum ada</string>
     <string name="chat_dock_browser_tabs">Dock</string>
-    <string name="chat_dock_web_address">Alamat web</string>
     <string name="chat_dock_open_address">Buka %1$s</string>
     <string name="chat_dock_untitled_tab">Tanpa judul</string>
     <string name="chat_dock_close_tab">Tutup tab</string>

@@ -5,7 +5,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { cleanSessionTitle, conversationPrompt, textFromMessageContent } from './local-sessions.ts'
+import { conversationPrompt, sessionTitle, textFromMessageContent } from './local-sessions.ts'
 
 import type { LocalSessionSource } from './local-sessions.ts'
 
@@ -149,7 +149,7 @@ export async function readLocalSessionTranscript(
   const firstUser = kept.find((turn) => turn.role === 'user')?.text ?? null
 
   return {
-    title: cleanSessionTitle(aiTitle ?? firstUser, fallback),
+    title: sessionTitle(aiTitle, firstUser, fallback),
     messages: kept.map((turn, index) => ({
       id: `imported-${String(index)}`,
       role: turn.role,

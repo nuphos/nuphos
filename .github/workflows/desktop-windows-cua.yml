@@ -1,0 +1,51 @@
+name: Desktop Windows Computer Use
+
+# Stages the Windows bundle on real Windows and drives local_cua through it, so the pinned Cua
+# Driver is known to download, extract, start and answer a tool call there (#5269).
+on:
+  pull_request:
+    paths:
+      - apps/desktop/electron/main/local-runtime/cua-stream.ts
+      - apps/desktop/electron/main/local-runtime/cua-host.ts
+      - apps/desktop/local-runtime/prepare.mjs
+      - apps/desktop/scripts/windows-cua-call.ts
+      - .github/workflows/desktop-windows-cua.yml
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  cua-driver:
+    name: The bundled Cua Driver answers on Windows
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      # The bundle a Windows release ships, without openab, which needs a Rust toolchain.
+      - name: Stage the win32-x64 bundle
+        run: node local-runtime/prepare.mjs --targets win32-x64 --no-openab
+      - name: It staged the driver and its notices
+        run: |
+          set -euo pipefail
+          for file in cua-driver.exe cua-driver-LICENSE cua-driver-THIRD_PARTY_NOTICES.md; do
+            test -s "build/local-runtime/win32-x64/$file"
+          done
+          ls -l build/local-runtime/win32-x64/cua-driver.exe
+      # The same stream a device tunnel serves, on the same bundle path Desktop reads.
+      - name: local_cua reads the driver's guide
+        run: node scripts/windows-cua-call.ts build/local-runtime/win32-x64 get_guide
+      - name: local_cua lists this computer's apps
+        run: node scripts/windows-cua-call.ts build/local-runtime/win32-x64 list_apps

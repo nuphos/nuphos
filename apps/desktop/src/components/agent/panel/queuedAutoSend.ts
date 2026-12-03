@@ -1,5 +1,5 @@
 import { t } from '../../../i18n/index.ts'
-import { runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
+import { failureOf, runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
 import { formatResetsDuration } from '../../../lib/runtimeQuota.ts'
 
 import type { Message, QueuedMessage, Tab } from './model.ts'
@@ -45,6 +45,20 @@ export function takeSideSend(streamId: string): string | undefined {
   return tabId
 }
 
+// Messages this person took back. A queue read already in flight when they did still
+// lists them, and must not put them back in the strip to be taken back again (a 404).
+// Queue ids are never reused, so remembering them for the app's life is safe.
+const takenBack = new Set<string>()
+
+export function rememberTakenBack(queuedId: string): void {
+  takenBack.add(queuedId)
+}
+
+/** The take-back failed and the message still waits; reads may show it again. */
+export function forgetTakenBack(queuedId: string): void {
+  takenBack.delete(queuedId)
+}
+
 /** Messages still on their way to the server queue; a sync must not drop them. */
 export function sendingDraftIds(): Set<string> {
   return new Set(
@@ -60,11 +74,12 @@ export function syncQueued(
   tab: Tab,
   server: { id: string; mine: boolean; text: string }[],
   held?: { until?: string },
+  runtime?: RuntimeExecution,
 ): Tab {
   const sending = sendingDraftIds()
   const local = new Map((tab.queued ?? []).map((item) => [item.id, item]))
   const waiting = server
-    .filter((item) => item.mine)
+    .filter((item) => item.mine && !takenBack.has(item.id))
     .map((item) => local.get(item.id) ?? { id: item.id, text: item.text, filePaths: [] })
   const known = new Set(waiting.map((item) => item.id))
   // What still waits did not run, so it is not in the transcript (#5430). A turn
@@ -78,6 +93,8 @@ export function syncQueued(
     // A new transcript reads the queue again (useQueueSync), so keep it unless one left.
     messages: stale ? tab.messages.filter((message) => !waits.has(message.id)) : tab.messages,
     queueHeld: held,
+    // Taking back what the usage limit held leaves its refusal about nothing (#5430).
+    withdrawnFailure: tab.queueHeld && !held ? failureOf(runtime) : tab.withdrawnFailure,
     queued: [
       ...waiting,
       ...(tab.queued ?? []).filter((item) => sending.has(item.id) && !known.has(item.id)),

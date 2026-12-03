@@ -4,11 +4,16 @@ import type {
   BotImportSelection,
   BotImportTarget,
   BotTemplate,
+  StarterBotOptions,
 } from './bot-import-types'
 
 /** Channels: places where people and agents talk. */
 export type WindowChannelsApi = {
   agentGetBotImportStatus(target: BotImportTarget, id: string): Promise<BotImportPreview>
+  agentPreviewStarterBot(
+    target: BotImportTarget,
+    options: StarterBotOptions,
+  ): Promise<BotImportPreview>
   agentChooseBotImport(
     target: BotImportTarget,
     newCopy?: boolean | string,
@@ -57,7 +62,6 @@ export type WindowChannelsApi = {
     agentSessionId: string,
   ): Promise<{ agents: ChannelAgent[] }>
   agentRemoveChannelAgent(channelId: string, teamId: string, agentSessionId: string): Promise<void>
-  agentWakeChannelAgent(channelId: string, teamId: string, agentSessionId: string): Promise<void>
   agentNotifyMention(args: {
     messageId: string
     title: string

@@ -10,7 +10,7 @@ export const isActive = (phase?: LiveActivityPhase) =>
 
 /** Must match `TurnActivityAttributes.ContentState` in the iOS app. A session
  *  registered before its run reported a phase is running. */
-export function liveActivityCard(sessions: LiveActivitySession[]) {
+export function liveActivityCard(sessions: LiveActivitySession[], icon?: string | null) {
   return {
     sessions: sessions.slice(0, LIVE_ACTIVITY_ROWS).map((s) => ({
       id: s.sessionId,
@@ -20,5 +20,6 @@ export function liveActivityCard(sessions: LiveActivitySession[]) {
     })),
     more: Math.max(0, sessions.length - LIVE_ACTIVITY_ROWS),
     active: sessions.filter((s) => isActive(s.phase)).length,
+    ...(icon ? { icon } : {}),
   }
 }

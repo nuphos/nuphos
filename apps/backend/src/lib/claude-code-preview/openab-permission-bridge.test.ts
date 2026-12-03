@@ -549,6 +549,14 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
         arguments: { channelId: 'woke-1', text: 'hi' },
       },
     },
+    // Antigravity reaches every tool through one dispatcher, which wraps it the same way,
+    // and titles it in its own form.
+    {
+      title: 'Run mcp_nuphos-tools_nuphos_tool',
+      rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
+    },
+    // Reading that tool's schema first, which runs nothing, is how it gets to call it.
+    { title: 'Run mcp_nuphos-tools_nuphos_tool', rawInput: { tool: 'channel_post' } },
   ])('runs $title without asking', async (call) => {
     const { outcome, frames } = ask({ toolCallId: 'read-1', ...call })
 
@@ -565,6 +573,25 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     { title: 'mcp__nuphos-tools__memory_get', rawInput: { query: 'q' } },
     // Posting anywhere but the channel that woke the turn still needs a person.
     { title: 'mcp__nuphos-tools__channel_post', rawInput: { channelId: 'other-2', text: 'hi' } },
+    // A dispatched call is read as the tool it runs, this one to another channel.
+    {
+      title: 'Run mcp_nuphos-tools_nuphos_tool',
+      rawInput: { tool: 'channel_post', arguments: { channelId: 'other-2', text: 'hi' } },
+    },
+    // Another server's tool of the same name is not the dispatcher.
+    {
+      title: 'Run mcp_other-server_nuphos_tool',
+      rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
+    },
+    // Nor is a prefixed title, and the dispatcher never runs itself.
+    {
+      title: 'Ask Run mcp_nuphos-tools_nuphos_tool',
+      rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
+    },
+    {
+      title: 'Run mcp_nuphos-tools_nuphos_tool',
+      rawInput: { tool: 'nuphos_tool', arguments: { tool: 'channel_read' } },
+    },
   ])('fails $title at once, saying how to let it run', async (call) => {
     const { outcome, frames, tools } = ask({ toolCallId: 'act-1', ...call })
 

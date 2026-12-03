@@ -5,6 +5,8 @@
 import { openInputRequests } from '@/lib/agent/db/pending-decision'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 
+import { selectedComputer } from './selected-computer'
+
 import type { AgentConversation } from '@/lib/agent/db'
 import type { LocalRuntimeRef } from '@/lib/agent/devices/local-runtime/address'
 
@@ -25,14 +27,41 @@ export async function desktopInvitation(
   // A conversation shared to read is not an invitation: they must also be able to reply.
   if (conversation.archivedAt || !(await canReplyIn(conversation, userId))) return undefined
 
-  const asked = openInputRequests(conversation).some(
+  return cardOpen(conversation, ref.deviceId, display) ? 'control' : 'view'
+}
+
+/** Whether an open `computer` card hands over `display` on the computer `deviceId`. */
+function cardOpen(conversation: AgentConversation, deviceId: string, display: number) {
+  return openInputRequests(conversation).some(
     (r) =>
       r.category === 'computer' &&
-      r.desktop?.deviceId === ref.deviceId &&
+      r.desktop?.deviceId === deviceId &&
       r.desktop.display === display,
   )
+}
 
-  return asked ? 'control' : 'view'
+/**
+ * Another computer's `display`, which only an open `computer` card hands over: the
+ * conversation's owner and teammates who may reply take it over while the card is open,
+ * and nobody reaches it once the card is answered or the computer is no longer selected.
+ * Without `display`, the conversation's agent opens one there for the card it raises.
+ */
+export async function cardComputer(
+  conversation: AgentConversation,
+  deviceId: string,
+  display: number | undefined,
+  userId: string,
+): Promise<{ ref: LocalRuntimeRef; invited?: Invited } | undefined> {
+  const ref = await selectedComputer(conversation, deviceId)
+
+  if (!ref) return undefined
+  if (display === undefined) return conversation.userId === userId ? { ref } : undefined
+  const invited =
+    conversation.userId === userId
+      ? cardOpen(conversation, deviceId, display) && 'control'
+      : await desktopInvitation(conversation, ref, display, userId)
+
+  return invited === 'control' ? { ref, invited } : undefined
 }
 
 /**

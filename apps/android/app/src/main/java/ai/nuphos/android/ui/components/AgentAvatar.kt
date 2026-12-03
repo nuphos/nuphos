@@ -2,6 +2,7 @@ package ai.nuphos.android.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -55,18 +56,23 @@ fun AgentAvatar(sessionId: String, runtime: String?, size: Dp = 36.dp, showBadge
     Box(Modifier.size(size).testTag("agent-identity-avatar"), contentAlignment = Alignment.Center) {
         // A face this build doesn't ship falls back to the one the ID derives, as on iOS and Desktop.
         if (face != null) {
-            // Behind the character, unclipped: a head may break out of the disc.
+            // Keep the disc at the requested size and inset only the built-in artwork.
             Box(Modifier.size(size).background(avatarBackground(ai.nuphos.android.model.BotFaces.background(sessionId)), CircleShape))
             // A photo the owner uploaded shows as-is, in a circle; until it loads, or if it fails, the derived face.
             val photo = SenderAvatar.trusted(face)
             var photoShown by remember(photo) { mutableStateOf(false) }
             if (!photoShown) AsyncImage(model = "file:///android_asset/bot-avatars/${BotAvatars.named(face) ?: BotAvatars.file(sessionId)}",
-                imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size))
+                imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size / 1.18f))
             if (photo != null) AsyncImage(model = photo, imageLoader = loader, contentDescription = null,
                 contentScale = ContentScale.Crop, onSuccess = { photoShown = true },
                 modifier = Modifier.size(size).clip(CircleShape).alpha(if (photoShown) 1f else 0f).testTag("agent-photo-avatar"))
-            if (showBadge && runtime != null) Box(Modifier.align(Alignment.BottomEnd)) {
-                AgentRuntimeBadge(runtime, if (size <= 24.dp) 9.dp else 12.dp)
+            if (showBadge && runtime != null) {
+                val badgeSize = if (size <= 24.dp) 11.dp else if (size < 44.dp) 14.dp else 18.dp
+                // At 45 degrees, the badge center meets the edge of the circle.
+                val offset = badgeSize / 2 - size / 2 + size * 0.3535534f
+                Box(Modifier.align(Alignment.BottomEnd).offset(offset, offset)) {
+                    AgentRuntimeBadge(runtime, badgeSize)
+                }
             }
         } else RuntimeMark(runtime, 20.dp, loader)
     }

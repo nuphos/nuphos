@@ -196,7 +196,7 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   const box = await on('box')
 
   expect(box).toContain('running as Codex on Box 1, the computer this conversation runs on')
-  expect(box).toContain('the `nuphos-desktop` tools for this conversation’s own desktop')
+  expect(box).toContain('the `nuphos-desktop` tools for this computer’s desktop')
   expect(box).toContain(
     'a page or website the user asks to open, or "a browser", goes to local_browser, the Nuphos browser, shown to them with its show action',
   )
@@ -209,13 +209,16 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   expect(box).toContain('handed to them with a request_user_decision `computer` card')
   expect(box).toContain('ignore MACHINE.md’s notes')
   expect(box).not.toContain('no screen to hand over')
-  // A computer with no screen to hand over says so, so the agent does not send a card the user can only skip.
-  const noScreen =
-    'this computer has no screen to hand over, so a request_user_decision `computer` card is refused here'
+  // A computer with no screen to hand over says so, and points the agent at another selected
+  // computer, which a `computer` card can name in `device` (#5593, #5610).
+  const noScreen = 'this computer has no screen to hand over'
   const headless = await on('mac')
 
   expect(headless).toContain(noScreen)
   expect(headless).not.toContain('handed to them')
+  expect(headless).not.toContain('card is refused here')
+  expect(headless).toContain('another computer selected for this conversation')
+  expect(headless).toContain('its deviceId in `device`')
 
   // What a host can hand over is what it reports (#5321), Box or not.
   const handsOver = { desktopOpen: true } as unknown as LocalRuntimeStatus
@@ -238,7 +241,7 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   // A Linux computer with a desktop pool hands its session's desktop over, as a Box does.
   const pool = await on('linux-desktops')
 
-  expect(pool).toContain('the `nuphos-desktop` tools for this conversation’s own desktop')
+  expect(pool).toContain('the `nuphos-desktop` tools for this computer’s desktop')
   expect(pool).toContain('handed to them with a request_user_decision `computer` card')
   expect(pool).not.toContain('MACHINE.md')
   expect(mac).not.toContain(noScreen)
