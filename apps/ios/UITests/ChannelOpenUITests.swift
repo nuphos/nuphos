@@ -2,6 +2,7 @@ import XCTest
 
 /// A chat opened again after a post came in while it was closed. Offline chats fixture,
 /// no backend; the transport reads the fixture on every request, so the test rewrites it.
+/// It sees the post show, not whether it animated in: tests/ChannelOpenTests.swift covers that.
 final class ChannelOpenUITests: XCTestCase {
     private let fixture = URL(filePath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
