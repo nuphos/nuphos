@@ -53,6 +53,23 @@ export function stepOf(runtimeState: RuntimeExecution | undefined): Step {
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+/**
+ * What a chat's line says an agent is doing: the words its running step put on
+ * itself, or the last words while a step describes none, so one line stands
+ * through the work instead of falling back between two steps. A closed line
+ * forgets, so the next turn never opens on the last one's words.
+ */
+export function heldWords(
+  previous: string,
+  runtimeState: RuntimeExecution | undefined,
+  open: boolean,
+): string {
+  if (!open) return ''
+  const step = stepOf(runtimeState)
+
+  return step.kind === 'words' ? step.text : previous
+}
+
 /** The sub-agents still at work or asking, in their listed order. */
 export function activeKids(kids: Run[]): Run[] {
   return kids.filter((kid) => subAgentState(kid.conversation, kid.runtimeState) !== 'done')

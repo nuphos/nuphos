@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { botWorkOf, runStartedAt, stepOf, workSince } from './botWork.ts'
+import { botWorkOf, heldWords, runStartedAt, stepOf, workSince } from './botWork.ts'
 
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 import type { Run } from '../sidebar/bot-activity.ts'
@@ -199,6 +199,29 @@ test("the agent's own words for a call outrank the command and the tool's name",
     stepOf(turn({ tools: [{ id: 'c', status: 'in_progress', title: 'Terminal' }] })),
     { kind: 'tool', title: 'Terminal' },
   )
+})
+
+test("the chat's line keeps the last words until the agent says new ones", () => {
+  const words = "Reading this week's posts"
+  const said = turn({
+    tools: [
+      {
+        id: 'c',
+        status: 'in_progress',
+        title: 'mcp__nuphos-tools__channel_read',
+        description: words,
+      },
+    ],
+  })
+  const plain = turn({ tools: [{ id: 'c', status: 'in_progress', title: 'Edit' }] })
+
+  assert.equal(heldWords('', said, true), words)
+  // A call that describes nothing leaves the words standing, rather than
+  // dropping the line back to "Thinking…" for the seconds it runs.
+  assert.equal(heldWords(words, plain, true), words)
+  assert.equal(heldWords('', plain, true), '')
+  // A closed line forgets: the next turn opens on its own words.
+  assert.equal(heldWords(words, said, false), '')
 })
 
 test("a tool call the Bot's turn waits on asks its owner, by the tool's title", () => {

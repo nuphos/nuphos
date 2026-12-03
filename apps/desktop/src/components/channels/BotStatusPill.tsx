@@ -1,10 +1,8 @@
 import { clsx } from 'clsx'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
 
 import { t } from '../../i18n'
 import { formatElapsed } from '../agent/panel/voiceDictation'
-import { Tooltip } from '../ui/tooltip'
 
 import { showBotQuestion } from './showBotQuestion'
 import { useBotWork, useTicking } from './useBotWork'
@@ -47,14 +45,15 @@ function saidText(work: Exclude<BotWork, { kind: 'turn' }>): string {
 }
 
 /**
- * What the pill says outright, and what hovering it tells. A turn's own step is
- * the Bot's business: the spinner stands for it, and only a hover says what it is.
+ * What the pill says outright, and the name it goes by. A turn's own step is
+ * the Bot's business: the chat's own line is where it is said, and the pill
+ * only spins — but the step still names it, so it is not left unnamed.
  */
-function pillWords(work: BotWork): { text: string; hover: string } {
-  if (work.kind === 'turn') return { text: '', hover: stepText(work.step) }
+function pillWords(work: BotWork): { text: string; name: string } {
+  if (work.kind === 'turn') return { text: '', name: stepText(work.step) }
   const said = saidText(work)
 
-  return { text: said, hover: said }
+  return { text: said, name: said }
 }
 
 function pillClass(asking: boolean, pressable: boolean): string {
@@ -90,25 +89,9 @@ export function BotStatusPill({
 }) {
   const { work, since } = useBotWork(teamId, botId, channelId)
   const now = useTicking(work !== null && since !== undefined)
-  const words = useRef<HTMLSpanElement>(null)
-  const [cut, setCut] = useState(false)
-
-  // Only cut-off words get the tooltip, so it is measured as the work or the room change.
-  useEffect(() => {
-    const el = words.current
-
-    if (!el) return
-    const measure = () => setCut(el.scrollWidth > el.clientWidth)
-    const observer = new ResizeObserver(measure)
-
-    measure()
-    observer.observe(el)
-
-    return () => observer.disconnect()
-  }, [work])
 
   if (!work || !botId) return null
-  const { text, hover } = pillWords(work)
+  const { text, name } = pillWords(work)
   const asking = work.kind === 'asking'
   const onClick = asking
     ? () => showBotQuestion(chat.current, teamId, work.id, onOpenLink)
@@ -120,42 +103,28 @@ export function BotStatusPill({
   return (
     // Its own container, so the pill leaves altogether once under 120px remain.
     <div className="@container flex min-w-0 flex-1 items-center pl-0.5">
-      <Tooltip
-        content={hover}
-        side="bottom"
-        align="start"
-        delay={500}
-        // A turn says nothing in the bar, so hovering it always has the step to
-        // give; words of its own are worth a hover only once they are cut off.
-        disabled={text !== '' && !cut}
-        trigger={
-          <Pill
-            type={openWork ? 'button' : undefined}
-            onClick={openWork}
-            role={openWork ? undefined : 'status'}
-            // Its words name it, so a pill that only spins is not left unnamed.
-            aria-label={hover}
-            className={pillClass(asking, openWork !== undefined)}
-          />
-        }
+      <Pill
+        type={openWork ? 'button' : undefined}
+        onClick={openWork}
+        role={openWork ? undefined : 'status'}
+        // Its words name it, so a pill that only spins is not left unnamed.
+        aria-label={name}
+        className={pillClass(asking, openWork !== undefined)}
       >
         {asking || work.kind === 'onboarding' ? (
           <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
         ) : (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
         )}
-        {/* Empty for a turn, where only the hover says the step: no words, no room. */}
-        <span
-          ref={words}
-          className={clsx('min-w-0 truncate empty:hidden', asking && 'font-medium')}
-        >
+        {/* Empty for a turn, whose step the chat's own line says: no words, no room. */}
+        <span className={clsx('min-w-0 truncate empty:hidden', asking && 'font-medium')}>
           {text}
         </span>
         {/* No run says when it started: no time rather than a wrong one. */}
         {since !== undefined && (
           <span className="shrink-0 tabular-nums opacity-70">{formatElapsed(now - since)}</span>
         )}
-      </Tooltip>
+      </Pill>
     </div>
   )
 }

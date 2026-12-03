@@ -1,4 +1,5 @@
-// A working Bot with no chat yet: no spinner, no greyed name, no typing dots (#3321, #3522).
+// A working Bot with no chat yet: no spinner, no greyed name, no typing dots (#3321, #3522),
+// and, in a chat, the line that says what it is doing (#5087).
 import { agentEvents } from './agent-log.ts'
 import { loadingFree } from './channel-helpers.ts'
 import { artifacts, until } from './processes.ts'
@@ -73,27 +74,32 @@ export const botWorkingDotsScenarios: Scenario[] = [
     },
   },
   {
-    // #5087: the dots say that the Bot works. What it is doing is a hover away:
-    // a call that describes itself puts its own words on them.
-    name: 'a working Bot says what it is doing when its dots are hovered',
+    // #5087: the chat says what the Bot is doing, in the words the call that is
+    // running put on itself, and holds them while a call that describes none runs.
+    name: 'a working Bot says in the chat what it is doing',
     run: async (page, stack) => {
       const first = 'Reading the release notes for the Northwind demo'
       const long =
         'Comparing those release notes against the changelog, so the weekly summary names every change the demo project shipped'
-      const bubble = page.locator('[role="status"].t-panel-slide:visible').first()
-      const dots = bubble.locator('.t-typing-dot')
-      const hovered = bubble.locator('[title]')
-      const says = async () =>
-        (await hovered.count()) > 0 ? ((await hovered.first().getAttribute('title')) ?? '') : ''
+      const line = page.locator('[role="status"].t-panel-slide:visible').first()
+      const says = async () => ((await line.count()) > 0 ? (await line.innerText()).trim() : '')
+      // Shot the moment the line is read, with nothing in between: the line closes
+      // as soon as the turn stops typing, so the theme is set once, before the turn.
       const shot = async (name: string) => {
-        await page.evaluate(() => {
-          document.documentElement.classList.remove('dark')
-          document.documentElement.classList.add('light')
-        })
+        // It opens after a beat and fades in, so its words are readable before it
+        // is: shot once it is all the way there.
+        await until(
+          `the ${name} line to finish opening`,
+          async () => (await line.evaluate((node) => getComputedStyle(node).opacity)) === '1',
+        )
+        await line.screenshot({ path: `${artifacts}/bot-typing-${name}-line-light.png` })
         await page.screenshot({ path: `${artifacts}/bot-typing-${name}-light.png` })
-        await bubble.screenshot({ path: `${artifacts}/bot-typing-${name}-bubble-light.png` })
       }
 
+      await page.evaluate(() => {
+        document.documentElement.classList.remove('dark')
+        document.documentElement.classList.add('light')
+      })
       await send(
         page,
         `Summarise the release E2E_HOLD E2E_STEP:${first}| E2E_STEP:${long}| E2E_PLAIN_STEP E2E_DELIVERY:bot-words`,
@@ -101,27 +107,28 @@ export const botWorkingDotsScenarios: Scenario[] = [
       await until('the held turn to start', async () =>
         agentEvents(stack).includes('start E2E_DELIVERY:bot-words'),
       )
-      // Nothing said yet: the dots stand, and have nothing to say on a hover.
-      await dots.first().waitFor()
-      if (await says()) throw new Error('The bubble spoke before the Bot said anything')
-      await shot('dots')
-      // The call says what it is for, and the dots carry those words for a hover.
-      await until("the call's words to reach the bubble", async () => (await says()) === first)
-      if ((await dots.count()) !== 3) throw new Error('The words took the place of the dots')
-      await bubble.hover()
+      const startedAt = Date.now()
+
+      // Nothing said yet: the line says that much and no more.
+      await until('the line to open', async () => (await says()) === 'Thinking…')
+      await shot('thinking')
+      // The call says what it is for, and the chat says it in those words.
+      await until("the call's words to reach the chat", async () => (await says()) === first)
       await shot('words')
-      // A longer one follows, whole: the hover is not cut to a line of chat.
+      // A longer one follows, wrapped under the face rather than cut.
       await until('the next step to take its place', async () => (await says()) === long)
-      if ((await dots.count()) !== 3) throw new Error('The dots left while the Bot worked')
-      // A step the runtime does not describe says nothing rather than standing
-      // in with the last words.
-      await until('an undescribed step to leave the dots alone', async () => !(await says()))
-      await shot('plain-step')
+      await shot('long')
+      // Last comes a call that describes nothing (34 s in). The line is not
+      // dropped back to thinking for it: the last words stand.
+      await page.waitForTimeout(Math.max(0, 40_000 - (Date.now() - startedAt)))
+      if ((await says()) !== long)
+        throw new Error('An undescribed step took the words off the line')
+      await shot('held')
       await cancelBotTurn(stack, 'E2E Bot')
       await until('the held turn to stop', async () =>
         agentEvents(stack).includes('cancelled E2E_DELIVERY:bot-words'),
       )
-      // The turn is over: the bubble closes, and the next one starts from the dots.
+      // The turn is over: the line closes, and the next one opens on its own words.
       await page.getByRole('status', { name: 'E2E Bot is thinking' }).waitFor({ state: 'hidden' })
     },
   },

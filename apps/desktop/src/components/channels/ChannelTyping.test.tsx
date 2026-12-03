@@ -10,8 +10,8 @@ import type { RuntimeExecution } from '../../lib/runtimeExecution'
 const states = new Map<string, RuntimeExecution>()
 const noop = () => {}
 
-// The bubble's shimmering line is the agent panel's, whose module graph reads this
-// store as well; the whole of it stands in so the chat view renders on its own.
+// The shimmering line is the agent panel's, whose module graph reads this store
+// as well; the whole of it stands in so the chat view renders on its own.
 mock.module('../../lib/agentRuntimeStates', () => ({
   useAgentRuntimeStates: () => states,
   getRuntimeStates: () => states,
@@ -55,23 +55,22 @@ test('the words of a turn answering elsewhere stay out of this chat', () => {
   assert.ok(!said.includes('Checking how the Bot list is filtered'))
 })
 
-test('a described step is what hovering the dots says, not what the chat shows', () => {
+test("a described step is said in the chat, in the agent's own words", () => {
   states.set('bot', running())
   const said = render()
 
-  // The dots are the whole of it; seeing one step invites reading the next.
-  assert.ok(said.includes('t-typing-dot'))
-  assert.ok(said.includes('title="Checking how the Bot list is filtered"'))
-  assert.ok(!said.includes('>Checking how the Bot list is filtered'))
-  // Held on a question, the step is not running: the card in the chat answers it.
-  states.set(
-    'bot',
-    running({ requests: [{ waitId: 'w', kind: 'agent-permission', createdAt: 1 }] }),
-  )
-  assert.ok(!render().includes('title='))
-  // A tool that said nothing keeps its name out of the chat, hover and all.
+  // The words themselves, on the shimmering line: no dots, no bubble, no hover.
+  assert.ok(said.includes('Checking how the Bot list is filtered'))
+  assert.ok(said.includes('codex-shimmer-text'))
+  assert.ok(!said.includes('t-typing-dot'))
+  assert.ok(!said.includes('title='))
+  // A tool that said nothing keeps its name out of the chat; until the agent
+  // says what it is at, the line says it is thinking.
   states.set('bot', running({ tools: [{ id: 'c', status: 'in_progress', title: 'Terminal' }] }))
-  assert.ok(!render().includes('Terminal'))
+  const plain = render()
+
+  assert.ok(!plain.includes('Terminal'))
+  assert.ok(plain.includes('Thinking…'))
 })
 
 test('idle, disconnected and reconnecting Bots do not look like they are composing', () => {

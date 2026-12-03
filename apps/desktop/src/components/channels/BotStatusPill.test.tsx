@@ -2,11 +2,10 @@ import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, cloneElement, createElement } from 'react'
+import { act, createElement } from 'react'
 
 import type { BotWork } from './botWork'
 import type { Run } from '../sidebar/bot-activity'
-import type { ReactElement, ReactNode } from 'react'
 
 let reading: { work: BotWork | null; since: number | undefined } = { work: null, since: undefined }
 const shown: string[] = []
@@ -14,21 +13,6 @@ const shown: string[] = []
 mock.module('./useBotWork', () => ({ useBotWork: () => reading, useTicking: () => 60_000 }))
 mock.module('./showBotQuestion', () => ({
   showBotQuestion: (_chat: unknown, _team: string, id: string) => shown.push(id),
-}))
-/** What the pill handed its tooltip on the last render. */
-let tip: { content: ReactNode; disabled: boolean } = { content: '', disabled: true }
-
-mock.module('../ui/tooltip', () => ({
-  Tooltip: (props: {
-    trigger: ReactElement
-    children: ReactNode
-    content: ReactNode
-    disabled: boolean
-  }) => {
-    tip = { content: props.content, disabled: props.disabled }
-
-    return cloneElement(props.trigger, {}, props.children)
-  },
 }))
 
 const { BotStatusPill } = await import('./BotStatusPill')
@@ -83,11 +67,9 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
     }
     await render((botId) => opened.push(botId))
     // A turn of this chat's own keeps no words in the bar: the time it has run,
-    // and the step for a hover, which the pill also gives the button its name by.
+    // and the step, which only names the button. The chat's own line says it.
     assert.equal(container.textContent, '0:50')
     assert.equal(button()?.getAttribute('aria-label'), 'Thinking…')
-    // The bar says nothing of the step, so the hover is left able to say it.
-    assert.deepEqual(tip, { content: 'Thinking…', disabled: false })
     await act(() => button()?.click())
     assert.deepEqual(opened, ['bot'])
     // A viewer who may not open the Task gets a plain status, not a button.
@@ -121,8 +103,6 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
     reading = { work: waiting('Draft notes'), since: undefined }
     await render()
     assert.equal(container.textContent, 'Waiting on 1 Task: Draft notes')
-    // Words the bar says in full have no hover: it would only repeat them.
-    assert.deepEqual(tip, { content: 'Waiting on 1 Task: Draft notes', disabled: true })
     reading = { work: waiting('Draft notes', 'Verify staging'), since: 15_000 }
     await render()
     assert.equal(container.textContent, 'Waiting on 2 Tasks: Draft notes, Verify staging0:45')

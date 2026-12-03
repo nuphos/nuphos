@@ -21,8 +21,8 @@ const STEP_RUNS = 6_000
 const stepStarts = (index) => 4_000 + index * 12_000
 
 // `E2E_PLAIN_STEP` (#5087): a call the runtime does not describe, started after the
-// described ones have finished, so the bubble falls back to the dots rather than
-// keeping the sentence the call before it said.
+// described ones have finished, so the chat's line is seen keeping the sentence the
+// call before it said rather than dropping back to thinking.
 function plainStep({ send, sessionId, text }) {
   const toolCallId = randomUUID()
 
