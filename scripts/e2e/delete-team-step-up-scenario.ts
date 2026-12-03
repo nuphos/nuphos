@@ -1,14 +1,18 @@
 // #5817: Desktop asks for a step-up code from inside the Delete team confirm, which stays open
 // until the delete settles. The prompt opened under that dialog, out of reach, and the app froze.
+import { backendLog } from './backend-log.ts'
 import { must } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { REFUSALS, signIn, signedInAgo, turnOnMfa } from './step-up-scenarios.ts'
 
 import type { Scenario } from './ui.ts'
 
+// The app's follow of the deleted team's changes, refused once when it asks again.
+const FOLLOW_REFUSED = /"path":"\/teams\/[0-9a-f]{24}\/agent-changes","status":403/
+
 export const deleteTeamStepUpScenario: Scenario = {
   name: 'Desktop asks for a code over the Delete team confirm, and the team is deleted after it',
-  expected: REFUSALS,
+  expected: new RegExp(`${REFUSALS.source}|${FOLLOW_REFUSED.source}`),
   run: async (page, stack, desktop) => {
     if (!desktop) throw new Error('This scenario switches teams in the app run.ts started')
     const as = await signIn(stack, stack.email)
@@ -66,6 +70,11 @@ export const deleteTeamStepUpScenario: Scenario = {
       return !teams.teams.some((team) => team.id === teamId)
     })
     await page.screenshot({ path: `${artifacts}/step-up-delete-team-done.png` })
+    // The backend ends the team's change stream, and the app stops following it once refused,
+    // rather than asking again into the scenarios after this one.
+    await until('the app to stop following the deleted team', async () =>
+      backendLog().some((line) => line.includes(`/teams/${teamId}/agent-changes","status":403`)),
+    )
 
     const off = await as('POST', '/auth/mfa/disable', { code: await authenticator.code() })
 
