@@ -44,4 +44,26 @@
     <string name="onboarding_computer_fri">ศ.</string>
     <string name="onboarding_computer_sam">1:1 กับ Sam</string>
     <string name="onboarding_computer_review">รีวิวไตรมาส 3\n15:00–16:00</string>
+    <string name="onboarding_skip">ข้าม</string>
+    <string name="onboarding_tools_title">บอทควรเข้าถึงอะไรได้บ้าง</string>
+    <string name="onboarding_tools_detail">เลือกเครื่องมือที่คุณใช้ บอทจะช่วยเชื่อมต่อในแชทแรก</string>
+    <string name="onboarding_tools_personal">ส่วนตัว</string>
+    <string name="onboarding_tools_communication">การสื่อสาร</string>
+    <string name="onboarding_tools_projects">โปรเจกต์และงาน</string>
+    <string name="onboarding_tools_docs">เอกสารและความรู้</string>
+    <string name="onboarding_tools_code">โค้ด</string>
+    <string name="onboarding_tools_cloud">คลาวด์</string>
+    <string name="onboarding_tools_monitoring">การตรวจสอบ</string>
+    <string name="onboarding_tools_more">AWS, Grafana, ฐานข้อมูล และอีกกว่า 20 รายการเชื่อมต่อจาก Nuphos บนคอมพิวเตอร์ของคุณ</string>
+    <string name="onboarding_notifications_title">รู้เมื่อบอทต้องการคุณ</string>
+    <string name="onboarding_notifications_detail">ติดตามงานที่กำลังทำบนหน้าจอล็อก และได้รับการแจ้งเตือนเมื่องานเสร็จหรือต้องการคำตอบ</string>
+    <string name="onboarding_notifications_running">กำลังทำงาน</string>
+    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
+    <string name="onboarding_notifications_standup_done">เสร็จแล้ว ประเด็นสำคัญ 5 ข้อและสิ่งที่ต้องทำ 2 รายการ</string>
+    <string name="onboarding_notifications_frida">ฉันร่างคำตอบอีเมล 3 ฉบับแล้ว อยากตรวจดูก่อนส่งไหม</string>
+    <string name="onboarding_notifications_on">เปิดการแจ้งเตือนแล้ว</string>
+    <string name="onboarding_notifications_off">การแจ้งเตือนของ Nuphos ปิดอยู่ เปิดได้ในการตั้งค่า</string>
+    <string name="onboarding_notifications_later">ภายหลัง</string>
+    <string name="onboarding_notifications_open_settings">เปิดการตั้งค่า</string>
+    <string name="onboarding_notifications_turn_on">เปิด</string>
 </resources>

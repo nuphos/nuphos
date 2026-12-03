@@ -42,7 +42,7 @@ const credentials = {
   onChange: mock(),
 } as unknown as NonNullable<ConnectCardContextValue['credentials']>
 
-async function render(personal: boolean, state: CardAnswerState) {
+async function render(personal: boolean, state: CardAnswerState, access = credentials) {
   const dom = setUpDom()
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
@@ -55,7 +55,7 @@ async function render(personal: boolean, state: CardAnswerState) {
     root.render(
       createElement(
         ConnectCardContext.Provider,
-        { value: { send: () => true, credentials } },
+        { value: { send: () => true, credentials: access } },
         personal
           ? createElement(PersonalConnectCard, { ...card, providers: ['github'] })
           : createElement(ConnectCard, { ...card, providers: ['github'] }),
@@ -90,5 +90,24 @@ for (const personal of [false, true]) {
       assert.ok(!seen.text.includes(CLOSED) && !seen.text.includes(OFFLINE), state)
     }
     assert.ok((await render(personal, 'open')).buttons > 0)
+  })
+}
+
+// The team's GitHub, and the member's own, each already selected for the conversation.
+const connected = {
+  ...credentials,
+  value: {
+    ...allCredentialAccess({ githubInstallations: [{ installationId: 'i1' }] }),
+    personalCredentialIds: ['github'],
+  },
+  options: { ...credentials.options, githubInstallations: [{ installationId: 'i1' }] },
+} as unknown as NonNullable<ConnectCardContextValue['credentials']>
+
+for (const personal of [false, true]) {
+  test(`a ${personal ? 'personal ' : ''}Connect card answered by connecting says Connected, not that it was withdrawn`, async () => {
+    const seen = await render(personal, 'closed', connected)
+
+    assert.ok(seen.text.includes('Connected'), seen.text)
+    assert.ok(!seen.text.includes(CLOSED), seen.text)
   })
 }

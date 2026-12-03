@@ -164,6 +164,8 @@ test('the card shows the desktop live, takes it over full screen, and hands it b
   })
   assert.deepEqual(holds, [true, false])
   assert.deepEqual(card.answers, [{ choices: ["I'm done"] }])
+  // Handed back here: the live view stays.
+  assert.match(streams.at(-1)?.id ?? '', /^computer:call-1:/)
   assert.equal(card.container.querySelector('.fixed'), null)
   assert.equal(card.button('Take over'), undefined)
   await card.unmount()
@@ -180,12 +182,16 @@ test('Skip answers the card without taking the desktop over', async () => {
   await card.unmount()
 })
 
-test('once handed back, the live view stays, with who handed it back and after how long over it', async () => {
+test('a card answered elsewhere says who handed it back and after how long, and watches no desktop', async () => {
   streams.length = 0
   phase = { kind: 'connected' }
-  const card = await renderCard({ option: "I'm done (handed back after 3m 5s)", by: 'Sam Rivera' })
+  const card = await renderCard(
+    { option: "I'm done (handed back after 3m 5s)", by: 'Sam Rivera' },
+    'closed',
+  )
 
-  assert.equal(streams.at(-1)?.sessionId, 'chat')
+  // Its computer may be stopped by now: nothing here asks it for its screen.
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
   assert.match(card.container.textContent ?? '', /Handed back by Sam Rivera after 3m 5s/)
   assert.equal(card.button('Take over'), undefined)
   assert.equal(card.button('Skip'), undefined)
@@ -198,24 +204,31 @@ test('once handed back, the live view stays, with who handed it back and after h
   await skipped.unmount()
 })
 
-test('a card that can’t be acted on says why, and offers nothing to do', async () => {
-  phase = { kind: 'connected' }
+test('a card that can’t be acted on says why, offers nothing to do, and watches no desktop', async () => {
+  // A stream that never opens: a screen would wait on it for good.
+  phase = { kind: 'connecting' }
 
   for (const [state, why] of [
     ['closed', /This question is no longer open\. It was answered elsewhere or withdrawn\./],
     ['offline', /You can read this question here but not answer it\./],
   ] as const) {
+    streams.length = 0
     const card = await renderCard(undefined, state)
 
     assert.match(card.container.textContent ?? '', why)
+    // Nothing to watch: no stream to the computer, and no screen waiting for one.
+    assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined), state)
+    assert.equal(card.container.querySelector('[role="status"]'), null, state)
     assert.equal(card.button('Take over'), undefined)
     assert.equal(card.button('Skip'), undefined)
     await card.unmount()
   }
 
+  streams.length = 0
   const loading = await renderCard(undefined, 'loading')
 
   assert.doesNotMatch(loading.container.textContent ?? '', /no longer open|not answer it/)
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
   await loading.unmount()
 })
 
@@ -301,6 +314,16 @@ test('a card for the screen this window is on streams nothing, and asks for the 
   assert.deepEqual(card.answers, [{ choices: ["I'm done"] }])
   assert.deepEqual(holds, [])
   await card.unmount()
+
+  // Once it can't be acted on, there is nothing left to do there.
+  const closed = await renderCard(undefined, 'closed', {
+    deviceId: 'mac-1',
+    display: 0,
+    title: 'My Mac',
+  })
+
+  assert.doesNotMatch(closed.container.textContent ?? '', /This step is on this computer’s screen/)
+  await closed.unmount()
 
   // Another display on this machine, or the same display elsewhere, is still shown live.
   streams.length = 0
