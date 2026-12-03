@@ -4693,6 +4693,7 @@
   "Source and metric coverage": "Cobertura de fuentes y métricas",
   "Source collection": "Colección de origen",
   "Source folder no longer exists": "La carpeta de origen ya no existe",
+  "Source rule: {rule}": "Regla de origen: {rule}",
   "Source → volume → container mount path": "Origen → volumen → ruta de montaje del contenedor",
   "Sources": "Fuentes",
   "Span": "Span",

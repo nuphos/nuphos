@@ -4693,6 +4693,7 @@
   "Source and metric coverage": "ความครอบคลุมของแหล่งที่มาและเมตริก",
   "Source collection": "คอลเลกชันต้นทาง",
   "Source folder no longer exists": "ไม่มีโฟลเดอร์ต้นทางแล้ว",
+  "Source rule: {rule}": "กฎต้นทาง: {rule}",
   "Source → volume → container mount path": "แหล่งที่มา → โวลุ่ม → พาธเมานต์ในคอนเทนเนอร์",
   "Sources": "แหล่งข้อมูล",
   "Span": "Span",

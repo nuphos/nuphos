@@ -4693,6 +4693,7 @@
   "Source and metric coverage": "ソースとメトリクスの対象範囲",
   "Source collection": "ソースコレクション",
   "Source folder no longer exists": "ソースフォルダーが存在しません",
+  "Source rule: {rule}": "元のルール：{rule}",
   "Source → volume → container mount path": "ソース → ボリューム → コンテナのマウントパス",
   "Sources": "ソース",
   "Span": "スパン",

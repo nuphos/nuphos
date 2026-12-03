@@ -4693,6 +4693,7 @@
   "Source and metric coverage": "來源與指標涵蓋範圍",
   "Source collection": "來源集合",
   "Source folder no longer exists": "來源資料夾已不存在",
+  "Source rule: {rule}": "來源規則：{rule}",
   "Source → volume → container mount path": "來源 → 磁碟區 → 容器掛載路徑",
   "Sources": "來源",
   "Span": "Span",
