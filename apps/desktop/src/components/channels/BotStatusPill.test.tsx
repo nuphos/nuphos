@@ -15,9 +15,20 @@ mock.module('./useBotWork', () => ({ useBotWork: () => reading, useTicking: () =
 mock.module('./showBotQuestion', () => ({
   showBotQuestion: (_chat: unknown, _team: string, id: string) => shown.push(id),
 }))
+/** What the pill handed its tooltip on the last render. */
+let tip: { content: ReactNode; disabled: boolean } = { content: '', disabled: true }
+
 mock.module('../ui/tooltip', () => ({
-  Tooltip: ({ trigger, children }: { trigger: ReactElement; children: ReactNode }) =>
-    cloneElement(trigger, {}, children),
+  Tooltip: (props: {
+    trigger: ReactElement
+    children: ReactNode
+    content: ReactNode
+    disabled: boolean
+  }) => {
+    tip = { content: props.content, disabled: props.disabled }
+
+    return cloneElement(props.trigger, {}, props.children)
+  },
 }))
 
 const { BotStatusPill } = await import('./BotStatusPill')
@@ -75,6 +86,8 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
     // and the step for a hover, which the pill also gives the button its name by.
     assert.equal(container.textContent, '0:50')
     assert.equal(button()?.getAttribute('aria-label'), 'Thinking…')
+    // The bar says nothing of the step, so the hover is left able to say it.
+    assert.deepEqual(tip, { content: 'Thinking…', disabled: false })
     await act(() => button()?.click())
     assert.deepEqual(opened, ['bot'])
     // A viewer who may not open the Task gets a plain status, not a button.
@@ -108,6 +121,8 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
     reading = { work: waiting('Draft notes'), since: undefined }
     await render()
     assert.equal(container.textContent, 'Waiting on 1 Task: Draft notes')
+    // Words the bar says in full have no hover: it would only repeat them.
+    assert.deepEqual(tip, { content: 'Waiting on 1 Task: Draft notes', disabled: true })
     reading = { work: waiting('Draft notes', 'Verify staging'), since: 15_000 }
     await render()
     assert.equal(container.textContent, 'Waiting on 2 Tasks: Draft notes, Verify staging0:45')

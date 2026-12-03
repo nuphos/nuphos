@@ -91,25 +91,24 @@ export function BotStatusPill({
   const { work, since } = useBotWork(teamId, botId, channelId)
   const now = useTicking(work !== null && since !== undefined)
   const words = useRef<HTMLSpanElement>(null)
-  const [tip, setTip] = useState(false)
-  const { text, hover } = work ? pillWords(work) : { text: '', hover: '' }
+  const [cut, setCut] = useState(false)
 
-  // The hover carries what the bar does not say: the words it cut off, and a
-  // turn's step, which it never says. Measured as the words or the room change.
+  // Only cut-off words get the tooltip, so it is measured as the work or the room change.
   useEffect(() => {
     const el = words.current
 
     if (!el) return
-    const measure = () => setTip(el.textContent === '' || el.scrollWidth > el.clientWidth)
+    const measure = () => setCut(el.scrollWidth > el.clientWidth)
     const observer = new ResizeObserver(measure)
 
     measure()
     observer.observe(el)
 
     return () => observer.disconnect()
-  }, [text])
+  }, [work])
 
   if (!work || !botId) return null
+  const { text, hover } = pillWords(work)
   const asking = work.kind === 'asking'
   const onClick = asking
     ? () => showBotQuestion(chat.current, teamId, work.id, onOpenLink)
@@ -126,7 +125,9 @@ export function BotStatusPill({
         side="bottom"
         align="start"
         delay={500}
-        disabled={!tip}
+        // A turn says nothing in the bar, so hovering it always has the step to
+        // give; words of its own are worth a hover only once they are cut off.
+        disabled={text !== '' && !cut}
         trigger={
           <Pill
             type={openWork ? 'button' : undefined}
