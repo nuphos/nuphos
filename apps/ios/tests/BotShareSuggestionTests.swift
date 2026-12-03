@@ -85,7 +85,8 @@ enum BotShareSuggestionTests {
     static func aChangedSignInSendsNothing() async {
         URLProtocol.registerClass(PostBackend.self)
         PostBackend.reset()
-        let chat = ChannelSession(token: "token", teamId: "team", channelId: "chat", title: "Dot")
+        // A token of its own: a read here is cached for it, and the other chat tests open "chat" uncached.
+        let chat = ChannelSession(token: "bot-share-token", teamId: "team", channelId: "chat", title: "Dot")
         chat.viewerId = "me"
         chat.admissionCheck = { throw Changed() }
         chat.send(ComposerSubmission(text: "https://example.com/article", attachments: []))
