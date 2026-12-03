@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                 .crossfade(true)
                 .build()
         }
+        captureOnboardingSwitch(intent, fresh = savedInstanceState == null)
         if (!handleShareIntent(intent)) handleAuthIntent(intent)
         setContent {
             NuphosTheme {
@@ -73,6 +74,15 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         handleAuthIntent(intent)
         auth.onHostResumed()
+    }
+
+    /** Debug launches only (see [ai.nuphos.android.session.MobileOnboardingSwitch]); a page is opened once, not on recreation. */
+    private fun captureOnboardingSwitch(intent: Intent?, fresh: Boolean) {
+        val switch = ai.nuphos.android.session.MobileOnboardingSwitch
+        val anyServer = intent?.getStringExtra(switch.ANY_SERVER_EXTRA)
+            ?: if (intent?.getBooleanExtra(switch.ANY_SERVER_EXTRA, false) == true) "true" else null
+        val page = intent?.takeIf { fresh && it.hasExtra(switch.TOUR_PAGE_EXTRA) }?.getIntExtra(switch.TOUR_PAGE_EXTRA, 0)
+        switch.capture(anyServer, page)
     }
 
     private fun handleShareIntent(intent: Intent?): Boolean {
