@@ -10,7 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import kotlinx.coroutines.awaitCancellation
 import androidx.compose.ui.test.*
@@ -42,6 +44,67 @@ class QuestionDesktopFlowDeviceTest {
         val field=target.javaClass.getDeclaredField(name+"\$delegate").also { it.isAccessible=true }
         (field.get(target) as MutableState<Any?>).value=value
     }
+    @Test fun dockBrowserTabFitsThePhoneAndTapsTheDisplayedPage() = verifyDockBrowserTab()
+
+    @Test fun dockBrowserTabMapsTapsToTheMacFrameWhenTheTabIsVisibleThere() =
+        verifyDockBrowserTab(browserFrame = IntSize(640, 360))
+
+    private fun verifyDockBrowserTab(browserFrame: IntSize? = null) = withDesktopFixture(browserFrame = browserFrame) { relay, auth, store ->
+        val chat = store.session("dock-chat", "Fixture conversation")
+        compose.runOnIdle { state(chat, "loaded", true) }
+        var viewport = IntSize.Zero
+        compose.setContent {
+            val size = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+            val density = androidx.compose.ui.platform.LocalDensity.current.density
+            SideEffect {
+                viewport = IntSize(
+                    (size.width / density).roundToInt(),
+                    (size.height / density).roundToInt(),
+                )
+            }
+            NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
+                BrowserTabDesktop(chat, "page", store) {}
+            } }
+        }
+        val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
+        compose.waitUntil(5_000) { take.isDisplayed() }
+        val request = relay.requests.first()
+        assertEquals("GET /teams/team/browser-tabs/dock-chat/page/view?w=${viewport.width}&h=${viewport.height} HTTP/1.1", request)
+        val frame = compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_desktop_frame))
+        compose.waitUntil(5_000) { frame.isDisplayed() }
+        val picture = compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_desktop_picture))
+        val bounds = picture.fetchSemanticsNode().boundsInRoot
+        val remoteFrame = browserFrame ?: viewport
+        assertEquals(remoteFrame.width.toFloat() / remoteFrame.height, bounds.width / bounds.height, 0.01f)
+        take.performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_trackpad)).assertDoesNotExist()
+
+        picture.performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(width * 0.75f, height * 0.25f))
+        }
+        fun clicks() = relay.messages.mapNotNull { message ->
+            val bytes = runCatching { Base64.getDecoder().decode(message) }.getOrNull()
+            if (bytes?.size == 6 && bytes[0] == 5.toByte() && bytes[1] == 1.toByte()) {
+                val buffer = java.nio.ByteBuffer.wrap(bytes)
+                buffer.getShort(2).toInt() to buffer.getShort(4).toInt()
+            } else null
+        }
+        compose.waitUntil(3_000) { clicks().isNotEmpty() }
+        val (x, y) = clicks().single()
+        assertEquals(remoteFrame.width * 0.75, x.toDouble(), 1.5)
+        assertEquals(remoteFrame.height * 0.25, y.toDouble(), 1.5)
+
+        if (browserFrame == null && androidx.test.platform.app.InstrumentationRegistry.getArguments()
+                .getString("dockViewportShot") == "true"
+        ) {
+            val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            val file = java.io.File(checkNotNull(inst.targetContext.getExternalFilesDir(null)), "dock-mobile-viewport.png")
+            val bitmap = checkNotNull(inst.uiAutomation.takeScreenshot())
+            file.outputStream().use { assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+            bitmap.recycle()
+        }
+    }
+
     @Test fun fitIsLimitedToControlAndSwitchesBackToWholeDesktop() = withDesktopFixture("Nuphos Mac") { relay, auth, store ->
         compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
             ComputerDesktopScreen("team", "computer", store, { true }) {}
@@ -350,8 +413,12 @@ class QuestionDesktopFlowDeviceTest {
         compose.onNodeWithText("Fixture conversation").assertIsDisplayed()
     }
 
-    private fun withDesktopFixture(name: String = "", test: (QuestionRelay, AuthSession, AgentStore) -> Unit) {
-        QuestionRelay(name).use { relay ->
+    private fun withDesktopFixture(
+        name: String = "",
+        browserFrame: IntSize? = null,
+        test: (QuestionRelay, AuthSession, AgentStore) -> Unit,
+    ) {
+        QuestionRelay(name, browserFrame).use { relay ->
             val token="desktop-flow-"+System.nanoTime()
             val app=compose.activity.application as NuphosApplication
             val auth=AuthSession(app,app.tokenStore)
@@ -382,7 +449,7 @@ class QuestionDesktopFlowDeviceTest {
     }
 }
 
-private class QuestionRelay(private val name: String) : AutoCloseable {
+private class QuestionRelay(private val name: String, private val browserFrame: IntSize?) : AutoCloseable {
     private val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
     private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "desktop-input-fixture").apply { isDaemon = true } }
@@ -411,13 +478,35 @@ private class QuestionRelay(private val name: String) : AutoCloseable {
             } else {
                 val accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((headers.getValue("sec-websocket-key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
                 output.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n".toByteArray())
+                val browser = request.contains("/browser-tabs/")
+                val uri = android.net.Uri.parse(request.substringAfter(' ').substringBefore(' '))
+                val width = if (browser) browserFrame?.width ?: uri.getQueryParameter("w")?.toIntOrNull() ?: 390 else 2
+                val height = if (browser) browserFrame?.height ?: uri.getQueryParameter("h")?.toIntOrNull() ?: 844 else 1
+                val pixels = if (browser) {
+                    // Four solid sections make the fitted page and tap quadrant visible.
+                    ByteArray(width * height * 4) { offset ->
+                        val pixel = offset / 4
+                        val x = pixel % width
+                        val y = pixel / width
+                        when (offset % 4) {
+                            0 -> if (x < width / 2) 180.toByte() else 237.toByte()
+                            1 -> if (y < height / 2) 207.toByte() else 145.toByte()
+                            2 -> if (x < width / 2) 220.toByte() else 101.toByte()
+                            else -> 0
+                        }
+                    }
+                } else byteArrayOf(0, 0, (-1).toByte(), 0, 0, (-1).toByte(), 0, 0)
                 val data = "RFB 003.008\n".toByteArray() + byteArrayOf(1, 1) + RfbProtocol.be32(0) +
-                    RfbProtocol.be16(2) + RfbProtocol.be16(1) + ByteArray(16) + RfbProtocol.be32(name.toByteArray().size) + name.toByteArray() +
+                    RfbProtocol.be16(width) + RfbProtocol.be16(height) + ByteArray(16) + RfbProtocol.be32(name.toByteArray().size) + name.toByteArray() +
                     byteArrayOf(0, 0, 0, 1) + RfbProtocol.be16(0) + RfbProtocol.be16(0) +
-                    RfbProtocol.be16(2) + RfbProtocol.be16(1) + RfbProtocol.be32(0) +
-                    byteArrayOf(0, 0, (-1).toByte(), 0, 0, (-1).toByte(), 0, 0)
+                    RfbProtocol.be16(width) + RfbProtocol.be16(height) + RfbProtocol.be32(0) + pixels
                 val text = Base64.getEncoder().encode(data)
-                output.write(byteArrayOf(0x81.toByte(), text.size.toByte()) + text); output.flush()
+                val length = when {
+                    text.size < 126 -> byteArrayOf(text.size.toByte())
+                    text.size <= 65535 -> byteArrayOf(126) + RfbProtocol.be16(text.size)
+                    else -> byteArrayOf(127) + ByteArray(4) + RfbProtocol.be32(text.size)
+                }
+                output.write(byteArrayOf(0x81.toByte()) + length + text); output.flush()
                 fun byte(): Int = input.read().also { if (it < 0) throw java.io.EOFException() }
                 while (true) {
                     val opcode = byte() and 15; val header = byte(); var length = header and 127

@@ -122,7 +122,7 @@ class DesktopSessionTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             exchange.use {
-                requests.add("${exchange.requestMethod} ${exchange.requestURI.rawPath}")
+                requests.add("${exchange.requestMethod} ${exchange.requestURI}")
                 exchange.sendResponseHeaders(404, -1)
             }
         }
@@ -131,12 +131,12 @@ class DesktopSessionTest {
         val session = DesktopSession(
             "synthetic", "team", "chat", scope, { true },
             OkHttpClient(), "http://127.0.0.1:${server.address.port}",
-            timing = DesktopTiming(maxFailures = 1), browserTab = "tab/id",
+            timing = DesktopTiming(maxFailures = 1), browserTab = BrowserTabTarget("tab/id", androidx.compose.ui.unit.IntSize(320, 640)),
         )
         try {
             session.start()
             withContext(Dispatchers.IO) {
-                assertEquals("GET /teams/team/browser-tabs/chat/tab%2Fid/view", requests.poll(3, TimeUnit.SECONDS))
+                assertEquals("GET /teams/team/browser-tabs/chat/tab%2Fid/view?w=320&h=640", requests.poll(3, TimeUnit.SECONDS))
             }
         } finally {
             session.stop()
