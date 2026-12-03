@@ -193,6 +193,9 @@ class ConversationTriggersFixtureDeviceTest {
         render()
         openTriggers("trigger-row-inbox")
         // An email or calendar Trigger runs when its event arrives, so it never has a next run.
+        // On a short screen the sheet opens half expanded with this row below the fold, so drag it up as a person would.
+        compose.onNodeWithTag("trigger-row-digest").performTouchInput { swipeUp() }
+        compose.waitForIdle()
         compose.onNodeWithTag("trigger-row-inbox").performScrollTo()
         compose.onNodeWithText("When a new email arrives").assertIsDisplayed()
         compose.onNodeWithText("No upcoming runs").assertDoesNotExist()
