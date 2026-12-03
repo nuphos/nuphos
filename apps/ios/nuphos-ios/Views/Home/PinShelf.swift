@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
 /// the order of the favorites Desktop shares. A face with a question or an
-/// unread reply says its newest post in a bubble, never the viewer's own.
+/// unread reply says its newest post in a bubble, unless it is the viewer's
+/// own; then the face carries a dot, as Desktop's `PinMark`.
 struct PinShelf: View {
     let pins: [AgentConversation]
     let open: (AgentConversation) -> Void
@@ -36,10 +37,17 @@ struct PinShelf: View {
                         if faces[i], let last = row.lastMessage {
                             let before = Self.reach(faces, i, -1)
                             let after = Self.reach(faces, i, 1)
-                            PinBubble(text: last.mine == true ? nil : last.text, waiting: state(row) == .waiting,
+                            PinBubble(text: last.text, waiting: state(row) == .waiting,
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 .frame(width: before + Self.tile + after, height: Self.lane + Self.overlap)
                                 .offset(x: CGFloat(i) * Self.pitch - before)
+                        } else if let state = state(row), state != .running {
+                            let waiting = state == .waiting
+                            ListRowMetrics.dot(waiting ? Theme.attention : Theme.unread)
+                                .accessibilityElement()
+                                .accessibilityLabel(waiting ? String(localized: "Needs your input") : String(localized: "Unread reply"))
+                                .accessibilityIdentifier("PinMark-\(row.sessionId)")
+                                .offset(x: CGFloat(i) * Self.pitch + Self.tile - 12, y: Self.lane)
                         }
                     }
                 }
@@ -101,11 +109,11 @@ struct PinShelf: View {
         return store.unread.contains(team: team, session: row.sessionId) ? .unread : nil
     }
 
-    /// A question or an unread reply says the newest post over the face; a turn says nothing.
-    /// A question over the viewer's own post keeps only its dot.
+    /// A question or an unread reply says the newest post over the face, unless it
+    /// is the viewer's own; a turn says nothing.
     private func bubbled(_ row: AgentConversation) -> Bool {
         guard let state = state(row), state != .running, let last = row.lastMessage else { return false }
-        return state == .waiting || last.mine != true
+        return last.mine != true
     }
 }
 
@@ -114,8 +122,7 @@ enum PinState { case waiting, running, unread }
 /// The newest post over an unread face, iMessage style: up to two lines, its
 /// tail on the face, its body sliding to stay inside the room it was given.
 private struct PinBubble: View {
-    /// None when the newest post is the viewer's own.
-    let text: String?
+    let text: String
     let waiting: Bool
     let center: CGFloat
     /// A neighbour lent its tile, so an attachment can say its name.
@@ -129,10 +136,10 @@ private struct PinBubble: View {
                     Circle().fill(Theme.attention).frame(width: 7, height: 7).padding(.top, 4)
                 }
                 // A post with only files has no text, as the list's preview line.
-                if let text, text.isEmpty {
+                if text.isEmpty {
                     LucideIcon("paperclip", size: 14).foregroundStyle(Theme.body).padding(.vertical, 0.5)
                     if roomy { Text("Attachment").foregroundStyle(Theme.body).fixedSize() }
-                } else if let text {
+                } else {
                     Text(text).foregroundStyle(Theme.heading).lineLimit(2)
                 }
             }
