@@ -113,10 +113,12 @@ test('a computer lists with its own credential what is shared with it', async (t
   await assert.rejects(cli.list(), /503/u)
 })
 
-test('an agent signs in with the token its directory names while it is shared', async (t) => {
+test('only Claude Code starts with the token its directory names, while it is shared', async (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-vault-ref-'))
   const dir = path.join(root, 'users', 'u1')
   const present = { installed: true, loggedIn: false, path: '/bin/claude' } as AgentCliStatus
+  const started: Record<string, NodeJS.ProcessEnv> = {}
+  const probed: Record<string, NodeJS.ProcessEnv> = {}
   let shared = true
 
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -124,7 +126,20 @@ test('an agent signs in with the token its directory names while it is shared', 
     {
       dataDir: () => root,
       userEnv: () => Promise.resolve({ PATH: '/bin' }),
-      probeCli: () => Promise.resolve(present),
+      probeCli: (provider: string, env: NodeJS.ProcessEnv) => {
+        probed[provider] = env
+
+        return Promise.resolve(present)
+      },
+      createProcess: () => ({
+        start: (options: { provider: string; env: NodeJS.ProcessEnv }) => {
+          started[options.provider] = options.env
+
+          return Promise.resolve({})
+        },
+        stop: () => Promise.resolve(),
+        onExit: () => () => {},
+      }),
       vault: {
         list: () => Promise.resolve({ vaults: [], items: [] }),
         read: () =>
@@ -133,29 +148,40 @@ test('an agent signs in with the token its directory names while it is shared', 
     } as unknown as LocalRuntimeControllerDeps,
     () => 'u1',
   )
+  const start = (provider: string) =>
+    deps.createProcess().start({ provider, env: { PATH: '/bin' } } as never)
 
   // Its own login: told of no token.
-  assert.equal((await deps.userEnv()).NUPHOS_VAULT_SOCKET, undefined)
   assert.deepEqual(await deps.probeCli('claude-code', {}, undefined), present)
+  await start('claude-code')
+  assert.equal(started['claude-code']?.NUPHOS_VAULT_SOCKET, undefined)
   writeVaultRef(dir, { owner: 'alice', item: 'claude' })
-  const env = await deps.userEnv()
+  // The environment every agent shares never holds it.
+  assert.deepEqual(await deps.userEnv(), { PATH: '/bin' })
+  await start('claude-code')
+  await start('codex')
+  const env = started['claude-code'] ?? {}
 
   assert.equal(env.PATH, '/bin')
   assert.equal(typeof env.NUPHOS_VAULT_SOCKET, 'string')
   assert.match(env.NUPHOS_VAULT_KEY ?? '', /^[0-9a-f]{64}$/u)
+  assert.deepEqual(started.codex, { PATH: '/bin' })
   // Its own home holds no login: the token is its sign-in. Other agents keep their own.
-  assert.deepEqual(await deps.probeCli('claude-code', env, undefined), {
+  assert.deepEqual(await deps.probeCli('claude-code', {}, undefined), {
     ...present,
     loggedIn: true,
   })
-  assert.deepEqual(await deps.probeCli('codex', env, undefined), present)
+  assert.equal(probed['claude-code']?.NUPHOS_VAULT_SOCKET, env.NUPHOS_VAULT_SOCKET)
+  assert.deepEqual(await deps.probeCli('codex', {}, undefined), present)
+  assert.deepEqual(probed.codex, {})
   // Unshared or revoked: not signed in.
   shared = false
-  assert.deepEqual(await deps.probeCli('claude-code', env, undefined), {
+  assert.deepEqual(await deps.probeCli('claude-code', {}, undefined), {
     ...present,
     loggedIn: false,
   })
   writeVaultRef(dir, null)
-  assert.equal((await deps.userEnv()).NUPHOS_VAULT_SOCKET, undefined)
-  assert.deepEqual(await deps.probeCli('claude-code', env, undefined), present)
+  await start('claude-code')
+  assert.equal(started['claude-code']?.NUPHOS_VAULT_SOCKET, undefined)
+  assert.deepEqual(await deps.probeCli('claude-code', {}, undefined), present)
 })

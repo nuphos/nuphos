@@ -154,17 +154,14 @@ export class InstanceControllers {
         void entry.controller
           .refresh(false)
           .then(() => this.settle(entry, true))
-          .catch(() => {
-            /* Retried on the next refresh or start. */
-          })
+          .catch(() => {}) // Retried on the next refresh or start.
       },
       Math.max(0, delay),
     )
     entry.expiry.unref?.()
   }
 
-  /** Signed in: the agent is kept. Otherwise a final check removes it (a legacy record
-   *  whose login cannot be read is kept rather than guessed away). */
+  /** Signed in: kept. Otherwise a final check removes it, unless its legacy login is unreadable. */
   async settle(entry: Entry, final: boolean): Promise<boolean> {
     const userId = this.userId
 

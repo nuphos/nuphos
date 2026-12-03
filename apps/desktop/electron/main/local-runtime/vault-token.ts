@@ -10,6 +10,7 @@ import { userDir } from './controller-types.ts'
 
 import type { AgentInstanceRecord } from './agent-instances.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
+import type { LocalAgentProvider } from './agent-cli.ts'
 
 /**
  * Hands the Claude Code adapter the setup token chosen for it from what is shared with this
@@ -113,25 +114,36 @@ export function withVaultToken(
     return chosen ? readClaudeToken(vault, chosen) : Promise.resolve(null)
   }
   let socket: Record<string, string> | undefined
-  // Only an agent with a token is told of one, since a socket in its environment means a token.
-  const tokenEnv = () => {
-    if (!ref()) return {}
+  // Only Claude Code with a token is told of one: a socket in its environment means a token, and
+  // the computer's other agents never see it.
+  const withToken = (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => {
+    if (provider !== 'claude-code' || !ref()) return env
     socket ??= serveVaultToken(read)
 
-    return socket
+    return { ...env, ...socket }
   }
 
   return {
     ...deps,
     // Signed in while the chosen token is shared with this computer; the adapter reads it too.
     probeCli: async (provider, env, home) => {
-      const cli = await deps.probeCli(provider, env, home)
+      const cli = await deps.probeCli(provider, withToken(provider, env), home)
 
       return provider === 'claude-code' && cli.installed && ref()
         ? { ...cli, loggedIn: (await read()) !== null }
         : cli
     },
-    userEnv: async (fresh) => ({ ...(await deps.userEnv(fresh)), ...tokenEnv() }),
+    createProcess: () => {
+      const process = deps.createProcess()
+
+      return {
+        ...process,
+        start: (options) =>
+          process.start({ ...options, env: withToken(options.provider, options.env) }),
+        stop: () => process.stop(),
+        onExit: (listener) => process.onExit(listener),
+      }
+    },
   }
 }
 
