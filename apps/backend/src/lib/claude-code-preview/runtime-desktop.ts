@@ -158,18 +158,13 @@ export async function runtimeDesktopTarget(
   const host = await ownedDesktopHost(teamId, userId, owner, presence, display, device)
   const { ref, sessionId, invited } = host
   // A desktop nobody watched may be gone: a Mac's screen host leaves a minute after its
-  // last viewer, while the host still lists the lock for three. Whoever may drive it opens
-  // it again on connecting, as opening by hand does, or a card shown later never connects.
-  // Another display than the one asked for is the host's answer; this stream just isn't it.
+  // last viewer, while the host still lists the lock for three. Whoever may open it by hand
+  // opens it again on connecting, or a card shown later never connects. Another display
+  // than the one asked for is the host's answer; this stream just isn't it.
   const reopened =
     open !== undefined &&
-    host.canOpen &&
-    invited !== 'view' &&
-    (await open(
-      { userId: ref.userId, actorId: userId, deviceId: ref.deviceId, teamId },
-      sessionId,
-    ).then(
-      (opened) => opened === display,
+    (await openRuntimeDesktop(teamId, userId, owner, { presence, open, device }).then(
+      (opened) => opened.display === display,
       () => false,
     ))
 
