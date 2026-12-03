@@ -188,7 +188,10 @@ struct AgentPage: View {
     /// reported over the list, and trying again opens the chat (#1738).
     private func openBotChat(_ botId: String) async {
         do {
-            if let channel = try await store.botChannel(botId: botId) { openChat = OpenChat(channel: channel) }
+            if let channel = try await store.botChannel(botId: botId) {
+                openChat = OpenChat(channel: channel)
+                store.unread.readAll(team: channel.teamId, session: botId)
+            }
         } catch {
             store.rowActionFailure = .init(title: "Couldn't open chat", message: error.localizedDescription) {
                 await openBotChat(botId)
@@ -633,13 +636,9 @@ struct NewChatComposer: View {
     var autoFocus = false
     @Environment(AgentStore.self) private var store
     @Binding var openChat: AgentPage.OpenChat?
-    var initialContent: ComposerSubmission? = nil
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
-    var admissionCheck: (() throws -> Void)? = nil
     @State private var draft = ""
     @State private var admissionError: String?
     @State private var failedSubmission: ComposerSubmission?
-    @State private var importedContent = false
     @State private var focusRequest = 0
 
     private var draftTeam: String { store.selectedTeam?.id ?? "" }
@@ -658,11 +657,9 @@ struct NewChatComposer: View {
                 await store.loadMentionableSessions(teamId: draftTeam)
                 await devices
             }
-        ), voiceTeamId: draftTeam.isEmpty ? nil : draftTeam, initialAttachments: initialContent?.attachments ?? [], temporaryDirectory: temporaryDirectory, focusRequest: focusRequest, onSend: { submission in
+        ), voiceTeamId: draftTeam.isEmpty ? nil : draftTeam, focusRequest: focusRequest, onSend: { submission in
             do {
-                try admissionCheck?()
                 guard let session = store.newSession() else { throw SharedShareSession.Failure.workspace }
-                session.admissionCheck = admissionCheck
                 endEditing()
                 openChat = AgentPage.OpenChat(session: session, prompt: submission)
             } catch {
@@ -678,16 +675,13 @@ struct NewChatComposer: View {
             focusRequest += 1
         }
         .onAppear {
-            if let initialContent, !importedContent {
-                importedContent = true
-                draft = initialContent.text
-            } else if initialContent == nil, draft.isEmpty { draft = ComposerDrafts.text(team: draftTeam, session: "new", identity: store.token) }
+            if draft.isEmpty { draft = ComposerDrafts.text(team: draftTeam, session: "new", identity: store.token) }
         }
         .onChange(of: store.selectedTeam?.id) { old, new in
-            if initialContent == nil { draft = ComposerDrafts.switchTeam(visible: draft, session: "new", from: old ?? "", to: new ?? "", identity: store.token) }
+            draft = ComposerDrafts.switchTeam(visible: draft, session: "new", from: old ?? "", to: new ?? "", identity: store.token)
         }
         .onChange(of: draft) { _, text in
-            if initialContent == nil { ComposerDrafts.set(text, team: draftTeam, session: "new", identity: store.token) }
+            ComposerDrafts.set(text, team: draftTeam, session: "new", identity: store.token)
         }
         .alert("Couldn't send", isPresented: Binding(get: { admissionError != nil }, set: { if !$0 { admissionError = nil } })) {
             Button("OK", role: .cancel) { admissionError = nil }

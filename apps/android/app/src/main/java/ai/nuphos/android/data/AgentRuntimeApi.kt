@@ -54,7 +54,8 @@ interface RuntimeManagementTransport {
     suspend fun remove(runtimeId: String): Boolean
 }
 
-data class CreatedRuntime(val instanceId: String, val runtimeId: String, val label: String)
+/** [instanceId] is null for the computer's own Antigravity: the backend installs it rather than adding a runtime. */
+data class CreatedRuntime(val instanceId: String?, val runtimeId: String, val label: String)
 interface RuntimeCreationTransport {
     suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime
     suspend fun discard(deviceId: String, instanceId: String)
@@ -83,8 +84,10 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
             put("teamId", path.split("/")[1]); put("provider", provider); put("instanceId", instanceId); put("label", label.trim())
         }.toString(), 201)
         fun field(key: String) = (result[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw NuphosApi.Failure.InvalidResponse
-        val returned = field("instanceId"); val runtime = field("runtimeId")
-        if (returned != instanceId || !runtime.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse
+        // Antigravity answers no instance: the backend installs the computer's own rather than adding one.
+        val returned = if (provider == "antigravity" && result["instanceId"] == null) null else field("instanceId")
+        val runtime = field("runtimeId")
+        if (returned != null && returned != instanceId || !runtime.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse
         return CreatedRuntime(returned, runtime, field("label"))
     }
     override suspend fun discard(deviceId: String, instanceId: String) {

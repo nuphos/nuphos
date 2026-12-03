@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { readInstances } from './agent-instances.ts'
 import { InstanceControllers } from './instance-controllers.ts'
+import { readVaultRef, withVaultToken } from './vault-token.ts'
 
 import type { AgentCliStatus } from './agent-cli.ts'
-import type { LocalRuntimeControllerDeps } from './controller-types.ts'
+import type { Agent, LocalRuntimeControllerDeps } from './controller-types.ts'
 
-// An agent's controller as far as signing in goes: each refresh probes its login with its deps.
+// An agent's controller as far as signing in goes: each refresh probes its login with its deps,
+// which it reads the Vault item it signs in with through, as LocalRuntimeController does.
 function setup(t: { after: (fn: () => void) => void }, readsVault = true) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-instance-vault-'))
   const shared = new Map([['alice/claude', 'sk-ant-oat01-fictional']])
@@ -41,12 +43,15 @@ function setup(t: { after: (fn: () => void) => void }, readsVault = true) {
         }
       : undefined,
   } as unknown as LocalRuntimeControllerDeps
+  const own = withVaultToken(deps, () => 'alice')
+  const agents = { 'claude-code': { cli: null } } as unknown as Record<string, Agent>
   const instances = new InstanceControllers(
     deps,
     (childDeps, provider) => {
+      const agentDeps = withVaultToken(childDeps, () => 'alice')
       let cli: AgentCliStatus | undefined
       const refresh = async () => {
-        cli = await childDeps.probeCli(provider, await childDeps.userEnv(), undefined)
+        cli = await agentDeps.probeCli(provider, await agentDeps.userEnv(), undefined)
 
         return {} as never
       }
@@ -63,13 +68,28 @@ function setup(t: { after: (fn: () => void) => void }, readsVault = true) {
       }
     },
     () => {},
+    {
+      agents,
+      refreshDefault: async (provider) => {
+        agents[provider]!.cli = await own.probeCli(provider, await own.userEnv(), undefined)
+      },
+    },
   )
+  const userDir = (...parts: string[]) => path.join(root, ...parts, 'users', 'alice')
 
-  return { instances, shared, inventory: () => readInstances(path.join(root, 'users', 'alice')) }
+  return {
+    instances,
+    shared,
+    agents,
+    userDir,
+    inventory: () => readInstances(userDir()),
+    ref: (instanceId?: string) =>
+      readVaultRef(instanceId ? userDir('instances', instanceId) : userDir()),
+  }
 }
 
 test('an added Claude Code agent signs in with a token chosen from what is shared', async (t) => {
-  const { instances, shared, inventory } = setup(t)
+  const { instances, shared, inventory, ref } = setup(t)
   const instanceId = randomUUID()
 
   await instances.load('alice')
@@ -98,11 +118,13 @@ test('an added Claude Code agent signs in with a token chosen from what is share
     await instances.request({ method: 'useVaultToken', instanceId, vault: chosen }, 'alice'),
     { instance: { instanceId, provider: 'claude-code', label: 'Work', state: 'ready' } },
   )
-  // Kept by reference only, so it outlives a restart and is read again then.
+  // Kept by reference only, in the agent's own directory, so it outlives a restart and is read
+  // again then.
   assert.deepEqual(inventory(), [
-    { instanceId, provider: 'claude-code', label: 'Work', state: 'ready', vault: chosen },
+    { instanceId, provider: 'claude-code', label: 'Work', state: 'ready' },
   ])
-  assert.ok(!JSON.stringify(inventory()).includes('sk-ant'))
+  assert.deepEqual(ref(instanceId), chosen)
+  assert.equal(ref(), undefined)
   assert.deepEqual(
     (
       (await instances.request({ method: 'vaultTokens', instanceId }, 'alice')) as {
@@ -118,7 +140,62 @@ test('an added Claude Code agent signs in with a token chosen from what is share
   assert.equal(inventory().length, 1)
   // Signing in with its own login instead forgets the token.
   await instances.request({ method: 'useVaultToken', instanceId, vault: null }, 'alice')
-  assert.equal(inventory()[0]?.vault, undefined)
+  assert.equal(ref(instanceId), undefined)
+  await instances.shutdown()
+})
+
+test('the computer’s own Claude Code signs in with a token chosen from what is shared', async (t) => {
+  const { instances, shared, agents, ref } = setup(t)
+
+  await instances.load('alice')
+  // Named by no instance id, as the computer's own agent is everywhere else.
+  assert.deepEqual(await instances.request({ method: 'vaultTokens' }, 'alice'), {
+    vault: {
+      vaults: ['alice'],
+      tokens: [{ owner: 'alice', ownerName: 'Alice', item: 'claude' }],
+      current: null,
+    },
+  })
+  const chosen = { owner: 'alice', item: 'claude' }
+
+  assert.deepEqual(await instances.request({ method: 'useVaultToken', vault: chosen }, 'alice'), {})
+  assert.deepEqual(ref(), chosen)
+  assert.equal(agents['claude-code']?.cli?.installed && agents['claude-code'].cli.loggedIn, true)
+  assert.deepEqual(
+    (
+      (await instances.request({ method: 'vaultTokens' }, 'alice')) as {
+        vault: { current: unknown }
+      }
+    ).vault.current,
+    chosen,
+  )
+  // Unshared: the token no longer signs it in.
+  shared.clear()
+  await assert.rejects(
+    instances.request({ method: 'useVaultToken', vault: chosen }, 'alice'),
+    /not shared/u,
+  )
+  await instances.request({ method: 'useVaultToken', vault: null }, 'alice')
+  assert.equal(ref(), undefined)
+  await instances.shutdown()
+})
+
+test('an added agent’s Vault item kept in its record moves to its own directory', async (t) => {
+  const { instances, inventory, ref, userDir } = setup(t)
+  const instanceId = randomUUID()
+  const chosen = { owner: 'alice', item: 'claude' }
+  const record = { instanceId, provider: 'claude-code', label: 'Work', state: 'ready' }
+
+  mkdirSync(userDir(), { recursive: true })
+  writeFileSync(
+    path.join(userDir(), 'instances.json'),
+    JSON.stringify([{ ...record, vault: chosen }]),
+  )
+  assert.deepEqual(inventory()[0]?.vault, chosen)
+  await instances.load('alice')
+  assert.deepEqual(ref(instanceId), chosen)
+  assert.deepEqual(inventory(), [record])
+  assert.equal(instances.status()[0]?.cli?.loggedIn, true)
   await instances.shutdown()
 })
 

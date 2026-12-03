@@ -15,6 +15,7 @@ import { InstanceControllers } from './instance-controllers.ts'
 import { startOpenab } from './openab-start.ts'
 import { AGENT_HOME_UNAVAILABLE, INSTALL_HINT } from './providers.ts'
 import { createUsageSampler } from './usage-sampler.ts'
+import { withVaultToken } from './vault-token.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type {
@@ -65,11 +66,11 @@ export class LocalRuntimeController {
           agents: this.agents,
         },
       )
-    this.deps = deps
+    this.deps = withVaultToken(deps, () => this.userId)
     this.usage = createUsageSampler(
       this.agents,
       {
-        ...deps,
+        ...this.deps,
         agentHome: (provider, env) =>
           this.userId ? prepareHomeFor(this.deps, provider, this.userId, env) : undefined,
       },
@@ -256,7 +257,6 @@ export class LocalRuntimeController {
 
       return
     }
-
     await this.startProcess({ provider, userId, cliPath: agent.cli.path, env, current, agentHome })
   }
   private async startProcess(run: LocalAgentRun): Promise<void> {

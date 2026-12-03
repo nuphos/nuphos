@@ -50,10 +50,13 @@ internal fun NewRuntimeSheet(store: NewRuntimeStore, setup: RuntimeSetupStore) {
             } else {
                 Text(inventoryProviderName(requireNotNull(store.provider)), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.new_runtime_on_computer, store.device.label))
-                OutlinedTextField(store.name, { if (store.canEditName) store.name = it }, enabled = store.canEditName,
-                    label = { Text(stringResource(R.string.new_runtime_name)) }, singleLine = true,
-                    isError = store.nameTaken, modifier = Modifier.fillMaxWidth().testTag("new-runtime-name"))
-                Text(stringResource(if (store.nameTaken) R.string.new_runtime_name_taken else R.string.new_runtime_name_help))
+                // The computer's own Antigravity takes no name: it is installed and signed in at once.
+                if (!NewRuntime.own(store.provider)) {
+                    OutlinedTextField(store.name, { if (store.canEditName) store.name = it }, enabled = store.canEditName,
+                        label = { Text(stringResource(R.string.new_runtime_name)) }, singleLine = true,
+                        isError = store.nameTaken, modifier = Modifier.fillMaxWidth().testTag("new-runtime-name"))
+                    Text(stringResource(if (store.nameTaken) R.string.new_runtime_name_taken else R.string.new_runtime_name_help))
+                }
                 Button(onClick = store::create, enabled = store.canCreate, modifier = Modifier.testTag("new-runtime-continue")) { Text(stringResource(R.string.agent_continue)) }
             }
             if (store.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
