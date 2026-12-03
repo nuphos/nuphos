@@ -197,8 +197,10 @@ import Foundation
         precondition(session.token == "alice")
         precondition(session.user?.id == "u-alice")
         precondition(SharedShareSession.publishedToken == "alice", "switching accounts must publish the verified share identity")
+        let forgets = BotShareSuggestions.forgets
         session.signOut()
         precondition(SharedShareSession.publishedToken == nil)
+        precondition(BotShareSuggestions.forgets > forgets, "signing out must drop the share sheet's Bot suggestions")
     }
 
     private static let cached = NuphosUser(id: "u-old", email: "", name: "Old", username: "", avatarURL: "")

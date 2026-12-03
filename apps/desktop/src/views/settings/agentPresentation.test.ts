@@ -342,7 +342,15 @@ test('New Agent adds one to a computer that lists no agents yet', () => {
 })
 
 test('AGY only offers its existing shared sign-in, never a second account', () => {
-  assert.equal(newAgentAction([], 'antigravity'), null)
+  // A computer without it installs its own and signs it in.
+  assert.deepEqual(newAgentAction([], 'antigravity'), { create: true })
+  assert.deepEqual(
+    newAgentAction(
+      [{ id: 'cx', provider: 'codex', local: { signedIn: true } } as RuntimeInstance],
+      'antigravity',
+    ),
+    { create: true },
+  )
   const signedIn = {
     id: 'agy',
     provider: 'antigravity',

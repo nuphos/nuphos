@@ -24,10 +24,12 @@ object NewRuntime {
         while (nameTaken(existing, name)) { n++; name = "$base $n" }
         return name
     }
-    /** Null when there is nothing to offer: Antigravity's sign-in is the computer's own, so the list leaves it out. */
+    /** Antigravity's sign-in is the computer's own: without it, the computer installs it; null for a signed-in one, so the list leaves it out. */
     fun action(existing: List<AgentRuntime>, provider: String): Action? =
         existing.firstOrNull { it.provider == provider && it.signedIn != true }?.let { Action.SignIn(it) }
-            ?: if (provider == "antigravity") null else Action.Create
+            ?: if (provider == "antigravity" && existing.any { it.provider == provider }) null else Action.Create
+    /** The computer's own Antigravity takes no name and is never removed: it is installed, not added. */
+    fun own(provider: String?) = provider == "antigravity"
 
 }
 
@@ -59,7 +61,10 @@ class NewRuntimeStore(
     fun choose(candidate: String) {
         if (closed || !current() || !device.canAddRuntime || candidate !in NewRuntime.providers || busy) return
         when (val action = NewRuntime.action(existing(), candidate)) {
-            NewRuntime.Action.Create -> { provider = candidate; name = NewRuntime.defaultName(existing(), candidate) }
+            NewRuntime.Action.Create -> {
+                provider = candidate; name = NewRuntime.defaultName(existing(), candidate)
+                if (NewRuntime.own(candidate)) create()
+            }
             is NewRuntime.Action.SignIn -> { provider = candidate; runtime = action.runtime }
             null -> Unit
         }
@@ -118,6 +123,7 @@ class NewRuntimeStore(
         }
     }
     private suspend fun discard() {
+        if (NewRuntime.own(provider)) { receipt = null; uncertain = false; return }
         val id = receipt?.instanceId ?: instanceId?.takeIf { uncertain } ?: return
         api.discard(device.id, id)
         receipt = null; uncertain = false
