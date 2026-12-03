@@ -31,8 +31,8 @@ const layout = (page: Page, post: string) =>
 
     return {
       fromBottom: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight,
-      // The dots stay in the DOM, folded away, once the turn ends: only open ones count.
-      working: scroller.querySelector('[data-open="true"] .t-typing-dot') !== null,
+      // The line stays in the DOM, folded away, once the turn ends: only an open one counts.
+      working: scroller.querySelector('[role="status"][data-open="true"]') !== null,
       scroller: box(scroller)!,
       post: box(target)!,
       bar: box(bar),
