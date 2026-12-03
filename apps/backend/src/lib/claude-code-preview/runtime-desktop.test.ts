@@ -165,6 +165,10 @@ test('connecting opens a desktop the host dropped while nobody watched, as openi
   expect(opened).toEqual([
     [{ userId: 'owner', actorId: 'owner', deviceId: 'box', teamId: 'team' }, 'chat'],
   ])
+  // An open stream's invitation recheck passes no `open`: it only looks, every two seconds.
+  await expect(runtimeDesktopTarget('team', 'owner', 'chat', '2', presence)).rejects.toThrow(
+    'not found',
+  )
   // Another display than the one asked for, or a refusal, is not it.
   await expect(
     runtimeDesktopTarget('team', 'owner', 'chat', '3', presence, undefined, open),

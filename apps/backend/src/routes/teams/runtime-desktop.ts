@@ -1,6 +1,7 @@
 import { upgradeWebSocket } from 'hono/bun'
 import { z } from 'zod'
 
+import { openLocalDesktop } from '@/lib/agent/devices/local-runtime/instances'
 import { requestBoxCacheClear } from '@/lib/claude-code-preview/box-clear-caches'
 import {
   requestComputerAppUpdate,
@@ -30,6 +31,7 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
       display,
       undefined,
       device,
+      openLocalDesktop,
     )
 
     if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')

@@ -151,15 +151,18 @@ export async function runtimeDesktopTarget(
   displayParam: string,
   presence = runtimePresenceStore(),
   device?: string,
-  open = openLocalDesktop,
+  /** A viewer connecting passes it; the invitation recheck does not, so it never opens. */
+  open?: typeof openLocalDesktop,
 ): Promise<RuntimeDesktopTarget> {
   const display = Number(displayParam)
   const host = await ownedDesktopHost(teamId, userId, owner, presence, display, device)
   const { ref, sessionId, invited } = host
   // A desktop nobody watched may be gone: a Mac's screen host leaves a minute after its
-  // last viewer and its lock three minutes after (mac-screen.ts). Whoever may drive it
-  // opens it again on connecting, as opening by hand does, or a card shown later never connects.
+  // last viewer, while the host still lists the lock for three. Whoever may drive it opens
+  // it again on connecting, as opening by hand does, or a card shown later never connects.
+  // Another display than the one asked for is the host's answer; this stream just isn't it.
   const reopened =
+    open !== undefined &&
     host.canOpen &&
     invited !== 'view' &&
     (await open(
