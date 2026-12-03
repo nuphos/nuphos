@@ -27,6 +27,8 @@ export const sidebarPageScenarios: Scenario[] = [
           attributes: true,
           attributeFilter: ['class'],
         })
+        // The page shown now counts too, not only once something changes.
+        check()
       })
       const recording = await screencast(page, 'bots-page-switch')
 
