@@ -4,11 +4,12 @@ import Observation
 import Darwin
 import UniformTypeIdentifiers
 import Intents
+import LinkPresentation
 
-/// The extension only receives content. Editing and preparation use the same
-/// ChatComposerBar and ComposerSubmission implementation as the containing app.
+/// Sends what was shared to one of the viewer's Bots, in its 1:1 chat (#5732).
+/// It posts as the app does, through the chat's ChannelSession.
 final class ShareViewController: UIViewController {
-    private let model = ShareComposerModel()
+    private let model = ShareModel()
     private let operationDirectory = FileManager.default.temporaryDirectory.appendingPathComponent("NuphosShareOperation-" + UUID().uuidString, isDirectory: true)
     private var files: [(String, String, URL)] = []
     private var temporary: [URL] = []
@@ -22,7 +23,6 @@ final class ShareViewController: UIViewController {
             try FileManager.default.createDirectory(at: operationDirectory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
             operationLock = open(operationDirectory.appendingPathComponent("operation.lock").path, O_CREAT | O_RDWR, 0o600)
             guard operationLock >= 0, flock(operationLock, LOCK_EX | LOCK_NB) == 0 else { throw SharePayloadLimits.Failure.invalidFile }
-            model.temporaryDirectory = operationDirectory
             for item in (try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
                 guard item != operationDirectory, item.lastPathComponent.hasPrefix("NuphosShareOperation-"),
                       let modified = try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
@@ -37,7 +37,8 @@ final class ShareViewController: UIViewController {
 
         model.discardFiles = { [weak self] in self?.cleanup() }
         model.suggested = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
-        let host = UIHostingController(rootView: ShareConversationView(model: model, cancel: { [weak self] in self?.cancelShare() }))
+        model.done = { [weak self] in self?.complete() }
+        let host = UIHostingController(rootView: ShareSheet(model: model, cancel: { [weak self] in self?.cancelShare() }))
         addChild(host); view.addSubview(host.view); host.view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor), host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor), host.view.topAnchor.constraint(equalTo: view.topAnchor), host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
         host.didMove(toParent: self)
@@ -51,7 +52,7 @@ final class ShareViewController: UIViewController {
         let loadingEpoch = model.epoch
         do {
             let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
-            var text: [String] = []; var count = 0
+            var text: [String] = []; var links: [URL] = []; var count = 0
             for item in items {
                 if let value = item.attributedContentText?.string, !value.isEmpty { text.append(value) }
                 for provider in item.attachments ?? [] {
@@ -62,7 +63,7 @@ final class ShareViewController: UIViewController {
                         try retain(url, name: provider.suggestedName ?? url.lastPathComponent, type: UTType(filenameExtension: url.pathExtension)?.identifier ?? UTType.data.identifier)
                     } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
                         guard let url = try await value(provider, type: UTType.url.identifier) as? URL, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { throw SharePayloadLimits.Failure.invalidFile }
-                        text.append(url.absoluteString)
+                        text.append(url.absoluteString); links.append(url)
                     } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
                         guard let string = try await value(provider, type: UTType.plainText.identifier) as? String else { throw SharePayloadLimits.Failure.invalidFile }; text.append(string)
                     } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
@@ -85,6 +86,7 @@ final class ShareViewController: UIViewController {
                 return ComposerAttachment(name: name, kind: .file(url))
             }
             model.text = message
+            model.link = links.first
             model.attachments = attachments
             model.loaded = true
         } catch { model.error = error.localizedDescription; cleanup() }
@@ -147,8 +149,13 @@ final class ShareViewController: UIViewController {
     }
     private func cancelShare() {
         guard !finished else { return }
-        finished = true; model.epoch = UUID(); model.cancelled = true; model.openChat?.session?.cancelSending(); model.store?.follow(nil); model.store?.poll(nil); task?.cancel(); cleanup()
+        finished = true; model.epoch = UUID(); model.cancelled = true; model.sending?.cancel(); task?.cancel(); cleanup()
         extensionContext?.cancelRequest(withError: NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError))
+    }
+    private func complete() {
+        guard !finished else { return }
+        finished = true; task?.cancel(); cleanup()
+        extensionContext?.completeRequest(returningItems: nil)
     }
     private func cleanup() {
         try? FileManager.default.removeItem(at: operationDirectory)
@@ -161,25 +168,41 @@ final class ShareViewController: UIViewController {
 
 @MainActor
 @Observable
-private final class ShareComposerModel {
+private final class ShareModel {
+    /// What was shared, as the post carries it: text and links.
     var text = ""
+    var link: URL?
+    var linkTitle: String?
     var attachments: [ComposerAttachment] = []
+    var note = ""
     var loaded = false
-    var temporaryDirectory = FileManager.default.temporaryDirectory
     var epoch = UUID()
     var error: String?
     let auth = AuthSession()
     var store: AgentStore?
     var lease: SharedShareSession.Record?
-    var openChat: AgentPage.OpenChat?
     var cancelled = false
     var discardFiles: (() -> Void)?
+    var done: (() -> Void)?
     var identityInvalidated = false
-    /// The conversation a share sheet suggestion was for (#5732).
+    /// The conversation a share sheet suggestion was for.
     var suggested: String?
-    /// The Bot whose chat this share goes to: the suggestion's, or one picked from Bots.
-    var bot: String?
+    /// Where this share goes: the suggestion's Bot, or the one last posted to.
+    var bot: AgentConversation?
+    var picking = false
+    var sending: Task<Void, Never>?
+    var sent = false
+    var sendError: String?
     var ready: Bool { loaded && store != nil && error == nil }
+
+    /// The viewer's Bots, the ones whose chats were active last first.
+    var bots: [AgentConversation] {
+        guard let store else { return [] }
+        let all = store.bots.filter(\.isBot)
+        var order: [String] = []
+        for id in store.channels.compactMap(\.botId) where !order.contains(id) { order.append(id) }
+        return all.sorted { (order.firstIndex(of: $0.sessionId) ?? .max) < (order.firstIndex(of: $1.sessionId) ?? .max) }
+    }
 
     func restore() async {
         do {
@@ -195,52 +218,54 @@ private final class ShareComposerModel {
             if let user = auth.user { store.me = ChatMessage.Sender(name: user.name, avatarURL: user.avatarURL); store.userId = user.id }
             try await store.prepareForSharing(lease)
             await store.loadChannels()
-            self.lease = lease
             self.store = store
             error = nil
-            if let suggested {
-                bot = BotShareSuggestions.botId(for: suggested, bots: store.bots, chats: store.channels)
-                self.suggested = nil
-            }
-            await openBot()
+            let suggestedBot = BotShareSuggestions.botId(for: suggested, bots: store.bots, chats: store.channels)
+            bot = bots.first { $0.sessionId == suggestedBot } ?? bot ?? bots.first
+            picking = bot == nil
+            if let link, linkTitle == nil { linkTitle = await Self.title(of: link) }
         } catch { self.error = error.localizedDescription }
     }
-    /// The Bot's 1:1 chat, made if it has none, with what was shared in its composer.
-    func openBot() async {
-        guard let store, let botId = bot else { return }
-        do {
-            // Making the chat is a post too: only in this share's sign-in, and not once cancelled.
-            try validateIdentity()
-            let channel = try await store.botChannel(botId: botId)
-            try validateIdentity()
-            bot = nil
-            guard let channel else { return }
-            channel.unsent = ComposerSubmission(text: text, attachments: attachments)
-            // A Bot runs on its own computer: its post needs the sign-in, not a runtime for a new Task.
-            channel.admissionCheck = { [weak self] in
-                guard let self else { throw CancellationError() }
+
+    /// The page's own title, when it answers quickly; the card shows the host until then.
+    private static func title(of url: URL) async -> String? {
+        let provider = LPMetadataProvider()
+        provider.timeout = 5
+        return try? await provider.startFetchingMetadata(for: url).title
+    }
+
+    func send() {
+        guard let store, let bot, sending == nil, !sent else { return }
+        sendError = nil
+        let body = [note.trimmingCharacters(in: .whitespacesAndNewlines), text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let submission = ComposerSubmission(text: body, attachments: attachments)
+        sending = Task {
+            defer { sending = nil }
+            do {
+                // Making the chat is a post too: only in this share's sign-in.
                 try validateIdentity()
-            }
-            openChat = AgentPage.OpenChat(channel: channel)
-        } catch { self.error = error.localizedDescription }
+                guard let channel = try await store.botChannel(botId: bot.sessionId) else { throw SharedShareSession.Failure.changed }
+                try await channel.post(submission) { try self.validateIdentity() }
+                sent = true
+                try await Task.sleep(for: .milliseconds(700))
+                done?()
+            } catch is CancellationError {
+            } catch { sendError = error.localizedDescription }
+        }
     }
+
     func validateIdentity() throws {
         guard !cancelled else { throw CancellationError() }
         guard let lease, let store, store.selectedTeam?.id == lease.context?.teamID else { throw SharedShareSession.Failure.changed }
         try SharedShareSession.validate(lease)
     }
-    func validateAdmission() throws {
-        try validateIdentity()
-        guard let store, !store.selectedRuntimeUnavailable, store.credentialsReady else { throw SharedShareSession.Failure.workspace }
-    }
+
     func monitorIdentity() async {
         while !Task.isCancelled {
             if let lease {
                 do { try SharedShareSession.validate(lease) }
                 catch {
-                    openChat?.session?.cancelSending()
-                    store?.follow(nil)
-                    store?.poll(nil)
+                    sending?.cancel()
                     if (error as? SharedShareSession.Failure).map({ if case .changed = $0 { return true }; return false }) == true {
                         identityInvalidated = true
                         text = ""; attachments = []; discardFiles?()
@@ -254,90 +279,159 @@ private final class ShareComposerModel {
     }
 }
 
-/// Polls and reads the conversation or Bot chat Sharing pushed, while it is on screen
-/// and the share may still act. The app's HomeView does this for its open one, and the
-/// extension has no HomeView. Not by scene phase: the extension's is always background,
-/// and iOS suspends the extension with its host.
-private struct FollowWhileShown: ViewModifier {
-    let chat: AgentPage.OpenChat
-    /// False once the share was cancelled or its identity is no longer valid.
-    let permitted: Bool
-    @Environment(AgentStore.self) private var store
-    @State private var reader = UUID()
-    @State private var shown = false
-
-    func body(content: Content) -> some View {
-        content
-            .onAppear { shown = true; update() }
-            .onDisappear { shown = false; update() }
-            .onChange(of: permitted) { _, _ in update() }
-    }
-
-    private func update() {
-        let open = shown && permitted
-        if let channel = chat.channel { return store.poll(open ? channel : nil) }
-        guard let session = chat.session else { return }
-        store.unread.setReading(open, reader: reader, team: session.teamId, session: session.sessionId)
-        if open { store.follow(session) } else { store.unfollow(session) }
-    }
-}
-
-private struct ShareConversationView: View {
-    @Bindable var model: ShareComposerModel
+/// The share sheet: a Bot, what is shared, a note, and Send.
+private struct ShareSheet: View {
+    @Bindable var model: ShareModel
     var cancel: () -> Void
+    @State private var search = ""
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let store = model.store, model.ready {
-                    ZStack {
-                        Theme.chatCanvas.ignoresSafeArea()
+        VStack(spacing: 0) {
+            ZStack {
+                Text("Nuphos").font(.headline)
+                HStack {
+                    Button(action: cancel) {
+                        Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))
+                            .frame(width: 32, height: 32).background(Color(.tertiarySystemFill), in: Circle())
                     }
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        NewChatComposer(openChat: $model.openChat,
-                            initialContent: ComposerSubmission(text: model.text, attachments: model.attachments),
-                            temporaryDirectory: model.temporaryDirectory,
-                            admissionCheck: { try model.validateAdmission() })
-                    }
-                    .environment(store)
-                    .environment(model.auth)
-                    .navigationDestination(item: $model.openChat) { chat in
-                        Group {
-                            if let session = chat.session {
-                                ConversationView(session: session, initialPrompt: chat.prompt, temporaryDirectory: model.temporaryDirectory)
-                            } else if let channel = chat.channel {
-                                ChannelView(channel: channel)
-                            }
-                        }
-                        .modifier(FollowWhileShown(chat: chat, permitted: model.ready && !model.cancelled))
-                        .environment(store)
-                        .environment(model.auth)
-                    }
-                } else if let error = model.error {
-                    ContentUnavailableView {
-                        Label("Sharing unavailable", systemImage: "person.crop.circle.badge.exclamationmark")
-                    } description: { Text(error) } actions: {
-                        if model.loaded && !model.identityInvalidated { Button("Try again") { Task { await model.restore() } } }
-                    }
-                } else { ProgressView("Preparing conversation…") }
-            }
-            .navigationTitle(model.store?.selectedTeam?.name ?? String(localized: "New conversation"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
-                if model.ready, let bots = model.store?.bots.filter(\.isBot), !bots.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu {
-                            ForEach(bots) { bot in
-                                Button(bot.displayTitle) { model.bot = bot.sessionId; Task { await model.openBot() } }
-                            }
-                        } label: { Label("Bots", systemImage: "person.2") }
-                        .disabled(model.bot != nil)
-                    }
+                    .accessibilityLabel("Cancel")
+                    Spacer()
                 }
             }
-            .task { await model.monitorIdentity() }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            if let store = model.store, model.ready {
+                content.environment(store)
+            } else if let error = model.error {
+                ContentUnavailableView {
+                    Label("Sharing unavailable", systemImage: "person.crop.circle.badge.exclamationmark")
+                } description: { Text(error) } actions: {
+                    if model.loaded && !model.identityInvalidated { Button("Try again") { Task { await model.restore() } } }
+                }
+                Spacer()
+            } else {
+                Spacer(); ProgressView(); Spacer()
+            }
         }
         .tint(Theme.heading)
+        .background(Color(.systemBackground))
+        .task { await model.monitorIdentity() }
+    }
+
+    @ViewBuilder private var content: some View {
+        HStack(spacing: 8) {
+            Text("To").foregroundStyle(.secondary)
+            if let bot = model.bot, !model.picking {
+                Button { model.picking = true } label: {
+                    HStack(spacing: 6) {
+                        AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 22, showBadge: false)
+                        Text(bot.displayTitle).lineLimit(1)
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                    }
+                    .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
+                    .background(Color(.secondarySystemFill), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.sending != nil || model.sent)
+                .accessibilityLabel("To \(bot.displayTitle). Change Bot")
+            } else {
+                TextField("Search Bots", text: $search).textFieldStyle(.plain)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        Divider().padding(.leading, 20)
+        if model.picking {
+            botList
+        } else {
+            ScrollView { card.padding(20) }
+            footer
+        }
+    }
+
+    private var botList: some View {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        let bots = model.bots.filter { query.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(query) }
+        return List(bots) { bot in
+            Button {
+                model.bot = bot; model.picking = false; search = ""
+            } label: {
+                HStack(spacing: 12) {
+                    AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 32)
+                    Text(bot.displayTitle).foregroundStyle(.primary)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .overlay { if bots.isEmpty { ContentUnavailableView("No Bots", systemImage: "person.2") } }
+    }
+
+    /// The link, the image or file, or the text: one card, the post's preview.
+    private var card: some View {
+        HStack(spacing: 12) {
+            thumbnail
+                .frame(width: 56, height: 56)
+                .background(Color(.tertiarySystemFill))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                if let link = model.link {
+                    Text(model.linkTitle ?? link.host() ?? link.absoluteString).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    Text(link.absoluteString).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                } else if let first = model.attachments.first {
+                    Text(first.name).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    if model.attachments.count > 1 {
+                        Text("+\(model.attachments.count - 1) more").font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text(model.text).font(.subheadline).lineLimit(4)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(.separator)))
+        .opacity(model.sending != nil ? 0.5 : 1)
+    }
+
+    @ViewBuilder private var thumbnail: some View {
+        if model.link == nil, case .image(let data)? = model.attachments.first?.kind, let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFill()
+        } else {
+            Image(systemName: model.link != nil ? "link" : model.attachments.isEmpty ? "text.quote" : "doc")
+                .font(.system(size: 20)).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var footer: some View {
+        if model.sent, let bot = model.bot {
+            Label("Sent to \(bot.displayTitle)", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green).font(.subheadline.weight(.semibold))
+                .padding(.vertical, 20)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                if model.sending != nil {
+                    Label { Text("Sending…") } icon: { ProgressView().controlSize(.small) }
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else if let error = model.sendError {
+                    Text("Couldn't send. Try again.").font(.footnote.weight(.semibold)).foregroundStyle(.red)
+                    Text(error).font(.caption).foregroundStyle(.secondary)
+                }
+                HStack(alignment: .bottom, spacing: 10) {
+                    TextField("Add a note", text: $model.note, axis: .vertical)
+                        .lineLimit(1...5)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 20))
+                        .disabled(model.sending != nil)
+                    Button(action: model.send) {
+                        Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Color(.systemBackground))
+                            .frame(width: 36, height: 36)
+                            .background(Color.primary.opacity(model.bot == nil || model.sending != nil ? 0.3 : 1), in: Circle())
+                    }
+                    .disabled(model.bot == nil || model.sending != nil)
+                    .accessibilityLabel("Send")
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 12)
+        }
     }
 }

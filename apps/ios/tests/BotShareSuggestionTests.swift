@@ -32,15 +32,6 @@ private final class PostBackend: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-@MainActor
-private func eventually(_ what: String, within seconds: Double = 5, _ condition: () -> Bool) async {
-    let deadline = ContinuousClock.now + .milliseconds(Int(seconds * 1000))
-    while !condition() {
-        if ContinuousClock.now > deadline { check(false, what) }
-        try? await Task.sleep(for: .milliseconds(10))
-    }
-}
-
 private func row(_ json: String) -> AgentConversation {
     try! JSONDecoder().decode(AgentConversation.self, from: Data(json.utf8))
 }
@@ -82,8 +73,8 @@ enum BotShareSuggestionTests {
         check(open("gone") == nil && open(nil) == nil, "An unknown suggestion opens a Bot")
     }
 
-    /// The share extension checks its sign-in before the post leaves: a changed one posts
-    /// nothing and puts the shared text back in the composer with the reason.
+    /// The share extension checks its sign-in before the post leaves: a changed one
+    /// throws, uploads and posts nothing, and an admitted one goes out once.
     @MainActor
     static func aChangedSignInSendsNothing() async {
         URLProtocol.registerClass(PostBackend.self)
@@ -91,23 +82,20 @@ enum BotShareSuggestionTests {
         // A token of its own: a read here is cached for it, and the other chat tests open "chat" uncached.
         let chat = ChannelSession(token: "bot-share-token", teamId: "team", channelId: "chat", title: "Dot")
         chat.viewerId = "me"
-        chat.admissionCheck = { throw Changed() }
-        chat.send(ComposerSubmission(text: "https://example.com/article", attachments: []))
-        await eventually("A refused post was never handed back") { chat.unsent != nil }
-        check(PostBackend.posts == 0, "A post left after the sign-in changed")
-        check(chat.unsent?.text == "https://example.com/article" && chat.sendError != nil && chat.sending.isEmpty,
-              "The refused post is not back in the composer")
+        var refused = false
+        do { try await chat.post(ComposerSubmission(text: "https://example.com/article", attachments: [])) { throw Changed() } }
+        catch { refused = error is Changed }
+        check(refused && PostBackend.posts == 0, "A post left after the sign-in changed")
 
-        // A shared file is not uploaded either, and comes back with the post.
-        chat.unsent = nil
+        // A shared file is not uploaded either.
+        refused = false
         let file = ComposerAttachment(name: "photo.jpg", kind: .image(Data([1, 2, 3])))
-        chat.send(ComposerSubmission(text: "A photo", attachments: [file]))
-        await eventually("A refused post with a file was never handed back") { chat.unsent != nil }
-        check(PostBackend.uploads == 0 && PostBackend.posts == 0, "A file was uploaded after the sign-in changed")
-        check(chat.unsent?.attachments == [file], "The refused file is not back in the composer")
+        do { try await chat.post(ComposerSubmission(text: "A photo", attachments: [file])) { throw Changed() } }
+        catch { refused = error is Changed }
+        check(refused && PostBackend.uploads == 0 && PostBackend.posts == 0, "A file was uploaded after the sign-in changed")
 
-        chat.admissionCheck = {}
-        chat.send(ComposerSubmission(text: "Hello", attachments: []))
-        await eventually("An admitted post never went out") { PostBackend.posts == 1 }
+        do { try await chat.post(ComposerSubmission(text: "Hello", attachments: [])) {} }
+        catch { check(false, "An admitted post failed: \(error)") }
+        check(PostBackend.posts == 1, "An admitted post went out \(PostBackend.posts) times")
     }
 }
