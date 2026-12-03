@@ -43,16 +43,7 @@ export type PreviewAgentUpdate =
   // The provider's reported usage for a finished turn. The runtime relays it as
   // a non-schema `turn_usage` session update carrying ACP `PromptResponse.usage`
   // and the agent's `_meta.quota`; the recorder reads them, so both stay `unknown` here.
-  | {
-      kind: 'turn-usage'
-      usage: unknown
-      quota?: unknown
-      stopReason?: string
-      /** The last plan limits Claude Code reported during the turn, as the turn's report carries them. */
-      rateLimit?: unknown
-    }
-  // Claude Code's plan limits, as the adapter relays them in a `usage_update`'s `_meta`.
-  | { kind: 'rate-limit'; info: unknown }
+  | { kind: 'turn-usage'; usage: unknown; quota?: unknown; stopReason?: string }
 
 // ACP ToolCallContent: [{ type: 'content', content: { type: 'text', text } }, …]
 export function extractToolContentText(content: unknown): string {
@@ -237,18 +228,11 @@ export function parseTurnUsageUpdate(
 export function consumeTurnUsage(
   update: PreviewAgentUpdate,
   onUsage?: (report: TurnUsageReport) => void,
-  /** Takes the plan limits reported along the way, to send with the turn's usage. */
-  limits: { rateLimit?: unknown } = {},
-): update is Exclude<PreviewAgentUpdate, { kind: 'turn-usage' | 'rate-limit' }> {
-  if (update.kind === 'rate-limit') {
-    limits.rateLimit = update.info
-
-    return false
-  }
+): update is Exclude<PreviewAgentUpdate, { kind: 'turn-usage' }> {
   if (update.kind !== 'turn-usage') return true
   const { kind: _kind, ...report } = update
 
-  onUsage?.({ ...limits, ...report })
+  onUsage?.(report)
 
   return false
 }

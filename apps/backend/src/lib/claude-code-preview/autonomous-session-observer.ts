@@ -213,7 +213,6 @@ export function observeAutonomousUpdates(session: TeamSession): void {
 
       return
     }
-    if (update.kind === 'agent' && update.update.kind === 'rate-limit') return
     if (update.kind === 'prompt-suggestion' || update.kind === 'session-config') {
       void storeSessionReport(session, update).catch((error: unknown) => {
         logHandlerError(error, session)

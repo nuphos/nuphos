@@ -128,12 +128,7 @@ export function createClaudeCodeAutonomousUpdateHandler(deps: AutonomousTurnDeps
 
   return {
     update: (update: ClaudeCodeAutonomousUpdate): void | Promise<void> => {
-      if (
-        update.update.kind === 'agent' &&
-        (update.update.update.kind === 'runtime-state' ||
-          update.update.update.kind === 'rate-limit')
-      )
-        return
+      if (update.update.kind === 'agent' && update.update.update.kind === 'runtime-state') return
       if (
         update.update.kind === 'async-task' ||
         update.update.kind === 'prompt-suggestion' ||

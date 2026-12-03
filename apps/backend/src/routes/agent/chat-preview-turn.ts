@@ -71,7 +71,6 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   const pauses = new AbortController()
   const steered: UIMessage[] = []
   const steer = trackSteerCutOff(state.emit, toolLog)
-  const limits = {} // plan limits reported mid-turn, sent with the usage that closes it
   const handOff = queuedHandOff(args, state)
 
   appendAgentRunPhase(run, 'connecting-model')
@@ -162,7 +161,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
 
           return
         }
-        if (!consumeTurnUsage(update, args.onTurnUsage, limits)) return
+        if (!consumeTurnUsage(update, args.onTurnUsage)) return
         steer.observe(update)
         if (update.kind === 'steering') {
           // Placed in order now, attributed once its sender is read back by id.
