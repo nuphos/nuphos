@@ -37,14 +37,24 @@ function waitingText(work: BotWork & { kind: 'waiting' }): string {
     : t('Waiting on {count} Tasks: {names}', { count: work.kids.length, names })
 }
 
-/** The one line the pill says: what the Bot does for this chat, and since when. */
-function workText(work: BotWork): string {
+/** The line the pill says outright, kept to what someone here can act on. */
+function saidText(work: Exclude<BotWork, { kind: 'turn' }>): string {
   if (work.kind === 'onboarding') return t('Getting started')
   if (work.kind === 'asking') return askingText(work)
   if (work.kind === 'waiting') return waitingText(work)
-  if (work.kind === 'background') return t('Working in the background')
 
-  return stepText(work.step)
+  return t('Working in the background')
+}
+
+/**
+ * What the pill says outright, and what hovering it tells. A turn's own step is
+ * the Bot's business: the spinner stands for it, and only a hover says what it is.
+ */
+function pillWords(work: BotWork): { text: string; hover: string } {
+  if (work.kind === 'turn') return { text: '', hover: stepText(work.step) }
+  const said = saidText(work)
+
+  return { text: said, hover: said }
 }
 
 function pillClass(asking: boolean, pressable: boolean): string {
@@ -57,8 +67,8 @@ function pillClass(asking: boolean, pressable: boolean): string {
 
 /**
  * Beside the Bot's name in its chat's title bar, while the Bot or a Task under
- * it works: one line saying what it does and for how long, as its sidebar row
- * knows it. Nothing is drawn, and no room is kept, while the Bot rests.
+ * it works: what still waits for someone here and for how long, as its sidebar
+ * row knows it. Nothing is drawn, and no room is kept, while the Bot rests.
  */
 export function BotStatusPill({
   teamId,
@@ -81,15 +91,16 @@ export function BotStatusPill({
   const { work, since } = useBotWork(teamId, botId, channelId)
   const now = useTicking(work !== null && since !== undefined)
   const words = useRef<HTMLSpanElement>(null)
-  const [cut, setCut] = useState(false)
-  const text = work ? workText(work) : ''
+  const [tip, setTip] = useState(false)
+  const { text, hover } = work ? pillWords(work) : { text: '', hover: '' }
 
-  // Only cut-off words get the tooltip, so it is measured as the words or the room change.
+  // The hover carries what the bar does not say: the words it cut off, and a
+  // turn's step, which it never says. Measured as the words or the room change.
   useEffect(() => {
     const el = words.current
 
     if (!el) return
-    const measure = () => setCut(el.scrollWidth > el.clientWidth)
+    const measure = () => setTip(el.textContent === '' || el.scrollWidth > el.clientWidth)
     const observer = new ResizeObserver(measure)
 
     measure()
@@ -111,16 +122,18 @@ export function BotStatusPill({
     // Its own container, so the pill leaves altogether once under 120px remain.
     <div className="@container flex min-w-0 flex-1 items-center pl-0.5">
       <Tooltip
-        content={text}
+        content={hover}
         side="bottom"
         align="start"
         delay={500}
-        disabled={!cut}
+        disabled={!tip}
         trigger={
           <Pill
             type={openWork ? 'button' : undefined}
             onClick={openWork}
             role={openWork ? undefined : 'status'}
+            // Its words name it, so a pill that only spins is not left unnamed.
+            aria-label={hover}
             className={pillClass(asking, openWork !== undefined)}
           />
         }
@@ -130,7 +143,11 @@ export function BotStatusPill({
         ) : (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
         )}
-        <span ref={words} className={clsx('min-w-0 truncate', asking && 'font-medium')}>
+        {/* Empty for a turn, where only the hover says the step: no words, no room. */}
+        <span
+          ref={words}
+          className={clsx('min-w-0 truncate empty:hidden', asking && 'font-medium')}
+        >
           {text}
         </span>
         {/* No run says when it started: no time rather than a wrong one. */}

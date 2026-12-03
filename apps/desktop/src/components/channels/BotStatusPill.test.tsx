@@ -58,6 +58,8 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
       ),
     )
   const button = () => container.querySelector('button') as unknown as HTMLElement | null
+  const pill = () =>
+    container.querySelector('button, [role="status"]') as unknown as HTMLElement | null
 
   try {
     // A resting Bot keeps no room in the title bar.
@@ -69,10 +71,13 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
       since: 10_000,
     }
     await render((botId) => opened.push(botId))
-    assert.match(container.textContent ?? '', /Thinking…0:50/)
+    // A turn of this chat's own keeps no words in the bar: the time it has run,
+    // and the step for a hover, which the pill also gives the button its name by.
+    assert.equal(container.textContent, '0:50')
+    assert.equal(button()?.getAttribute('aria-label'), 'Thinking…')
     await act(() => button()?.click())
     assert.deepEqual(opened, ['bot'])
-    // A viewer who may not open the Task gets words, not a button.
+    // A viewer who may not open the Task gets a plain status, not a button.
     await render()
     assert.equal(button(), null)
 
@@ -93,7 +98,8 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
       since: undefined,
     }
     await render()
-    assert.equal(container.textContent, 'Context compacting')
+    assert.equal(container.textContent, '')
+    assert.equal(pill()?.getAttribute('aria-label'), 'Context compacting')
 
     // Tasks are named in the line itself: one, then several.
     const kid = (title: string) => ({ conversation: { sessionId: title, title } }) as Run
