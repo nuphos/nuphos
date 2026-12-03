@@ -2,7 +2,8 @@ import XCTest
 
 /// A link to a Bot's chat that the Chats list has not loaded yet opens as a session
 /// first, then switches to the chat once its kind is known (#5799).
-/// Offline fixture with made-up chats.
+/// The fixture holds the chat's own read for 3 s so it lands after the Chats list,
+/// the order in which the switch was lost. Offline fixture with made-up chats.
 final class UnlistedChatLinkUITests: XCTestCase {
     func testAnUnlistedBotChatOpensAsAChat() {
         continueAfterFailure = false
