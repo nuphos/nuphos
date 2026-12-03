@@ -38,6 +38,8 @@ export class RuntimeDesktopSessions {
       account.api,
     )
 
+    if (target.deviceId) url.searchParams.set('device', target.deviceId)
+
     const socket = dialBackend(url, { authorization: `Bearer ${account.token}` })
     const send = (event: RuntimeDesktopEvent) => {
       if (!owner.isDestroyed()) owner.send('runtime-desktop:event', event)

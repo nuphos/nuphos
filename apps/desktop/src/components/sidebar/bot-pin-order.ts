@@ -1,3 +1,5 @@
+import type { Item } from './types'
+
 export type PinBox = { key: string; left: number; top: number; width: number; height: number }
 
 /** Three compact pins fit the default 248px sidebar after its inner padding. */
@@ -48,4 +50,39 @@ export function previewPinOrder<T extends { key: string }>(
   rest.splice(index < 0 ? rest.length : index, 0, dragged)
 
   return rest
+}
+
+/** What a pin shows on its face: its newest message, a dot or error mark, or nothing. */
+export type PinFace = 'bubble' | 'mark' | undefined
+
+// Room above a pin's face for its bubble, and the gap between pins.
+export const LANE = 18
+export const GAP = 4
+
+/** An unread pin without an error mark says its newest message in place of the dot. */
+export const bubbled = (bot?: Item) => Boolean(bot && !bot.trailing && bot.dot && bot.preview)
+
+/**
+ * The span an unread pin's bubble may use: how far it reaches before its own
+ * cell, and how wide it is. A same-row neighbour with nothing on its face, or an
+ * empty cell, lends its column; when a bubble sits beyond it too, the two share
+ * it half and half.
+ */
+export function bubbleSpan(
+  faces: PinFace[],
+  index: number,
+  columns: number,
+  cell: number,
+): { before: number; width: number } {
+  const lend = (dir: 1 | -1) => {
+    const col = (index % columns) + dir
+
+    if (col < 0 || col >= columns || faces[index + dir]) return 0
+    const beyond = col + dir >= 0 && col + dir < columns && faces[index + 2 * dir] === 'bubble'
+
+    return beyond ? cell / 2 : cell + GAP
+  }
+  const before = lend(-1)
+
+  return { before, width: before + cell + lend(1) }
 }

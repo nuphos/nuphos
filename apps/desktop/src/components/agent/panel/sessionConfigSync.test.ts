@@ -447,3 +447,41 @@ test('a pick queued on one agent is sent after a move only if the new agent offe
   await flush()
   assert.deepEqual(writes, ['a'])
 })
+
+test('a pick held during a reply survives Desktop quitting before the reply ends (#5623)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const saved = new Map<string, string>()
+  const storage = () =>
+    ({
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => void saved.set(key, value),
+      removeItem: (key: string) => void saved.delete(key),
+    }) as Storage
+  const writes: string[] = []
+  const transport = {
+    read: async () => queueable,
+    write: async (selection: { value: string }) => {
+      writes.push(selection.value)
+
+      return queueable
+    },
+  }
+  const before = new SessionConfigSync(transport, 'chat', storage)
+  const quit = before.start()
+
+  before.setStreaming(true)
+  await flush()
+  await before.select({ configId: 'model', value: 'new' })
+  quit()
+  assert.deepEqual(writes, [])
+
+  // Desktop opens again once the reply has ended.
+  const after = new SessionConfigSync(transport, 'chat', storage)
+
+  t.after(after.start())
+  await flush()
+  assert.deepEqual(writes, ['new'])
+  assert.equal(after.getSnapshot().queued, undefined)
+  // Once applied it is not applied again on the next launch.
+  assert.equal(new SessionConfigSync(transport, 'chat', storage).getSnapshot().queued, undefined)
+})

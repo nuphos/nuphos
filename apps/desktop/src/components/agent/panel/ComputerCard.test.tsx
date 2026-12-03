@@ -34,10 +34,18 @@ mock.module('../../../views/useLiveDesktop', () => ({
     }
   },
 }))
+// The ids this window's machine runs Nuphos as.
+let here: string[] | undefined
+
+mock.module('../../../hooks/useLocalRuntimeState', () => ({
+  useLocalRuntimeState: () =>
+    here ? { userId: 'me', deviceId: here[0], machineDeviceIds: here } : null,
+}))
 mock.module('../MessageResponse', () => ({
   MessageResponse: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }))
 
+const { stableDeviceId } = await import('../../../../electron/main/device-identity-core')
 const { ComputerCard } = await import('./ComputerCard')
 const { CardConversationContext, ConnectCardContext } = await import('./connectCardContext')
 const { DecisionAnswersContext } = await import('./decisionAnswers')
@@ -50,6 +58,7 @@ function setUpDom() {
     HTMLElement: dom.HTMLElement,
     Element: dom.Element,
     Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
     IS_REACT_ACT_ENVIRONMENT: true,
   }
 
@@ -61,7 +70,7 @@ function setUpDom() {
 
 const desktop = { deviceId: 'box-1', display: 2, title: 'Studio Box' }
 
-async function renderCard(recorded?: RecordedAnswer, canAct = true) {
+async function renderCard(recorded?: RecordedAnswer, canAct = true, shown = desktop) {
   const dom = setUpDom()
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
@@ -93,7 +102,7 @@ async function renderCard(recorded?: RecordedAnswer, canAct = true) {
               toolCallId: 'call-1',
               question: 'Sign in to the staging dashboard',
               body: 'Use your own account; I will continue from there.',
-              desktop,
+              desktop: shown,
               canAct,
             }),
           ),
@@ -128,7 +137,10 @@ test('the card shows the desktop live, takes it over full screen, and hands it b
   assert.equal(card.container.querySelector('img'), null)
   assert.match(card.container.textContent ?? '', /Computer · Studio Box/)
   assert.match(card.container.textContent ?? '', /Live/)
-  assert.match(card.container.textContent ?? '', /You sign in on Studio Box, Avery’s computer/)
+  assert.match(
+    card.container.textContent ?? '',
+    /You sign in on Studio Box, and it stays signed in there\./,
+  )
   assert.ok(card.button('Take over') && card.button('I’m done') && card.button('Skip'))
 
   await card.click('Take over')
@@ -240,4 +252,46 @@ test('a desktop handed back reads in the conversation as who took it over, and f
   assert.match(line, /1m 24s/)
   assert.doesNotMatch(line, /handed back after/)
   await act(() => root.unmount())
+})
+
+test('a card for the screen this window is on streams nothing, and asks for the step there', async () => {
+  streams.length = 0
+  holds.length = 0
+  phase = { kind: 'connected' }
+  here = ['mac-1']
+  const card = await renderCard(undefined, true, { deviceId: 'mac-1', display: 0, title: 'My Mac' })
+
+  // Streaming it would draw this window inside itself without end.
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
+  assert.match(card.container.textContent ?? '', /This step is on this computer’s screen/)
+  assert.doesNotMatch(card.container.textContent ?? '', /Live/)
+  assert.equal(card.button('Take over'), undefined)
+
+  await card.click('I’m done')
+  assert.deepEqual(card.answers, [{ choices: ["I'm done"] }])
+  assert.deepEqual(holds, [])
+  await card.unmount()
+
+  // Another display on this machine, or the same display elsewhere, is still shown live.
+  streams.length = 0
+  const box = await renderCard(undefined, true, { deviceId: 'mac-1', display: 2, title: 'My Mac' })
+
+  assert.match(streams.at(-1)?.id ?? '', /^computer:call-1:/)
+  assert.ok(box.button('Take over'))
+  await box.unmount()
+  here = undefined
+})
+
+test('the screen of the CLI running on this machine is this window’s own too', async () => {
+  const cli = stableDeviceId('machine-key', 'cli')
+
+  streams.length = 0
+  phase = { kind: 'connected' }
+  here = ['mac-1', cli]
+  const card = await renderCard(undefined, true, { deviceId: cli, display: 0, title: 'My Mac' })
+
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
+  assert.match(card.container.textContent ?? '', /This step is on this computer’s screen/)
+  await card.unmount()
+  here = undefined
 })

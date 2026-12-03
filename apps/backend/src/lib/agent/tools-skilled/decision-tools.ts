@@ -32,6 +32,9 @@ export const CONNECTABLE_PROVIDERS = {
   sentry: 'sentryAccountIds',
   posthog: 'posthogIntegrationIds',
   plaud: 'plaudAccountIds',
+  figma: 'figmaIntegrationIds',
+  supabase: 'supabaseIntegrationIds',
+  vercel: 'vercelIntegrationIds',
   grafana: 'grafanaInstanceIds',
   sonarqube: 'sonarqubeIntegrationIds',
   notion: 'notionIntegrationIds',
@@ -73,8 +76,8 @@ export function isPersonalCredentialRef(value: unknown): value is PersonalCreden
 /** A `computer` card's answers, which its clients draw as its own buttons. */
 export const COMPUTER_OPTIONS = ["I'm done", 'Skip'] as const
 
-/** Whether agents are offered `computer` cards: off pending a follow-up (#4977). */
-export const COMPUTER_CARDS = false
+/** Whether agents are offered `computer` cards, now that its clients show the desktop live (#4977). */
+export const COMPUTER_CARDS = true
 
 const PROVIDER_NAMES = Object.keys(CONNECTABLE_PROVIDERS) as [
   ConnectableProvider,
@@ -166,6 +169,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
         'Ask the user a choice only they can make, as a card they answer in the conversation or their Inbox. ' +
         'Use this ONLY for a real preference, approval for a risky/costly/irreversible action, a credential or secret the tools cannot obtain, an integration the user must connect, or a material risk tradeoff. ' +
         'Do not use it for facts you can inspect, safe read-only work, optional follow-ups, or to avoid finishing the task. ' +
+        "First search memory_get for the question's concrete terms: it may be answered already. " +
         'For an integration or cloud account the task needs that is not connected, or not selected for this conversation, use category `integration` with `providers`: the Desktop app shows a Connect card. ' +
         "`providers` asks for any access of that kind: a team binding answers it too. For the member's own credential that list_credentials shows under `notSelected` (provider `personal`), pass it in `credentials` as that (provider, id) pair instead: only selecting it answers the question. Ask for it only when the task needs the member's own token, not to act as them on a team binding. " +
         'Never ask in a free-text question to tick a credential in the picker: only a question with `providers` resolves itself, and resumes you, once that credential is selected, by the user or by a parent agent. ' +
@@ -173,7 +177,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
         'For an API key, password or other secret only the user can type, use category `credential` with `secretName`: in the Desktop app the user then gets a masked input that writes the value to a file on this runtime, never into the conversation. Never ask the user to paste a secret into chat. ' +
         "When you are filling in a form on a website and it needs the user's own details (an ID number, a date of birth, a booking reference), ask for all of them in one such card: add `fields`, one per detail, and `site`, the host they will be entered on. Decide the page's other options yourself, then enter the saved values with local_browser `fill`. " +
         (COMPUTER_CARDS
-          ? "For a step on your desktop that only the person can do, such as a sign-in whose password you do not have, open the page on your desktop (the nuphos-desktop tools), then use category `computer`: the user gets a card with a live view of that desktop and Take over, I'm done and Skip, and your input tools on it wait while they hold it. Say in `body` what they need to do there. Do not set `options`; the card has its own. "
+          ? "For a step only the person can do on a computer, such as a sign-in whose password you do not have, a QR code or a human check, use category `computer` for the computer where that page is open: you are not tied to one computer, and any computer selected for this conversation can be handed over. Open the page there first (local_browser on that device, or the nuphos-desktop tools on your own desktop), then pass its deviceId in `device`; omit `device` for the computer you run on. The user gets a card with a live view of that computer's desktop and Take over, I'm done and Skip, and your input tools on it wait while they hold it. Say in `body` what they need to do there. Do not set `options`; the card has its own. "
           : '') +
         'Put choices in `options`, never in the question text. The user can always answer in their own words instead. ' +
         'Ask related questions together in one call through `questions` rather than one card after another. ' +
@@ -204,18 +208,17 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
             .min(1)
             .max(6)
             .optional()
-            .describe(
-              'With category `integration`: the integrations or cloud accounts to connect.',
-            ),
+            .describe('With category `integration`: integrations or cloud accounts to connect.'),
           credentials: z
             .array(PERSONAL_CREDENTIAL_REF)
             .min(1)
             .max(2)
             .optional()
             .describe(
-              "With category `integration`: the member's own credential, as the (provider, id) pair list_credentials shows, e.g. {provider: 'personal', id: 'github'}.",
+              "With category `integration`: the member's own credential: the (provider, id) pair list_credentials shows, e.g. {provider: 'personal', id: 'github'}.",
             ),
           ...secretSchema,
+          device: z.string().optional().describe('`computer` only: the computer to hand over.'),
           about: aboutField.optional(),
         })
         .superRefine(bodyRequired),

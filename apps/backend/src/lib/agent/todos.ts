@@ -8,7 +8,7 @@ import { getConversationBySessionId } from './db'
 import { attentionInputRequests } from './db/pending-decision'
 import { withLabel } from './tools-skilled/labeling'
 
-/** What a Task (or Bot, which is a Task) still owes. Open until `doneAt` is set. */
+/** A note a Task (or Bot, which is a Task) keeps so it does not forget something. Open until `doneAt` is set. */
 export type Todo = {
   _id: ObjectId
   userId: string
@@ -40,48 +40,63 @@ export function openTodos(teamId: string, taskId: string, limit = 100) {
 }
 
 type Waiting = { count: number; oldest?: Date }
+type Note = Pick<Todo, '_id' | 'title' | 'createdAt'>
+
+/** How many open notes each turn spells out; the rest are a `todos list` away. */
+const SHOWN = 10
 
 /**
  * What the Task still waits on, named on every turn while anything is open so
- * neither its Inbox questions nor its to-dos are forgotten. Null when nothing is.
+ * neither its Inbox questions nor its notes are forgotten: the counts, then each
+ * of the oldest notes with its id so it can be crossed off. Null when nothing is.
  */
-export function pendingLine(inbox: Waiting, open: Waiting, now = new Date()): string | null {
-  const part = (name: string, { count, oldest }: Waiting) => {
-    if (count === 0 || !oldest) return null
-    const hours = Math.floor((now.getTime() - oldest.getTime()) / 3_600_000)
+export function pendingLine(
+  inbox: Waiting,
+  notes: Note[],
+  total = notes.length,
+  now = new Date(),
+): string | null {
+  const age = (at: Date) => {
+    const hours = Math.floor((now.getTime() - at.getTime()) / 3_600_000)
 
-    return `${name} ${String(count)} (oldest ${hours < 1 ? '<1' : String(hours)}h)`
+    return `${hours < 1 ? '<1' : String(hours)}h`
   }
-  const parts = [part('inbox', inbox), part('todos', open)].filter(Boolean)
+  const parts = [
+    inbox.count > 0 && inbox.oldest && `inbox ${String(inbox.count)} (oldest ${age(inbox.oldest)})`,
+    notes[0] && `todos ${String(total)} (oldest ${age(notes[0].createdAt)})`,
+  ].filter(Boolean)
 
-  return parts.length > 0 ? `Pending: ${parts.join(', ')}.` : null
+  if (parts.length === 0) return null
+
+  return [
+    `Pending: ${parts.join(', ')}.`,
+    ...notes.map(
+      (note) =>
+        `- ${note._id.toHexString()} (${age(note.createdAt)}): ${note.title.replace(/\s+/g, ' ')}`,
+    ),
+    ...(total > notes.length ? [`… and ${String(total - notes.length)} more in todos list.`] : []),
+  ].join('\n')
 }
 
-/** This turn's Pending line for a Task. A reminder only, so a failed read leaves it out. */
+/** This turn's Pending block for a Task. A reminder only, so a failed read leaves it out. */
 export async function turnPending(teamId: string, taskId: string): Promise<string | null> {
   try {
-    const [conversation, count, first] = await Promise.all([
+    const [conversation, total, notes] = await Promise.all([
       getConversationBySessionId(taskId),
       todos().countDocuments(openFilter(teamId, taskId)),
-      todos().findOne(openFilter(teamId, taskId), {
-        sort: { createdAt: 1 },
-        projection: { createdAt: 1 },
-      }),
+      openTodos(teamId, taskId, SHOWN),
     ])
     const inbox = conversation ? attentionInputRequests(conversation) : []
 
-    return pendingLine(
-      { count: inbox.length, oldest: inbox[0]?.askedAt },
-      { count, oldest: first?.createdAt },
-    )
+    return pendingLine({ count: inbox.length, oldest: inbox[0]?.askedAt }, notes, total)
   } catch {
     return null
   }
 }
 
 const DESCRIPTION =
-  "This Task's to-do list, kept across turns and restarts. Everything that needs your attention belongs in it, including the work you are doing now: add it when you take it on. A request from the user stays open until they say it is done or no longer needs following up; only then mark it done. " +
-  "Use list to see what is open (the oldest 100). Each turn's prompt carries a Pending: line while anything is open."
+  'Your notebook for this Task, kept across turns and restarts. Write down anything you would otherwise forget: something you promised, something you are waiting on, something to check later. Cross it off when you no longer need to remember it. ' +
+  "Each turn's prompt lists what is still open, oldest first; list shows up to 100."
 
 export function createTodoTools(
   userId: string,

@@ -16,7 +16,7 @@ struct ChannelAgent: Decodable, Equatable, Identifiable, Sendable {
 }
 
 /// Whether a Bot can reply now (`presence`), read as Desktop and Android read it.
-struct BotPresence: Decodable, Equatable, Sendable {
+struct BotPresence: Codable, Hashable, Sendable {
     let state: String
     var reason: String? = nil
     var resetsAt: String? = nil
@@ -159,12 +159,12 @@ enum ChannelItem: Equatable, Sendable {
     case record(String)
     /// "Answered in Inbox", under the last answer of a question card.
     case answeredInInbox(ChannelPost)
-    /// An agent could not reply: why, and, on the newest line, the fix.
-    case replyFailed(AgentConversationDetail.TimelineEvent, actionable: Bool)
     /// Agents in a turn right now.
     case typing([ChannelAgent])
     /// In a Bot's chat: a question the Bot or an agent under it waits on (#1848).
     case question(BotQuestion)
+    /// In a Bot's chat: an artifact or chart the Bot made in its own conversation, for a viewer who may open it.
+    case card(ToolCard)
 }
 
 extension ChannelPost {
@@ -176,7 +176,8 @@ extension ChannelPost {
 
     /// Posts, the loop guard's lines and the typing bubble, as rows.
     static func items(posts: [ChannelPost], events: [AgentConversationDetail.TimelineEvent],
-                      typing: [ChannelAgent], questions: [BotQuestion] = []) -> [(id: String, item: ChannelItem)] {
+                      typing: [ChannelAgent], questions: [BotQuestion] = [],
+                      cards: [(at: Date, card: ToolCard)] = []) -> [(id: String, item: ChannelItem)] {
         var rows: [(at: Date, id: String, item: ChannelItem)] = []
         var previous: Date?
         for (index, post) in posts.enumerated() {
@@ -196,26 +197,41 @@ extension ChannelPost {
                 rows.append((at: at, id: "answered.\(post.id)", item: ChannelItem.answeredInInbox(post)))
             }
         }
-        let lastPost = posts.compactMap(\.sentAt).max() ?? .distantPast
-        for event in events {
-            let id = "paused.\(event.at.timeIntervalSince1970)"
-            if event.kind == "agents_paused" { rows.append((at: event.at, id: id, item: ChannelItem.paused(event.text))) }
-            // Only the newest line offers the fix: anything after it moved past it.
-            if event.kind == "agent_reply_failed" {
-                let actionable = event == events.last && event.at >= lastPost
-                rows.append((at: event.at, id: id, item: ChannelItem.replyFailed(event, actionable: actionable)))
-            }
+        for event in events where event.kind == "agents_paused" {
+            rows.append((at: event.at, id: "paused.\(event.at.timeIntervalSince1970)", item: ChannelItem.paused(event.text)))
         }
         // A question sits where it was asked, as on the desktop.
         for question in questions {
             let at = question.request.askedAt.flatMap(parseDate) ?? .distantPast
             rows.append((at: at, id: "question.\(question.id)", item: ChannelItem.question(question)))
         }
+        for (at, card) in cards { rows.append((at: at, id: "card.\(card.id)", item: ChannelItem.card(card))) }
         // Stable: posts keep their order where their times tie.
         var sorted: [(id: String, item: ChannelItem)] = rows.enumerated().sorted { a, b in
             a.element.at == b.element.at ? a.offset < b.offset : a.element.at < b.element.at
         }.map { (id: $0.element.id, item: $0.element.item) }
         if !typing.isEmpty { sorted.append((id: "typing", item: ChannelItem.typing(typing))) }
         return sorted
+    }
+}
+
+/// What leaving a group chat does, as the server decides it: the owner's chat
+/// passes to whoever joined first, and the last one out archives it.
+enum ChannelLeave: Equatable {
+    case archives, handsOver(to: String), leaves
+
+    /// `people` in the server's order: the owner, then by when each joined.
+    init(people: [(id: String, name: String, isOwner: Bool)], viewerId: String?) {
+        if people.count <= 1 { self = .archives }
+        else if people.first(where: \.isOwner)?.id == viewerId, let next = people.first(where: { !$0.isOwner }) { self = .handsOver(to: next.name) }
+        else { self = .leaves }
+    }
+}
+
+extension [AgentConversation] {
+    /// The viewer's own Bots not in the chat yet: only a Bot's owner may add it.
+    func addable(to agents: [ChannelAgent]) -> [AgentConversation] {
+        let here = Set(agents.map(\.sessionId))
+        return filter { $0.isBot && !here.contains($0.sessionId) }
     }
 }

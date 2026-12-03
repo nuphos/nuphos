@@ -16,7 +16,12 @@ struct RootView: View {
                 LoginView().id(session.generation)
             case .signedIn(let user):
                 if session.aiConsentAccepted {
+                    #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+                    // A new Nuphos Cloud account is shown the cloud tour first.
+                    MobileOnboardingEntry(user: user, token: session.token).id(session.generation)
+                    #else
                     HomeView(user: user).id(session.generation)
+                    #endif
                 } else {
                     AIConsentView(user: user).id(session.generation)
                 }
@@ -48,8 +53,9 @@ struct RootView: View {
     private var isSignedIn: Bool { session.user != nil }
 }
 
-/// Shown only while a saved session is being validated on launch.
-private struct SplashView: View {
+/// Shown while a saved session is being validated on launch, and while a new account is checked
+/// for the onboarding.
+struct SplashView: View {
     var body: some View {
         ZStack {
             Theme.canvas.ignoresSafeArea()

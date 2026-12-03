@@ -6,12 +6,13 @@ import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
 import type { AgentInstance } from './agent-instances.ts'
 import type { LocalAgentLogin } from './agent-login.ts'
 import type { LocalRuntimeBundle } from './config.ts'
-import type { CustomProvider, CustomProviderAgent } from './custom-provider.ts'
+import type { CustomProvider, CustomProviderAgent, KeyStore } from './custom-provider.ts'
 import type { LocalModelCatalog } from './model-probe.ts'
 import type { OpenabProcessOptions, RunningRuntime } from './openab-process.ts'
 import type { SleepState } from './sleep-prevention.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 import type { LocalConnection } from './tunnel-streams.ts'
+import type { ComputerVault } from './vault-token.ts'
 
 export type LocalAgentState = {
   /** This build ships the agent for this platform. */
@@ -37,9 +38,13 @@ export type LocalRuntimeState = {
 export type LocalRuntimeViewState = LocalRuntimeState & {
   detectionDisabled?: boolean
   deviceId: string
+  /** The ids this machine runs Nuphos as (device-identity.ts). */
+  machineDeviceIds: string[]
   sleepPrevention: SleepState
   /** This account's own model providers; the keys stay in the credential store. */
   customProviders?: Partial<Record<CustomProviderAgent, CustomProvider>>
+  /** Each added OpenCode's own provider, by instance id. */
+  instanceProviders?: Record<string, CustomProvider>
   claudeLogin: ReturnType<LocalAgentLogin['state']>
   codexLogin: ReturnType<LocalAgentLogin['state']>
 }
@@ -73,6 +78,8 @@ export type LocalRuntimeControllerDeps = {
   backendUrl: string
   /** `fresh` reads the shell again instead of reusing what it said when the app started. */
   userEnv: (fresh?: boolean) => Promise<NodeJS.ProcessEnv>
+  /** What is shared with this computer through the Vault; an added Claude Code agent can sign in with a token from it. */
+  vault?: ComputerVault
   probeCli: (
     provider: LocalAgentProvider,
     env: NodeJS.ProcessEnv,
@@ -110,6 +117,8 @@ export type LocalRuntimeControllerDeps = {
   /** A Box: Nuphos owns the whole computer, so its default agents' logins are Nuphos's
    *  to delete. A person's computer never removes them; their CLIs keep their logins. */
   ownsMachine?: boolean
+  /** Where custom providers' keys are kept; an added OpenCode's goes with it. */
+  providerKeys?: KeyStore
 }
 
 export type Agent = {
@@ -131,6 +140,8 @@ export type Agent = {
   paused?: Promise<unknown>
   /** The last model read, which runs the agent's CLI on its home. */
   probing?: Promise<unknown>
+  /** Its missing CLI being installed at a teammate's request, or why that failed. */
+  install?: { installing?: true; error?: string }
 }
 
 export function userDir(dataDir: string, userId: string, ...parts: string[]): string {

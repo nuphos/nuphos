@@ -1,5 +1,6 @@
 // What an automatic turn may run when nobody is there to approve it (#4147).
 import { nuphosToolName, parseToolUpdate, prettifyToolTitle } from './preview-agent-update'
+import { DISPATCH_TOOL } from './preview-tools/antigravity-dispatcher'
 
 import type { OpenAbPermissionRequest } from './openab-acp-session'
 
@@ -22,6 +23,13 @@ export function allowedUnattended(
   if (update.kind !== 'tool') return false
   const tool = nuphosToolName(update.mcpToolId) ?? known?.mcpToolName ?? null
   const input = update.rawInput ?? known?.input
+
+  // A dispatched call reads as the tool it runs, so the rule below sees that tool. One
+  // left as the dispatcher carries no `arguments`: that is Antigravity reading a tool's
+  // schema before calling it, which runs nothing and tells it only its own name (#5108).
+  if (tool === DISPATCH_TOOL)
+    return (input as { arguments?: unknown } | undefined)?.arguments === undefined
+
   const channelId = (input as { channelId?: unknown } | undefined)?.channelId
 
   return (

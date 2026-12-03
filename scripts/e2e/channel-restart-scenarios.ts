@@ -10,20 +10,20 @@ import type { Scenario } from './ui.ts'
 
 export const channelRestartScenarios: Scenario[] = [
   {
-    // The cut-off wake wrote a "runtime restarted" couldn't-reply line and left its post read,
+    // The cut-off wake wrote a "runtime restarted" couldn't-reply record and left its post read,
     // so the Bot was never asked again.
-    name: 'a Bot whose agent host restarts mid-answer answers once back, with no couldn’t-reply line',
+    name: 'a Bot whose agent host restarts mid-answer answers once back, with no couldn’t-reply record',
     run: async (page, stack) => {
       const channelId = agentLog(stack).find((entry) => entry.event === 'channel')?.detail ?? ''
       const release = join(artifacts, 'release')
       const woken = () => agentLog(stack).filter((entry) => entry.event === 'channel').length
-      // The chat's couldn't-reply lines written after `since`.
+      // When the chat's couldn't-reply records written after `since` were written.
       const linesAfter = (since: string): string[] =>
         JSON.parse(
           inDatabase(
             stack.mongoUri,
             `const row = await db.collection('agent_conversations').findOne({ sessionId: process.argv[2] })
-            console.log(JSON.stringify((row?.timelineEvents ?? []).filter((e) => e.kind === 'agent_reply_failed' && e.at.toISOString() > process.argv[3]).map((e) => e.reason ?? '')))`,
+            console.log(JSON.stringify((row?.timelineEvents ?? []).filter((e) => e.kind === 'agent_reply_failed' && e.at.toISOString() > process.argv[3]).map((e) => e.at)))`,
             channelId,
             since,
           ),
@@ -59,9 +59,9 @@ export const channelRestartScenarios: Scenario[] = [
           () => false,
         )
 
-      // Pictured either way, at the newest of the post, its answer or a couldn't-reply line.
+      // Pictured either way, at the newest of the post and its answer.
       await page
-        .getByText(/E2E_DELIVERY:hold-restarted|couldn’t reply/)
+        .getByText(/E2E_DELIVERY:hold-restarted/)
         .last()
         .scrollIntoViewIfNeeded()
       await page.waitForTimeout(1_000)
@@ -70,7 +70,7 @@ export const channelRestartScenarios: Scenario[] = [
       const lines = linesAfter(since)
 
       if (lines.length > 0)
-        throw new Error(`The chat said the Bot could not reply: ${lines.join(' | ')}`)
+        throw new Error(`The chat recorded the Bot could not reply at ${lines.join(' | ')}`)
     },
   },
 ]

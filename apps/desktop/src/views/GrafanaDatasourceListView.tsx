@@ -115,8 +115,7 @@ export function GrafanaDatasourceListView({
           <span className="inline-flex w-full justify-end">
             <Button
               variant="secondary"
-              size="sm"
-              className="h-6 px-2 text-[12px]"
+              size="xs"
               onClick={(e) => {
                 e.stopPropagation()
                 if (isTempoDatasource(x)) onOpenTraceExplorer?.(x)

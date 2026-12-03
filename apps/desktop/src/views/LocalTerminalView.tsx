@@ -177,11 +177,18 @@ export function LocalTerminalView({ runtime }: { runtime?: TerminalTarget }) {
             </button>
           )}
         </div>
-        <div
-          ref={hostRef}
-          className="min-h-0 flex-1 overflow-hidden p-3"
-          aria-label={sessionId ? t('Runtime terminal') : t('Local terminal')}
-        />
+        {/* The padding belongs on the wrapper, not on the element xterm is
+            opened into: FitAddon counts rows from that element's computed
+            height, which with `border-box` still includes its own padding. On
+            the host it would buy about a row more than fits, and
+            `overflow-hidden` then cuts the last one off. */}
+        <div className="min-h-0 flex-1 overflow-hidden p-3">
+          <div
+            ref={hostRef}
+            className="h-full"
+            aria-label={sessionId ? t('Runtime terminal') : t('Local terminal')}
+          />
+        </div>
       </div>
     </PageMeta>
   )

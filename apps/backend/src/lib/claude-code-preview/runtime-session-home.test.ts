@@ -34,6 +34,36 @@ import { runtimeGone } from './runtime-refusal'
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 
+// A process that exits during the scan loses its environ before its working
+// directory, too briefly to catch for real: its /proc reads are answered
+// here, its stat as it reads once the environ has failed.
+const exitingDuringScan = (pid: number, stat: 'gone' | 'exiting' | 'running') => {
+  const point = "const fs = await import('node:fs/promises')"
+  const fake = `const real = await import('node:fs/promises')
+const proc = '/proc/${String(pid)}/'
+let failed = false
+const fs = {
+  ...real,
+  readFile: async (file, ...rest) => {
+    if (file === proc + 'environ') {
+      failed = true
+      throw Object.assign(new Error('EACCES'), { code: 'EACCES' })
+    }
+    const text = await real.readFile(file, ...rest)
+    if (file !== proc + 'stat' || !failed || ${JSON.stringify(stat)} === 'running') return text
+    if (${JSON.stringify(stat)} === 'gone') throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+    const at = text.lastIndexOf(')') + 2
+    const fields = text.slice(at).split(' ')
+    fields[6] = String(Number(fields[6]) | 4)
+    return text.slice(0, at) + fields.join(' ')
+  },
+}`
+
+  expect(RECLAIM_SESSION_HOME_PROGRAM.includes(point)).toBe(true)
+
+  return RECLAIM_SESSION_HOME_PROGRAM.replace(point, fake)
+}
+
 // The program reads /proc, which only Linux runtimes have.
 describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () => {
   let root = ''
@@ -41,10 +71,10 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
   // Where a teammate's turns in the conversation keep their CLI state.
   const guestHome = (id: string, actor: string) => `${home(id)}.${hash(actor)}`
   // Runs the program the way the panel job does: `node runner.mjs <dir>`.
-  const reclaim = (sessionId: string) => {
+  const reclaim = (sessionId: string, program = RECLAIM_SESSION_HOME_PROGRAM) => {
     const runDir = mkdtempSync(join(root, 'run-'))
 
-    writeFileSync(join(runDir, 'runner.mjs'), RECLAIM_SESSION_HOME_PROGRAM)
+    writeFileSync(join(runDir, 'runner.mjs'), program)
     writeFileSync(join(runDir, 'params.json'), JSON.stringify({ sessionId }))
     const run = Bun.spawnSync([process.execPath, join(runDir, 'runner.mjs'), runDir], {
       env: { HOME: join(root, 'home') },
@@ -269,6 +299,28 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     while (!readFileSync(`/proc/${shell.pid}/stat`, 'utf8').includes(') Z ')) Bun.sleepSync(5)
 
     expect(reclaim('archived')).toBe('removed')
+  })
+
+  for (const stat of ['gone', 'exiting'] as const)
+    test(`ignores a process whose environ fails as it exits (${stat})`, () => {
+      const shell = Bun.spawn(['sleep', '30'])
+
+      try {
+        expect(reclaim('archived', exitingDuringScan(shell.pid, stat))).toBe('removed')
+      } finally {
+        shell.kill()
+      }
+    })
+
+  test('keeps a home while a running process in the tree cannot be read', () => {
+    const shell = Bun.spawn(['sleep', '30'])
+
+    try {
+      expect(reclaim('archived', exitingDuringScan(shell.pid, 'running'))).toBe('in_use')
+      expect(existsSync(home('archived'))).toBe(true)
+    } finally {
+      shell.kill()
+    }
   })
 
   test("removes teammates' homes with the owner's, and only this conversation's", () => {

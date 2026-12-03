@@ -18,6 +18,24 @@ const tools = (task: string) =>
 const run = (task: string, input: Record<string, unknown>) =>
   tools(task).todos.execute({ label: 'x', ...input })
 
+/** Seeds `count` open notes a minute apart, oldest first, and returns their Pending lines. */
+const seed = async (count: number) => {
+  await todos().deleteMany({ taskId })
+  const base = Date.now() - count * 60_000
+  const notes = Array.from({ length: count }, (_, i) => ({
+    _id: new ObjectId(),
+    userId: 'u',
+    teamId,
+    taskId,
+    title: `note ${String(i)}`,
+    createdAt: new Date(base + i * 60_000),
+  }))
+
+  await todos().insertMany(notes)
+
+  return notes.map((note) => `- ${note._id.toHexString()} (<1h): ${note.title}`)
+}
+
 describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
   beforeAll(async () => {
     await connectDb()
@@ -63,10 +81,31 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
 
     const { id } = await run(taskId, { action: 'add', title: 'waiting' })
 
-    expect(await turnPending(teamId, taskId)).toBe('Pending: todos 1 (oldest <1h).')
-    expect(await withPageContext('ctx', { teamId, sessionId: taskId })).toBe(
-      'ctx\n\nPending: todos 1 (oldest <1h).',
-    )
+    const block = `Pending: todos 1 (oldest <1h).\n- ${String(id)} (<1h): waiting`
+
+    expect(await turnPending(teamId, taskId)).toBe(block)
+    expect(await withPageContext('ctx', { teamId, sessionId: taskId })).toBe(`ctx\n\n${block}`)
     await run(taskId, { action: 'done', id })
+  })
+
+  test('the turn spells out the oldest 10 notes, and counts the rest', async () => {
+    const lines = await seed(11)
+
+    expect(await turnPending(teamId, taskId)).toBe(
+      [
+        'Pending: todos 11 (oldest <1h).',
+        ...lines.slice(0, 10),
+        '… and 1 more in todos list.',
+      ].join('\n'),
+    )
+  })
+
+  test('exactly 10 open notes are all listed, with nothing more to count', async () => {
+    const lines = await seed(10)
+
+    expect(await turnPending(teamId, taskId)).toBe(
+      ['Pending: todos 10 (oldest <1h).', ...lines].join('\n'),
+    )
+    await todos().deleteMany({ taskId })
   })
 })

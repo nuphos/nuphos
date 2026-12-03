@@ -6,7 +6,7 @@ import { composerTextState } from '../../../lib/composerTextState'
 import { cssDurationMs } from '../../../lib/motion'
 
 import { isImageAttachmentPath } from './attachments'
-import { focusAtEnd, readEditorText, renumberImageRefs } from './composerSerialize'
+import { focusAtEndSoon, readEditorText, renumberImageRefs } from './composerSerialize'
 import { AGENT_COMPACT_PLACEHOLDER, AGENT_PLACEHOLDER_PROMPTS } from './constants'
 
 import type { LocalAgentSessionInfo, LocalSessionSource } from '../../../api'
@@ -230,15 +230,26 @@ export function useComposerState({
   }, [isEmpty, readOnly, streaming])
 
   useEffect(() => {
-    if (!autoFocus || readOnly) return
     // After the draft restore, so typing continues the draft rather than prefixing it.
-    const frame = window.requestAnimationFrame(() => {
-      if (ref.current) focusAtEnd(ref.current)
-    })
-
-    return () => window.cancelAnimationFrame(frame)
+    if (autoFocus && !readOnly) return focusAtEndSoon(ref)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey])
+
+  // Hidden until shown in front, as a chat's pane is while its kind loads, it takes the caret
+  // then (#5447), also when it mounted hidden with autoFocus already on (#5692); a pane on
+  // screen that a click brings forward does not. Not cancelled by the next render, which may
+  // come before the frame.
+  const wasHidden = useRef(false)
+
+  useEffect(() => {
+    const hidden = ref.current?.checkVisibility() === false
+
+    if (hidden || !autoFocus) wasHidden.current = hidden
+    else if (wasHidden.current && !readOnly) {
+      wasHidden.current = false
+      focusAtEndSoon(ref)
+    }
+  })
 
   useEffect(() => {
     const next = readOnly

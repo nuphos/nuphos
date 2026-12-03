@@ -1,12 +1,11 @@
 import { MongoServerError, ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { AppError } from '@/lib/errors'
+
 import { pruneAvatars } from './avatar-upload'
 import { hostedAvatarOwner, trustedAvatarURL } from './avatar-url'
 import { users, mapUser } from './shared'
-
-import { upsertCachedUser } from '@/lib/agent/directory'
-import { AppError } from '@/lib/errors'
 
 export const profileUpdateSchema = z
   .object({
@@ -58,11 +57,8 @@ export async function updateProfile(userId: string, input: unknown) {
     // A photo this change replaced stops being served, and is deleted once no
     // concurrent upload can still publish it.
     await pruneAvatars(userId)
-    const result = mapUser(user)
 
-    upsertCachedUser(result)
-
-    return result
+    return mapUser(user)
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000)
       throw new AppError(409, 'username_taken', 'This username is already in use')

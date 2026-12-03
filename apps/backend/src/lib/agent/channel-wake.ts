@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 
+import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { logError } from '@/lib/observability'
 
+import { postedSince } from './channel-unanswered'
 import { markChannelRead, unmarkChannelRead } from './db/channel-cursor'
 import { newestPost } from './channel-newest-post'
 import {
@@ -39,6 +41,9 @@ export const channelNoticeSender = (
         `/teams/${teamId}/agent/${channel.sessionId}`,
       )
 
+/** OpenAB's code for a steer the agent did not acknowledge in time: delivery unknown. */
+const STEER_UNACKNOWLEDGED = -32001
+
 /**
  * Steers the agent's running turn with the notice and the posts it has not
  * read, through the composer's steer. Only a turn its owner runs takes it, as
@@ -70,8 +75,10 @@ export async function steerRunningTurn(
       { text: messages[0].renderedText, userId: agent.userId, metadata: messages[0].metadata },
       randomUUID(),
     )
-  } catch {
-    return false
+  } catch (error) {
+    // OpenAB stopped waiting for the agent's answer, not the agent for the steer: the posts
+    // are most likely in the turn, so they are taken as an acknowledged steer, not sent again.
+    if (!(error instanceof OpenAbRpcError && error.code === STEER_UNACKNOWLEDGED)) return false
   }
   // The turn now answers this channel too, so the channel shows it typing.
   await addRunChannels(agent.userId, active.streamId, [channel.sessionId])
@@ -145,8 +152,8 @@ export async function withChannelPosts<
   M extends { source?: string; metadata?: MessageMetadata; renderedText: string },
 >(agentSessionId: string, ownerId: string, messages: M[]) {
   const kept: M[] = []
-  // Each channel's place before the notice, and the place it was shown up to.
-  const read: [string, number | undefined, number][] = []
+  // Each channel's place before the notice, the place it was shown up to, and its post count then.
+  const read: [AgentConversation, number | undefined, number, number][] = []
 
   for (const message of messages) {
     const channelId = channelIdOf(message)
@@ -165,7 +172,12 @@ export async function withChannelPosts<
 
     if (page.messages.length === 0) continue
     if (page.upTo !== undefined)
-      read.push([channelId, channel.agentReadIndex?.[agentSessionId], page.upTo])
+      read.push([
+        channel,
+        channel.agentReadIndex?.[agentSessionId],
+        page.upTo,
+        channel.messageCount,
+      ])
     const channelPost = message.metadata && (await newestPost(channel, page))
 
     kept.push({
@@ -179,13 +191,25 @@ export async function withChannelPosts<
 
   return {
     messages: kept,
-    /** Marks the posts read; what it returns takes that back. */
+    /**
+     * Marks the posts read; what it returns takes that back. Given the messages
+     * of a turn a restart or a refusal cut off, it leaves read each channel the
+     * agent posted in since, as that came after its answer (#5554), and returns
+     * those messages without that channel's wake.
+     */
     markRead: async () => {
-      for (const [channelId, , upTo] of read) await markChannelRead(channelId, agentSessionId, upTo)
+      for (const [channel, , upTo] of read)
+        await markChannelRead(channel.sessionId, agentSessionId, upTo)
 
-      return async () => {
-        for (const [channelId, from, upTo] of read)
-          await unmarkChannelRead(channelId, agentSessionId, from, upTo)
+      return async (cutOff: M[] = []) => {
+        const answered = new Set<string>()
+
+        for (const [channel, from, upTo, count] of read)
+          if (cutOff.length > 0 && (await postedSince(channel, agentSessionId, count)))
+            answered.add(channel.sessionId)
+          else await unmarkChannelRead(channel.sessionId, agentSessionId, from, upTo)
+
+        return cutOff.filter((message) => !answered.has(channelIdOf(message) ?? ''))
       }
     },
   }
@@ -201,11 +225,13 @@ function channelPage(page: Awaited<ReturnType<typeof readChannelMessages>>): str
         uploads ? { ...message, files: uploads.length } : message,
       ),
       note:
-        page.note +
-        (files
-          ? ' Call channel_read to get the files posted with these messages on this runtime.'
-          : '') +
-        (page.more ? ' More was posted: call channel_read for the rest.' : ''),
+        [
+          page.note,
+          files && 'Call channel_read to get the files posted with these messages on this runtime.',
+          page.more && 'More was posted: call channel_read for the rest.',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
     },
     null,
     2,

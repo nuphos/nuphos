@@ -24,6 +24,7 @@ import {
   pauseBox,
   resumeBox,
 } from '../atlas/boxes.ts'
+import { deviceVaultTokens, setDeviceVaultToken } from '../atlas/device-vault-tokens.ts'
 import { setDeviceAutoInstall } from '../atlas/computer-settings.ts'
 import {
   askRuntimeSignIn,
@@ -78,6 +79,14 @@ function historyRange(value: unknown): '1d' | '7d' | '30d' {
 
   return value
 }
+/** A Vault item by reference, or null for none. */
+function vaultRef(value: unknown): { owner: string; item: string } | null {
+  if (value === null) return null
+  const ref = value as { owner?: unknown; item?: unknown } | undefined
+
+  return { owner: string(ref?.owner), item: string(ref?.item) }
+}
+
 function optionalString(value: unknown): string | undefined {
   return value === undefined ? undefined : string(value)
 }
@@ -150,6 +159,15 @@ export const boxChannels = {
     instanceId: unknown,
     offline?: unknown,
   ) => removeDeviceAgent(string(deviceId), string(teamId), string(instanceId), offline === true),
+  'box:vaultTokens': (_e: unknown, deviceId: unknown, teamId: unknown, instanceId?: unknown) =>
+    deviceVaultTokens(string(deviceId), string(teamId), optionalString(instanceId)),
+  'box:useVaultToken': (
+    _e: unknown,
+    deviceId: unknown,
+    teamId: unknown,
+    instanceId: unknown,
+    token: unknown,
+  ) => setDeviceVaultToken(string(deviceId), string(teamId), string(instanceId), vaultRef(token)),
   'box:renameAgent': (
     _e: unknown,
     deviceId: unknown,

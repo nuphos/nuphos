@@ -229,6 +229,17 @@ impl SessionState {
         self.change(|snapshot| {
             match update["sessionUpdate"].as_str() {
                 Some("session_info_update") => {
+                    // Codex reports a model request it will retry (such as a model at
+                    // capacity) only here; without it a long retry wait looks like work.
+                    if let Some(error) = update
+                        .pointer("/_meta/codex/error")
+                        .filter(|error| error["willRetry"] == true)
+                    {
+                        snapshot["activity"] = json!({ "retry": {
+                            "message": error["message"],
+                            "additionalDetails": error["additionalDetails"],
+                        } });
+                    }
                     let provider = update
                         .pointer("/_meta/ai.nuphos~1sessionState/state")
                         .or_else(|| update.pointer("/_meta/codex/threadStatus/type"))
@@ -301,6 +312,9 @@ impl SessionState {
                 Some("agent_thought_chunk") => snapshot["activity"] = json!("thinking"),
                 Some("agent_message_chunk") => snapshot["activity"] = json!("responding"),
                 Some("tool_call" | "tool_call_update") => {
+                    if snapshot["activity"].is_object() {
+                        snapshot["activity"] = json!("working");
+                    }
                     if let Some(id) = update["toolCallId"].as_str() {
                         let status = update["status"].as_str();
                         // A terminal exit ends the tool even when no terminal status follows.
@@ -544,6 +558,23 @@ mod tests {
         assert_eq!(waiting["operation"], "prompt");
         state.operation("none");
         assert!(state.snapshot()["revision"].as_u64() > waiting["revision"].as_u64());
+    }
+    #[test]
+    fn codex_retry_notice_is_kept_until_the_model_answers() {
+        let state = SessionState::default();
+        state.operation("prompt");
+        state.observe(Some(&json!({"update":{"sessionUpdate":"session_info_update","_meta":{"codex":{"error":{"message":"Reconnecting... 2/5","additionalDetails":"Selected model is at capacity.","willRetry":true}}}}})));
+        assert_eq!(
+            state.snapshot()["activity"]["retry"]["message"],
+            "Reconnecting... 2/5"
+        );
+        state.observe(Some(&json!({"update":{"sessionUpdate":"session_info_update","_meta":{"codex":{"threadStatus":{"type":"active"}}}}})));
+        assert!(state.snapshot()["activity"]["retry"].is_object());
+        state.observe(Some(&json!({"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Hi"}}})));
+        assert_eq!(state.snapshot()["activity"], "responding");
+        state.observe(Some(&json!({"update":{"sessionUpdate":"session_info_update","_meta":{"codex":{"error":{"message":"Reconnecting... 1/5","willRetry":true}}}}})));
+        state.observe(Some(&json!({"update":{"sessionUpdate":"tool_call","toolCallId":"t","status":"in_progress"}})));
+        assert_eq!(state.snapshot()["activity"], "working");
     }
     #[test]
     fn unfamiliar_provider_state_is_retained_and_revision_is_monotonic() {

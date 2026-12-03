@@ -8,9 +8,13 @@ import type {
   BoxStatus,
   BoxUsage,
   BoxUsageHistory,
-  CliLoginProvider,
+  CustomProviderAgent,
+  CustomProviderCheck,
+  CustomProviderInput,
   DeviceAgentInstance,
   InstaboxAccount,
+  VaultRef,
+  VaultTokens,
   SleepPreferences,
   SshHost,
   SshJoinResult,
@@ -34,15 +38,22 @@ export type WindowDeviceApi = {
   deviceGetIdentity(): Promise<DeviceIdentity>
   deviceSetLabel(label: string): Promise<DeviceIdentity>
   stopDockTabWatch(tabId: string): void
+  agentTabOnScreen(tabId: string, shown: boolean): void
   deviceListAudit(before?: string): Promise<DeviceExecAuditPage>
   localRuntimeStartCodexLogin(): Promise<LocalAgentLoginState>
   localRuntimeCancelCodexLogin(): Promise<void>
   /** Signs this computer's agent in with an API key; null removes the key. */
   localRuntimeApplyApiKey(provider: 'claude-code' | 'codex', key: string | null): Promise<void>
   localRuntimeSetCustomProvider(
-    provider: CliLoginProvider,
-    value: { baseUrl: string; apiKey?: string; models: string[] } | null,
+    provider: CustomProviderAgent,
+    value: CustomProviderInput | null,
+    instanceId?: string,
   ): Promise<LocalRuntimeState>
+  localRuntimeCheckCustomProvider(
+    provider: CustomProviderAgent,
+    value: CustomProviderInput,
+    instanceId?: string,
+  ): Promise<CustomProviderCheck>
   localRuntimeSubmitClaudeLoginCode(code: string): Promise<void>
   localRuntimeStartClaudeLogin(): Promise<LocalAgentLoginState>
   localRuntimeCancelClaudeLogin(): Promise<void>
@@ -50,6 +61,8 @@ export type WindowDeviceApi = {
   localRuntimeGetState(): Promise<LocalRuntimeState>
   onLocalRuntimeState(cb: (state: LocalRuntimeState) => void): () => void
   localRuntimeRefresh(): Promise<LocalRuntimeState>
+  /** Read-only: the runtimes whose tools are on this computer; never starts or registers one. */
+  localRuntimeFindInstalled(): Promise<LocalAgentProvider[]>
   /** Reads this computer's running agents' models again. */
   localRuntimeRefreshModels(pickerOpened?: boolean): Promise<void>
   localRuntimeUpdateAgent(provider: LocalAgentProvider): Promise<LocalRuntimeState>
@@ -92,6 +105,13 @@ export type WindowDeviceApi = {
     teamId: string,
     instanceId: string,
     offline?: boolean,
+  ): Promise<void>
+  boxVaultTokens(deviceId: string, teamId: string, instanceId?: string): Promise<VaultTokens>
+  boxUseVaultToken(
+    deviceId: string,
+    teamId: string,
+    instanceId: string,
+    token: VaultRef | null,
   ): Promise<void>
   boxRenameAgent(
     deviceId: string,

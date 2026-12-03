@@ -7,7 +7,15 @@ import { join, resolve } from 'node:path'
 import { artifacts, until } from './processes.ts'
 import { startSecondComputer } from './second-computer.ts'
 import { fixtureBundle } from './tunnel-scenarios.ts'
-import { newTask, openComputers, pickAgent, pickInRow, send } from './ui.ts'
+import {
+  newTask,
+  openComputers,
+  pickAgent,
+  pickInRow,
+  send,
+  settingButton,
+  transcriptPost,
+} from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -45,12 +53,17 @@ async function newTaskOn(page: Page, label: string) {
   await page.getByRole('button', { name: `New runtime on ${label}` }).click()
   await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
+  // Claude Code offers its account, an API key or a Vault token first.
+  await page
+    .getByRole('button', { name: /^Claude account with subscription/u })
+    .click({ timeout: 60_000 })
   const code = page.getByPlaceholder('Paste code')
 
   await code.waitFor({ timeout: 60_000 })
   await code.fill('e2e-code#e2e-state')
   await page.keyboard.press('Enter')
-  await page.getByText(/is ready\./).waitFor({ timeout: 60_000 })
+  await page.getByText(`Claude Code is ready on ${label}`).waitFor({ timeout: 60_000 })
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByText('Back to app', { exact: true }).click()
   await newTask(page)
   await page.getByRole('button', { name: /^Runtime:/ }).click()
@@ -114,6 +127,82 @@ export const computerCardScenarios: Scenario[] = [
         if ((await page.getByText('You’re in control').count()) > 0)
           throw new Error('The desktop is still held after I’m done')
         await page.screenshot({ path: join(artifacts, 'computer-card-3-handed-back.png') })
+
+        // #5557: in a Bot chat, Take over fills that chat's pane too, not the whole window, where
+        // the transcript's faded edge cut it off.
+        // With no Bot yet the Bots page offers New Bot; once there is one, it sits in the + menu.
+        await page.getByRole('tab', { name: 'Bots' }).click()
+        const firstBot = page.getByRole('button', { name: 'New Bot', exact: true })
+        const add = page.getByRole('button', { name: 'New', exact: true })
+
+        await until(
+          'New Bot to be offered',
+          async () => (await firstBot.isVisible()) || add.isVisible(),
+        )
+        if (await firstBot.isVisible()) await firstBot.click()
+        else {
+          await add.click()
+          await page.getByRole('menuitem', { name: 'New Bot' }).click()
+        }
+        await page.getByRole('textbox', { name: 'Bot name' }).fill('E2E Card Bot')
+        await page.getByRole('button', { name: 'Create', exact: true }).click()
+        await transcriptPost(page, 'POSTED E2E_DELIVERY:missing').waitFor({ timeout: 60_000 })
+        await (await settingButton(page, /^Runtime/u)).click()
+        await pickInRow(page, LABEL, /^Claude Code/u)
+        await send(
+          page,
+          `Ask it E2E_CALL request_user_decision ${JSON.stringify(call)} E2E_DELIVERY:bot-computer-card`,
+        )
+        const botCard = page.locator(`[data-decision-question="${QUESTION}"]:visible`).last()
+
+        await until('the card in the Bot chat to go live', () =>
+          botCard.getByRole('button', { name: 'Take over' }).isEnabled(),
+        )
+        await botCard.getByRole('button', { name: 'Take over' }).click()
+        await page.getByText('You’re in control').waitFor()
+        // The held desktop is exactly the pane, with its bar and I'm done inside it.
+        const misfit = await botCard.evaluate((card) => {
+          const area = card.closest('[data-takeover-area]')?.getBoundingClientRect()
+          const bar = [...card.querySelectorAll('span')].find(
+            (each) => each.textContent === 'You’re in control',
+          )
+          const held = bar?.closest('.fixed')?.getBoundingClientRect()
+          const done = [...card.querySelectorAll('.fixed button')].find(
+            (each) => each.textContent === 'I’m done',
+          )
+          const inside = (box: DOMRect | undefined) =>
+            !!box &&
+            !!area &&
+            box.left >= area.left &&
+            box.right <= area.right &&
+            box.top >= area.top &&
+            box.bottom <= area.bottom
+          const near = (a: number, b: number) => Math.abs(a - b) <= 1
+
+          if (!area) return `the held desktop ${JSON.stringify(held)} has no take over area to fill`
+          if (
+            !held ||
+            !near(held.left, area.left) ||
+            !near(held.top, area.top) ||
+            !near(held.width, area.width) ||
+            !near(held.height, area.height)
+          )
+            return `the held desktop ${JSON.stringify(held)} is not the pane ${JSON.stringify(area)}`
+          if (!inside(bar?.getBoundingClientRect())) return 'the bar is outside the pane'
+          if (!inside(done?.getBoundingClientRect())) return 'I’m done is outside the pane'
+
+          return ''
+        })
+
+        await page.screenshot({ path: join(artifacts, 'computer-card-4-bot-in-control.png') })
+        if (misfit) throw new Error(`Take over in a Bot chat does not fill its pane: ${misfit}`)
+        await page.getByRole('button', { name: 'I’m done' }).first().click()
+        // A Bot chat also renders a hidden copy of the answer, so wait for the one on screen.
+        await page
+          .getByText(/I.m done \(handed back after \S+\)/u)
+          .filter({ visible: true })
+          .first()
+          .waitFor({ timeout: 30_000 })
 
         // A new Task starts on the agent picked last. Pick the fixture again before this
         // computer stops, so later scenarios do not start on an offline computer.

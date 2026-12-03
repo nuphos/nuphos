@@ -2,10 +2,9 @@
 // `<base URL>/responses` is refused when it is saved, with the reason in plain words.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { artifacts, until } from './processes.ts'
+import { artifacts, home, until } from './processes.ts'
 import { openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -27,7 +26,7 @@ export const customProviderScenarios: Scenario[] = [
       const base = `http://127.0.0.1:${String((provider.address() as AddressInfo).port)}/v1`
 
       // This computer's own Codex, signed in: its runtime is what holds the custom provider.
-      const bin = join(homedir(), '.local', 'bin')
+      const bin = join(home, '.local', 'bin')
       const codex = join(bin, 'codex')
 
       mkdirSync(bin, { recursive: true })
@@ -60,6 +59,8 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         const save = async (baseUrl: string) => {
           await card.getByLabel('Base URL').fill(baseUrl)
           await card.getByLabel('API key').fill('sk-e2e-provider')
+          // Codex takes several model IDs, each in its own model catalog entry (#5214).
+          await card.getByLabel('Model IDs').fill('model-a\nmodel-b')
           await card.getByRole('button', { name: 'Save', exact: true }).click()
         }
 
@@ -75,18 +76,15 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         if ((await page.getByText(/Error invoking remote method/u).count()) > 0)
           throw new Error('The refusal shows the IPC wrapper')
 
-        // The base URL itself passes the check. A dev build keeps no key in the OS credential
-        // store, so the save stops there, and says so.
+        // The base URL itself passes the check and is saved; a dev build keeps its key in memory.
         await save(base)
-        await page
-          .getByText(/no secure credential store/u)
-          .first()
-          .waitFor()
+        await page.getByText('Custom provider saved').first().waitFor()
         await page.waitForTimeout(500)
         await page.screenshot({ path: join(artifacts, 'custom-provider-2-base-url.png') })
         if (asked.join(' ') !== '/v1/chat/completions/responses /v1/responses')
           throw new Error(`The provider was asked ${asked.join(', ')}`)
-        await card.getByRole('button', { name: 'Cancel', exact: true }).click()
+        await card.getByRole('button', { name: 'Remove', exact: true }).click()
+        await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
         // Escape closes the details and leaves Settings.
         await page.keyboard.press('Escape')
         await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })

@@ -1,10 +1,20 @@
 // Scenarios about a Bot row's unread dot, in the chat of the Bot an earlier scenario created.
 import { agentEvents, agentLog } from './agent-log.ts'
+import { updateBot } from './bot-access-db.ts'
 import { botSubtaskModelScenarios } from './bot-subtask-model-scenarios.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, send } from './ui.ts'
+import { newTask, send, transcriptPost } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
+import type { Page } from 'playwright-core'
+
+const shot = async (page: Page, name: string) => {
+  await page.evaluate(() => {
+    document.documentElement.classList.remove('dark')
+    document.documentElement.classList.add('light')
+  })
+  await page.screenshot({ path: `${artifacts}/${name}.png` })
+}
 
 export const botUnreadScenarios: Scenario[] = [
   {
@@ -41,13 +51,6 @@ export const botUnreadScenarios: Scenario[] = [
         ).conversations
       const badge = async () =>
         (await get<{ count: number }>(`/agent/unread-count?teamId=${stack.teamId}`)).count
-      const shot = async (name: string) => {
-        await page.evaluate(() => {
-          document.documentElement.classList.remove('dark')
-          document.documentElement.classList.add('light')
-        })
-        await page.screenshot({ path: `${artifacts}/${name}.png` })
-      }
 
       if (!channelId) throw new Error('The Bot has not answered in its chat yet')
       // Unread elsewhere may change meanwhile (the Bot's own session); the badge follows only that.
@@ -63,7 +66,7 @@ export const botUnreadScenarios: Scenario[] = [
       // Read in place: the Bot's own post here is read, its sub-Task's reply is not.
       // On the same agent: the runtime scenarios expect the second one unused.
       await send(page, 'Hand this off E2E_SUBTASK E2E_DELIVERY:bot-handoff')
-      await page.getByText('POSTED E2E_DELIVERY:bot-handoff', { exact: true }).waitFor()
+      await transcriptPost(page, 'POSTED E2E_DELIVERY:bot-handoff').waitFor()
       await until('the sub-Task to reply', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:bot-kid'),
       )
@@ -71,7 +74,7 @@ export const botUnreadScenarios: Scenario[] = [
       await page.getByRole('tab', { name: 'Bots' }).click()
       // Long enough for the list to bring the sub-Task's reply.
       await page.waitForTimeout(5_000)
-      await shot('bot-unread-subtask-light')
+      await shot(page, 'bot-unread-subtask-light')
       if ((await dots.count()) !== 0)
         throw new Error(`A sub-Task's reply put ${String(await dots.count())} dots on Bots`)
       // A Bot's sub-Task is listed only under the Bot; its unread flag and the badge are the server's.
@@ -105,11 +108,119 @@ export const botUnreadScenarios: Scenario[] = [
       if (!response.ok) throw new Error(`Posting failed: ${String(response.status)}`)
       await until('the Bot to reply in its chat', async () => (await dots.count()) > 0)
       await page.waitForTimeout(2_000)
-      await shot('bot-unread-own-light')
+      await shot(page, 'bot-unread-own-light')
       if ((await dots.count()) !== 1)
         throw new Error(`A Bot with its own unread shows ${String(await dots.count())} dots`)
       // Back in the Bot's chat, where the channel scenarios carry on.
       await bots.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
+    },
+  },
+  {
+    // #5681: a pinned Bot says its unread post in a bubble over its face; reading clears it.
+    name: 'a pinned Bot says its unread reply in a bubble, gone once its chat is read',
+    run: async (page, stack) => {
+      const channelId = agentLog(stack).find((entry) => entry.event === 'channel')?.detail
+      const bots = page.getByRole('tabpanel', { name: 'Bots' })
+      const pins = page.locator('[data-bot-pin-zone]')
+      const face = pins.getByRole('button', { name: 'E2E Bot', exact: true })
+      const bubble = pins.getByText('POSTED E2E_DELIVERY:pin-bubble')
+
+      if (!channelId) throw new Error('The Bot has not answered in its chat yet')
+      await page.getByRole('tab', { name: 'Bots' }).click()
+      await bots
+        .locator('[data-sidebar-row]')
+        .filter({ hasText: 'E2E Bot' })
+        .first()
+        .click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Pin Bot' }).click()
+      await face.waitFor()
+      // Away from the Bot's chat, so its reply stays unread.
+      await bots.getByText('E2E side chat').first().click()
+      const response = await fetch(
+        `${stack.apiUrl}/agent/conversations/${channelId}/channel-messages`,
+        {
+          method: 'POST',
+          headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ teamId: stack.teamId, text: 'Any news? E2E_DELIVERY:pin-bubble' }),
+        },
+      )
+
+      if (!response.ok) throw new Error(`Posting failed: ${String(response.status)}`)
+      await until('the reply to show over the pinned face', async () => bubble.isVisible())
+      // The bubble takes the unread dot's place.
+      if ((await pins.locator('[aria-label="Unread reply"]').count()) !== 0)
+        throw new Error('The pinned face shows both the bubble and the dot')
+      await shot(page, 'pin-bubble-unread-light')
+      await face.click()
+      await transcriptPost(page, 'POSTED E2E_DELIVERY:pin-bubble').waitFor()
+      await until('the bubble to clear once read', async () => (await bubble.count()) === 0)
+      await shot(page, 'pin-bubble-read-light')
+      // Unpinned again, in the Bot's chat, for the scenarios after this one.
+      await face.click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Unpin Bot' }).click()
+      await face.waitFor({ state: 'detached' })
+    },
+  },
+  {
+    // #5730: a Bot with no chat is listed by its own session, unread; opening it opens a chat.
+    name: 'opening a Bot with no chat leaves nothing unread behind, in the list or on the server',
+    run: async (page, stack) => {
+      const call = async <T>(method: string, path: string, body?: object): Promise<T> => {
+        const response = await fetch(stack.apiUrl + path, {
+          method,
+          headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
+          ...(body ? { body: JSON.stringify({ teamId: stack.teamId, ...body }) } : {}),
+        })
+
+        if (!response.ok) throw new Error(`${method} ${path} answered ${String(response.status)}`)
+
+        return (await response.json()) as T
+      }
+      const bot = await call<{ sessionId: string }>('POST', '/agent/bots', {
+        title: 'Quiet Bot',
+        avatar: '07-ada',
+        agentRuntime: 'claude-code',
+      })
+
+      // A turn it ran on its own, by a Trigger say: no route makes one without an agent.
+      updateBot(stack, bot.sessionId, { $set: { activitySeq: 1 } })
+      const bots = page.getByRole('tabpanel', { name: 'Bots' })
+      const row = bots.locator('[data-sidebar-row]').filter({ hasText: 'Quiet Bot' })
+      const dot = row.locator('[aria-label="Unread reply"]')
+      const serverUnread = async () =>
+        (
+          await call<{ unread?: boolean }>(
+            'GET',
+            `/agent/conversations/${bot.sessionId}?teamId=${stack.teamId}&tail=1`,
+          )
+        ).unread
+
+      await page.getByRole('tab', { name: 'Bots' }).click()
+      await until('the Bot to list unread', async () => (await dot.count()) > 0)
+      await shot(page, 'unchatted-bot-unread-light')
+      await row.first().click()
+      await page.locator('[aria-placeholder="Message Quiet Bot"]').waitFor()
+      // Back to the E2E Bot's chat, where the scenarios after this one carry on.
+      await bots.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
+      let listed = -1
+      let unread: boolean | undefined
+
+      await until(
+        'Quiet Bot to read as read, in the list and on the server',
+        async () => {
+          listed = await dot.count()
+          unread = await serverUnread()
+
+          return listed === 0 && !unread
+        },
+        20_000,
+      ).finally(async () => {
+        console.log(
+          `Quiet Bot after opening: ${String(listed)} dots, server unread ${String(unread)}`,
+        )
+        await shot(page, 'unchatted-bot-opened-light')
+        await call('PATCH', `/agent/conversations/${bot.sessionId}/archive`, { archived: true })
+      })
     },
   },
   // Then, in the same Bot's chat, the model its sub-Task names.

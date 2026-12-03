@@ -1,7 +1,10 @@
 import { t } from '../../i18n/index.ts'
 
+import { composioEventSummary } from './composioEvent.ts'
 import { commonCronSummary } from './cronSummaryExtras.ts'
 import { utcTimeOfDayInZone, viewerTimeZone } from './cronTime.ts'
+
+import type { AgentTriggerComposio, AgentTriggerType } from '../../api/agent-trigger-types.ts'
 
 // ────────────────────── Cron preset model ──────────────────────
 // Two friendly modes + a raw escape hatch. Both modes parse back from an
@@ -131,13 +134,15 @@ export function pad2(n: number) {
  */
 export function scheduleSummary(
   trigger: {
-    triggerType?: 'cron' | 'webhook'
+    triggerType?: AgentTriggerType
     cronExpression?: string
     timeZone?: string
+    composio?: AgentTriggerComposio
   },
   timeZone: string = viewerTimeZone(),
   now: Date = new Date(),
 ): string {
+  if (trigger.triggerType === 'composio') return composioEventSummary(trigger.composio)
   if (trigger.triggerType !== 'cron') return t('Runs when its webhook receives a request')
   const expression = trigger.cronExpression?.trim()
 

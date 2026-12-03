@@ -28,7 +28,7 @@ struct ArchivedList: View {
                     .buttonStyle(.plain)
                 }
                 if store.archivedFailed {
-                    Button("Retry") { Task { await store.loadArchived(more: !store.archived.isEmpty) } }
+                    Button("Retry") { Task { await store.retryArchived() } }
                 } else if store.archivedHasMore {
                     Button("Load more") { Task { await store.loadArchived(more: true) } }
                 }

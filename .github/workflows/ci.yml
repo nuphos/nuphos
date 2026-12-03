@@ -3,14 +3,19 @@ name: CI
 on:
   pull_request:
   merge_group:
-  # Format, lint and the end-to-end job, so a regression two merged PRs create together,
-  # or one merged before its own end-to-end run finished, shows on main.
+  # Format and lint only, which also saves the ESLint caches pull requests read. The full
+  # suite, end-to-end included, runs nightly and before every release instead (see below).
   push:
     branches: [main]
+  # The macOS jobs of the full suite, on weekdays at 10:00 in Taiwan, while the maintainers'
+  # Mac is up. GitHub has fired this repository's cron hours late before, so the `macos`
+  # input below lets a Nuphos Trigger dispatch the same run.
+  schedule:
+    - cron: '0 2 * * 1-5'
   # Runs only the end-to-end job, on any branch: for evidence a pull request cannot carry.
-  # With `nightly`, only the full macOS package instead, since PRs and the queue build
-  # it only when a packaging input changes. A Nuphos Trigger dispatches that on main
-  # every night: GitHub fired this repository's cron hours late or not at all.
+  # With `nightly`, the full suite but the macOS jobs: every job regardless of what changed
+  # and every e2e shard. A Nuphos Trigger dispatches that on main every night: GitHub
+  # fired this repository's cron hours late or not at all.
   workflow_dispatch:
     inputs:
       real_disk:
@@ -18,17 +23,36 @@ on:
         type: boolean
         default: false
       nightly:
-        description: Build the full macOS package instead of running the end-to-end job
+        description: Run the full suite but the macOS jobs, instead of only the end-to-end job
         type: boolean
         default: false
+      macos:
+        description: Run only the macOS jobs of the full suite, as the weekday schedule does
+        type: boolean
+        default: false
+  # The release workflows run the full suite, the same as nightly, on the commit they
+  # release, so no release is cut from a commit that fails it.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check out and run the full suite on
+        type: string
+        required: true
+      # The one switch for every cache below: a release builds and tests from nothing, so no
+      # cache entry another run wrote can reach what it ships. Releases pass it anyway.
+      no_cache:
+        description: Restore and save no cache (rust-cache, setup-node, setup-bun, ESLint, buildx, openab)
+        type: boolean
+        default: true
 
 # Merge-group refs (gh-readonly-queue/main/pr-N-<sha>) are unique per group, so
 # queued runs never cancel each other; a PR's new push still cancels its old run.
-# A dispatched run has a group of its own, so a push to main does not cancel it.
-# A run on main is the only e2e run of what merged (the merge queue skips e2e), so the
-# next merge does not cancel it; GitHub keeps only the newest of the runs waiting behind it.
+# A dispatched or scheduled run has a group of its own, so a push to main does not cancel
+# it; so does a run a release calls, where github.event_name is the release's workflow_dispatch.
+# A run on main saves the ESLint caches pull requests read, so the next merge does not
+# cancel it; GitHub keeps only the newest of the runs waiting behind it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
@@ -38,6 +62,15 @@ permissions:
 # Most Linux jobs run on instabox-medium (amd64, outside the hosted-runner concurrency
 # limit). Only this repository's own code runs there; a fork's pull request stays
 # on GitHub's hosts.
+#
+# Three tiers, each summed up by the `ok` job, the one required check:
+# - pull requests and the merge queue run the fast checks for what changed (PRs also run
+#   the e2e shards a change reaches);
+# - nightly runs everything: the Linux jobs and e2e from the `nightly` dispatch, the macOS
+#   jobs from the weekday schedule (or the `macos` dispatch);
+# - every release (workflow_call) runs everything at once, on hosted Macs.
+# A Linux job runs in full mode when `inputs.nightly || inputs.ref`, a macOS job when
+# `inputs.ref || inputs.macos` or on the schedule.
 jobs:
   # Every PR in a merge group already passed format on pull_request, so the merge
   # queue skips it (a skipped job still satisfies its required check); it runs
@@ -45,15 +78,17 @@ jobs:
   # file past max-lines only together, and that must not reach main.
   format:
     name: Format (prettier --check)
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04-arm' }}
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || (inputs.nightly || inputs.ref)
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check formatting
@@ -65,7 +100,7 @@ jobs:
   dco:
     name: DCO
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04-arm' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - name: Skip in the merge queue
         if: github.event_name == 'merge_group'
@@ -73,6 +108,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           persist-credentials: false
       - name: Check DCO sign-offs
@@ -90,7 +126,7 @@ jobs:
   changes:
     name: Detect changed apps
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04-arm' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     outputs:
       # A version-only diff (a release PR) skips these; see the step below.
       backend: ${{ steps.filter.outputs.backend == 'true' && steps.bump.outputs.version_only != 'true' }}
@@ -106,11 +142,14 @@ jobs:
       e2e: ${{ steps.filter.outputs.e2e == 'true' && steps.bump.outputs.version_only != 'true' }}
       # Which of the six e2e lanes, 1 to 6, this run waits in; see the e2e job's concurrency.
       e2e_lane: ${{ steps.lane.outputs.lane }}
+      # What the diff changes, for the e2e job to run only the shards it reaches.
+      e2e_changed: ${{ steps.bump.outputs.changed }}
     steps:
       - id: lane
         run: echo "lane=$((GITHUB_RUN_ID % 6 + 1))" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
         id: filter
@@ -169,6 +208,7 @@ jobs:
               - '.github/workflows/ci.yml'
             dev_scripts:
               - 'scripts/**'
+              - '.github/workflows/ci.yml'
               - '.github/workflows/release-*.yml'
               - 'eslint.config.mjs'
               - 'eslint-rules/**'
@@ -234,21 +274,22 @@ jobs:
             esac
           done < "$RUNNER_TEMP/changed"
           echo "version_only=$only" | tee -a "$GITHUB_OUTPUT"
+          echo "changed=$(tr '\n' ' ' < "$RUNNER_TEMP/changed")" >> "$GITHUB_OUTPUT"
 
   ios:
     name: iOS (simulator build)
     needs: changes
     # Each PR in the merge queue already passed this; a Mac is too scarce to build it twice.
-    if: github.event_name != 'merge_group' && needs.changes.outputs.ios == 'true'
-    # Same-repo pull requests use the maintainers' Mac (label nuphos-m1), which has
-    # only Xcode 27.2; everything else keeps the hosted Xcode release-ios.yml uses.
-    # A fork's pull request never reaches that Mac: its job-started hook refuses it too.
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'nuphos-m1' || 'xcode-27' }}
+    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.ios == 'true') }}
+    runs-on: xcode-27
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios
     env:
-      DEVELOPER_DIR: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.1.app/Contents/Developer' }}
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Test runtime observations
         run: bash apps/ios/tests/run.sh
@@ -269,9 +310,9 @@ jobs:
   cli:
     name: CLI (fmt + clippy + test)
     needs: changes
-    if: needs.changes.outputs.cli == 'true'
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.cli == 'true') }}
     # The image ships rustup and a stable toolchain.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -279,7 +320,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
+      # Dependencies built on main by ci-cache.yml; a pull request only reads them.
+      - if: ${{ !inputs.no_cache }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/cli
+          shared-key: cli-linux
+          save-if: false
       - name: Format
         run: cargo fmt --check
       - name: Clippy
@@ -301,16 +350,32 @@ jobs:
     name: CLI (macOS clippy + test)
     needs: changes
     # Not in the merge queue: each PR already passed it, and macOS runners are scarce.
-    if: github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true'
-    # The keychain code (src/secret.rs) compiles only on macOS.
+    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true') }}
     runs-on: macos-15
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-cli-macos
     defaults:
       run:
         working-directory: apps/cli
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The maintainers' Macs have no Rust: install rustup, then the toolchain rust-toolchain.toml pins.
+      - name: Install Rust
+        run: |
+          command -v rustup > /dev/null && exit 0
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          "$HOME/.cargo/bin/rustup" toolchain install
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      # Saved only by a run on main, so pull requests share one copy instead of each writing its own.
+      - if: ${{ !inputs.no_cache }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/cli
+          shared-key: cli-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Test
@@ -330,16 +395,24 @@ jobs:
   skill-install:
     name: Skill installers (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.skill_install == 'true'
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref || inputs.macos || github.event_name == 'schedule') || needs.changes.outputs.skill_install == 'true') }}
     # Local runtimes run these scripts on macOS, the managed image on Linux.
     strategy:
       matrix:
         # The merge queue drops macOS: each PR already passed it, and macOS runners are scarce.
-        os: ${{ github.event_name == 'merge_group' && fromJSON('["ubuntu-24.04-arm"]') || fromJSON('["ubuntu-24.04-arm", "macos-15"]') }}
+        # Nightly splits the legs between the Linux dispatch and the macOS schedule; a dispatch
+        # that asks for both runs both.
+        os: >-
+          ${{ (github.event_name == 'merge_group' || inputs.nightly && !inputs.macos) && fromJSON('["ubuntu-24.04-arm"]') ||
+          (github.event_name == 'schedule' || inputs.macos && !inputs.nightly) && fromJSON('["macos-15"]') ||
+          fromJSON('["ubuntu-24.04-arm", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-skill-install-${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Test the github skill's install.sh
         run: bash apps/backend/src/lib/agent/builtin-skills/github-install.test.sh
@@ -347,8 +420,8 @@ jobs:
   openab:
     name: openab (clippy + test)
     needs: changes
-    if: needs.changes.outputs.openab == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-latest' }}
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.openab == 'true') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -356,10 +429,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       # The toolchain the Desktop and CLI releases build openab with (prepare.mjs).
       - name: Install Rust
         run: rustup toolchain install 1.99.0 --profile minimal --component clippy
+      # Dependencies built on main by ci-cache.yml; a pull request only reads them.
+      - if: ${{ !inputs.no_cache }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/runtime/openab
+          shared-key: openab
+          save-if: false
       - name: Clippy
         run: cargo +1.99.0 clippy --locked --workspace --features unified -- -D warnings
       - name: Test
@@ -371,8 +452,8 @@ jobs:
   backend:
     name: Backend (typecheck + test + docker build)
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-latest' }}
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.backend == 'true') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     # The runtime-state store's compare-and-set is a Lua script; its suite runs
     # only against a real Redis (TEST_REDIS_URL below).
@@ -386,6 +467,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -393,6 +475,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       # Tests must run on the Bun the production image ships, or a runtime
       # behavior change (e.g. http.Agent options) can pass CI and fail in prod.
       - name: Bun matches the backend image
@@ -402,15 +485,11 @@ jobs:
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
-      - name: Typecheck
-        working-directory: apps/backend
-        # tsc needs between 2 and 3 GB on this project; node's default heap on
-        # this runner is ~2 GB, so it OOMs (exit 134) with no type error to show.
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: bun run typecheck
       # Lint runs in its own job (backend-lint) so it overlaps these steps.
-      - name: Unit tests
+      # Unit tests run as parallel steps (one runner, no extra jobs), alongside the typecheck and
+      # MongoDB's start-up. Each process gets its own Redis database: the runtime-state store's
+      # suite flushes the one it is given.
+      - name: List the unit test suites
         working-directory: apps/backend
         # `mock.module` registrations are process-wide, so two suites mocking the
         # same module can answer each other's code: a turn one suite starts is
@@ -424,32 +503,67 @@ jobs:
         # automatically, which is what the previous hard-coded list could not do —
         # it let a new file silently join the shared process and break an
         # unrelated suite.
-        env:
-          TEST_REDIS_URL: redis://127.0.0.1:6379/0
         run: |
           CONTENDED='@/routes/agent|@/lib/identity|@/lib/agent/db|@/models|@/lib/slack/api|@/lib/slack/agent-bot|@/middleware/auth'
           # A suite that loads the whole app binds every route module's
           # middleware at once, so it is isolated too.
-          # The *.mongo.test.ts suites run in the next step, against the database.
+          # The *.mongo.test.ts suites run later, against the database.
           isolated=$(grep -rlE "mock\.module\('($CONTENDED)'|import\('@/index-app'\)" src --include='*.test.ts' --exclude='*.mongo.test.ts' | sort)
           shared=$(find src -name '*.test.ts' ! -name '*.mongo.test.ts' | sort | comm -23 - <(echo "$isolated"))
           echo "isolated suites:"; echo "$isolated" | sed 's/^/  /'
-          bun test $shared
-          for suite in $isolated; do
-            echo "::group::$suite"
-            bun test "$suite"
-            echo "::endgroup::"
-          done
-      # For the `*.mongo.test.ts` suites, which check what the database itself does
-      # with a document. Same image, rseq setting and single-node replica set as
-      # deploy/compose: transactions need one, and a service container takes no command.
-      - name: Start MongoDB
-        run: |
-          docker run -d --name mongo -p 27017:27017 -e GLIBC_TUNABLES=glibc.pthread.rseq=1 \
-            mongo:8.0.32 --replSet rs0 --bind_ip_all
-          timeout 120 bash -c 'until docker exec mongo mongosh --quiet --eval "
-            try { rs.status() } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] }) }
-            quit(db.hello().isWritablePrimary ? 0 : 1)"; do sleep 2; done'
+          # The shared suites split round-robin into four processes, one per vCPU.
+          mkdir -p "$RUNNER_TEMP/suites"
+          for i in 0 1 2 3; do awk -v i="$i" 'NR % 4 == i' <<< "$shared" > "$RUNNER_TEMP/suites/shared-$i"; done
+          echo "$isolated" > "$RUNNER_TEMP/suites/isolated"
+      - parallel:
+          - name: Typecheck
+            working-directory: apps/backend
+            # tsc needs between 2 and 3 GB on this project; node's default heap on
+            # this runner is ~2 GB, so it OOMs (exit 134) with no type error to show.
+            env:
+              NODE_OPTIONS: --max-old-space-size=4096
+            run: bun run typecheck
+          - name: Unit tests (1/4)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/0
+            run: bun test $(cat "$RUNNER_TEMP/suites/shared-0")
+          - name: Unit tests (2/4)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/1
+            run: bun test $(cat "$RUNNER_TEMP/suites/shared-1")
+          - name: Unit tests (3/4)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/2
+            run: bun test $(cat "$RUNNER_TEMP/suites/shared-2")
+          - name: Unit tests (4/4)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/3
+            run: bun test $(cat "$RUNNER_TEMP/suites/shared-3")
+          - name: Unit tests (isolated suites)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/4
+            run: |
+              for suite in $(cat "$RUNNER_TEMP/suites/isolated"); do
+                echo "::group::$suite"
+                bun test "$suite"
+                echo "::endgroup::"
+              done
+          # For the `*.mongo.test.ts` suites, which check what the database itself does
+          # with a document. Same image, rseq setting and single-node replica set as
+          # deploy/compose: transactions need one, and a service container takes no command.
+          # The unit tests never reach it: test-preload points them at an unreachable host.
+          - name: Start MongoDB
+            run: |
+              docker run -d --name mongo -p 27017:27017 -e GLIBC_TUNABLES=glibc.pthread.rseq=1 \
+                mongo:8.0.32 --replSet rs0 --bind_ip_all
+              timeout 120 bash -c 'until docker exec mongo mongosh --quiet --eval "
+                try { rs.status() } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] }) }
+                quit(db.hello().isWritablePrimary ? 0 : 1)"; do sleep 2; done'
       # Their own process: MONGODB_URI is read once, when the config module loads,
       # and the unit tests above must keep the unreachable address they are given.
       - name: Tests against a real MongoDB
@@ -469,6 +583,9 @@ jobs:
       - name: Check API schema is up-to-date
         working-directory: apps/backend
         run: bun run check:api
+      # The gha cache needs a buildx builder; the default docker driver cannot read it.
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      # Layers from main's ci-cache.yml run; a pull request reads them and writes none.
       - name: Build backend image (no push)
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
@@ -477,36 +594,40 @@ jobs:
           push: false
           load: false
           provenance: false
+          cache-from: ${{ !inputs.no_cache && 'type=gha,scope=backend-image' || '' }}
 
   # The Desktop app driven against a real backend, MongoDB, file store and OpenAB,
   # with a deterministic agent in place of a model: `bun run e2e`, the same command
   # a contributor runs. It runs on pull requests and on main after a merge; the merge
   # queue skips it (see `if`).
   e2e:
-    # The three parts of the main scenarios (E2E_SHARD in scripts/e2e/run.ts) and the suites
-    # that start a stack of their own run side by side; the first part keeps the check name
-    # and the `e2e` artifact.
-    name: Desktop against a real backend${{ matrix.part == '2' && ' (second half)' || matrix.part == 'bots' && ' (Bot chats)' || matrix.part == 'standalone' && ' (standalone suites)' || '' }}
+    # The five shards of the main scenarios (E2E_SHARD in scripts/e2e/shards.ts) and the suites
+    # that start a stack of their own run side by side; the first shard keeps the check name
+    # and the `e2e` artifact. On a pull request a shard the change cannot reach skips its
+    # steps (scripts/e2e/affected.ts).
+    name: Desktop against a real backend${{ matrix.part == 'standalone' && ' (standalone suites)' || matrix.part == 'bots' && ' (Bot chats)' || matrix.part != '1' && format(' ({0})', matrix.part) || '' }}
     strategy:
       fail-fast: false
       matrix:
-        part: ['1', '2', bots, standalone]
+        part: ['1', '1b', bots, '2', '2b', standalone]
     needs: changes
-    # On dispatch and push `changes` is skipped, which skips this job unless the condition says
-    # otherwise. Not in the merge queue: one flaky run there ejects the PR and rebuilds every
-    # group behind it. It is not a required check either (#2930), so a PR can merge before
-    # its own run fails; the run on main after the merge catches that.
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && !inputs.nightly || github.event_name == 'push' || github.event_name != 'merge_group' && needs.changes.outputs.e2e == 'true') }}
+    # On dispatch and workflow_call `changes` is skipped, which skips this job unless the
+    # condition says otherwise. In the merge queue the shards a group reaches are required
+    # through `ok`; on a pull request they run as advice and their result does not fail `ok`
+    # (#5695). Not on main after a merge: the nightly run and the run before each release cover
+    # every shard.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
     # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04' }}
-    # Trusted pull request runs share six Instabox lanes per part, at most 24 machines (#4152).
-    # The run on main after a merge, hosted real-disk and fork runs each get a group of their own.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04' }}
+    # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
+    # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
+    # their own: a queued group must not wait behind pull requests.
     concurrency:
-      group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || github.event_name == 'push' && format('main-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
+      group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
-    # The first two parts of the main scenarios take about 19 minutes each with openab from the
-    # cache, the Bot chats about 12 and the standalone leg about 6. A change to prepare.mjs or the
+    # The Bot chats take about 15 minutes with openab from the cache, the other shards of the
+    # main scenarios about 11 to 13 and the standalone leg about 9. A change to prepare.mjs or the
     # openab source misses that cache until it lands on main, and compiling openab adds about 6 minutes.
     timeout-minutes: 50
     permissions:
@@ -515,31 +636,45 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-        with:
-          version: 10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
+      # On a pull request or a merge group, whether the change reaches this shard; anything
+      # outside scripts/e2e reaches all of them. Other events run every shard.
+      - id: plan
+        name: Does the change reach this shard
+        env:
+          E2E_CHANGED: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e_changed || '' }}
+        run: bun scripts/e2e/affected.ts '${{ matrix.part }}'
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        if: steps.plan.outputs.run == 'true'
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.plan.outputs.run == 'true'
+        with:
+          node-version: 24
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
       # Ubuntu 24.04 keeps unprivileged user namespaces from Chrome, so the headless Chrome the
       # second computer drives cannot start its sandbox; our own runners do not restrict them.
       - name: Let Chrome start its sandbox
-        if: runner.environment == 'github-hosted'
+        if: steps.plan.outputs.run == 'true' && (runner.environment == 'github-hosted')
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Attested openab from openab-cache.yml on main; otherwise the next step compiles it.
       - id: openab
+        if: steps.plan.outputs.run == 'true' && !inputs.no_cache
         uses: ./.github/actions/openab-binaries
       # Always staged: the app runs its own local agents from it. A cache hit reuses that openab.
       - name: Stage the local runtime
+        if: steps.plan.outputs.run == 'true'
         working-directory: apps/desktop
         run: node local-runtime/prepare.mjs --targets linux-x64 --require
       - name: Install dependencies
+        if: steps.plan.outputs.run == 'true'
         run: |
           bun install --frozen-lockfile
           (cd apps/backend && bun install --frozen-lockfile)
@@ -548,17 +683,19 @@ jobs:
       # obscurely. Here rather than in its own job: the scenarios reach into the Desktop
       # sources, so they need the install above to resolve what those import.
       - name: Typecheck the scenarios
+        if: steps.plan.outputs.run == 'true'
         run: ./node_modules/.bin/tsc -p scripts/tsconfig.json
       # The scenarios' 60 s wait for MongoDB must not include a cold image pull (#3102).
       # Keep the tags in step with MONGO_IMAGE in scripts/e2e/stack.ts, STORAGE_IMAGE in storage.ts
       # and REDIS_IMAGE in replicas.ts.
       - name: Pull the MongoDB, file store and Redis images
+        if: steps.plan.outputs.run == 'true'
         run: |
           docker pull mongo:8.0.32
           docker pull rustfs/rustfs:1.0.0
           docker pull redis:7.4-alpine
       - name: Run isolated real-disk Desktop evidence
-        if: matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk
+        if: steps.plan.outputs.run == 'true' && (matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk)
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/real-disk-shots
           OPENAB: ${{ github.workspace }}/apps/desktop/build/local-runtime/linux-x64/openab
@@ -575,13 +712,10 @@ jobs:
           sudo mount -o loop "$disk" "$mountpoint"
           trap 'sudo umount "$mountpoint"; rm -f "$disk"; rmdir "$mountpoint" "$workdir"' EXIT
           sudo chown "$(id -u):$(id -g)" "$mountpoint"
-          # ext4 metadata consumes space too; size the filler from the actual filesystem.
-          fill_bytes=$(python3 -c 'import os,sys; s=os.statvfs(sys.argv[1]); print(int((s.f_blocks * 0.94 - (s.f_blocks - s.f_bfree)) * s.f_frsize))' "$mountpoint")
-          test "$fill_bytes" -gt 0
-          fallocate -l "$fill_bytes" "$mountpoint/fill"
+          # run-real-disk.ts fills the disk once Desktop has started (#5448).
           E2E_DISK_HOME="$mountpoint" E2E_DISK_FILL="$mountpoint/fill" xvfb-run --auto-servernum bun scripts/e2e/run-real-disk.ts
       - name: Upload real-disk screenshots
-        if: always() && matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk
+        if: steps.plan.outputs.run == 'true' && (always() && matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: real-disk-screenshots
@@ -595,14 +729,22 @@ jobs:
           if-no-files-found: warn
       # Its own run, so a failure in the shared scenarios cannot mask a missing path.
       - name: Check every way into the product
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-entry-points
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           xvfb-run --auto-servernum bun run e2e:entry-points
+      # A computer with its own Claude Code on PATH, as a developer's has: the run must not start it.
+      - name: Leave this computer's agent CLIs alone
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-host-cli
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          xvfb-run --auto-servernum bun run e2e:host-cli
       - name: Run the end-to-end scenarios
-        if: matrix.part != 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part != 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e
           E2E_SHARD: ${{ matrix.part }}
@@ -610,7 +752,7 @@ jobs:
           mkdir -p "$E2E_ARTIFACTS"
           xvfb-run --auto-servernum bun run e2e
       - name: Run Bot onboarding lifecycle scenarios
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-onboarding
         run: |
@@ -618,7 +760,7 @@ jobs:
           xvfb-run --auto-servernum bun run e2e:bot-onboarding
       # How fast a chat shows after its row is clicked, against the budgets in run-chat-switch.ts.
       - name: Time chat switches
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-chat-switch
         run: |
@@ -626,14 +768,14 @@ jobs:
           xvfb-run --auto-servernum bun run e2e:chat-switch
       # A stack of its own: it restarts its backend for the session-home sweep (#4265).
       - name: Remove an archived Task's home from its computer
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-session-homes
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun run e2e:session-homes
       - name: Redact a key a tool prints in the live stream
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-printed-key
         run: |
@@ -641,15 +783,22 @@ jobs:
           bun run e2e:printed-key
       # Resetting an added agent's sign-in (#2648), asked for through Redis as a replica does.
       - name: Reset an added agent's sign-in
-        if: matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk)
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-agent-reset
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun run e2e:agent-reset
+      - name: A late-acknowledged steer reaches a busy Bot once
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-steer-ack
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun scripts/e2e/run-steer-ack.ts
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: always()
+        if: always() && steps.plan.outputs.run == 'true'
         with:
           name: e2e${{ matrix.part != '1' && format('-{0}', matrix.part) || '' }}
           path: |
@@ -674,6 +823,12 @@ jobs:
             ${{ runner.temp }}/e2e-agent-reset
             !${{ runner.temp }}/e2e-agent-reset/mongo
             !${{ runner.temp }}/e2e-agent-reset/sign-in
+            ${{ runner.temp }}/e2e-steer-ack
+            !${{ runner.temp }}/e2e-steer-ack/mongo
+            !${{ runner.temp }}/e2e-steer-ack/sign-in
+            ${{ runner.temp }}/e2e-host-cli
+            !${{ runner.temp }}/e2e-host-cli/mongo
+            !${{ runner.temp }}/e2e-host-cli/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
@@ -681,11 +836,12 @@ jobs:
   desktop-checks:
     name: Desktop (typecheck, tests, build)
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04-arm' }}
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.desktop == 'true') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -693,7 +849,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
         working-directory: apps/desktop
@@ -713,6 +869,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       - name: Run sidebar UI tests in isolated processes
         working-directory: apps/desktop
         run: pnpm test:ui
@@ -734,21 +891,24 @@ jobs:
   # it changes a packaging input or the addon (desktop_package); every other
   # desktop change is checked by the Linux job above, and its skipped Mac job
   # still passes the required check. The full package runs on main every
-  # night, so what only the Mac catches shows up within a day.
+  # weekday and before each release, so what only the Mac catches shows up within a day.
   # Staging and electron-builder are skipped in the queue: the PR already
   # packaged the same inputs.
   desktop:
     name: Desktop (Nuphos macOS package)
     needs: changes
-    # On the nightly dispatch `changes` is skipped; !cancelled() keeps this job running.
+    # In full mode `changes` is skipped; !cancelled() keeps this job running.
     if: >-
-      ${{ !cancelled() && (inputs.nightly ||
+      ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') ||
       (github.event_name != 'merge_group' && needs.changes.outputs.desktop == 'true' &&
       needs.changes.outputs.desktop_package == 'true')) }}
     runs-on: macos-26
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-desktop
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -756,13 +916,15 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
       - name: Run tests
-        timeout-minutes: 3
+        # The hosted Mac takes 2 to 3 minutes here, where the swiftc builds in
+        # mac-screen-host.test.mjs run; 3 minutes left no room for a slow runner.
+        timeout-minutes: 5
         working-directory: apps/desktop
         run: pnpm test
       # On macOS this also compiles the native addon (apps/desktop/native).
@@ -782,7 +944,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       # Nobody watches the nightly run, so a failure is posted to the maintainers.
       - name: Report a failed nightly run
-        if: failure() && inputs.nightly
+        if: failure() && (github.event_name == 'schedule' || inputs.macos)
         env:
           WEBHOOK: ${{ secrets.NIGHTLY_MACOS_FAILURE_WEBHOOK }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -797,12 +959,13 @@ jobs:
     name: Backend lint
     needs: changes
     # On push, changes is skipped, so !cancelled() keeps this job from skipping with it.
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.backend == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-latest' }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.nightly || inputs.ref) || needs.changes.outputs.backend == 'true') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       # ESLint's plugin set needs `Set.prototype.union` (Node 22+).
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -811,9 +974,21 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
+      # ESLint skips a file whose content and config are unchanged since the cached run.
+      # A type-aware rule can change its verdict on a file when another file changes, so
+      # only pull requests read the cache: main and the merge queue lint every file, and
+      # main saves what it linted for the pull requests after it.
+      - name: Restore the ESLint cache
+        if: github.event_name == 'pull_request' && !inputs.no_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/backend/.eslintcache
+          key: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
+          restore-keys: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-
       - name: Lint
         working-directory: apps/backend
         # BLOCKING. Errors are at zero here; warnings do not fail the run.
@@ -821,18 +996,25 @@ jobs:
         # needs the same heap bump as the backend Typecheck step.
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-        run: bun run lint
+        run: bun run lint --cache --cache-strategy content --cache-location .eslintcache
+      - name: Save the ESLint cache
+        if: github.event_name == 'push' && !inputs.no_cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/backend/.eslintcache
+          key: eslint-backend-${{ hashFiles('apps/backend/bun.lock', 'apps/backend/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
 
   # Lint does not depend on macOS, so it runs on Linux instead of the macOS
   # runner the desktop package needs.
   desktop-lint:
     name: Desktop lint
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.desktop == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04-arm' }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.nightly || inputs.ref) || needs.changes.outputs.desktop == 'true') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -840,11 +1022,22 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
+      # ESLint skips a file whose content and config are unchanged since the cached run.
+      # A type-aware rule can change its verdict on a file when another file changes, so
+      # only pull requests read the cache: main and the merge queue lint every file, and
+      # main saves what it linted for the pull requests after it.
+      - name: Restore the ESLint cache
+        if: github.event_name == 'pull_request' && !inputs.no_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/desktop/.eslintcache
+          key: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
+          restore-keys: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-
       - name: Lint
         working-directory: apps/desktop
         # BLOCKING. Errors are at zero here; warnings do not fail the run. Runs
@@ -852,16 +1045,23 @@ jobs:
         # typecheck.
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-        run: pnpm lint
+        run: pnpm lint --cache --cache-strategy content --cache-location .eslintcache
+      - name: Save the ESLint cache
+        if: github.event_name == 'push' && !inputs.no_cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/desktop/.eslintcache
+          key: eslint-desktop-${{ hashFiles('apps/desktop/pnpm-lock.yaml', 'apps/desktop/eslint.config.*', 'eslint.config.mjs', 'eslint-rules/**') }}-${{ github.sha }}
 
   dev-scripts:
     name: Dev scripts
     needs: changes
-    if: needs.changes.outputs.dev_scripts == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04-arm' }}
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.dev_scripts == 'true') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -869,6 +1069,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Lint scripts/
@@ -884,6 +1085,8 @@ jobs:
         run: node --test scripts/release-workflows.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
+      - name: Test that the release workflows use no cache
+        run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
         run: node --test scripts/compare-ios-ui-results.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
@@ -900,11 +1103,12 @@ jobs:
   lint-config-integrity:
     name: Lint config integrity
     needs: changes
-    if: needs.changes.outputs.lint_config == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04-arm' }}
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.lint_config == 'true') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
@@ -915,6 +1119,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       # Every config is loaded for real, so every config's plugins must be on
       # disk. Nothing is built or typechecked here — installs are the whole cost.
       - name: Install root dependencies
@@ -935,11 +1140,12 @@ jobs:
   import-cycles:
     name: Import cycles
     needs: changes
-    if: needs.changes.outputs.import_cycles == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'instabox-medium' || 'ubuntu-24.04-arm' }}
+    if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.import_cycles == 'true') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -947,6 +1153,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
       # madge parses the sources itself, so only the root toolchain is needed —
       # no app install, no type program. The whole job is a few seconds.
       - name: Install dependencies
@@ -958,3 +1165,58 @@ jobs:
       # never fired on a `.ts` file.
       - name: Check import cycles
         run: bun run check:cycles
+
+  # The one required check. Pull requests and the merge queue need the fast checks that ran
+  # to pass (a job skipped because nothing it covers changed counts as passing); full mode,
+  # nightly and before a release, needs every job to pass.
+  ok:
+    name: ok
+    needs:
+      - format
+      - dco
+      - changes
+      - ios
+      - cli
+      - cli-macos
+      - skill-install
+      - openab
+      - backend
+      - e2e
+      - desktop-checks
+      - desktop
+      - backend-lint
+      - desktop-lint
+      - dev-scripts
+      - lint-config-integrity
+      - import-cycles
+    if: always()
+    # It only reads the results of the jobs it waits for.
+    timeout-minutes: 5
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    steps:
+      - name: Check the results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          FULL: ${{ (inputs.nightly || inputs.ref || inputs.macos || github.event_name == 'schedule') && 'true' || 'false' }}
+          # The checks the main ruleset required one by one before this job replaced them.
+          REQUIRED: >-
+            ["format", "changes", "ios", "cli", "backend", "desktop", "dev-scripts",
+            "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
+            "desktop-checks"]
+          # What a merge group must also pass: the e2e shards it reaches. A shard the group cannot
+          # reach skips its steps and passes; a cancelled or failed one fails the group (#5695).
+          QUEUE: ${{ github.event_name == 'merge_group' && 'true' || 'false' }}
+          QUEUE_REQUIRED: '["e2e"]'
+        run: |
+          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" \
+            --argjson queue "$QUEUE" --argjson queued "$QUEUE_REQUIRED" '
+            ($required + (if $queue then $queued else [] end)) as $required
+            | to_entries[]
+            | select($full or (.key | IN($required[])))
+            | select(.value.result | IN("success", "skipped") | not)
+            | "\(.key): \(.value.result)"' <<< "$NEEDS")"
+          if [ -n "$bad" ]; then
+            while IFS= read -r line; do echo "::error::$line"; done <<< "$bad"
+            exit 1
+          fi
+          echo "Every job that has to pass passed."

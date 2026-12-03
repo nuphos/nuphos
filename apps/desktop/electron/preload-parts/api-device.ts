@@ -17,6 +17,8 @@ export const deviceApi = {
   deviceGetIdentity: () => ipcRenderer.invoke('device:getIdentity'),
   deviceSetLabel: (label: string) => ipcRenderer.invoke('device:setLabel', label),
   stopDockTabWatch: (tabId: string) => ipcRenderer.send('dock:stopWatch', tabId),
+  agentTabOnScreen: (tabId: string, shown: boolean) =>
+    ipcRenderer.send('browser:agentTabOnScreen', tabId, shown),
   deviceListAudit: (before?: string) => ipcRenderer.invoke('device:listAudit', before),
   localRuntimeSubmitClaudeLoginCode: (code: string) =>
     ipcRenderer.invoke('localRuntime:submitClaudeLoginCode', code),
@@ -25,9 +27,15 @@ export const deviceApi = {
     ipcRenderer.invoke('localRuntime:applyApiKey', provider, key),
   /** The key goes only to the main process, which keeps it in the OS credential store. */
   localRuntimeSetCustomProvider: (
-    provider: 'claude-code' | 'codex',
-    value: { baseUrl: string; apiKey?: string; models: string[] } | null,
-  ) => ipcRenderer.invoke('localRuntime:setCustomProvider', provider, value),
+    provider: 'claude-code' | 'codex' | 'opencode',
+    value: { baseUrl: string; apiKey?: string; models: string[]; type?: 'azure' } | null,
+    instanceId?: string,
+  ) => ipcRenderer.invoke('localRuntime:setCustomProvider', provider, value, instanceId),
+  localRuntimeCheckCustomProvider: (
+    provider: 'claude-code' | 'codex' | 'opencode',
+    value: { baseUrl: string; apiKey?: string; models: string[]; type?: 'azure' },
+    instanceId?: string,
+  ) => ipcRenderer.invoke('localRuntime:checkCustomProvider', provider, value, instanceId),
   localRuntimeStartClaudeLogin: () => ipcRenderer.invoke('localRuntime:startClaudeLogin'),
   localRuntimeStartCodexLogin: () => ipcRenderer.invoke('localRuntime:startCodexLogin'),
   localRuntimeCancelClaudeLogin: () => ipcRenderer.invoke('localRuntime:cancelClaudeLogin'),
@@ -43,6 +51,7 @@ export const deviceApi = {
     return () => ipcRenderer.off('localRuntime:state', handler)
   },
   localRuntimeRefresh: () => ipcRenderer.invoke('localRuntime:refresh'),
+  localRuntimeFindInstalled: () => ipcRenderer.invoke('localRuntime:findInstalled'),
   localRuntimeRefreshModels: (pickerOpened?: boolean) =>
     ipcRenderer.invoke('localRuntime:refreshModels', pickerOpened),
   localRuntimeUpdateAgent: (provider: string) =>
@@ -103,6 +112,14 @@ export const deviceApi = {
   ) => ipcRenderer.invoke('box:createAgent', deviceId, teamId, provider, label),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     ipcRenderer.invoke('box:removeAgent', deviceId, teamId, instanceId, offline),
+  boxVaultTokens: (deviceId: string, teamId: string, instanceId?: string) =>
+    ipcRenderer.invoke('box:vaultTokens', deviceId, teamId, instanceId),
+  boxUseVaultToken: (
+    deviceId: string,
+    teamId: string,
+    instanceId: string,
+    token: { owner: string; item: string } | null,
+  ) => ipcRenderer.invoke('box:useVaultToken', deviceId, teamId, instanceId, token),
   boxRenameAgent: (deviceId: string, teamId: string, agent: string, label: string) =>
     ipcRenderer.invoke('box:renameAgent', deviceId, teamId, agent, label),
   boxRename: (deviceId: string, teamId: string, label: string) =>

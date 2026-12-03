@@ -41,4 +41,5 @@
     <string name="iam" translatable="false">IAM</string>
     <string name="auto_mode">Auto Mode</string>
     <string name="bypass_permissions">Bypass Permissions</string>
+    <string name="shell_desktop_trackpad">Drag to move the pointer. Tap to click, two fingers to scroll.</string>
 </resources>

@@ -23,6 +23,7 @@
     <string name="agent_no_search_matches">沒有符合搜尋的任務。</string>
     <string name="agent_start_task_beside">在此清單旁的窗格中開始任務。</string>
     <string name="agent_load_more_tasks">載入更多任務</string>
+    <string name="agent_load_more">載入更多</string>
     <string name="agent_sub_agent_level">子 Agent 第 %1$d 層</string>
     <string name="agent_rename">重新命名</string>
     <string name="agent_watch">關注</string>
@@ -42,6 +43,7 @@
     </plurals>
     <string name="agent_unread_reply">未讀回覆</string>
     <string name="agent_archived">已封存</string>
+    <string name="agent_no_project">無專案</string>
     <string name="agent_unlink_task_title">要取消連結任務嗎？</string>
     <string name="agent_unlink_task_body">「%1$s」將在任務清單中單獨顯示。它的訊息與共用權限不會改變。</string>
     <string name="agent_select_runtime_before_start">開始新的 Agent 前，請先選擇可用的執行環境。</string>

@@ -14,6 +14,7 @@ import { readThisComputerFile, resolveThisComputerFile } from './linked-file.ts'
 import { installAgentCli } from './local-runtime/agent-cli-install.ts'
 import { latestAgentCliVersions, updateAgentCli } from './local-runtime/agent-cli-update.ts'
 import { refreshRunningModels } from './local-runtime/agent-models.ts'
+import { findInstalledAgents } from './local-runtime/installed-scan.ts'
 import {
   cancelLocalClaudeLogin,
   cancelLocalCodexLogin,
@@ -25,6 +26,7 @@ import {
   submitLocalClaudeLoginCode,
   applyLocalApiKey,
   setLocalCustomProvider,
+  checkLocalCustomProvider,
   userEnv,
 } from './local-runtime/index.ts'
 import { setSleepPreferences } from './local-runtime/sleep-prevention-electron.ts'
@@ -52,8 +54,18 @@ export const deviceChannels = {
   'localRuntime:cancelClaudeLogin': () => cancelLocalClaudeLogin(),
   'localRuntime:applyApiKey': (_e: unknown, provider: unknown, key: unknown) =>
     applyLocalApiKey(provider, key),
-  'localRuntime:setCustomProvider': (_e: unknown, provider: unknown, value: unknown) =>
-    setLocalCustomProvider(provider, value),
+  'localRuntime:setCustomProvider': (
+    _e: unknown,
+    provider: unknown,
+    value: unknown,
+    instanceId?: unknown,
+  ) => setLocalCustomProvider(provider, value, instanceId),
+  'localRuntime:checkCustomProvider': (
+    _e: unknown,
+    provider: unknown,
+    value: unknown,
+    instanceId?: unknown,
+  ) => checkLocalCustomProvider(provider, value, instanceId),
   'localRuntime:setSleepPreferences': (_e: unknown, value: unknown) => setSleepPreferences(value),
   'localRuntime:getState': () => getLocalRuntimeState(),
   'atlas:readLinkedFile': async (_e: unknown, ...args: [string, string, string, string]) => {
@@ -85,6 +97,8 @@ export const deviceChannels = {
     await shell.openExternal(pathToFileURL(target).href)
   },
   'localRuntime:refresh': () => refreshLocalRuntime(),
+  // Read-only: which runtimes are on this computer, even where detection is off.
+  'localRuntime:findInstalled': async () => findInstalledAgents(await userEnv()),
   // An opened model picker: true when a running agent's list changed.
   'localRuntime:refreshModels': (_event: unknown, pickerOpened?: boolean) =>
     refreshRunningModels(pickerOpened === true),

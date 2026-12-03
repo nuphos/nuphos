@@ -1,0 +1,165 @@
+package ai.nuphos.android.ui.onboarding
+
+import android.content.Context
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import ai.nuphos.android.BuildConfig
+import ai.nuphos.android.R
+import ai.nuphos.android.data.BackendOrigin
+import ai.nuphos.android.data.NuphosApi
+import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.session.LaunchLists
+import ai.nuphos.android.session.MobileOnboardingGate
+import ai.nuphos.android.session.MobileOnboardingSwitch
+import ai.nuphos.android.ui.login.SplashScreen
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
+private enum class EntryPhase { Checking, Onboarding, Home }
+
+/**
+ * What a signed-in account sees once it has agreed to AI data sharing: Home, or first the cloud tour,
+ * for a new Nuphos Cloud account ([MobileOnboardingGate]). As iOS `MobileOnboardingEntry`. AI data
+ * sharing is asked before this, by NuphosRoot, so the tour never asks again. An account that already
+ * has a workspace, or whose check cannot complete, goes straight Home.
+ *
+ * The tour follows the system language: iOS's in-tour language picker is not ported, since Android
+ * already lets each app pick its language in system settings.
+ */
+@Composable
+internal fun MobileOnboardingEntry(
+    user: NuphosUser,
+    token: String,
+    currentToken: () -> String?,
+    onSignOut: () -> Unit,
+    home: @Composable () -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    val account = remember(user.id, token) { MobileOnboardingGate.account(BackendOrigin.forToken(token), user.id) }
+    // A debug launch can open the tour on a page, without the gate (MobileOnboardingSwitch).
+    val forcedPage = remember { MobileOnboardingSwitch.tourPage }
+    var phase by rememberSaveable(account) {
+        mutableStateOf(if (forcedPage != null) EntryPhase.Onboarding else knownPhase(context, account, token) ?: EntryPhase.Checking)
+    }
+
+    LaunchedEffect(account) {
+        if (phase != EntryPhase.Checking) return@LaunchedEffect
+        phase = check(context, account, token, currentToken)
+    }
+
+    AnimatedContent(
+        targetState = phase,
+        transitionSpec = { fadeIn(tween(250, easing = EaseOut)) togetherWith fadeOut(tween(250, easing = EaseOut)) },
+        label = "onboarding-entry",
+    ) { shown ->
+        when (shown) {
+            EntryPhase.Checking -> SplashScreen(Modifier.testTag("onboarding.checking"))
+            EntryPhase.Onboarding -> CloudOnboardingTour(
+                more = { MoreMenu(onSignOut) },
+                onFinish = {
+                    // Finishing the tour settles this account; a tour a debug launch forced open does not.
+                    if (forcedPage == null) MobileOnboardingGate.Settled.preferences(context).settle(account)
+                    phase = EntryPhase.Home
+                },
+                startPage = forcedPage ?: 0,
+            )
+            EntryPhase.Home -> home()
+        }
+    }
+}
+
+/** Home without a network read: the entry off, a server with no free computer, a settled account, or one with a workspace last launch. */
+private fun knownPhase(context: Context, account: String, token: String): EntryPhase? {
+    if (token.isEmpty()) return EntryPhase.Home
+    val switch = MobileOnboardingSwitch
+    val settled = MobileOnboardingGate.Settled.preferences(context)
+    val known = MobileOnboardingGate.known(
+        enabled = switch.enabled,
+        origin = BackendOrigin.forToken(token),
+        anyServer = switch.anyServer,
+        settled = settled.contains(account),
+        launchCached = switch.enabled && LaunchLists.preferences(context).read(token) != null,
+    ) ?: return null
+    if (known.settle) settled.settle(account)
+    return EntryPhase.Home
+}
+
+/** Short timeouts: an existing account waits on this once, and a slow answer goes Home. */
+private suspend fun check(context: Context, account: String, token: String, currentToken: () -> String?): EntryPhase {
+    val decision = coroutineScope {
+        val teams = async { orNull { NuphosApi.onboardingTeams(token, timeoutSeconds = 10) } }
+        val invitations = async { orNull { NuphosApi.pendingInvitations(token, timeoutSeconds = 10) } }
+        MobileOnboardingGate.decide(teams.await(), invitations.await())
+    }
+    if (currentToken() != token) return EntryPhase.Home
+    return when (decision) {
+        MobileOnboardingGate.Decision.Onboard -> EntryPhase.Onboarding
+        is MobileOnboardingGate.Decision.Home -> {
+            if (decision.settle) MobileOnboardingGate.Settled.preferences(context).settle(account)
+            EntryPhase.Home
+        }
+    }
+}
+
+private suspend fun <T> orNull(read: suspend () -> T): T? = try {
+    read()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
+}
+
+@Composable
+private fun MoreMenu(onSignOut: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag("onboarding.more")) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.onboarding_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            // Back to sign-in, where another account can be used: not destructive, so not red.
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.onboarding_switch_account)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+                onClick = { open = false; onSignOut() },
+            )
+            HorizontalDivider()
+            // The menu's quiet footer, for support.
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(R.string.onboarding_version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                },
+                onClick = {},
+                enabled = false,
+            )
+        }
+    }
+}

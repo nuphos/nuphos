@@ -9,13 +9,14 @@ export const OPENAB_PROVIDERS = [
   'dsh',
   'pi',
   'cursor',
+  'codebuddy',
 ] as const
 
 export type OpenAbProvider = (typeof OPENAB_PROVIDERS)[number]
 
-/** The agents a runtime image is published for: Pi and Cursor run only on a computer so far. */
+/** The agents a runtime image is published for: Pi, Cursor and CodeBuddy run only on a computer so far. */
 export const IMAGE_PROVIDERS = OPENAB_PROVIDERS.filter(
-  (provider) => provider !== 'pi' && provider !== 'cursor',
+  (provider) => !['pi', 'cursor', 'codebuddy'].includes(provider),
 )
 
 // `shim`: the agent speaks ACP itself and the image's ACP shim adds the Nuphos layer
@@ -38,6 +39,7 @@ const PROVIDERS: Record<
   dsh: { label: 'DeepSeek Harness', errorPrefix: 'dsh', short: 'dsh', shim: true },
   pi: { label: 'Pi', errorPrefix: 'pi', short: 'pi', shim: true },
   cursor: { label: 'Cursor', errorPrefix: 'cursor', short: 'cursor', shim: true },
+  codebuddy: { label: 'CodeBuddy', errorPrefix: 'codebuddy', short: 'codebuddy', shim: true },
 }
 
 export function isOpenAbProvider(value: unknown): value is OpenAbProvider {

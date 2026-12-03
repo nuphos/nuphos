@@ -34,7 +34,7 @@ final class DesktopSession {
     /// The canvas's size in points, which a fitted window takes at one Mac point per point.
     @ObservationIgnored private var pane = CGSize.zero
     @ObservationIgnored private var fitTask: Task<Void, Never>?
-    /// The display the runtime gave this session; a Mac's own screen is always 0.
+    /// The display the runtime gave this session; a computer's own screen (a Mac's, or Linux's) is always 0.
     private(set) var display: Int?
     var isMacScreen: Bool { display == 0 }
     /// Modifiers tapped on the key row, held for the next key or click.
@@ -78,17 +78,20 @@ final class DesktopSession {
 
     /// A display already open, as a `computer` question's: watched without opening the session's own.
     @ObservationIgnored private let given: Int?
+    /// The computer that display is on, when a `computer` question hands over another computer than the conversation's own.
+    @ObservationIgnored private let device: String?
     /// Take the desktop over as soon as it shows, once: a `computer` question's Take over.
     @ObservationIgnored var takesOver = false
     /// A `computer` question's takeover: its computer, named above the desktop, and I'm done, which answers it.
     @ObservationIgnored var handOff: (computer: String, done: () -> Void)?
 
-    init(teamId: String, sessionId: String, token: String, browserTab: (id: String, size: CGSize)? = nil, display: Int? = nil) {
+    init(teamId: String, sessionId: String, token: String, browserTab: (id: String, size: CGSize)? = nil, display: Int? = nil, device: String? = nil) {
         self.teamId = teamId
         self.sessionId = sessionId
         self.token = token
         self.browserTab = browserTab
         given = display
+        self.device = device
         frames.show = { [weak self] image in self?.show(image) }
     }
 
@@ -158,6 +161,8 @@ final class DesktopSession {
             let display = if let given { given } else { try await Self.open(token: token, teamId: teamId, sessionId: sessionId) }
             self.display = display
             components = URLComponents(url: NuphosAPI.baseURL(for: token).appending(path: "teams/\(teamId)/runtime-desktop/\(sessionId)/\(display)"), resolvingAgainstBaseURL: false)!
+            // Display numbers are per computer, so another computer's is named.
+            if let device { components.queryItems = [URLQueryItem(name: "device", value: device)] }
         }
         components.scheme = components.scheme == "http" ? "ws" : "wss"
         var request = URLRequest(url: components.url!)

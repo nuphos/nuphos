@@ -96,7 +96,8 @@ export const formScenario = {
       await page.keyboard.type(`fill the form E2E_FORM:${site} E2E_DELIVERY:form`)
       await page.keyboard.press('Enter')
 
-      await page.getByText(`Details needed for ${site}`).waitFor()
+      // A chat opened before stays mounted but hidden (#4507), with its own copy of the card.
+      await page.getByText(`Details needed for ${site}`).filter({ visible: true }).waitFor()
       // #3397: the person types while the agent's turn still runs, and the turn ends under them.
       await field(page, 'ID number').fill(ID)
       await field(page, 'Date of birth').fill(BIRTH)
@@ -120,7 +121,7 @@ export const formScenario = {
         (await field(page, 'Date of birth').inputValue()) === BIRTH
 
       if (!kept) throw new Error('The card lost what was typed when the turn ended')
-      await page.getByRole('button', { name: 'Send securely' }).click()
+      await page.getByRole('button', { name: 'Send securely' }).filter({ visible: true }).click()
       // Submitting the card is all the person does: the agent carries on from the saved files.
       await until('the agent to fill the form', async () => events().length === 2)
 

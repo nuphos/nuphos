@@ -1,3 +1,5 @@
+import { isToolApproval } from '../../lib/runtimeExecution.ts'
+
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 
 /** A tool call the Bot's turn waits on, for its owner to allow or reject. */
@@ -19,7 +21,7 @@ export function pendingToolApprovals(
   const tools = runtimeState?.tools ?? []
 
   return (runtimeState?.requests ?? [])
-    .filter((request) => request.kind === 'agent-permission' && request.ref)
+    .filter(isToolApproval)
     .map((request) => ({
       waitId: request.waitId,
       toolCallId: request.ref!,

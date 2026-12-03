@@ -10,7 +10,6 @@ enum ChannelPostTests {
         putsATimeAboveAPostAfterAPause()
         keepsSendingPostsUntilTheChatReturnsThem()
         placesPausedLinesAndTypingInOrder()
-        readsWhereAHeldAccountIsVerified()
         placesQuestionsWhereTheyWereAsked()
         decodesChatsFromTheList()
         renamingTheBotChangesTheRevision()
@@ -19,6 +18,8 @@ enum ChannelPostTests {
         readsInboxAnswersAsTheAnswerersPosts()
         marksTheLastAnswerOfEachInboxCard()
         readsBotPresence()
+        offersOnlyMyBotsNotHereYet()
+        saysWhatLeavingDoes()
         print("Chat posts, runs, sending and timeline passed")
     }
 
@@ -189,30 +190,15 @@ enum ChannelPostTests {
         precondition(sent.map(\.id) == ["time.old", "post.old", "time.s", "post.s"] && returned.map(\.id) == sent.map(\.id))
     }
 
-    /// #3967: the portal Anthropic named for a held account, for Verify with Anthropic.
-    private static func readsWhereAHeldAccountIsVerified() {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let held = try! decoder.decode(AgentConversationDetail.TimelineEvent.self, from: Data(
-            #"{"at":"2026-11-20T05:00:00Z","text":"Ops couldn’t reply.","kind":"agent_reply_failed","agentId":"bot-1","cause":"usage_limit","verifyUrl":"https://portal.anthropic.com/verify"}"#.utf8))
-        precondition(held.verifyUrl == URL(string: "https://portal.anthropic.com/verify"))
-        let other = try! decoder.decode(AgentConversationDetail.TimelineEvent.self, from: Data(
-            #"{"at":"2026-11-20T05:00:00Z","text":"Ops couldn’t reply.","kind":"agent_reply_failed"}"#.utf8))
-        precondition(other.verifyUrl == nil)
-    }
-
     private static func placesPausedLinesAndTypingInOrder() {
         let paused = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 2.5), text: "Agents paused", kind: "agents_paused")
         let joined = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 1.5), text: "Clark joined")
-        let failed = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 3.5), text: "Ops couldn’t reply.", kind: "agent_reply_failed")
+        // A kind this client does not show, such as an older server's agent_reply_failed, adds no row.
+        let unknown = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 3.5), text: "Ops couldn’t reply.", kind: "agent_reply_failed")
         let typing = [ChannelAgent(sessionId: "agent-1", title: "Ops", ownerId: "me")]
         let items = ChannelPost.items(posts: [post("a", "x", at: 1), post("b", "x", at: 2), post("c", "x", at: 3)],
-                                      events: [paused, joined, failed], typing: typing)
-        precondition(items.map(\.id) == ["time.a", "post.a", "post.b", "paused.2.5", "post.c", "paused.3.5", "typing"])
-        // The newest line, after the last post, offers the fix.
-        precondition(items[5].item == .replyFailed(failed, actionable: true))
-        let older = ChannelPost.items(posts: [post("d", "x", at: 4)], events: [failed], typing: [])
-        precondition(older.contains { $0.item == .replyFailed(failed, actionable: false) })
+                                      events: [paused, joined, unknown], typing: typing)
+        precondition(items.map(\.id) == ["time.a", "post.a", "post.b", "paused.2.5", "post.c", "typing"])
         precondition(items.last?.item == .typing(typing))
         // The line between two posts does not split their sender's run.
         precondition(firsts(items) == ["a"])
@@ -284,5 +270,23 @@ enum ChannelPostTests {
         precondition(BotPresence.offlineStrip([online, away], botId: nil) == "Scribe’s computer is offline.")
         precondition(BotPresence.offlineStrip([away], botId: "scribe")?.hasPrefix("The computer running this runtime is offline") == true)
         precondition(BotPresence.offlineStrip([online, agent("x", cases[3].0)], botId: nil) == nil)
+    }
+
+    private static func offersOnlyMyBotsNotHereYet() {
+        let json = #"{"conversations":[{"sessionId":"scribe","title":"Scribe","avatar":"07"},{"sessionId":"atlas","title":"Atlas","avatar":"03","presence":{"state":"offline","reason":"computer_offline"}},{"sessionId":"task","title":"A task"},{"sessionId":"room","title":"Room","kind":"channel","avatar":"01"}],"hasMore":false}"#
+        let bots = try! JSONDecoder().decode(AgentConversationsPage.self, from: Data(json.utf8)).conversations
+        let here = [ChannelAgent(sessionId: "scribe", title: "Scribe", ownerId: "me")]
+        let addable = bots.addable(to: here)
+        precondition(addable.map(\.sessionId) == ["atlas"])
+        precondition(addable[0].presence?.tag.tone == .down)
+    }
+
+    private static func saysWhatLeavingDoes() {
+        let riley = (id: "riley", name: "Riley Chen", isOwner: false)
+        let owner = (id: "me", name: "Me", isOwner: true), member = (id: "me", name: "Me", isOwner: false)
+        precondition(ChannelLeave(people: [owner, riley, (id: "sam", name: "Sam", isOwner: false)], viewerId: "me") == .handsOver(to: "Riley Chen"))
+        precondition(ChannelLeave(people: [(id: "o", name: "O", isOwner: true), member], viewerId: "me") == .leaves)
+        precondition(ChannelLeave(people: [owner], viewerId: "me") == .archives)
+        precondition(ChannelLeave(people: [], viewerId: "me") == .archives)
     }
 }

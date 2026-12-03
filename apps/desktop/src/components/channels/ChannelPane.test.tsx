@@ -7,7 +7,7 @@ import { act, createElement } from 'react'
 
 import type { AgentConversation } from '../../api'
 import type { UserInfo } from '../../types'
-import type { RuntimeQuota } from '../../types/runtime'
+import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 import type { Composer } from '../agent/panel/Composer'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 import type { ComponentProps } from 'react'
@@ -34,6 +34,10 @@ const neverResponds = () =>
 const triggerQueries: unknown[][] = []
 const bypassQueries: unknown[] = []
 const renames: unknown[][] = []
+// Conversations a test lets load; every other one stays pending.
+const conversations = new Map<string, unknown>()
+// Model settings a test lets load, by conversation; every other one stays pending.
+const sessionConfigs = new Map<string, unknown>()
 const pending = new Proxy(
   {},
   {
@@ -50,6 +54,10 @@ const pending = new Proxy(
 
           return Promise.resolve({ title: args[1] })
         }
+        if (key === 'agentGetConversation' && conversations.has(args[0] as string))
+          return Promise.resolve(conversations.get(args[0] as string))
+        if (key === 'agentGetSessionConfig' && sessionConfigs.has(args[0] as string))
+          return Promise.resolve(sessionConfigs.get(args[0] as string))
         if (key === 'agentGetAutoModeBypass') {
           bypassQueries.push(args[0])
 
@@ -92,7 +100,7 @@ const sectionRows = (panel: Element, title = 'Access') => {
 
   assert.ok(section, `Bot details has a ${title} section`)
 
-  return [...section.querySelectorAll('.pt-2 > *')].map((node) => ({
+  return [...section.querySelectorAll('.flex-col.pt-2 > *')].map((node) => ({
     text: node.textContent,
     opens: node.tagName === 'BUTTON',
   }))
@@ -155,7 +163,7 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
           channelId: 'chat',
           user: { id: 'me', name: 'Me' } as UserInfo,
           dockOpen: false,
-          fixes: { onOpenAgentSettings: () => settingsOpened++ },
+          onOpenAgentSettings: () => settingsOpened++,
           onOpenSession: () => {},
         }),
       ),
@@ -175,10 +183,9 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
 
   assert.ok(panel, 'the Bot details panel opens beside the chat')
   assert.ok(buttonNamed(panel, 'Edit Bot'), 'its owner can edit the Bot')
-  assert.ok(triggerQueries.length > 0)
-  for (const query of triggerQueries)
-    assert.deepEqual(query, ['team', 'bot'], 'queries the Bot, not its chat or the team')
-  assert.ok(panel.textContent.includes('Ask here to schedule recurring work.'))
+  // Its instructions and Triggers are edited in Edit Bot, so the details list neither.
+  assert.equal(triggerQueries.length, 0)
+  assert.ok(!panel.textContent.includes('Triggers'))
   assert.equal(
     panel.querySelector('section[aria-label="Changes"]'),
     null,
@@ -253,6 +260,91 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
   }
   await act(() => root.unmount())
   queryClient.clear()
+})
+
+// Computer 1's OpenCode, on a Box or on a computer of the user's own.
+const boxAgent = (id: string, box: boolean): RuntimeInstance => ({
+  id,
+  provider: 'opencode',
+  label: 'OpenCode in Computer 1',
+  status: 'active',
+  kind: 'local',
+  local: {
+    ownerUserId: 'me',
+    deviceId: id,
+    deviceLabel: 'Computer 1',
+    online: true,
+    signedIn: true,
+    ...(box ? { box: { provider: 'instabox' as const } } : {}),
+  },
+  createdAt: '2026-01-01T00:00:00.000Z',
+})
+
+test("#5562: a Bot on a Box's OpenCode hands its chat the model, for the free credit notice", async () => {
+  const GIFT = 'openrouter/deepseek/deepseek-v4.1-flash'
+
+  for (const box of [true, false]) {
+    frames.length = 0
+    sessionConfigs.set('bot', {
+      status: 'ready',
+      options: [
+        {
+          id: 'model',
+          name: 'Model',
+          kind: 'model',
+          currentValue: GIFT,
+          options: [{ value: GIFT, name: 'DeepSeek V4.1 Flash' }],
+        },
+      ],
+    })
+    queryClient.setQueryData(queryKeys.runtimeInstances('team'), [boxAgent('oc', box)])
+    queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [
+      row({
+        sessionId: 'chat',
+        kind: 'channel',
+        title: 'Newton',
+        faces: [{ id: 'bot', name: 'Newton', agent: {} }],
+      }),
+      row({
+        sessionId: 'bot',
+        title: 'Newton',
+        isOwner: true,
+        agentRuntime: 'opencode',
+        runtimeId: 'oc',
+        runtimeLabel: 'OpenCode in Computer 1',
+      }),
+    ])
+    const container = dom.document.createElement('div')
+
+    dom.document.body.append(container)
+    const root = createRoot(container as unknown as HTMLElement)
+
+    await act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(ChannelPane, {
+            teamId: 'team',
+            channelId: 'chat',
+            user: { id: 'me', name: 'Me' } as UserInfo,
+            dockOpen: false,
+            onOpenSession: () => {},
+          }),
+        ),
+      ),
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    const control = frames.at(-1)?.runtimeControl
+
+    assert.equal(control?.statusOnly, true)
+    // Only a Box's agent spends free credit, so only it names the model it spends it on.
+    assert.equal(control?.model, box ? GIFT : undefined)
+    await act(() => root.unmount())
+    container.remove()
+    sessionConfigs.clear()
+    queryClient.clear()
+  }
 })
 
 test("a teammate's Bot chat shows its runtime and access read-only", async () => {
@@ -390,3 +482,162 @@ test("a group chat's owner renames it from its header", async () => {
   await act(() => root.unmount())
   queryClient.clear()
 })
+
+// A new Bot shows cards in its first chat too, while it is still getting started.
+for (const botOnboarding of [undefined, 'active'] as const)
+  test(`#5272: a Bot chat shows the artifact its Bot made and opens it beside the chat (onboarding: ${botOnboarding})`, async () => {
+    queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [
+      row({
+        sessionId: 'cards',
+        kind: 'channel',
+        faces: [{ id: 'maker', name: 'Ada', agent: {} }],
+      }),
+      row({ sessionId: 'maker', title: 'Ada', isOwner: true, botOnboarding }),
+    ])
+    // The chat has loaded: one post from the Bot saying it showed something.
+    queryClient.setQueryData(queryKeys.channel('team', 'cards'), {
+      detail: {
+        ...row({
+          sessionId: 'cards',
+          kind: 'channel',
+          faces: [{ id: 'maker', name: 'Ada', agent: {} }],
+        }),
+        messages: [
+          {
+            id: 'post',
+            role: 'assistant',
+            index: 0,
+            createdAt: new Date().toISOString(),
+            parts: [{ type: 'text', text: 'Opened it beside the chat.' }],
+            metadata: { version: 1, sender: { type: 'agent', id: 'maker', displayName: 'Ada' } },
+          },
+        ],
+      },
+      agents: [{ id: 'maker', name: 'Ada', sessionId: 'maker', title: 'Ada', ownerId: 'me' }],
+      revision: 'loaded',
+    })
+    // The Bot's own turn holds the call; its chat only holds what it posted.
+    conversations.set('maker', {
+      sessionId: 'maker',
+      messages: [
+        {
+          id: 'turn',
+          role: 'assistant',
+          createdAt: new Date().toISOString(),
+          parts: [
+            {
+              type: 'tool',
+              toolCallId: `call-${botOnboarding}`,
+              toolName: 'render_artifact',
+              state: 'output-available',
+              completedAt: Date.now(),
+              input: {
+                artifactId: `notes-${botOnboarding}`,
+                title: 'Launch notes',
+                kind: 'markdown',
+                content: '# Hi',
+              },
+              output: 'Shown beside the chat.',
+            },
+          ],
+        },
+      ],
+    })
+    const opened: unknown[][] = []
+    const container = dom.document.createElement('div')
+
+    dom.document.body.append(container)
+    const root = createRoot(container as unknown as HTMLElement)
+
+    await act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(ChannelPane, {
+            teamId: 'team',
+            channelId: 'cards',
+            user: { id: 'me', name: 'Me' } as UserInfo,
+            dockOpen: false,
+            onOpenSession: () => {},
+            onOpenNuphosLink: (...args: unknown[]) => {
+              opened.push(args)
+
+              return true
+            },
+          }),
+        ),
+      ),
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    assert.ok(container.textContent.includes('Launch notes'), 'the chat shows the artifact card')
+    assert.deepEqual(
+      opened.at(-1),
+      [`/teams/team/artifacts/notes-${botOnboarding}`, false],
+      'the artifact opens beside the chat, as in a Task',
+    )
+    // A Bot that shows a card after its post: the chat reads again when the Bot's turns change.
+    conversations.set('maker', {
+      sessionId: 'maker',
+      messages: [
+        {
+          id: 'later',
+          role: 'assistant',
+          createdAt: new Date().toISOString(),
+          parts: [
+            {
+              type: 'tool',
+              toolCallId: `call-later-${botOnboarding}`,
+              toolName: 'render_artifact',
+              state: 'output-available',
+              completedAt: Date.now(),
+              input: {
+                artifactId: `later-${botOnboarding}`,
+                title: 'Release notes',
+                kind: 'markdown',
+                content: '# Hi',
+              },
+              output: 'Shown beside the chat.',
+            },
+          ],
+        },
+      ],
+    })
+    await act(() => {
+      queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [
+        row({
+          sessionId: 'cards',
+          kind: 'channel',
+          faces: [{ id: 'maker', name: 'Ada', agent: {} }],
+        }),
+        row({
+          sessionId: 'maker',
+          title: 'Ada',
+          isOwner: true,
+          botOnboarding,
+          transcriptUpdatedAt: 'later',
+        }),
+      ])
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    assert.ok(
+      container.textContent.includes('Release notes'),
+      'a card shown after the post appears too',
+    )
+    // #5660: its owner can open the Bot's Task while it is getting started too.
+    const toggle = buttonNamed(container, 'Bot details')
+
+    assert.ok(toggle)
+    if (toggle.getAttribute('aria-expanded') === 'false') await act(() => toggle.click())
+    const panel = dom.document.body.querySelector('aside[aria-label="Bot details"]')
+
+    assert.ok(
+      [...(panel?.querySelectorAll('button') ?? [])].some(
+        (button) => button.getAttribute('title') === 'Open session',
+      ),
+      "Bot details offer the Bot's Task",
+    )
+    await act(() => root.unmount())
+    container.remove()
+  })

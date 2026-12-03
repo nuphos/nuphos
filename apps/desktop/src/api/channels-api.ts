@@ -3,8 +3,11 @@ import { receiveAgentAvatars } from '../lib/agentAvatarChoices.ts'
 export const channelsApi = {
   agentGetBotImportStatus: (...args: Parameters<typeof window.api.agentGetBotImportStatus>) =>
     window.api.agentGetBotImportStatus(...args),
+  agentPreviewStarterBot: (...args: Parameters<typeof window.api.agentPreviewStarterBot>) =>
+    window.api.agentPreviewStarterBot(...args),
   agentChooseBotImport: (...args: Parameters<typeof window.api.agentChooseBotImport>) =>
     window.api.agentChooseBotImport(...args),
+  agentListBotTemplates: () => window.api.agentListBotTemplates(),
   agentApplyBotImport: (...args: Parameters<typeof window.api.agentApplyBotImport>) =>
     window.api.agentApplyBotImport(...args),
   agentSaveGrokExportSkill: () => window.api.agentSaveGrokExportSkill(),
@@ -31,8 +34,6 @@ export const channelsApi = {
     window.api.agentAddChannelAgent(channelId, teamId, agentSessionId),
   agentRemoveChannelAgent: (channelId: string, teamId: string, agentSessionId: string) =>
     window.api.agentRemoveChannelAgent(channelId, teamId, agentSessionId),
-  agentWakeChannelAgent: (channelId: string, teamId: string, agentSessionId: string) =>
-    window.api.agentWakeChannelAgent(channelId, teamId, agentSessionId),
   agentPostChannelMessage: (
     channelId: string,
     teamId: string,

@@ -33,6 +33,9 @@ import type {
   PlaudAccountBinding,
   PosthogIntegrationBinding,
   ResendIntegrationBinding,
+  FigmaIntegrationBinding,
+  SupabaseIntegrationBinding,
+  VercelIntegrationBinding,
   TrelloIntegrationBinding,
   SecureframeIntegrationBinding,
   SlackWorkspaceBinding,
@@ -112,6 +115,9 @@ export type TeamByosBindings = {
   // Optional for the same reason; readers use `doc.resendIntegrations ?? []`.
   resendIntegrations?: ResendIntegrationBinding[]
   trelloIntegrations?: TrelloIntegrationBinding[]
+  figmaIntegrations?: FigmaIntegrationBinding[]
+  supabaseIntegrations?: SupabaseIntegrationBinding[]
+  vercelIntegrations?: VercelIntegrationBinding[]
   posthogIntegrations?: PosthogIntegrationBinding[]
   plaudAccounts?: PlaudAccountBinding[]
   instaboxAccounts?: InstaboxAccountBinding[]
@@ -155,6 +161,7 @@ export function emptyTeamByosBindings(): Omit<TeamByosBindings, '_id' | 'updated
     notionIntegrations: [],
     upstashAccounts: [],
     posthogIntegrations: [],
+    figmaIntegrations: [],
     plaudAccounts: [],
   }
 }

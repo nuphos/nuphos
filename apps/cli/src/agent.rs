@@ -158,13 +158,14 @@ fn data_dir() -> Result<PathBuf> {
     Ok(home.join(".local/share/nuphos"))
 }
 
-/// `~/.local/share/nuphos/runtime/<version>-<platform>`, downloaded once per
-/// CLI version; older ones are removed once the new one is in place.
+/// `~/.local/share/nuphos/runtime/<platform>`, downloaded once per CLI version.
+/// The path stays the same across versions: macOS keeps the Screen Recording and
+/// Accessibility grants of the bundled helpers by path, so a new path asks again.
 async fn fetch() -> Result<PathBuf> {
     let platform = platform()?;
     let root = data_dir()?.join("runtime");
-    let dir = root.join(format!("{VERSION}-{platform}"));
-    if dir.join("host.mjs").exists() {
+    let dir = root.join(platform);
+    if std::fs::read_to_string(dir.join(".version")).is_ok_and(|v| v == VERSION) {
         return Ok(dir);
     }
 
@@ -176,6 +177,7 @@ async fn fetch() -> Result<PathBuf> {
     let archive = get(format!("{base}/{asset}")).await?;
     let expected = String::from_utf8_lossy(&checksum).split_whitespace().next().unwrap_or_default().to_string();
     unpack(&archive, &expected, &asset, &root, &dir, &[])?;
+    std::fs::write(dir.join(".version"), VERSION)?;
     Ok(dir)
 }
 
@@ -185,8 +187,8 @@ async fn get(url: String) -> Result<Vec<u8>> {
     Ok(bytes.context("download interrupted")?.to_vec())
 }
 
-/// Checks `archive` against its SHA-256, unpacks it to `dir` under `root` and
-/// removes whatever else `root` held, an older version among it.
+/// Checks `archive` against its SHA-256, unpacks it to `dir` under `root` in
+/// place of an older version there and removes whatever else `root` held.
 fn unpack(archive: &[u8], expected: &str, asset: &str, root: &Path, dir: &Path, tar_args: &[&str]) -> Result<()> {
     let actual: String = Sha256::digest(archive).iter().map(|b| format!("{b:02x}")).collect();
     if expected != actual {
@@ -206,6 +208,7 @@ fn unpack(archive: &[u8], expected: &str, asset: &str, root: &Path, dir: &Path, 
         let _ = std::fs::remove_dir_all(&staging);
         bail!("could not unpack {asset}");
     }
+    let _ = std::fs::remove_dir_all(dir);
     std::fs::rename(&staging, dir)?;
     for old in std::fs::read_dir(root)?.flatten() {
         if old.path() != dir {
@@ -217,7 +220,9 @@ fn unpack(archive: &[u8], expected: &str, asset: &str, root: &Path, dir: &Path, 
 
 #[cfg(test)]
 mod tests {
-    use super::{fetched_node, node_asset};
+    use sha2::{Digest, Sha256};
+
+    use super::{fetched_node, node_asset, unpack};
 
     const SUMS: &str = "\
 1111  node-v22.21.1-darwin-arm64.tar.gz
@@ -247,6 +252,28 @@ mod tests {
         std::fs::create_dir_all(done.join("bin")).unwrap();
         std::fs::write(done.join("bin/node"), "").unwrap();
         assert_eq!(fetched_node(&root), Some(done));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn unpacks_a_new_version_over_the_old_one_at_the_same_path() {
+        let root = std::env::temp_dir().join(format!("nuphos-runtime-test-{}", std::process::id()));
+        let dir = root.join("darwin-arm64");
+        for version in ["0.1.0", "0.2.0"] {
+            let src = std::env::temp_dir().join(format!("nuphos-runtime-src-{}-{version}", std::process::id()));
+            std::fs::create_dir_all(&src).unwrap();
+            std::fs::write(src.join("mac-screen-host"), version).unwrap();
+            let tar = src.with_file_name(format!("nuphos-runtime-{}-{version}.tar.gz", std::process::id()));
+            let status = std::process::Command::new("tar").arg("-czf").arg(&tar).arg("-C").arg(&src).arg(".").status();
+            assert!(status.unwrap().success());
+            let archive = std::fs::read(&tar).unwrap();
+            let sum: String = Sha256::digest(&archive).iter().map(|b| format!("{b:02x}")).collect();
+            unpack(&archive, &sum, "runtime", &root, &dir, &[]).unwrap();
+            assert_eq!(std::fs::read_to_string(dir.join("mac-screen-host")).unwrap(), version);
+            let _ = std::fs::remove_dir_all(&src);
+            let _ = std::fs::remove_file(&tar);
+        }
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

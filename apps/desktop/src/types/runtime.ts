@@ -9,6 +9,7 @@ export const AGENT_PROVIDERS = [
   'dsh',
   'pi',
   'cursor',
+  'codebuddy',
 ] as const
 
 export type AgentProvider = (typeof AGENT_PROVIDERS)[number]
@@ -24,9 +25,10 @@ export const AGENT_PROVIDER: Record<
   antigravity: { label: 'Antigravity', account: 'Google' },
   opencode: { label: 'OpenCode', account: 'a model provider' },
   hermes: { label: 'Hermes Agent', account: 'a model provider' },
-  dsh: { label: 'DeepSeek Harness', account: 'DeepSeek', preview: true },
+  dsh: { label: 'DeepSeek Harness', account: 'a model provider', preview: true },
   pi: { label: 'Pi', account: 'a model provider', preview: true },
   cursor: { label: 'Cursor', account: 'Cursor', preview: true },
+  codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
 }
 
 /**
@@ -143,6 +145,10 @@ export type RuntimeQuotaWindow = {
   label: string
   usedPercent: number
   resetsAt: string | null
+  /** A window measured in money, as a Box's free credit is: what is left, in US dollars. */
+  remainingUsd?: number
+  /** What that money window started at. Older backends leave it out. */
+  limitUsd?: number
 }
 
 export type RuntimeQuota = {

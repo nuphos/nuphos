@@ -14,7 +14,7 @@ useConversationTurn({
 
 const { wakeOnHandBack } = await import('./browser-hand-back')
 
-test('closing a shown window wakes its conversation as Nuphos, naming the tab', async () => {
+test('leaving or closing a shown tab wakes its conversation as Nuphos, naming the tab', async () => {
   await wakeOnHandBack({ sessionId: 's1', userId: 'owner', teamId: 't1' } as never, 't1', 12)
 
   expect(turns).toHaveLength(1)
@@ -24,5 +24,5 @@ test('closing a shown window wakes its conversation as Nuphos, naming the tab', 
     source: 'agent.resource',
   })
   expect(turns[0]?.text).toContain('tab 12')
-  expect(turns[0]?.text).toContain('Read the page')
+  expect(turns[0]?.text).toContain('read the page')
 })

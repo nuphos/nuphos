@@ -41,6 +41,9 @@
     <string name="chat_trigger_no_upcoming_runs">예정된 실행 없음</string>
     <string name="chat_trigger_enable">%1$s 사용</string>
     <string name="chat_triggers_refresh">새로고침</string>
+    <string name="chat_trigger_edit">편집</string>
+    <string name="chat_trigger_edit_draft">"트리거 “%1$s” 수정: "</string>
+    <string name="chat_trigger_ask_to_change">이 트리거를 바꾸려면 여기에서 요청하세요.</string>
     <string name="chat_image_preparing">이미지 준비 중…</string>
     <string name="chat_image_share">이미지 공유</string>
     <string name="chat_image_saved">Pictures/Nuphos에 저장됨</string>
@@ -128,8 +131,13 @@
     <string name="chat_retry_steering">방향 전환 다시 시도</string>
     <string name="chat_attachment_message">첨부 파일 메시지</string>
     <string name="chat_upload_preparing">업로드 준비 중…</string>
-    <string name="chat_upload_progress">업로드 중 %1$d / %2$d바이트</string>
+    <string name="chat_upload_progress">업로드 중 %1$s / %2$s</string>
+    <plurals name="chat_byte_count">
+        <item quantity="other">%1$s바이트</item>
+    </plurals>
+    <string name="chat_byte_count_unit">%1$s%2$s</string>
     <string name="chat_upload_checking">업로드한 파일 확인 중…</string>
+    <string name="chat_upload_sending">전송 중…</string>
     <string name="chat_upload_ready">파일 준비 완료</string>
     <string name="chat_upload_cancel">업로드 취소</string>
     <string name="chat_upload_retry">첨부 파일 메시지 다시 시도</string>
@@ -181,6 +189,9 @@
     </plurals>
     <string name="chat_work_duration">%1$s 동안 작업함</string>
     <string name="chat_work">작업 완료</string>
+    <string name="tool_card_open">열기</string>
+    <string name="tool_card_document">문서</string>
+    <string name="tool_card_code">코드</string>
     <string name="chat_share_access_invited">초대된 사용자만</string>
     <string name="chat_share_access_view">팀 보기 가능</string>
     <string name="chat_share_access_reply">팀 보기 및 답장 가능</string>
@@ -212,4 +223,8 @@
     <string name="chat_bot_instructions">봇 지침</string>
     <string name="chat_bot_instructions_edit">지침 편집</string>
     <string name="chat_bot_instructions_none">아직 없음</string>
+    <string name="chat_dock_browser_tabs">독</string>
+    <string name="chat_dock_open_address">%1$s 열기</string>
+    <string name="chat_dock_untitled_tab">제목 없음</string>
+    <string name="chat_dock_close_tab">탭 닫기</string>
 </resources>

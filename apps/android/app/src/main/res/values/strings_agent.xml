@@ -26,6 +26,7 @@
     <string name="agent_no_search_matches">No tasks match your search.</string>
     <string name="agent_start_task_beside">Start a task in the pane beside this list.</string>
     <string name="agent_load_more_tasks">Load more tasks</string>
+    <string name="agent_load_more">Load more</string>
     <string name="agent_sub_agent_level">Sub-agent level %1$d</string>
     <string name="agent_rename">Rename</string>
     <string name="agent_watch">Watch</string>
@@ -47,6 +48,7 @@
     </plurals>
     <string name="agent_unread_reply">Unread reply</string>
     <string name="agent_archived">Archived</string>
+    <string name="agent_no_project">No project</string>
     <string name="agent_unlink_task_title">Unlink task?</string>
     <string name="agent_unlink_task_body">“%1$s” will appear on its own in the task list. Its messages and sharing permissions will stay the same.</string>
     <string name="agent_select_runtime_before_start">Select an available runtime before starting a new agent.</string>

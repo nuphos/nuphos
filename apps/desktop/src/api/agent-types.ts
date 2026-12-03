@@ -161,7 +161,7 @@ export type AgentConversationActivitySource = {
 
 /** How a trigger fired, recorded per run so a schedule, a provider webhook and
  *  a Run-now press are distinguishable in the Trigger's run list. */
-export type AgentTriggerRunKind = 'scheduled' | 'webhook' | 'manual'
+export type AgentTriggerRunKind = 'scheduled' | 'webhook' | 'event' | 'manual'
 
 export type AgentConversationTriggerRun = {
   id: string
@@ -244,6 +244,8 @@ export type AgentMessageMetadata = {
   mentions?: AgentMessageMention[]
   /** A channel's wake notice: the newest post it brought. */
   channelPost?: AgentChannelPost
+  /** Triggers a Bot was set up with, created paused. */
+  createdTriggers?: { id: string; name: string }[]
 }
 
 export type AgentPersistedMessage = {

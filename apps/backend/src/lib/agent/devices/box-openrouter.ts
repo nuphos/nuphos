@@ -20,6 +20,13 @@ export const GIFT_MODEL = 'openrouter/deepseek/deepseek-v4.1-flash'
 const KEYS_URL = 'https://openrouter.ai/api/v1/keys'
 const TIMEOUT_MS = 10_000
 
+/**
+ * Reading a key's spending only decorates the usage every composer polls, so a slow OpenRouter
+ * must not hold that answer for long. Shorter than TIMEOUT_MS on purpose: instabox's
+ * QUICK_TIMEOUT_MS is 30 s, which would make this read slower, not quicker.
+ */
+const READ_TIMEOUT_MS = 3_000
+
 function managementKey(): string | undefined {
   return config.box.openRouterManagementKey
 }
@@ -67,17 +74,53 @@ export async function revokeOpenRouterKey(hash: string): Promise<void> {
   }
 }
 
+/** What a gifted key has spent and may still spend, in US dollars, as OpenRouter reports it. */
+export type OpenRouterKeyUsage = { usage: number; limit: number; remaining: number }
+
+/**
+ * Reads a gifted key's spending from OpenRouter (GET /keys/{hash}, with the management key).
+ * Undefined when there is no management key, or the key has no limit to measure against;
+ * throws when OpenRouter does not answer with one.
+ */
+export async function readOpenRouterKey(hash: string): Promise<OpenRouterKeyUsage | undefined> {
+  const management = managementKey()
+
+  if (!management) return undefined
+  const response = await fetch(`${KEYS_URL}/${encodeURIComponent(hash)}`, {
+    headers: { authorization: `Bearer ${management}` },
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+  })
+
+  if (!response.ok)
+    throw new Error(`OpenRouter refused the key lookup with ${String(response.status)}`)
+  const { data } = (await response.json()) as {
+    data?: { usage?: unknown; limit?: unknown; limit_remaining?: unknown }
+  }
+  const usage = data?.usage
+  const limit = data?.limit
+
+  if (typeof usage !== 'number' || !Number.isFinite(usage))
+    throw new Error('OpenRouter returned no usage')
+  if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) return undefined
+  // OpenRouter's own remainder counts what it enforces; without one, the limit less the usage.
+  const reported = data?.limit_remaining
+  const remaining =
+    typeof reported === 'number' && Number.isFinite(reported) ? reported : limit - usage
+
+  return { usage, limit, remaining: Math.max(0, remaining) }
+}
+
 /**
  * Gives the Box `deviceId` its key: recorded on the Box first, so deleting the Box revokes it,
- * then written to its OpenCode. Returns the key's hash, or undefined when there is none. A key
- * OpenRouter refuses, or a config that cannot be written, leaves a Box that still works; a Box
- * deleted meanwhile throws, after revoking the key.
+ * then written to its OpenCode on the machine `connect` reaches. Returns the key's hash, or
+ * undefined when there is none. A key OpenRouter refuses, or a config that cannot be written,
+ * leaves a Box that still works; a Box deleted meanwhile throws, after revoking the key.
  */
 export async function giveBoxOpenRouterKey(
   userId: string,
   deviceId: string,
   teamId: string,
-  sandbox: Sandbox,
+  connect: () => Promise<Sandbox>,
 ): Promise<string | undefined> {
   const gift = await giftOpenRouterKey(teamId).catch((error: unknown) => {
     logError('agent.box.openrouter_gift_failed', error, { user_id: userId, team_id: teamId })
@@ -95,11 +138,13 @@ export async function giveBoxOpenRouterKey(
     await revokeOpenRouterKey(gift.hash)
     throw new AppError(409, 'box_gone', 'The computer was deleted while it was being created')
   }
-  await sandbox.commands
-    .run(OPENCODE_CONFIG_COMMAND, {
-      envs: { NUPHOS_USER_ID: userId, OPENCODE_CONFIG: openCodeConfig(gift.key) },
-      timeoutMs: QUICK_TIMEOUT_MS,
-    })
+  await connect()
+    .then((sandbox) =>
+      sandbox.commands.run(OPENCODE_CONFIG_COMMAND, {
+        envs: { NUPHOS_USER_ID: userId, OPENCODE_CONFIG: openCodeConfig(gift.key) },
+        timeoutMs: QUICK_TIMEOUT_MS,
+      }),
+    )
     .catch((error: unknown) => {
       logError('agent.box.openrouter_config_failed', error, {
         user_id: userId,

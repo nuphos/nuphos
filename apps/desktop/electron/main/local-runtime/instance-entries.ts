@@ -8,7 +8,11 @@ import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 export type Controller = {
   setUser(userId: string | null): Promise<void>
   shutdown(): Promise<void>
-  refresh(restart: boolean): Promise<LocalRuntimeState>
+  refresh(
+    restart: boolean,
+    providers?: readonly LocalAgentProvider[],
+    signedIn?: boolean,
+  ): Promise<LocalRuntimeState>
   /** Runs `work` with the agent stopped; the next refresh starts it. */
   whileStopped<T>(provider: LocalAgentProvider, work: () => Promise<T>): Promise<T | undefined>
   state(): LocalRuntimeState

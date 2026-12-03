@@ -8,6 +8,7 @@ import {
   TOOL_PRESENTATION_FRAME,
 } from '@/lib/claude-code-preview/preview-tool-presentation'
 import { toolModuleFromAiSdkTools } from '@/lib/claude-code-preview/preview-tools/ai-sdk-adapter'
+import { DISPATCH_TOOL } from '@/lib/claude-code-preview/preview-tools/antigravity-dispatcher'
 import { createPreviewAssistantPartAccumulator } from '@/lib/claude-code-preview/preview-transcript'
 
 import { createPreviewToolLog } from './chat-preview-tool-log'
@@ -15,6 +16,28 @@ import { consumePreviewToolPresentation, handlePreviewToolUpdate } from './chat-
 
 const input = { label: 'Inspect synthetic fixture' }
 const context = { userId: 'synthetic', teamId: 'synthetic', sessionId: 'synthetic', locale: 'en' }
+
+const artifact = {
+  label: 'Show synthetic artifact',
+  artifactId: 'synthetic-doc',
+  title: 'Synthetic document',
+  kind: 'html',
+  content: '<html><body>Synthetic</body></html>',
+}
+
+// How a runtime that cannot name an MCP tool in its title starts a render_artifact call.
+// Antigravity declares one dispatcher instead of the tools (#5108) and wraps a call the
+// same way codex-acp does, so both have to read as the tool that ran, not as the wrapper.
+const wrappedCalls = {
+  'codex-acp': {
+    title: 'mcp.nuphos-tools.render_artifact',
+    rawInput: { server: 'nuphos-tools', tool: 'render_artifact', arguments: artifact },
+  },
+  'the Antigravity dispatcher': {
+    title: `mcp__nuphos-tools__${DISPATCH_TOOL}`,
+    rawInput: { tool: 'render_artifact', arguments: artifact },
+  },
+}
 
 function harness() {
   const log = createPreviewToolLog()
@@ -208,37 +231,29 @@ describe('runtime-owned MCP presentation', () => {
     expect(result.structuredContent).toBe('legacy-compatible')
   })
 
-  test('artifact content stays on the canonical input while the model gets a short receipt', async () => {
-    const h = harness()
-    const artifact = {
-      label: 'Show synthetic artifact',
-      artifactId: 'synthetic-doc',
-      title: 'Synthetic document',
-      kind: 'html',
-      content: '<html><body>Synthetic</body></html>',
-    }
+  test.each(Object.entries(wrappedCalls))(
+    'artifact content stays on the canonical input while the model gets a short receipt, from %s',
+    async (_runtime, call) => {
+      const h = harness()
 
-    h.update('artifact-call', {
-      title: 'mcp.nuphos-tools.render_artifact',
-      status: 'in_progress',
-      rawInput: { server: 'nuphos-tools', tool: 'render_artifact', arguments: artifact },
-    })
-    const module = toolModuleFromAiSdkTools(
-      { render_artifact: createArtifactTool() },
-      { publish: h.publish },
-    )
-    const result = await module.handlers(context).render_artifact!(artifact)
+      h.update('artifact-call', { ...call, status: 'in_progress' })
+      const module = toolModuleFromAiSdkTools(
+        { render_artifact: createArtifactTool() },
+        { publish: h.publish },
+      )
+      const result = await module.handlers(context).render_artifact!(artifact)
 
-    h.update('artifact-call', { status: 'completed', rawOutput: { result } })
-    expect(h.frames.find((f) => f.type === 'tool-input-available')).toMatchObject({
-      toolName: 'render_artifact',
-      input: artifact,
-      toolCallId: 'artifact-call',
-    })
-    expect(h.history()[0]).toMatchObject({ type: 'tool-render_artifact', input: artifact })
-    expect(visibleIds(h.frames)).toEqual(['artifact-call'])
-    expect(JSON.stringify(result)).not.toContain('<html>')
-  })
+      h.update('artifact-call', { status: 'completed', rawOutput: { result } })
+      expect(h.frames.find((f) => f.type === 'tool-input-available')).toMatchObject({
+        toolName: 'render_artifact',
+        input: artifact,
+        toolCallId: 'artifact-call',
+      })
+      expect(h.history()[0]).toMatchObject({ type: 'tool-render_artifact', input: artifact })
+      expect(visibleIds(h.frames)).toEqual(['artifact-call'])
+      expect(JSON.stringify(result)).not.toContain('<html>')
+    },
+  )
 
   test.each([false, true])(
     'a native call earlier in the turn keeps one id live and stored, error=%s',

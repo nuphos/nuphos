@@ -50,6 +50,34 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
   }
 }
 
+/**
+ * For an agent its owner just moved: each chat still holding its
+ * couldn't-reply record wakes it once. Never throws.
+ */
+export async function wakeWhereReplyFailed(agentSessionId: string): Promise<void> {
+  try {
+    const failed = { kind: 'agent_reply_failed', agentId: agentSessionId }
+    const channels = await agentConversations()
+      .find({
+        kind: 'channel',
+        agentSessionIds: agentSessionId,
+        timelineEvents: { $elemMatch: failed },
+      })
+      .toArray()
+    // Lazy so importing this does not pull in the channel graph.
+    const { wakeChannelAgents } = await import('./channel-chat')
+
+    for (const { teamId, ...channel } of channels)
+      if (teamId)
+        await wakeChannelAgents(
+          { ...channel, teamId, agentSessionIds: [agentSessionId] },
+          undefined,
+        )
+  } catch (error) {
+    logError('agent.channel.wake_failed', error, { session_id: agentSessionId })
+  }
+}
+
 /** The waiting answers of every conversation on these agents, now one of them is back. */
 export async function deliverWaitingAnswersOn(filter: Record<string, unknown>): Promise<void> {
   try {

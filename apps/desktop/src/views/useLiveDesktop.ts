@@ -6,7 +6,7 @@ import { IpcVncChannel } from '../lib/ipcVncChannel'
 import type { DesktopAttach, DesktopPhase } from '../lib/desktopConnection'
 import type RFB from '@novnc/novnc'
 
-/** How long a connected desktop has to show its first picture. */
+/** How long an attempt has to show its first picture, the handshake included. */
 const FIRST_PICTURE_MS = 8_000
 
 /**
@@ -40,9 +40,9 @@ function awaitPicture(host: HTMLElement, shown: () => void, failed: () => void):
  */
 export function useLiveDesktop(
   id: string | undefined,
-  target: { teamId: string; sessionId: string | undefined; display: number },
+  target: { teamId: string; sessionId: string | undefined; display: number; deviceId?: string },
 ) {
-  const { teamId, sessionId, display } = target
+  const { teamId, sessionId, display, deviceId } = target
   const host = useRef<HTMLDivElement>(null)
   const rfbRef = useRef<RFB | null>(null)
   const channelRef = useRef<IpcVncChannel | null>(null)
@@ -58,26 +58,25 @@ export function useLiveDesktop(
     const attach =
       (Rfb: typeof RFB): DesktopAttach<null> =>
       (_link, { opened, closed }) => {
-        const channel = new IpcVncChannel(id).open({ teamId, sessionId, display })
+        const channel = new IpcVncChannel(id).open({ teamId, sessionId, display, deviceId })
         const rfb = new Rfb(element, channel as unknown as WebSocket, { shared: true })
 
         rfb.viewOnly = true
         rfb.scaleViewport = true
         rfb.background = 'transparent'
         // Connected once the desktop shows: a stream that never draws counts as a failed
-        // attempt, so it says so instead of staying blank.
-        let stopWaiting: (() => void) | undefined
+        // attempt, so it says so instead of staying blank. The clock starts with the
+        // attempt, not the handshake: a stream that opens and then never answers would
+        // otherwise leave it waiting forever.
+        const stopWaiting = awaitPicture(element, opened, closed)
 
-        rfb.addEventListener('connect', () => {
-          stopWaiting = awaitPicture(element, opened, closed)
-        })
         rfb.addEventListener('disconnect', closed)
         rfbRef.current = rfb
         channelRef.current = channel
         setHolding(false)
 
         return () => {
-          stopWaiting?.()
+          stopWaiting()
           rfb.removeEventListener('disconnect', closed)
           rfb.disconnect()
           if (rfbRef.current === rfb) rfbRef.current = null
@@ -104,7 +103,7 @@ export function useLiveDesktop(
       stopped = true
       connection?.stop()
     }
-  }, [id, sessionId, teamId, display])
+  }, [id, sessionId, teamId, display, deviceId])
 
   /** Takes the desktop over, or hands it back to the agent. */
   const hold = (next: boolean) => {

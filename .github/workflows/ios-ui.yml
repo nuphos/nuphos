@@ -38,7 +38,7 @@ jobs:
   scope:
     name: Approved iOS change
     if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
-    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'instabox-medium' }}
+    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       pull-requests: read
@@ -76,15 +76,12 @@ jobs:
     name: iOS UI tests (simulator)
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    # One run at a time across all pull requests and manual runs, so they hold at most
-    # one of the org's macOS runners and leave the rest to merge groups and releases.
-    # The others wait their turn in order. The nightly run keeps a group of its own.
+    # One hosted Mac at a time: they are scarce and shared with the other macOS jobs.
     concurrency:
-      group: ios-ui-${{ inputs.nightly && 'nightly' || 'shared' }}
+      group: ios-ui-shared
       queue: max
-    # Same Xcode as the iOS build in ci.yml.
     runs-on: xcode-27
-    timeout-minutes: 150
+    timeout-minutes: 200
     permissions:
       contents: read
       # To download main's latest nightly results on a pull request.
@@ -145,8 +142,9 @@ jobs:
           xcrun simctl ui "$udid" appearance light
           # The shell stops at the first failed command, so keep the test status for the end.
           status=0
+          # In English whatever the Mac's own language, which a new simulator would take.
           xcodebuild test -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
-            -parallel-testing-enabled NO "${only[@]}" \
+            -testLanguage en -testRegion US -parallel-testing-enabled NO "${only[@]}" \
             -resultBundlePath "$RUNNER_TEMP/ui.xcresult" > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || status=$?
           xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/ui.xcresult" > "$RUNNER_TEMP/tests.json"
           grep -E "^Test Case .*(passed|failed)|TEST (FAILED|SUCCEEDED)" "$RUNNER_TEMP/xcodebuild.log" || true
@@ -189,19 +187,22 @@ jobs:
           name: ios-ui-results${{ inputs.tests != '' && '-partial' || '' }}
           path: ${{ runner.temp }}/tests.json
           retention-days: 7
-      # The full result bundle, with screen recordings, only when something failed.
+      # The full result bundle, with screen recordings, and xcodebuild's log, only when
+      # something failed or the run timed out, so a slow run shows where the time went.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: ios-ui-xcresult
-          path: ${{ runner.temp }}/ui.xcresult
+          path: |
+            ${{ runner.temp }}/ui.xcresult
+            ${{ runner.temp }}/xcodebuild.log
           retention-days: 7
 
   report:
     name: Report a failed nightly run
     needs: ui
     if: failure() && inputs.nightly
-    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'instabox-medium' }}
+    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     permissions:
       issues: write

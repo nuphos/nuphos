@@ -133,6 +133,49 @@ test('one rejected model does not discard the catalog or stop discovery of later
   }
 })
 
+test('a list too long to read in time is listed with the controls read so far', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'model-probe-'))
+  const adapter = path.join(dir, 'adapter.mjs')
+
+  // Like Hermes on OpenCode Go: every model has an effort control, and a set can stall.
+  writeFileSync(
+    adapter,
+    `
+    import readline from 'node:readline';
+    const options = ['a', 'b', 'stalls', 'c'].map((value) => ({ value, name: value }));
+    for await (const line of readline.createInterface({ input: process.stdin })) {
+      const { id, method, params } = JSON.parse(line);
+      if (params?.value === 'stalls') continue;
+      const result = method === 'initialize' ? {} : {
+        sessionId: 'test', configOptions: [
+          { id: 'model', category: 'model', currentValue: params?.value ?? 'a', options },
+          { id: 'effort', currentValue: 'high', options: [{ value: 'high', name: 'High' }] },
+        ],
+      };
+      console.log(JSON.stringify({ id, result }));
+    }
+  `,
+  )
+  try {
+    const catalog = await probeLocalModels({
+      nodeExecPath: process.execPath,
+      adapter,
+      cwd: dir,
+      env: {},
+      timeoutMs: 1000,
+    })
+
+    assert.deepEqual(
+      catalog.models.map(({ id }) => id),
+      ['a', 'b', 'stalls', 'c'],
+    )
+    assert.equal(catalog.controls.b.defaultEffort, 'high')
+    assert.equal(catalog.controls.c, undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('a model that fails once is retried and listed', async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'model-probe-'))
   const adapter = path.join(dir, 'adapter.mjs')
@@ -288,7 +331,7 @@ const CURSOR_LIKE_ADAPTER = `
         { id: 'model', category: 'model', currentValue: params?.value ?? 'default[]', options },
       ],
     };
-    if (method === 'session/set_config_option') writeFileSync(process.env.SETS_FILE, String(sets));
+    if (method === 'session/set_config_option') writeFileSync(process.env.SETS_FILE, sets + ' ' + params.value);
     console.log(JSON.stringify({ id, result }));
   }
 `
@@ -309,8 +352,9 @@ test('a runtime with no per-model controls lists all its models after one set, n
 
     assert.equal(catalog.models.length, 49)
     assert.equal(catalog.defaultModel, 'default[]')
-    // The default's controls came with the session; one more model showing none ends the read.
-    assert.equal(readFileSync(setsFile, 'utf8'), '1')
+    // The default's controls came with the session; one more model showing none ends the read,
+    // and a last set puts back the default Cursor would otherwise keep as the user's.
+    assert.equal(readFileSync(setsFile, 'utf8'), '2 default[]')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

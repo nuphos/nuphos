@@ -124,6 +124,11 @@ impl Api {
         Ok(v["tokens"].as_array().cloned().unwrap_or_default())
     }
 
+    /// Mints an agent token: `{ token, cliToken }`. The secret is in this response only.
+    pub async fn mint_cli_token(&self, body: &Value) -> Result<Value, ApiError> {
+        self.call(Method::POST, "/auth/cli-tokens", &[], Some(body)).await
+    }
+
     pub async fn revoke_cli_token(&self, id: &str) -> Result<Value, ApiError> {
         self.call(Method::DELETE, &format!("/auth/cli-tokens/{id}"), &[], None).await
     }
@@ -237,11 +242,9 @@ impl Api {
         Ok(self.call(Method::POST, "/vault/devices", &[], Some(&body)).await?["device"].take())
     }
 
-    /// `keys` wraps every item's key for the device: `[{ name, wrapped }]`.
-    pub async fn vault_approve_device(&self, id: &str, keys: &[Value]) -> Result<Value, ApiError> {
-        let body = json!({ "keys": keys });
+    pub async fn vault_approve_device(&self, id: &str) -> Result<Value, ApiError> {
         let path = format!("/vault/devices/{}/approve", id);
-        Ok(self.call(Method::POST, &path, &[], Some(&body)).await?["device"].take())
+        Ok(self.call(Method::POST, &path, &[], None).await?["device"].take())
     }
 
     pub async fn vault_remove_device(&self, id: &str) -> Result<(), ApiError> {
@@ -262,9 +265,16 @@ impl Api {
         self.call(Method::GET, &format!("/vault/computer/items/{}", name), &[("user", user)], None).await
     }
 
-    /// `keys` wraps the item key for every enrolled device: `[{ deviceId, wrapped }]`.
-    pub async fn vault_put_item(&self, name: &str, ciphertext: &str, keys: &[Value]) -> Result<Value, ApiError> {
-        let body = json!({ "ciphertext": ciphertext, "keys": keys });
+    /// `keys` wraps the item key for each device it is shared with: `[{ deviceId, wrapped }]`.
+    /// `updated_at` is the item's as last read (None for a new one); a changed item is refused.
+    pub async fn vault_put_item(
+        &self,
+        name: &str,
+        ciphertext: &str,
+        keys: &[Value],
+        updated_at: Option<&str>,
+    ) -> Result<Value, ApiError> {
+        let body = json!({ "ciphertext": ciphertext, "keys": keys, "updatedAt": updated_at });
         let path = format!("/vault/items/{}", name);
         Ok(self.call(Method::PUT, &path, &[], Some(&body)).await?["item"].take())
     }

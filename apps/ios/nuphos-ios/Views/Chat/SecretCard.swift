@@ -185,11 +185,14 @@ struct SecretCard: View {
         .prominentButton()
         .controlSize(.small)
         .font(Theme.Text.label.weight(.medium))
-        .disabled(!complete || saving || blocked != nil)
+        .disabled(!ready)
     }
 
+    /// The value's reply to the agent is a send, so the value goes only when a send can.
+    private var ready: Bool { complete && !saving && blocked == nil && session.canSubmit }
+
     private func submit() {
-        guard complete, !saving, blocked == nil else { return }
+        guard ready else { return }
         let secrets = values
         phase = .saving
         Task {
