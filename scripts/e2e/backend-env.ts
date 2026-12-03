@@ -4,6 +4,10 @@ import { networkInterfaces } from 'node:os'
 
 import { E2E_JWT_SECRET } from './slack-stub.ts'
 
+/** The runtime tunnel's timers, shortened in the same order as the defaults: the backend pings
+ *  (5 s) well within the Desktop's idle timeout (12 s), which ends before the backend's (15 s). */
+export const E2E_TUNNEL = { heartbeatMs: 1_000, desktopIdleMs: 4_000, backendIdleMs: 5_000 }
+
 export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
   return {
     NODE_ENV: 'development',
@@ -21,6 +25,8 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     // planned outage outside channel-away is about 8 s (question-scenarios).
     NUPHOS_TURN_OFFLINE_GRACE_MS: '20000',
     NUPHOS_SESSION_REATTACH_DELAYS_MS: '0,1000,2000,5000,10000,15000',
+    NUPHOS_TUNNEL_HEARTBEAT_MS: String(E2E_TUNNEL.heartbeatMs),
+    NUPHOS_TUNNEL_IDLE_TIMEOUT_MS: String(E2E_TUNNEL.backendIdleMs),
     // Cloudflare is never reached: a scenario answers for it on this redirect.
     CLOUDFLARE_OAUTH_CLIENT_ID: 'e2e-cloudflare-client',
     CLOUDFLARE_OAUTH_CLIENT_SECRET: 'e2e-cloudflare-secret-not-a-production-credential',

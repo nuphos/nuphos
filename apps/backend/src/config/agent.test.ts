@@ -7,6 +7,8 @@ const keys = [
   'NUPHOS_LOCAL_STACK',
   'NUPHOS_TURN_OFFLINE_GRACE_MS',
   'NUPHOS_SESSION_REATTACH_DELAYS_MS',
+  'NUPHOS_TUNNEL_HEARTBEAT_MS',
+  'NUPHOS_TUNNEL_IDLE_TIMEOUT_MS',
 ] as const
 const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
 
@@ -50,5 +52,37 @@ describe('agent host away timers', () => {
     expect(agentConfig().sessionReattachDelaysMs).toEqual([
       0, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000,
     ])
+  })
+})
+
+describe('runtime tunnel timers', () => {
+  const set = (nodeEnv: string) => {
+    process.env.NODE_ENV = nodeEnv
+    process.env.NUPHOS_LOCAL_STACK = 'true'
+    process.env.NUPHOS_TUNNEL_HEARTBEAT_MS = '1000'
+    process.env.NUPHOS_TUNNEL_IDLE_TIMEOUT_MS = '5000'
+
+    return agentConfig()
+  }
+
+  test('a local stack may shorten them', () => {
+    const config = set('development')
+
+    expect(config.tunnelHeartbeatMs).toBe(1_000)
+    expect(config.tunnelIdleTimeoutMs).toBe(5_000)
+  })
+
+  test('production leaves them to the tunnel', () => {
+    const config = set('production')
+
+    expect(config.tunnelHeartbeatMs).toBeUndefined()
+    expect(config.tunnelIdleTimeoutMs).toBeUndefined()
+  })
+
+  test('unset leaves them to the tunnel', () => {
+    set('development')
+    delete process.env.NUPHOS_TUNNEL_HEARTBEAT_MS
+
+    expect(agentConfig().tunnelHeartbeatMs).toBeUndefined()
   })
 })

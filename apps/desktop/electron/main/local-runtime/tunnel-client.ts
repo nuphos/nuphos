@@ -13,8 +13,15 @@ export type { SocketEvent, SocketLike } from './tunnel-streams.ts'
 const OPEN = 1
 const RECONNECT_BACKOFF_MS = [500, 1_000, 2_000, 5_000, 10_000]
 
-/** The backend pings every 5s; silence this long means the socket is dead. */
-export const TUNNEL_IDLE_TIMEOUT_MS = 12_000
+/** The backend pings every 5s; silence this long means the socket is dead. The e2e suite's
+ *  backend pings faster, so it may shorten this, never lengthen it. */
+export function tunnelIdleTimeout(env: NodeJS.ProcessEnv = process.env): number {
+  const ms = Number(env.NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS)
+
+  return Number.isInteger(ms) && ms >= 500 && ms < 12_000 ? ms : 12_000
+}
+
+export const TUNNEL_IDLE_TIMEOUT_MS = tunnelIdleTimeout()
 const CLOSE_SUPERSEDED = 4000
 const CLOSE_REVOKED = 4003
 

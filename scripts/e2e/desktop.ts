@@ -8,6 +8,7 @@ import { delimiter, join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 
 import { AZURE_STAND_IN_PORT } from './agent-provider-stubs.ts'
+import { E2E_TUNNEL } from './backend-env.ts'
 import { artifacts, bin, freePorts, home, logPath, spawn, stop, until } from './processes.ts'
 
 import type { Page } from 'playwright-core'
@@ -81,6 +82,8 @@ export async function startDesktop(
     NUPHOS_E2E_AGENT_INSTALLER: resolve(import.meta.dirname, 'fixture-install.sh'),
     // Every Azure OpenAI resource is agent-provider-stubs.ts's, on loopback.
     NUPHOS_E2E_AZURE_ORIGIN: `http://127.0.0.1:${String(AZURE_STAND_IN_PORT)}`,
+    // The backend pings this computer's tunnel every second, so silence is noticed sooner too.
+    NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: String(E2E_TUNNEL.desktopIdleMs),
   }
   const child = spawn(name, [join(BIN, 'vite'), '--port', String(vitePort), '--strictPort'], {
     cwd: DESKTOP_DIR,

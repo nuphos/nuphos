@@ -5,7 +5,7 @@ import { AUTO_INSTALL_IDLE_SECONDS, shouldAutoInstall } from '../auto-update.ts'
 
 import { askInTurn } from './runtime-turn.ts'
 import { RuntimeTaskActivity } from './sleep-prevention.ts'
-import { RuntimeTunnelClient, TUNNEL_IDLE_TIMEOUT_MS } from './tunnel-client.ts'
+import { RuntimeTunnelClient, TUNNEL_IDLE_TIMEOUT_MS, tunnelIdleTimeout } from './tunnel-client.ts'
 
 type Listener = (event: { data?: unknown; code?: number }) => void
 
@@ -738,3 +738,11 @@ for (const [purpose, capability] of [
     assert.equal(stream.closed, true)
   })
 }
+
+test('only the e2e suite shortens the idle timeout, and only within bounds', () => {
+  assert.equal(tunnelIdleTimeout({}), 12_000)
+  assert.equal(tunnelIdleTimeout({ NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: '4000' }), 4_000)
+  assert.equal(tunnelIdleTimeout({ NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: '60000' }), 12_000)
+  assert.equal(tunnelIdleTimeout({ NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: '100' }), 12_000)
+  assert.equal(tunnelIdleTimeout({ NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: 'soon' }), 12_000)
+})
