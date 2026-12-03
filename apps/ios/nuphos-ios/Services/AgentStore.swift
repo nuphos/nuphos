@@ -65,11 +65,31 @@ final class AgentStore {
             token: token, teamId: team.id, limit: 100, search: query, bots: true
         ) else { return }
         guard team.id == selectedTeam?.id, query == search, !Task.isCancelled else { return }
+        let listed = Dictionary(channels.map { ($0.sessionId, $0.messageCount) }, uniquingKeysWith: { a, _ in a })
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
         bots = botPage.conversations
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
+        // A chat the device keeps, which the list now shows has new posts, is read now:
+        // opened, it shows them at once, as its preview already does (#5791).
+        // A read still running is left to finish; a later change is picked up by a later list read.
+        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil
+            && listed[row.sessionId].map({ $0 != row.messageCount }) == true
+            && (openedChannels[row.sessionId] != nil || LaunchCache.chat(row.sessionId, token: token) != nil) {
+            let kept = channel(for: row), id = row.sessionId
+            catchUps[id] = Task {
+                await kept.refresh(force: true)
+                // Only `poll` cancels one, and it has already removed the entry.
+                if !Task.isCancelled { catchUps[id] = nil }
+            }
+        }
     }
+
+    /// Kept chats being read because the list showed them changed, one read at a time per chat;
+    /// the open chat's own poll replaces its read.
+    private var catchUps: [String: Task<Void, Never>] = [:]
+    /// The chat `poll` reads, which needs no read from the list.
+    private var polledChannel: String?
 
     func channel(for conversation: AgentConversation) -> ChannelSession {
         channel(sessionId: conversation.sessionId, title: title(of: conversation), teamId: conversation.teamId)
@@ -96,6 +116,8 @@ final class AgentStore {
     /// Polls `channel` alone, or nothing when no chat is open.
     func poll(_ channel: ChannelSession?) {
         channelPoll?.cancel()
+        polledChannel = channel?.channelId
+        if let id = polledChannel { catchUps.removeValue(forKey: id)?.cancel() }
         channelPoll = channel.map { channel in Task { await channel.poll() } }
     }
 
