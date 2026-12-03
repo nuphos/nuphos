@@ -36,18 +36,20 @@ final class AIConsentUITests: XCTestCase {
     }
 
     /// The notice is read in the person's language: every language the app ships, not only Chinese.
-    func testTheNoticeIsTranslatedIntoEveryLanguage() {
+    /// The notice's legal text ships in English until a native speaker reviews each translation
+    /// (#3031), while the screen's buttons follow the app's language.
+    func testTheNoticeStaysInEnglishWhileItsButtonsAreTranslated() {
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/ai-consent-older-notice-responses.json")
-        let headings = [
-            ("ja", "ja_JP", "AI エージェントを使う前に"),
-            ("ko", "ko_KR", "AI 에이전트를 사용하기 전에"),
-            ("th", "th_TH", "ก่อนใช้งานเอเจนต์ AI"),
-            ("id", "id_ID", "Sebelum Anda menggunakan agen AI"),
-            ("es", "es_ES", "Antes de usar agentes de IA"),
+        let buttons = [
+            ("ja", "ja_JP", "同意して続行"),
+            ("ko", "ko_KR", "동의하고 계속"),
+            ("th", "th_TH", "ยอมรับและดำเนินการต่อ"),
+            ("id", "id_ID", "Setuju dan lanjutkan"),
+            ("es", "es_ES", "Aceptar y continuar"),
         ]
-        for (language, locale, heading) in headings {
+        for (language, locale, agree) in buttons {
             let app = XCUIApplication()
             app.launchArguments = ["-preview-login", "-preview-no-push",
                                    "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
@@ -55,7 +57,7 @@ final class AIConsentUITests: XCTestCase {
             app.launch()
             // A preview session can outlive a launch: sign in only when the form shows.
             let email = app.textFields["login.email"]
-            let notice = app.staticTexts[heading]
+            let notice = app.staticTexts["Before you use AI agents"]
             _ = email.waitForExistence(timeout: 20)
             if email.exists && !notice.exists {
                 email.tap()
@@ -66,10 +68,10 @@ final class AIConsentUITests: XCTestCase {
                 code.tap()
                 code.typeText("123456")
             }
-            XCTAssertTrue(notice.waitForExistence(timeout: 20),
-                          "The consent notice is not translated into \(language)")
-            XCTAssertFalse(app.staticTexts["Who receives this data"].exists, "Part of the \(language) notice is in English")
-            XCTAssertFalse(app.staticTexts["Your choice"].exists, "Part of the \(language) notice is in English")
+            XCTAssertTrue(notice.waitForExistence(timeout: 20), "The \(language) notice is not in English")
+            XCTAssertTrue(app.staticTexts["Who receives this data"].exists, "Part of the \(language) notice is translated")
+            XCTAssertTrue(app.staticTexts["Your choice"].exists, "Part of the \(language) notice is translated")
+            XCTAssertTrue(app.buttons[agree].exists, "The \(language) button is not translated")
             capture("Consent screen (\(language))")
             app.terminate()
         }
