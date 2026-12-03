@@ -23,7 +23,8 @@ const placeholderFits = (input: Locator) =>
     return context.measureText(box.placeholder).width <= room
   })
 
-// Seven made-up agents: more than the two rows of three a Box's card holds (#5774).
+// Seven made-up agents; with the Box's own Claude Code that is eight, more than the two rows of
+// three its card holds (#5774).
 const SEVEN = ['codex', 'grok', 'claude-code', 'opencode', 'hermes', 'cursor', 'pi'].map(
   (provider, i) => ({ provider, label: `E2E runtime ${String(i + 1)}` }),
 )
@@ -54,7 +55,7 @@ const deskFit = (card: Locator) =>
     }
   })
 
-/** Checks the card holds its seven agents in two rows, then opens the last one from +N. */
+/** Checks the card holds its eight agents in two rows, then opens the last one from +N. */
 async function overflowOpens(page: Page, label: string, more: string, shot: string) {
   const card = await deskCard(page, label)
   const fit = await deskFit(card)
@@ -106,10 +107,10 @@ export const computersPageScenarios: Scenario[] = [
 
       try {
         await openComputers(page)
-        // Theirs: four agents, +3 and + fill the two rows.
-        await overflowOpens(page, 'E2E Box seven', '+3', 'computers-seven-runtimes')
-        // A teammate's, which this person may only use: five agents and +2, then whom to ask.
-        const shared = await overflowOpens(page, 'E2E Box shared', '+2', 'computers-seven-shared')
+        // Theirs: four agents, +4 and + fill the two rows.
+        await overflowOpens(page, 'E2E Box seven', '+4', 'computers-seven-runtimes')
+        // A teammate's, which this person may only use: five agents and +3, then whom to ask.
+        const shared = await overflowOpens(page, 'E2E Box shared', '+3', 'computers-seven-shared')
 
         if (!shared.note.startsWith('Ask '))
           throw new Error(`The shared Box says ${JSON.stringify(shared.note)}, not whom to ask`)
