@@ -1,19 +1,45 @@
 #if os(iOS)
 import SwiftUI
 
-/// An explicit onboarding action. The same team OAuth flow as Connectors runs
-/// first, then the selected credential is added to the Bot's own session.
+/// An explicit onboarding action. Each picked tool, from `OnboardingConnectors.tools`, gets a
+/// Connect button: a team connector runs the same sign-in as Connectors, and Gmail, Google Drive
+/// and Google Calendar sign in to the member's own Google account as the desktop's Connectors page
+/// does. The credential is then added to the Bot's own session, and the button becomes Try, which
+/// sends the tool's read-only first task. A tool the Bot can already use starts at Try.
 struct OnboardingConnectorActions: View {
+    /// One button: a table entry, with its team connector when it is one.
+    struct Item: Identifiable, Equatable {
+        let tool: OnboardingConnectors.Tool
+        let connector: Connector?
+        var key: String { tool.key }
+        var title: String { tool.title }
+        var id: String { key }
+
+        init?(key: String) {
+            guard let tool = OnboardingConnectors.tool(key) else { return nil }
+            self.tool = tool
+            switch tool.kind {
+            case .personal:
+                connector = nil
+            case .team:
+                guard let connector = Connector.named(key) else { return nil }
+                self.connector = connector
+            }
+        }
+
+        static func == (lhs: Item, rhs: Item) -> Bool { lhs.key == rhs.key }
+    }
+
     @Environment(AgentStore.self) private var store
     @Environment(ConnectorsStore.self) private var connectors
     @Environment(\.locale) private var locale
     let target: PushTarget
     let channel: ChannelSession
 
-    @State private var active: Connector?
+    @State private var active: Item?
     @State private var choices: [CredentialCatalog.Item] = []
     @State private var choosing = false
-    @State private var choosingConnector: Connector?
+    @State private var choosingConnector: Item?
     @State private var connected: Set<String> = []
     @State private var tried: Set<String> = []
     @State private var failure: String?
@@ -21,7 +47,7 @@ struct OnboardingConnectorActions: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(target.onboardingConnectorKeys.compactMap(Connector.named)) { connector in
+                ForEach(target.onboardingConnectorKeys.compactMap(Item.init(key:))) { connector in
                     if connected.contains(connector.key) {
                         if !tried.contains(connector.key) {
                             Button { tryConnector(connector) } label: {
@@ -45,6 +71,7 @@ struct OnboardingConnectorActions: View {
             .padding(.vertical, 4)
         }
         .scrollIndicators(.hidden)
+        .task(id: target.onboardingBotId) { await markConnected() }
         .background(Theme.chatCanvas)
         .confirmationDialog("Choose credentials", isPresented: $choosing, titleVisibility: .visible) {
             ForEach(choices) { item in
@@ -65,14 +92,28 @@ struct OnboardingConnectorActions: View {
         }
     }
 
-    private func available(for connector: Connector) async -> [CredentialCatalog.Item] {
+    private func available(for connector: Item) async -> [CredentialCatalog.Item] {
         await store.loadCredentialOptions(force: true)
+        return loaded(for: connector)
+    }
+
+    /// The selectable credentials for `connector` in the options already loaded.
+    private func loaded(for connector: Item) -> [CredentialCatalog.Item] {
+        let selectionKey = connector.connector == nil ? "personalCredentialIds" : CredentialCatalog.connectKeys[connector.key]
         return store.credentialCatalog?.answering([connector.key]).allItems.filter {
-            $0.selectable && $0.provider.selectionKey == CredentialCatalog.connectKeys[connector.key]
+            $0.selectable && $0.provider.selectionKey == selectionKey
         } ?? []
     }
 
-    private func connect(_ connector: Connector) async {
+    /// Runs the sign-in that adds `connector`: the team's connect flow, or the member's own account.
+    private func signIn(_ connector: Item) async -> Bool {
+        if let team = connector.connector {
+            return await connectors.connect(team, teamId: target.teamId)
+        }
+        return await connectors.connectPersonal(provider: connector.key, teamId: target.teamId)
+    }
+
+    private func connect(_ connector: Item) async {
         guard active == nil else { return }
         active = connector
         var items = await available(for: connector)
@@ -82,7 +123,7 @@ struct OnboardingConnectorActions: View {
                 active = nil
                 return
             }
-            guard await connectors.connect(connector, teamId: target.teamId) else {
+            guard await signIn(connector) else {
                 failure = connectors.connectError
                 connectors.connectError = nil
                 active = nil
@@ -104,7 +145,7 @@ struct OnboardingConnectorActions: View {
         }
     }
 
-    private func grant(_ item: CredentialCatalog.Item, for connector: Connector) async {
+    private func grant(_ item: CredentialCatalog.Item, for connector: Item) async {
         defer { active = nil }
         guard let botId = target.onboardingBotId else { return }
         do {
@@ -120,18 +161,24 @@ struct OnboardingConnectorActions: View {
         }
     }
 
-    private func tryConnector(_ connector: Connector) {
-        let language = Locale(identifier: "en").localizedString(forIdentifier: locale.identifier) ?? locale.identifier
-        let prompt: String
-        if connector.key == "linear" {
-            prompt = locale.identifier == "zh-Hant"
-                ? "Linear 已連接。請列出我手上最多三筆待辦事項，用繁體中文摘要。"
-                : "Linear is connected. Please list up to three of my open issues and reply in \(language)."
-        } else {
-            prompt = locale.identifier == "zh-Hant"
-                ? "\(connector.title) 已連接。請示範一個唯讀的小任務，用繁體中文說明結果。"
-                : "\(connector.title) is connected. Please show me one small read-only task I can try and reply in \(language)."
+    /// Starts at Try for every tool the Bot can already use, so nothing asks to connect twice.
+    private func markConnected() async {
+        guard let botId = target.onboardingBotId else { return }
+        let items = target.onboardingConnectorKeys.compactMap(Item.init(key:))
+        guard !items.isEmpty,
+              let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: target.teamId, sessionId: botId, tail: 1)
+        else { return }
+        let selection = CredentialSelection(json: detail.credentialAccess ?? .object([:]))
+        await store.loadCredentialOptions(force: true)
+        for item in items where loaded(for: item).contains(where: selection.contains) {
+            connected.insert(item.key)
         }
+    }
+
+    private func tryConnector(_ connector: Item) {
+        // The onboarding language's own strings, as the tour's demo reply reads them.
+        let bundle = Bundle.main.path(forResource: locale.identifier, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
+        let prompt = String(localized: String.LocalizationValue(connector.tool.tryPrompt.key), bundle: bundle)
         tried.insert(connector.key)
         channel.send(ComposerSubmission(text: prompt, attachments: []))
     }

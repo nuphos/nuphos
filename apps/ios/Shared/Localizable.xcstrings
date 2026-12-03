@@ -4911,6 +4911,53 @@
         }
       }
     },
+    "Asana is connected. Please list up to three of my open tasks." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana está conectado. Muéstrame hasta tres de mis tareas pendientes."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana sudah terhubung. Tolong tampilkan hingga tiga tugas saya yang belum selesai."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana を接続しました。未完了のタスクを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana를 연결했어요. 끝나지 않은 작업을 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Asana แล้ว ช่วยแสดงงานที่ยังไม่เสร็จของฉันไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana 已连接。请列出我手上最多三个未完成的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana 已連接。請列出我手上最多三個未完成的任務。"
+          }
+        }
+      }
+    },
     "Ask Nuphos anything…" : {
       "localizations" : {
         "es" : {
@@ -9278,6 +9325,7 @@
       }
     },
     "Communication" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -17825,6 +17873,53 @@
         }
       }
     },
+    "GitHub is connected. Please list up to three recent pull requests or issues that need my attention." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub está conectado. Muéstrame hasta tres pull requests o issues recientes que necesiten mi atención."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub sudah terhubung. Tolong tampilkan hingga tiga pull request atau issue terbaru yang perlu saya perhatikan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub を接続しました。対応が必要な最近の pull request か issue を最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub를 연결했어요. 제가 확인해야 할 최근 pull request나 이슈를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ GitHub แล้ว ช่วยแสดง pull request หรือ issue ล่าสุดที่ต้องให้ฉันดูไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 已连接。请列出最多三个需要我关注的 PR 或 issue。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 已連接。請列出最多三個需要我注意的 PR 或 issue。"
+          }
+        }
+      }
+    },
     "Give Bots a character avatar. Turn off to show Runtime icons." : {
       "localizations" : {
         "es" : {
@@ -17867,6 +17962,147 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為 Bot 使用角色頭像。關閉後改為顯示執行環境圖示。"
+          }
+        }
+      }
+    },
+    "Gmail is connected. Please sum up my three most recent emails without sending anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail está conectado. Resume mis tres correos más recientes sin enviar nada."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail sudah terhubung. Tolong ringkas tiga email terbaru saya tanpa mengirim apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail を接続しました。送信はせずに、最新のメール 3 通を要約してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail을 연결했어요. 아무것도 보내지 말고 최근 이메일 세 통을 요약해 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Gmail แล้ว ช่วยสรุปอีเมลล่าสุด 3 ฉบับโดยไม่ต้องส่งอะไรออกไป"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail 已连接。请摘要我最近的三封邮件，只读不发。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail 已連接。請摘要我最近的三封信，只讀不寄。"
+          }
+        }
+      }
+    },
+    "Google Calendar is connected. Please list my next three events without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar está conectado. Muéstrame mis próximos tres eventos sin cambiar nada."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar sudah terhubung. Tolong tampilkan tiga acara saya berikutnya tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar を接続しました。何も変更せずに、次の予定を 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar를 연결했어요. 아무것도 바꾸지 말고 다음 일정 세 개를 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Calendar แล้ว ช่วยแสดงกิจกรรม 3 รายการถัดไปของฉันโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar 已连接。请列出我接下来的三个日程，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar 已連接。請列出我接下來的三個行程，不做任何修改。"
+          }
+        }
+      }
+    },
+    "Google Drive is connected. Please list up to three files I edited recently without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive está conectado. Muéstrame hasta tres archivos que editara hace poco sin cambiar nada."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive sudah terhubung. Tolong tampilkan hingga tiga file yang baru saya edit tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive を接続しました。何も変更せずに、最近編集したファイルを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive를 연결했어요. 아무것도 바꾸지 말고 최근에 편집한 파일을 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Drive แล้ว ช่วยแสดงไฟล์ที่ฉันแก้ไขล่าสุดไม่เกิน 3 ไฟล์โดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive 已连接。请列出我最近编辑过的最多三个文件，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive 已連接。請列出我最近編輯過的最多三個檔案，不做任何修改。"
           }
         }
       }
@@ -19222,6 +19458,53 @@
         }
       }
     },
+    "Jira is connected. Please list up to three tickets assigned to me." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira está conectado. Muéstrame hasta tres tickets asignados a mí."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira sudah terhubung. Tolong tampilkan hingga tiga tiket yang ditugaskan kepada saya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira を接続しました。自分に割り当てられたチケットを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira를 연결했어요. 저에게 배정된 티켓을 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Jira แล้ว ช่วยแสดงทิกเก็ตที่มอบหมายให้ฉันไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira 已连接。请列出最多三张分配给我的工单。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira 已連接。請列出最多三張指派給我的工單。"
+          }
+        }
+      }
+    },
     "Join" : {
       "localizations" : {
         "es" : {
@@ -19957,6 +20240,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已達上限"
+          }
+        }
+      }
+    },
+    "Linear is connected. Please list up to three of my open issues." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear está conectado. Muéstrame hasta tres de mis issues abiertos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear sudah terhubung. Tolong tampilkan hingga tiga issue saya yang masih terbuka."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear を接続しました。未完了の issue を最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear를 연결했어요. 열려 있는 이슈를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Linear แล้ว ช่วยแสดง issue ที่ยังเปิดอยู่ของฉันไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear 已连接。请列出我手上最多三条待办事项。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear 已連接。請列出我手上最多三筆待辦事項。"
           }
         }
       }
@@ -27449,6 +27779,53 @@
         }
       }
     },
+    "Plaud is connected. Please sum up my most recent recording." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud está conectado. Resume mi grabación más reciente."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud sudah terhubung. Tolong ringkas rekaman terbaru saya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud を接続しました。最新の録音を要約してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud를 연결했어요. 가장 최근 녹음을 요약해 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Plaud แล้ว ช่วยสรุปการบันทึกเสียงล่าสุดของฉัน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud 已连接。请摘要我最近的一段录音。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud 已連接。請摘要我最近的一段錄音。"
+          }
+        }
+      }
+    },
     "Please wait…" : {
       "localizations" : {
         "es" : {
@@ -32714,6 +33091,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已傳送給 %@"
+          }
+        }
+      }
+    },
+    "Sentry is connected. Please list up to three recent unresolved errors." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry está conectado. Muéstrame hasta tres errores recientes sin resolver."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry sudah terhubung. Tolong tampilkan hingga tiga error terbaru yang belum diselesaikan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry を接続しました。最近の未解決エラーを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry를 연결했어요. 최근 해결되지 않은 오류를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Sentry แล้ว ช่วยแสดงข้อผิดพลาดล่าสุดที่ยังไม่ได้แก้ไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry 已连接。请列出最多三个最近未解决的错误。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry 已連接。請列出最多三個最近未解決的錯誤。"
           }
         }
       }
@@ -40264,6 +40688,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轉寫提示"
+          }
+        }
+      }
+    },
+    "Trello is connected. Please sum up up to three cards on my boards." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello está conectado. Resume hasta tres tarjetas de mis tableros."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello sudah terhubung. Tolong ringkas hingga tiga kartu di papan saya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello を接続しました。ボード上のカードを最大 3 枚要約してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello를 연결했어요. 보드에 있는 카드를 최대 세 장 요약해 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Trello แล้ว ช่วยสรุปการ์ดบนบอร์ดของฉันไม่เกิน 3 ใบ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello 已连接。请摘要我看板上最多三张卡片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello 已連接。請摘要我看板上最多三張卡片。"
           }
         }
       }

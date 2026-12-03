@@ -21,11 +21,15 @@ export function nameOf(provider: PersonalCredentialProvider): string {
   return NAMES[provider]
 }
 
-/** Starts signing in to the member's own account in the browser; a failure says why. */
+/**
+ * Starts signing in to the member's own account in the browser; a failure says why.
+ * Resolves whether the browser was opened, so a caller waiting for the deep link
+ * knows when none will come.
+ */
 export async function connectPersonalCredential(
   provider: PersonalCredentialProvider,
   teamId: string | undefined,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { authorizeUrl } = await api.atlasStartPersonalCredential(
       provider,
@@ -33,6 +37,8 @@ export async function connectPersonalCredential(
     )
 
     await api.appOpenExternal(authorizeUrl)
+
+    return true
   } catch (err) {
     if (parseAtlasError(err).code === 'personal_credential_not_configured') {
       toast.error(
@@ -42,6 +48,8 @@ export async function connectPersonalCredential(
     } else {
       toast.apiError(t('Could not connect {name}', { name: nameOf(provider) }), err)
     }
+
+    return false
   }
 }
 
