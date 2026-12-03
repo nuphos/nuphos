@@ -23,6 +23,7 @@ mock.module('../agent/AgentAvatar', () => ({ AgentAvatar: () => null }))
 const { Typing } = await import('./ChannelTyping')
 const agents = [{ sessionId: 'bot', title: 'Atlas' }] as ChannelAgent[]
 const render = () => renderToStaticMarkup(createElement(Typing, { agents, channelId: 'chat' }))
+const times = (said: string, part: string) => said.split(part).length - 1
 const running = (extra: Partial<RuntimeExecution> = {}): RuntimeExecution => ({
   state: 'active',
   channelIds: ['chat'],
@@ -98,6 +99,42 @@ test('a turn held on a question says nothing in the chat', () => {
   assert.ok(!said.includes('Removing the stale release tags'))
   // The words it held before are gone with the line, not kept for the next turn.
   assert.ok(!said.includes('Checking how the Bot list is filtered'))
+})
+
+test('a crowd at work is one line that names it, not a line each', () => {
+  const crew = ['Jack', 'Jesse', 'Lily', 'Noor', 'Pedro', 'Rae'].map(
+    (title, index) => ({ sessionId: `bot-${String(index)}`, title }) as ChannelAgent,
+  )
+  const working = (count: number) => {
+    states.clear()
+    for (const agent of crew.slice(0, count)) states.set(agent.sessionId, running())
+
+    return renderToStaticMarkup(createElement(Typing, { agents: crew, channelId: 'chat' }))
+  }
+
+  // One at work keeps the line it had: its face, and the step in its own words.
+  const alone = working(1)
+
+  assert.equal(times(alone, 'role="status"'), 1)
+  assert.ok(alone.includes('Checking how the Bot list is filtered'))
+  // Two: still one line. It names them both — one step cannot speak for two.
+  const pair = working(2)
+
+  assert.equal(times(pair, 'role="status"'), 1)
+  assert.ok(pair.includes('Jack and Jesse are working…'))
+  assert.ok(!pair.includes('Checking how the Bot list is filtered'))
+  assert.equal(times(pair, 'data-chat-face'), 2)
+  // Six: one line again, the rest counted, and the faces capped at the cluster's three.
+  const six = working(6)
+
+  assert.equal(times(six, 'role="status"'), 1)
+  assert.ok(six.includes('Jack, Jesse and 4 others are working…'))
+  assert.equal(times(six, 'data-chat-face'), 3)
+  // One of them stops: the line counts down rather than splitting into five.
+  assert.ok(working(5).includes('Jack, Jesse and 3 others are working…'))
+  assert.ok(working(3).includes('Jack, Jesse and 1 other are working…'))
+  // Down to one, the line says what that one is doing again.
+  assert.ok(working(1).includes('Checking how the Bot list is filtered'))
 })
 
 test('idle, disconnected and reconnecting Bots do not look like they are composing', () => {
