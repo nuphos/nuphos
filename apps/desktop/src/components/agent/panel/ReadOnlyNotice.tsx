@@ -117,17 +117,17 @@ const NOTICE_KINDS = new Set<BannerKind>(['disk', 'outdated', 'paused', 'creditO
 const isNotice = (kind: BannerKind): kind is Exclude<BannerKind, BlockedKind> =>
   NOTICE_KINDS.has(kind)
 
-/**
- * Said before the message goes, not after it fails. A slim tab on the composer's
- * top edge: positioned out of flow, so showing or hiding it never moves the input.
- * Agent reachability owns this edge; anything else about the turn sits below.
- */
 const unreachableOf = (control: RuntimeControl) => {
   const reachability = selectedAgentReachability(control)
 
   return reachability === 'signIn' || reachability === 'offline' ? reachability : null
 }
 
+/**
+ * Said before the message goes, not after it fails. A slim tab on the composer's
+ * top edge: positioned out of flow, so showing or hiding it never moves the input.
+ * Agent reachability owns this edge; anything else about the turn sits below.
+ */
 export function AgentStatusBanner({
   control,
   model,
