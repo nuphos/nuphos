@@ -193,7 +193,7 @@ struct AgentPage: View {
                 store.unread.readAll(team: channel.teamId, session: botId)
             }
         } catch {
-            store.rowActionFailure = .init(title: "Couldn't open chat", message: error.localizedDescription) {
+            store.rowActionFailure = .init(title: String(localized: "Couldn't open chat"), message: error.localizedDescription) {
                 await openBotChat(botId)
             }
         }
