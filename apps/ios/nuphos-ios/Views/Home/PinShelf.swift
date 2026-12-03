@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
 /// the order of the favorites Desktop shares. A face with a question or an
-/// unread reply says its newest post in a bubble.
+/// unread reply says its newest post in a bubble, never the viewer's own.
 struct PinShelf: View {
     let pins: [AgentConversation]
     let open: (AgentConversation) -> Void
@@ -36,7 +36,7 @@ struct PinShelf: View {
                         if faces[i], let last = row.lastMessage {
                             let before = Self.reach(faces, i, -1)
                             let after = Self.reach(faces, i, 1)
-                            PinBubble(text: last.text, waiting: state(row) == .waiting,
+                            PinBubble(text: last.mine == true ? nil : last.text, waiting: state(row) == .waiting,
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 .frame(width: before + Self.tile + after, height: Self.lane + Self.overlap)
                                 .offset(x: CGFloat(i) * Self.pitch - before)
@@ -102,9 +102,10 @@ struct PinShelf: View {
     }
 
     /// A question or an unread reply says the newest post over the face; a turn says nothing.
+    /// A question over the viewer's own post keeps only its dot.
     private func bubbled(_ row: AgentConversation) -> Bool {
-        guard let state = state(row) else { return false }
-        return state != .running && row.lastMessage != nil
+        guard let state = state(row), state != .running, let last = row.lastMessage else { return false }
+        return state == .waiting || last.mine != true
     }
 }
 
@@ -113,7 +114,8 @@ enum PinState { case waiting, running, unread }
 /// The newest post over an unread face, iMessage style: up to two lines, its
 /// tail on the face, its body sliding to stay inside the room it was given.
 private struct PinBubble: View {
-    let text: String
+    /// None when the newest post is the viewer's own.
+    let text: String?
     let waiting: Bool
     let center: CGFloat
     /// A neighbour lent its tile, so an attachment can say its name.
@@ -127,10 +129,10 @@ private struct PinBubble: View {
                     Circle().fill(Theme.attention).frame(width: 7, height: 7).padding(.top, 4)
                 }
                 // A post with only files has no text, as the list's preview line.
-                if text.isEmpty {
+                if let text, text.isEmpty {
                     LucideIcon("paperclip", size: 14).foregroundStyle(Theme.body).padding(.vertical, 0.5)
                     if roomy { Text("Attachment").foregroundStyle(Theme.body).fixedSize() }
-                } else {
+                } else if let text {
                     Text(text).foregroundStyle(Theme.heading).lineLimit(2)
                 }
             }

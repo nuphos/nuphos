@@ -334,6 +334,19 @@ final class BotPinsUITests: XCTestCase {
         }
     }
 
+    /// A pin waiting on the viewer, whose newest post is the viewer's own, keeps
+    /// its attention dot but never says the viewer's own words back to them.
+    func testAWaitingPinNeverSaysTheViewersOwnPost() throws {
+        let own = "Use the Tokyo region for the staging deploy."
+        let other = "Approve the v2.4 release notes?"
+        let app = try launchPins(["desk": ("mine", own), "atlas": ("waiting", other)])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts[other].firstMatch.waitForExistence(timeout: 5), "A waiting pin no longer says the Bot's post")
+        XCTAssertEqual(app.buttons["PinnedBot-desk"].value as? String, "Needs your input")
+        shot("pin-bubble-own-post")
+        XCTAssertFalse(app.staticTexts[own].exists, "A pin says the viewer's own post")
+    }
+
     /// Opening an unread pin and going back leaves it read, as the list's rows are.
     /// Desk is a pinned Bot with its chat, Atlas a pinned Bot whose chat the list
     /// has not loaded, so its pin stays a Bot, and design-review an unpinned chat, the control.
@@ -442,9 +455,12 @@ final class BotPinsUITests: XCTestCase {
             ]
             guard let state = states[id] else { return row }
             // A quiet pin is unread but has no newest post to say.
-            if state.state != "quiet" { row["lastMessage"] = ["text": state.text] }
+            if state.state == "mine" { row["lastMessage"] = ["text": state.text, "mine": true] }
+            else if state.state != "quiet" { row["lastMessage"] = ["text": state.text] }
             switch state.state {
             case "unread", "quiet": row["readSeq"] = 1
+            // The viewer answered in words while the Bot's question is still open.
+            case "mine": row["inputRequests"] = [["id": "q-\(id)", "question": "Which region?", "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
             case "waiting": row["inputRequests"] = [["id": "q-\(id)", "question": state.text, "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
             default: row["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "running"]
             }
