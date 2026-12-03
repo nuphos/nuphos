@@ -82,6 +82,13 @@ internal fun NewTaskSheet(nav: NavHostController, forShare: Boolean? = null, onD
         }
     }
     // A share through a Bot's Direct Share shortcut opens that Bot once the Bots are listed; any other id stays here.
+    var suggested by remember { mutableStateOf(share?.let { app.incomingShares.takeSuggestedBot(it.id) }) }
+    LaunchedEffect(suggested, store.channelsLoaded, bots) {
+        val id = suggested ?: return@LaunchedEffect
+        if (!store.channelsLoaded) return@LaunchedEffect
+        suggested = null
+        ai.nuphos.android.session.BotShareShortcuts.bot(id, bots)?.let { openBot(it.sessionId) }
+    }
     store.botChatError?.let { message ->
         AlertDialog(
             onDismissRequest = { store.clearBotChatError() },
