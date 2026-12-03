@@ -1,5 +1,6 @@
 // Scenarios about a Bot row's unread dot, in the chat of the Bot an earlier scenario created.
 import { agentEvents, agentLog } from './agent-log.ts'
+import { updateBot } from './bot-access-db.ts'
 import { botSubtaskModelScenarios } from './bot-subtask-model-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, send, transcriptPost } from './ui.ts'
@@ -158,6 +159,68 @@ export const botUnreadScenarios: Scenario[] = [
       await face.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Unpin Bot' }).click()
       await face.waitFor({ state: 'detached' })
+    },
+  },
+  {
+    // #5730: a Bot with no chat is listed by its own session, unread; opening it opens a chat.
+    name: 'opening a Bot with no chat leaves nothing unread behind, in the list or on the server',
+    run: async (page, stack) => {
+      const call = async <T>(method: string, path: string, body?: object): Promise<T> => {
+        const response = await fetch(stack.apiUrl + path, {
+          method,
+          headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
+          ...(body ? { body: JSON.stringify({ teamId: stack.teamId, ...body }) } : {}),
+        })
+
+        if (!response.ok) throw new Error(`${method} ${path} answered ${String(response.status)}`)
+
+        return (await response.json()) as T
+      }
+      const bot = await call<{ sessionId: string }>('POST', '/agent/bots', {
+        title: 'Quiet Bot',
+        avatar: '07-ada',
+        agentRuntime: 'claude-code',
+      })
+
+      // A turn it ran on its own, by a Trigger say: no route makes one without an agent.
+      updateBot(stack, bot.sessionId, { $set: { activitySeq: 1 } })
+      const bots = page.getByRole('tabpanel', { name: 'Bots' })
+      const row = bots.locator('[data-sidebar-row]').filter({ hasText: 'Quiet Bot' })
+      const dot = row.locator('[aria-label="Unread reply"]')
+      const serverUnread = async () =>
+        (
+          await call<{ unread?: boolean }>(
+            'GET',
+            `/agent/conversations/${bot.sessionId}?teamId=${stack.teamId}&tail=1`,
+          )
+        ).unread
+
+      await page.getByRole('tab', { name: 'Bots' }).click()
+      await until('the Bot to list unread', async () => (await dot.count()) > 0)
+      await shot(page, 'unchatted-bot-unread-light')
+      await row.first().click()
+      await page.locator('[aria-placeholder="Message Quiet Bot"]').waitFor()
+      // Back to the E2E Bot's chat, where the scenarios after this one carry on.
+      await bots.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
+      let listed = -1
+      let unread: boolean | undefined
+
+      await until(
+        'Quiet Bot to read as read, in the list and on the server',
+        async () => {
+          listed = await dot.count()
+          unread = await serverUnread()
+
+          return listed === 0 && !unread
+        },
+        20_000,
+      ).finally(async () => {
+        console.log(
+          `Quiet Bot after opening: ${String(listed)} dots, server unread ${String(unread)}`,
+        )
+        await shot(page, 'unchatted-bot-opened-light')
+        await call('PATCH', `/agent/conversations/${bot.sessionId}/archive`, { archived: true })
+      })
     },
   },
   // Then, in the same Bot's chat, the model its sub-Task names.
