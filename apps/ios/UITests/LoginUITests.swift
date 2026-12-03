@@ -100,6 +100,8 @@ final class LoginUITests: XCTestCase {
         start.tap()
         XCTAssertTrue(email.waitForExistence(timeout: 5))
         XCTAssertFalse(language.exists, "The sign-in form repeats the welcome's language")
+        XCTAssertTrue(app.buttons["Back"].exists, "The sign-in form opened from the welcome has no Back")
+        capture("Sign-in form from the welcome")
         app.buttons["Back"].tap()
         XCTAssertTrue(start.waitForExistence(timeout: 5), "Back from the sign-in form does not return to the welcome")
         start.tap()

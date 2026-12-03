@@ -35,11 +35,26 @@ enum MobileOnboardingGateTests {
 
         // Signed out, the animated welcome (with the onboarding language) opens every sign-in to Nuphos
         // Cloud: the first, after signing out, and adding an account. A self-hosted server goes to the form.
-        check(Gate.offersWelcome(onCloud: true, anyServer: false),
-              "Signing in to Nuphos Cloud, first or added account or after signing out, starts at the welcome")
-        check(!Gate.offersWelcome(onCloud: false, anyServer: false),
+        func screen(cloud: Bool = true, any: Bool = false, signingIn: Bool = false, failed: Bool = false,
+                    adding: Bool = false) -> Gate.SignedOutScreen {
+            Gate.signedOutScreen(onCloud: cloud, anyServer: any, signingIn: signingIn, failed: failed,
+                                 addingAccount: adding)
+        }
+        check(screen() == .welcome(backToAccount: false),
+              "Signed out of Nuphos Cloud (first launch or after signing out), the welcome opens with nowhere to go back to")
+        check(screen(adding: true) == .welcome(backToAccount: true),
+              "Adding an account to Nuphos Cloud opens the welcome, which can go back to the account in use")
+        check(screen(signingIn: true) == .signIn(backToWelcome: true),
+              "The welcome's sign-in opens the form, whose Back returns to the welcome")
+        check(screen(signingIn: true, adding: true) == .signIn(backToWelcome: true),
+              "Adding an account, the form opened from the welcome also returns to it")
+        check(screen(failed: true) == .signIn(backToWelcome: true),
+              "Signed out with a reason (expired session, no connection), the form shows it and can go back to the welcome")
+        check(screen(cloud: false) == .signIn(backToWelcome: false),
               "A self-hosted server is not onboarded, so it opens the sign-in form with no welcome")
-        check(Gate.offersWelcome(onCloud: false, anyServer: true),
+        check(screen(cloud: false, failed: true, adding: true) == .signIn(backToWelcome: false),
+              "A self-hosted server never offers the welcome, whatever the state")
+        check(screen(cloud: false, any: true) == .welcome(backToAccount: false),
               "A local server standing in for Nuphos Cloud starts at the welcome")
 
         let cloud = URL(string: "https://api.nuphos.ai")!

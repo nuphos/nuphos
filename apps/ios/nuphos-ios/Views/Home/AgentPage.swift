@@ -224,22 +224,15 @@ struct AgentPage: View {
             // content the bar paints an opaque system-black edge.
             ScrollView {
                 VStack(spacing: 0) {
-                    // The empty Tasks page centres on the whole page, where the Inbox's sits.
+                    // Centred on the whole page, as the Inbox's states are.
                     status
-                        .containerRelativeFrame(.vertical) { height, _ in height * (tasksEmpty ? 1 : 0.8) }
+                        .containerRelativeFrame(.vertical)
                 }
             }
             // The canvas, as the Inbox's empty state.
             .background(Theme.canvas)
             .onAppear { titleCollapsed = false }
         }
-    }
-
-    /// `status` shows the empty Tasks page: loaded, set up, and nothing listed.
-    private var tasksEmpty: Bool {
-        guard case .loaded = store.phase else { return false }
-        return store.selectedTeam != nil && !(store.runtimesLoaded && store.runtimes.isEmpty)
-            && store.listedConversations.isEmpty
     }
 
     @ViewBuilder

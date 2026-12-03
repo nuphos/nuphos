@@ -4,7 +4,7 @@ import SwiftUI
 #if !NUPHOS_SHARE_EXTENSION
 /// Signed out: on a server that onboards (Nuphos Cloud), the welcome and its onboarding language come
 /// first, for the first sign-in, after signing out, and when adding an account, then the sign-in form.
-/// A self-hosted server opens the sign-in form directly (`MobileOnboardingGate.offersWelcome`).
+/// A self-hosted server opens the sign-in form directly (`MobileOnboardingGate.signedOutScreen`).
 struct SignedOutEntry: View {
     @Environment(AuthSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -15,27 +15,29 @@ struct SignedOutEntry: View {
 
     var body: some View {
         let _ = savedURL // Read so that saving another server picks again.
-        let welcomes = MobileOnboardingGate.offersWelcome(
-            onCloud: NuphosAPI.baseURL == NuphosAPI.defaultBaseURL, anyServer: MobileOnboardingGate.anyServer())
-        // A sign-out with a reason (an expired session, no connection) shows it on the sign-in form.
-        let reason: Bool = if case .signedOut(let error) = session.state { error != nil } else { false }
+        let failed: Bool = if case .signedOut(let error) = session.state { error != nil } else { false }
+        let screen = MobileOnboardingGate.signedOutScreen(
+            onCloud: NuphosAPI.baseURL == NuphosAPI.defaultBaseURL, anyServer: MobileOnboardingGate.anyServer(),
+            signingIn: signingIn, failed: failed, addingAccount: session.addingAccount)
         ZStack {
-            if welcomes && !signingIn && !reason {
-                welcome.transition(.opacity)
-            } else {
-                LoginView(onBack: welcomes ? { session.dismissSignInError(); signingIn = false } : nil).transition(.opacity)
+            switch screen {
+            case .welcome(let backToAccount):
+                welcome(backToAccount: backToAccount).transition(.opacity)
+            case .signIn(let backToWelcome):
+                LoginView(onBack: backToWelcome ? { session.dismissSignInError(); signingIn = false } : nil)
+                    .transition(.opacity)
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: welcomes && !signingIn && !reason)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: screen)
         .sheet(isPresented: $showingServer) { LoginServerSettings() }
     }
 
-    private var welcome: some View {
+    private func welcome(backToAccount: Bool) -> some View {
         OnboardingWelcome(signIn: { signingIn = true }, useOwnServer: { showingServer = true })
             .overlay(alignment: .top) {
                 HStack {
                     // Adding an account: back to the account in use.
-                    if session.addingAccount {
+                    if backToAccount {
                         Button { Task { await session.cancelAddAccount() } } label: {
                             LucideIcon("chevron-left").frame(width: 44, height: 44)
                         }

@@ -7,16 +7,8 @@ struct LoginView: View {
     #if os(iOS)
     @AppStorage(OnboardingLanguage.preferenceKey) private var onboardingLanguage = ""
     /// The onboarding language is picked on the welcome (`SignedOutEntry`) and carries through this
-    /// form into the onboarding a new account is shown next (`MobileOnboardingEntry`). Only the Debug
-    /// preview offers it here.
-    private var showsOnboardingLanguage: Bool {
-        #if DEBUG
-        if CommandLine.arguments.contains("-mobile-onboarding") ||
-            UserDefaults.standard.bool(forKey: "previewMobileOnboarding") { return true }
-        #endif
-        return false
-    }
-    private var usesOnboardingLanguage: Bool { showsOnboardingLanguage || onBack != nil }
+    /// form, opened from it, into the onboarding a new account is shown next (`MobileOnboardingEntry`).
+    private var usesOnboardingLanguage: Bool { onBack != nil }
     #endif
     /// Set when the login is presented as a sheet that can be dismissed.
     var onClose: (() -> Void)? = nil
@@ -78,13 +70,6 @@ struct LoginView: View {
                                 .accessibilityLabel("Back").disabled(signingIn)
                         }
                     }
-                    #if os(iOS)
-                    if showsOnboardingLanguage {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            OnboardingLanguageMenu(selection: $onboardingLanguage)
-                        }
-                    }
-                    #endif
                     ToolbarItem(placement: .topBarTrailing) {
                         DesignButton("Server settings", image: "lucide-settings") { showingServer = true }
                             .labelStyle(.iconOnly).disabled(signingIn)
@@ -282,15 +267,6 @@ struct LoginView: View {
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-        #if os(iOS)
-        .toolbar {
-            if showsOnboardingLanguage {
-                ToolbarItem(placement: .topBarTrailing) {
-                    OnboardingLanguageMenu(selection: $onboardingLanguage)
-                }
-            }
-        }
-        #endif
         .navigationBarBackButtonHidden(signingIn)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
@@ -317,15 +293,6 @@ struct LoginView: View {
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-        #if os(iOS)
-        .toolbar {
-            if showsOnboardingLanguage {
-                ToolbarItem(placement: .topBarTrailing) {
-                    OnboardingLanguageMenu(selection: $onboardingLanguage)
-                }
-            }
-        }
-        #endif
         .scrollDismissesKeyboard(.interactively)
     }
 
