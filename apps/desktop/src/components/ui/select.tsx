@@ -110,7 +110,7 @@ export function AppSelect({
             sideOffset={6}
             align="start"
             alignItemWithTrigger={false}
-            className={clsx('z-[1000]', positionerClassName)}
+            className={clsx('z-floating', positionerClassName)}
           >
             <SelectPrimitive.Popup
               className={(state) =>

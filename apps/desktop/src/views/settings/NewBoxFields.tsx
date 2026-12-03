@@ -64,8 +64,6 @@ export function NewBoxFields({
         >
           <AppSelect
             ariaLabel={t('Billed to')}
-            // Above the dialog it sits in (z-1001).
-            positionerClassName="!z-[1100]"
             value={account.accountId ?? ''}
             disabled={creating}
             onValueChange={account.setAccountId}

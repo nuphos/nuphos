@@ -142,7 +142,7 @@ function SignedInApp() {
           ref={takeFocus}
           tabIndex={-1}
           {...{ [ACCOUNT_TAKEOVER_ATTR]: '' }}
-          className="fixed inset-0 z-[1000] bg-main outline-none"
+          className="fixed inset-0 z-screen bg-main outline-none"
         >
           {signIn}
         </div>
