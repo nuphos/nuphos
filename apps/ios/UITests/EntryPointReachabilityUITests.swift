@@ -117,17 +117,20 @@ final class EntryPointReachabilityUITests: XCTestCase {
         shot("connectors")
     }
 
-    /// Home → Create → New Task, and → New Bot. Both start the work the app is
+    /// Tasks → New Task, and Bots → Create → New Bot. Both start the work the app is
     /// for, and both have been lost before: New Bot by being disabled (#3947).
     func testHomeReachesNewTaskAndNewBot() throws {
         launch(page: "agent")
+        let newTask = app.buttons["New Task"].firstMatch
+        XCTAssertTrue(newTask.waitForExistence(timeout: 15), "Tasks has no New Task")
+        XCTAssertTrue(newTask.isEnabled, "New Task is disabled, so no Task can be started")
+        app.tabBars.buttons["Bots"].tap()
         let create = app.buttons["Create"].firstMatch
-        XCTAssertTrue(create.waitForExistence(timeout: 15), "The home screen has no Create")
-        XCTAssertTrue(create.isEnabled, "Create is disabled, so neither a Task nor a Bot can be started")
+        XCTAssertTrue(create.waitForExistence(timeout: 15), "Bots has no Create")
+        XCTAssertTrue(create.isEnabled, "Create is disabled, so no Bot can be started")
         create.tap()
         let newBot = app.buttons["New Bot"].firstMatch
         XCTAssertTrue(newBot.waitForExistence(timeout: 10), "Create offers no New Bot")
-        XCTAssertTrue(app.buttons["New Task"].firstMatch.exists, "Create offers no New Task")
         XCTAssertTrue(newBot.isEnabled, "New Bot is there but cannot be tapped")
         newBot.tap()
         XCTAssertTrue(app.navigationBars["New Bot"].waitForExistence(timeout: 10), "New Bot did not open")

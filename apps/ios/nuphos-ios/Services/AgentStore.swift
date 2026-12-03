@@ -400,6 +400,28 @@ final class AgentStore {
         return id
     }
 
+    /// New Group Chat: the chat, then its people and Bots, as Desktop's dialog adds them.
+    /// Throws only when no chat was made, so the sheet keeps its name and picks. Once
+    /// it exists the chat opens anyway, saying when anyone could not be added.
+    func createGroupChat(title: String, people: [String], bots: [String]) async throws -> ChannelSession? {
+        guard let teamId = selectedTeam?.id else { return nil }
+        let scope = workspaceScope
+        let id = try await AgentChatAPI.createChannel(token: token, teamId: teamId, group: true, title: title)
+        let chat = channel(sessionId: id, title: title, teamId: teamId)
+        var missed = false
+        if !people.isEmpty {
+            struct Invite: Encodable { let userIds: [String]; let grantComputerUse: Bool }
+            do { _ = try await chat.access("POST", body: Invite(userIds: people, grantComputerUse: false)) } catch { missed = true }
+        }
+        for bot in bots {
+            do { try await chat.addAgent(bot) } catch { missed = true }
+        }
+        guard scope == workspaceScope else { return nil }
+        if missed { chat.notice = String(localized: "Some people or Bots couldn’t be added. Add them from Members.") }
+        await loadChannels()
+        return chat
+    }
+
     /// "Make this a Bot" or "Turn into a Task". Whether it was saved.
     func setBot(_ bot: Bool, conversation: AgentConversation) async -> Bool {
         guard conversation.ownsChat, let teamId = conversation.teamId ?? selectedTeam?.id else { return false }

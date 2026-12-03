@@ -237,6 +237,19 @@ struct ChannelView: View {
             } message: {
                 Text(channel.sendError ?? "")
             }
+            .overlay(alignment: .top) {
+                if let notice = channel.notice {
+                    Text(notice)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.heading)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .glass(in: Capsule())
+                        .padding(.horizontal, 16).padding(.top, 8)
+                        .accessibilityIdentifier("channel.notice")
+                        .task { try? await Task.sleep(for: .seconds(5)); channel.notice = nil }
+                }
+            }
             #if DEBUG
             // `-channel-send "<text>"`: a post a few seconds after opening, to see it arrive.
             .task {

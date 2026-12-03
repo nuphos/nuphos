@@ -195,13 +195,15 @@ struct ShareSessionSheet: View {
 }
 
 /// The team's people not yet in, matching a search, each invited with a tap:
-/// a Task's Share sheet and a chat's Add people list.
+/// a Task's Share sheet and a chat's Add people list. New Group Chat
+/// passes `picked`: a tap there picks or unpicks, and each row says which.
 struct InviteRows: View {
     let members: [TeamMember]
     let joined: Set<String>
     let search: String
     /// The person being invited, if any; every row waits for them.
     let pending: String?
+    var picked: Set<String>? = nil
     let invite: (TeamMember) -> Void
 
     var body: some View {
@@ -220,10 +222,13 @@ struct InviteRows: View {
                         Text(member.email).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    if pending == member.id { ProgressView() } else { LucideIcon("circle-plus").foregroundStyle(Theme.brandText) }
+                    if pending == member.id { ProgressView() }
+                    else if let picked { PickMark(on: picked.contains(member.id)) }
+                    else { LucideIcon("circle-plus").foregroundStyle(Theme.brandText) }
                 }
             }
             .disabled(pending != nil)
+            .accessibilityAddTraits(picked?.contains(member.id) == true ? .isSelected : [])
         }
     }
 }
