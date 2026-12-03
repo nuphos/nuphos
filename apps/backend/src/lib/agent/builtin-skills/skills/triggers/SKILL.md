@@ -8,9 +8,8 @@ description: "Manage Nuphos cron and webhook Triggers."
 Every trigger belongs to one existing conversation (`targetSessionId`), and
 each cron or webhook fire is delivered into it. There is no team-wide trigger
 list: whoever can read that conversation can see its triggers, and only the
-conversation's owner can change them. Triggers are not one-shot
-reminders. Use the canonical API through the bundled script; do
-not call `trigger_*` bound tools.
+conversation's owner can change them. Use the canonical API through the
+bundled script; do not call `trigger_*` bound tools.
 
 ```bash
 SCRIPT=skills/triggers/scripts/trigger-api.sh
@@ -69,6 +68,24 @@ PATCH accepts `name`, `messageTemplate`, `enabled`, `cronExpression`,
 future ISO timestamp; `null` removes the expiry. A Trigger the hourly sweep
 already turned off stays off until you also send `{ "enabled": true }`.
 
+## One-time alarm
+
+To be woken once, at a time you choose, pin the cron to that minute and day
+(UTC) and expire it a few minutes later. It rings once and then turns itself
+off. An alarm for one of your own notes needs no confirmation from the user,
+and the turn it wakes may set the next alarm:
+
+```json
+{
+  "name": "Alarm: <note>",
+  "triggerType": "cron",
+  "cronExpression": "30 14 3 12 *",
+  "expiresAt": "2026-12-03T14:35:00Z",
+  "messageTemplate": "Alarm for note <todo id>: <title>. Act on it, cross it off, or set the next alarm.",
+  "targetSessionId": "<sessionId>"
+}
+```
+
 A webhook trigger can also carry `payloadFilters`, so deliveries you do not care
 about start no turn. Each rule is `{ "path": "action", "in": [...] }` and/or
 `"notIn": [...]`; `path` is a dot path into the JSON payload and values are
@@ -115,7 +132,8 @@ CloudWatch alarm notifications arrive normalized. For monitoring alerts, load
 - Cron expressions are always evaluated in UTC: convert the user's local time
   to UTC when writing one, confirm both the UTC and local time before creating,
   and restate `nextRuns` (UTC instants) in their timezone after creation.
-- A conversation fired by a trigger must not create another trigger.
+- A conversation fired by a trigger must not create another trigger, except
+  the next one-time alarm for a note.
 - Confirm before DELETE; prefer PATCH `{ "enabled": false }` when reversible.
   When removing a webhook trigger, also remove or detach its sender in the
   provider if the user wants that; Nuphos does not do it.
