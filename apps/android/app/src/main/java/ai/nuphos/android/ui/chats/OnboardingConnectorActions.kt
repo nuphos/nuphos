@@ -88,8 +88,9 @@ internal fun OnboardingConnectorActions(
      * finishing, it is cancelled once the app is back.
      */
     suspend fun signIn(connector: ConnectorProvider): Boolean {
-        val url = connectors.start(connector) ?: return false
-        CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, url.toUri())
+        openConnectorSignIn(connectors, connector) { url ->
+            CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, url.toUri())
+        }?.let { failure = it; return false }
         // Away in the browser, then back.
         lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) }
         lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
@@ -125,7 +126,8 @@ internal fun OnboardingConnectorActions(
         if (items.isEmpty()) {
             store.credentialCatalogError?.let { failure = it; active = null; return }
             if (!signIn(connector)) {
-                failure = connectors.actionError
+                // A sign-in closed without finishing says nothing, as iOS.
+                if (failure == null) failure = connectors.actionError
                 active = null
                 return
             }
@@ -199,5 +201,21 @@ internal fun OnboardingConnectorActions(
             text = { Text(message) },
             confirmButton = { TextButton(onClick = { failure = null }) { Text(stringResource(R.string.onboarding_connector_ok)) } },
         )
+    }
+}
+
+/**
+ * Starts the team sign-in and opens it with [open]: null once the browser is open, otherwise the
+ * message to show. As Connectors' add, a browser that cannot open cancels the pending sign-in.
+ */
+internal suspend fun openConnectorSignIn(connectors: ConnectorsStore, connector: ConnectorProvider, open: (String) -> Unit): String? {
+    val url = connectors.start(connector) ?: return connectors.actionError ?: Words(R.string.storetext_connectors_start_failed)
+    return try {
+        open(url)
+        null
+    } catch (e: Exception) {
+        val message = Words(R.string.connectors_browser_failed)
+        connectors.cancel(message)
+        message
     }
 }

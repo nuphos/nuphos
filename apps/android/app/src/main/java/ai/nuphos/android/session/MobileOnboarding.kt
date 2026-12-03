@@ -107,11 +107,8 @@ object MobileOnboardingSwitch {
     /** How far the offline claim page walks by itself after claiming (debug launches only). */
     @Volatile var claimWalk: ClaimWalk = ClaimWalk()
 
-    val enabled: Boolean get() = enabledForTests ?: entryEnabled(ai.nuphos.android.BuildConfig.DEBUG)
-
     /** On in every build now the tour has all its pages, the claim page included. */
-    @Suppress("UNUSED_PARAMETER")
-    fun entryEnabled(debug: Boolean): Boolean = true
+    val enabled: Boolean get() = enabledForTests ?: true
 
     /** "1" or "true" lets a non-default server stand in; only a debug build reads it. */
     fun anyServer(extra: String?, debug: Boolean): Boolean = debug && (extra == "1" || extra.equals("true", ignoreCase = true))

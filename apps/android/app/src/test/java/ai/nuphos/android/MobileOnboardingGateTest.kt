@@ -50,9 +50,7 @@ class MobileOnboardingGateTest {
         assertNull("A new Cloud account is checked", known())
     }
 
-    @Test fun theEntryIsOnInEveryBuildButOnlyDebugReadsExtras() {
-        assertTrue("Debug builds have the entry", MobileOnboardingSwitch.entryEnabled(debug = true))
-        assertTrue("Release builds have the entry now the tour has its claim page", MobileOnboardingSwitch.entryEnabled(debug = false))
+    @Test fun onlyDebugReadsExtras() {
         assertTrue(MobileOnboardingSwitch.anyServer("1", debug = true))
         assertTrue(MobileOnboardingSwitch.anyServer("true", debug = true))
         assertFalse(MobileOnboardingSwitch.anyServer(null, debug = true))

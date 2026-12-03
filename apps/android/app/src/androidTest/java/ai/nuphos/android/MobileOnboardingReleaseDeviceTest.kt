@@ -11,8 +11,10 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.BackendOrigin
@@ -22,12 +24,18 @@ import ai.nuphos.android.session.MobileOnboardingSwitch
 import ai.nuphos.android.ui.onboarding.MobileOnboardingEntry
 import ai.nuphos.android.ui.theme.NuphosTheme
 import org.junit.After
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.InputStream
 import java.net.ServerSocket
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -46,6 +54,12 @@ class MobileOnboardingReleaseDeviceTest {
     private val app = InstrumentationRegistry.getInstrumentation().targetContext
     private val run = UUID.randomUUID().toString().take(8)
     private val requests = CopyOnWriteArrayList<String>()
+    /** Each request's query and body, by "METHOD path"; a ZIP body is kept as its size. */
+    private val sent = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    /** The free computer's Box state, and what the Bot import's apply answers. */
+    @Volatile private var boxState = "running"
+    @Volatile private var applied = APPLIED
+    @Volatile private var devicePolls = 0
     private lateinit var server: ServerSocket
     private lateinit var origin: String
     private var launch by mutableIntStateOf(0)
@@ -66,31 +80,63 @@ class MobileOnboardingReleaseDeviceTest {
             while (!server.isClosed) {
                 val socket = runCatching { server.accept() }.getOrNull() ?: break
                 socket.use { client ->
-                    val input = client.getInputStream().bufferedReader()
-                    val line = input.readLine() ?: return@use
+                    val input = BufferedInputStream(client.getInputStream())
+                    val line = readLine(input) ?: return@use
                     var auth = ""
+                    var length = 0
                     while (true) {
-                        val header = input.readLine() ?: break
+                        val header = readLine(input) ?: break
                         if (header.isEmpty()) break
                         if (header.startsWith("Authorization:", ignoreCase = true)) auth = header.substringAfter(":").trim()
+                        if (header.startsWith("Content-Length:", ignoreCase = true)) length = header.substringAfter(":").trim().toInt()
                     }
-                    val path = line.split(" ").getOrElse(1) { "/" }.substringBefore("?").trimStart('/')
+                    val raw = ByteArray(length).also { DataInputStream(input).readFully(it) }
+                    val method = line.substringBefore(" ")
+                    val target = line.split(" ").getOrElse(1) { "/" }
+                    val path = target.substringBefore("?").trimStart('/')
                     val token = auth.removePrefix("Bearer ")
-                    requests += "${line.substringBefore(" ")} $path"
-                    val body = when (path) {
-                        "teams" -> if (token.startsWith("team-")) """{"teams":[{"id":"6650c0ffee0000000000000a","name":"Hooli","isOwner":true}]}""" else """{"teams":[]}"""
-                        "invitations" -> if (token.startsWith("invited-")) """{"invitations":[{"id":"inv"}]}""" else """{"invitations":[]}"""
-                        else -> "{}"
-                    }
-                    val bytes = body.toByteArray()
+                    val body = if (raw.size >= 2 && raw[0] == 'P'.code.toByte() && raw[1] == 'K'.code.toByte()) "<zip ${raw.size} bytes>" else String(raw)
+                    sent["$method $path"] = target.substringAfter("?", "") to body
+                    requests += "$method $path"
+                    val (status, answer) = answer(method, path, token)
+                    val bytes = answer.toByteArray()
                     client.getOutputStream().apply {
-                        write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                        write("HTTP/1.1 $status OK\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
                         write(bytes)
                         flush()
                     }
                 }
             }
         }
+    }
+
+    private fun readLine(input: InputStream): String? {
+        val out = ByteArrayOutputStream()
+        while (true) {
+            val byte = input.read()
+            if (byte < 0) return if (out.size() == 0) null else out.toString()
+            if (byte == '\n'.code) return out.toString().trimEnd('\r')
+            out.write(byte)
+        }
+    }
+
+    /** The backend routes the onboarding uses, with fictional data. */
+    private fun answer(method: String, path: String, token: String): Pair<Int, String> = when ("$method $path") {
+        "GET teams" -> 200 to (if (token.startsWith("team-")) """{"teams":[{"id":"6650c0ffee0000000000000a","name":"Hooli","isOwner":true}]}""" else """{"teams":[]}""")
+        "GET invitations" -> 200 to (if (token.startsWith("invited-")) """{"invitations":[{"id":"inv"}]}""" else """{"invitations":[]}""")
+        "POST teams" -> 201 to """{"team":{"id":"$NEW_TEAM","name":"My workspace","isOwner":true,"role":"ADMINISTRATOR"}}"""
+        // The Box is listed first while it starts, then with OpenCode on it.
+        "GET agent/devices" -> 200 to (++devicePolls).let { poll ->
+            val state = if (boxState == "running" && poll == 1) "starting" else boxState
+            """{"devices":[{"deviceId":"box-1","label":"Computer 1","online":true,"box":{"state":"$state"}}]}"""
+        }
+        "GET teams/$NEW_TEAM/agent-runtimes" -> 200 to (if (boxState == "running" && devicePolls >= 2)
+            """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"managed","local":{"deviceId":"box-1","signedIn":true}}]}"""
+        else """{"runtimes":[]}""")
+        "POST agent/bot-imports/preview" -> 200 to """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"staged"}]}"""
+        "POST agent/bot-imports/batch-1/apply" -> 200 to applied
+        "PATCH agent/conversations/bot-1/title" -> 200 to """{"title":"Ada"}"""
+        else -> 200 to "{}"
     }
 
     @After fun stopBackend() {
@@ -115,7 +161,10 @@ class MobileOnboardingReleaseDeviceTest {
             NuphosTheme {
                 key(launch) {
                     account?.let { (shownUser, shownToken) ->
-                        MobileOnboardingEntry(shownUser, shownToken, currentToken = { account?.second }, onSignOut = {}) { Text("home") }
+                        MobileOnboardingEntry(shownUser, shownToken, currentToken = { account?.second }, onSignOut = {}) { chat ->
+                            Text("home")
+                            chat?.let { Text("bot ${it.sessionId}") }
+                        }
                     }
                 }
             }
@@ -143,13 +192,18 @@ class MobileOnboardingReleaseDeviceTest {
 
     /** Moves through the tour to the free computer, then chooses the person's own computer. */
     private fun skipTour() {
+        walkToClaim()
+        compose.onNodeWithText(app.getString(R.string.onboarding_claim_skip)).performClick()
+    }
+
+    /** Moves through the tour, choosing no tools, to the free computer's offer. */
+    private fun walkToClaim() {
         val own = app.getString(R.string.onboarding_claim_skip)
         repeat(40) {
             if (compose.onAllNodes(hasTestTag("onboarding.claim.skip") and isEnabled()).fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodes(hasTestTag("onboarding.page.4")).fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodes(hasTestTag("onboarding.next") and hasText(app.getString(R.string.onboarding_claim_claim)))
                     .fetchSemanticsNodes().isNotEmpty()) {
-                compose.onNodeWithText(own).performClick()
                 return
             }
             for (tag in listOf("onboarding.continue", "onboarding.next")) {
@@ -200,5 +254,101 @@ class MobileOnboardingReleaseDeviceTest {
         compose.runOnIdle { account = second }
         assertTrue("a new second account on the same device was not shown the onboarding tour",
             waitFor(never = ::homeShown, shown = ::tourShown))
+    }
+
+    private fun enabledButton(text: String) =
+        compose.onAllNodes(hasTestTag("onboarding.next") and hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+
+    /** A new account claims the free computer and waits for it to come up. */
+    private fun claim() {
+        val (user, token) = signedIn("new")
+        show(user, token)
+        assertTrue("a new account landed on Home instead of the onboarding tour: $requests", waitFor(never = ::homeShown, shown = ::tourShown))
+        walkToClaim()
+        compose.onNodeWithTag("onboarding.next").performClick()
+    }
+
+    /** Claimed and named "Ada", with Create the next tap. */
+    private fun claimAndName() {
+        claim()
+        // The play takes about fourteen seconds; the computer is polled meanwhile.
+        compose.waitUntil(60_000) { enabledButton(app.getString(R.string.onboarding_continue)) }
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(5_000) { enabledButton(app.getString(R.string.onboarding_claim_create)) }
+        compose.onNodeWithTag("onboarding.claim.name").performClick().performTextInput("Ada")
+    }
+
+    private fun botShown() = compose.onAllNodes(hasText("bot channel-1")).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun claimingCreatesTheWorkspaceWaitsForOpenCodeAndOpensTheBotsChat() {
+        claimAndName()
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(30_000) { botShown() }
+
+        assertEquals("the gate's two reads come first", setOf("GET teams", "GET invitations"), requests.take(2).toSet())
+        val polls = requests.drop(2).filter { it == "GET agent/devices" || it == "GET teams/$NEW_TEAM/agent-runtimes" }
+        assertTrue("the computer was not polled until OpenCode came up: $requests", polls.count { it == "GET agent/devices" } >= 2 &&
+            "GET teams/$NEW_TEAM/agent-runtimes" in polls)
+        assertEquals(listOf(
+            "GET teams",
+            "POST teams",
+            "POST agent/bot-imports/preview",
+            "POST agent/bot-imports/batch-1/apply",
+            "PATCH agent/conversations/bot-1/title",
+            "PATCH agent/conversations/bot-1/avatar",
+        ), requests.drop(2) - polls.toSet())
+
+        assertEquals("My workspace", JSONObject(sent.getValue("POST teams").second).getString("name"))
+        for (route in listOf("POST agent/bot-imports/preview", "POST agent/bot-imports/batch-1/apply")) {
+            val query = sent.getValue(route).first
+            for (item in listOf("teamId=$NEW_TEAM", "runtimeId=rt-opencode", "agentRuntime=opencode")) assertTrue("$route lacks $item: $query", item in query)
+        }
+        assertTrue(sent.getValue("POST agent/bot-imports/preview").second.startsWith("<zip "))
+        val selection = JSONObject(sent.getValue("POST agent/bot-imports/batch-1/apply").second)
+        assertEquals("nuphos-guide", selection.getJSONArray("botKeys").getString(0))
+        assertEquals(1, selection.getJSONArray("botKeys").length())
+        assertEquals(0, selection.getJSONArray("chatKeys").length())
+        assertFalse(selection.getBoolean("enableSchedules"))
+        assertEquals("Ada", JSONObject(sent.getValue("PATCH agent/conversations/bot-1/title").second).getString("title"))
+        assertTrue(JSONObject(sent.getValue("PATCH agent/conversations/bot-1/avatar").second).getString("avatar").isNotBlank())
+    }
+
+    @Test fun aBoxThatFailsSaysSoAndSkipCreatesNoBot() {
+        boxState = "error"
+        claim()
+        val failed = app.getString(R.string.onboarding_claim_failed)
+        compose.waitUntil(60_000) { compose.onAllNodes(hasText(failed)).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("the primary button is enabled after the Box failed",
+            compose.onAllNodes(hasTestTag("onboarding.next") and isEnabled()).fetchSemanticsNodes().isEmpty())
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("onboarding.claim.skip") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("onboarding.claim.skip").performClick()
+        compose.waitUntil(20_000) { homeShown() }
+        assertFalse(botShown())
+        assertTrue("skip after a failed Box reached the Bot import: $requests", requests.none { "bot-imports" in it || "agent/conversations" in it })
+    }
+
+    @Test fun anImportThatFailsShowsWhyAndCreateCanBeRetried() = importFailsThenRetries(
+        """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"failed","error":"The fixture refused this import."}]}""")
+
+    @Test fun anImportAppliedWithoutAChatShowsAnErrorAndCreateCanBeRetried() = importFailsThenRetries(
+        """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"applied"}]}""")
+
+    private fun importFailsThenRetries(failure: String) {
+        applied = failure
+        claimAndName()
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(30_000) { count("onboarding.claim.error") > 0 }
+        assertFalse(homeShown())
+        assertTrue("a failed import renamed the Bot: $requests", requests.none { "agent/conversations" in it })
+        compose.waitUntil(5_000) { enabledButton(app.getString(R.string.onboarding_claim_create)) }
+        applied = APPLIED
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(30_000) { botShown() }
+        assertEquals(2, requests.count { it == "POST agent/bot-imports/batch-1/apply" })
+    }
+
+    private companion object {
+        const val NEW_TEAM = "6650c0ffee0000000000000b"
+        const val APPLIED = """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"applied","privateChatId":"channel-1"}]}"""
     }
 }
