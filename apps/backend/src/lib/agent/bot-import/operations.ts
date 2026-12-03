@@ -12,14 +12,13 @@ import { getMemoryProvider } from '@/lib/agent/memory-slots'
 import { personalSkillsScope, putSkillObjects } from '@/lib/agent/skill-store/service'
 import { requireRuntimeInstance } from '@/lib/claude-code-preview/runtime-catalog'
 import { isOpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
-import { composioTriggersConfigured, isComposioTriggerEvent } from '@/lib/composio-triggers'
-import { isValidCronExpression } from '@/lib/cron'
 import { AppError } from '@/lib/errors'
 import { storeAvatar } from '@/lib/identity/avatar-upload'
 
 import { ImportScheduleFailure } from './batch'
 import { importedFileReferences, importBotFiles } from './files'
 import { startFirstTurn } from './first-turn'
+import { triggerKind, waitingRoutineFact, waitsForConnection } from './routine-trigger'
 import { saveTemplateOrigin } from './template-origin'
 
 import type { BotBundleArchive } from './archive'
@@ -59,23 +58,6 @@ async function saveFacts(batch: ImportBatch, item: ImportItem, memories: string[
   })
 }
 
-/** What kind of Trigger a routine becomes, or nothing when it needs manual setup. */
-function triggerKind({ schedule, timeZone }: ImportedBot['schedules'][number]) {
-  if (schedule.kind === 'cron')
-    return isValidCronExpression(schedule.expression)
-      ? { triggerType: 'cron' as const, cronExpression: schedule.expression, timeZone }
-      : null
-  if (schedule.kind !== 'event' || !isComposioTriggerEvent(schedule.event)) return null
-  // Without Composio on this server there is nothing to set up later either.
-  if (!composioTriggersConfigured()) return null
-
-  return {
-    triggerType: 'composio' as const,
-    composio: { event: schedule.event, ...(schedule.config ? { config: schedule.config } : {}) },
-    ...(schedule.payloadFilters ? { payloadFilters: schedule.payloadFilters } : {}),
-  }
-}
-
 async function schedules(
   batch: ImportBatch,
   item: ImportItem,
@@ -85,6 +67,7 @@ async function schedules(
   const { createTrigger } = await import('@/lib/agent/trigger-service')
   const warnings = source.manualTasks.map((task) => `${task.name}: ${task.reason}`)
   const created: CreatedTrigger[] = []
+  const waiting: { name: string; fact: string }[] = []
 
   for (const routine of source.schedules) {
     const kind = triggerKind(routine)
@@ -93,16 +76,18 @@ async function schedules(
       warnings.push(`${routine.name}: this schedule requires manual setup`)
       continue
     }
+    const messageTemplate =
+      'files' in source
+        ? importedFileReferences(routine.prompt, source.files, item.sessionId)
+        : routine.prompt
+
     try {
       const trigger = await createTrigger(
         {
           name: routine.name,
           ...kind,
           targetSessionId: item.sessionId,
-          messageTemplate:
-            'files' in source
-              ? importedFileReferences(routine.prompt, source.files, item.sessionId)
-              : routine.prompt,
+          messageTemplate,
           enabled:
             batch.manifest.source.application !== 'nuphos-template' &&
             enabled &&
@@ -115,16 +100,20 @@ async function schedules(
       // The row type leaves _id optional; a stored Trigger always has one.
       if (trigger.id) created.push({ id: trigger.id, name: trigger.name })
     } catch (error) {
-      // An event needs its owner's account connected, which the Bot can ask for later.
-      if (kind.triggerType === 'composio' && error instanceof AppError && error.status < 500) {
+      // An event needs its owner's account connected; the Bot keeps the routine until it is.
+      if (kind.triggerType === 'composio' && waitsForConnection(error)) {
         warnings.push(`${routine.name}: ${error.message}`)
+        waiting.push({
+          name: routine.name,
+          fact: waitingRoutineFact(routine, messageTemplate),
+        })
         continue
       }
       throw new ImportScheduleFailure()
     }
   }
 
-  return { warnings, created }
+  return { warnings, created, waiting }
 }
 
 async function skills(
@@ -215,7 +204,14 @@ export function importOperations(
       await skills(batch, item, source, archive)
       if (source.memories.length) await saveFacts(batch, item, source.memories)
       await importBotFiles(batch, item, source, archive, save)
-      const { warnings, created } = await schedules(batch, item, source, enable)
+      const { warnings, created, waiting } = await schedules(batch, item, source, enable)
+
+      if (waiting.length)
+        await saveFacts(
+          batch,
+          item,
+          waiting.map((routine) => routine.fact),
+        )
 
       if (item.privateChatId) {
         await upsertConversationShell({
@@ -233,6 +229,7 @@ export function importOperations(
             { ...item, privateChatId: item.privateChatId },
             { ...source, greeting: source.greeting },
             created,
+            waiting.map((routine) => routine.name),
           )
       }
 
