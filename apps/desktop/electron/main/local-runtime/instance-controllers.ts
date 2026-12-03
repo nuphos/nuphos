@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
 import { parseInstance, readInstances, writeInstances } from './agent-instances.ts'
@@ -207,7 +207,9 @@ export class InstanceControllers {
 
       await deleteInstanceSecrets(this.deps, dir, userId, provider, this.removeCredential)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      // Async: an agent's directory can hold hundreds of thousands of files, and a sync delete
+      // would stop this host from answering its tunnel until the backend drops it.
+      await rm(dir, { recursive: true, force: true })
     }
   }
 

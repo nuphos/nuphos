@@ -188,7 +188,10 @@ struct AgentPage: View {
     /// reported over the list, and trying again opens the chat (#1738).
     private func openBotChat(_ botId: String) async {
         do {
-            if let channel = try await store.botChannel(botId: botId) { openChat = OpenChat(channel: channel) }
+            if let channel = try await store.botChannel(botId: botId) {
+                openChat = OpenChat(channel: channel)
+                store.unread.readAll(team: channel.teamId, session: botId)
+            }
         } catch {
             store.rowActionFailure = .init(title: "Couldn't open chat", message: error.localizedDescription) {
                 await openBotChat(botId)
