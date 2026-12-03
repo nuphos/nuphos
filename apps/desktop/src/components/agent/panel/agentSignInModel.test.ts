@@ -94,9 +94,9 @@ test('a Box handed to a new owner is theirs to sign in; its first owner asks the
 test("only this computer's own Codex signs in through its CLI", () => {
   const route = (runtimeId: string) => signInRoute({ ...base, runtimeId, onThisComputer: true })
 
-  assert.deepEqual(route('local_u-editor_dev-1_codex'), { kind: 'cli' })
   // Its Claude Code takes the runtime sign-in, as on any other computer.
   assert.notEqual(route('local_u-editor_dev-1').kind, 'cli')
+  assert.deepEqual(route('local_u-editor_dev-1_codex'), { kind: 'cli' })
 })
 
 test("an ended sign-in on this computer is renewed by the CLI's own login, which runs anywhere", () => {
