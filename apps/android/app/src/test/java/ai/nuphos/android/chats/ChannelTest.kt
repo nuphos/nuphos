@@ -518,6 +518,45 @@ class ChannelTest {
         assertTrue(session.sendingProgress.isEmpty())
     }
 
+    /** A Bot's Direct Share shortcut is pushed only for a post that went out for the identity that sent it (#5751). */
+    @Test fun postedRunsOnceOnlyForAPostThatWentOutAndIsStillAllowed() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        var posted = 0
+        assertTrue(session.send(ComposerSubmission("Hello"), "me", "Me", null, this, posted = { posted++ }) { "client-1" })
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, posted)
+
+        // Signed out while the files uploaded: nothing is posted, and no shortcut is pushed.
+        var allowed = true
+        val held = kotlinx.coroutines.CompletableDeferred<Unit>()
+        transport.heldUpload = held
+        val photo = ComposerAttachment(name = "crash.png", kind = ComposerAttachment.Kind.Image(byteArrayOf(1)))
+        assertTrue(session.send(ComposerSubmission("Again", listOf(photo)), "me", "Me", null, this, { allowed }, { posted++ }) { "client-2" })
+        testScheduler.runCurrent()
+        allowed = false
+        held.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("client-1"), transport.posts.map { it.second })
+        assertEquals(1, posted)
+
+        // Refused before anything starts: nothing is uploaded either.
+        assertFalse(session.send(ComposerSubmission("Third", listOf(photo)), "me", "Me", null, this, { false }, { posted++ }) { "client-3" })
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, transport.uploads.size)
+        assertEquals(1, posted)
+
+        // A post that failed goes back into the composer without a shortcut.
+        allowed = true
+        transport.heldUpload = null
+        transport.failPost = true
+        assertTrue(session.send(ComposerSubmission("Fourth"), "me", "Me", null, this, { allowed }, { posted++ }) { "client-4" })
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, posted)
+        assertEquals("Fourth", session.unsent?.text)
+    }
+
     @Test fun aFailedPostIsRemovedRestoredAndRetriedUnderTheSameId() = runTest {
         val transport = FakeTransport().apply { failPost = true }
         val session = ChannelSession("team", "chat-release", "Chat", transport)
