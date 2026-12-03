@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.model.NuphosUser
@@ -144,13 +145,73 @@ class CloudOnboardingTourDeviceTest {
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen()
     }
 
-    @Test fun theNotificationsPageEndsTheTourForNow() {
+    @Test fun theNotificationsPageGoesToTheClaim() {
         // Notifications are allowed (see init), so the page says so and offers Continue.
         showTour(startPage = 3)
         waitForTag("onboarding.next", timeout = 15_000)
         compose.onNodeWithText(app.getString(R.string.onboarding_notifications_on)).assertIsDisplayed()
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
             .performClick()
+        waitForTag("onboarding.page.4")
+        compose.onNodeWithText(app.getString(R.string.onboarding_claim_title_offer)).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, finished) }
+    }
+
+    private fun waitForButton(text: String, timeout: Long = 30_000) {
+        compose.waitUntil(timeout) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("onboarding.next") and hasText(text) and
+                androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /** The keyboard's top, in root pixels: what lies below it is covered. */
+    private fun keyboardTop(): Float {
+        var ime = 0
+        compose.runOnUiThread {
+            val view = compose.activity.window.decorView
+            ime = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+                ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        }
+        return compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom - ime
+    }
+
+    @Test fun theClaimOffersAFreeComputerOrYourOwn() {
+        showTour(startPage = 4)
+        waitForButton(app.getString(R.string.onboarding_claim_claim), timeout = 10_000)
+        compose.onNodeWithText(app.getString(R.string.onboarding_claim_title_offer)).assertIsDisplayed()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen()
+        // Skip goes on to Home with nothing claimed.
+        compose.onNodeWithTag("onboarding.claim.skip").assertWhollyOnScreen().performClick()
+        compose.runOnIdle { assertEquals(1, finished) }
+    }
+
+    @Test fun aClaimedComputerIsNamedAboveTheKeyboardAndBackStaysPut() {
+        showTour(startPage = 4)
+        waitForButton(app.getString(R.string.onboarding_claim_claim), timeout = 10_000)
+        compose.onNodeWithTag("onboarding.next").performClick()
+        // Claimed: there is no going back to the tour.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.back") == 0 }
+        pressBack()
+        compose.onNodeWithTag("onboarding.page.4").assertIsDisplayed()
+        // The computer comes up after its play, about fourteen seconds.
+        waitForButton(app.getString(R.string.onboarding_continue), timeout = 30_000)
+        compose.onNodeWithText(app.getString(R.string.onboarding_claim_title_ready)).assertIsDisplayed()
+        compose.onNodeWithTag("onboarding.claim.faces").assertIsDisplayed()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().performClick()
+        waitForButton(app.getString(R.string.onboarding_claim_create), timeout = 5_000)
+        compose.onNodeWithTag("onboarding.claim.name").performClick().performTextInput("Ada")
+        // Create stays above the keyboard while it is open.
+        compose.waitUntil(5_000) { keyboardTop() < compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom }
+        compose.waitForIdle()
+        val create = compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().fetchSemanticsNode().boundsInRoot
+        assertTrue("$create lies under the keyboard at ${keyboardTop()}", create.bottom <= keyboardTop())
+        compose.onNodeWithTag("onboarding.next").performClick()
+        waitForButton(app.getString(R.string.onboarding_claim_start_chatting), timeout = 5_000)
+        compose.onNodeWithText(app.getString(R.string.onboarding_claim_title_created, "Ada")).assertIsDisplayed()
+        pressBack()
+        compose.onNodeWithTag("onboarding.page.4").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, finished) }
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().performClick()
         compose.runOnIdle { assertEquals(1, finished) }
     }
 
@@ -196,7 +257,7 @@ class CloudOnboardingTourDeviceTest {
             compose.activity.setContent {
                 NuphosTheme {
                     MobileOnboardingEntry(NuphosUser(id = "onboarding-off"), token = "token-onboarding-off",
-                        currentToken = { "token-onboarding-off" }, onSignOut = {}) { Text("home") }
+                        currentToken = { "token-onboarding-off" }, onSignOut = {}) { _ -> Text("home") }
                 }
             }
         }

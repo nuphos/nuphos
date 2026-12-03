@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry). -->
+<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry, OnboardingConnectorActions, NubieOnboardingImport). -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="onboarding_more">更多</string>
     <string name="onboarding_switch_account">切换账号</string>
@@ -66,4 +66,45 @@
     <string name="onboarding_notifications_later">稍后</string>
     <string name="onboarding_notifications_open_settings">打开设置</string>
     <string name="onboarding_notifications_turn_on">打开</string>
+    <string name="onboarding_claim_title_offer">从一台免费电脑开始</string>
+    <string name="onboarding_claim_title_claimed">这是你的了</string>
+    <string name="onboarding_claim_title_starting">正在启动你的电脑</string>
+    <string name="onboarding_claim_title_ready">你的电脑准备好了</string>
+    <string name="onboarding_claim_title_naming">为第一个 Bot 取名</string>
+    <string name="onboarding_claim_title_created">跟 %1$s 打个招呼</string>
+    <string name="onboarding_claim_detail_offer">上面的 OpenCode 已经就绪，Bot 可以马上开始。你也可以随时连接自己的电脑。</string>
+    <string name="onboarding_claim_detail_claimed">正在打开你的电脑…</string>
+    <string name="onboarding_claim_detail_starting">在它启动时，为你的第一个 Bot 选一张脸。</string>
+    <string name="onboarding_claim_detail_ready">接下来，给你的第一个 Bot 取个名字。</string>
+    <string name="onboarding_claim_detail_naming">你可以随时改它的脸和名字。</string>
+    <string name="onboarding_claim_detail_created">你的第一个 Bot 已在电脑上，可以开始工作。</string>
+    <string name="onboarding_claim_claim">领取我的电脑</string>
+    <string name="onboarding_claim_create">创建</string>
+    <string name="onboarding_claim_creating">正在设置你的 Bot…</string>
+    <string name="onboarding_claim_start_chatting">开始聊天</string>
+    <string name="onboarding_claim_skip">我用自己的电脑</string>
+    <string name="onboarding_claim_computer">你的 Nuphos 电脑</string>
+    <string name="onboarding_claim_powered_by">由 [InstaBox](https://instabox.sh) 提供</string>
+    <string name="onboarding_claim_face">你的第一个 Bot 的脸</string>
+    <string name="onboarding_claim_name_field">为 Bot 取名</string>
+    <string name="onboarding_claim_name_label">Bot 名称</string>
+    <string name="onboarding_claim_greeting">你好，我是 %1$s。我可以读你的邮件、管理日历，并在会议里做笔记。我们从哪里开始？</string>
+    <string name="onboarding_claim_idea_inbox">整理我的收件箱</string>
+    <string name="onboarding_claim_idea_week">规划本周行程</string>
+    <string name="onboarding_claim_idea_meeting">准备会议</string>
+    <string name="onboarding_claim_check_allocating">正在分配你的电脑</string>
+    <string name="onboarding_claim_check_installing">正在安装 OpenCode</string>
+    <string name="onboarding_claim_check_connecting">正在连接 Nuphos</string>
+    <string name="onboarding_claim_ready">就绪</string>
+    <string name="onboarding_claim_instabox_body">InstaBox 负责运行这些电脑。你的 Nuphos 电脑就是其中一台，所以 Bot 把文件和工具放在同一个地方，手机锁屏后也会继续工作。</string>
+    <string name="onboarding_claim_instabox_visit">访问 instabox.sh</string>
+    <string name="onboarding_claim_failed">你的免费电脑没有启动。你可以改用自己的电脑。</string>
+    <string name="onboarding_claim_nubie_failed">无法设置 Nubie，请重试。</string>
+    <string name="onboarding_connector_connect">连接 %1$s</string>
+    <string name="onboarding_connector_try">试用 %1$s</string>
+    <string name="onboarding_connector_choose">选择凭据</string>
+    <string name="onboarding_connector_cancel">取消</string>
+    <string name="onboarding_connector_failed">无法连接</string>
+    <string name="onboarding_connector_ok">好</string>
+    <string name="onboarding_connector_no_credentials">无法加载你的凭据。请重试。</string>
 </resources>

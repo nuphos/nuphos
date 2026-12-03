@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry). -->
+<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry, OnboardingConnectorActions, NubieOnboardingImport). -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="onboarding_more">Lainnya</string>
     <string name="onboarding_switch_account">Ganti akun</string>
@@ -66,4 +66,45 @@
     <string name="onboarding_notifications_later">Nanti</string>
     <string name="onboarding_notifications_open_settings">Buka Pengaturan</string>
     <string name="onboarding_notifications_turn_on">Nyalakan</string>
+    <string name="onboarding_claim_title_offer">Mulai dengan komputer gratis</string>
+    <string name="onboarding_claim_title_claimed">Ini milik Anda</string>
+    <string name="onboarding_claim_title_starting">Menyalakan komputer Anda</string>
+    <string name="onboarding_claim_title_ready">Komputer Anda siap</string>
+    <string name="onboarding_claim_title_naming">Beri nama Bot pertama Anda</string>
+    <string name="onboarding_claim_title_created">Sapa %1$s</string>
+    <string name="onboarding_claim_detail_offer">OpenCode sudah siap, jadi Bot Anda bisa langsung mulai. Anda juga bisa menghubungkan komputer sendiri kapan saja.</string>
+    <string name="onboarding_claim_detail_claimed">Membuka komputer Anda…</string>
+    <string name="onboarding_claim_detail_starting">Sambil dimulai, pilih wajah untuk Bot pertama Anda.</string>
+    <string name="onboarding_claim_detail_ready">Berikutnya, beri nama Bot pertama Anda.</string>
+    <string name="onboarding_claim_detail_naming">Anda bisa mengubah wajah dan namanya kapan saja.</string>
+    <string name="onboarding_claim_detail_created">Bot pertama Anda ada di komputer, siap bekerja.</string>
+    <string name="onboarding_claim_claim">Klaim komputer saya</string>
+    <string name="onboarding_claim_create">Buat</string>
+    <string name="onboarding_claim_creating">Menyiapkan Bot Anda…</string>
+    <string name="onboarding_claim_start_chatting">Mulai mengobrol</string>
+    <string name="onboarding_claim_skip">Saya pakai komputer sendiri</string>
+    <string name="onboarding_claim_computer">Komputer Nuphos Anda</string>
+    <string name="onboarding_claim_powered_by">Didukung oleh [InstaBox](https://instabox.sh)</string>
+    <string name="onboarding_claim_face">Wajah Bot pertama Anda</string>
+    <string name="onboarding_claim_name_field">Beri nama Bot Anda</string>
+    <string name="onboarding_claim_name_label">Nama Bot</string>
+    <string name="onboarding_claim_greeting">Hai! Saya %1$s. Saya bisa membaca email Anda, mengatur kalender, dan mencatat rapat. Mau mulai dari mana?</string>
+    <string name="onboarding_claim_idea_inbox">Rapikan kotak masuk saya</string>
+    <string name="onboarding_claim_idea_week">Rencanakan minggu saya</string>
+    <string name="onboarding_claim_idea_meeting">Siapkan rapat</string>
+    <string name="onboarding_claim_check_allocating">Menyiapkan komputer Anda</string>
+    <string name="onboarding_claim_check_installing">Memasang OpenCode</string>
+    <string name="onboarding_claim_check_connecting">Menghubungkan ke Nuphos</string>
+    <string name="onboarding_claim_ready">Siap</string>
+    <string name="onboarding_claim_instabox_body">InstaBox menjalankan komputer. Komputer Nuphos Anda adalah salah satunya, jadi Bot menyimpan file dan alat di satu tempat dan tetap bekerja saat ponsel terkunci.</string>
+    <string name="onboarding_claim_instabox_visit">Kunjungi instabox.sh</string>
+    <string name="onboarding_claim_failed">Komputer gratis Anda tidak menyala. Anda bisa memakai komputer sendiri.</string>
+    <string name="onboarding_claim_nubie_failed">Tidak dapat menyiapkan Nubie. Coba lagi.</string>
+    <string name="onboarding_connector_connect">Hubungkan %1$s</string>
+    <string name="onboarding_connector_try">Coba %1$s</string>
+    <string name="onboarding_connector_choose">Pilih kredensial</string>
+    <string name="onboarding_connector_cancel">Batal</string>
+    <string name="onboarding_connector_failed">Tidak dapat terhubung</string>
+    <string name="onboarding_connector_ok">OK</string>
+    <string name="onboarding_connector_no_credentials">Tidak dapat memuat kredensial Anda. Coba lagi.</string>
 </resources>

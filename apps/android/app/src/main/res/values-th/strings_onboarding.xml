@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry). -->
+<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry, OnboardingConnectorActions, NubieOnboardingImport). -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="onboarding_more">เพิ่มเติม</string>
     <string name="onboarding_switch_account">สลับบัญชี</string>
@@ -66,4 +66,45 @@
     <string name="onboarding_notifications_later">ภายหลัง</string>
     <string name="onboarding_notifications_open_settings">เปิดการตั้งค่า</string>
     <string name="onboarding_notifications_turn_on">เปิด</string>
+    <string name="onboarding_claim_title_offer">เริ่มด้วยคอมพิวเตอร์ฟรี</string>
+    <string name="onboarding_claim_title_claimed">เป็นของคุณแล้ว</string>
+    <string name="onboarding_claim_title_starting">กำลังเริ่มคอมพิวเตอร์ของคุณ</string>
+    <string name="onboarding_claim_title_ready">คอมพิวเตอร์ของคุณพร้อมแล้ว</string>
+    <string name="onboarding_claim_title_naming">ตั้งชื่อบอทตัวแรก</string>
+    <string name="onboarding_claim_title_created">ทักทาย %1$s</string>
+    <string name="onboarding_claim_detail_offer">OpenCode พร้อมแล้ว บอทจึงเริ่มได้ทันที และคุณเชื่อมต่อคอมพิวเตอร์ของตัวเองได้ทุกเมื่อ</string>
+    <string name="onboarding_claim_detail_claimed">กำลังเปิดคอมพิวเตอร์ของคุณ…</string>
+    <string name="onboarding_claim_detail_starting">ระหว่างที่เริ่มทำงาน เลือกใบหน้าให้บอทตัวแรก</string>
+    <string name="onboarding_claim_detail_ready">ต่อไป ตั้งชื่อบอทตัวแรก</string>
+    <string name="onboarding_claim_detail_naming">เปลี่ยนใบหน้าและชื่อได้ทุกเมื่อ</string>
+    <string name="onboarding_claim_detail_created">บอทตัวแรกอยู่บนคอมพิวเตอร์ พร้อมทำงานแล้ว</string>
+    <string name="onboarding_claim_claim">รับคอมพิวเตอร์ของฉัน</string>
+    <string name="onboarding_claim_create">สร้าง</string>
+    <string name="onboarding_claim_creating">กำลังตั้งค่าบอทของคุณ…</string>
+    <string name="onboarding_claim_start_chatting">เริ่มแชท</string>
+    <string name="onboarding_claim_skip">ฉันจะใช้คอมพิวเตอร์ของตัวเอง</string>
+    <string name="onboarding_claim_computer">คอมพิวเตอร์ Nuphos ของคุณ</string>
+    <string name="onboarding_claim_powered_by">ขับเคลื่อนโดย [InstaBox](https://instabox.sh)</string>
+    <string name="onboarding_claim_face">ใบหน้าของบอทตัวแรก</string>
+    <string name="onboarding_claim_name_field">ตั้งชื่อบอท</string>
+    <string name="onboarding_claim_name_label">ชื่อบอท</string>
+    <string name="onboarding_claim_greeting">สวัสดี ฉัน %1$s ฉันอ่านอีเมล ดูแลปฏิทิน และจดโน้ตในการประชุมได้ เริ่มจากอะไรดี</string>
+    <string name="onboarding_claim_idea_inbox">จัดกล่องข้อความของฉัน</string>
+    <string name="onboarding_claim_idea_week">วางแผนสัปดาห์นี้</string>
+    <string name="onboarding_claim_idea_meeting">เตรียมการประชุม</string>
+    <string name="onboarding_claim_check_allocating">กำลังจัดสรรคอมพิวเตอร์ของคุณ</string>
+    <string name="onboarding_claim_check_installing">กำลังติดตั้ง OpenCode</string>
+    <string name="onboarding_claim_check_connecting">กำลังเชื่อมต่อกับ Nuphos</string>
+    <string name="onboarding_claim_ready">พร้อม</string>
+    <string name="onboarding_claim_instabox_body">InstaBox เปิดคอมพิวเตอร์ให้ใช้งาน คอมพิวเตอร์ Nuphos ของคุณก็เป็นหนึ่งในนั้น บอทจึงเก็บไฟล์และเครื่องมือไว้ที่เดียว และทำงานต่อแม้โทรศัพท์จะล็อก</string>
+    <string name="onboarding_claim_instabox_visit">ไปที่ instabox.sh</string>
+    <string name="onboarding_claim_failed">คอมพิวเตอร์ฟรีไม่เริ่มทำงาน คุณใช้คอมพิวเตอร์ของตัวเองแทนได้</string>
+    <string name="onboarding_claim_nubie_failed">ตั้งค่า Nubie ไม่สำเร็จ ลองอีกครั้ง</string>
+    <string name="onboarding_connector_connect">เชื่อมต่อ %1$s</string>
+    <string name="onboarding_connector_try">ลองใช้ %1$s</string>
+    <string name="onboarding_connector_choose">เลือกข้อมูลรับรอง</string>
+    <string name="onboarding_connector_cancel">ยกเลิก</string>
+    <string name="onboarding_connector_failed">เชื่อมต่อไม่สำเร็จ</string>
+    <string name="onboarding_connector_ok">ตกลง</string>
+    <string name="onboarding_connector_no_credentials">โหลดข้อมูลรับรองของคุณไม่สำเร็จ ลองอีกครั้ง</string>
 </resources>
