@@ -1490,6 +1490,8 @@ describe('a channel wake cut off by a runtime restart', () => {
 // A wake whose turn failed with the usage limit after the Bot had answered went back to the
 // queue with its post unread, so the Bot was woken by the same post again (#5713).
 describe('a channel wake whose turn ran out of usage', () => {
+  const failures = async () =>
+    (await channel()).timelineEvents?.filter((event) => event.kind === 'agent_reply_failed') ?? []
   const failAfter = async (answer?: string) => {
     const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
 
@@ -1531,6 +1533,8 @@ describe('a channel wake whose turn ran out of usage', () => {
 
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toEqual([])
+    // Its answer cleared the chat's couldn't-reply record; the limit does not write one back.
+    expect(await failures()).toEqual([])
   })
 
   test('waits for the reset when the Bot had not answered yet', async () => {
@@ -1539,5 +1543,6 @@ describe('a channel wake whose turn ran out of usage', () => {
 
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+    expect(await failures()).toHaveLength(1)
   })
 })
