@@ -22,7 +22,8 @@ import kotlinx.coroutines.withContext
 /**
  * Direct Share for Bots (#5751), as iOS suggests them through its share sheet: a post in a Bot's
  * 1:1 chat pushes a long-lived sharing shortcut for that Bot, and a share through it opens the
- * Bot's chat. Sign-out forgets them all, so the next account never sees the last one's Bots.
+ * Bot's chat. Sign-out forgets them all, so the next account never sees the last one's Bots, and each
+ * listing of the selected workspace's Bots forgets any Bot it no longer has.
  */
 object BotShareShortcuts {
     /** Matches the share-target in res/xml/shortcuts.xml. */
@@ -71,11 +72,19 @@ object BotShareShortcuts {
     }
 
     /** Every Bot shortcut, dynamic or kept by the system, is gone. */
-    fun forgetAll(context: Context) {
+    fun forgetAll(context: Context) = forget(context) { true }
+
+    /**
+     * Keeps only the shortcuts of [botIds], the selected workspace's Bots as just listed: a Bot that was
+     * archived or deleted, or one from another team or a team the viewer left, stops being suggested.
+     */
+    fun reconcile(context: Context, botIds: Set<String>) = forget(context) { it !in botIds }
+
+    private fun forget(context: Context, gone: (String) -> Boolean) {
         runCatching {
             val ids = ShortcutManagerCompat.getShortcuts(context,
                 ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED)
-                .map { it.id }.filter { botId(it) != null }
+                .map { it.id }.filter { id -> botId(id)?.let(gone) == true }
             if (ids.isNotEmpty()) {
                 ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
                 ShortcutManagerCompat.removeDynamicShortcuts(context, ids)
