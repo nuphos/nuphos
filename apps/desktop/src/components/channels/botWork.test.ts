@@ -35,7 +35,7 @@ test('a resting Bot and a failed one show nothing', () => {
   assert.equal(botWorkOf(undefined, [], 'c'), null)
 })
 
-test("the pill speaks for a turn this chat woke, and of none that it did not", () => {
+test('the pill speaks for a turn this chat woke, and of none that it did not', () => {
   const chat = botWorkOf(run('bot', turn({ channelIds: ['c'] })), [], 'c')
 
   assert.equal(chat?.kind, 'turn')
