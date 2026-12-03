@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { parseAtlasError } from '../api/errors.ts'
 import { api } from '../api.ts'
 import { PDF_PREVIEW_BYTES_MAX } from '../components/agent/panel/transferDownloads.ts'
+import { botOfChannel } from '../components/channels/botChats.ts'
 import { toast } from '../components/ui/toast.ts'
 import { t } from '../i18n/index.ts'
 import { runtimeFilePreview } from '../lib/runtimeFileLink.ts'
@@ -119,7 +120,9 @@ export function useRuntimeFiles(
       setResult({ source: source.current, directory: null, preview: null, loading: true })
       try {
         if (!source.current && conversationId) {
-          const conversation = await api.agentGetConversation(conversationId, teamId, { tail: 1 })
+          const chat = await api.agentGetConversation(conversationId, teamId, { tail: 1 })
+          const bot = botOfChannel(chat) // A Bot's chat has no computer; the Bot's session does.
+          const conversation = bot ? await api.agentGetConversation(bot, teamId, { tail: 1 }) : chat
 
           if (cancelled) return
           if (!conversation.runtimeId) {
@@ -133,7 +136,7 @@ export function useRuntimeFiles(
           }
           source.current = {
             teamId,
-            sessionId: conversationId,
+            sessionId: bot ?? conversationId,
             runtimeId: conversation.runtimeId,
             label: conversation.runtimeLabel || 'Runtime',
           }

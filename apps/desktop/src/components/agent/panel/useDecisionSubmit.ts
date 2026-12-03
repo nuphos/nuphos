@@ -30,5 +30,5 @@ export function useDecisionSubmit(
     return true
   }
 
-  return { chosen: sent || recorded !== undefined, failed, submit }
+  return { chosen: sent || recorded !== undefined, sent, failed, submit }
 }

@@ -1,4 +1,6 @@
-Fixes: a pinned Bot no longer shows a stray colored dot on its face.
+New: start a group chat from the Bots tab, and the "+" button now follows the tab you are on. Share to Nuphos from other apps sends to a Bot, with a refreshed share sheet. Fixes: signing in to Antigravity asks for the code Google shows instead of a redirect address; opening a pinned Bot clears its unread mark.
+
+Also since 0.63.0. Fixes: a pinned Bot no longer shows a stray colored dot on its face.
 
 Also since 0.61.0. New: the Vercel connector, read-only. The New runtime sheet can install Antigravity on a computer that does not have it yet, then sign it in. A pinned Bot that is unread or waiting shows its newest message in a bubble. Fixes: sending in a chat waits for its saved copy to finish loading; a Box shows its free credit only while it uses the gift model. New: Supabase and Figma connectors, read-only; CodeBuddy Code as a computer runtime. Fixes: a Bot's files stay inside Bot details; a model picked during a reply is kept when the app quits before the reply ends; the computer card names only the computer in its sign-in note and hands over the computer the page is open on; Take over opens the desktop full screen on iPad; the Live Activity shows on Apple Watch without a gray square; new users see the onboarding tour.
 

@@ -6,6 +6,7 @@ import { todoScenarios } from './todo-scenarios.ts'
 import { calledTool } from './computer-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
+import { withdrawnConnectScenarios } from './withdrawn-connect-scenarios.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -258,4 +259,5 @@ export const staleQuestionScenarios: Scenario[] = [
   },
   ...busyAnswerScenarios,
   ...todoScenarios,
+  ...withdrawnConnectScenarios,
 ]

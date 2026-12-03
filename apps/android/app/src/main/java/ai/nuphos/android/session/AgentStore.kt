@@ -43,6 +43,8 @@ class AgentStore(
 
     val pageSize = 30
     private val strings = context.resources
+    /** Where Bot share shortcuts live (#5751). */
+    private val shortcutContext: Context = context.applicationContext ?: context
     private val prefs = context.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE)
 
     var teams: List<Team> by mutableStateOf(emptyList())
@@ -447,7 +449,7 @@ class AgentStore(
                 // A failed Bots read keeps the Bots shown and still refreshes the chats.
                 val botPage = async {
                     try {
-                        NuphosApi.conversations(token, team.id, limit = 100, search = query, bots = true).rows
+                        NuphosApi.conversations(token, team.id, limit = 100, search = query, bots = true)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -457,7 +459,10 @@ class AgentStore(
                 chats.flatMap { it.await() } to botPage.await()
             }
             if (!current()) return
-            if (botRows != null) bots = botRows.filter { (it.teamId ?: team.id) == team.id }
+            if (botRows != null) bots = botRows.rows.filter { (it.teamId ?: team.id) == team.id }
+            // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5751).
+            if (botRows != null && query.isEmpty() && !botRows.hasMore)
+                BotShareShortcuts.reconcile(shortcutContext, bots.map { it.sessionId }.toSet())
             // A listing only ever shows chats; an agent row from an older server is left out.
             channels = rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
                 .distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }.map(::withLocalRead)

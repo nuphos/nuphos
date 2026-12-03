@@ -16,7 +16,16 @@ export type BotImportSetup = {
     prompt: string
     requestedEnabled: boolean
     timeZone: string
-    schedule: { kind: 'cron'; expression: string } | { kind: 'interval'; seconds: number }
+    schedule:
+      | { kind: 'cron'; expression: string }
+      | { kind: 'interval'; seconds: number }
+      // An email or calendar event of the owner's connected account, e.g. `gmail.new_message`.
+      | {
+          kind: 'event'
+          event: string
+          config?: Record<string, string | number>
+          payloadFilters?: { path: string; in?: string[]; notIn?: string[] }[]
+        }
   }[]
   manualTasks: { name: string; prompt: string; reason: string }[]
 }

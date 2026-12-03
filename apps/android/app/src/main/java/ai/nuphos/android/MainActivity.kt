@@ -9,6 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.edit
 import ai.nuphos.android.ui.NuphosRoot
 import ai.nuphos.android.ui.theme.NuphosTheme
 import coil3.ImageLoader
@@ -20,13 +21,29 @@ import okhttp3.OkHttpClient
 class MainActivity : ComponentActivity() {
     private var handledConversationUrl: String? = null
     private var handledShare = false
-    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    private var notificationPermissionResult: ((Boolean) -> Unit)? = null
+    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        notificationPermissionResult?.invoke(granted)
+        notificationPermissionResult = null
+    }
 
-    fun requestNotificationPermission() {
-        val prefs = getPreferences(MODE_PRIVATE)
-        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-            prefs.getBoolean("notification_permission_asked", false)) return
-        prefs.edit().putBoolean("notification_permission_asked", true).apply()
+    /** Whether the system prompt for notifications was already shown once; it is never shown again. */
+    val notificationPermissionAsked: Boolean get() = getPreferences(MODE_PRIVATE).getBoolean("notification_permission_asked", false)
+
+    /** The system prompt counts as shown: also after Later on the tour, so Home does not show it right after. */
+    fun markNotificationPromptAsked() {
+        getPreferences(MODE_PRIVATE).edit { putBoolean("notification_permission_asked", true) }
+    }
+
+    /**
+     * Shows the system prompt once. [onResult] hears whether notifications are allowed: at once when
+     * the prompt is not shown, else when it is answered (not after the Activity is recreated meanwhile).
+     */
+    fun requestNotificationPermission(onResult: (Boolean) -> Unit = {}) {
+        val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted || notificationPermissionAsked) return onResult(granted)
+        markNotificationPromptAsked()
+        notificationPermissionResult = onResult
         notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
@@ -103,6 +120,9 @@ class MainActivity : ComponentActivity() {
                 android.widget.Toast.makeText(this@MainActivity, getString(R.string.shell_share_busy), android.widget.Toast.LENGTH_LONG).show()
                 return@launch
             }
+            // Shared through a Bot's Direct Share shortcut: its chat opens once the share has loaded (#5751).
+            app.incomingShares.suggestBot(id, ai.nuphos.android.session.BotShareShortcuts.botId(
+                captured.getStringExtra(androidx.core.content.pm.ShortcutManagerCompat.EXTRA_SHORTCUT_ID)))
             val remaining = try { app.incomingShares.remainingBytes() }
             catch (failure: Exception) {
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
