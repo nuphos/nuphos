@@ -28,7 +28,8 @@ struct NewGroupChatSheet: View {
             List {
                 Section {
                     TextField("Name (optional)", text: $name)
-                        .onChange(of: name) { if name.count > 200 { name = String(name.prefix(200)) } }
+                        // Counted in UTF-16, as the server and Desktop count; whole characters go.
+                        .onChange(of: name) { while name.utf16.count > 200 { name.removeLast() } }
                 } footer: {
                     Text("Without a name, the chat is called by the people in it.")
                 }
@@ -77,7 +78,7 @@ struct NewGroupChatSheet: View {
             .navigationTitle("New Group Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(creating) }
                 ToolbarItem(placement: .confirmationAction) {
                     if creating { ProgressView() } else { Button("Create", action: create) }
                 }
@@ -92,6 +93,8 @@ struct NewGroupChatSheet: View {
                 members = (try? await NuphosAPI.teamMembers(token: store.token, teamId: team, includeRemoved: false)) ?? []
             }
         }
+        // Gone mid-create, the chat it makes would open after some later sheet instead.
+        .interactiveDismissDisabled(creating)
         .presentationDetents([.large])
         .presentationSizing(.form)
     }

@@ -146,13 +146,41 @@ final class NewGroupChatUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["chat.empty"].waitForExistence(timeout: 10), "Trying again did not open the chat")
     }
 
-    /// A name past Desktop's 200 characters is cut there.
+    /// A name past Desktop's 200 characters is cut there, counted in UTF-16 as the server counts:
+    /// an emoji is two, and is never split.
     func testTheNameStopsAt200Characters() throws {
         try openSheet()
         let name = app.textFields["Name (optional)"]
         name.tap()
         name.typeText(String(repeating: "a", count: 205))
-        XCTAssertEqual((name.value as? String)?.count, 200)
+        XCTAssertEqual((name.value as? String)?.utf16.count, 200)
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 200))
+        name.typeText(String(repeating: "😀", count: 101))
+        XCTAssertEqual((name.value as? String)?.utf16.count, 200, "An emoji name passed the server's limit")
+        XCTAssertEqual(name.value as? String, String(repeating: "😀", count: 100))
+    }
+
+    /// While the chat is being made the sheet stays, so the chat opens from it and not after a later sheet.
+    func testTheSheetStaysWhileCreating() throws {
+        set("POST /agent/channels", ["sessionId": chat], delayMs: 4000)
+        try listNewChat()
+        try openSheet()
+        app.navigationBars["New Group Chat"].buttons["Create"].tap()
+        let cancel = app.navigationBars["New Group Chat"].buttons["Cancel"]
+        XCTAssertFalse(cancel.isEnabled, "Cancel works mid-create")
+        app.navigationBars["New Group Chat"].swipeDown(velocity: .fast)
+        XCTAssertTrue(app.navigationBars["New Group Chat"].exists, "Swiping down closed the sheet mid-create")
+        XCTAssertTrue(app.descendants(matching: .any)["chat.empty"].waitForExistence(timeout: 10), "The new chat did not open")
+    }
+
+    /// As on Desktop, a team with nothing on its Bots page starts with a Bot, not a group chat.
+    func testNoGroupChatBeforeAnyBot() throws {
+        set("GET /agent/conversations?bots=true", ["hasMore": false, "conversations": []])
+        set("GET /agent/conversations?kind=channel", ["hasMore": false, "conversations": []])
+        launch(page: "inbox")
+        try openCreate()
+        XCTAssertTrue(app.buttons["New Task"].exists)
+        XCTAssertFalse(app.buttons["New Group Chat"].exists, "New Group Chat offered with no Bot")
     }
 
     /// No teammate and no Bot of one's own: the chat can still be made, for adding people later.
@@ -216,8 +244,8 @@ final class NewGroupChatUITests: XCTestCase {
 
     // MARK: - Fixture
 
-    private func set(_ key: String, _ body: Any, status: Int = 200) {
-        responses[key] = ["status": status, "body": body]
+    private func set(_ key: String, _ body: Any, status: Int = 200, delayMs: Int? = nil) {
+        responses[key] = ["status": status, "body": body].merging(delayMs.map { ["delayMs": $0] } ?? [:]) { $1 }
         try? save()
     }
 
