@@ -26,7 +26,9 @@ export function backendLog(from = 0): string[] {
   return readFileSync(logPath('backend'), 'utf8').split('\n').slice(from)
 }
 
-export const backendLines = () => backendLog().length
+// The log ends in a newline, so the last element of the split is the line still to come.
+// Counting it would make `backendLog(backendLines())` skip the first line logged after the mark.
+export const backendLines = () => backendLog().length - 1
 
 /** The backend's refused or failed requests and logged errors since `from` lines in, but those `expected` of the scenario asking. */
 export function backendFailures(from: number, expected?: RegExp): string[] {
