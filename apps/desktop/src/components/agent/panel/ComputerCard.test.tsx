@@ -198,24 +198,31 @@ test('once handed back, the live view stays, with who handed it back and after h
   await skipped.unmount()
 })
 
-test('a card that can’t be acted on says why, and offers nothing to do', async () => {
-  phase = { kind: 'connected' }
+test('a card that can’t be acted on says why, offers nothing to do, and watches no desktop', async () => {
+  // A stream that never opens: a screen would wait on it for good.
+  phase = { kind: 'connecting' }
 
   for (const [state, why] of [
     ['closed', /This question is no longer open\. It was answered elsewhere or withdrawn\./],
     ['offline', /You can read this question here but not answer it\./],
   ] as const) {
+    streams.length = 0
     const card = await renderCard(undefined, state)
 
     assert.match(card.container.textContent ?? '', why)
+    // Nothing to watch: no stream to the computer, and no screen waiting for one.
+    assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined), state)
+    assert.equal(card.container.querySelector('[role="status"]'), null, state)
     assert.equal(card.button('Take over'), undefined)
     assert.equal(card.button('Skip'), undefined)
     await card.unmount()
   }
 
+  streams.length = 0
   const loading = await renderCard(undefined, 'loading')
 
   assert.doesNotMatch(loading.container.textContent ?? '', /no longer open|not answer it/)
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
   await loading.unmount()
 })
 

@@ -73,11 +73,8 @@ async function newTaskOn(page: Page, label: string) {
 }
 
 export const computerCardScenarios: Scenario[] = [
-  // First: its card's view may still ask the stopped computer for its screen while the next
-  // scenario starts, and the next one expects that.
   {
-    name: 'a computer card its agent withdrew says why it offers nothing to do',
-    expected: /\/runtime-desktop\/[^"]+","status":404/u,
+    name: 'a computer card its agent withdrew says why it offers nothing to do, and shows no desktop',
     run: async (page, stack) => {
       writeFileSync(
         HOST,
@@ -119,6 +116,11 @@ export const computerCardScenarios: Scenario[] = [
         const offered = await card.getByRole('button', { name: /Take over|I.m done|Skip/u }).count()
 
         if (offered) throw new Error(`A withdrawn computer card offers ${String(offered)} buttons`)
+        // Nothing to watch: no screen, and no stream asking the computer for one.
+        const screens = await card.locator('canvas, [role="status"]').count()
+
+        if (screens)
+          throw new Error(`A withdrawn computer card shows ${String(screens)} desktop views`)
 
         await newTask(page)
         await pickAgent(page, 'E2E fixture agent')
