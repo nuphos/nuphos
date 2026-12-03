@@ -17,7 +17,7 @@ enum SharedShareSession {
         var context: Context?
     }
     enum Failure: LocalizedError {
-        case unavailable, signedOut, changed, workspace, identity
+        case unavailable, signedOut, changed, workspace, identity, noChat
         case keychain(OSStatus)
         var errorDescription: String? {
             switch self {
@@ -27,6 +27,7 @@ enum SharedShareSession {
             case .workspace: String(localized: "Open Nuphos and select the team for this share.")
             case .keychain(let status): String(localized: "Shared Keychain access failed (\(status)). Both App IDs and profiles need the same shared Keychain group.")
             case .identity: String(localized: "The shared sign-in no longer matches this account. Sign in again in Nuphos.")
+            case .noChat: String(localized: "Couldn't reach this Bot. Open it in Nuphos and try again.")
             }
         }
     }

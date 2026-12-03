@@ -208,8 +208,7 @@ private final class ShareModel {
         do {
             guard let lease = try SharedShareSession.read() else { throw SharedShareSession.Failure.signedOut }
             if let captured = self.lease, !SharedShareSession.matches(lease, lease: captured) {
-                identityInvalidated = true
-                text = ""; attachments = []; discardFiles?()
+                forget()
                 throw SharedShareSession.Failure.changed
             }
             self.lease = lease
@@ -244,7 +243,7 @@ private final class ShareModel {
             do {
                 // Making the chat is a post too: only in this share's sign-in.
                 try validateIdentity()
-                guard let channel = try await store.botChannel(botId: bot.sessionId) else { throw SharedShareSession.Failure.changed }
+                guard let channel = try await store.botChannel(botId: bot.sessionId) else { throw SharedShareSession.Failure.noChat }
                 try await channel.post(submission) { try self.validateIdentity() }
                 sent = true
                 try await Task.sleep(for: .milliseconds(700))
@@ -252,6 +251,12 @@ private final class ShareModel {
             } catch is CancellationError {
             } catch { sendError = error.localizedDescription }
         }
+    }
+
+    /// Another sign-in: drop everything this share held, so none of it can reach that account.
+    private func forget() {
+        identityInvalidated = true
+        text = ""; note = ""; link = nil; linkTitle = nil; attachments = []; discardFiles?()
     }
 
     func validateIdentity() throws {
@@ -267,8 +272,7 @@ private final class ShareModel {
                 catch {
                     sending?.cancel()
                     if (error as? SharedShareSession.Failure).map({ if case .changed = $0 { return true }; return false }) == true {
-                        identityInvalidated = true
-                        text = ""; attachments = []; discardFiles?()
+                        forget()
                     }
                     self.error = error.localizedDescription
                     return
