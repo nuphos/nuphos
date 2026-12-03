@@ -20,6 +20,11 @@ final class ChannelSession {
     private(set) var events: [AgentConversationDetail.TimelineEvent] = []
     private(set) var agents: [ChannelAgent] = []
     private(set) var loaded = false
+    /// Reads since the chat was opened, or the app came back to it.
+    private var reads = 0
+    /// Whether new posts arrive on screen: not those the first read finds, which were
+    /// posted while the chat was closed and show as if they had been there all along.
+    var animatesArrivals: Bool { reads > 1 }
     private(set) var loadError: String?
     private(set) var readOnly = false
     /// Posts shown at once, until the chat returns them under the same id.
@@ -80,6 +85,7 @@ final class ChannelSession {
     /// The server pushes which conversations changed (#3906), so the chat is read the moment it
     /// does and polls only while that stream is down. Its questions are polled either way.
     func poll() async {
+        reads = 0
         let (wakes, wake) = AsyncStream.makeStream(of: Wake.self)
         let ticker = Task {
             while !Task.isCancelled {
@@ -158,6 +164,7 @@ final class ChannelSession {
             if changed {
                 let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
                 apply(read, agents: try await listed)
+                reads += 1
             } else {
                 let people = try await listed
                 if people != agents { agents = people }
