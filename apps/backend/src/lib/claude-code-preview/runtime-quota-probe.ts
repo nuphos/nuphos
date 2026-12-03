@@ -136,12 +136,17 @@ async function lookup() {
   // Only now: a fetch that never came back is a network failure, not the
   // provider answering, and it costs nothing to ask again soon.
   asked = true;
-  if (inferenceOnly && (response.status === 401 || response.status === 403))
-    return { error: ONE_YEAR_TOKEN, asked: true };
-  if (!response.ok) return { error: 'HTTP ' + response.status, asked: true };
-  // A one-year token cannot ask for usage, but every answer it gets carries the same windows in headers.
-  const body = inferenceOnly ? JSON.stringify(headerWindows(response.headers)) : await response.text();
-  if (inferenceOnly && body === '{}') return { error: ONE_YEAR_TOKEN, asked: true };
+  // A one-year token cannot ask for usage, but every answer it gets carries the same windows in
+  // headers, a 429 for a used-up account included, which is when they matter most. Each probe is
+  // a real one-token message, so an idle account may open a new 5-hour window by being read.
+  const windows = inferenceOnly ? headerWindows(response.headers) : {};
+  if (inferenceOnly && Object.keys(windows).length === 0)
+    return {
+      error: response.status === 401 ? 'Sign in required' : response.ok ? ONE_YEAR_TOKEN : 'HTTP ' + response.status,
+      asked: true,
+    };
+  if (!inferenceOnly && !response.ok) return { error: 'HTTP ' + response.status, asked: true };
+  const body = inferenceOnly ? JSON.stringify(windows) : await response.text();
   if (body.length > MAX_BODY_CHARS) return { error: 'Usage response was too large', asked: true };
   const { createHash } = await import('node:crypto');
   const provider = params && params.provider === 'codex' ? 'codex' : 'claude-code';

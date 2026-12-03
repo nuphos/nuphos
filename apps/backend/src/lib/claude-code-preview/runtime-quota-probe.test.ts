@@ -53,23 +53,6 @@ function planOf(oauth: Record<string, string>) {
   return 'plan' in reading ? reading.plan : undefined
 }
 
-test('a one-year token the usage API refuses says why instead of an HTTP code', () => {
-  expect(
-    probe(
-      {
-        '.nuphos-oauth-token.json': {
-          token: 'sk-ant-oat01-fixture',
-          expiresAt: '2999-01-01T00:00:00Z',
-        },
-      },
-      403,
-    ),
-  ).toEqual({
-    error: 'Usage is unavailable with this sign-in type (a one-year token)',
-    asked: true,
-  })
-})
-
 const ONE_YEAR = {
   '.nuphos-oauth-token.json': { token: 'sk-ant-oat01-fixture', expiresAt: '2999-01-01T00:00:00Z' },
 }
@@ -106,6 +89,22 @@ test('a one-year token whose answer carries no windows says why instead of repor
     error: 'Usage is unavailable with this sign-in type (a one-year token)',
     asked: true,
   })
+})
+
+test('a used-up one-year token still reports its windows from the 429 that says so', () => {
+  expect(
+    probe(ONE_YEAR, 429, {
+      'anthropic-ratelimit-unified-5h-utilization': '1.0',
+      'anthropic-ratelimit-unified-5h-reset': '1796284800',
+    }),
+  ).toEqual({
+    usage: { five_hour: { utilization: 100, resets_at: '2026-12-03T08:00:00.000Z' } },
+  })
+})
+
+test('a revoked one-year token reads as signed out, and other refusals keep their HTTP code', () => {
+  expect(probe(ONE_YEAR, 401)).toEqual({ error: 'Sign in required', asked: true })
+  expect(probe(ONE_YEAR, 403)).toEqual({ error: 'HTTP 403', asked: true })
 })
 
 test('an ordinary login keeps its plain HTTP reason', () => {
