@@ -77,6 +77,7 @@ chat_sources=(
   nuphos-ios/Services/Passkeys.swift \
   nuphos-ios/Services/Chat/SSEClient.swift \
   ShareSupport/SubmissionAdmission.swift \
+  ShareSupport/SharedShareSession.swift \
   nuphos-ios/Services/BotShareSuggestions.swift \
   nuphos-ios/Services/Chat/ChannelSession.swift)
 # A Bot the share sheet suggests, and a chat the share extension posts to (#5732).
@@ -112,7 +113,6 @@ swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk
   nuphos-ios/Views/Components/AvatarView.swift \
   nuphos-ios/Views/Home/HomePage.swift \
   nuphos-ios/Views/Home/NewBox.swift \
-  ShareSupport/SharedShareSession.swift \
   "tests/$store_test.swift" -o "$test_dir/$store_test"
 "$test_dir/$store_test"
 done

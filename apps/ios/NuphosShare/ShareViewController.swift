@@ -209,20 +209,29 @@ private final class ShareComposerModel {
     func openBot() async {
         guard let store, let botId = bot else { return }
         do {
-            guard let channel = try await store.botChannel(botId: botId) else { return }
+            // Making the chat is a post too: only in this share's sign-in, and not once cancelled.
+            try validateIdentity()
+            let channel = try await store.botChannel(botId: botId)
+            try validateIdentity()
             bot = nil
+            guard let channel else { return }
             channel.unsent = ComposerSubmission(text: text, attachments: attachments)
+            // A Bot runs on its own computer: its post needs the sign-in, not a runtime for a new Task.
             channel.admissionCheck = { [weak self] in
-                guard let self, !cancelled else { throw CancellationError() }
-                try validateAdmission()
+                guard let self else { throw CancellationError() }
+                try validateIdentity()
             }
             openChat = AgentPage.OpenChat(channel: channel)
         } catch { self.error = error.localizedDescription }
     }
-    func validateAdmission() throws {
+    func validateIdentity() throws {
+        guard !cancelled else { throw CancellationError() }
         guard let lease, let store, store.selectedTeam?.id == lease.context?.teamID else { throw SharedShareSession.Failure.changed }
         try SharedShareSession.validate(lease)
-        guard !store.selectedRuntimeUnavailable, store.credentialsReady else { throw SharedShareSession.Failure.workspace }
+    }
+    func validateAdmission() throws {
+        try validateIdentity()
+        guard let store, !store.selectedRuntimeUnavailable, store.credentialsReady else { throw SharedShareSession.Failure.workspace }
     }
     func monitorIdentity() async {
         while !Task.isCancelled {
@@ -323,6 +332,7 @@ private struct ShareConversationView: View {
                                 Button(bot.displayTitle) { model.bot = bot.sessionId; Task { await model.openBot() } }
                             }
                         } label: { Label("Bots", systemImage: "person.2") }
+                        .disabled(model.bot != nil)
                     }
                 }
             }

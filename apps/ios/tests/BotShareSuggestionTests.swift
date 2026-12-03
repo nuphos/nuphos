@@ -5,18 +5,21 @@ private func check(_ condition: Bool, _ message: String) {
     if !condition { print("FAIL: \(message)"); exit(1) }
 }
 
-/// A backend that answers every request with an empty 200 and records the chat posts.
+/// A backend that answers every request with an empty 200 and records the chat posts and uploads.
 private final class PostBackend: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var _posts = 0
+    nonisolated(unsafe) private static var _uploads = 0
     static var posts: Int { lock.withLock { _posts } }
-    static func reset() { lock.withLock { _posts = 0 } }
+    static var uploads: Int { lock.withLock { _uploads } }
+    static func reset() { lock.withLock { _posts = 0; _uploads = 0 } }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         guard let url = request.url else { return }
         if request.httpMethod == "POST", url.path.hasSuffix("/channel-messages") { Self.lock.withLock { Self._posts += 1 } }
+        if url.path.hasSuffix("/file-transfers") { Self.lock.withLock { Self._uploads += 1 } }
         let reply = url.path.hasSuffix("/conversations/chat")
             ? #"{"kind":"channel","messageCount":0,"timelineEvents":[],"waitingAnswers":[],"faces":[],"messages":[]}"#
             : "{}"
@@ -94,6 +97,14 @@ enum BotShareSuggestionTests {
         check(PostBackend.posts == 0, "A post left after the sign-in changed")
         check(chat.unsent?.text == "https://example.com/article" && chat.sendError != nil && chat.sending.isEmpty,
               "The refused post is not back in the composer")
+
+        // A shared file is not uploaded either, and comes back with the post.
+        chat.unsent = nil
+        let file = ComposerAttachment(name: "photo.jpg", kind: .image(Data([1, 2, 3])))
+        chat.send(ComposerSubmission(text: "A photo", attachments: [file]))
+        await eventually("A refused post with a file was never handed back") { chat.unsent != nil }
+        check(PostBackend.uploads == 0 && PostBackend.posts == 0, "A file was uploaded after the sign-in changed")
+        check(chat.unsent?.attachments == [file], "The refused file is not back in the composer")
 
         chat.admissionCheck = {}
         chat.send(ComposerSubmission(text: "Hello", attachments: []))
