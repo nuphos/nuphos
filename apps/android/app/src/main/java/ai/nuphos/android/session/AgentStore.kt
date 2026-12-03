@@ -464,9 +464,10 @@ class AgentStore(
             BotFaces.learn(channels)
             channelsLoaded = true
             rememberHasChats()
-            if (current()) loadFavorites()
+            // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
             if (query.isEmpty()) rememberLists(team, channels = channels, bots = bots,
                 pins = botPins.favorites?.entries?.mapNotNull { it.sessionId })
+            if (current()) loadFavorites()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
