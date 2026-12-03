@@ -224,13 +224,22 @@ struct AgentPage: View {
             // content the bar paints an opaque system-black edge.
             ScrollView {
                 VStack(spacing: 0) {
+                    // The empty Tasks page centres on the whole page, where the Inbox's sits.
                     status
-                        .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
+                        .containerRelativeFrame(.vertical) { height, _ in height * (tasksEmpty ? 1 : 0.8) }
                 }
             }
-            .background(Theme.surface)
+            // The canvas, as the Inbox's empty state.
+            .background(Theme.canvas)
             .onAppear { titleCollapsed = false }
         }
+    }
+
+    /// `status` shows the empty Tasks page: loaded, set up, and nothing listed.
+    private var tasksEmpty: Bool {
+        guard case .loaded = store.phase else { return false }
+        return store.selectedTeam != nil && !(store.runtimesLoaded && store.runtimes.isEmpty)
+            && store.listedConversations.isEmpty
     }
 
     @ViewBuilder
@@ -264,17 +273,19 @@ struct AgentPage: View {
                 .tint(Theme.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded where store.listedConversations.isEmpty:
-            ContentUnavailableView {
-                Label(store.search.isEmpty ? "No tasks yet" : "No matches", image: "lucide-message-circle")
-            } description: {
-                if !store.search.isEmpty { Text("No tasks match your search.") }
-            } actions: {
+            PageEmptyState(image: "home-tab-tasks",
+                           title: store.search.isEmpty ? "No tasks yet" : "No matches",
+                           message: store.search.isEmpty
+                               ? "Tasks you start, and the ones your Bots start, show up here. Tap + to start one."
+                               : "No tasks match your search.",
+                           identifier: "tasks.empty") {
                 // With no live Tasks the list, and its Archived row, is gone.
                 if page != .chats, store.search.isEmpty, !store.archived.isEmpty || store.archivedFailed {
                     Button { showArchived = true } label: {
                         Label { Text("Archived") } icon: { LucideIcon("archive") }
                             .font(Theme.Text.label.weight(.medium))
                             .foregroundStyle(Theme.muted)
+                            .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
                 }
@@ -556,8 +567,25 @@ struct AgentPage: View {
         }
         .listRowSeparator(.hidden)
         .scrollContentBackground(.hidden)
-        .background(Theme.surface)
+        // Bots always lists, so its "+" can make the first one: an empty one says so, as the Inbox does.
+        .overlay { if botsEmpty { botsEmptyState } }
+        .background(botsEmpty ? Theme.canvas : Theme.surface)
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var botsEmpty: Bool {
+        page == .chats && store.nestedBots.isEmpty && (store.pins.isEmpty || !store.search.isEmpty)
+    }
+
+    private var botsEmptyState: some View {
+        PageEmptyState(image: "home-tab-bots",
+                       title: store.search.isEmpty ? "No Bots yet" : "No matches",
+                       message: store.search.isEmpty
+                           ? "A Bot is a teammate you chat with and hand work to. Tap + to make your first one."
+                           : "No Bots match your search.",
+                       identifier: "bots.empty")
+            // The list under it still takes the pull to refresh.
+            .allowsHitTesting(false)
     }
 }
 

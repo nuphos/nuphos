@@ -29,6 +29,11 @@ enum MobileOnboardingGate {
     /// A local server can stand in, to try the flow against a development backend: Debug builds read
     /// `-onboardingAnyServer YES`, and any build reads `NUPHOS_ONBOARDING_ANY_SERVER=1` from its
     /// environment, which only whoever launches the process can set (the release UI test does).
+    /// Signed out, the animated welcome (with the onboarding language) comes before the sign-in form on
+    /// a server that onboards: the first sign-in, after signing out, and adding an account, which may
+    /// be new. A self-hosted server opens the sign-in form directly.
+    static func offersWelcome(onCloud: Bool, anyServer: Bool) -> Bool { onCloud || anyServer }
+
     static func anyServer(environment: [String: String] = ProcessInfo.processInfo.environment,
                           defaults: UserDefaults = .standard) -> Bool {
         if environment["NUPHOS_ONBOARDING_ANY_SERVER"] == "1" { return true }

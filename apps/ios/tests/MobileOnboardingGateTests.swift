@@ -33,6 +33,15 @@ enum MobileOnboardingGateTests {
         check(Gate.anyServer(environment: ["NUPHOS_ONBOARDING_ANY_SERVER": "1"], defaults: emptyDefaults),
               "A launcher can allow a local server, for the release UI test")
 
+        // Signed out, the animated welcome (with the onboarding language) opens every sign-in to Nuphos
+        // Cloud: the first, after signing out, and adding an account. A self-hosted server goes to the form.
+        check(Gate.offersWelcome(onCloud: true, anyServer: false),
+              "Signing in to Nuphos Cloud, first or added account or after signing out, starts at the welcome")
+        check(!Gate.offersWelcome(onCloud: false, anyServer: false),
+              "A self-hosted server is not onboarded, so it opens the sign-in form with no welcome")
+        check(Gate.offersWelcome(onCloud: false, anyServer: true),
+              "A local server standing in for Nuphos Cloud starts at the welcome")
+
         let cloud = URL(string: "https://api.nuphos.ai")!
         let selfHosted = URL(string: "https://nuphos.example.com")!
         let account = Gate.account(origin: cloud, userId: "u1")
