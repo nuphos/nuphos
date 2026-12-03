@@ -6,6 +6,7 @@ import { act, createElement, useRef, useState } from 'react'
 
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionAnswer as RecordedAnswer } from './decisionAnswers'
+import type { CardAnswerState } from './replyTarget'
 import type { DecisionAnswer } from '../../../api/agent-chat-types'
 import type { DesktopPhase } from '../../../lib/desktopConnection'
 import type { ReactNode } from 'react'
@@ -70,7 +71,11 @@ function setUpDom() {
 
 const desktop = { deviceId: 'box-1', display: 2, title: 'Studio Box' }
 
-async function renderCard(recorded?: RecordedAnswer, canAct = true, shown = desktop) {
+async function renderCard(
+  recorded?: RecordedAnswer,
+  state: CardAnswerState = 'open',
+  shown = desktop,
+) {
   const dom = setUpDom()
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
@@ -103,7 +108,7 @@ async function renderCard(recorded?: RecordedAnswer, canAct = true, shown = desk
               question: 'Sign in to the staging dashboard',
               body: 'Use your own account; I will continue from there.',
               desktop: shown,
-              canAct,
+              state,
             }),
           ),
         ),
@@ -193,6 +198,27 @@ test('once handed back, the live view stays, with who handed it back and after h
   await skipped.unmount()
 })
 
+test('a card that can’t be acted on says why, and offers nothing to do', async () => {
+  phase = { kind: 'connected' }
+
+  for (const [state, why] of [
+    ['closed', /This question is no longer open\. It was answered elsewhere or withdrawn\./],
+    ['offline', /You can read this question here but not answer it\./],
+  ] as const) {
+    const card = await renderCard(undefined, state)
+
+    assert.match(card.container.textContent ?? '', why)
+    assert.equal(card.button('Take over'), undefined)
+    assert.equal(card.button('Skip'), undefined)
+    await card.unmount()
+  }
+
+  const loading = await renderCard(undefined, 'loading')
+
+  assert.doesNotMatch(loading.container.textContent ?? '', /no longer open|not answer it/)
+  await loading.unmount()
+})
+
 test('a Box that is offline shows the desktop’s own offline state, and nothing can be taken over', async () => {
   phase = { kind: 'stopped', reason: 'offline', message: 'Computer is offline.' }
   const card = await renderCard()
@@ -259,7 +285,11 @@ test('a card for the screen this window is on streams nothing, and asks for the 
   holds.length = 0
   phase = { kind: 'connected' }
   here = ['mac-1']
-  const card = await renderCard(undefined, true, { deviceId: 'mac-1', display: 0, title: 'My Mac' })
+  const card = await renderCard(undefined, 'open', {
+    deviceId: 'mac-1',
+    display: 0,
+    title: 'My Mac',
+  })
 
   // Streaming it would draw this window inside itself without end.
   assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
@@ -274,7 +304,11 @@ test('a card for the screen this window is on streams nothing, and asks for the 
 
   // Another display on this machine, or the same display elsewhere, is still shown live.
   streams.length = 0
-  const box = await renderCard(undefined, true, { deviceId: 'mac-1', display: 2, title: 'My Mac' })
+  const box = await renderCard(undefined, 'open', {
+    deviceId: 'mac-1',
+    display: 2,
+    title: 'My Mac',
+  })
 
   assert.match(streams.at(-1)?.id ?? '', /^computer:call-1:/)
   assert.ok(box.button('Take over'))
@@ -288,7 +322,7 @@ test('the screen of the CLI running on this machine is this window’s own too',
   streams.length = 0
   phase = { kind: 'connected' }
   here = ['mac-1', cli]
-  const card = await renderCard(undefined, true, { deviceId: cli, display: 0, title: 'My Mac' })
+  const card = await renderCard(undefined, 'open', { deviceId: cli, display: 0, title: 'My Mac' })
 
   assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
   assert.match(card.container.textContent ?? '', /This step is on this computer’s screen/)
