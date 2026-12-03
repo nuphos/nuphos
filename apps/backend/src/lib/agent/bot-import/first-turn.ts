@@ -44,7 +44,7 @@ export function firstTurnPrompt(args: {
   if (args.triggers.length > 0) {
     lines.push(
       '',
-      `Routines set up for you, turned off until your owner turns them on: ${args.triggers.map((item) => item.name).join(', ')}. Mention them in one short sentence and ask whether to turn them on.`,
+      `Routines set up for you, turned off until your owner turns them on: ${args.triggers.map((item) => item.name).join(', ')}. In one or two short sentences, name them, say plainly that none of them runs until they are on (so for now nothing wakes you), and end by asking for a one-word yes to turn them all on.`,
     )
   }
   lines.push(

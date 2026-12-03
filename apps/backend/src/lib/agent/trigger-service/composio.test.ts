@@ -23,12 +23,17 @@ const owner = { userId: 'owner', teamId: 'team-1' }
 const CREDENTIAL = new ObjectId()
 let target: Record<string, unknown> | null = null
 let credential: Record<string, unknown> | null = null
+// What a lookup without an id finds: every Composio connection of the owner for the provider.
+let connected: Record<string, unknown>[] = []
 let rows: Partial<AgentTrigger>[] = []
 let active = true
 
 useAgentDb({ getConversationBySessionId: async () => target as never })
 useModels({
-  personalCredentials: () => ({ findOne: async () => credential }),
+  personalCredentials: () => ({
+    findOne: async () => credential,
+    find: () => ({ limit: () => ({ toArray: async () => connected }) }),
+  }),
 })
 const matches = (filter: Record<string, unknown>) =>
   rows.filter((row) => {
@@ -85,6 +90,7 @@ beforeEach(() => {
   active = true
   target = { userId: 'owner', teamId: 'team-1', kind: 'agent', avatar: { emoji: 'x' } }
   credential = { _id: CREDENTIAL, composioAccountId: 'ca_1' }
+  connected = [credential]
 })
 
 const input = { event: 'gmail.new_message', credentialId: CREDENTIAL.toHexString() }
@@ -120,6 +126,26 @@ describe('resolveComposioBinding', () => {
     await expect(
       resolveComposioBinding({ ...input, event: 'slack.message' }, owner, 's'),
     ).rejects.toMatchObject({ code: 'invalid_composio_event' })
+  })
+
+  test('without a credential id, watches the owner’s only connected account', async () => {
+    const { credentialId: _, ...unnamed } = input
+
+    expect(await resolveComposioBinding(unnamed, owner, 's')).toMatchObject({
+      credentialId: CREDENTIAL.toHexString(),
+      connectedAccountId: 'ca_1',
+    })
+    connected = []
+    await expect(resolveComposioBinding(unnamed, owner, 's')).rejects.toMatchObject({
+      code: 'composio_credential_required',
+    })
+    connected = [credential!, { _id: new ObjectId(), composioAccountId: 'ca_2' }]
+    await expect(resolveComposioBinding(unnamed, owner, 's')).rejects.toMatchObject({
+      code: 'composio_credential_ambiguous',
+    })
+    await expect(
+      resolveComposioBinding({ ...unnamed, credentialId: 'nope' }, owner, 's'),
+    ).rejects.toMatchObject({ code: 'invalid_request' })
   })
 
   test('is unavailable until Composio events are set up', async () => {

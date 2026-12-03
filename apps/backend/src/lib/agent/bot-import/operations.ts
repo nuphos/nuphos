@@ -12,6 +12,7 @@ import { getMemoryProvider } from '@/lib/agent/memory-slots'
 import { personalSkillsScope, putSkillObjects } from '@/lib/agent/skill-store/service'
 import { requireRuntimeInstance } from '@/lib/claude-code-preview/runtime-catalog'
 import { isOpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
+import { composioTriggersConfigured, isComposioTriggerEvent } from '@/lib/composio-triggers'
 import { isValidCronExpression } from '@/lib/cron'
 import { AppError } from '@/lib/errors'
 import { storeAvatar } from '@/lib/identity/avatar-upload'
@@ -58,6 +59,23 @@ async function saveFacts(batch: ImportBatch, item: ImportItem, memories: string[
   })
 }
 
+/** What kind of Trigger a routine becomes, or nothing when it needs manual setup. */
+function triggerKind({ schedule, timeZone }: ImportedBot['schedules'][number]) {
+  if (schedule.kind === 'cron')
+    return isValidCronExpression(schedule.expression)
+      ? { triggerType: 'cron' as const, cronExpression: schedule.expression, timeZone }
+      : null
+  if (schedule.kind !== 'event' || !isComposioTriggerEvent(schedule.event)) return null
+  // Without Composio on this server there is nothing to set up later either.
+  if (!composioTriggersConfigured()) return null
+
+  return {
+    triggerType: 'composio' as const,
+    composio: { event: schedule.event, ...(schedule.config ? { config: schedule.config } : {}) },
+    ...(schedule.payloadFilters ? { payloadFilters: schedule.payloadFilters } : {}),
+  }
+}
+
 async function schedules(
   batch: ImportBatch,
   item: ImportItem,
@@ -69,7 +87,9 @@ async function schedules(
   const created: CreatedTrigger[] = []
 
   for (const routine of source.schedules) {
-    if (routine.schedule.kind !== 'cron' || !isValidCronExpression(routine.schedule.expression)) {
+    const kind = triggerKind(routine)
+
+    if (!kind) {
       warnings.push(`${routine.name}: this schedule requires manual setup`)
       continue
     }
@@ -77,9 +97,7 @@ async function schedules(
       const trigger = await createTrigger(
         {
           name: routine.name,
-          triggerType: 'cron',
-          cronExpression: routine.schedule.expression,
-          timeZone: routine.timeZone,
+          ...kind,
           targetSessionId: item.sessionId,
           messageTemplate:
             'files' in source
@@ -96,7 +114,12 @@ async function schedules(
 
       // The row type leaves _id optional; a stored Trigger always has one.
       if (trigger.id) created.push({ id: trigger.id, name: trigger.name })
-    } catch {
+    } catch (error) {
+      // An event needs its owner's account connected, which the Bot can ask for later.
+      if (kind.triggerType === 'composio' && error instanceof AppError && error.status < 500) {
+        warnings.push(`${routine.name}: ${error.message}`)
+        continue
+      }
       throw new ImportScheduleFailure()
     }
   }
