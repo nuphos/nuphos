@@ -97,7 +97,7 @@ export async function turnPending(teamId: string, taskId: string): Promise<strin
 const DESCRIPTION =
   'Your notebook for this Task, kept across turns and restarts. Write down anything you would otherwise forget: something you promised, something you are waiting on, something to check later. Cross it off when you no longer need to remember it. ' +
   'Each note you write also gets an alarm: a one-time Trigger (triggers skill) for when you should look at it again, sooner for urgent things and later for things that can wait. ' +
-  'When it rings, act on the note, cross it off, or set the next alarm. ' +
+  'When it rings, delete it, then act on the note, cross it off, or set the next alarm. Crossing a note off early deletes its alarm too. ' +
   "Each turn's prompt lists what is still open, oldest first; list shows up to 100."
 
 export function createTodoTools(

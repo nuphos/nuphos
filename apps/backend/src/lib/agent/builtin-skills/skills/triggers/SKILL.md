@@ -71,20 +71,24 @@ already turned off stays off until you also send `{ "enabled": true }`.
 ## One-time alarm
 
 To be woken once, at a time you choose, pin the cron to that minute and day
-(UTC) and expire it a few minutes later. It rings once and then turns itself
-off. An alarm for one of your own notes needs no confirmation from the user,
-and the turn it wakes may set the next alarm:
+(UTC) and expire it a few minutes later, so it rings once:
 
 ```json
 {
-  "name": "Alarm: <note>",
+  "name": "Alarm: <todo id>",
   "triggerType": "cron",
   "cronExpression": "30 14 3 12 *",
   "expiresAt": "2026-12-03T14:35:00Z",
-  "messageTemplate": "Alarm for note <todo id>: <title>. Act on it, cross it off, or set the next alarm.",
+  "messageTemplate": "Alarm for note <todo id>: <title>. Delete this alarm, then act on the note, cross it off, or set the next alarm.",
   "targetSessionId": "<sessionId>"
 }
 ```
+
+Each alarm costs a team Trigger slot until it is deleted, so keep one per open
+note. The turn an alarm wakes deletes that alarm, and crossing a note off
+before its alarm rings deletes the alarm named after it. Alarms for your own
+notes are created and deleted without asking the user, and the turn an alarm
+wakes may set the next one.
 
 A webhook trigger can also carry `payloadFilters`, so deliveries you do not care
 about start no turn. Each rule is `{ "path": "action", "in": [...] }` and/or
@@ -130,11 +134,12 @@ CloudWatch alarm notifications arrive normalized. For monitoring alerts, load
 - List your own triggers first and avoid near-duplicates. If similar recurring work exists,
   ask whether to update it or create a separate trigger.
 - Cron expressions are always evaluated in UTC: convert the user's local time
-  to UTC when writing one, confirm both the UTC and local time before creating,
-  and restate `nextRuns` (UTC instants) in their timezone after creation.
+  to UTC when writing one, confirm both the UTC and local time before creating
+  (except a note's alarm), and restate `nextRuns` (UTC instants) in their
+  timezone after creation.
 - A conversation fired by a trigger must not create another trigger, except
   the next one-time alarm for a note.
-- Confirm before DELETE; prefer PATCH `{ "enabled": false }` when reversible.
+- Confirm before DELETE (except a note's alarm); prefer PATCH `{ "enabled": false }` when reversible.
   When removing a webhook trigger, also remove or detach its sender in the
   provider if the user wants that; Nuphos does not do it.
 - `test-fire` only proves the message was queued for the bound conversation,
