@@ -247,3 +247,21 @@ extension View {
         }
     }
 }
+
+/// Whether a row is picked: a filled check, or an empty ring.
+struct PickMark: View {
+    let on: Bool
+
+    var body: some View {
+        ZStack {
+            if on {
+                Circle().fill(Theme.heading)
+                LucideIcon("check", size: 14).foregroundStyle(Theme.canvas)
+            } else {
+                Circle().strokeBorder(Theme.muted.opacity(0.5), lineWidth: 1.5)
+            }
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
+    }
+}

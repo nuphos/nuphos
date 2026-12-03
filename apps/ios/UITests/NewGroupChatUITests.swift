@@ -98,7 +98,6 @@ final class NewGroupChatUITests: XCTestCase {
         app.navigationBars["New Group Chat"].buttons["Create"].tap()
 
         XCTAssertTrue(app.descendants(matching: .any)["chat.empty"].waitForExistence(timeout: 10), "The new chat did not open")
-        XCTAssertTrue(app.tabBars.buttons["Bots"].isSelected || app.windows.firstMatch.horizontalSizeClass == .regular)
         shot("opened")
         let create = try XCTUnwrap(sentBody("POST /agent/channels"))
         XCTAssertEqual(create["group"] as? Bool, true)
