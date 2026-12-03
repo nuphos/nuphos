@@ -164,7 +164,13 @@ function normalizeUpdate(payload: Record<string, unknown>): OpenAbSessionUpdate 
   // splits the wakeup across multiple assistant messages.
   const origin = autonomousResultOrigin(payload)
 
-  if (!origin) return null
+  if (!origin) {
+    const info = (payload._meta as Record<string, unknown> | undefined)?.['_claude/rateLimit']
+
+    return info && typeof info === 'object'
+      ? { kind: 'agent', update: { kind: 'rate-limit', info } }
+      : null
+  }
 
   return {
     kind: 'complete',

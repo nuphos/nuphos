@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { storedPick } from '@/lib/claude-code-preview/session-config-options'
 import { logError } from '@/lib/observability'
 
+import { saveRuntimeRateLimit } from '@/lib/claude-code-preview/runtime-rate-limit'
+
 import { getConversationPreviewAttachment } from './db'
 import { agentTokenUsage, cleanRecord } from './token-usage-db'
 import { refreshConversationTokenUsageSummary } from './token-usage-summary'
@@ -24,6 +26,8 @@ export type RuntimeTurnUsage = {
   usage: unknown
   /** The agent's `_meta.quota`, whose `model_usage` splits the turn by model. */
   quota?: unknown
+  /** The plan limits Claude Code last reported during the turn. */
+  rateLimit?: unknown
   /** How the turn ended (ACP `stopReason`): `end_turn`, `cancelled`, … */
   stopReason?: string
   actorUserId?: string
@@ -42,6 +46,10 @@ export type RuntimeTurnUsage = {
  * swallowed; every promise here has its rejection handled.
  */
 export function recordRuntimeTurnUsage(turn: RuntimeTurnUsage): void {
+  if (turn.runtimeId && turn.rateLimit !== undefined)
+    void saveRuntimeRateLimit(turn.runtimeId, turn.rateLimit).catch((error: unknown) => {
+      logError('agent.runtime_rate_limit.save_failed', error, { runtime_id: turn.runtimeId })
+    })
   void writeRuntimeTurnUsage(turn).catch((error: unknown) => {
     logError('agent.turn_usage.record_failed', error, {
       session_id: turn.sessionId,
