@@ -485,15 +485,11 @@ jobs:
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
-      - name: Typecheck
-        working-directory: apps/backend
-        # tsc needs between 2 and 3 GB on this project; node's default heap on
-        # this runner is ~2 GB, so it OOMs (exit 134) with no type error to show.
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: bun run typecheck
       # Lint runs in its own job (backend-lint) so it overlaps these steps.
-      - name: Unit tests
+      # Unit tests run as parallel steps (one runner, no extra jobs), alongside the typecheck and
+      # MongoDB's start-up. Each process gets its own Redis database: the runtime-state store's
+      # suite flushes the one it is given.
+      - name: List the unit test suites
         working-directory: apps/backend
         # `mock.module` registrations are process-wide, so two suites mocking the
         # same module can answer each other's code: a turn one suite starts is
@@ -507,32 +503,67 @@ jobs:
         # automatically, which is what the previous hard-coded list could not do —
         # it let a new file silently join the shared process and break an
         # unrelated suite.
-        env:
-          TEST_REDIS_URL: redis://127.0.0.1:6379/0
         run: |
           CONTENDED='@/routes/agent|@/lib/identity|@/lib/agent/db|@/models|@/lib/slack/api|@/lib/slack/agent-bot|@/middleware/auth'
           # A suite that loads the whole app binds every route module's
           # middleware at once, so it is isolated too.
-          # The *.mongo.test.ts suites run in the next step, against the database.
+          # The *.mongo.test.ts suites run later, against the database.
           isolated=$(grep -rlE "mock\.module\('($CONTENDED)'|import\('@/index-app'\)" src --include='*.test.ts' --exclude='*.mongo.test.ts' | sort)
           shared=$(find src -name '*.test.ts' ! -name '*.mongo.test.ts' | sort | comm -23 - <(echo "$isolated"))
           echo "isolated suites:"; echo "$isolated" | sed 's/^/  /'
-          bun test $shared
-          for suite in $isolated; do
-            echo "::group::$suite"
-            bun test "$suite"
-            echo "::endgroup::"
-          done
-      # For the `*.mongo.test.ts` suites, which check what the database itself does
-      # with a document. Same image, rseq setting and single-node replica set as
-      # deploy/compose: transactions need one, and a service container takes no command.
-      - name: Start MongoDB
-        run: |
-          docker run -d --name mongo -p 27017:27017 -e GLIBC_TUNABLES=glibc.pthread.rseq=1 \
-            mongo:8.0.32 --replSet rs0 --bind_ip_all
-          timeout 120 bash -c 'until docker exec mongo mongosh --quiet --eval "
-            try { rs.status() } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] }) }
-            quit(db.hello().isWritablePrimary ? 0 : 1)"; do sleep 2; done'
+          # The shared suites split round-robin into four processes, one per vCPU.
+          mkdir -p "$RUNNER_TEMP/suites"
+          for i in 0 1 2 3; do awk -v i="$i" 'NR % 4 == i' <<< "$shared" > "$RUNNER_TEMP/suites/shared-$i"; done
+          echo "$isolated" > "$RUNNER_TEMP/suites/isolated"
+      - parallel:
+          - name: Typecheck
+            working-directory: apps/backend
+            # tsc needs between 2 and 3 GB on this project; node's default heap on
+            # this runner is ~2 GB, so it OOMs (exit 134) with no type error to show.
+            env:
+              NODE_OPTIONS: --max-old-space-size=4096
+            run: bun run typecheck
+          - name: Unit tests (1/4)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/0
+            run: bun test $(cat "$RUNNER_TEMP/suites/shared-0")
+          - name: Unit tests (2/4)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/1
+            run: bun test $(cat "$RUNNER_TEMP/suites/shared-1")
+          - name: Unit tests (3/4)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/2
+            run: bun test $(cat "$RUNNER_TEMP/suites/shared-2")
+          - name: Unit tests (4/4)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/3
+            run: bun test $(cat "$RUNNER_TEMP/suites/shared-3")
+          - name: Unit tests (isolated suites)
+            working-directory: apps/backend
+            env:
+              TEST_REDIS_URL: redis://127.0.0.1:6379/4
+            run: |
+              for suite in $(cat "$RUNNER_TEMP/suites/isolated"); do
+                echo "::group::$suite"
+                bun test "$suite"
+                echo "::endgroup::"
+              done
+          # For the `*.mongo.test.ts` suites, which check what the database itself does
+          # with a document. Same image, rseq setting and single-node replica set as
+          # deploy/compose: transactions need one, and a service container takes no command.
+          # The unit tests never reach it: test-preload points them at an unreachable host.
+          - name: Start MongoDB
+            run: |
+              docker run -d --name mongo -p 27017:27017 -e GLIBC_TUNABLES=glibc.pthread.rseq=1 \
+                mongo:8.0.32 --replSet rs0 --bind_ip_all
+              timeout 120 bash -c 'until docker exec mongo mongosh --quiet --eval "
+                try { rs.status() } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] }) }
+                quit(db.hello().isWritablePrimary ? 0 : 1)"; do sleep 2; done'
       # Their own process: MONGODB_URI is read once, when the config module loads,
       # and the unit tests above must keep the unreachable address they are given.
       - name: Tests against a real MongoDB
