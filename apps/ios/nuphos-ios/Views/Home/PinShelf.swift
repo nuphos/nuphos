@@ -36,7 +36,7 @@ struct PinShelf: View {
                         if faces[i], let last = row.lastMessage {
                             let before = Self.reach(faces, i, -1)
                             let after = Self.reach(faces, i, 1)
-                            PinBubble(text: last.text, waiting: store.pinState(row) == .waiting,
+                            PinBubble(text: last.text, waiting: state(row) == .waiting,
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 .frame(width: before + Self.tile + after, height: Self.lane + Self.overlap)
                                 .offset(x: CGFloat(i) * Self.pitch - before)
@@ -83,19 +83,32 @@ struct PinShelf: View {
     }
 
     private func statusLabel(_ row: AgentConversation) -> String {
-        switch store.pinState(row) {
+        switch state(row) {
         case .waiting: String(localized: "Needs your input")
         case .running: String(localized: "Running")
         case .unread: String(localized: "Unread posts")
-        case .read: ""
+        case nil: ""
         }
+    }
+
+    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
+    private func state(_ row: AgentConversation) -> PinState? {
+        let bot = row.isBot ? row : store.bot(of: row)
+        let runs = bot.map { [$0] + store.threads(of: $0) } ?? []
+        if runs.contains(where: \.isWaiting) { return .waiting }
+        if runs.contains(where: store.inTurn) { return .running }
+        let team = row.teamId ?? store.selectedTeam?.id ?? ""
+        return store.unread.contains(team: team, session: row.sessionId) ? .unread : nil
     }
 
     /// A question or an unread reply says the newest post over the face; a turn says nothing.
     private func bubbled(_ row: AgentConversation) -> Bool {
-        [.waiting, .unread].contains(store.pinState(row)) && row.lastMessage != nil
+        guard let state = state(row) else { return false }
+        return state != .running && row.lastMessage != nil
     }
 }
+
+enum PinState { case waiting, running, unread }
 
 /// The newest post over an unread face, iMessage style: up to two lines, its
 /// tail on the face, its body sliding to stay inside the room it was given.
