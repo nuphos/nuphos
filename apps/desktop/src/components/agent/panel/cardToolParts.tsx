@@ -20,8 +20,6 @@ export type CardContext = {
   sessionId: string | undefined
   onOpen: OpenLink | undefined
   now: number
-  /** The latest idle reply: decision cards can act. */
-  canAct: boolean
   /** The viewer may answer questions, including through the server queue. */
   canReply: boolean
   /** Viewer may approve permission-grant proposals. */
@@ -32,7 +30,7 @@ export type CardContext = {
 export function renderCardToolPart(
   part: ToolPart,
   key: string,
-  { teamId, sessionId, onOpen, now, canAct, canReply, canApprove }: CardContext,
+  { teamId, sessionId, onOpen, now, canReply, canApprove }: CardContext,
 ): ReactElement | null {
   if (isThreadBadgePart(part)) {
     return <ThreadBadge key={key} part={part} teamId={teamId} onOpen={onOpen} />
@@ -49,16 +47,7 @@ export function renderCardToolPart(
     return <ArtifactToolPart key={key} part={part} now={now} teamId={teamId} onOpen={onOpen} />
   }
   if (isDecisionCardPart(part)) {
-    return (
-      <DecisionToolPart
-        key={key}
-        part={part}
-        now={now}
-        teamId={teamId}
-        canAct={canAct}
-        canReply={canReply}
-      />
-    )
+    return <DecisionToolPart key={key} part={part} now={now} teamId={teamId} canReply={canReply} />
   }
   if (part.toolName === 'propose_permission_grant') {
     const proposalId = extractProposalIdFromOutput(part.output)

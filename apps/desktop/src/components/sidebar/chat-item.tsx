@@ -62,6 +62,7 @@ export function chatSidebarItem({
       (conversation.kind === 'channel' ? t('New Group Chat') : t('Untitled task')),
     ...chatRowIcon(conversation),
     preview: chatPreview(conversation.lastMessage, conversation.faces),
+    ...(conversation.lastMessage?.mine && { previewMine: true }),
     lastActiveAt: conversation.lastActiveAt,
     unread,
     time: chatTime(conversation.lastActiveAt),

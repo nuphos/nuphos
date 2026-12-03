@@ -91,11 +91,12 @@ test('a Box handed to a new owner is theirs to sign in; its first owner asks the
   })
 })
 
-test("this computer's agent signs in through its own CLI", () => {
+test("only this computer's own Codex signs in through its CLI", () => {
   const route = (runtimeId: string) => signInRoute({ ...base, runtimeId, onThisComputer: true })
 
-  assert.deepEqual(route('local_u-editor_dev-1'), { kind: 'cli', provider: 'claude-code' })
-  assert.deepEqual(route('local_u-editor_dev-1_codex'), { kind: 'cli', provider: 'codex' })
+  // Its Claude Code takes the runtime sign-in, as on any other computer.
+  assert.notEqual(route('local_u-editor_dev-1').kind, 'cli')
+  assert.deepEqual(route('local_u-editor_dev-1_codex'), { kind: 'cli' })
 })
 
 test("an ended sign-in on this computer is renewed by the CLI's own login, which runs anywhere", () => {
@@ -116,7 +117,6 @@ test("an ended sign-in on this computer is renewed by the CLI's own login, which
   // A computer whose runtime cannot sign in (a path with spaces) still signs in here.
   assert.deepEqual(signInRoute({ ...base, runtimeId, instance, onThisComputer: true }), {
     kind: 'cli',
-    provider: 'codex',
   })
 })
 

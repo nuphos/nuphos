@@ -128,19 +128,20 @@ export function cardReplyId(
 }
 
 /**
- * Whether a decision card takes an answer, and if not, why. A question still open
- * in the record stays answerable after later messages and while a turn runs. Without
- * the record, or once it is closed, only the latest idle reply can act.
+ * Whether a decision card takes an answer, and if not, why. The open-question record
+ * alone decides, as it does for the Inbox: a question in it stays answerable after
+ * later messages and while a turn runs, and one it no longer lists (answered or
+ * withdrawn) is closed, wherever its card sits. `loading` until the record is listed.
  */
-export type CardAnswerState = 'open' | 'closed' | 'busy' | 'offline'
+export type CardAnswerState = 'open' | 'closed' | 'loading' | 'offline'
 
 export function cardAnswerState(
   card: DecisionCardRef,
   openQuestions: readonly ReplyQuestion[] | undefined,
-  { latestIdle, canReply }: { latestIdle: boolean; canReply: boolean },
+  canReply: boolean,
 ): CardAnswerState {
   if (!canReply) return 'offline'
-  if (latestIdle || (openQuestions && matchInputRequest(card, openQuestions))) return 'open'
+  if (!openQuestions) return 'loading'
 
-  return openQuestions ? 'closed' : 'busy'
+  return matchInputRequest(card, openQuestions) ? 'open' : 'closed'
 }
