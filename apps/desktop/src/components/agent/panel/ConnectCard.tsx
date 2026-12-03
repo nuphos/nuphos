@@ -182,7 +182,10 @@ export function ConnectCard({
           />
         ))}
       </ul>
-      <WhyNotOpen state={state} className="px-4 pb-3" />
+      {/* What it connected is its answer, so only a card that connected nothing says why. */}
+      {!providers.some((provider) => statusOf(provider) === 'connected') && (
+        <WhyNotOpen state={state} className="px-4 pb-3" />
+      )}
       {interactive && teamId && (
         <TeamHomeBindFlow
           ref={bindFlowRef}

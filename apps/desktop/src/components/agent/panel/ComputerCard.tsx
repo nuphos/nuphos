@@ -32,9 +32,10 @@ const outlined = clsx(
 
 /**
  * A `computer` card: the agent hands a person its desktop for a step only they
- * can do. It always shows that desktop live, never a stored picture, in every
- * state. Take over fills the chat pane with it and pauses the agent's input
- * tools there; I'm done hands it back and answers the card, Skip answers it untouched.
+ * can do. While it is open it shows that desktop live, never a stored picture,
+ * and keeps it once answered in this card. Take over fills the chat pane with it
+ * and pauses the agent's input tools there; I'm done hands it back and answers
+ * the card, Skip answers it untouched.
  * The screen this window is on is not streamed: the person is already at it.
  * While it can't be acted on, the card says why.
  */
@@ -48,7 +49,7 @@ export function ComputerCard({
   const ctx = useContext(ConnectCardContext)
   const conversation = useContext(CardConversationContext)
   const recorded = useContext(DecisionAnswersContext).get(toolCallId)
-  const { chosen, failed, submit } = useDecisionSubmit(
+  const { chosen, sent, failed, submit } = useDecisionSubmit(
     ctx,
     { toolCallId, question, options: [...COMPUTER_OPTIONS] },
     recorded?.option,
@@ -56,7 +57,10 @@ export function ComputerCard({
   const own = isOwnScreen(useLocalRuntimeState()?.machineDeviceIds, desktop)
   // One stream per card on screen: the same card may be drawn in the transcript and among open questions.
   const streamId = `computer:${toolCallId}:${useId()}`
-  const live = useLiveDesktop(own ? undefined : streamId, {
+  // Only a question still open, or answered in this card, has a desktop to watch: one answered
+  // elsewhere may name a computer that is stopped by now.
+  const watched = !own && (state === 'open' || sent)
+  const live = useLiveDesktop(watched ? streamId : undefined, {
     teamId: conversation?.teamId ?? '',
     sessionId: conversation?.sessionId,
     display: desktop.display,
@@ -96,12 +100,13 @@ export function ComputerCard({
           </DecisionTitle>
           <DecisionBody text={body} full={ctx?.fullBody} />
         </div>
-        {own ? (
+        {own && interactive && (
           <div className="flex items-center gap-2 rounded-[10px] bg-state-selected px-3 py-2.5 text-[13px] text-secondary">
             <Monitor aria-hidden className="size-3.5 shrink-0" />
             {t('This step is on this computer’s screen. Do it there, then choose I’m done.')}
           </div>
-        ) : (
+        )}
+        {watched && (
           <div
             style={holding ? pane : undefined}
             className={clsx(
