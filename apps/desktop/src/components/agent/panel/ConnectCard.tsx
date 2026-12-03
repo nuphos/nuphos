@@ -5,7 +5,7 @@ import { COMPUTER_OPTIONS } from '../../../api/agent-input-request'
 import { useTeamRole } from '../../../hooks/useTeamRole'
 import { TeamHomeBindFlow } from '../../../views/cloud/team-home-bind-flow'
 
-import { ChoiceCard } from './ChoiceCard'
+import { ChoiceCard, WhyNotOpen } from './ChoiceCard'
 import { ComputerCard } from './ComputerCard'
 import { parseComputerRequest } from './computerCardModel'
 import { ConnectCardContext } from './connectCardContext'
@@ -32,7 +32,7 @@ import { isDecisionFailed } from './toolRuns'
 import type { ConnectPhase, ConnectProvider, ConnectRowStatus } from './connectCardModel'
 import type { CredentialSelectorControl } from './credentialSections'
 import type { ToolPart } from './parts'
-import type { DecisionCardRef } from './replyTarget'
+import type { CardAnswerState, DecisionCardRef } from './replyTarget'
 import type { AgentCredentialOptions, AgentCredentialSelection } from '../../../api'
 import type { TeamHomeBindFlowHandle } from '../../../views/cloud/team-home-bind-flow'
 
@@ -86,14 +86,14 @@ export function ConnectCard({
   teamId,
   providers,
   reason,
-  canAct,
+  state,
 }: {
   toolCallId: string
   teamId?: string
   providers: ConnectProvider[]
   reason: string
-  /** The latest reply and no turn running: only then can the card act. */
-  canAct: boolean
+  /** Whether the viewer may act on this question now, and if not, why. */
+  state: CardAnswerState
 }) {
   const ctx = useContext(ConnectCardContext)
   const credentials = ctx?.credentials
@@ -110,7 +110,7 @@ export function ConnectCard({
     null,
   )
   const boundRef = useRef(false)
-  const interactive = Boolean(credentials && teamId && canAct)
+  const interactive = Boolean(credentials && teamId) && state === 'open'
   const available = currentAvailable(credentials, fresh)
   const setPhase = (provider: ConnectProvider, phase: ConnectPhase) =>
     setPhases((prev) => ({ ...prev, [provider]: phase }))
@@ -182,6 +182,7 @@ export function ConnectCard({
           />
         ))}
       </ul>
+      <WhyNotOpen state={state} className="px-4 pb-3" />
       {interactive && teamId && (
         <TeamHomeBindFlow
           ref={bindFlowRef}
@@ -222,7 +223,7 @@ export function DecisionToolPart({
       toolCallId: part.toolCallId,
       teamId,
       reason: connect.reason,
-      canAct: state({ question: connect.reason }) === 'open',
+      state: state({ question: connect.reason }),
     }
 
     return connect.personal ? (
