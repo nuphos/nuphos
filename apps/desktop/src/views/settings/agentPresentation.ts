@@ -152,22 +152,23 @@ export function managesRuntime(
 
 /**
  * How an agent signs in while it is not signed in, for those who manage its computer
- * (managesRuntime). This computer's default Claude Code or Codex agent signs in through its CLI.
- * Any other agent, added or on another computer, signs in through the runtime sign-in, which
- * reaches exactly that agent (the CLI's login is only this computer's default agent's).
+ * (managesRuntime). This computer's default Codex agent signs in through its CLI, which logs
+ * Codex in for the terminal too. Every other agent, Claude Code included, signs in through the
+ * runtime sign-in, which reaches exactly that agent wherever it runs.
  */
 export function localSignIn(
   instance: RuntimeInstance,
   thisComputer: ThisComputer,
-): 'claude-code' | 'codex' | 'runtime' | undefined {
+): 'codex' | 'runtime' | undefined {
   const local = instance.local
 
   if (!local || local.signedIn === true) return undefined
-  if (instance.provider !== 'claude-code' && instance.provider !== 'codex') return 'runtime'
 
   // An ended sign-in too: the CLI's login here tells the backend it runs as this person now.
-  return !local.instanceId && isThisComputer(thisComputer, computerOf(local))
-    ? instance.provider
+  return instance.provider === 'codex' &&
+    !local.instanceId &&
+    isThisComputer(thisComputer, computerOf(local))
+    ? 'codex'
     : 'runtime'
 }
 

@@ -11,7 +11,7 @@ export function LocalAgentSignInRow({
   onRuntimeSignIn,
   busy,
 }: {
-  signIn: 'claude-code' | 'codex' | 'runtime'
+  signIn: 'codex' | 'runtime'
   /** Its CLI sign-in is open, started from the ⋯ menu. */
   cliOpen: boolean
   onCliClosed: () => void
@@ -27,12 +27,7 @@ export function LocalAgentSignInRow({
         </Button>
       ) : (
         // Opened from the menu, it starts open; closing it brings the button back.
-        <LocalAgentSignIn
-          key={String(cliOpen)}
-          provider={signIn}
-          initiallyOpen={cliOpen}
-          onClosed={onCliClosed}
-        />
+        <LocalAgentSignIn key={String(cliOpen)} initiallyOpen={cliOpen} onClosed={onCliClosed} />
       )}
     </div>
   )
