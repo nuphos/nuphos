@@ -17,10 +17,11 @@ import {
 } from '@/lib/claude-code-preview/preview-transcript'
 import { watchPreviewTurnPauses } from '@/lib/claude-code-preview/preview-turn-pause'
 import { fallBackAfterFailure } from '@/lib/claude-code-preview/runtime-fallback'
-import { queuedRefusal, resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
+import { noteOutdated, queuedRefusal, resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
 import { steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
 import { createTurnDiagnostics } from '@/lib/claude-code-preview/turn-diagnostics'
 import { RunHandoff } from '@/lib/lifecycle'
+import { appendMcpServerNotices } from '@/lib/mcp/declaration-budget'
 
 import { previewTurnAccess, renewPreviewTurnEnv } from './chat-preview-access'
 import {
@@ -33,12 +34,11 @@ import {
   CONNECTION_LOST_TOOL_ERROR,
   HANDED_OFF,
   HANDED_OFF_TOOL_ERROR,
-  handOffPreviewTurn,
   handedOff,
   lostToReattach,
 } from './chat-preview-handoff'
 import { carriedUserMessages, preparePreviewTurn } from './chat-preview-prepare'
-import { createPreviewRunState, createPreviewToolLog, requeueUnsent } from './chat-preview-run'
+import { createPreviewRunState, createPreviewToolLog, queuedHandOff } from './chat-preview-run'
 import { handlePreviewToolUpdate, trackSteerCutOff } from './chat-preview-tool-update'
 import { appendAgentRunError, appendAgentRunPhase } from './run-frames'
 import { turnSnapshots } from './turn-snapshots'
@@ -61,11 +61,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   const state = createPreviewRunState({ run, userId, sessionId })
   const tracking = turnSnapshots(run, { sessionId, runtimeId: args.endpoint.runtimeId })
   const diagnostic = createTurnDiagnostics(
-    {
-      streamId: run.streamId,
-      startedAt,
-      runtimeId: args.endpoint.runtimeId,
-    },
+    { streamId: run.streamId, startedAt, runtimeId: args.endpoint.runtimeId },
     () => ({
       ...previewRuntimeObservability(teamId, args.endpoint.provider, [args.endpoint.url]),
       toolSteps: () => toolLog.list(),
@@ -75,6 +71,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   const pauses = new AbortController()
   const steered: UIMessage[] = []
   const steer = trackSteerCutOff(state.emit, toolLog)
+  const handOff = queuedHandOff(args, state)
 
   appendAgentRunPhase(run, 'connecting-model')
   const [prepared, desktops] = await Promise.all([preparePreviewTurn(args, requestId), tracking])
@@ -116,19 +113,20 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       orderedParts.appendTool(update.toolCallId)
     }
   }
-  const permissionRequest: OpenAbPermissionHandler = (request) => {
-    return handleOpenAbPermissionRequest({
+  const permissionRequest: OpenAbPermissionHandler = (request) =>
+    handleOpenAbPermissionRequest({
       userId: actorUserId,
       conversationOwnerUserId: userId,
       conversationId: sessionId,
       request,
+      knownTool: toolLog.states.get(request.toolCall.toolCallId),
       emit: state.emit,
       handleTool,
       signal: state.signal,
       onDecision: adopt,
+      run,
     })
-  }
-
+  const systemPrompt = appendMcpServerNotices(prepared.systemPrompt, access.notices)
   const promptOnce = () =>
     runClaudeCodePreviewPrompt({
       teamId,
@@ -144,10 +142,11 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       mcpServers: access.mcpServers,
       runtime: { provider: args.endpoint.provider ?? 'claude-code', env: access.runtimeEnv },
       renewRuntimeEnv: renewPreviewTurnEnv(args, prepared),
-      ...(prepared.systemPrompt ? { systemPrompt: prepared.systemPrompt } : {}),
+      ...(systemPrompt ? { systemPrompt } : {}),
       signal: state.signal,
       onTextDelta: (delta, metadata) => {
         diagnostic.progress()
+        handOff.take()
         steer.observe()
         acc.text += delta
         if (orderedParts.appendText(delta, metadata)) {
@@ -179,6 +178,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
           return
         }
         diagnostic.progress()
+        handOff.take()
         if (update.kind === 'thought') {
           acc.reasoning += update.text
           orderedParts.appendReasoning(update.text)
@@ -208,18 +208,17 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       emit: state.emit,
       provider: args.endpoint.provider ?? 'claude-code',
     })
-
   const prompt = promptOnce()
 
   try {
     if ((await Promise.race([prompt, handedOff(state.signal)])) === HANDED_OFF) {
       pauses.abort()
       state.unbind()
-      await handOffPreviewTurn({
+      // The turn runs on here until shutdown hands it on with this replica's connection.
+      prompt.catch(() => {})
+      await persistHandedOffPreviewTurn({
         ...args,
         provider: args.endpoint.provider ?? 'claude-code',
-        actorUserId,
-        prompt,
         run: state.current(),
         orderedParts: orderedParts.materialize(
           interruptToolSteps(toolLog.list(), HANDED_OFF_TOOL_ERROR),
@@ -247,15 +246,18 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
 
       return 'connection-lost'
     }
-    if (resentAfter(err, args)) await requeueUnsent(args, prepared.carried, steered)
-    else await persistInterrupted(err)
+    await noteOutdated(err, args.endpoint.local)
+    const resent = resentAfter(err, args, { ...acc, tools: toolLog.list().length })
+    const requeued = resent && (await handOff.requeue(prepared.carried, steered, false, err))
+
+    if (!resent) await persistInterrupted(err)
 
     state.unbind()
     await clearActiveTurn()
     if (!state.handedOff()) await fallBackAfterFailure(sessionId, err, actorUserId)
     // Handoff errors belong to the continuation; the original run is closed.
-    if (!state.handedOff()) throw queuedRefusal(err, args.queued)
-    appendAgentRunError(state.current(), queuedRefusal(err, args.queued))
+    if (!state.handedOff()) throw queuedRefusal(err, requeued)
+    appendAgentRunError(state.current(), queuedRefusal(err, requeued))
     state.finish()
 
     return
@@ -263,7 +265,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   if (state.signal.aborted && !(state.signal.reason instanceof RunHandoff)) {
     pauses.abort()
     try {
-      if (!(await prompt).unsent || !(await requeueUnsent(args, prepared.carried, steered, true)))
+      if (!(await prompt).unsent || !(await handOff.requeue(prepared.carried, steered, true)))
         await persistInterrupted(state.signal.reason)
     } finally {
       await clearActiveTurn()
@@ -273,14 +275,11 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     return
   }
   pauses.abort()
-
   await prepared.openPromptSuggestion()
-
   try {
     await finishPreviewTurn({
       ...args,
       requestId,
-      startedAt,
       text: acc.text,
       reasoning: acc.reasoning,
       orderedParts: orderedParts.materialize(toolLog.list()),

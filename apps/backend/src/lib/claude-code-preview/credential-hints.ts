@@ -48,6 +48,15 @@ export function vendedAccountHint(provider: string, id: string): string | undefi
   return setupHint(provider, [id, script.extraArgs].filter(Boolean).join(' '), script)
 }
 
+/** Listing details for a binding whose skill fetches `<collection>/:id/credentials`. */
+export function vended<T>(provider: string, collection: string, labelOf: (item: T) => string) {
+  return (item: T, id: string) => ({
+    label: labelOf(item),
+    credentialPath: `${collection}/${id}/credentials`,
+    hint: vendedAccountHint(provider, id),
+  })
+}
+
 function personalSetupHint(provider: PersonalCredentialProvider): string {
   if (provider === 'github') return setupHint('github', 'personal')
   if (provider === 'linear') {
@@ -59,12 +68,13 @@ function personalSetupHint(provider: PersonalCredentialProvider): string {
 
 /** How the agent lists and sets up one of the member's own Personal Credentials. */
 export function personalCredentialDetails(c: {
+  id: string
   provider: PersonalCredentialProvider
   login: string
 }) {
   return {
     label: `${c.login} (your own ${NAMES[c.provider]})`,
     credentialPath: `personal-credentials/${c.provider}/token`,
-    hint: personalSetupHint(c.provider),
+    hint: `${personalSetupHint(c.provider)} This account's connectionId is ${c.id}: pass it when several accounts are connected, and ask which one when the request does not say.`,
   }
 }

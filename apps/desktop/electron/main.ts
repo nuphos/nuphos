@@ -48,6 +48,9 @@ import { localTerminalChannels } from './main/channels-local-terminal'
 import { monitoringChannels } from './main/channels-monitoring'
 import { posthogChannels } from './main/channels-posthog'
 import { teamChannels } from './main/channels-team'
+import { vaultChannels } from './main/channels-vault'
+import { webhooksChannels } from './main/channels-webhooks'
+import { mcpServersChannels } from './main/channels-mcp-servers'
 import {
   findDeepLinkInArgv,
   flushPendingDeepLinks,
@@ -55,14 +58,14 @@ import {
   initDeepLinkWindowHooks,
 } from './main/deep-links'
 import { startDevBackendHealthProbe } from './main/dev-backend-health'
-import { devSuffix, isDev } from './main/env'
+import { isDev } from './main/env'
 import { prepareFirstLaunch } from './main/first-launch'
 import './main/account-leave'
 import { initLocalRuntime, stopLocalRuntime } from './main/local-runtime'
 import { resumeLocalSetupSync } from './main/local-setup-watch'
 import { initMainLocale, onMainLocaleChange } from './main/i18n-electron.ts'
 import { installApplicationMenu } from './main/menu'
-import { applyAppIcon, readAppIcon } from './main/app-icon'
+import { applyAppIcon, readAppIcon, setDockBadge } from './main/app-icon'
 import { teardownOnQuit } from './main/quit-teardown'
 import { readPersistedThemeSource } from './main/theme'
 import { initAutoUpdaterEvents, startUpdatePolling, stopUpdatePolling } from './main/updater'
@@ -108,19 +111,6 @@ for (const stream of [process.stdout, process.stderr]) {
   })
 }
 
-watchCrashes()
-
-if (process.platform === 'darwin' && process.env.ATLAS_WT_BADGE) {
-  app
-    .whenReady()
-    .then(() => {
-      app.dock?.setBadge(process.env.ATLAS_WT_BADGE!)
-    })
-    .catch((e: unknown) => {
-      console.error('[dock-badge]', e)
-    })
-}
-
 registerAppScheme()
 
 // Custom URL scheme used by the GitHub App setup redirect.
@@ -140,9 +130,9 @@ if (!isDev) {
 const claimIntro = prepareFirstLaunch(userDataDir)
 const gotInstanceLock = app.requestSingleInstanceLock()
 
-if (!gotInstanceLock) {
-  app.quit()
-}
+// Only with the lock: it ends the Crashpad handlers a quit Nuphos left behind (#4708).
+if (gotInstanceLock) watchCrashes()
+else app.quit()
 
 let firstLaunchPending = gotInstanceLock && (isDev || claimIntro())
 
@@ -241,9 +231,7 @@ app
     installApplicationMenu()
     onMainLocaleChange(installApplicationMenu)
     void initMainLocale()
-    if (isDev && devSuffix && process.platform === 'darwin') {
-      app.dock?.setBadge(process.env.ATLAS_DEV_SUFFIX ?? '')
-    }
+    setDockBadge(0)
     registerAppProtocolHandler()
 
     restoreWindows()
@@ -287,8 +275,11 @@ const channels = {
   ...agentReadChannels,
   ...agentChannelChannels,
   ...instructionsChannels,
+  ...webhooksChannels,
+  ...mcpServersChannels,
   ...deviceChannels,
   ...boxChannels,
+  ...vaultChannels,
 } as const
 
 for (const [name, handler] of Object.entries(channels)) {

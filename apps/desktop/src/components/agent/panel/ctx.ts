@@ -158,8 +158,6 @@ export type PanelCtx = {
   locateInChat: (target: JournalChatTarget) => boolean
   activePlanCanAct: {
     toolCallId: string
-    canApprove: boolean
-    canChat: boolean
     keepPolling: boolean
   } | null
   dockCurrentSession: () => void
@@ -221,12 +219,6 @@ export type PanelCtx = {
     mode?: 'queue',
   ) => boolean
   steerQueued: (tabId: string, queuedId: string) => Promise<void>
-  handleRejectPlan: (
-    planId: string,
-    reason: string,
-    mode: 'revise' | 'delete',
-    label: string,
-  ) => Promise<void>
   decideAuthorization: (toolCallId: string, decision: AuthorizationDecisionAction) => void
   resumePermissionTurn: (toolCallId: string, output: Record<string, unknown>) => void
   authorizationContextValue: {
@@ -264,6 +256,9 @@ export type PanelRenderState = {
   onPanelDrop: (e: DragEvent<HTMLDivElement>) => void
   credentialSelectorControl: CredentialSelectorControl | undefined
   visibleHomeCredentialSelector: CredentialSelectorControl | undefined
+  /** The conversation's selection, as its Connect cards change it. */
+  conversationCredentialSelector: CredentialSelectorControl | undefined
+  /** The composer's picker: absent where the conversation has none of its own. */
   visibleConversationCredentialSelector: CredentialSelectorControl | undefined
   pendingPromptReady: AgentPromptSeed | null | undefined
   switchingConversation: boolean

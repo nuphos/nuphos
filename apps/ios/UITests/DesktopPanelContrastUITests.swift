@@ -15,7 +15,10 @@ final class DesktopPanelContrastUITests: XCTestCase {
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
         app.launch()
         app.staticTexts["Sign-in helper"].firstMatch.tap()
-        let button = app.buttons["chat.desktop"]
+        let more = app.buttons["chat.more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "The Bot's chat has no More button")
+        more.tap()
+        let button = app.buttons["Desktop"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The Bot's chat has no desktop button")
         button.tap()
         XCTAssertTrue(app.buttons["Close desktop"].waitForExistence(timeout: 10), "The desktop viewer did not open")
@@ -33,7 +36,7 @@ final class DesktopPanelContrastUITests: XCTestCase {
             throw XCTSkip("The desktop opens beside the conversation only on a wide window")
         }
         // The name alone: the title's own element takes the avatar beside it too.
-        let title = app.navigationBars.buttons["bot-trigger-entry"].staticTexts["Sign-in helper"].firstMatch
+        let title = app.navigationBars.buttons["bot-details-entry"].staticTexts["Sign-in helper"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         XCTAssertGreaterThan(contrast(of: title), 4.5, "The conversation title blends into the desktop behind it")
     }

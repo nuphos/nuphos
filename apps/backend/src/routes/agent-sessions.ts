@@ -8,7 +8,7 @@ import {
   credentialsMcpTools,
 } from '@/lib/claude-code-preview/credentials-mcp'
 import { scopedPathAllowed, verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
-import { nuphosToolsMcp } from '@/lib/claude-code-preview/nuphos-tools-mcp'
+import { nuphosToolsMcp, nuphosToolsSurface } from '@/lib/claude-code-preview/nuphos-tools-mcp'
 import { resolvePreviewToolContext } from '@/lib/claude-code-preview/preview-tool-context-resolve'
 import {
   dashboardPanelAgent,
@@ -17,7 +17,9 @@ import {
 } from '@/lib/dashboards/panel-principal'
 import { AppError, errorHandler, notFoundHandler } from '@/lib/errors'
 import { isTokenRevoked } from '@/lib/internal-token/revocation'
-import { calledToolName, fail, handleMcpHttpPayload } from '@/lib/mcp/protocol'
+import { answerMcp } from '@/lib/mcp/http-answer'
+import { calledToolName, fail, handleMcpHttpPayload, usesTools } from '@/lib/mcp/protocol'
+import { createTeamMcpProxyHandler } from '@/lib/mcp/proxy'
 import { requireAuth, requireTeamMember } from '@/middleware/auth'
 import { accountScoped } from '@/routes/agent-sessions/aws'
 import { betterStackScoped } from '@/routes/agent-sessions/betterstack'
@@ -29,12 +31,9 @@ import {
 import { cnCloudScoped } from '@/routes/agent-sessions/cn-clouds'
 import { projectScoped } from '@/routes/agent-sessions/gcp'
 import { asanaScoped, jiraScoped, linearScoped } from '@/routes/agent-sessions/issue-trackers'
-import { plaudScoped } from '@/routes/agent-sessions/plaud'
-import { posthogScoped } from '@/routes/agent-sessions/posthog'
-import { resendScoped, sentryScoped } from '@/routes/agent-sessions/resend-sentry'
 import { requireCloudCredentialRole } from '@/routes/agent-sessions/shared'
 import { tailscaleScoped } from '@/routes/agent-sessions/tailscale'
-import { trelloScoped } from '@/routes/agent-sessions/trello'
+import { sessionScopedConnectors } from '@/routes/agent-sessions/token-connectors'
 import { uptimeKumaScoped } from '@/routes/agent-sessions/uptime-kuma'
 import { zeaburScoped } from '@/routes/agent-sessions/zeabur'
 import { fileTransfersRoutes } from '@/routes/file-transfers'
@@ -160,29 +159,33 @@ teamScoped.post('/mcp', async (c) => {
     return { status: response.status, body: await response.text() }
   }
 
-  return serveMcp(c, credentialsMcpTools(agent, teamId, vend), CREDENTIALS_MCP_SURFACE)
+  return serveMcp(c, async () => ({
+    surface: CREDENTIALS_MCP_SURFACE,
+    tools: credentialsMcpTools(agent, teamId, vend),
+  }))
 })
 
 // Nuphos's native tools (memory, dashboards, diagrams, triggers, …) as a second MCP
-// server; their results render as cards through the run-frame bridge.
-teamScoped.post('/mcp-tools', async (c) => {
-  const agent = c.get('agent')
-  const { surface, tools } = await nuphosToolsMcp(
-    await resolvePreviewToolContext({
+// server, rendered as cards via the run-frame bridge. Agents await initialize, so it skips the tools.
+teamScoped.post('/mcp-tools', (c) =>
+  serveMcp(c, async (payload) => {
+    const agent = c.get('agent')
+    const ctx = await resolvePreviewToolContext({
       userId: agent.userId,
       conversationOwnerUserId: agent.conversationOwnerUserId,
       teamId: c.get('teamId'),
       sessionId: agent.sessionId,
-    }),
-  )
+    })
 
-  return serveMcp(c, tools, surface)
-})
+    return usesTools(payload)
+      ? nuphosToolsMcp(ctx)
+      : { surface: nuphosToolsSurface([], ctx.agentRuntime), tools: {} }
+  }),
+)
 
 async function serveMcp(
   c: Context<{ Variables: AgentVars & TeamAuthVariables }>,
-  tools: Record<string, ToolHandler>,
-  surface: McpSurface,
+  load: (payload: unknown) => Promise<{ surface: McpSurface; tools: Record<string, ToolHandler> }>,
 ) {
   let payload: unknown
 
@@ -193,12 +196,9 @@ async function serveMcp(
   }
   // Every tool is called on the same path, so the access log needs its name.
   c.set('toolName', calledToolName(payload))
+  const { surface, tools } = await load(payload)
 
-  const { status, body } = await handleMcpHttpPayload(payload, tools, surface)
-
-  if (body === null) return c.body(null, status)
-
-  return c.json(body, status)
+  return answerMcp(c, handleMcpHttpPayload(payload, tools, surface))
 }
 
 // No server->client SSE stream; JSON-response mode only.
@@ -207,6 +207,12 @@ const sseUnsupported = (c: Context) =>
 
 teamScoped.get('/mcp', sseUnsupported)
 teamScoped.get('/mcp-tools', sseUnsupported)
+
+const teamMcpProxy = createTeamMcpProxyHandler() // DNS-pinned proxy; secrets stay on backend.
+
+teamScoped.post('/mcp-servers/:serverId', teamMcpProxy)
+teamScoped.get('/mcp-servers/:serverId', teamMcpProxy)
+teamScoped.delete('/mcp-servers/:serverId', teamMcpProxy)
 
 // Script-backed native Claude Code skill. The same conversation-scoped bearer
 // as the MCP mounts authenticates these REST calls; Plan itself is not an MCP.
@@ -233,11 +239,7 @@ teamScoped.route('/uptime-kuma-instances/:instanceId', uptimeKumaScoped)
 teamScoped.route('/linear-workspaces/:bindingId', linearScoped)
 teamScoped.route('/jira-sites/:bindingId', jiraScoped)
 teamScoped.route('/asana-accounts/:bindingId', asanaScoped)
-teamScoped.route('/resend-integrations/:integrationId', resendScoped)
-teamScoped.route('/trello-integrations/:integrationId', trelloScoped)
-teamScoped.route('/sentry-accounts/:bindingId', sentryScoped)
-teamScoped.route('/posthog-integrations/:integrationId', posthogScoped)
-teamScoped.route('/plaud-accounts/:bindingId', plaudScoped)
+teamScoped.route('/', sessionScopedConnectors)
 teamScoped.route('/tailscale-clients/:clientId', tailscaleScoped)
 teamScoped.route('/zeabur-providers/:zeaburId', zeaburScoped)
 

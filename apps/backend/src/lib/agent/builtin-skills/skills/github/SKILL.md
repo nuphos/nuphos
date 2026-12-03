@@ -1,6 +1,6 @@
 ---
 name: github
-description: Operate on GitHub repos, issues, PRs, and Actions using an authorized existing local gh login or a GitHub App installation the user's team has bound to Nuphos. Nuphos backend mints short-lived installation tokens; the agent talks to api.github.com directly with `gh` or `curl`. Use whenever the user names a repo, asks to read code/PRs/issues, comment, open a PR, dispatch a workflow, etc.
+description: "GitHub repos, issues, PRs and Actions. Use whenever the user names a repo or asks about code or PRs."
 ---
 
 # github
@@ -64,6 +64,8 @@ Identity: when the turn's member connected a Personal Credential, `gh` acts as t
 Permissions: acting as a member and the member's own `personal` / `github` credential use the same token, issued by the Nuphos GitHub App on the member's behalf. It can do only what both the member and the App installation allow, so a member who owns an org still cannot do through Nuphos what the App was not granted there. The setup script prints each installation's permissions and its settings page. Read them before planning work beyond code, issues and pull requests (org Projects, for example, need `organization_projects`). For a 403 or `Resource not accessible by integration`, follow [Errors](#errors).
 
 Without a team installation: when `list_credentials` lists a selected `personal` / `github` entry, the conversation owner chose their own GitHub account for this conversation. Load it with `bash skills/github/scripts/setup-credentials.sh <teamId> personal`; it reaches what that member can reach.
+
+Several GitHub accounts: `list_credentials` shows each account with its `connectionId`. When more than one is connected and the request does not say which, ask the user; never pick one yourself. Pass the chosen id as `GITHUB_CONNECTION_ID=<id>` before `setup-credentials.sh <teamId> personal`. A 409 `personal_credential_account_required` lists the choices.
 
 `gh` is pre-installed in the runtime; the script retains a fallback for outdated images.
 
@@ -206,7 +208,7 @@ A few rules:
   - Claude Code: `Co-authored-by: claude <noreply@anthropic.com>`
   - Codex: `Co-authored-by: codex <codex@openai.com>`
 - Avoid duplicate trailers and preserve legitimate existing co-authors when carrying work forward. A participant email links to a GitHub profile only if registered there; report an unlinked co-author without substituting a different email.
-- A `Signed-off-by` line certifies the DCO for the commit's author only. Never sign off for the participant, a co-author or anyone else; when carrying other people's commits forward, keep their existing `Signed-off-by` lines and add yours below them. Merge commits from `POST /repos/OWNER/REPO/merges` need no sign-off.
+- A `Signed-off-by` line certifies the DCO for the commit's author, and a new commit gets only the author's line, copied verbatim from `commit-signoff.sh` (a DCO check compares it exactly, so a login in place of the author's name fails). When a member's Personal Credential makes the commit, the author is that member and the line is theirs: they asked for the commit under their own account, so add it without asking. Never add a line for a co-author, the runtime account or anyone else; when carrying other people's commits forward, keep their existing `Signed-off-by` lines and add the author's below them. Merge commits from `POST /repos/OWNER/REPO/merges` need no sign-off.
 - If the repo has CODEOWNERS or required reviews, mention that the PR will need a human reviewer — `gh` will not bypass branch protection.
 
 ## Safety

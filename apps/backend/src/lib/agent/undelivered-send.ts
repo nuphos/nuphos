@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { logError, logEvent } from '@/lib/observability'
 
-import { channelIdOf, noteReplyFailed } from './channel-wake'
+import { channelIdOf } from './channel-wake'
+import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages } from './db'
 import { reopenInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
@@ -127,14 +128,15 @@ export const LOST_TURN =
   'was cut off: the runtime restarted during that turn, which may have stopped partway or finished just before.'
 
 /**
- * Keeps a message that will not run where its people see it: a channel's wake
- * notice as that channel's line, a person's send or answer in the conversation.
+ * Keeps a message that will not run: a channel's wake notice as that channel's
+ * couldn't-reply record, a person's send or answer in the conversation where
+ * its people see it.
  */
 export async function keepUndelivered(
   data: { userId: string; teamId?: string; targetSessionId: string },
   message: PendingUserMessage,
   reason: string,
-  /** Why, for a channel's line; none says only that the agent could not reply. */
+  /** The failure, which decides whether a signed-out Bot's owner is told; none uses reason. */
   error?: unknown,
 ): Promise<void> {
   const channelId = channelIdOf(message)

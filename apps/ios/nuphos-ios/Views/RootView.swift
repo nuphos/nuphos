@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(AuthSession.self) private var session
     @Environment(\.scenePhase) private var scenePhase
     private let stepUp = StepUpPrompt.shared
+    @State private var leftApp = false
 
     var body: some View {
         Group {
@@ -15,7 +16,12 @@ struct RootView: View {
                 LoginView().id(session.generation)
             case .signedIn(let user):
                 if session.aiConsentAccepted {
+                    #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+                    // A new Nuphos Cloud account is shown the cloud tour first.
+                    MobileOnboardingEntry(user: user, token: session.token).id(session.generation)
+                    #else
                     HomeView(user: user).id(session.generation)
+                    #endif
                 } else {
                     AIConsentView(user: user).id(session.generation)
                 }
@@ -28,6 +34,12 @@ struct RootView: View {
         .onOpenURL { PushNotifications.shared.open($0) }
         .onChange(of: scenePhase, initial: true) { _, phase in
             Analytics.shared.setActive(phase == .active)
+            if phase == .background { leftApp = true }
+            // A Home painted offline checks its token again once the app is back.
+            if phase == .active, leftApp {
+                leftApp = false
+                if session.unverified { Task { await session.restore() } }
+            }
         }
         .task(id: "\(session.generation)/\(isSignedIn)") {
             if isSignedIn { await session.activatePush() }
@@ -41,8 +53,9 @@ struct RootView: View {
     private var isSignedIn: Bool { session.user != nil }
 }
 
-/// Shown only while a saved session is being validated on launch.
-private struct SplashView: View {
+/// Shown while a saved session is being validated on launch, and while a new account is checked
+/// for the onboarding.
+struct SplashView: View {
     var body: some View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
@@ -50,7 +63,6 @@ private struct SplashView: View {
                 Image("NuphosMark")
                     .resizable()
                     .scaledToFit()
-                    .foregroundStyle(Theme.heading)
                     .frame(width: 72, height: 72)
                 ProgressView().tint(Theme.muted)
             }

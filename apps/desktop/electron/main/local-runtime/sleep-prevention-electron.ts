@@ -12,6 +12,8 @@ import {
   SleepPrevention,
 } from './sleep-prevention.ts'
 
+const TURN_CHECK_MS = 30_000
+
 let changed = () => {
   /* Replaced when the runtime initializes. */
 }
@@ -51,4 +53,8 @@ export function initSleepPrevention(onChange: () => void): void {
   powerMonitor.on('on-ac', changed)
   powerMonitor.on('on-battery', changed)
   authSession.subscribe(() => changed())
+  // Whether an agent is in a turn is asked of it, so it is asked again while it matters.
+  setInterval(() => {
+    if (sleepState().mode === 'tasks') void taskActivity.refresh()
+  }, TURN_CHECK_MS).unref()
 }

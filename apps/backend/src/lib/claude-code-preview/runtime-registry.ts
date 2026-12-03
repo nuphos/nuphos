@@ -34,10 +34,6 @@ export type ClaudeCodeRuntimeDoc = {
   deploymentImage?: string
   requestedRuntimeVersion?: string
   runtimeUpdateError?: string
-  hostedBy?: 'nuphos'
-  hostedSlot?: number
-  /** A row of the retired provisioner model, which nothing resolves any more. */
-  managedBy?: 'provisioner'
   /** Envelope-encrypted ACP transport key. */
   authKeyEnvelope?: EncryptedEnvelope
   /** Envelope-encrypted operator credential, when it is not derived from the password. */
@@ -61,7 +57,6 @@ export type ClaudeCodeRuntime = {
   id: string
   url: string
   provider?: OpenAbProvider
-  hostedBy?: 'nuphos'
   connection?: 'paired' | 'password'
   label?: string
   status: ClaudeCodeRuntimeStatus
@@ -73,8 +68,6 @@ export function runtimes() {
   return db().collection<ClaudeCodeRuntimeDoc>('claude_code_runtimes')
 }
 
-const CURRENT = { managedBy: { $exists: false } } as const
-
 function toPublic(doc: ClaudeCodeRuntimeDoc): ClaudeCodeRuntime {
   return {
     id: doc._id,
@@ -85,25 +78,26 @@ function toPublic(doc: ClaudeCodeRuntimeDoc): ClaudeCodeRuntime {
     url: doc.url,
     provider: runtimeProvider(doc.provider),
     ...(doc.label ? { label: doc.label } : {}),
-    ...(doc.hostedBy
-      ? { hostedBy: doc.hostedBy }
-      : { connection: doc.pairing ? 'paired' : 'password' }),
+    connection: doc.pairing ? 'paired' : 'password',
     status: doc.status,
     createdByUserId: doc.createdByUserId,
     createdAt: doc.createdAt.toISOString(),
   }
 }
 
+/** `all` reads every provider's runtimes in one query, so callers never loop over providers. */
+export type RuntimeProviderFilter = OpenAbProvider | 'all'
+
+const ofProvider = (provider: RuntimeProviderFilter) => (doc: ClaudeCodeRuntimeDoc) =>
+  provider === 'all' || runtimeProvider(doc.provider) === provider
+
 export async function listTeamRuntimes(
   teamId: string,
-  provider: OpenAbProvider = 'claude-code',
+  provider: RuntimeProviderFilter = 'claude-code',
 ): Promise<ClaudeCodeRuntime[]> {
-  const docs = await runtimes()
-    .find({ teamId, ...CURRENT })
-    .sort({ createdAt: 1, _id: 1 })
-    .toArray()
+  const docs = await runtimes().find({ teamId }).sort({ createdAt: 1, _id: 1 }).toArray()
 
-  return docs.filter((doc) => runtimeProvider(doc.provider) === provider).map(toPublic)
+  return docs.filter(ofProvider(provider)).map(toPublic)
 }
 
 export async function registerTeamRuntime(args: {
@@ -115,8 +109,6 @@ export async function registerTeamRuntime(args: {
   authKey: string
   controlKey?: string
   label?: string
-  hostedBy?: 'nuphos'
-  hostedSlot?: number
   deploymentImage?: string
   pairing?: RuntimePairing
 }): Promise<ClaudeCodeRuntime> {
@@ -139,7 +131,6 @@ export async function registerTeamRuntime(args: {
     url,
     provider: args.provider ?? 'claude-code',
     ...(args.label?.trim() ? { label: args.label.trim() } : {}),
-    ...(args.hostedBy ? { hostedBy: args.hostedBy, hostedSlot: args.hostedSlot } : {}),
     ...(args.deploymentImage ? { deploymentImage: args.deploymentImage } : {}),
     ...(args.pairing ? { pairing: args.pairing } : {}),
     status: 'active',
@@ -190,18 +181,17 @@ export async function renameTeamRuntime(teamId: string, id: string, label: strin
 /** Eligible endpoints, oldest first. Callers select an explicit instance or the first endpoint. */
 export async function resolveTeamRuntimeEndpoints(
   teamId: string,
-  provider: OpenAbProvider = 'claude-code',
+  provider: RuntimeProviderFilter = 'claude-code',
   purpose: 'transport' | 'control' = 'transport',
 ): Promise<TeamRuntimeEndpoint[]> {
   const docs = await runtimes()
-    .find({ teamId, status: 'active', ...CURRENT })
+    .find({ teamId, status: 'active' })
     .sort({ createdAt: 1, _id: 1 })
     .toArray()
   const endpoints: TeamRuntimeEndpoint[] = []
 
-  for (const doc of docs) {
-    // Nuphos-hosted runtimes are retired (#2401): nothing dials them any more.
-    if (runtimeProvider(doc.provider) !== provider || doc.hostedBy) continue
+  for (const doc of docs.filter(ofProvider(provider))) {
+    const docProvider = runtimeProvider(doc.provider)
     const stored =
       purpose === 'transport'
         ? storedAuthKey(doc.authKeyEnvelope)
@@ -213,7 +203,7 @@ export async function resolveTeamRuntimeEndpoints(
         url: doc.url,
         authKey,
         runtimeId: doc._id,
-        ...(provider === 'claude-code' ? {} : { provider }),
+        ...(docProvider === 'claude-code' ? {} : { provider: docProvider }),
         // Reachability decides the backend address a runtime is handed, not who runs it.
         ...(isInternalRuntimeUrl(doc.url) ? {} : { external: true }),
       })

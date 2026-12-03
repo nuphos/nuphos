@@ -17,8 +17,10 @@ export type PushDevice = {
   liveActivityStartedAt?: Date
   /** Conversations waiting for that card. */
   liveActivityPending?: PendingLiveActivityRow[]
-  /** False when this phone turned off alerts about computers going offline (iOS). */
+  /** Legacy phone flag, retained for older clients. Explicit account subscriptions govern delivery. */
   computerAlerts?: boolean
+  /** The app icon the person picked (`AppIconPicker`), which the Live Activity shows (iOS). */
+  appIcon?: string
   createdAt: Date
   updatedAt: Date
 }
@@ -35,6 +37,7 @@ export type PushDeviceRegistration = Pick<
   | 'projectId'
   | 'liveActivityStartToken'
   | 'computerAlerts'
+  | 'appIcon'
 >
 
 export type PushDeviceStore = {

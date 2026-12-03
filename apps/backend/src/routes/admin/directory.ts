@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 
-import { fetchCachedTeams, fetchCachedUsers } from '@/lib/agent/directory'
+import { fetchDirectoryTeams, fetchDirectoryUsers } from '@/lib/agent/directory'
 import { AppError } from '@/lib/errors'
 import {
   deleteTeamForAdmin,
@@ -100,7 +100,10 @@ export function registerAdminDirectoryRoutes(adminRoutes: Hono<{ Variables: Admi
   adminRoutes.get('/agent/directory', async (c) => {
     const userIds = splitIdList(c.req.query('userIds'))
     const teamIds = splitIdList(c.req.query('teamIds'))
-    const [users, teams] = await Promise.all([fetchCachedUsers(userIds), fetchCachedTeams(teamIds)])
+    const [users, teams] = await Promise.all([
+      fetchDirectoryUsers(userIds),
+      fetchDirectoryTeams(teamIds),
+    ])
 
     return c.json({ users, teams })
   })

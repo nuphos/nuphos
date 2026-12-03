@@ -12,6 +12,7 @@ import { localRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
+import { drainAgentProducers } from '@/lib/agent/producer-drain'
 import * as lifecycle from '@/lib/lifecycle'
 import { replicaId } from '@/lib/redis'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -26,6 +27,7 @@ let attachment: { openabSessionId: string; runtimeUrl: string; forceNew?: boolea
 
 let attachmentError: Error | null = null
 let attachmentErrorOnce = false
+let archived = false
 let workLost: string | null = null
 const handoffs = new Map<string, string>()
 // Holder keys; a missing one has lapsed (or was never written).
@@ -67,6 +69,7 @@ useRedis({
 })
 
 useAgentDb({
+  isConversationArchived: () => Promise.resolve(archived),
   getConversationPreviewAttachment: async () => {
     const failure = attachmentError
 
@@ -84,9 +87,16 @@ function fakeClient(name: string, alive = true) {
   const closed = new Set<() => void>()
   const updates = new Set<(update: OpenAbSessionUpdate) => void>()
   const loads: unknown[][] = []
+  const closes: string[] = []
   const client = {
     name,
     loads,
+    closes,
+    closeSession: async (sessionId: string) => {
+      closes.push(sessionId)
+
+      return {}
+    },
     emit: (update: OpenAbSessionUpdate) => {
       for (const handler of [...updates]) handler(update)
     },
@@ -128,6 +138,7 @@ beforeEach(() => {
   renewed.length = 0
   attachmentError = null
   attachmentErrorOnce = false
+  archived = false
   attachment = { openabSessionId: 'sess-1', runtimeUrl: endpoint.url }
   session = {
     teamId: 'team',
@@ -212,6 +223,31 @@ test('a turn in flight ends when the session cannot get back on', async () => {
   expect(seen).toEqual(['status', 'text', 'interrupted:runtime_connection_lost'])
 })
 
+// A rollout closes the tunnel mid-turn; storage closes only after the ended turn is saved.
+test('shutdown waits for a turn that a closed tunnel ends while draining', async () => {
+  const draining = spyOn(lifecycle, 'isShuttingDown').mockReturnValue(true)
+  let saved = false
+
+  setClaudeCodeAutonomousUpdateHandler(async ({ update }) => {
+    if (update.kind !== 'interrupted') return
+    await Bun.sleep(20)
+    saved = true
+  })
+  acquire = spyOn(registry, 'acquire').mockResolvedValue(fakeClient('replacement'))
+  const lost = session.client as ReturnType<typeof fakeClient>
+
+  try {
+    observeSession(session)
+    lost.emit({ kind: 'status', status: 'active' })
+    lost.emit({ kind: 'text', text: 'Checking the build' })
+    lost.close()
+    expect(await drainAgentProducers(1000)).toBe(true)
+    expect(saved).toBe(true)
+  } finally {
+    draining.mockRestore()
+  }
+})
+
 test('a turn in flight ends when the reattach finds the agent gone', async () => {
   const seen: string[] = []
   const replacement = fakeClient('replacement', false)
@@ -270,6 +306,40 @@ test('leaves a session alone once its attachment moved elsewhere', async () => {
   expect(await reattachAfterTransportLoss(session, lost, [0], instant)).toBe(false)
   expect(acquire).not.toHaveBeenCalled()
   expect(session.client).toBe(lost)
+})
+
+// #5002: an archived conversation is not resumed on every reconnect, and its session goes
+// through the same release as the sweep's. The close here rides the transport that was just
+// lost, so it is best-effort: this fake is alive, a real one is not.
+test('does not resume an archived conversation, and releases its session', async () => {
+  acquire = spyOn(registry, 'acquire').mockResolvedValue(fakeClient('replacement'))
+  archived = true
+  let released = false
+
+  session.stopObserving = () => {
+    released = true
+  }
+  const lost = session.client as ReturnType<typeof fakeClient>
+
+  expect(await reattachAfterTransportLoss(session, lost, [0], instant)).toBe(false)
+  expect(acquire).not.toHaveBeenCalled()
+  expect(session.client).toBe(lost)
+  expect(released).toBe(true)
+  expect(sessionsByConversation.has('team:conv')).toBe(false)
+  expect(lost.closes).toEqual(['sess-1'])
+  expect(workLost).toBeNull()
+})
+
+test('resumes an archived conversation that is still working, such as a turn that archived it', async () => {
+  const replacement = fakeClient('replacement')
+
+  acquire = spyOn(registry, 'acquire').mockResolvedValue(replacement)
+  archived = true
+  session.activeTurn = { cancelled: false }
+
+  expect(await reattachAfterTransportLoss(session, session.client, [0], instant)).toBe(true)
+  expect(session.client).toBe(replacement)
+  expect(sessionsByConversation.get('team:conv')).toBe(session)
 })
 
 // #2360: replicas that served the conversation earlier still hold it. Only the
@@ -507,6 +577,26 @@ test('a draining replica hands a lost session on at once instead of dropping it'
     ownerUserId: 'user',
     actorUserId: 'user',
   })
+  expect(workLost).toBeNull()
+})
+
+// A loop that began before the drain used to reattach the session here a minute
+// into it, so its output came to a replica about to exit (#4000).
+test('a reattach loop the drain overtakes hands the session on instead', async () => {
+  const draining = spyOn(lifecycle, 'isShuttingDown').mockReturnValue(false)
+
+  acquire = spyOn(registry, 'acquire').mockImplementation(async () => {
+    draining.mockReturnValue(true)
+    throw new Error('runtime restarting')
+  })
+  try {
+    expect(await reattachAfterTransportLoss(session, session.client, [0, 0], instant)).toBe(false)
+  } finally {
+    draining.mockRestore()
+  }
+
+  expect(acquire).toHaveBeenCalledTimes(1)
+  expect(JSON.parse(handoffs.get('team:conv') ?? 'null')).toMatchObject({ conversationId: 'conv' })
   expect(workLost).toBeNull()
 })
 

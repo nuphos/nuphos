@@ -226,8 +226,8 @@ export const k8sAppApi = {
   atlasListPersonalCredentials: () => ipcRenderer.invoke('atlas:listPersonalCredentials'),
   atlasStartPersonalCredential: (provider: PersonalCredentialProvider, teamId?: string) =>
     ipcRenderer.invoke('atlas:startPersonalCredential', provider, teamId),
-  atlasDeletePersonalCredential: (provider: PersonalCredentialProvider, teamId?: string) =>
-    ipcRenderer.invoke('atlas:deletePersonalCredential', provider, teamId),
+  atlasDeletePersonalCredential: (...args: [PersonalCredentialProvider, string?, string?]) =>
+    ipcRenderer.invoke('atlas:deletePersonalCredential', ...args),
   authUploadAvatar: (image: Uint8Array) => ipcRenderer.invoke('auth:uploadAvatar', image),
   authRemoveAvatar: () => ipcRenderer.invoke('auth:removeAvatar'),
   authStatus: () => ipcRenderer.invoke('auth:status'),
@@ -268,6 +268,8 @@ export const k8sAppApi = {
     subscribeDeepLink('deep-link:agent-chat', cb),
   onAppOpenDeepLink: (cb: (payload: unknown) => void) =>
     subscribeDeepLink('deep-link:app-open', cb),
+  onBotTemplateDeepLink: (cb: (payload: unknown) => void) =>
+    subscribeDeepLink('deep-link:bot-template', cb),
   onConnectAgentDeepLink: (cb: (payload: unknown) => void) =>
     subscribeDeepLink('deep-link:connect-agent', cb),
   onConnectorStaleDeepLink: (cb: (payload: unknown) => void) =>

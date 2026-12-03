@@ -6,6 +6,7 @@ import {
   handleMcpHttpPayload,
   handleMcpMessage,
   toolResult,
+  usesTools,
 } from './protocol'
 
 import type { ToolHandler } from './protocol'
@@ -39,10 +40,13 @@ describe('handleMcpMessage', () => {
     const list = (res as { result: { tools: { name: string }[] } }).result.tools
 
     expect(list.map((t) => t.name).sort((a, b) => a.localeCompare(b))).toEqual([
+      'nuphos_archive_session',
       'nuphos_ask',
       'nuphos_capabilities',
       'nuphos_check',
       'nuphos_events',
+      'nuphos_files',
+      'nuphos_find_pr_sessions',
       'nuphos_list_credentials',
       'nuphos_list_queue',
       'nuphos_list_runtimes',
@@ -52,6 +56,7 @@ describe('handleMcpMessage', () => {
       'nuphos_stop',
       'nuphos_update_credentials',
       'nuphos_update_session',
+      'nuphos_webhooks',
     ])
   })
 
@@ -225,4 +230,16 @@ test('calledToolName names the tool of a tools/call and nothing else', () => {
   expect(calledToolName({ method: 'tools/call', params: { name: 7 } })).toBeUndefined()
   expect(calledToolName([call])).toBeUndefined()
   expect(calledToolName(null)).toBeUndefined()
+})
+
+test('usesTools is false for the handshake and true once tools are listed or called', () => {
+  const message = (method: string, id?: number) => ({ jsonrpc: '2.0', method, id })
+
+  expect(usesTools(message('initialize', 1))).toBe(false)
+  expect(usesTools(message('notifications/initialized'))).toBe(false)
+  expect(usesTools(message('ping', 2))).toBe(false)
+  expect(usesTools(null)).toBe(false)
+  expect(usesTools(message('tools/list', 3))).toBe(true)
+  expect(usesTools(message('tools/call', 4))).toBe(true)
+  expect(usesTools([message('ping', 5), message('tools/list', 6)])).toBe(true)
 })

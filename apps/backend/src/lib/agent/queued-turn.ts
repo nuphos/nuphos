@@ -1,6 +1,7 @@
 // Starts a session's next turn from its queue, in arrival order.
 
 import { wakeOfflineBox } from '@/lib/agent/devices/box-wake'
+import { isRuntimeRefusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { conversationExecutionState } from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
@@ -18,7 +19,6 @@ import {
   waitingOutRefusal,
 } from './session-released'
 import { openSignInRequest, releaseWhenAskLapses } from './sign-in-request'
-import { recordFailedFires } from './trigger-failed-runs'
 import { withinOfflineGrace } from './turn-offline'
 import { turnRunner } from './turn-runner'
 
@@ -54,23 +54,34 @@ async function ready(userId: string, sessionId: string, target: AgentConversatio
 /**
  * The runtime did not answer, so a turn started now would fail. Its head waits for the
  * runtime to reattach, as it does for an offline computer; after the same grace its
- * senders are told.
+ * senders are told. `waiting` when the head was not taken from the queue (a person's send).
  */
-async function holdForReattach(target: AgentConversation, head: PendingUserMessage[]) {
+async function holdForReattach(
+  target: AgentConversation,
+  head: PendingUserMessage[],
+  waiting = false,
+) {
   const [first, ...rest] = head
 
   if (!first) return
   if (withinOfflineGrace(first)) {
-    await requeueTurnQueue(target.userId, target.sessionId, rest, {
-      ...first,
-      offlineSince: first.offlineSince ?? new Date().toISOString(),
-    })
+    await requeueTurnQueue(
+      target.userId,
+      target.sessionId,
+      rest,
+      { ...first, offlineSince: first.offlineSince ?? new Date().toISOString() },
+      undefined,
+      waiting,
+    )
 
     return
   }
+  const told = waiting ? await takePendingUserMessages(target.userId, target.sessionId, head) : head
+
+  if (told.length === 0) return
   await reportUndelivered(
     { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
-    head,
+    told,
     'was not sent: the computer running this agent did not reconnect.',
     new AppError(409, 'runtime_offline', 'The computer running this agent did not reconnect.'),
   )
@@ -101,7 +112,6 @@ async function waitForBox(
       `did not run: ${error.message}`,
       error,
     )
-    await recordFailedFires(error, refused)
   }
   retryQueuedTurn(userId, sessionId)
 
@@ -135,10 +145,10 @@ export async function startQueuedTurn(
 
   try {
     const queue = await listPendingUserMessages(userId, sessionId)
-    const next = queueHead(queue, userId)[0]
+    const next = queueHead(queue, userId)
 
     // Someone was asked to sign its agent in: their sign-in starts it (sign-in-settle).
-    const ask = next?.chat ? openSignInRequest(target) : null
+    const ask = next[0]?.chat ? openSignInRequest(target) : null
 
     if (ask) {
       releaseWhenAskLapses(`${userId}:${sessionId}`, ask, () => {
@@ -149,7 +159,17 @@ export async function startQueuedTurn(
     }
 
     if (await waitForBox(userId, sessionId, target, queue)) return
-    const head = await takePendingUserMessages(userId, sessionId, queueHead(queue, userId))
+    const send = next[0]?.chat ? { ...next[0], chat: next[0].chat } : undefined
+
+    // A person's send stays in the queue, listed and able to be taken back, until
+    // its agent starts on it (queuedHandOff).
+    if (send && target?.teamId) {
+      if (runtime.detached) await holdForReattach(target, [send], true)
+      else handedOff = await launchChat(target, send, release)
+
+      return
+    }
+    const head = await takePendingUserMessages(userId, sessionId, next)
     const first = head[0]
 
     if (!first) {
@@ -176,11 +196,6 @@ export async function startQueuedTurn(
 
       return
     }
-    if (first.chat) {
-      handedOff = await launchChat(target, { ...first, chat: first.chat }, release)
-
-      return
-    }
     queuedTurnSettled(userId, sessionId)
     await runTurn(
       {
@@ -198,18 +213,17 @@ export async function startQueuedTurn(
   }
 }
 
-// Busy, timed out, too early, rate limited: each passes with time, however long it takes.
-const RETRYABLE_STATUS = new Set([408, 409, 425, 429])
+// Timed out, too early, rate limited: each passes with time, however long it takes.
+const RETRYABLE_STATUS = new Set([408, 425, 429])
 
 /**
  * A send that failed to start waits for another try when the failure can pass:
- * a busy or rate-limited runtime, or an approval still to come. Anything else
- * (an agent that is gone or signed out, a declined computer) never will, so
+ * a busy or rate-limited runtime. Anything else, other 409s included
+ * (an agent that is disabled or signed out, a declined computer), never will, so
  * its sender is told instead of the queue being held behind it.
  */
 const mayStartLater = (error: unknown) =>
-  error instanceof AppError &&
-  (RETRYABLE_STATUS.has(error.status) || error.code === 'local_share_approval_required')
+  isRuntimeRefusal(error) || (error instanceof AppError && RETRYABLE_STATUS.has(error.status))
 
 /**
  * A server error or an offline computer usually passes within moments. It is retried
@@ -234,6 +248,8 @@ async function launchChat(
 
   if (!member || !(await canReplyIn(target, actorUserId))) {
     logEvent('warn', 'agent.pending_messages.queued_dropped', { ...fields, reason: 'no_access' })
+    if (!(await takePendingUserMessages(target.userId, target.sessionId, [item])).length)
+      return false
     await reportUndelivered(
       { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
       [item],
@@ -255,12 +271,19 @@ async function launchChat(
     const failing = passesSoon(error)
 
     if (failing ? withinOfflineGrace(item) : mayStartLater(error))
-      await requeueTurnQueue(target.userId, target.sessionId, [], {
-        ...item,
-        // Only an unbroken run of such tries counts toward the grace.
-        offlineSince: failing ? (item.offlineSince ?? new Date().toISOString()) : undefined,
-      })
-    else
+      await requeueTurnQueue(
+        target.userId,
+        target.sessionId,
+        [],
+        {
+          ...item,
+          // Only an unbroken run of such tries counts toward the grace.
+          offlineSince: failing ? (item.offlineSince ?? new Date().toISOString()) : undefined,
+        },
+        undefined,
+        true,
+      )
+    else if ((await takePendingUserMessages(target.userId, target.sessionId, [item])).length)
       await reportUndelivered(
         { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
         [item],

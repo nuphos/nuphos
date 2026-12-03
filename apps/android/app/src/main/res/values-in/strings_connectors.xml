@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">Kontrol sumber</string>
     <string name="connectors_category_project_management">Manajemen proyek</string>
     <string name="connectors_category_document">Dokumen</string>
+    <string name="connectors_category_design">Desain</string>
     <string name="connectors_category_email">Email</string>
     <string name="connectors_category_messaging">Perpesanan</string>
     <string name="connectors_category_other">Lainnya</string>

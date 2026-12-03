@@ -1,6 +1,6 @@
 ---
 name: architecture-diagram
-description: Design conventions and an API-based workflow for building clear system architecture diagrams on the user's Nuphos canvas. Use whenever asked to draw, build, map, or restructure an architecture, system, or infrastructure diagram.
+description: "Draw or restructure architecture diagrams on the user's Nuphos canvas."
 ---
 
 # Designing a good architecture diagram

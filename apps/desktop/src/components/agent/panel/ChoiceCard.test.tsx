@@ -6,9 +6,12 @@ import { act, createElement } from 'react'
 
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionQuestion } from './decisionFormModel'
+import type { CardAnswerState } from './replyTarget'
 import type { DecisionAnswer } from '../../../api/agent-chat-types'
 import type { ReactNode } from 'react'
 
+// The answer field's voice input reads the team role, which needs no query client here.
+mock.module('../../../hooks/useTeamRole', () => ({ useTeamRole: () => 'ADMINISTRATOR' }))
 mock.module('../MessageResponse', () => ({
   MessageResponse: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }))
@@ -26,6 +29,7 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     HTMLTextAreaElement: dom.HTMLTextAreaElement,
     Element: dom.Element,
     Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
     IS_REACT_ACT_ENVIRONMENT: true,
   }
   const originals = Object.keys(values).map(
@@ -60,19 +64,21 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     snooze: () => {},
     source: createElement('span', null, 'Release notes · 5:52 PM'),
   }
-  const render = (value: ConnectCardContextValue | null, canAct = true) =>
+  const render = (value: ConnectCardContextValue | null, state: CardAnswerState = 'open') =>
     act(() =>
       root.render(
         createElement(
           ConnectCardContext.Provider,
           { value },
           createElement(ChoiceCard, {
+            // A fresh card for each state, so a dismiss drawn before doesn't carry over.
+            key: state,
             toolCallId: 'q1',
             category: 'approval',
             question: 'Merge the release branch?',
             body: 'CI is green.',
             options: ['Merge', 'Wait'],
-            canAct,
+            state,
           }),
         ),
       ),
@@ -160,10 +166,21 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     assert.equal(button('Merge')?.disabled, true)
 
     // A card that cannot be answered here offers neither, and one from this chat names no source.
-    await render({ ...ctx, source: undefined }, false)
+    await render({ ...ctx, source: undefined }, 'offline')
     assert.equal(button('Dismiss'), undefined)
     assert.equal(button('Snooze'), undefined)
     assert.match(container.textContent ?? '', /^Merge the release branch\?/)
+    assert.match(container.textContent ?? '', /You can read this question here but not answer it\./)
+    assert.equal(button('Merge')?.disabled, true)
+    // A question no longer open, as one its agent withdrew, says so beside its disabled options.
+    await render(ctx, 'closed')
+    assert.equal(button('Merge')?.disabled, true)
+    assert.equal(button('Wait')?.disabled, true)
+    assert.match(
+      container.textContent ?? '',
+      /This question is no longer open\. It was answered elsewhere or withdrawn\./,
+    )
+    assert.doesNotMatch(container.textContent ?? '', /Reply below to answer\./)
   } finally {
     await act(() => root.unmount())
     for (const [key, descriptor] of originals)
@@ -205,21 +222,21 @@ test('a single- and a multi-select question are one option row: multiSelect only
     },
     dismiss: () => Promise.resolve(false),
   }
-  const render = (multiSelect: boolean, questions?: DecisionQuestion[]) =>
+  const render = (multiSelect: boolean, questions?: DecisionQuestion[], category = 'preference') =>
     act(() =>
       root.render(
         createElement(
           ConnectCardContext.Provider,
           { value: ctx },
           createElement(ChoiceCard, {
-            key: `${String(multiSelect)}${String(questions?.length)}`,
+            key: `${String(multiSelect)}${String(questions?.length)}${category}`,
             toolCallId: 'q1',
-            category: 'preference',
+            category,
             question: 'Which regions first?',
             options: ['us-east', 'eu-west', 'ap-northeast'],
             multiSelect,
             questions,
-            canAct: true,
+            state: 'open',
           }),
         ),
       ),
@@ -239,16 +256,28 @@ test('a single- and a multi-select question are one option row: multiSelect only
     await click('eu-west')
     assert.deepEqual(answers, [{ choices: ['eu-west'] }])
 
+    // A credential question with options is the same row, "Other…" too (#4029).
+    await render(false, undefined, 'credential')
+    assert.deepEqual(row(), ['us-east', 'eu-west', 'ap-northeast', 'Other…', 'Dismiss'])
+
     await render(true)
-    // The same row of pills, with Send for the picks at its end.
-    assert.deepEqual(row(), ['us-east', 'eu-west', 'ap-northeast', 'Other…', 'Dismiss', 'Send'])
+    // The same pills, then one footer: Dismiss, and the send button, saying what is left.
+    assert.deepEqual(row(), [
+      'us-east',
+      'eu-west',
+      'ap-northeast',
+      'Other…',
+      'Dismiss',
+      'Answer 1 more',
+    ])
     assert.equal(container.querySelector('input'), null)
-    // Its options are checkboxes: a click picks, and only Send answers.
+    // Its options are checkboxes: a click picks, and only Send answers. Other opens a field.
     assert.deepEqual(
       [...container.querySelectorAll('[role="checkbox"]')].map((item) => item.textContent),
       ['us-east', 'eu-west', 'ap-northeast'],
     )
-    assert.equal(button('Send')?.disabled, true)
+    assert.equal(button('Other…')?.getAttribute('aria-expanded'), 'false')
+    assert.equal(button('Answer 1 more')?.disabled, true)
     await click('us-east')
     await click('ap-northeast')
     assert.equal(answers.length, 1)
@@ -262,7 +291,7 @@ test('a single- and a multi-select question are one option row: multiSelect only
     await render(false, [
       { question: 'Which regions first?', options: ['x', 'y'], multiSelect: true },
     ])
-    assert.deepEqual(row(), ['x', 'y', 'Other…', 'Dismiss', 'Send'])
+    assert.deepEqual(row(), ['x', 'y', 'Other…', 'Dismiss', 'Answer 1 more'])
     assert.equal(container.querySelectorAll('[role="checkbox"]').length, 2)
     const sent = answers.length
 
@@ -278,6 +307,64 @@ test('a single- and a multi-select question are one option row: multiSelect only
       )
     })
     assert.equal(answers.length, sent)
+  } finally {
+    await act(() => root.unmount())
+    for (const [key, descriptor] of originals)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+  }
+})
+
+test('an integration this app has no Connect card for offers no words or option, only Snooze and Dismiss', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const originals = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const ctx: ConnectCardContextValue = {
+    send: () => true,
+    answer: () => true,
+    dismiss: () => Promise.resolve(true),
+    snooze: () => {},
+  }
+
+  try {
+    await act(() =>
+      root.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value: ctx },
+          createElement(ChoiceCard, {
+            toolCallId: 'q1',
+            category: 'integration',
+            question: 'Connect Slack',
+            options: ['Done'],
+            state: 'open',
+            selectOnly: true,
+          }),
+        ),
+      ),
+    )
+    const labels = [...container.querySelectorAll('button')].map((item) => item.textContent)
+
+    // The server refuses words and options for it (decision_not_answerable).
+    assert.deepEqual(labels, ['Snooze', 'Dismiss'])
+    assert.match(container.textContent ?? '', /credential picker/)
   } finally {
     await act(() => root.unmount())
     for (const [key, descriptor] of originals)

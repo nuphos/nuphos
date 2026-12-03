@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry). -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="onboarding_version" translatable="false">Nuphos %1$s</string>
+    <string name="onboarding_more">More</string>
+    <string name="onboarding_switch_account">Switch account</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_app_title">Bots, Tasks, and your Inbox</string>
+    <string name="onboarding_app_detail">Bots are teammates that remember your work, alone or with your team in a channel. Tasks take one-off jobs to Claude Code, Codex, or Grok Build. Anything that needs you lands in your Inbox.</string>
+    <string name="onboarding_app_tab_bots">Bots</string>
+    <string name="onboarding_app_tab_tasks">Tasks</string>
+    <string name="onboarding_app_tab_inbox">Inbox</string>
+    <string name="onboarding_app_badge_team">Team</string>
+    <string name="onboarding_app_badge_reply">Reply</string>
+    <string name="onboarding_app_frida_detail">Drafted replies to 3 emails</string>
+    <string name="onboarding_app_channel_detail">Leonardo: Meeting notes are posted for everyone</string>
+    <string name="onboarding_app_leonardo_detail">Your 2 PM with Acme moved to 3 PM</string>
+    <string name="onboarding_app_task_standup">Summarize today’s standup</string>
+    <string name="onboarding_app_task_standup_detail">Done · 5 key points</string>
+    <string name="onboarding_app_task_review">Find a time for next week’s review</string>
+    <string name="onboarding_app_task_review_detail">Checking 4 calendars</string>
+    <string name="onboarding_app_task_inbox">Clean up my inbox</string>
+    <string name="onboarding_app_task_inbox_detail">Archived 42 newsletters</string>
+    <string name="onboarding_app_inbox_replies">Send 3 replies?</string>
+    <string name="onboarding_app_inbox_replies_detail">Frida needs your answer</string>
+    <string name="onboarding_app_inbox_move">Move Acme call to 3 PM?</string>
+    <string name="onboarding_app_inbox_move_detail">Leonardo needs your answer</string>
+    <string name="onboarding_computer_title">Your Bots have their own computer</string>
+    <string name="onboarding_computer_detail">A free computer from us, or your own Mac or PC. Either way they keep working when your phone is locked, and you can open the Dock anytime to see what they’re doing.</string>
+    <string name="onboarding_computer_work_tools">Work tools</string>
+    <string name="onboarding_computer_ask">Find a time with Dana next week and reply to her email.</string>
+    <string name="onboarding_computer_on_it">On it. I’ll check both calendars.</string>
+    <string name="onboarding_computer_booked">Booked Thursday at 3 PM and replied to Dana.</string>
+    <string name="onboarding_computer_message_frida">Message Frida</string>
+    <string name="onboarding_computer_dock">Dock</string>
+    <string name="onboarding_computer_close">Close</string>
+    <string name="onboarding_computer_mail_tab">Mail · Re: Q3 kickoff</string>
+    <string name="onboarding_computer_calendar">Calendar</string>
+    <string name="onboarding_computer_mail">Mail</string>
+    <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
+    <string name="onboarding_computer_mail_subject" tools:ignore="MissingTranslation">Re: Q3 kickoff</string>
+    <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
+    <string name="onboarding_computer_mail_to" tools:ignore="MissingTranslation">To: Dana Chen</string>
+    <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
+    <string name="onboarding_computer_mail_greeting" tools:ignore="MissingTranslation">Hi Dana,</string>
+    <string name="onboarding_computer_reply">Thursday at 3 PM works for us. I’ll send the agenda tomorrow.</string>
+    <string name="onboarding_computer_tue">Tue</string>
+    <string name="onboarding_computer_wed">Wed</string>
+    <string name="onboarding_computer_thu">Thu</string>
+    <string name="onboarding_computer_fri">Fri</string>
+    <string name="onboarding_computer_sam">1:1 with Sam</string>
+    <string name="onboarding_computer_review">Q3 review\n3–4 PM</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_tools_title">What should your Bot be able to reach?</string>
+    <string name="onboarding_tools_detail">Pick the tools you use. Your Bot will help you connect them in your first chat.</string>
+    <string name="onboarding_tools_personal">Personal</string>
+    <string name="onboarding_tools_communication">Communication</string>
+    <string name="onboarding_tools_projects">Projects &amp; tasks</string>
+    <string name="onboarding_tools_docs">Docs &amp; knowledge</string>
+    <string name="onboarding_tools_code">Code</string>
+    <string name="onboarding_tools_cloud">Cloud</string>
+    <string name="onboarding_tools_monitoring">Monitoring</string>
+    <string name="onboarding_tools_more">AWS, Grafana, databases, and 20+ more connect from Nuphos on your computer.</string>
+    <string name="onboarding_notifications_title">Know when your Bot needs you</string>
+    <string name="onboarding_notifications_detail">Follow running work on your Lock Screen, and get a notification when it’s done or needs an answer.</string>
+    <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
+    <string name="onboarding_notifications_date" tools:ignore="MissingTranslation">Friday, November 20</string>
+    <string name="onboarding_notifications_running">Running</string>
+    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
+    <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
+    <string name="onboarding_notifications_now" tools:ignore="MissingTranslation">now</string>
+    <string name="onboarding_notifications_standup_done">Done. 5 key points and 2 action items.</string>
+    <string name="onboarding_notifications_frida">I drafted replies to 3 emails. Want to review them before I send?</string>
+    <string name="onboarding_notifications_on">Notifications are on</string>
+    <string name="onboarding_notifications_off">Notifications are off for Nuphos. Turn them on in Settings.</string>
+    <string name="onboarding_notifications_later">Later</string>
+    <string name="onboarding_notifications_open_settings">Open Settings</string>
+    <string name="onboarding_notifications_turn_on">Turn On</string>
+</resources>

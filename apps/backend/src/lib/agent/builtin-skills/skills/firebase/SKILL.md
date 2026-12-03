@@ -1,6 +1,6 @@
 ---
 name: firebase
-description: Inspect Firebase project and registered-app inventory through a selected Google Cloud service-account binding, using short-lived WIF credentials and official REST APIs. No Firebase CLI authentication or deployment support.
+description: "Inspect Firebase projects and apps through a selected GCP service account."
 ---
 
 # Firebase

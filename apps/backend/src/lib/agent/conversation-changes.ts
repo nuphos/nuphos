@@ -3,16 +3,17 @@
 // client that reconnects revalidates what it shows.
 import { errorMessage, logEvent } from '@/lib/observability'
 
-import { generalAccessOf, isParticipant } from './db/access'
+import { ACCESS_PROJECTION, generalAccessOf, isBot, isParticipant } from './db/access'
 import { agentConversations } from './db/shared'
+import { teamChangeWatcher } from './team-change-watcher'
 
 import type { AgentConversation } from './db/shared'
-import type { ChangeStream, ChangeStreamDocument } from 'mongodb'
+import type { ChangeStreamDocument } from 'mongodb'
 
 /** What decides who hears of a change, read from the conversation as it is now. */
 export type ChangedConversation = Pick<
   AgentConversation,
-  'sessionId' | 'teamId' | 'userId' | 'generalAccess' | 'kind' | 'participantIds'
+  'sessionId' | 'teamId' | 'userId' | 'generalAccess' | 'kind' | 'participantIds' | 'avatar'
 > & { transcriptUpdatedAt?: Date }
 
 /** What a viewer hears: which conversation changed, never what it says. */
@@ -28,107 +29,101 @@ export const MEMBERSHIP_RECHECK_MS = 30_000
 export function seesChange(conversation: ChangedConversation, teamId: string, viewerId: string) {
   if (conversation.teamId !== teamId) return false
 
+  if (conversation.userId === viewerId) return true
+
   return (
-    conversation.userId === viewerId ||
-    isParticipant(conversation, viewerId) ||
-    generalAccessOf(conversation) !== 'none'
+    !isBot(conversation) &&
+    (isParticipant(conversation, viewerId) || generalAccessOf(conversation) !== 'none')
   )
 }
 
+// A member's name and face, which every chat it is in shows (channelMembers).
+const SHOWN_IN_CHATS = ['title', 'avatar', 'avatarBackground']
 // What a chat on screen shows: its messages, title, members and faces (channelRevision).
 const WATCHED = [
   'transcriptUpdatedAt',
   'messageCount',
-  'title',
   'agentSessionIds',
   'faces',
   'timelineEvents',
+  ...SHOWN_IN_CHATS,
 ]
+const GRANTS = ['sessionId', 'transcriptUpdatedAt', ...Object.keys(ACCESS_PROJECTION)]
 
 type Listener = (conversation: ChangedConversation) => void
 
-const listeners = new Map<string, Set<Listener>>()
-let stream: ChangeStream<AgentConversation> | null = null
-let failures = 0
+/** The chats that have `member` in them, each with its own grants. */
+const chatsWith = (member: ChangedConversation) =>
+  agentConversations()
+    .find({ teamId: member.teamId, kind: 'channel', agentSessionIds: member.sessionId })
+    .project<ChangedConversation>(Object.fromEntries(GRANTS.map((field) => [field, 1])))
+    .toArray()
 
-function watch() {
-  if (stream) return
-  const opened = agentConversations().watch<
-    AgentConversation,
-    ChangeStreamDocument<AgentConversation>
-  >(
-    [
-      {
-        $match: {
-          $or: [
-            { operationType: 'insert' },
-            ...WATCHED.map((field) => ({
-              [`updateDescription.updatedFields.${field}`]: { $exists: true },
-            })),
-          ],
-        },
-      },
-      {
-        $project: Object.fromEntries(
-          [
-            'sessionId',
-            'teamId',
-            'userId',
-            'generalAccess',
-            'kind',
-            'participantIds',
-            'transcriptUpdatedAt',
-          ].map((field) => [`fullDocument.${field}`, 1]),
-        ),
-      },
-    ],
-    { fullDocument: 'updateLookup' },
+/**
+ * Publishes one change: the conversation that changed and, when its name or face did, every chat
+ * it is in, so a member who reads a chat but not the Bot in it still sees the rename (#3933).
+ */
+export function relay(
+  event: ChangeStreamDocument<AgentConversation>,
+  publish: Listener,
+  chatsOf: (member: ChangedConversation) => Promise<ChangedConversation[]> = chatsWith,
+) {
+  const conversation = 'fullDocument' in event ? event.fullDocument : undefined
+
+  if (!conversation?.teamId) return
+  publish(conversation)
+  const updated = 'updateDescription' in event ? event.updateDescription.updatedFields : undefined
+
+  if (!SHOWN_IN_CHATS.some((field) => updated && field in updated)) return
+  void chatsOf(conversation).then(
+    (chats) => {
+      chats.forEach(publish)
+    },
+    (error: unknown) => {
+      logEvent('warn', 'agent.conversation_changes.chats_failed', { error: errorMessage(error) })
+    },
   )
-
-  stream = opened
-  opened.on('change', (event) => {
-    const conversation = 'fullDocument' in event ? event.fullDocument : undefined
-
-    if (!conversation?.teamId) return
-    for (const listener of listeners.get(conversation.teamId) ?? []) listener(conversation)
-  })
-  opened.on('change', () => {
-    failures = 0
-  })
-  opened.on('error', (error) => {
-    if (stream === opened) stream = null
-    void opened.close().catch(() => undefined)
-    // Once per run of failures: a MongoDB that isn't a replica set fails every time.
-    if (failures === 0)
-      logEvent('warn', 'agent.conversation_changes.stream_failed', { error: errorMessage(error) })
-    failures += 1
-    // Clients revalidate when their stream ends; this keeps the next ones hearing, backing off to a minute.
-    if (listeners.size > 0) setTimeout(watch, Math.min(60_000, 1_000 * 2 ** (failures - 1))).unref()
-  })
 }
 
 /** Hears every change to a team's conversations; one change stream serves every listener. */
-export function onConversationChange(teamId: string, listener: Listener): () => void {
-  const team = listeners.get(teamId) ?? new Set()
+export const onConversationChange = teamChangeWatcher<AgentConversation, ChangedConversation>(
+  () =>
+    agentConversations().watch(
+      [
+        {
+          $match: {
+            $or: [
+              { operationType: 'insert' },
+              ...WATCHED.map((field) => ({
+                [`updateDescription.updatedFields.${field}`]: { $exists: true },
+              })),
+            ],
+          },
+        },
+        {
+          $project: Object.fromEntries([
+            ...GRANTS.map((field) => [`fullDocument.${field}`, 1] as const),
+            ...SHOWN_IN_CHATS.map(
+              (field) => [`updateDescription.updatedFields.${field}`, 1] as const,
+            ),
+          ]),
+        },
+      ],
+      { fullDocument: 'updateLookup' },
+    ),
+  'agent.conversation_changes',
+  (event, publishToTeam) => {
+    const publish = 'fullDocument' in event && publishToTeam(event.fullDocument?.teamId ?? '')
 
-  team.add(listener)
-  listeners.set(teamId, team)
-  watch()
-
-  return () => {
-    team.delete(listener)
-    if (team.size === 0) listeners.delete(teamId)
-    if (listeners.size === 0 && stream) {
-      void stream.close().catch(() => undefined)
-      stream = null
-    }
-  }
-}
+    if (publish) relay(event, publish)
+  },
+)
 
 type StreamDeps = {
   teamId: string
   viewerId: string
-  subscribe: (teamId: string, listener: Listener) => () => void
+  subscribe?: (teamId: string, listener: Listener) => () => void
+  subscribeBoards?: (teamId: string, listener: (boardId: string) => void) => () => void
   isMember: () => Promise<boolean>
   heartbeatMs: number
   now?: () => number
@@ -142,12 +137,15 @@ export function conversationChangesBody({
   teamId,
   viewerId,
   subscribe,
+  subscribeBoards,
   isMember,
   heartbeatMs,
   now = Date.now,
 }: StreamDeps): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   let unsubscribe: (() => void) | undefined
+  let unsubscribeBoards: (() => void) | undefined
+  let pendingMembership: Promise<boolean> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let closed = false
   let checkedAt = now()
@@ -155,6 +153,7 @@ export function conversationChangesBody({
   const stop = () => {
     closed = true
     unsubscribe?.()
+    unsubscribeBoards?.()
     clearInterval(timer)
   }
 
@@ -175,16 +174,22 @@ export function conversationChangesBody({
       }
       // A member removed since the last check hears nothing more.
       const stillMember = async () => {
+        if (pendingMembership) return pendingMembership
         if (now() - checkedAt < MEMBERSHIP_RECHECK_MS) return true
-        checkedAt = now()
-        const member = await isMember().catch(() => false)
+        pendingMembership = isMember()
+          .catch(() => false)
+          .then((member) => {
+            checkedAt = now()
+            pendingMembership = undefined
+            if (!member) end()
 
-        if (!member) end()
+            return member
+          })
 
-        return member
+        return pendingMembership
       }
 
-      unsubscribe = subscribe(teamId, (conversation) => {
+      unsubscribe = subscribe?.(teamId, (conversation) => {
         if (!seesChange(conversation, teamId, viewerId)) return
         const change: ConversationChange = {
           sessionId: conversation.sessionId,
@@ -193,6 +198,11 @@ export function conversationChangesBody({
 
         void stillMember().then((member) => {
           if (member) send(`data: ${JSON.stringify(change)}\n\n`)
+        })
+      })
+      unsubscribeBoards = subscribeBoards?.(teamId, (boardId) => {
+        void stillMember().then((member) => {
+          if (member) send(`event: board-change\ndata: ${JSON.stringify({ boardId })}\n\n`)
         })
       })
       send(': ready\n\n')

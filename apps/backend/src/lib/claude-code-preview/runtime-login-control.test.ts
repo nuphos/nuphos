@@ -294,6 +294,45 @@ describe('an added agent whose CLI is missing', () => {
     expect(error?.message).not.toMatch(/`|curl|npm/u)
   })
 
+  test('reports an unusable CLI without calling it an installation failure', async () => {
+    const message =
+      "DeepSeek Harness couldn't start on this computer. It needs Node.js 24.9 or newer, and this computer has v20.20.2. Update Node.js, then try again."
+    const error = await localAgentNotInstalled(runtimeId, {
+      get: () =>
+        Promise.resolve({
+          conn: 'c1',
+          seenAt: Date.now(),
+          status: {
+            agents: {},
+            instances: [
+              {
+                instanceId,
+                provider: 'opencode',
+                cli: { installed: false, loggedIn: false, probeError: message },
+              },
+            ],
+          },
+        } as never),
+    })
+
+    expect(error?.message).toBe(message)
+  })
+
+  test('Antigravity is installed by an up-to-date Nuphos like the rest', async () => {
+    const error = await localAgentNotInstalled('local_owner_mac-1_antigravity', {
+      get: () =>
+        Promise.resolve({
+          conn: 'c1',
+          seenAt: Date.now(),
+          status: { agents: { antigravity: { cli: { installed: false, loggedIn: false } } } },
+        } as never),
+    })
+
+    expect(error?.message).toBe(
+      "Antigravity isn't installed on this runtime's computer. Update Nuphos there so it can install Antigravity, then try again.",
+    )
+  })
+
   test('says nothing when the CLI is there or the agent is not reported', async () => {
     expect(await localAgentNotInstalled(runtimeId, reporting(true))).toBeUndefined()
     expect(
@@ -329,6 +368,25 @@ describe('an added agent whose CLI its computer installs', () => {
 
     expect(client).toBe('client' as never)
     expect(announced).toBe(5)
+  })
+
+  test("the computer's own Antigravity waits the same while its computer installs it", async () => {
+    let attempts = 0
+    const client = await acquireStarting(
+      'team',
+      { runtimeId: 'local_owner_box_antigravity' } as never,
+      new AbortController().signal,
+      async () => {
+        attempts++
+        if (attempts < 4) throw new Error('The local agent is not running')
+
+        return 'client' as never
+      },
+      1_000,
+      () => Promise.resolve(attempts < 3),
+    )
+
+    expect(client).toBe('client' as never)
   })
 
   test('a failed install gives the installer’s own reason', async () => {

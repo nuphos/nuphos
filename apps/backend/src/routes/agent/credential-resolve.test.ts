@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
+import {
+  allCredentialAccessFromOptions,
+  defaultCredentialAccessFromOptions,
+  expandAllCredentialAccess,
+} from './credential-access'
 import { emptyConnectorCredentialOptions } from './credential-options-connectors'
 import { availableCredentialAccess, withOmittedKeysFromStored } from './credential-resolve'
 import { normalizeCredentialSelection } from './team-scope'
@@ -62,6 +67,9 @@ function credentialOptions(): AgentCredentialOptions {
     devices: [
       { deviceId: 'device-1', label: 'MacBook', platform: 'darwin', available: true },
       { deviceId: 'device-asleep', label: 'Asleep', platform: 'darwin', available: false },
+    ],
+    mcpServers: [
+      { id: '66b11a4bd267393baaa22222', name: 'homelab', url: 'https://mcp.example.com/mcp' },
     ],
     ...emptyConnectorCredentialOptions(),
   }
@@ -131,6 +139,31 @@ describe('availableCredentialAccess', () => {
       availableCredentialAccess({ deviceIds: ['someone-elses-device'] }, offered).deviceIds,
     ).toEqual([])
   })
+
+  test('authorizes mcpServerIds against the caller options (drops foreign-team and non-admin ids)', () => {
+    const adminOptions = credentialOptions()
+    const ownId = '66b11a4bd267393baaa22222'
+    const foreignId = '66b11a4bd267393baaa99999'
+
+    // Admin selecting own team server and an id from another team keeps only own team's id.
+    expect(
+      availableCredentialAccess({ mcpServerIds: [ownId, foreignId] }, adminOptions).mcpServerIds,
+    ).toEqual([ownId])
+
+    // Non-admin receives no MCP server options and cannot select any server.
+    const nonAdminOptions = { ...adminOptions, mcpServers: [] }
+
+    expect(
+      availableCredentialAccess({ mcpServerIds: [ownId] }, nonAdminOptions).mcpServerIds,
+    ).toEqual([])
+  })
+
+  test('excludes custom MCP servers from select-all and default credential access', () => {
+    const offered = credentialOptions()
+
+    expect(allCredentialAccessFromOptions(offered, 'u1', true).mcpServerIds).toEqual([])
+    expect(defaultCredentialAccessFromOptions(offered, 'u1').mcpServerIds).toEqual([])
+  })
 })
 
 describe('withOmittedKeysFromStored', () => {
@@ -148,6 +181,7 @@ describe('withOmittedKeysFromStored', () => {
     jiraSiteIds: [],
     asanaAccountIds: [],
     deviceIds: ['device-1'],
+    mcpServerIds: ['66b11a4bd267393baaa22222'],
     updatedAt: new Date(),
     updatedBy: 'u1',
   }
@@ -161,6 +195,7 @@ describe('withOmittedKeysFromStored', () => {
     const access = resolve({ awsRoleIds: [] })
 
     expect(access.deviceIds).toEqual(['device-1'])
+    expect(access.mcpServerIds).toEqual(['66b11a4bd267393baaa22222'])
     expect(access.awsRoleIds).toEqual([])
   })
 
@@ -174,5 +209,72 @@ describe('withOmittedKeysFromStored', () => {
 
   test('a missing selection is left for normalization, not filled from storage', () => {
     expect(withOmittedKeysFromStored(undefined, stored)).toBeUndefined()
+  })
+})
+
+describe('All', () => {
+  const resolve = (selection: unknown, offered = credentialOptions()) =>
+    availableCredentialAccess(normalizeCredentialSelection(selection), offered)
+
+  test('All credentials takes every credential offered now and keeps the choice', () => {
+    const access = resolve({ allCredentials: true, deviceIds: [] })
+
+    expect(access.allCredentials).toBe(true)
+    expect(access.awsRoleIds).toEqual(['aws-1'])
+    expect(access.azureAccountIds).toEqual(['az-1'])
+    expect(access.deviceIds).toEqual([])
+  })
+
+  test('All computers takes the usable computers and keeps the choice', () => {
+    const access = resolve({ allDevices: true })
+
+    expect(access.allDevices).toBe(true)
+    expect(access.deviceIds).toEqual(['device-1'])
+    expect(access.awsRoleIds).toEqual([])
+  })
+
+  test('a stored All covers a credential or computer added later', () => {
+    const stored = resolve({ allCredentials: true, allDevices: true })
+    const later = credentialOptions()
+
+    later.awsRoles.push({
+      roleId: 'aws-2',
+      accountId: '222222222222',
+      accountAlias: null,
+      roleArn: 'arn:aws:iam::2',
+    })
+    later.devices.push({
+      deviceId: 'box-1',
+      label: 'Box',
+      platform: 'linux',
+      available: false,
+      box: { ready: true },
+    })
+
+    const expanded = expandAllCredentialAccess(stored, later)
+
+    expect(expanded.awsRoleIds).toEqual(['aws-1', 'aws-2'])
+    expect(expanded.deviceIds).toEqual(['device-1', 'box-1'])
+  })
+
+  test('a stored All drops a credential or computer revoked since', () => {
+    const stored = resolve({ allCredentials: true, allDevices: true })
+    const later = credentialOptions()
+
+    later.awsRoles = []
+    later.devices = later.devices.map((device) => ({ ...device, available: false }))
+
+    const expanded = expandAllCredentialAccess(stored, later)
+
+    expect(stored.awsRoleIds).toEqual(['aws-1'])
+    expect(expanded.awsRoleIds).toEqual([])
+    expect(expanded.deviceIds).toEqual([])
+  })
+
+  test('without All, a selection is left as stored', () => {
+    const stored = availableCredentialAccess({ awsRoleIds: ['aws-1'] }, credentialOptions())
+
+    expect(stored).not.toHaveProperty('allCredentials')
+    expect(expandAllCredentialAccess(stored, credentialOptions())).toBe(stored)
   })
 })

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,8 +94,9 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         ?.takeUnless { it.id == selected.id }?.id
                 }
 
+                // Above the keyboard, so a short screen scrolls the answer field and Send into view.
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 12.dp).testTag("inbox-detail"),
                 ) {
                     TextButton(onClick = { selectedId = null }) {
@@ -106,18 +107,18 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         onOpen = { nav.navigate("conversation/${selected.sessionId}") },
                         onAnswer = { answer -> if (allowed()) {
                             advance()
-                            inbox.answer(selected, answer, scope)
+                            inbox.answer(selected, answer, scope, inInbox = true)
                         } },
                         onForm = { body -> if (allowed()) {
                             advance()
-                            inbox.answer(selected, body, scope)
+                            inbox.answer(selected, body, scope, inInbox = true)
                         } },
                         failure = inbox.failures[selected.id],
                         answersInPlace = true,
                         onConnect = { connect(selected) },
                         onDismiss = { reason -> if (allowed()) {
                             advance()
-                            inbox.dismiss(selected, reason, scope, OpenQuestions.UNDO_MS)
+                            inbox.dismiss(selected, reason, scope)
                         } },
                         asksReason = true,
                         onSnooze = { until -> if (allowed()) {
@@ -172,12 +173,6 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                     })
                 }
             }
-        }
-        if (inbox?.held != null) Snackbar(
-            Modifier.align(Alignment.BottomCenter).padding(16.dp).testTag("inbox-undo"),
-            action = { TextButton(onClick = { inbox.undo() }) { Text(stringResource(R.string.shell_inbox_undo)) } },
-        ) {
-            Text(stringResource(R.string.shell_inbox_dismissed))
         }
     }
 }

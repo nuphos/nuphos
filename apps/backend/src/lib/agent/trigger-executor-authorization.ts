@@ -4,6 +4,8 @@ import { getTeamMembership } from '@/lib/identity'
 import { getConversationBySessionId } from './db'
 import { executionAuthorizationIsCurrent } from './trigger-access'
 import { agentTriggers } from './trigger-db'
+import { writeTrigger } from './trigger-history'
+import { releaseComposioInstance } from './trigger-service/composio-instance'
 
 import type { AgentTrigger } from './trigger-db'
 import type { Collection } from 'mongodb'
@@ -14,27 +16,43 @@ import type { Collection } from 'mongodb'
  * already paused.
  */
 export async function pauseTrigger(
-  trigger: Pick<AgentTrigger, '_id'>,
+  trigger: AgentTrigger,
   error: string,
   now: Date,
   triggers: Pick<Collection<AgentTrigger>, 'updateOne'> = agentTriggers(),
+  via: 'authorization' | 'failed_runs' = 'authorization',
 ): Promise<boolean> {
-  const { modifiedCount } = await triggers.updateOne(
-    { _id: trigger._id, enabled: true },
+  const paused = await writeTrigger(
     {
-      $set: {
-        enabled: false,
-        executionAuthorizationStatus: 'invalid',
-        executionAuthorizationCheckedAt: now,
-        executionAuthorizationError: error,
-        updatedAt: now,
-      },
-      $unset: { failedRunCount: '' },
-      $inc: { configRevision: 1 },
+      before: trigger,
+      after: { ...trigger, enabled: false },
+      by: { actorId: 'system', via },
+      reason: error,
     },
+    async (session) =>
+      (
+        await triggers.updateOne(
+          { _id: trigger._id, enabled: true },
+          {
+            $set: {
+              enabled: false,
+              executionAuthorizationStatus: 'invalid',
+              executionAuthorizationCheckedAt: now,
+              executionAuthorizationError: error,
+              updatedAt: now,
+            },
+            $unset: { failedRunCount: '' },
+            $inc: { configRevision: 1 },
+          },
+          { session },
+        )
+      ).modifiedCount > 0,
   )
 
-  return modifiedCount > 0
+  // A paused email or calendar Trigger stops holding its Composio instance.
+  if (paused && trigger.composio) await releaseComposioInstance(trigger.composio, trigger._id)
+
+  return paused
 }
 
 /**
@@ -56,6 +74,13 @@ async function markExecutionAuthorizationValid(trigger: AgentTrigger, now: Date)
   )
 }
 
+/** What a Trigger that was just paused instead of run throws. */
+export const TRIGGER_PAUSED = new Set([
+  'trigger_target_session_invalid',
+  'trigger_target_session_archived',
+  'trigger_execution_principal_invalid',
+])
+
 /** A Trigger runs in its Task, as that Task's owner. */
 export async function resolveExecutionAuthorization(trigger: AgentTrigger) {
   const now = new Date()
@@ -68,6 +93,12 @@ export async function resolveExecutionAuthorization(trigger: AgentTrigger) {
 
     await pauseTrigger(trigger, error, now)
     throw new AppError(409, 'trigger_target_session_invalid', error)
+  }
+  if (target.archivedAt) {
+    const error = 'The Task this Trigger belongs to is archived. The Trigger was paused.'
+
+    await pauseTrigger(trigger, error, now)
+    throw new AppError(409, 'trigger_target_session_archived', error)
   }
   if (!(await getTeamMembership(target.userId, target.teamId))) {
     const error =

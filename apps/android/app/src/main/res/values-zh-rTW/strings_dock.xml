@@ -1,0 +1,17 @@
+<resources>
+    <string name="chat_dock_new_tab">新分頁</string>
+    <string name="chat_dock_recent">最近</string>
+    <string name="chat_dock_workspace">工作區</string>
+    <string name="chat_dock_browser">瀏覽器</string>
+    <string name="chat_dock_files">檔案</string>
+    <string name="chat_dock_local_terminal">本機終端機</string>
+    <string name="chat_dock_runtime_terminal">執行環境終端機</string>
+    <string name="chat_dock_architecture">架構</string>
+    <string name="chat_dock_designs">設計</string>
+    <string name="chat_dock_dashboards">儀表板</string>
+    <string name="chat_dock_monitoring">監控</string>
+    <string name="chat_dock_opened_on_mac">已在 Mac 上開啟 %1$s。</string>
+    <string name="chat_dock_favorites">我的最愛</string>
+    <string name="chat_dock_search_destinations">搜尋頁面或記錄</string>
+    <string name="chat_dock_search_for">搜尋「%1$s」</string>
+</resources>

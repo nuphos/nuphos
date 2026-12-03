@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+
+import { mock, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act, createElement, useRef } from 'react'
+
+import type { AgentConversation, AgentInputRequest } from '../../api/agent-types'
+import type { ReactNode } from 'react'
+
+// The live view, as a computer card opens it, without a stream.
+mock.module('../useLiveDesktop', () => ({
+  useLiveDesktop: () => ({
+    host: useRef<HTMLDivElement>(null),
+    phase: { kind: 'connected' },
+    holding: false,
+    hold: () => {},
+    retry: () => {},
+  }),
+}))
+// Another computer than the one this window runs on, so the card shows it live.
+mock.module('../../hooks/useLocalRuntimeState', () => ({ useLocalRuntimeState: () => null }))
+mock.module('../../components/agent/MessageResponse', () => ({
+  MessageResponse: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+}))
+
+const { DecisionCard } = await import('./DecisionCard')
+
+function setUpDom() {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    ResizeObserver: dom.ResizeObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+
+  return dom
+}
+
+const conversation = {
+  sessionId: 'task-1',
+  title: 'Sign-in task',
+  canManage: true,
+} as AgentConversation
+const request: AgentInputRequest = {
+  id: 'call-1',
+  category: 'computer',
+  question: 'Sign in to the staging dashboard',
+  body: 'The site wants a sign-in only you can do.',
+  options: ["I'm done", 'Skip'],
+  desktop: { deviceId: 'box-1', display: 2, title: 'Studio Box' },
+  askedAt: '2026-11-30T09:00:00Z',
+  status: 'open',
+}
+
+test('the Inbox shows a computer question as its computer card, not as a choice', async () => {
+  const dom = setUpDom()
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(DecisionCard, {
+        teamId: 'team',
+        conversation,
+        bot: undefined,
+        request,
+        keys: true,
+        onAnswer: () => {},
+        onSnooze: () => {},
+        onDismiss: () => {},
+        onOpenSource: () => {},
+      }),
+    ),
+  )
+  const text = container.textContent ?? ''
+  const buttons = [...container.querySelectorAll('button')].map((b) => b.textContent)
+
+  assert.match(text, /Computer · Studio Box/)
+  assert.ok(buttons.includes('Take over'), `Take over among ${JSON.stringify(buttons)}`)
+  // The page's own choice row would number the options, which the computer card never does.
+  assert.equal(container.querySelector('h1'), null)
+  assert.ok(buttons.includes('Snooze') && buttons.includes('Dismiss'))
+  await act(() => root.unmount())
+})

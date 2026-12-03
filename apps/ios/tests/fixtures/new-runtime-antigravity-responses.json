@@ -1,0 +1,194 @@
+{
+  "GET /teams": {
+    "status": 200,
+    "body": {
+      "teams": [
+        {
+          "id": "64b5f1c2e4b0a1d2c3e4f5a6",
+          "name": "Preview workspace",
+          "isOwner": true,
+          "role": "ADMINISTRATOR"
+        }
+      ]
+    }
+  },
+  "GET /teams/discoverable": {
+    "status": 200,
+    "body": {
+      "teams": []
+    }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes": {
+    "status": 200,
+    "body": {
+      "runtimes": [
+        {
+          "id": "local_507f1f77bcf86cd799439011_macbook_codex",
+          "provider": "codex",
+          "label": "Codex in MacBook Pro",
+          "status": "active",
+          "kind": "local",
+          "local": {
+            "ownerUserId": "507f1f77bcf86cd799439011",
+            "deviceId": "macbook",
+            "deviceLabel": "MacBook Pro",
+            "online": true,
+            "signedIn": false
+          }
+        },
+        {
+          "id": "local_507f1f77bcf86cd799439012_teammate-mac",
+          "provider": "claude-code",
+          "label": "Claude Code in Robin's Mac",
+          "status": "active",
+          "kind": "local",
+          "local": {
+            "ownerUserId": "507f1f77bcf86cd799439012",
+            "deviceId": "teammate-mac",
+            "deviceLabel": "Robin's Mac",
+            "online": true,
+            "signedIn": true,
+            "shared": {
+              "level": "full"
+            }
+          }
+        },
+        {
+          "id": "local_507f1f77bcf86cd799439011_studio-signed-in_antigravity",
+          "provider": "antigravity",
+          "label": "Antigravity in Studio A",
+          "status": "active",
+          "kind": "local",
+          "local": {
+            "ownerUserId": "507f1f77bcf86cd799439011",
+            "deviceId": "studio-signed-in",
+            "deviceLabel": "Studio A",
+            "online": true,
+            "signedIn": true
+          }
+        },
+        {
+          "id": "local_507f1f77bcf86cd799439011_studio-signed-out_antigravity",
+          "provider": "antigravity",
+          "label": "Antigravity in Studio B",
+          "status": "active",
+          "kind": "local",
+          "local": {
+            "ownerUserId": "507f1f77bcf86cd799439011",
+            "deviceId": "studio-signed-out",
+            "deviceLabel": "Studio B",
+            "online": true,
+            "signedIn": false
+          }
+        }
+      ]
+    }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/favorites": {
+    "status": 200,
+    "body": {
+      "entries": [],
+      "revision": 0
+    }
+  },
+  "GET /agent/credential-options": {
+    "status": 200,
+    "body": {}
+  },
+  "POST /push/devices": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  },
+  "GET /agent/conversations": {
+    "status": 200,
+    "body": {
+      "conversations": []
+    }
+  },
+  "GET /agent/devices": {
+    "status": 200,
+    "body": {
+      "devices": [
+        {
+          "deviceId": "macbook",
+          "label": "MacBook Pro",
+          "access": "owner",
+          "online": true,
+          "metricsStatus": "offline",
+          "metrics": null
+        },
+        {
+          "deviceId": "studio-signed-in",
+          "label": "Studio A",
+          "access": "owner",
+          "online": true,
+          "metricsStatus": "offline",
+          "metrics": null
+        },
+        {
+          "deviceId": "studio-signed-out",
+          "label": "Studio B",
+          "access": "owner",
+          "online": true,
+          "metricsStatus": "offline",
+          "metrics": null
+        },
+        {
+          "deviceId": "old-mac",
+          "label": "Mac mini",
+          "access": "owner",
+          "online": true,
+          "metricsStatus": "offline",
+          "metrics": null
+        }
+      ]
+    }
+  },
+  "GET /agent/conversations?kind=channel": {
+    "status": 200,
+    "body": {
+      "conversations": []
+    }
+  },
+  "POST /agent/devices/macbook/agents": {
+    "status": 201,
+    "body": {
+      "provider": "antigravity",
+      "label": "Antigravity",
+      "runtimeId": "local_507f1f77bcf86cd799439011_macbook_antigravity"
+    }
+  },
+  "POST /agent/devices/old-mac/agents": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "runtime_outdated",
+        "message": "Nuphos on this computer is too old to add Antigravity. Update it there, then try again."
+      }
+    }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/local_507f1f77bcf86cd799439011_macbook_antigravity/status": {
+    "status": 200,
+    "body": {
+      "online": true
+    }
+  },
+  "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/local_507f1f77bcf86cd799439011_macbook_antigravity/login": {
+    "status": 202,
+    "body": {
+      "attemptId": "attempt-antigravity",
+      "state": "awaiting_authorization",
+      "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback"
+    }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/local_507f1f77bcf86cd799439011_macbook_antigravity/login": {
+    "status": 200,
+    "body": {
+      "attemptId": "attempt-antigravity",
+      "state": "awaiting_authorization",
+      "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback"
+    }
+  }
+}

@@ -15,12 +15,17 @@ class ModelSettingsStore(
     private val streaming: () -> Boolean,
     private val read: suspend (Map<String, String>) -> SessionConfigState,
     private val write: (suspend (String, String) -> SessionConfigState)? = null,
+    /** Told each pick still to apply, so one held during a reply outlives the app (#5613). */
+    private val held: (Map<String, String>) -> Unit = {},
 ) {
     var config by mutableStateOf<SessionConfigState?>(null); private set
     var error by mutableStateOf<String?>(null); private set
     var loading by mutableStateOf(false); private set
     var saving by mutableStateOf(false); private set
-    var pending by mutableStateOf<Map<String, String>>(emptyMap()); private set
+    private var pendingState by mutableStateOf<Map<String, String>>(emptyMap())
+    var pending: Map<String, String>
+        get() = pendingState
+        private set(value) { if (value != pendingState) { pendingState = value; held(value) } }
     private var picks: Map<String, String> = emptyMap()
     private var revision = 0L
     private var valid = true
@@ -31,7 +36,8 @@ class ModelSettingsStore(
     val canStart get() = valid && isCurrent() && !loading && !saving && pending.isEmpty() && (error == null || picks.isEmpty())
     val isPreview get() = write == null
     val initialPick: Map<String, String> get() = if (valid && isCurrent() && error == null && !loading && !saving) picks else emptyMap()
-    fun invalidate() { valid = false; revision++; config = null; pending = emptyMap(); picks = emptyMap(); error = null; loading = false; saving = false }
+    // Leaving the chat is not a cancellation: what is held stays held.
+    fun invalidate() { valid = false; revision++; config = null; pendingState = emptyMap(); picks = emptyMap(); error = null; loading = false; saving = false }
     internal fun restorePending(values: Map<String, String>) {
         check(config == null && !loading && !saving)
         pending = values.toMap()

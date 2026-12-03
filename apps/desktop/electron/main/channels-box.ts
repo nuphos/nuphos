@@ -1,7 +1,6 @@
 import {
   boxBillingPage,
   boxBillingSummary,
-  boxDesktop,
   boxJoinToken,
   openSessionDesktop,
   createBox,
@@ -16,6 +15,7 @@ import {
   bindInstaboxAccount,
   instaboxAccountSizes,
   listInstaboxAccounts,
+  replaceInstaboxKey,
   unbindInstaboxAccount,
   renameBox,
   setBoxAccess,
@@ -24,6 +24,7 @@ import {
   pauseBox,
   resumeBox,
 } from '../atlas/boxes.ts'
+import { deviceVaultTokens, setDeviceVaultToken } from '../atlas/device-vault-tokens.ts'
 import { setDeviceAutoInstall } from '../atlas/computer-settings.ts'
 import {
   askRuntimeSignIn,
@@ -78,6 +79,14 @@ function historyRange(value: unknown): '1d' | '7d' | '30d' {
 
   return value
 }
+/** A Vault item by reference, or null for none. */
+function vaultRef(value: unknown): { owner: string; item: string } | null {
+  if (value === null) return null
+  const ref = value as { owner?: unknown; item?: unknown } | undefined
+
+  return { owner: string(ref?.owner), item: string(ref?.item) }
+}
+
 function optionalString(value: unknown): string | undefined {
   return value === undefined ? undefined : string(value)
 }
@@ -126,6 +135,8 @@ export const boxChannels = {
     bindInstaboxAccount(string(teamId), string(label), string(apiKey)),
   'box:unbindInstaboxAccount': (_e: unknown, teamId: unknown, accountId: unknown) =>
     unbindInstaboxAccount(string(teamId), string(accountId)),
+  'box:replaceInstaboxKey': (_e: unknown, teamId: unknown, accountId: unknown, apiKey: unknown) =>
+    replaceInstaboxKey(string(teamId), string(accountId), string(apiKey)),
   'box:instaboxSizes': (_e: unknown, teamId: unknown, accountId: unknown) =>
     instaboxAccountSizes(string(teamId), string(accountId)),
   'box:createAgent': (
@@ -148,6 +159,21 @@ export const boxChannels = {
     instanceId: unknown,
     offline?: unknown,
   ) => removeDeviceAgent(string(deviceId), string(teamId), string(instanceId), offline === true),
+  'box:vaultTokens': (_e: unknown, deviceId: unknown, teamId: unknown, instanceId?: unknown) =>
+    deviceVaultTokens(string(deviceId), string(teamId), optionalString(instanceId)),
+  'box:useVaultToken': (
+    _e: unknown,
+    deviceId: unknown,
+    teamId: unknown,
+    instanceId: unknown,
+    token: unknown,
+  ) =>
+    setDeviceVaultToken(
+      string(deviceId),
+      string(teamId),
+      optionalString(instanceId),
+      vaultRef(token),
+    ),
   'box:renameAgent': (
     _e: unknown,
     deviceId: unknown,
@@ -169,8 +195,6 @@ export const boxChannels = {
     clearBoxCaches(string(deviceId), string(teamId)),
   'box:autoInstall': (_e: unknown, deviceId: unknown, teamId: unknown, enabled: unknown) =>
     setDeviceAutoInstall(string(deviceId), string(teamId), enabled === true),
-  'box:desktop': (_e: unknown, deviceId: unknown, teamId: unknown) =>
-    boxDesktop(string(deviceId), string(teamId)),
   'box:join-token': () => boxJoinToken(),
   'box:setAccess': (_e: unknown, deviceId: unknown, teamId: unknown, access: unknown) =>
     setBoxAccess(string(deviceId), string(teamId), boxAccess(access)),

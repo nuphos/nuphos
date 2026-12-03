@@ -12,6 +12,139 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DesktopSessionTest {
+    @Test fun computerDesktopUsesRuntimeRouteForOpenAndAttach() = runBlocking {
+        val requests = java.util.concurrent.LinkedBlockingQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                requests.add("${exchange.requestMethod} ${exchange.requestURI.rawPath}")
+                if (exchange.requestMethod == "POST") {
+                    val body = "{\"display\":7}".toByteArray()
+                    exchange.sendResponseHeaders(200, body.size.toLong())
+                    exchange.responseBody.write(body)
+                } else {
+                    exchange.sendResponseHeaders(404, -1)
+                }
+            }
+        }
+        server.start()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = DesktopSession(
+            "synthetic", "team", "host/id", scope, { true },
+            OkHttpClient(), "http://127.0.0.1:${server.address.port}", runtimeTarget = true,
+        )
+        try {
+            session.start()
+            withContext(Dispatchers.IO) {
+                assertEquals("POST /teams/team/runtime-desktop/runtime/host%2Fid", requests.poll(3, TimeUnit.SECONDS))
+                assertEquals("GET /teams/team/runtime-desktop/runtime/host%2Fid/7", requests.poll(3, TimeUnit.SECONDS))
+            }
+        } finally {
+            session.stop()
+            scope.cancel()
+            server.stop(0)
+        }
+    }
+
+    @Test fun existingDisplayAttachesWithoutCreatingAnotherDisplay() = runBlocking {
+        val request = java.util.concurrent.LinkedBlockingQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                request.add("${exchange.requestMethod} ${exchange.requestURI.rawPath}")
+                exchange.sendResponseHeaders(404, -1)
+            }
+        }
+        server.start()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = DesktopSession(
+            "synthetic", "team", "chat", scope, { true },
+            OkHttpClient(), "http://127.0.0.1:${server.address.port}",
+            timing = DesktopTiming(maxFailures = 1), existingDisplay = 0,
+        )
+        try {
+            session.start()
+            withContext(Dispatchers.IO) {
+                assertEquals("GET /teams/team/runtime-desktop/chat/0", request.poll(3, TimeUnit.SECONDS))
+            }
+        } finally {
+            session.stop()
+            scope.cancel()
+            server.stop(0)
+        }
+    }
+
+    @Test fun aCardsComputerIsNamedBesideTheDisplayItAttaches() = runBlocking {
+        val requests = java.util.concurrent.LinkedBlockingQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                val query = exchange.requestURI.rawQuery
+                requests.add("${exchange.requestMethod} ${exchange.requestURI.rawPath}" + if (query == null) "" else "?$query")
+                exchange.sendResponseHeaders(404, -1)
+            }
+        }
+        server.start()
+        val endpoint = "http://127.0.0.1:${server.address.port}"
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        fun session(device: String?) = DesktopSession(
+            "synthetic", "team", "chat", scope, { true },
+            OkHttpClient(), endpoint, timing = DesktopTiming(maxFailures = 1),
+            existingDisplay = 2, device = device,
+        )
+        val named = session("mac-2")
+        val own = session(null)
+        try {
+            named.start()
+            withContext(Dispatchers.IO) {
+                // Display numbers are per computer: the card's own computer has to be named.
+                assertEquals(
+                    "GET /teams/team/runtime-desktop/chat/2?device=mac-2",
+                    requests.poll(3, TimeUnit.SECONDS),
+                )
+            }
+            named.stop()
+            own.start()
+            withContext(Dispatchers.IO) {
+                // Without a card's computer, the conversation's own computer, as before.
+                assertEquals("GET /teams/team/runtime-desktop/chat/2", requests.poll(3, TimeUnit.SECONDS))
+            }
+        } finally {
+            named.stop()
+            own.stop()
+            scope.cancel()
+            server.stop(0)
+        }
+    }
+
+    @Test fun browserTabAttachesToItsOwnStreamWithoutOpeningADesktop() = runBlocking {
+        val requests = java.util.concurrent.LinkedBlockingQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                requests.add("${exchange.requestMethod} ${exchange.requestURI}")
+                exchange.sendResponseHeaders(404, -1)
+            }
+        }
+        server.start()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = DesktopSession(
+            "synthetic", "team", "chat", scope, { true },
+            OkHttpClient(), "http://127.0.0.1:${server.address.port}",
+            timing = DesktopTiming(maxFailures = 1), browserTab = BrowserTabTarget("tab/id", androidx.compose.ui.unit.IntSize(320, 640)),
+        )
+        try {
+            session.start()
+            withContext(Dispatchers.IO) {
+                assertEquals("GET /teams/team/browser-tabs/chat/tab%2Fid/view?w=320&h=640", requests.poll(3, TimeUnit.SECONDS))
+            }
+        } finally {
+            session.stop()
+            scope.cancel()
+            server.stop(0)
+        }
+    }
+
     @Test fun revokedOwnerCannotOpenOrTakeControl()=runBlocking {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
         val session=DesktopSession("synthetic","team","chat",scope,{false},OkHttpClient(),"http://127.0.0.1:1")

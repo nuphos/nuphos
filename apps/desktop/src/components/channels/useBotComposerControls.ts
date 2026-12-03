@@ -1,29 +1,44 @@
-import { t } from '../../i18n'
-import { useBypassControl } from '../agent/panel/sessionBypass'
+import { currentModel } from '../agent/panel/creditNotice'
+import { useSessionConfig } from '../agent/panel/useSessionConfig'
 
 import { offlineMember } from './botPresenceRuntime'
 import { useBotRuntimeControl } from './useBotRuntimeControl'
 
+import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
+
 /**
- * What the Bot chat's composer offers: the Bot's own runtime, permission mode and model, the
- * ones its own page edits, never the chat's. Only the Bot's owner may read or change its mode;
- * anyone else sees its model locked.
+ * The Bot's runtime, for its details to pick, and what the chat's composer only reports about its
+ * agent: offline, signed out or gone. A Bot's runtime and model are changed in its details.
  */
 export function useBotComposerControls(...args: Parameters<typeof useBotRuntimeControl>) {
-  const [teamId, bot, owned, , , , chat] = args
-  const ownRuntime = useBotRuntimeControl(...args)
-  // A group chat has no runtime: its strip names a member Bot whose computer is offline.
+  const [teamId, bot, , , , chat] = args
+  const runtime = useBotRuntimeControl(...args)
   const offlineAgent = bot ? undefined : offlineMember(chat?.agents ?? [])
-  const runtimeControl = ownRuntime ?? (offlineAgent ? { value: null, offlineAgent } : undefined)
-  const bypassControl = useBypassControl(owned ? bot : undefined)
-  const modelSession = bot
-    ? {
-        sessionId: bot,
-        teamId,
-        runtimeId: runtimeControl?.value?.id,
-        lockedHint: owned ? undefined : t('Only the owner can change model settings.'),
-      }
-    : undefined
+  const model = useBoxModel(teamId, bot, runtime)
+  let runtimeControl: RuntimeControl | undefined
 
-  return { runtimeControl, bypassControl, modelSession }
+  if (runtime) runtimeControl = { ...runtime, statusOnly: true, ...(model ? { model } : {}) }
+  else if (offlineAgent) runtimeControl = { value: null, offlineAgent, statusOnly: true }
+
+  return { runtime, runtimeControl }
+}
+
+/**
+ * The model a Bot on a Box's OpenCode answers with, so its chat can warn about the free credit
+ * that model spends. A Bot's chat has no model picker, so this reads the Bot's own conversation,
+ * and only there: no other agent has free credit to warn about.
+ */
+function useBoxModel(
+  teamId: string,
+  bot: string | undefined,
+  runtime: RuntimeControl | undefined,
+): string | undefined {
+  const selected = runtime?.options?.find((instance) => instance.id === runtime.value?.id)
+  const onBox = selected?.provider === 'opencode' && Boolean(selected.local?.box)
+  const config = useSessionConfig(
+    bot && onBox ? { sessionId: bot, teamId, runtimeId: selected.id } : undefined,
+    false,
+  )
+
+  return onBox ? currentModel(config.data) : undefined
 }

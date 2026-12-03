@@ -27,8 +27,25 @@ const MASTER_KEY = {
 
 let store = portabilityDb()
 let docs = store.rows('claude_code_runtimes') as ClaudeCodeRuntimeDoc[]
+let runtimeFinds = 0
 
-useDb({ db: () => ({ collection: (name: string) => store.collection(name) }) })
+useDb({
+  db: () => ({
+    collection: (name: string) => {
+      const collection = store.collection(name)
+
+      if (name !== 'claude_code_runtimes') return collection
+
+      return new Proxy(collection, {
+        get: (target, key, receiver) => {
+          if (key === 'find') runtimeFinds += 1
+
+          return Reflect.get(target, key, receiver)
+        },
+      })
+    },
+  }),
+})
 
 const {
   listTeamRuntimes,
@@ -38,10 +55,12 @@ const {
   setTeamRuntimeStatus,
 } = await import('./runtime-registry')
 const { rotateRuntimeKeys } = await import('./runtime-registry-credentials')
+const { listRuntimeInstances, withRuntimeReadiness } = await import('./runtime-catalog')
 
 beforeEach(() => {
   store = portabilityDb()
   docs = store.rows('claude_code_runtimes') as ClaudeCodeRuntimeDoc[]
+  runtimeFinds = 0
 })
 
 describe('runtime registry', () => {
@@ -211,42 +230,6 @@ describe('runtime registry', () => {
     })
 
     expect(await resolveTeamRuntimeEndpoints('team-1')).toEqual([])
-  })
-
-  test('rows of the retired provisioner model are neither listed nor resolved', async () => {
-    const now = new Date()
-
-    docs.push({
-      _id: 'legacy',
-      teamId: 'team-1',
-      url: 'ws://openab-team-1.openab-runtimes.svc:8080/acp',
-      status: 'active',
-      managedBy: 'provisioner',
-      authKeyEnvelope: encryptDatabaseCredentialWithKey('legacy-key', MASTER_KEY),
-      createdByUserId: 'provisioner',
-      createdAt: now,
-      updatedAt: now,
-    })
-
-    expect(await listTeamRuntimes('team-1')).toEqual([])
-    expect(await resolveTeamRuntimeEndpoints('team-1')).toEqual([])
-  })
-
-  test('a runtime Nuphos hosts is retired and never resolves', async () => {
-    const runtime = await registerTeamRuntime({
-      teamId: 'team-1',
-      userId: 'user-1',
-      url: 'ws://openab-codex-abc.openab-runtimes.svc:8080/acp',
-      provider: 'codex',
-      authKey: 'hosted-password',
-      hostedBy: 'nuphos',
-    })
-
-    docs[0]!.device = { userId: 'user-1', deviceId: 'pod-device' }
-
-    expect(runtime.hostedBy).toBe('nuphos')
-    expect(await resolveTeamRuntimeEndpoints('team-1', 'codex')).toEqual([])
-    expect(await resolveTeamRuntimeEndpoints('team-1', 'codex', 'control')).toEqual([])
   })
 
   test('rejects cleartext ws:// outside the cluster and malformed keys', async () => {
@@ -419,20 +402,6 @@ describe('externally registered operator credential', () => {
       (await resolveTeamRuntimeEndpoints('team-1', 'claude-code', 'control'))[0]?.authKey,
     ).toBe(deriveRuntimeControlKey('next-transport-key'))
   })
-
-  test('rotation refuses a runtime Nuphos hosts', async () => {
-    const runtime = await registerTeamRuntime({
-      teamId: 'team-1',
-      userId: 'user-1',
-      url: 'ws://openab-claude-abc.openab-runtimes.svc:8080/acp',
-      hostedBy: 'nuphos',
-      authKey: 'transport-key',
-    })
-
-    expect(await rotateRuntimeKeys('team-1', runtime.id, { authKey: 'next-transport-key' })).toBe(
-      false,
-    )
-  })
 })
 
 describe('a self-hosted runtime owns its login', () => {
@@ -467,4 +436,38 @@ describe('a self-hosted runtime owns its login', () => {
     expect(JSON.stringify(endpoint)).not.toContain(token)
     expect((await listTeamRuntimes('team-1'))[0]).not.toHaveProperty('requiresLogin')
   })
+})
+
+test('the runtime picker reads the team runtimes once per lookup, not once per provider', async () => {
+  const teamId = 'team-picker'
+
+  await registerTeamRuntime({
+    teamId,
+    userId: 'admin',
+    url: 'wss://claude.example/acp',
+    authKey: 'claude-key',
+  })
+  await registerTeamRuntime({
+    teamId,
+    userId: 'admin',
+    url: 'wss://codex.example/acp',
+    authKey: 'codex-key',
+    provider: 'codex',
+  })
+  runtimeFinds = 0
+
+  const instances = await withRuntimeReadiness(teamId, await listRuntimeInstances(teamId))
+
+  expect(runtimeFinds).toBe(2)
+  expect(
+    instances
+      .filter((instance) => instance.kind === 'external')
+      .map(({ provider, notReady }) => ({ provider, notReady })),
+  ).toEqual([
+    { provider: 'claude-code', notReady: undefined },
+    { provider: 'codex', notReady: undefined },
+  ])
+  expect(
+    (await resolveTeamRuntimeEndpoints(teamId, 'all')).map(({ provider }) => provider),
+  ).toEqual([undefined, 'codex'])
 })

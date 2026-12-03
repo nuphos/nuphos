@@ -11,6 +11,8 @@ export const PATCH_SOURCES = [
   'adapter-patches.mjs',
   'box-desktop-mcp.mjs',
   'skills-sync.mjs',
+  'skills-plugin.mjs',
+  'skills-reload.mjs',
   'claude-session-env.mjs',
   'computer-use-permission.mjs',
 ]
@@ -23,12 +25,16 @@ export const STAMP_SOURCES = [
 ]
 /** The backend's fixed attachment program, which the local runtime runs as its own job. */
 export const ATTACHMENT_JOB = '../../backend/src/lib/claude-code-preview/attachment-job.mjs'
+/** The backend's fixed program that reclaims an archived conversation's home, run the same way. */
+export const SESSION_HOMES_JOB =
+  '../../backend/src/lib/claude-code-preview/session-home-reclaim-job.mjs'
 /** The runtime image's adapters, staged as the image stages them. */
 export const RUNTIME_DIR = join(here, '../../runtime/image')
 /** The openab source the runtime image and the Local runtime both build. */
 export const OPENAB_DIR = join(here, '../../runtime/openab')
 export const RUNTIME_SOURCES = [
   'runtime-defaults.mjs',
+  'cmd-shell.mjs',
   'claude-login.mjs',
   'codex-login.mjs',
   'panel-job.mjs',
@@ -46,6 +52,8 @@ export const RUNTIME_SOURCES = [
   'pi-session.mjs',
   'pi-acp/package.json',
   'pi-acp/package-lock.json',
+  'cursor-login.mjs',
+  'codebuddy-login.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'mcp-bridge-config.mjs',
@@ -55,6 +63,7 @@ export const RUNTIME_SOURCES = [
   'session-home.mjs',
   'process-death.mjs',
   ATTACHMENT_JOB,
+  SESSION_HOMES_JOB,
   ...[
     'package.json',
     'package-lock.json',
@@ -64,6 +73,7 @@ export const RUNTIME_SOURCES = [
     'default-effort.mjs',
     'project-instructions.mjs',
     'ask-user-question.mjs',
+    'mcp-delivery.mjs',
   ].map((file) => `claude-agent-acp/${file}`),
   ...[
     'package.json',

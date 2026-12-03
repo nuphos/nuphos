@@ -34,9 +34,12 @@ const options = {
   vantaIntegrations: [],
   secureframeIntegrations: [],
   resendIntegrations: [],
-  personalCredentials: [],
+  personalCredentials: [{ id: 'c1', provider: 'github', login: 'me' }],
   devices: [{ deviceId: 'mac', label: 'Mac', platform: 'darwin', available: false }],
   ...emptyConnectorCredentialOptions(),
+  githubInstallations: [
+    { installationId: '123', accountLogin: 'example', accountType: 'Organization' },
+  ],
 } as AgentCredentialOptions
 
 // The stored conversation. The tool reads a snapshot; the picker can edit the
@@ -74,7 +77,7 @@ useAgentDb({
   },
 })
 
-const { nuphosUpdateCredentials } = await import('./credentials')
+const { nuphosListCredentials, nuphosUpdateCredentials } = await import('./credentials')
 
 beforeEach(() => {
   stored = {
@@ -109,4 +112,100 @@ describe('nuphos_update_credentials', () => {
     expect(stored.credentialAccess.deviceIds).toEqual(['mac', 'other-mac'])
     expect(stored.credentialAccess.awsRoleIds).toEqual([])
   })
+
+  test('naming credentials turns off All credentials but keeps All computers', async () => {
+    Object.assign(stored.credentialAccess, { allCredentials: true, allDevices: true })
+
+    expect(await run()).not.toContain('isError":true')
+    expect(stored.credentialAccess.allCredentials).toBe(false)
+    expect(stored.credentialAccess.allDevices).toBe(true)
+  })
+
+  test('list_credentials shows what All covers now, not the saved lists', async () => {
+    stored.credentialAccess = { allCredentials: true, awsRoleIds: [], azureAccountIds: [] }
+
+    const listed = JSON.parse(
+      (
+        (await nuphosListCredentials({ team_id: 't1', session_id: 's1' }, {
+          userId: 'u1',
+        } as never)) as { content: { text: string }[] }
+      ).content[0]!.text,
+    )
+
+    expect(listed.enabled_for_session.aws_role_ids).toEqual(['aws-1'])
+  })
 })
+
+test('updates GitHub selection and identity through the shared credential resolver', async () => {
+  const result = await nuphosUpdateCredentials(
+    {
+      team_id: 't1',
+      session_id: 's1',
+      github_installation_ids: ['123', 'unavailable'],
+      personal_credential_ids: ['github', 'linear'],
+      team_identity: ['github'],
+    },
+    { userId: 'u1' } as never,
+  )
+
+  expect(result.isError).not.toBe(true)
+  expect(stored.credentialAccess).toMatchObject({
+    githubInstallationIds: ['123'],
+    personalCredentialIds: ['github'],
+    teamIdentity: ['github'],
+  })
+  expect(result.structuredContent).toMatchObject({
+    enabled_for_session: {
+      github_installation_ids: ['123'],
+      personal_credential_ids: ['github'],
+      team_identity: ['github'],
+    },
+  })
+})
+
+test('omitted GitHub fields preserve the selection and explicit empty lists clear it', async () => {
+  Object.assign(stored.credentialAccess, {
+    githubInstallationIds: ['123'],
+    personalCredentialIds: ['github'],
+    teamIdentity: ['github'],
+  })
+  await run()
+  expect(stored.credentialAccess).toMatchObject({
+    githubInstallationIds: ['123'],
+    personalCredentialIds: ['github'],
+    teamIdentity: ['github'],
+  })
+  await nuphosUpdateCredentials(
+    {
+      team_id: 't1',
+      session_id: 's1',
+      github_installation_ids: [],
+      personal_credential_ids: [],
+      team_identity: [],
+    },
+    { userId: 'u1' } as never,
+  )
+  expect(stored.credentialAccess).toMatchObject({
+    githubInstallationIds: [],
+    personalCredentialIds: [],
+    teamIdentity: [],
+  })
+})
+
+test.each(['github_installation_ids', 'personal_credential_ids', 'team_identity'])(
+  'malformed %s is rejected by the existing validator without writing',
+  async (field) => {
+    const before = structuredClone(stored.credentialAccess)
+    const result = await nuphosUpdateCredentials(
+      {
+        team_id: 't1',
+        session_id: 's1',
+        [field]: 'not-an-array',
+      },
+      { userId: 'u1' } as never,
+    )
+
+    expect(result.isError).toBe(true)
+    expect(stored.credentialAccess).toEqual(before)
+  },
+)

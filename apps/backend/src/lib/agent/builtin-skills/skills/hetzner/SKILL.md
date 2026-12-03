@@ -1,6 +1,6 @@
 ---
 name: hetzner
-description: Run hcloud CLI commands from the sandbox to inspect or change Hetzner Cloud resources — servers, volumes, networks, firewalls, load balancers, floating IPs, and images. Includes a setup script for selected Nuphos-bound Hetzner accounts.
+description: "Hetzner Cloud resources with hcloud, using a Nuphos-bound account."
 ---
 
 # Hetzner Cloud CLI

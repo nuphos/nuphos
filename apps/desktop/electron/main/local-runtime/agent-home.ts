@@ -1,14 +1,12 @@
 import {
   appendFileSync,
   existsSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   readlinkSync,
   renameSync,
   rmSync,
-  statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -16,8 +14,11 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
-import { applyCodexProvider, claudeProviderSettings } from './custom-provider.ts'
-import { prepareShimHome } from './providers.ts'
+import { applyCodexProvider } from './custom-provider-codex.ts'
+import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
+import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
+import { linkOwnerFile } from './owner-file-link.ts'
+import { agentHomeName, prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -59,34 +60,6 @@ function linkFrom(ownerHome: string, home: string, file: string): boolean {
   return true
 }
 
-/**
- * Windows links a file without administrator rights only as a hard link, since a junction
- * holds directories only. Codex rewrites auth.json in place, so the hard link keeps sharing
- * the login. As with the symlink elsewhere, the owner's login wins; a login made in this
- * home stays while the owner has none, or while the owner's cannot be linked here.
- */
-export function hardLinkFrom(ownerHome: string, home: string, file: string): void {
-  const link = path.join(home, file)
-  const owner = statSync(path.join(ownerHome, file), { throwIfNoEntry: false })
-  const existing = lstatSync(link, { throwIfNoEntry: false })
-
-  // Link beside the file first, so a link that cannot be made leaves the current login in place.
-  const next = `${link}.${String(process.pid)}.tmp`
-
-  try {
-    // Earlier builds left a junction here, which Codex cannot read.
-    if (existing?.isSymbolicLink()) unlinkSync(link)
-    else if (existing && (!owner || owner.ino === existing.ino)) return
-    if (!owner) return
-    rmSync(next, { force: true })
-    linkSync(path.join(ownerHome, file), next)
-    renameSync(next, link)
-  } catch {
-    // Another volume, or a file in use: the current login stays, or Codex runs signed out.
-    rmSync(next, { force: true })
-  }
-}
-
 /** The computer user's own Codex home, whose login the default Codex agent links to. */
 export function codexOwnerHome(env: NodeJS.ProcessEnv = process.env): string {
   return env.CODEX_HOME ?? path.join(env.HOME ?? os.homedir(), '.codex')
@@ -113,7 +86,7 @@ export function prepareCodexHome(
   try {
     mkdirSync(home, { recursive: true, mode: 0o700 })
     // Without the owner's login Codex still runs, signed out, so it can be signed in from Nuphos.
-    if (process.platform === 'win32') hardLinkFrom(ownerHome, home, 'auth.json')
+    if (process.platform === 'win32') linkOwnerFile(ownerHome, home, 'auth.json')
     else linkFrom(ownerHome, home, 'auth.json')
     // Codex skips an enabled plugin that is not installed, so users without the App are unaffected.
     if (
@@ -150,7 +123,7 @@ export function prepareCodexHome(
           mode: 0o600,
         },
       )
-    applyCodexProvider(userDir, config)
+    applyCodexProvider(config, readCustomProviders(userDir).codex)
 
     return home
   } catch {
@@ -232,11 +205,21 @@ export function deleteDefaultLogin(
   userDir: string,
   env: NodeJS.ProcessEnv,
 ): void {
-  rmSync(path.join(userDir, provider === 'claude-code' ? 'claude-home' : `${provider}-home`), {
-    recursive: true,
-    force: true,
-  })
+  rmSync(path.join(userDir, agentHomeName(provider)), { recursive: true, force: true })
   if (provider === 'codex') rmSync(path.join(codexOwnerHome(env), 'auth.json'), { force: true })
+}
+
+/** A plain home, which for OpenCode also carries the provider saved beside it. */
+function prepareOwnHome(provider: LocalAgentProvider, userDir: string): string | undefined {
+  const home = prepareShimHome(provider, userDir)
+
+  try {
+    if (home && provider === 'opencode') applyOpenCodeProvider(userDir, home)
+
+    return home
+  } catch {
+    return undefined
+  }
 }
 
 export function prepareAgentHome(
@@ -247,29 +230,32 @@ export function prepareAgentHome(
 ): string | undefined {
   if (provider === 'codex') return prepareCodexHome(userDir, env)
   if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
+  const home = prepareOwnHome(provider, userDir)
 
-  return prepareShimHome(provider, userDir)
+  if (home && provider === 'opencode') dropEmptyOpenRouterGift(home)
+
+  return home
 }
 
 /**
- * A pod Nuphos hosts for one person signed that person's Claude Code in at the pod's own
- * ~/.claude before it joined, and the agent serving them keeps using it, never a copy that
- * can go stale. Every other member, and every other machine, keeps a home of its own.
+ * A free Box's OpenCode signed out before #5341 kept the gifted OpenRouter model (box-openrouter.ts
+ * in the backend) beside an OpenRouter entry holding nothing, so every prompt asked for a key.
+ * Without that entry OpenCode falls back to its free model. Any other config stays as it is.
  */
-export function podOwnerAgentHome(
-  owner: string,
-  dataDir: string,
-  env: NodeJS.ProcessEnv = process.env,
-  home = os.homedir(),
-): typeof prepareAgentHome {
-  // The provisioner names the person a hosted runtime pod belongs to.
-  const ownerDir =
-    env.NUPHOS_AGENT_OWNER_ID?.trim() === owner ? path.join(dataDir, 'users', owner) : undefined
+function dropEmptyOpenRouterGift(home: string): void {
+  const file = path.join(home, '.config', 'opencode', 'opencode.json')
 
-  return (provider, userDir, workspace, env) =>
-    provider === 'claude-code' && ownerDir && path.resolve(userDir) === path.resolve(ownerDir)
-      ? path.join(home, '.claude')
-      : prepareAgentHome(provider, userDir, workspace, env)
+  try {
+    const config = JSON.parse(readFileSync(file, 'utf8'))
+
+    if (config.model !== 'openrouter/deepseek/deepseek-v4.1-flash') return
+    if (JSON.stringify(config.provider?.openrouter) !== '{"options":{}}') return
+    delete config.provider.openrouter
+    writeFileSync(`${file}.tmp`, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 })
+    renameSync(`${file}.tmp`, file)
+  } catch {
+    // Missing or not plain JSON: not the gift's config.
+  }
 }
 
 /** Added instances do not import file-based logins. AGY cannot be added: its keyring is shared. */
@@ -279,7 +265,7 @@ export function prepareIsolatedAgentHome(
   workspace: string,
 ): string | undefined {
   if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
-  if (provider !== 'codex') return prepareShimHome(provider, userDir)
+  if (provider !== 'codex') return prepareOwnHome(provider, userDir)
   const home = path.join(userDir, 'codex-home')
 
   try {
@@ -289,6 +275,7 @@ export function prepareIsolatedAgentHome(
 
     if (!existsSync(config))
       writeFileSync(config, 'cli_auth_credentials_store = "file"\n', { mode: 0o600 })
+    applyCodexProvider(config, readCustomProviders(userDir).codex)
 
     return home
   } catch {

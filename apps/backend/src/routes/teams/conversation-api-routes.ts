@@ -1,7 +1,7 @@
 import { CONNECTOR_COLLECTIONS } from './conversation-denial'
 
 const ROUTES: { method: string; path: RegExp }[] = [
-  { method: 'POST', path: /^\/trello-integrations\/[^/]+\/execute$/u },
+  { method: 'POST', path: /^\/(?:trello|figma|supabase|vercel)-integrations\/[^/]+\/execute$/u },
   { method: 'GET', path: /^\/gcp-projects\/[^/]+\/firebase\/(?:project|apps)$/u },
   { method: 'GET', path: /^\/aws-accounts\/[^/]+\/credentials$/u },
   {
@@ -60,13 +60,23 @@ const CONNECTOR_DEEP_READ_PATHS = [
 // normal team router so validation, role checks, serialization, and auditing
 // stay identical for Desktop and conversation callers.
 const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
+  { method: 'GET', path: /^\/slack\/mappings$/u },
+  { method: 'PUT', path: /^\/slack\/mappings$/u },
+  { method: 'POST', path: /^\/slack\/mappings\/[^/]+\/[^/]+\/bots$/u },
+  { method: 'DELETE', path: /^\/slack\/mappings\/[^/]+\/[^/]+(?:\/bots\/[^/]+)?$/u },
   { method: 'GET', path: /^\/members(?:\/[^/]+)?$/u },
   { method: 'GET', path: /^\/personal-credentials\/[^/]+\/token$/u },
   { method: 'POST', path: /^\/composio\/execute$/u },
+  { method: 'GET', path: /^\/agent-changes$/u },
+  { method: 'GET', path: /^\/boards(?:\/[^/]+(?:\/items(?:\/[^/]+)?)?)?$/u },
+  { method: 'POST', path: /^\/boards(?:\/[^/]+\/items)?$/u },
+  { method: 'PATCH', path: /^\/boards\/[^/]+(?:\/items\/[^/]+)?$/u },
+  { method: 'DELETE', path: /^\/boards\/[^/]+(?:\/items\/[^/]+)?$/u },
   { method: '*', path: /^\/(?:cost-)?dashboards(?:\/|$)/u },
   { method: '*', path: /^\/architecture-diagrams(?:\/|$)/u },
   { method: '*', path: /^\/designs(?:\/|$)/u },
   { method: '*', path: /^\/agent-triggers(?:\/|$)/u },
+  { method: '*', path: /^\/agent-reminders(?:\/|$)/u },
   { method: '*', path: /^\/knowledge(?:\/|$)/u },
   { method: '*', path: /^\/instructions(?:\/|$)/u },
   // Reads, plus the two writes an agent has in the team's Discord server.

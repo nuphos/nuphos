@@ -1,7 +1,7 @@
 import { useAgentAvatarBackground, useAgentAvatarPick } from '../../lib/agentAvatarChoices'
 import { useAgentRuntimeStates } from '../../lib/agentRuntimeStates'
 import { trustedAvatarURL } from '../../lib/avatarUrl'
-import { botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
+import { botAvatarBackground, botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
 import { botAvatarFile } from '../../lib/botAvatars'
 import { runtimeTurnActive } from '../../lib/runtimeExecution'
 
@@ -53,6 +53,10 @@ export function AgentAvatar({
   // A face takes the Bots list's 36px; a Runtime icon a Tasks row's 22px.
   const sidebarSize = face ? 36 : 22
   const box = sidebar ? sidebarSize : size
+  const badgeSize = runtimeBadgeSize(box) + 2
+  const artworkScale = 1 / 1.18
+  // Center the badge on the lower-right arc, including on uploaded circular photos.
+  const badgeInset = (box - badgeSize) / 2 - box / Math.sqrt(8)
   const runtime = (
     <AgentProviderIcon provider={provider} style={{ width: '100%', height: '100%' }} />
   )
@@ -75,22 +79,22 @@ export function AgentAvatar({
           ) : (
             <>
               {/* Behind the character, unclipped: a head may break out of the disc. */}
-              {tint && (
-                <span
-                  data-avatar-background={background ?? undefined}
-                  className="absolute left-0 top-0 rounded-full"
-                  style={{ width: box, height: box, background: tint }}
-                />
-              )}
+              <span
+                data-avatar-background={botAvatarBackground(background)}
+                className="absolute left-0 top-0 rounded-full"
+                style={{ width: box, height: box, background: tint }}
+              />
               <BotAvatarImage
                 file={botAvatarFile(agentId, picked)}
                 looping={looping || (animated && running)}
                 className="absolute left-0 top-0 object-contain"
-                style={{ width: box, height: box }}
+                style={{ width: box, height: box, scale: artworkScale }}
               />
             </>
           )}
-          {showBadge && <AgentRuntimeBadge provider={provider} size={box <= 24 ? 9 : 12} />}
+          {showBadge && provider && (
+            <AgentRuntimeBadge provider={provider} size={badgeSize} inset={badgeInset} />
+          )}
         </>
       ) : (
         <span className="inline-flex size-4">{runtime}</span>
@@ -99,13 +103,30 @@ export function AgentAvatar({
   )
 }
 
+/**
+ * The runtime disc keeps to about a third of the face, as on the Bots list's 36px faces, so a
+ * large face does not wear a speck. Up to 36px it keeps the 9px and 12px it always had.
+ */
+function runtimeBadgeSize(face: number): number {
+  return face <= 24 ? 9 : Math.max(12, Math.round(face / 3))
+}
+
 /** Decorative runtime disc on a Bot's face. */
-function AgentRuntimeBadge({ provider, size }: { provider?: AgentProvider | null; size: number }) {
+function AgentRuntimeBadge({
+  provider,
+  size,
+  inset,
+}: {
+  provider: AgentProvider
+  size: number
+  inset: number
+}) {
   return (
     <span
       aria-hidden="true"
-      className="absolute bottom-0 right-0 flex items-center justify-center rounded-full bg-main p-px text-secondary"
-      style={{ width: size, height: size }}
+      data-runtime-badge=""
+      className="absolute flex items-center justify-center rounded-full bg-main p-px text-secondary"
+      style={{ width: size, height: size, right: inset, bottom: inset }}
     >
       <AgentProviderIcon provider={provider} style={{ width: '100%', height: '100%' }} />
     </span>

@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { createHmac } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, createHmac } from 'node:crypto'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -64,6 +72,39 @@ test('Claude keeps the host home for Keychain access and filters the owner’s e
   assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined)
 })
 
+test('an agent sees a proxy its terminal sets only through ALL_PROXY', () => {
+  const proxy = 'socks5://127.0.0.1:7890'
+
+  for (const provider of ['claude-code', 'codex'] as const) {
+    const env = agentEnv({
+      ...launch,
+      provider,
+      env: { ...launch.env, ALL_PROXY: proxy, all_proxy: proxy },
+    })
+
+    assert.equal(env.ALL_PROXY, proxy)
+    assert.equal(env.all_proxy, proxy)
+  }
+})
+
+test('only Claude Code learns where its host hands over the vault’s Claude Code token', () => {
+  const vault = {
+    ...launch,
+    env: { ...launch.env, NUPHOS_VAULT_SOCKET: '/run/v/token.sock', NUPHOS_VAULT_KEY: 'k' },
+  }
+  const env = agentEnv(vault)
+
+  assert.equal(env.NUPHOS_VAULT_SOCKET, '/run/v/token.sock')
+  assert.equal(env.NUPHOS_VAULT_KEY, 'k')
+  assert.equal(agentEnv(launch).NUPHOS_VAULT_SOCKET, undefined)
+  for (const provider of ['codex', 'pi'] as const) {
+    const other = agentEnv({ ...vault, provider })
+
+    assert.equal(other.NUPHOS_VAULT_SOCKET, undefined)
+    assert.equal(other.NUPHOS_VAULT_KEY, undefined)
+  }
+})
+
 test('openab listens on loopback only, with a control key it cannot confuse with the password', () => {
   const env = openabEnv(launch)
 
@@ -79,50 +120,112 @@ test('openab listens on loopback only, with a control key it cannot confuse with
   assert.equal(env.HOME, launch.openabHome)
 })
 
-test('the runtime offers only its bundled attachment program as a job', () => {
+const jobsOf = (env: Record<string, string>) =>
+  JSON.parse(env.OPENAB_RUNTIME_JOBS ?? 'null') as Record<string, string[]> | null
+
+test('the runtime offers only its bundled fixed programs as jobs', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'bundle-'))
   const bundled = { ...launch, bundle: { ...launch.bundle, root } }
 
   try {
     assert.equal(openabEnv(bundled).OPENAB_RUNTIME_JOBS, undefined)
     writeFileSync(path.join(root, 'attachment-job.mjs'), '')
-    const jobs = openabEnv(bundled).OPENAB_RUNTIME_JOBS
+    if (process.platform === 'win32') return assert.equal(jobsOf(openabEnv(bundled)), null)
+    const node = ['/usr/bin/env', 'ELECTRON_RUN_AS_NODE=1']
+    const attachments = [...node, launch.nodeExecPath, path.join(root, 'attachment-job.mjs')]
 
-    if (process.platform === 'win32') return assert.equal(jobs, undefined)
-    assert.equal(
-      jobs,
-      `attachments=/usr/bin/env ELECTRON_RUN_AS_NODE=1 ${launch.nodeExecPath} ${path.join(root, 'attachment-job.mjs')}`,
+    assert.deepEqual(jobsOf(openabEnv(bundled)), { attachments })
+    // Every computer reclaims an archived conversation's home with its own fixed program.
+    writeFileSync(path.join(root, 'session-home-reclaim-job.mjs'), '')
+    const reclaim = (home: string, nodeExecPath: string) => [
+      ...node,
+      `HOME=${home}`,
+      nodeExecPath,
+      path.join(root, 'session-home-reclaim-job.mjs'),
+    ]
+
+    assert.deepEqual(jobsOf(openabEnv(bundled)), {
+      attachments,
+      'session-homes': reclaim('/Users/me', launch.nodeExecPath),
+      'session-homes-v2': reclaim('/Users/me', launch.nodeExecPath),
+    })
+    // Each job is an argv array, so a path with a space still runs.
+    const spaced = jobsOf(
+      openabEnv({
+        ...bundled,
+        nodeExecPath: '/Apps/Nuphos 2.app/Nuphos',
+        env: { ...launch.env, HOME: '/Users/Jane Doe' },
+      }),
     )
-    // openab splits the command on whitespace, so a spaced path cannot run.
-    assert.equal(
-      openabEnv({ ...bundled, nodeExecPath: '/Apps/Nuphos 2.app/Nuphos' }).OPENAB_RUNTIME_JOBS,
-      undefined,
+
+    assert.deepEqual(
+      spaced?.['session-homes'],
+      reclaim('/Users/Jane Doe', '/Apps/Nuphos 2.app/Nuphos'),
     )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
+// openab runs a job with only its own, isolated HOME; the adapter makes session homes under
+// the user's. Run the job as openab does and the archived conversation's home must go.
+test('the session-homes job removes a home where the adapter made it', (t) => {
+  if (process.platform === 'win32') return t.skip('no runtime jobs on Windows')
+  const root = mkdtempSync(path.join(tmpdir(), 'jobs-'))
+  const user = path.join(root, 'Jane Doe')
+  const homes = path.join(user, '.nuphos', 'session-homes')
+  const archived = createHash('sha256').update('archived').digest('hex')
+
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(path.join(homes, archived), { recursive: true })
+  mkdirSync(path.join(homes, createHash('sha256').update('other').digest('hex')))
+  copyFileSync(
+    new URL(
+      '../../../../backend/src/lib/claude-code-preview/session-home-reclaim-job.mjs',
+      import.meta.url,
+    ),
+    path.join(root, 'session-home-reclaim-job.mjs'),
+  )
+  const env = openabEnv({
+    ...launch,
+    bundle: { ...launch.bundle, root },
+    nodeExecPath: process.execPath,
+    openabHome: path.join(root, 'openab-home'),
+    env: { ...launch.env, HOME: user },
+  })
+  const argv = jobsOf(env)?.['session-homes']
+
+  assert.ok(argv)
+  const run = spawnSync(argv[0], argv.slice(1), {
+    env: { HOME: env.HOME, PATH: '/usr/bin:/bin' },
+    input: JSON.stringify({ sessionId: 'archived' }),
+  })
+
+  assert.equal(JSON.parse(run.stdout.toString()).result, 'removed')
+  assert.equal(existsSync(path.join(homes, archived)), false)
+  assert.equal(readdirSync(homes).length, 1)
+})
+
 test('only a machine Nuphos made also runs the panel scripts the backend sends', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'bundle-'))
   const bundled = { ...launch, bundle: { ...launch.bundle, root } }
-  const node = `/usr/bin/env ELECTRON_RUN_AS_NODE=1 ${launch.nodeExecPath}`
+  const node = ['/usr/bin/env', 'ELECTRON_RUN_AS_NODE=1', launch.nodeExecPath]
 
   try {
     writeFileSync(path.join(root, 'attachment-job.mjs'), '')
     writeFileSync(path.join(root, 'panel-job.mjs'), '')
     if (process.platform === 'win32') return
 
-    const attachments = `attachments=${node} ${path.join(root, 'attachment-job.mjs')}`
+    const attachments = [...node, path.join(root, 'attachment-job.mjs')]
 
-    assert.equal(openabEnv(bundled).OPENAB_RUNTIME_JOBS, attachments)
+    assert.deepEqual(jobsOf(openabEnv(bundled)), { attachments })
     assert.equal(openabEnv(bundled).OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS, undefined)
     const env = openabEnv({ ...bundled, ownsMachine: true })
 
-    assert.equal(
-      env.OPENAB_RUNTIME_JOBS,
-      `${attachments};panel=${node} --max-old-space-size=512 ${path.join(root, 'panel-job.mjs')}`,
-    )
+    assert.deepEqual(jobsOf(env), {
+      attachments,
+      panel: [...node, '--max-old-space-size=512', path.join(root, 'panel-job.mjs')],
+    })
     assert.equal(env.OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS, '300000')
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -176,6 +279,11 @@ test('an idle agent is reaped after an hour', () => {
   assert.match(openabConfigToml(launch), /^\[pool\]\nsession_ttl_hours = 1$/mu)
 })
 
+test('only Cursor keeps a warmed agent ready (#5158)', () => {
+  assert.doesNotMatch(openabConfigToml(launch), /prewarm/u)
+  assert.match(openabConfigToml({ ...launch, provider: 'cursor' }), /^prewarm = true$/mu)
+})
+
 test('Codex keeps an isolated home, never the owner’s CODEX_HOME', () => {
   const env = agentEnv({
     ...launch,
@@ -204,11 +312,14 @@ test('an explicit default Keychain override wins over a custom terminal config',
   )
 })
 
+const loginArgv = (env: Record<string, string>) =>
+  JSON.parse(env.OPENAB_RUNTIME_LOGIN_COMMAND ?? 'null') as unknown
+
 test('tunnel sign-in uses bundled wrappers and each provider’s isolated credential directory', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'nuphos-login-wrappers-'))
   // macOS keeps the user's HOME for the Keychain; openab's own HOME stays isolated.
   const prefix =
-    process.platform === 'darwin' ? '/usr/bin/env HOME=/Users/me USERPROFILE=/Users/me ' : ''
+    process.platform === 'darwin' ? ['/usr/bin/env', 'HOME=/Users/me', 'USERPROFILE=/Users/me'] : []
 
   try {
     for (const provider of ['claude-code', 'codex'] as const) {
@@ -217,10 +328,12 @@ test('tunnel sign-in uses bundled wrappers and each provider’s isolated creden
       writeFileSync(wrapper, '')
       const env = agentLoginEnv({ ...launch, provider, bundle: { ...launch.bundle, root } })
 
-      assert.equal(
-        env.OPENAB_RUNTIME_LOGIN_COMMAND,
-        `${prefix}${launch.nodeExecPath} ${wrapper}${provider === 'codex' ? ' --install' : ''}`,
-      )
+      assert.deepEqual(loginArgv(env), [
+        ...prefix,
+        launch.nodeExecPath,
+        wrapper,
+        ...(provider === 'codex' ? ['--install'] : []),
+      ])
       assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined)
       if (provider === 'codex') {
         assert.equal(env.CODEX_EXECUTABLE, launch.cliPath)
@@ -234,7 +347,7 @@ test('tunnel sign-in uses bundled wrappers and each provider’s isolated creden
       writeFileSync(wrapper, '')
       const env = agentLoginEnv({ ...launch, provider, bundle: { ...launch.bundle, root } })
 
-      assert.equal(env.OPENAB_RUNTIME_LOGIN_COMMAND, `${prefix}${launch.nodeExecPath} ${wrapper}`)
+      assert.deepEqual(loginArgv(env), [...prefix, launch.nodeExecPath, wrapper])
       assert.equal(env.NUPHOS_AGENT_EXECUTABLE, launch.cliPath)
       assert.equal(env.NUPHOS_AGENT_HOME, launch.agentHome)
     }
@@ -243,8 +356,32 @@ test('tunnel sign-in uses bundled wrappers and each provider’s isolated creden
   }
 })
 
+// fnm keeps Node under ~/Library/Application Support, and a home can have a space too.
+test('a path with a space still offers sign-in', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'nuphos login wrappers '))
+  const node = '/Users/Jane Doe/Library/Application Support/fnm/node-versions/v22/bin/node'
+  const home = '/Users/Jane Doe'
+
+  try {
+    writeFileSync(path.join(root, 'antigravity-login.mjs'), '')
+    const env = agentLoginEnv({
+      ...launch,
+      provider: 'antigravity',
+      nodeExecPath: node,
+      bundle: { ...launch.bundle, root },
+      env: { ...launch.env, HOME: home },
+    })
+    const prefix =
+      process.platform === 'darwin' ? ['/usr/bin/env', `HOME=${home}`, `USERPROFILE=${home}`] : []
+
+    assert.deepEqual(loginArgv(env), [...prefix, node, path.join(root, 'antigravity-login.mjs')])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test(
-  'macOS sign-in without a usable HOME is left to the computer',
+  'macOS sign-in without a HOME is left to the computer',
   { skip: process.platform !== 'darwin' },
   () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nuphos-login-wrappers-'))
@@ -254,10 +391,7 @@ test(
       const bundled = { ...launch, bundle: { ...launch.bundle, root } }
 
       assert.equal(openabEnv(bundled).HOME, launch.openabHome)
-      assert.deepEqual(
-        agentLoginEnv({ ...bundled, env: { ...launch.env, HOME: '/Users/with space' } }),
-        {},
-      )
+      assert.deepEqual(agentLoginEnv({ ...bundled, env: { ...launch.env, HOME: '' } }), {})
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

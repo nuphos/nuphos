@@ -1,7 +1,28 @@
 // Turns the fixture refuses, worded as OpenAB reports Claude Code's refusals.
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 
-export function refuse(text, outOfUsage) {
+export function refuse(text, outOfUsage, turn) {
+  // A session limit after the answer began, as Claude Code's adapter ends such a turn.
+  if (text.includes('E2E_SESSION_LIMIT') && process.env.E2E_AGENT !== 'second') {
+    const update = {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'On it. ' },
+    }
+
+    turn.send({ method: 'session/update', params: { sessionId: turn.sessionId, update } })
+    throw Object.assign(
+      new Error('Internal error: You’ve hit your session limit · resets 11:10am (UTC)'),
+      { code: -32603 },
+    )
+  }
+  // #4873: the usage limit stopping Claude Code's automatic compaction, as production logged it.
+  if (text.includes('E2E_COMPACTION_LIMIT'))
+    throw Object.assign(
+      new Error(
+        `Internal error: Prompt is too long · automatic compaction failed: You've hit your weekly limit · resets Nov 25, 3am (UTC)\n> {"errorKind":"invalid_request"}`,
+      ),
+      { code: -32603 },
+    )
   // A computer's own Codex, a broken npm install: codex-acp's startup error, its CLI's stderr.
   if (
     text.includes('E2E_CODEX_BROKEN') ||
@@ -14,13 +35,25 @@ export function refuse(text, outOfUsage) {
       ),
       { code: 1001 },
     )
+  // A turn that cannot reach the API once; the next turn goes through.
+  const once = `${process.env.E2E_ACP_LOG}.failed-once`
+
+  if (text.includes('E2E_FAIL_ONCE') && !existsSync(once)) {
+    writeFileSync(once, '')
+    throw Object.assign(new Error('Internal error: API Error: Unable to connect to API (EPROTO)'), {
+      code: -32603,
+    })
+  }
   // #3160: a conversation too long for the model, on any agent.
   // #3401: Claude Code unable to reach its API, through a proxy or VPN in the way.
+  // #4037: a model the endpoint lacks, on the first agent only so the turn goes on after fallback.
   const reason = text.includes('E2E_TOO_LONG')
     ? 'Prompt is too long'
     : text.includes('E2E_API_UNREACHABLE')
       ? 'API Error: Unable to connect to API (EPROTO)'
-      : outOfUsage && 'You’ve hit your usage limit'
+      : text.includes('E2E_MODEL_NOT_FOUND') && process.env.E2E_AGENT !== 'second'
+        ? 'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-e2e-retired"}}'
+        : outOfUsage && 'You’ve hit your usage limit'
 
   if (reason) throw Object.assign(new Error(`Internal error: ${reason}`), { code: -32603 })
 }

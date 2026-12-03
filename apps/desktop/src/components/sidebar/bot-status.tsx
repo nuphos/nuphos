@@ -10,11 +10,6 @@ import type { Run } from './bot-activity'
 import type { Item } from './types'
 import type { ChannelFace } from '../../api/agent-types'
 
-/** Reading clears the neutral dot; pending questions stay in the preview. */
-function rowDot(unread: boolean): 'unread' | null {
-  return unread ? 'unread' : null
-}
-
 /**
  * The rows for one Bot's chat. While the Bot or any of its sub-agents works,
  * its face plays its idle loop. The preview line is the chat's newest post, or the
@@ -64,20 +59,40 @@ export function botChatRows({
   const typing =
     Boolean(chat.channel) &&
     chatTyping(bot?.runtimeState, chat.key.replace('agent-session:', ''), true)
-  const status =
-    busy || activity.kind === 'idle' ? undefined : <BotStatusLine activity={activity} />
+  // A question is the Inbox's and a failure the alert mark's: the preview stays the chat's newest post.
+  const status = activity.kind === 'onboarding' ? <BotStatusLine activity={activity} /> : undefined
   const previewNode = status ?? (typing ? <TypingPreview /> : undefined)
+  // A Bot with no chat yet is listed by its own session, which has no chat faces: its own face.
+  const face: ChannelFace[] | undefined =
+    faces ??
+    (bot?.conversation.avatar
+      ? [
+          {
+            id: bot.conversation.sessionId,
+            name: bot.conversation.title,
+            agent: {
+              avatar: bot.conversation.avatar,
+              avatarBackground: bot.conversation.avatarBackground,
+              provider: bot.conversation.agentRuntime,
+            },
+          },
+        ]
+      : undefined)
   const row: Item = {
     ...chat,
-    dot: rowDot(unread),
+    // Only the face says the Bot works: not the spinner its own session shows when folded.
+    foldedStatus: undefined,
+    // A question wins over an unread post, as on a chat's row; reading clears only the unread one.
+    dot: activity.kind === 'asking' ? 'waiting' : unread ? 'unread' : null,
     // The motion says "working"; the mark keeps only what asks for attention.
-    trailing: (
-      <ChatRowStatus
-        runtimeState={activity.kind === 'error' ? bot?.runtimeState : undefined}
-        dot={rowDot(unread)}
-      />
-    ),
-    ...(busy && { iconNode: <ChatIcon faces={faces} title={chat.label} sidebar looping /> }),
+    // Unset otherwise, so a pinned face can show the row's dot in its place.
+    trailing:
+      activity.kind === 'error' ? <ChatRowStatus runtimeState={bot?.runtimeState} /> : undefined,
+    // Bots draws a Bot with no chat by its face, so the loop takes that place too.
+    ...(busy && {
+      iconNode: <ChatIcon faces={face} title={chat.label} sidebar looping />,
+      ...(chat.face && { face: <ChatIcon faces={face} title={chat.label} sidebar looping /> }),
+    }),
     ...(previewNode && { previewNode }),
   }
 

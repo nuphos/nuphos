@@ -4,6 +4,22 @@ import AuthenticationServices
 struct LoginView: View {
     @Environment(AuthSession.self) private var session
     @Environment(\.colorScheme) private var colorScheme
+    #if os(iOS)
+    @AppStorage(OnboardingLanguage.preferenceKey) private var onboardingLanguage = ""
+    /// The first sign-in on this device, to Nuphos Cloud: the language picked here carries into the
+    /// onboarding a new account is shown next (`MobileOnboardingEntry`). Not when adding an account.
+    private var showsOnboardingLanguage: Bool {
+        #if DEBUG
+        if CommandLine.arguments.contains("-mobile-onboarding") ||
+            UserDefaults.standard.bool(forKey: "previewMobileOnboarding") { return true }
+        #endif
+        return onClose == nil && !session.addingAccount && session.savedAccounts.accounts.isEmpty
+            && (MobileOnboardingGate.anyServer() || NuphosAPI.baseURL == NuphosAPI.defaultBaseURL)
+    }
+    #endif
+    /// Set when the login is presented as a sheet that can be dismissed.
+    var onClose: (() -> Void)? = nil
+    var onContinueWithActiveAccount: (() -> Void)? = nil
     @AppStorage(NuphosAPI.baseURLKey) private var savedURL = ""
     @State private var path: [Screen] = []
     @State private var showingServer = false
@@ -41,12 +57,25 @@ struct LoginView: View {
                     }
                 }
                 .toolbar {
-                    if session.addingAccount, path.isEmpty {
+                    if let onClose, path.isEmpty {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button(action: onClose) { LucideIcon("x") }
+                                .accessibilityLabel("Close").disabled(signingIn)
+                        }
+                    }
+                    if session.addingAccount, onClose == nil, path.isEmpty {
                         ToolbarItem(placement: .topBarLeading) {
                             Button { Task { await session.cancelAddAccount() } } label: { LucideIcon("chevron-left") }
                                 .accessibilityLabel("Back").disabled(signingIn)
                         }
                     }
+                    #if os(iOS)
+                    if showsOnboardingLanguage {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            OnboardingLanguageMenu(selection: $onboardingLanguage)
+                        }
+                    }
+                    #endif
                     ToolbarItem(placement: .topBarTrailing) {
                         DesignButton("Server settings", image: "lucide-settings") { showingServer = true }
                             .labelStyle(.iconOnly).disabled(signingIn)
@@ -54,6 +83,11 @@ struct LoginView: View {
                 }
         }
         .tint(Theme.heading)
+        #if os(iOS)
+        .transformEnvironment(\.locale) { locale in
+            if showsOnboardingLanguage, let picked = OnboardingLanguage.picked(onboardingLanguage) { locale = picked }
+        }
+        #endif
         .sheet(isPresented: $showingServer) { LoginServerSettings() }
         .task(id: savedURL) { await loadProviders() }
         .onChange(of: path) { oldPath, newPath in
@@ -78,19 +112,15 @@ struct LoginView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 24) {
-                    VStack(spacing: 16) {
-                        Image("NuphosMark").resizable().scaledToFit().frame(width: 48, height: 48)
-                            .accessibilityHidden(true)
-                        VStack(spacing: 8) {
-                            Text("Welcome to Nuphos").font(.title.bold())
-                                .multilineTextAlignment(.center)
-                            Text("Sign in or create an account.")
-                                .font(.subheadline).foregroundStyle(Theme.body)
-                                .multilineTextAlignment(.center)
-                        }
+                    VStack(spacing: 8) {
+                        Image("NuphosLockup").resizable().scaledToFit().frame(height: 40)
+                            .accessibilityLabel("Nuphos logo")
+                        Text("Sign in or create an account.")
+                            .font(.subheadline).foregroundStyle(Theme.body)
+                            .multilineTextAlignment(.center)
                     }.padding(.top, 24)
                     if !session.savedAccounts.accounts.isEmpty || session.addingAccount || session.savedAccounts.error != nil {
-                        SavedAccountsView()
+                        SavedAccountsView(onContinueWithActiveAccount: onContinueWithActiveAccount)
                     }
                     Spacer(minLength: 24)
                     VStack(spacing: 16) {
@@ -174,7 +204,7 @@ struct LoginView: View {
                     Task { await session.signIn(provider: .google) }
                 } label: {
                     HStack(spacing: 12) {
-                        Image("GoogleSignIn").resizable().renderingMode(.template).scaledToFit().frame(width: 20, height: 20)
+                        Image("GoogleSignIn").resizable().renderingMode(.template).scaledToFit().frame(width: 16, height: 16)
                         Text("Continue with Google")
                     }.frame(maxWidth: .infinity, minHeight: 20)
                         .foregroundStyle(loginButtonLabel)
@@ -243,6 +273,15 @@ struct LoginView: View {
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+        #if os(iOS)
+        .toolbar {
+            if showsOnboardingLanguage {
+                ToolbarItem(placement: .topBarTrailing) {
+                    OnboardingLanguageMenu(selection: $onboardingLanguage)
+                }
+            }
+        }
+        #endif
         .navigationBarBackButtonHidden(signingIn)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
@@ -269,6 +308,15 @@ struct LoginView: View {
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+        #if os(iOS)
+        .toolbar {
+            if showsOnboardingLanguage {
+                ToolbarItem(placement: .topBarTrailing) {
+                    OnboardingLanguageMenu(selection: $onboardingLanguage)
+                }
+            }
+        }
+        #endif
         .scrollDismissesKeyboard(.interactively)
     }
 
@@ -489,9 +537,10 @@ private struct NativeAppleSignInButton: UIViewRepresentable {
 }
 #endif
 
-private struct LoginServerSettings: View {
+struct LoginServerSettings: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(NuphosAPI.baseURLKey) private var savedURL = ""
+    var onSave: (() -> Void)? = nil
     @State private var draft = ""
     @State private var error: String?
 
@@ -512,7 +561,7 @@ private struct LoginServerSettings: View {
                 if let error { Section { Text(error).foregroundStyle(.red) } }
                 if !savedURL.isEmpty {
                     Section {
-                        Button("Use Nuphos Cloud") { savedURL = ""; dismiss() }
+                        Button("Use Nuphos Cloud") { savedURL = ""; didSave() }
                     }
                 }
             }
@@ -535,6 +584,10 @@ private struct LoginServerSettings: View {
         var origin = URLComponents()
         origin.scheme = scheme; origin.host = host; origin.port = url.port
         savedURL = origin.url?.absoluteString ?? ""
-        dismiss()
+        didSave()
+    }
+
+    private func didSave() {
+        if let onSave { onSave() } else { dismiss() }
     }
 }

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 
 import { t } from '../../i18n'
 import { favoriteSessionId } from '../../lib/sidebarPinnedChats'
+import { gutterDot } from '../../lib/subAgentState'
 import { SIDEBAR_ITEM_SHORTCUTS } from '../../lib/teamOverviewNav'
 import {
   SIDEBAR_GROUP_GAP_CLASS,
@@ -159,9 +160,11 @@ export function SidebarSectionList({
                                 folds(section).toggleFold(item.key)
                               }}
                               className={clsx(
-                                'flex-shrink-0 inline-flex items-center justify-center w-5 h-5 rounded text-tertiary hover:text-main hover:bg-[var(--sidebar-overlay-hover)]',
-                                // Always in flow so the row never reflows; shown at rest only when folded.
-                                !folded && 'invisible group-hover:visible',
+                                'flex-shrink-0 items-center justify-center w-5 h-5 rounded text-primary/[.28] hover:text-main hover:bg-[var(--sidebar-overlay-hover)]',
+                                // Hidden controls take no width; folded rows keep their disclosure visible.
+                                folded
+                                  ? 'inline-flex'
+                                  : 'hidden group-hover:inline-flex group-focus-within:inline-flex',
                               )}
                             >
                               {folded ? (
@@ -233,6 +236,7 @@ export function SidebarSectionList({
                                 }
                                 icon={leading ?? null}
                                 revealDetail={Boolean(item.description)}
+                                dot={gutterDot(item, hidden)}
                               />
                               <RowDetail item={item} />
                             </SessionRowSurface>
@@ -247,10 +251,9 @@ export function SidebarSectionList({
                           return rowSessionId ? (
                             <div
                               key={item.key}
-                              data-task-reflow-key={item.task && !item.bot ? item.key : undefined}
+                              data-task-reflow-key={item.key}
                               className={clsx(
                                 't-collapse t-sidebar-session t-stagger relative transition-opacity duration-150',
-                                item.task && !item.bot && !item.botNested && 't-task-row',
                                 item.taskDivider && 'mt-2 border-t border-line-control/60 pt-2',
                                 archivingIds.has(rowSessionId) ? 'is-hiding' : 'is-shown',
                               )}

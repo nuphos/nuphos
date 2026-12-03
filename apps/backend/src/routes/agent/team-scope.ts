@@ -152,36 +152,7 @@ export function readTeamIdCandidate(c: Context, bodyTeamId?: unknown): string | 
 }
 
 export function normalizeCredentialSelection(input: unknown): AgentCredentialSelection {
-  if (!input || typeof input !== 'object') {
-    return {
-      awsRoleIds: [],
-      gcpServiceAccountIds: [],
-      linodeAccountIds: [],
-      hetznerAccountIds: [],
-      tencentAccountIds: [],
-      aliyunAccountIds: [],
-      volcengineAccountIds: [],
-      azureAccountIds: [],
-      huaweiAccountIds: [],
-      onpremClusterIds: [],
-      betterStackIntegrationIds: [],
-      uptimeKumaInstanceIds: [],
-      linearWorkspaceIds: [],
-      jiraSiteIds: [],
-      asanaAccountIds: [],
-      sentryAccountIds: [],
-      tailscaleClientIds: [],
-      zeaburIds: [],
-      vantaIntegrationIds: [],
-      secureframeIntegrationIds: [],
-      resendIntegrationIds: [],
-      trelloIntegrationIds: [],
-      posthogIntegrationIds: [],
-      plaudAccountIds: [],
-      deviceIds: [],
-    }
-  }
-  const raw = input as Record<string, unknown>
+  const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
 
   return {
     awsRoleIds: normalizeObjectIdList(raw.awsRoleIds, 'awsRoleIds'),
@@ -220,7 +191,15 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'posthogIntegrationIds',
     ),
     plaudAccountIds: normalizeObjectIdList(raw.plaudAccountIds, 'plaudAccountIds'),
+    figmaIntegrationIds: normalizeObjectIdList(raw.figmaIntegrationIds, 'figmaIntegrationIds'),
+    supabaseIntegrationIds: normalizeObjectIdList(
+      raw.supabaseIntegrationIds,
+      'supabaseIntegrationIds',
+    ),
+    vercelIntegrationIds: normalizeObjectIdList(raw.vercelIntegrationIds, 'vercelIntegrationIds'),
     deviceIds: normalizeStringList(raw.deviceIds, 'deviceIds'),
+    // Opt-in. Absent and [] both select nothing; this is not a team-wide connector.
+    mcpServerIds: normalizeObjectIdList(raw.mcpServerIds, 'mcpServerIds'),
     // Absent stays absent for these: undefined is team-wide reach, unlike an explicit empty list.
     githubInstallationIds: normalizeOptionalStringList(
       raw.githubInstallationIds,
@@ -244,6 +223,8 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
     instaboxAccountIds: normalizeOptionalObjectIdList(raw.instaboxAccountIds, 'instaboxAccountIds'),
     teamIdentity: normalizeProviders(raw, 'teamIdentity', ['github', 'linear'] as const),
     personalCredentialIds: normalizeProviders(raw, 'personalCredentialIds', PERSONAL_PROVIDERS),
+    ...(raw.allCredentials === true ? { allCredentials: true } : {}),
+    ...(raw.allDevices === true ? { allDevices: true } : {}),
   }
 }
 
@@ -266,20 +247,13 @@ function normalizeOptionalStringList(value: unknown, field: string): string[] | 
 }
 
 function normalizeObjectIdList(value: unknown, field: string): string[] {
-  if (value == null) return []
-  if (!Array.isArray(value)) {
-    throw new AppError(400, 'invalid_request', `${field} must be an array`)
-  }
-  const ids = new Set<string>()
+  const ids = normalizeStringList(value, field)
 
-  for (const item of value) {
-    if (typeof item !== 'string' || !/^[a-f0-9]{24}$/i.test(item)) {
-      throw new AppError(400, 'invalid_request', `${field} contains an invalid ObjectId`)
-    }
-    ids.add(item)
+  if (!ids.every((id) => /^[a-f0-9]{24}$/i.test(id))) {
+    throw new AppError(400, 'invalid_request', `${field} contains an invalid ObjectId`)
   }
 
-  return [...ids]
+  return ids
 }
 
 function normalizeStringList(value: unknown, field: string): string[] {

@@ -11,7 +11,8 @@ import { BotIdentityFields } from '../agent/BotIdentityFields'
 import { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
 import { createBotChannel } from '../channels/botChannel'
 import { BotImportDialog } from '../channels/BotImportDialog'
-import { markChannel } from '../channels/channelKind'
+import { BotTemplateDialog } from '../channels/BotTemplateDialog'
+import { BotTemplatePicker } from '../channels/BotTemplatePicker'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
@@ -19,10 +20,11 @@ import { Checkbox } from '../ui/checkbox'
 import { toast } from '../ui/toast'
 
 import { BotStartIntro } from './BotStartIntro'
+import { NewGroupChatDialog } from './NewGroupChatDialog'
 
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 
-/** "+" on Bots: a new Bot, with the face and name picked here, or a new group chat. */
+/** "+" on Bots: a new Bot, with the face and name picked here, or a new group chat with its members. */
 export function NewChatButton({
   teamId,
   onCreated,
@@ -39,6 +41,9 @@ export function NewChatButton({
   const [open, setOpen] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [groupOpen, setGroupOpen] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [template, setTemplate] = useState<{ id: string; version: string } | null>(null)
   const created = (sessionId: string) => {
     setOpen(false)
     onCreated(sessionId)
@@ -51,6 +56,7 @@ export function NewChatButton({
           firstBot={firstBot}
           visible={visible}
           onCreate={() => setOpen(true)}
+          onTemplate={() => setPickerOpen(true)}
           onImport={() => setImportOpen(true)}
         />
       ) : (
@@ -68,19 +74,7 @@ export function NewChatButton({
             <MenuItem icon={<Bot className="size-3.5" />} onClick={() => setOpen(true)}>
               {t('New Bot')}
             </MenuItem>
-            <MenuItem
-              icon={<Users className="size-3.5" />}
-              onClick={() => {
-                // An empty chat of the viewer's own: people and Bots join it from Share.
-                api.agentCreateChannel(teamId, true).then(
-                  ({ sessionId }) => {
-                    markChannel(sessionId)
-                    onCreated(sessionId)
-                  },
-                  (error: unknown) => toast.apiError(t('Could not create the group chat'), error),
-                )
-              }}
-            >
+            <MenuItem icon={<Users className="size-3.5" />} onClick={() => setGroupOpen(true)}>
               {t('New Group Chat')}
             </MenuItem>
           </MenuContent>
@@ -117,19 +111,57 @@ export function NewChatButton({
                 onCreated={created}
                 onNeedRuntime={() => setConnecting(true)}
               />
-              <Button
-                variant="ghost"
-                className="mt-3"
-                onClick={() => {
-                  setOpen(false)
-                  setImportOpen(true)
-                }}
-              >
-                {t('Import from Grok Bot…')}
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-1">
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setOpen(false)
+                    setPickerOpen(true)
+                  }}
+                >
+                  {t('Start from a template…')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setOpen(false)
+                    setImportOpen(true)
+                  }}
+                >
+                  {t('Import from Grok Bot…')}
+                </Button>
+              </div>
             </div>
           </div>
         </Modal>
+      )}
+      {groupOpen && (
+        <NewGroupChatDialog
+          teamId={teamId}
+          onClose={() => setGroupOpen(false)}
+          onCreated={(sessionId) => {
+            setGroupOpen(false)
+            onCreated(sessionId)
+          }}
+        />
+      )}
+      {pickerOpen && (
+        <BotTemplatePicker
+          onClose={() => setPickerOpen(false)}
+          onPick={(picked) => {
+            setPickerOpen(false)
+            setTemplate(picked)
+          }}
+        />
+      )}
+      {template && (
+        <BotTemplateDialog
+          key={template.id}
+          teamId={teamId}
+          template={template}
+          onClose={() => setTemplate(null)}
+          onOpen={onCreated}
+        />
       )}
       {importOpen && (
         <BotImportDialog teamId={teamId} onClose={() => setImportOpen(false)} onOpen={onCreated} />

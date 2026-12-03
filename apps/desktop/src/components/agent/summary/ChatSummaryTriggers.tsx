@@ -1,104 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import { api } from '../../../api'
 import { t } from '../../../i18n'
-import { nextOccurrencesAfter } from '../../../views/triggers/calendar/occurrences'
-import { scheduleSummary } from '../../../views/triggers/cron'
-import { Switch } from '../../ui/Switch'
+import { takeBotTriggerAsk, useBotTriggerAsks } from '../../../lib/botDetailsPanel'
 
 import { SummarySection } from './ChatSummaryRows'
-
-import type { AgentTrigger } from '../../../api/agent-trigger-types'
-
-function nextRunLabel(trigger: AgentTrigger): string {
-  // Why Nuphos paused it, when it did.
-  if (!trigger.enabled) return trigger.executionAuthorizationError ?? t('Paused')
-  if (trigger.nextRunAt)
-    return t('Next: {time}', { time: new Date(trigger.nextRunAt).toLocaleString() })
-  if (trigger.triggerType === 'webhook') return t('Waiting for webhook')
-
-  return t('No upcoming runs')
-}
+import { TriggerRow } from './TriggerRow'
+import { useTriggers } from './useTriggers'
 
 export function ChatSummaryTriggers({ teamId, sessionId }: { teamId: string; sessionId: string }) {
-  const [triggers, setTriggers] = useState<AgentTrigger[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [error, setError] = useState(false)
-  const [pending, setPending] = useState<Set<string>>(new Set())
-  const mounted = useRef(true)
-  const revision = useRef(0)
-  const updating = useRef(new Set<string>())
+  const { triggers, loaded, error, pending, toggle } = useTriggers(teamId, sessionId)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const asks = useBotTriggerAsks()
 
+  // A chat line naming a Trigger asked for it, before or after the rows loaded.
   useEffect(() => {
-    mounted.current = true
-    let active = true
-    let timer: ReturnType<typeof setTimeout>
+    const asked = takeBotTriggerAsk(triggers.map((trigger) => trigger.id))
 
-    async function refresh() {
-      try {
-        const requestedRevision = revision.current
-        const rows = await api.agentListTriggers(teamId, sessionId)
-
-        if (active && requestedRevision === revision.current && updating.current.size === 0) {
-          setTriggers(rows)
-          setLoaded(true)
-          setError(false)
-        }
-      } catch {
-        if (active) setError(true)
-      } finally {
-        if (active) timer = setTimeout(() => void refresh(), 30_000)
-      }
-    }
-    void refresh()
-
-    return () => {
-      active = false
-      mounted.current = false
-      clearTimeout(timer)
-    }
-  }, [teamId, sessionId])
-
-  async function toggle(trigger: AgentTrigger, enabled: boolean) {
-    if (updating.current.has(trigger.id)) return
-    revision.current++
-    updating.current.add(trigger.id)
-    setPending(new Set(updating.current))
-    try {
-      const updated = await api.agentUpdateTrigger(trigger.id, { enabled }, teamId)
-
-      if (mounted.current) {
-        setTriggers((current) =>
-          current.map((row) =>
-            row.id === trigger.id
-              ? {
-                  ...row,
-                  enabled: updated.enabled,
-                  // A person changed it: no reason Nuphos paused it for still applies.
-                  executionAuthorizationError: undefined,
-                  nextRunAt:
-                    enabled && row.triggerType === 'cron'
-                      ? nextOccurrencesAfter(
-                          row.cronExpression ?? '',
-                          new Date(),
-                          1,
-                          row.timeZone,
-                        )[0]?.toISOString()
-                      : null,
-                }
-              : row,
-          ),
-        )
-        setError(false)
-      }
-    } catch {
-      if (mounted.current) setError(true)
-    } finally {
-      revision.current++
-      updating.current.delete(trigger.id)
-      if (mounted.current) setPending(new Set(updating.current))
-    }
-  }
+    if (!asked) return
+    // Not cancelled on cleanup: the ask is already taken, so a rerun would lose it.
+    requestAnimationFrame(() => {
+      setOpenId(asked)
+      document.getElementById(`trigger-row-${asked}`)?.scrollIntoView({ block: 'nearest' })
+    })
+  }, [asks, triggers])
 
   return (
     <SummarySection title={t('Triggers')}>
@@ -112,19 +36,15 @@ export function ChatSummaryTriggers({ teamId, sessionId }: { teamId: string; ses
         <p className="text-xs text-tertiary">{t('Ask here to schedule recurring work.')}</p>
       )}
       {triggers.map((trigger) => (
-        <div key={trigger.id} className="flex items-start gap-3 py-2">
-          <div className="min-w-0 flex-1">
-            <p className="break-words text-[13px] text-main">{trigger.name}</p>
-            <p className="mt-1 text-xs leading-5 text-tertiary">
-              {trigger.scheduleDescription ?? scheduleSummary(trigger)}
-            </p>
-            <p className="text-xs leading-5 text-tertiary">{nextRunLabel(trigger)}</p>
-          </div>
-          <Switch
-            checked={trigger.enabled}
-            label={t('Enable {name}', { name: trigger.name })}
-            disabled={!trigger.canManage || pending.has(trigger.id)}
-            onChange={(enabled) => void toggle(trigger, enabled)}
+        // The id lets a chat line scroll to this row; Edit Bot renders the same row without it.
+        <div key={trigger.id} id={`trigger-row-${trigger.id}`}>
+          <TriggerRow
+            trigger={trigger}
+            open={openId === trigger.id}
+            busy={pending.has(trigger.id)}
+            onToggleOpen={() => setOpenId((open) => (open === trigger.id ? null : trigger.id))}
+            onToggle={(enabled) => void toggle(trigger, enabled)}
+            askHint={t('Ask here to change this trigger.')}
           />
         </div>
       ))}

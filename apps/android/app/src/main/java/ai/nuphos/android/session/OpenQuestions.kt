@@ -11,9 +11,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -102,12 +100,6 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
     private fun BotQuestion.snoozed(now: Instant) =
         request.snoozedUntil?.let { runCatching { Instant.parse(it) }.getOrNull() }?.isAfter(now) == true
 
-    /** A dismissal waiting out its Undo window, its question already hidden. */
-    var held by mutableStateOf<BotQuestion?>(null)
-        private set
-    private var holding: Pair<BotQuestion, Job>? = null
-    private val undone = mutableSetOf<String>()
-
     /** Which of the listing's questions this list shows: all of them, or a Bot's; kept for refreshes after a save. */
     private var pick: (List<AgentConversation>) -> List<BotQuestion> = BotQuestions::open
 
@@ -153,7 +145,7 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
             return
         }
         if (!connected.containsAll(ids)) {
-            failures = failures + (question.id to "Connect it in Settings → Personal Credentials first.")
+            failures = failures + (question.id to "Connect it in Connectors on Nuphos Desktop first.")
             return
         }
         val stored = storedSelection(question) ?: return
@@ -186,18 +178,22 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
      * wakes the agent that asked, which replies where it asked; no message is sent. Hidden at once;
      * if the answer is refused, the card comes back with why.
      */
-    fun answer(question: BotQuestion, text: String, scope: CoroutineScope) =
+    fun answer(question: BotQuestion, text: String, scope: CoroutineScope, inInbox: Boolean = false) =
         answer(question, if (question.request.options.orEmpty().contains(text))
             JsonValue.obj("choices" to JsonValue.Arr(listOf(JsonValue.Str(text))))
-        else JsonValue.obj("text" to JsonValue.Str(text)), scope)
+        else JsonValue.obj("text" to JsonValue.Str(text)), scope, inInbox)
 
-    /** Answers a question with [body] as its form builds it: one question's choices or text, or one per question. */
-    fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope) {
+    /**
+     * Answers a question with [body] as its form builds it: one question's choices or text, or one per question.
+     * [inInbox] tells the server it was given in the Inbox, which the chat's record of it says, as on iOS (#3548).
+     */
+    fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope, inInbox: Boolean = false) {
         answered = answered + question.id
         failures = failures - question.id
+        val sent = if (inInbox && body is JsonValue.Obj) JsonValue.Obj(body.value + ("answeredIn" to JsonValue.Str("inbox"))) else body
         scope.launch {
             try {
-                source.answer(question.sessionId, question.request.id, body)
+                source.answer(question.sessionId, question.request.id, sent)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -232,34 +228,13 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
     }
 
     /**
-     * Dismisses a question: hidden at once, and after [holdMs], the Inbox's Undo window, closed with
-     * [reason] for the agent that asked. A newer dismissal, or leaving, sends the one held at once.
+     * Dismisses a question: hidden at once and closed with [reason] for the agent that asked.
      * If the server refuses, the card comes back with why.
      */
-    fun dismiss(question: BotQuestion, reason: String?, scope: CoroutineScope, holdMs: Long = 0) {
-        holding?.second?.cancel()
+    fun dismiss(question: BotQuestion, reason: String?, scope: CoroutineScope) {
         answered = answered + question.id
         failures = failures - question.id
-        undone -= question.id
-        val job = scope.launch {
-            try {
-                delay(holdMs)
-            } finally {
-                if (holding?.first == question) { holding = null; held = null }
-                if (!undone.remove(question.id)) withContext(NonCancellable) { sendDismissal(question, reason) }
-            }
-        }
-        if (holdMs > 0) { holding = question to job; held = question }
-    }
-
-    /** Takes back the dismissal still held: its question is back, and nothing is sent. */
-    fun undo() {
-        val (question, job) = holding ?: return
-        holding = null
-        held = null
-        undone += question.id
-        answered = answered - question.id
-        job.cancel()
+        scope.launch { withContext(NonCancellable) { sendDismissal(question, reason) } }
     }
 
     private suspend fun sendDismissal(question: BotQuestion, reason: String?) {
@@ -270,10 +245,5 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
             answered = answered - question.id
             failures = failures + (question.id to ChannelSession.postFailureMessage(e))
         }
-    }
-
-    companion object {
-        /** How long an Inbox dismissal waits, its question already gone, before it is sent. */
-        const val UNDO_MS = 5_000L
     }
 }

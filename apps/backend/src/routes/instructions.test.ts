@@ -2,14 +2,16 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { agentRuns } from '@/lib/agent/run-admission'
 import { errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useModels } from '@/lib/test/doubles/models'
 import { createFakeInstructionsCollection } from '@/lib/test/fake-instructions-collection'
 
-import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { NuphosTeamRole } from '@/lib/identity'
 import type { TeamAuthVariables } from '@/middleware/auth'
+import type { AgentRun } from '@/routes/agent/types'
 import type { ConversationTeamAuthVariables } from '@/routes/teams/conversation-auth'
 
 const TEAM_ID = new ObjectId().toHexString()
@@ -17,18 +19,19 @@ const collection = createFakeInstructionsCollection()
 let currentUserId = 'admin-user'
 let currentRole: NuphosTeamRole = 'ADMINISTRATOR'
 
-type ConversationTurn = { key?: string; origin?: AgentSessionOrigin } | null
+// The runtime conversation the request comes from, and the turn of it that runs.
+type ConversationTurn = { run?: 'here' | 'elsewhere' } | null
 let conversationTurn: ConversationTurn = null
 
 useModels({ agentInstructions: () => collection })
 useAgentDb({
-  getConversationBySessionId: async (sessionId) => ({
-    sessionId,
-    claudeCodePreviewContext: {
-      activeTurnKey: conversationTurn?.key,
-      activeTurnOrigin: conversationTurn?.origin,
-    },
-  }),
+  getConversationBySessionId: async (sessionId) => ({ sessionId, userId: 'owner' }),
+})
+useAgentRunStore({
+  getActiveAgentRunForSession: async (userId, sessionId) =>
+    conversationTurn?.run === 'elsewhere' && userId === 'owner' && sessionId === 'conv-1'
+      ? { streamId: 'stream-1', startedAt: null, actorUserId: null, runtimeOwned: true }
+      : null,
 })
 
 const { instructionsRoutes } = await import('@/routes/instructions')
@@ -182,26 +185,37 @@ describe('instructions API', () => {
     expect((await create({ scope: 'team', title: 'overflow', content: 'x' })).status).toBe(422)
   })
 
-  test('runtime conversations change instructions only during a live user turn', async () => {
-    const refusedTurns: ConversationTurn[] = [
-      { key: 'turn-1', origin: 'trigger' },
-      { origin: 'user' },
-      {},
-    ]
+  test('runtime conversations change instructions only during a live turn', async () => {
+    conversationTurn = {}
+    expect((await app.request('/')).status).toBe(200)
+    const refused = await create({ scope: 'personal', title: 't', content: 'x' })
 
-    for (const turn of refusedTurns) {
-      conversationTurn = turn
-      expect((await app.request('/')).status).toBe(200)
-      const refused = await create({ scope: 'personal', title: 't', content: 'x' })
-
-      expect(refused.status).toBe(403)
-      expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
-        'instructions_user_conversation_required',
-      )
-    }
+    expect(refused.status).toBe(403)
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
+      'instructions_active_turn_required',
+    )
     expect(collection.docs).toHaveLength(0)
 
-    conversationTurn = { key: 'turn-4', origin: 'user' }
+    // A turn on another replica.
+    conversationTurn = { run: 'elsewhere' }
     expect((await create({ scope: 'personal', title: 't', content: 'x' })).status).toBe(201)
+  })
+
+  test('a turn the runtime carries on by itself, after a deploy handed it over, can change instructions', async () => {
+    conversationTurn = { run: 'here' }
+    // What a new backend opens for the output of a turn it adopted: the runtime's, with no
+    // interactive turn behind it.
+    agentRuns.set('adopted', { sessionId: 'conv-1', done: false, runtimeOwned: true } as AgentRun)
+    try {
+      expect((await create({ scope: 'personal', title: 't', content: 'x' })).status).toBe(201)
+      agentRuns.set('adopted', { sessionId: 'conv-1', done: true, runtimeOwned: true } as AgentRun)
+      expect((await create({ scope: 'personal', title: 'u', content: 'x' })).status).toBe(403)
+      // Another conversation's turn, even the same owner's, does not open this one.
+      agentRuns.set('other', { sessionId: 'conv-2', done: false, runtimeOwned: true } as AgentRun)
+      expect((await create({ scope: 'personal', title: 'v', content: 'x' })).status).toBe(403)
+    } finally {
+      agentRuns.delete('adopted')
+      agentRuns.delete('other')
+    }
   })
 })

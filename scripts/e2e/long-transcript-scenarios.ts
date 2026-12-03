@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 import { client } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, send } from './ui.ts'
+import { newTask, openRow, send } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -58,11 +58,13 @@ async function sessionFor(stack: Stack, marker: string) {
 }
 
 // textContent: innerText leaves out off-screen messages never painted (content-visibility: auto).
+// The chat on screen: one opened before stays in the page, hidden.
 const transcript = (page: Page) =>
   page.evaluate(
     () =>
-      document.querySelector('.user-message-bubble')?.closest('.flex.flex-col.gap-4')
-        ?.textContent ?? '',
+      [...document.querySelectorAll('.user-message-bubble')]
+        .find((bubble) => bubble.checkVisibility())
+        ?.closest('.flex.flex-col.gap-4')?.textContent ?? '',
   )
 
 export const longTranscriptScenarios: Scenario[] = [
@@ -77,18 +79,14 @@ export const longTranscriptScenarios: Scenario[] = [
       storeHistory(stack.mongoUri, session.sessionId, session.userId)
       // Away and back, as a person returns to it: it catches up on what the server now holds.
       await newTask(page)
-      // On the new Task, its title shows only in the sidebar row.
-      await page
-        .getByText('Open the long history E2E_DELIVERY:long-0', { exact: true })
-        .first()
-        .click()
+      await openRow(page, 'Open the long history E2E_DELIVERY:long-0')
       await page.getByText(filler(EARLIER - 1), { exact: true }).waitFor()
       // The turn ends with the stored tail of a transcript longer than it reads back.
       await send(page, 'After the long history E2E_DELIVERY:long-1')
       await page.getByText('ACK E2E_DELIVERY:long-1').waitFor()
       await page.screenshot({ path: `${artifacts}/long-transcript-after-turn.png` })
       // Page back until the conversation's start is shown: the pager leaves only then.
-      const pager = page.locator('[data-earlier-messages]')
+      const pager = page.locator('[data-earlier-messages]:visible')
       const more = page.getByRole('button', { name: 'Load earlier messages' })
 
       await until('every earlier page to load', async () => {

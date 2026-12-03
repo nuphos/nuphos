@@ -34,13 +34,16 @@
     <string name="chat_triggers_load_failed">No se pudieron cargar los disparadores</string>
     <string name="chat_triggers_update_failed">No se pudo actualizar el disparador</string>
     <string name="chat_triggers_title">Disparadores</string>
-    <string name="chat_triggers_empty">Pide al agente que programe tareas recurrentes en esta conversación.</string>
+    <string name="chat_triggers_empty">Pide aquí que se programen trabajos recurrentes.</string>
     <string name="chat_trigger_paused">En pausa</string>
     <string name="chat_trigger_next_run">Próxima: %1$s</string>
     <string name="chat_trigger_waiting_webhook">Esperando webhook</string>
     <string name="chat_trigger_no_upcoming_runs">No hay ejecuciones próximas</string>
     <string name="chat_trigger_enable">Activar %1$s</string>
     <string name="chat_triggers_refresh">Actualizar</string>
+    <string name="chat_trigger_edit">Editar</string>
+    <string name="chat_trigger_edit_draft">"Edita tu disparador “%1$s”: "</string>
+    <string name="chat_trigger_ask_to_change">Pide aquí que se cambie este disparador.</string>
     <string name="chat_image_preparing">Preparando imagen…</string>
     <string name="chat_image_share">Compartir imagen</string>
     <string name="chat_image_saved">Guardado en Pictures/Nuphos</string>
@@ -128,8 +131,15 @@
     <string name="chat_retry_steering">Reintentar redirección</string>
     <string name="chat_attachment_message">Mensaje con adjuntos</string>
     <string name="chat_upload_preparing">Preparando la subida…</string>
-    <string name="chat_upload_progress">Subiendo %1$d / %2$d bytes</string>
+    <string name="chat_upload_progress">Subiendo %1$s de %2$s</string>
+    <plurals name="chat_byte_count">
+        <item quantity="one">%1$s byte</item>
+        <item quantity="many">%1$s bytes</item>
+        <item quantity="other">%1$s bytes</item>
+    </plurals>
+    <string name="chat_byte_count_unit">%1$s %2$s</string>
     <string name="chat_upload_checking">Comprobando los archivos subidos…</string>
+    <string name="chat_upload_sending">Enviando…</string>
     <string name="chat_upload_ready">Archivos listos</string>
     <string name="chat_upload_cancel">Cancelar subida</string>
     <string name="chat_upload_retry">Reintentar mensaje con adjuntos</string>
@@ -139,7 +149,7 @@
     <string name="chat_always_allow_title">Permitir siempre</string>
     <string name="chat_always_allow_body">Los comandos que coincidan con esta descripción se ejecutarán sin preguntar.</string>
     <string name="chat_allow">Permitir</string>
-    <string name="chat_agent_fallback_title">Agente</string>
+    <string name="chat_agent_fallback_title">Tarea</string>
     <string name="chat_memory_updated">Memoria actualizada</string>
     <string name="chat_reasoning_thinking">Pensando…</string>
     <string name="chat_reasoning_thought">Pensó</string>
@@ -184,14 +194,11 @@
         <item quantity="one">· %1$d llamada · En curso</item>
         <item quantity="other">· %1$d llamadas · En curso</item>
     </plurals>
-    <plurals name="chat_work_duration_steps">
-        <item quantity="one">Trabajó durante %1$d s · %2$d paso</item>
-        <item quantity="other">Trabajó durante %1$d s · %2$d pasos</item>
-    </plurals>
-    <plurals name="chat_work_steps">
-        <item quantity="one">Trabajó en %1$d paso</item>
-        <item quantity="other">Trabajó en %1$d pasos</item>
-    </plurals>
+    <string name="chat_work_duration">Trabajó durante %1$s</string>
+    <string name="chat_work">Trabajó</string>
+    <string name="tool_card_open">Abrir</string>
+    <string name="tool_card_document">Documento</string>
+    <string name="tool_card_code">Código</string>
     <string name="chat_share_access_invited">Solo las personas invitadas</string>
     <string name="chat_share_access_view">El equipo puede ver</string>
     <string name="chat_share_access_reply">El equipo puede ver y responder</string>
@@ -206,6 +213,25 @@
     <string name="chat_summary_background">Background work</string>
     <string name="chat_summary_command">Comando</string>
     <string name="chat_summary_running">En curso</string>
-    <string name="chat_summary_open">Resumen del agente</string>
+    <string name="chat_summary_open">Resumen de la tarea</string>
     <string name="chat_summary_output_truncated">Se ha ocultado la salida anterior.</string>
+    <string name="chat_summary_changes">Cambios</string>
+    <string name="chat_summary_children">Subtareas</string>
+    <string name="chat_summary_files">Archivos</string>
+    <string name="chat_summary_triggers">Disparadores</string>
+    <string name="chat_summary_no_triggers">Pide aquí que se programen trabajos recurrentes.</string>
+    <string name="chat_summary_idle">Inactivo</string>
+    <string name="chat_bot_details_title">Detalles del bot</string>
+    <string name="chat_bot_state_waiting">%1$d necesita tu respuesta</string>
+    <string name="chat_bot_state_running">%1$d en ejecución</string>
+    <string name="chat_summary_idle_since">Inactivo · %1$s</string>
+    <string name="chat_bot_details_no_triggers">Pide aquí que se programen trabajos recurrentes.</string>
+    <string name="chat_summary_paused">En pausa</string>
+    <string name="chat_bot_instructions">Instrucciones del bot</string>
+    <string name="chat_bot_instructions_edit">Editar instrucciones</string>
+    <string name="chat_bot_instructions_none">Todavía ninguno</string>
+    <string name="chat_dock_browser_tabs">Dock</string>
+    <string name="chat_dock_open_address">Abrir %1$s</string>
+    <string name="chat_dock_untitled_tab">Sin título</string>
+    <string name="chat_dock_close_tab">Cerrar pestaña</string>
 </resources>

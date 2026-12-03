@@ -3,12 +3,17 @@ import { runtimeTypingIn, runtimeTurnActive } from '../../lib/runtimeExecution.t
 import { subAgentState } from '../../lib/subAgentState.ts'
 import { activityOf } from '../sidebar/bot-activity.ts'
 
+import { pendingToolApprovals } from './toolApprovals.ts'
+
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 import type { Run } from '../sidebar/bot-activity.ts'
 
 /** What a run is doing right now, as specific as its runtime says. */
 export type Step =
-  { kind: 'command'; command: string } | { kind: 'tool'; title: string } | { kind: 'thinking' }
+  | { kind: 'command'; command: string }
+  | { kind: 'tool'; title: string }
+  | { kind: 'plan'; title: string }
+  | { kind: 'thinking' }
 
 /**
  * What a Bot's chat says the Bot is doing, from the same reading as its row in
@@ -32,6 +37,8 @@ export function stepOf(runtimeState: RuntimeExecution | undefined): Step {
   const tool = tools.find((item) => RUNNING.has(item.status ?? '') && item.title)
 
   if (tool?.title) return { kind: 'tool', title: oneLine(tool.title) }
+  if (runtimeState?.phase === 'plan' && runtimeState.label)
+    return { kind: 'plan', title: runtimeState.label }
 
   return { kind: 'thinking' }
 }
@@ -58,9 +65,16 @@ function reasonOf(bot: Run, kids: Run[], channelId: string): 'chat' | 'report' |
 export function botWorkOf(bot: Run | undefined, kids: Run[], channelId: string): BotWork | null {
   const working = activeKids(kids)
   // Every open question of the Bot and the agents under it, the oldest first.
-  const open = [...(bot ? [bot] : []), ...kids]
-    .flatMap((run) => attentionInputRequests(run.conversation))
-    .sort((a, b) => a.askedAt.localeCompare(b.askedAt))
+  // A tool call the Bot's turn waits on is asked too, by its title.
+  const approvals = pendingToolApprovals(bot?.runtimeState).map((approval) => ({
+    id: approval.toolCallId,
+    question: approval.title,
+    askedAt: new Date(approval.at).toISOString(),
+  }))
+  const open = [
+    ...approvals,
+    ...[...(bot ? [bot] : []), ...kids].flatMap((run) => attentionInputRequests(run.conversation)),
+  ].sort((a, b) => a.askedAt.localeCompare(b.askedAt))
   const oldest = open.at(0)
 
   if (oldest)

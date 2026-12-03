@@ -1,14 +1,14 @@
 use crate::acp::connection::{AcpConnection, AcpRequestError, SessionActivity};
 use crate::acp::protocol::{ConfigOption, JsonRpcError};
 use crate::acp::session_credentials::{
-    try_write_session_credentials, write_session_credentials, SESSION_CREDENTIALS_DIR_ENV,
-    SESSION_CREDENTIALS_META_KEY,
+    try_write_session_credentials, SESSION_CREDENTIALS_DIR_ENV, SESSION_CREDENTIALS_META_KEY,
 };
 use crate::acp::startup::{spawn_initialized, AgentCommand, LOCKED_STATE_RETRY_DELAYS};
 use crate::config::AgentConfig;
 use anyhow::{anyhow, Result};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::{Mutex, OwnedSemaphorePermit, RwLock, Semaphore};
 use tokio::time::Instant;
@@ -81,8 +81,23 @@ struct PoolState {
     session_meta: HashMap<String, serde_json::Value>,
 }
 
+/// Assign revisions while holding the pool lock; serialize each file's writes outside it.
+#[derive(Default)]
+struct OrderedFile {
+    next: AtomicU64,
+    written: std::sync::Mutex<u64>,
+}
+
+impl OrderedFile {
+    fn snapshot<T>(&self, value: T) -> (u64, T) {
+        (self.next.fetch_add(1, Ordering::Relaxed) + 1, value)
+    }
+}
+
+type MapSnapshot = (u64, HashMap<String, String>);
+
 pub struct SessionPool {
-    state: RwLock<PoolState>,
+    state: Arc<RwLock<PoolState>>,
     config: AgentConfig,
     max_sessions: usize,
     /// Bounds active plus initializing sessions. Per-thread `creating` gates
@@ -93,10 +108,89 @@ pub struct SessionPool {
     hung_threshold_secs: u64,
     mapping_path: PathBuf,
     meta_path: PathBuf,
+    mapping_order: Arc<OrderedFile>,
+    meta_order: Arc<OrderedFile>,
     credentials_root: PathBuf,
+    credentials_locks: std::sync::Mutex<HashMap<String, std::sync::Weak<Mutex<()>>>>,
     default_config_options: HashMap<String, String>,
     session_registrar: Option<Arc<dyn crate::acp_mcp::SessionTokenRegistrar>>,
     facade_url: Option<String>,
+    /// `[pool] prewarm`: the agent kept ready for the next session.
+    spare: Option<Arc<Spare>>,
+}
+
+/// `meta` plus, under `ai.nuphos/spawnEnv`, what the session's spawn env adds to the pool's:
+/// a spare started before the session takes it from its first session/new or load.
+fn with_spawn_env(
+    meta: Option<serde_json::Value>,
+    spawn_env: &HashMap<String, String>,
+    pool_env: &HashMap<String, String>,
+) -> serde_json::Value {
+    let added: serde_json::Map<String, serde_json::Value> = spawn_env
+        .iter()
+        .filter(|(name, value)| pool_env.get(*name) != Some(*value))
+        .map(|(name, value)| (name.clone(), serde_json::Value::String(value.clone())))
+        .collect();
+    let mut meta = match meta {
+        Some(serde_json::Value::Object(meta)) => meta,
+        _ => serde_json::Map::new(),
+    };
+    meta.insert(
+        "ai.nuphos/spawnEnv".to_string(),
+        serde_json::Value::Object(added),
+    );
+    serde_json::Value::Object(meta)
+}
+
+/// One agent process, started and initialized before any session needs it (#5158).
+/// It is no session's yet, so it counts against no limit; dropping it kills its group.
+struct Spare {
+    slot: Mutex<Option<AcpConnection>>,
+    command: String,
+    args: Vec<String>,
+    working_dir: String,
+    env: HashMap<String, String>,
+    inherit_env: Vec<String>,
+}
+
+impl Spare {
+    /// Starts the next spare unless one is ready, or starting (it holds the slot).
+    fn refill(self: &Arc<Self>) {
+        let spare = Arc::clone(self);
+        tokio::spawn(async move {
+            let mut slot = spare.slot.lock().await;
+            if slot.as_ref().is_some_and(AcpConnection::alive) {
+                return;
+            }
+            let _ = std::fs::create_dir_all(&spare.working_dir);
+            match spawn_initialized(
+                &AgentCommand {
+                    command: &spare.command,
+                    args: &spare.args,
+                    working_dir: &spare.working_dir,
+                    env: &spare.env,
+                    inherit_env: &spare.inherit_env,
+                },
+                &LOCKED_STATE_RETRY_DELAYS,
+            )
+            .await
+            {
+                Ok(conn) => *slot = Some(conn),
+                Err(error) => {
+                    warn!(error = %format!("{error:#}"), "could not start the spare agent")
+                }
+            }
+        });
+    }
+
+    /// The ready spare, if any; one still starting is not waited for.
+    fn take(&self) -> Option<AcpConnection> {
+        self.slot
+            .try_lock()
+            .ok()?
+            .take()
+            .filter(AcpConnection::alive)
+    }
 }
 
 type CancelHandle = (Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>, String);
@@ -124,6 +218,15 @@ fn remove_if_same_handle<T>(
     } else {
         None
     }
+}
+
+/// Env is read when the agent spawns. Credentials refreshed through
+/// files on every prompt are left out, so only a real change, such as a new setting, respawns.
+fn env_changed(
+    started: Option<&serde_json::Value>,
+    session_meta: Option<&serde_json::Value>,
+) -> bool {
+    super::connection::meta_stable_env(session_meta).is_some_and(|env| Some(&env) != started)
 }
 
 /// Whether `declared` names different MCP servers than the agent was started with.
@@ -536,20 +639,58 @@ impl SessionPool {
         expected: &serde_json::Value,
         credentials: serde_json::Value,
     ) -> Result<()> {
+        // The per-session lock orders all writes to this credentials directory without
+        // making unrelated state probes wait for the filesystem.
+        let lock = self.credentials_lock(thread_id);
+        let guard = lock.lock_owned().await;
+        let (previous, next) = {
+            let mut state = self.state.write().await;
+            let meta = state
+                .session_meta
+                .get_mut(thread_id)
+                .filter(|meta| meta.is_object())
+                .ok_or_else(|| anyhow!("No session to refresh"))?;
+            if &meta[SESSION_CREDENTIALS_META_KEY] != expected {
+                return Err(anyhow!("Session credentials changed since this refresh"));
+            }
+            let previous = meta.clone();
+            let mut next = previous.clone();
+            next[SESSION_CREDENTIALS_META_KEY] = credentials;
+            *meta = next.clone();
+            (previous, next)
+        };
+        // The detached task finishes the write and any rollback even if its caller is
+        // cancelled. The owned per-session guard remains held until both complete.
+        let state = Arc::clone(&self.state);
+        let root = self.credentials_root.clone();
+        let thread_id = thread_id.to_string();
+        tokio::spawn(async move {
+            let (result, _guard) =
+                Self::write_credentials(root, thread_id.clone(), Some(next.clone()), guard).await;
+            match result {
+                Ok(_) => Ok(()),
+                Err(error) => {
+                    let mut state = state.write().await;
+                    if let Some(meta) = state.session_meta.get_mut(&thread_id) {
+                        if *meta == next {
+                            *meta = previous;
+                        }
+                    }
+                    Err(error.into())
+                }
+            }
+        })
+        .await
+        .map_err(anyhow::Error::from)?
+    }
+
+    /// Takes the changed standing instructions the session's latest prompt carries, so a
+    /// later prompt that brings no session meta, or a restore, cannot deliver them again.
+    pub async fn take_instructions_update(&self, thread_id: &str) -> Option<String> {
         let mut state = self.state.write().await;
-        let meta = state
-            .session_meta
-            .get_mut(thread_id)
-            .filter(|meta| meta.is_object())
-            .ok_or_else(|| anyhow!("No session to refresh"))?;
-        if &meta[SESSION_CREDENTIALS_META_KEY] != expected {
-            return Err(anyhow!("Session credentials changed since this refresh"));
-        }
-        let mut next = meta.clone();
-        next[SESSION_CREDENTIALS_META_KEY] = credentials;
-        try_write_session_credentials(&self.credentials_root, thread_id, Some(&next))?;
-        *meta = next;
-        Ok(())
+        let meta = state.session_meta.get_mut(thread_id)?.as_object_mut()?;
+        let update = meta.remove(super::connection::INSTRUCTIONS_UPDATE_META_KEY)?;
+        update.as_str().map(str::to_owned)
     }
 
     pub async fn execution_snapshot(&self, thread_id: &str) -> serde_json::Value {
@@ -591,7 +732,7 @@ impl SessionPool {
         let suspended = Self::load_mapping(&mapping_path);
         let session_workdirs = Self::load_mapping(&meta_path);
         Self {
-            state: RwLock::new(PoolState {
+            state: Arc::new(RwLock::new(PoolState {
                 active: HashMap::new(),
                 admission_permits: HashMap::new(),
                 cancel_handles: HashMap::new(),
@@ -606,18 +747,43 @@ impl SessionPool {
                 session_workdirs,
                 session_mcp_servers: HashMap::new(),
                 session_meta: HashMap::new(),
-            }),
+            })),
             config,
             max_sessions,
             admission: Arc::new(Semaphore::new(max_sessions)),
             hung_threshold_secs,
             mapping_path,
             meta_path,
+            mapping_order: Arc::new(OrderedFile::default()),
+            meta_order: Arc::new(OrderedFile::default()),
             credentials_root,
+            credentials_locks: std::sync::Mutex::new(HashMap::new()),
             default_config_options,
             session_registrar: None,
             facade_url: None,
+            spare: None,
         }
+    }
+
+    /// `[pool] prewarm`: keep one initialized agent ready and give it to the next new or
+    /// restored session, instead of starting one while the user waits.
+    pub fn with_prewarm(mut self, prewarm: bool) -> Self {
+        if !prewarm {
+            return self;
+        }
+        let mut env = self.config.env.clone();
+        env.insert("NUPHOS_PREWARM".to_string(), "1".to_string());
+        let spare = Arc::new(Spare {
+            slot: Mutex::new(None),
+            command: self.config.command.clone(),
+            args: self.config.args.clone(),
+            working_dir: self.config.working_dir.clone(),
+            env,
+            inherit_env: self.config.inherit_env.clone(),
+        });
+        spare.refill();
+        self.spare = Some(spare);
+        self
     }
 
     /// Wire the facade session-token registrar + facade URL, set by the root
@@ -650,36 +816,88 @@ impl SessionPool {
         }
     }
 
-    fn save_mapping(&self, persisted: &HashMap<String, String>) {
-        let data = match serde_json::to_string_pretty(persisted) {
-            Ok(d) => d,
-            Err(e) => {
-                warn!(error = %e, "failed to serialize thread mapping");
-                return;
-            }
-        };
-        let tmp = self.mapping_path.with_extension("json.tmp");
-        if let Err(e) =
-            std::fs::write(&tmp, &data).and_then(|_| std::fs::rename(&tmp, &self.mapping_path))
+    fn credentials_lock(&self, thread_id: &str) -> Arc<Mutex<()>> {
+        let mut locks = self
+            .credentials_locks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        locks.retain(|_, lock| lock.strong_count() > 0);
+        if let Some(lock) = locks.get(thread_id).and_then(std::sync::Weak::upgrade) {
+            return lock;
+        }
+        let lock = Arc::new(Mutex::new(()));
+        locks.insert(thread_id.to_string(), Arc::downgrade(&lock));
+        lock
+    }
+
+    async fn write_credentials(
+        root: PathBuf,
+        thread_id: String,
+        meta: Option<serde_json::Value>,
+        guard: tokio::sync::OwnedMutexGuard<()>,
+    ) -> (
+        std::io::Result<Option<PathBuf>>,
+        Option<tokio::sync::OwnedMutexGuard<()>>,
+    ) {
+        match tokio::task::spawn_blocking(move || {
+            let result = try_write_session_credentials(&root, &thread_id, meta.as_ref());
+            (result, guard)
+        })
+        .await
         {
-            warn!(path = %self.mapping_path.display(), error = %e, "failed to persist thread mapping");
+            Ok((result, guard)) => (result, Some(guard)),
+            Err(error) => (Err(std::io::Error::other(error)), None),
         }
     }
 
-    fn save_meta(&self, workdirs: &HashMap<String, String>) {
-        let data = match serde_json::to_string_pretty(workdirs) {
-            Ok(d) => d,
-            Err(e) => {
-                warn!(error = %e, "failed to serialize session metadata");
+    fn snapshot_mapping(&self, persisted: &HashMap<String, String>) -> MapSnapshot {
+        self.mapping_order.snapshot(persisted.clone())
+    }
+
+    fn snapshot_meta(&self, workdirs: &HashMap<String, String>) -> MapSnapshot {
+        self.meta_order.snapshot(workdirs.clone())
+    }
+
+    async fn write_snapshot(path: PathBuf, order: Arc<OrderedFile>, (seq, snapshot): MapSnapshot) {
+        let task = tokio::task::spawn_blocking(move || {
+            let mut written = order.written.lock().unwrap_or_else(|e| e.into_inner());
+            if seq <= *written {
                 return;
             }
-        };
-        let tmp = self.meta_path.with_extension("json.tmp");
-        if let Err(e) =
-            std::fs::write(&tmp, &data).and_then(|_| std::fs::rename(&tmp, &self.meta_path))
-        {
-            warn!(path = %self.meta_path.display(), error = %e, "failed to persist session metadata");
+            let result = serde_json::to_string_pretty(&snapshot)
+                .map_err(std::io::Error::other)
+                .and_then(|data| {
+                    let tmp = path.with_extension("json.tmp");
+                    std::fs::write(&tmp, data).and_then(|_| std::fs::rename(&tmp, &path))
+                });
+            match result {
+                Ok(()) => *written = seq,
+                Err(error) => {
+                    warn!(path = %path.display(), %error, "failed to persist session state")
+                }
+            }
+        });
+        if let Err(error) = task.await {
+            warn!(%error, "session state writer failed");
         }
+    }
+
+    async fn save_mapping(&self, snapshot: MapSnapshot) {
+        Self::write_snapshot(
+            self.mapping_path.clone(),
+            Arc::clone(&self.mapping_order),
+            snapshot,
+        )
+        .await;
+    }
+
+    async fn save_meta(&self, snapshot: MapSnapshot) {
+        Self::write_snapshot(
+            self.meta_path.clone(),
+            Arc::clone(&self.meta_order),
+            snapshot,
+        )
+        .await;
     }
 
     /// Reserve one pool slot before any ACP process is spawned.
@@ -706,6 +924,7 @@ impl SessionPool {
             return Ok(permit);
         }
 
+        let mut mapping = None;
         if let Some((key, expected_conn, _, sid)) = eviction_candidate {
             // The candidate was idle when scanned, but it may have started a
             // turn since then. Never evict a connection that is busy now.
@@ -744,7 +963,7 @@ impl SessionPool {
                 } else {
                     state.persisted.remove(&key);
                 }
-                self.save_mapping(&state.persisted);
+                mapping = Some(self.snapshot_mapping(&state.persisted));
             } else {
                 warn!(evicted = %crate::redact::redact_session_ids(&key), "pool full but eviction candidate changed before removal");
             }
@@ -756,9 +975,14 @@ impl SessionPool {
             );
         }
 
-        Arc::clone(&self.admission)
+        let permit = Arc::clone(&self.admission)
             .try_acquire_owned()
-            .map_err(|_| SessionStartError::PoolExhausted(self.max_sessions))
+            .map_err(|_| SessionStartError::PoolExhausted(self.max_sessions));
+        drop(state);
+        if let Some(mapping) = mapping {
+            self.save_mapping(mapping).await;
+        }
+        permit
     }
 
     /// Check if session state exists for this thread (active, suspended, or persisted).
@@ -795,21 +1019,25 @@ impl SessionPool {
         .await
     }
 
-    /// Removes an idle live connection whose MCP declaration is out of date, keeping its
+    /// Removes an idle live connection whose MCP declaration or env is out of date, keeping its
     /// native session resumable and its admission slot for the replacement spawn.
     /// Returns that session id, or `None` and leaves the agent running when nothing changed,
     /// it cannot resume its session, or a turn is still live.
-    async fn suspend_for_mcp_change(
+    async fn suspend_for_context_change(
         &self,
         thread_id: &str,
         handle: &Arc<Mutex<AcpConnection>>,
         declared: &[serde_json::Value],
+        session_meta: Option<&serde_json::Value>,
     ) -> Option<String> {
         let mut state = self.state.write().await;
         let conn = handle.try_lock().ok()?;
         let sid = conn.acp_session_id.clone()?;
         // Without session/load the replacement would start a new conversation.
-        if !conn.supports_load_session || !mcp_declaration_changed(&conn.mcp_servers, declared) {
+        if !conn.supports_load_session
+            || !(mcp_declaration_changed(&conn.mcp_servers, declared)
+                || env_changed(conn.stable_env.as_ref(), session_meta))
+        {
             return None;
         }
         drop(conn);
@@ -827,9 +1055,11 @@ impl SessionPool {
             return None;
         }
         remove_if_same_handle(&mut state.active, thread_id, handle)?;
-        info!(thread_id = %crate::redact::redact_session_ids(thread_id), "MCP servers changed, respawning idle session");
+        info!(thread_id = %crate::redact::redact_session_ids(thread_id), "MCP servers or env changed, respawning idle session");
         suspend_entry(&mut state, thread_id, &sid);
-        self.save_mapping(&state.persisted);
+        let mapping = self.snapshot_mapping(&state.persisted);
+        drop(state);
+        self.save_mapping(mapping).await;
         Some(sid)
     }
 
@@ -848,7 +1078,9 @@ impl SessionPool {
         if let Some(sid) = sid {
             info!(thread_id = %crate::redact::redact_session_ids(thread_id), "agent lost its session, restoring it");
             suspend_entry(&mut state, thread_id, &sid);
-            self.save_mapping(&state.persisted);
+            let mapping = self.snapshot_mapping(&state.persisted);
+            drop(state);
+            self.save_mapping(mapping).await;
         }
     }
 
@@ -873,6 +1105,8 @@ impl SessionPool {
         restore_only: bool,
     ) -> Result<bool, SessionStartError> {
         let working_dir_override = working_dir_override.or_else(|| meta_working_dir(session_meta));
+        let credentials_lock = self.credentials_lock(thread_id);
+        let credentials_guard = Arc::clone(&credentials_lock).lock_owned().await;
         let create_gate = {
             let mut state = self.state.write().await;
             if restore_only
@@ -902,7 +1136,17 @@ impl SessionPool {
         };
         // A live agent keeps its spawn-time env; credentials reach it through
         // these files, refreshed on every prompt.
-        write_session_credentials(&self.credentials_root, thread_id, session_meta);
+        let (result, credentials_guard) = Self::write_credentials(
+            self.credentials_root.clone(),
+            thread_id.to_string(),
+            session_meta.cloned(),
+            credentials_guard,
+        )
+        .await;
+        if let Err(error) = result {
+            warn!(%error, "could not write session credentials");
+        }
+        drop(credentials_guard);
         let _create_guard = create_gate.lock().await;
 
         let (existing, saved_session_id) = {
@@ -925,16 +1169,16 @@ impl SessionPool {
                 return Ok(false);
             };
             if conn.alive() {
-                // The agent read its MCP tool lists when it started. When the
-                // declaration has changed since, suspend it between turns, as
-                // the idle sweep does, so the spawn below resumes the same
-                // conversation with the new servers. Never mid-turn.
+                // The agent read its MCP tool lists and env when it
+                // started. When either has changed since, suspend it between
+                // turns, as the idle sweep does, so the spawn below resumes the
+                // same conversation with them. Never mid-turn.
                 drop(conn);
                 if restore_only {
                     return Ok(false);
                 }
                 let Some(sid) = self
-                    .suspend_for_mcp_change(thread_id, &handle, mcp_servers)
+                    .suspend_for_context_change(thread_id, &handle, mcp_servers, session_meta)
                     .await
                 else {
                     return Ok(false);
@@ -946,6 +1190,7 @@ impl SessionPool {
         }
 
         if restore_only {
+            let _credentials_guard = credentials_lock.lock().await;
             if saved_session_id.is_none() {
                 return Err(anyhow!("No saved native session to restore").into());
             }
@@ -1044,7 +1289,7 @@ impl SessionPool {
 
         // Resolve effective working directory: stored per-session > explicit override > global config.
         // Stored value has highest priority to enforce immutability (ADR §4.5).
-        let (stored_workdir, session_mcp_servers, session_meta) = {
+        let (stored_workdir, session_mcp_servers) = {
             let state = self.state.read().await;
             (
                 state.session_workdirs.get(thread_id).cloned(),
@@ -1053,7 +1298,6 @@ impl SessionPool {
                     .get(thread_id)
                     .cloned()
                     .unwrap_or_default(),
-                state.session_meta.get(thread_id).cloned(),
             )
         };
 
@@ -1111,9 +1355,28 @@ impl SessionPool {
         // Build the replacement connection outside the state lock so one stuck
         // initialization does not block all unrelated sessions.
         let mut base_env = self.config.env.clone();
-        if let Some(dir) =
-            write_session_credentials(&self.credentials_root, thread_id, session_meta.as_ref())
-        {
+        let credentials_guard = Arc::clone(&credentials_lock).lock_owned().await;
+        let current_meta = {
+            let state = self.state.read().await;
+            state.session_meta.get(thread_id).cloned()
+        };
+        let session_meta = current_meta;
+        let (result, credentials_guard) = Self::write_credentials(
+            self.credentials_root.clone(),
+            thread_id.to_string(),
+            session_meta.clone(),
+            credentials_guard,
+        )
+        .await;
+        let credentials_dir = match result {
+            Ok(dir) => dir,
+            Err(error) => {
+                warn!(%error, "could not write session credentials");
+                None
+            }
+        };
+        drop(credentials_guard);
+        if let Some(dir) = credentials_dir {
             base_env.insert(
                 SESSION_CREDENTIALS_DIR_ENV.to_string(),
                 dir.to_string_lossy().into_owned(),
@@ -1132,17 +1395,33 @@ impl SessionPool {
         // yet (e.g. per-conversation isolation). Create it so the spawn's
         // current_dir() doesn't fail.
         let _ = std::fs::create_dir_all(&effective_workdir);
-        let mut new_conn = spawn_initialized(
-            &AgentCommand {
-                command: &self.config.command,
-                args: &self.config.args,
-                working_dir: &effective_workdir,
-                env: &spawn_env,
-                inherit_env: &self.config.inherit_env,
-            },
-            &LOCKED_STATE_RETRY_DELAYS,
-        )
-        .await?;
+        let spare = self.spare.as_ref().and_then(|spare| {
+            let conn = spare.take();
+            spare.refill();
+            conn
+        });
+        // A spare started under the pool's env takes the session's along with it.
+        let session_meta = if spare.is_some() {
+            Some(with_spawn_env(session_meta, &spawn_env, &self.config.env))
+        } else {
+            session_meta
+        };
+        let mut new_conn = match spare {
+            Some(conn) => conn,
+            None => {
+                spawn_initialized(
+                    &AgentCommand {
+                        command: &self.config.command,
+                        args: &self.config.args,
+                        working_dir: &effective_workdir,
+                        env: &spawn_env,
+                        inherit_env: &self.config.inherit_env,
+                    },
+                    &LOCKED_STATE_RETRY_DELAYS,
+                )
+                .await?
+            }
+        };
 
         let mut resumed = false;
         if let Some(ref sid) = saved_session_id {
@@ -1269,18 +1548,24 @@ impl SessionPool {
                 self.session_registrar.as_ref(),
             );
         }
-        self.save_mapping(&state.persisted);
+        let mapping = self.snapshot_mapping(&state.persisted);
 
         // Persist workspace override only after session spawn succeeded (口渡 F2).
-        if working_dir_override.is_some() {
+        let meta = if working_dir_override.is_some() {
             state
                 .session_workdirs
                 .entry(thread_id.to_string())
                 .or_insert_with(|| effective_workdir.clone());
-            self.save_meta(&state.session_workdirs);
-        }
+            Some(self.snapshot_meta(&state.session_workdirs))
+        } else {
+            None
+        };
 
         drop(state);
+        self.save_mapping(mapping).await;
+        if let Some(meta) = meta {
+            self.save_meta(meta).await;
+        }
 
         // Return true only for genuinely new sessions — not resumed or reconnected ones.
         // A session with prior state (saved_session_id or had_existing) is a resume,
@@ -1541,8 +1826,11 @@ impl SessionPool {
         // Resetting a hung session drops the map's Arc but not the one the stuck task holds, so the
         // guard cannot revoke — do it synchronously here too (F3).
         revoke_facade_token_for_key(&mut state, thread_id, self.session_registrar.as_ref());
-        self.save_mapping(&state.persisted);
-        self.save_meta(&state.session_workdirs);
+        let mapping = self.snapshot_mapping(&state.persisted);
+        let meta = self.snapshot_meta(&state.session_workdirs);
+        drop(state);
+        self.save_mapping(mapping).await;
+        self.save_meta(meta).await;
         if had_active {
             info!(thread_id = %crate::redact::redact_session_ids(thread_id), "session reset");
             Ok(())
@@ -1686,11 +1974,17 @@ impl SessionPool {
                 warn!(thread_id = %crate::redact::redact_session_ids(&key), "hung session was replaced before eviction; maps untouched");
             }
         }
-        self.save_mapping(&state.persisted);
-        self.save_meta(&state.session_workdirs);
+        let mapping = self.snapshot_mapping(&state.persisted);
+        let meta = self.snapshot_meta(&state.session_workdirs);
+        drop(state);
+        self.save_mapping(mapping).await;
+        self.save_meta(meta).await;
     }
 
     pub async fn shutdown(&self) {
+        if let Some(spare) = &self.spare {
+            spare.slot.lock().await.take();
+        }
         // Snapshot active handles, then drop state lock before awaiting
         // per-connection mutexes (lock ordering: never hold state while
         // awaiting a connection lock).
@@ -1716,7 +2010,7 @@ impl SessionPool {
             state.persisted.insert(key.clone(), sid.clone());
             state.suspended.insert(key, sid);
         }
-        self.save_mapping(&state.persisted);
+        let mapping = self.snapshot_mapping(&state.persisted);
         let count = state.active.len();
         state.active.clear();
         state.admission_permits.clear();
@@ -1724,6 +2018,8 @@ impl SessionPool {
         state.steering_handles.clear();
         state.activity.clear();
         state.pgids.clear();
+        drop(state);
+        self.save_mapping(mapping).await;
         info!(count, "pool shutdown complete");
     }
 }
@@ -1744,7 +2040,7 @@ fn meta_working_dir(meta: Option<&serde_json::Value>) -> Option<&str> {
 mod tests {
     use super::{
         better_candidate, candidate_awaiting_permission, candidate_in_flight, candidate_relaying,
-        classify_hung, classify_idle, get_or_insert_gate, mcp_declaration_changed,
+        classify_hung, classify_idle, env_changed, get_or_insert_gate, mcp_declaration_changed,
         meta_working_dir, purge_session_entries, relay_is_streaming, remove_if_same_handle,
         PoolState, AGENT_RELAY_GRACE_SECS,
     };
@@ -1794,6 +2090,191 @@ mod tests {
             session_mcp_servers: HashMap::new(),
             session_meta: HashMap::new(),
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn state_probe_survives_a_blocked_mapping_write() {
+        use std::io::Read;
+        use std::time::Duration;
+        let dir = tempfile::tempdir().unwrap();
+        let mapping = dir.path().join("thread_map.json");
+        let fifo = mapping.with_extension("json.tmp");
+        assert!(std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success());
+        let pool = Arc::new(super::SessionPool {
+            state: Arc::new(tokio::sync::RwLock::new(empty_pool_state())),
+            config: crate::config::AgentConfig::default(),
+            max_sessions: 4,
+            admission: Arc::new(tokio::sync::Semaphore::new(4)),
+            hung_threshold_secs: 60,
+            mapping_path: mapping,
+            meta_path: dir.path().join("session_meta.json"),
+            mapping_order: Arc::new(super::OrderedFile::default()),
+            meta_order: Arc::new(super::OrderedFile::default()),
+            credentials_root: dir.path().join("credentials"),
+            credentials_locks: std::sync::Mutex::new(HashMap::new()),
+            default_config_options: HashMap::new(),
+            session_registrar: None,
+            facade_url: None,
+            spare: None,
+        });
+        let writer_pool = Arc::clone(&pool);
+        let writer = tokio::spawn(async move { writer_pool.reset_session("first").await });
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while pool.mapping_order.written.try_lock().is_ok() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
+        let result =
+            tokio::time::timeout(Duration::from_secs(3), pool.execution_snapshot("other")).await;
+        let reader = std::thread::spawn(move || {
+            let mut data = String::new();
+            std::fs::File::open(fifo)
+                .unwrap()
+                .read_to_string(&mut data)
+                .unwrap();
+        });
+        let _ = tokio::time::timeout(Duration::from_secs(5), writer)
+            .await
+            .unwrap();
+        reader.join().unwrap();
+        assert!(
+            result.is_ok(),
+            "a blocked state-file write blocked another session's probe"
+        );
+    }
+
+    #[tokio::test]
+    async fn concurrent_saves_keep_the_newest_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("thread_map.json");
+        let pool = super::SessionPool {
+            state: Arc::new(tokio::sync::RwLock::new(empty_pool_state())),
+            config: crate::config::AgentConfig::default(),
+            max_sessions: 4,
+            admission: Arc::new(tokio::sync::Semaphore::new(4)),
+            hung_threshold_secs: 60,
+            mapping_path: path.clone(),
+            meta_path: dir.path().join("session_meta.json"),
+            mapping_order: Arc::new(super::OrderedFile::default()),
+            meta_order: Arc::new(super::OrderedFile::default()),
+            credentials_root: dir.path().join("credentials"),
+            credentials_locks: std::sync::Mutex::new(HashMap::new()),
+            default_config_options: HashMap::new(),
+            session_registrar: None,
+            facade_url: None,
+            spare: None,
+        };
+        let older = HashMap::from([("session".into(), "old".into())]);
+        let newer = HashMap::from([("session".into(), "new".into())]);
+        // Simulate a newer snapshot winning the race to disk.
+        let older = pool.snapshot_mapping(&older);
+        let newer = pool.snapshot_mapping(&newer);
+        let pool = Arc::new(pool);
+        let slow_pool = Arc::clone(&pool);
+        let (release, wait) = tokio::sync::oneshot::channel::<()>();
+        let slow = tokio::spawn(async move {
+            wait.await.unwrap();
+            slow_pool.save_mapping(older).await;
+        });
+        pool.save_mapping(newer).await;
+        release.send(()).unwrap();
+        slow.await.unwrap();
+        let saved: HashMap<String, String> =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(saved.get("session").map(String::as_str), Some("new"));
+    }
+
+    #[tokio::test]
+    async fn concurrent_credential_refreshes_keep_expected_value_and_disk_consistent() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("credentials");
+        let mut state = empty_pool_state();
+        state.session_meta.insert(
+            "session".into(),
+            serde_json::json!({
+                "dev.openab/credentials": {"TOKEN": "initial"}
+            }),
+        );
+        let pool = super::SessionPool {
+            state: Arc::new(tokio::sync::RwLock::new(state)),
+            config: crate::config::AgentConfig::default(),
+            max_sessions: 4,
+            admission: Arc::new(tokio::sync::Semaphore::new(4)),
+            hung_threshold_secs: 60,
+            mapping_path: dir.path().join("thread_map.json"),
+            meta_path: dir.path().join("session_meta.json"),
+            mapping_order: Arc::new(super::OrderedFile::default()),
+            meta_order: Arc::new(super::OrderedFile::default()),
+            credentials_root: root.clone(),
+            credentials_locks: std::sync::Mutex::new(HashMap::new()),
+            default_config_options: HashMap::new(),
+            session_registrar: None,
+            facade_url: None,
+            spare: None,
+        };
+        let expected = serde_json::json!({"TOKEN": "initial"});
+        let (first, second) = tokio::join!(
+            pool.refresh_session_credentials(
+                "session",
+                &expected,
+                serde_json::json!({"TOKEN": "one"})
+            ),
+            pool.refresh_session_credentials(
+                "session",
+                &expected,
+                serde_json::json!({"TOKEN": "two"})
+            ),
+        );
+        assert_ne!(first.is_ok(), second.is_ok());
+        let state = pool.state.read().await;
+        let expected_token = state.session_meta["session"]["dev.openab/credentials"]["TOKEN"]
+            .as_str()
+            .unwrap();
+        let file = crate::acp::session_credentials::session_credentials_dir(&root, "session")
+            .join("TOKEN");
+        assert_eq!(std::fs::read_to_string(file).unwrap(), expected_token);
+    }
+
+    /// A prompt that brings no session meta, or a restore, keeps the stored meta; the
+    /// instructions update in it must reach the agent once, not again on those turns.
+    #[tokio::test]
+    async fn an_instructions_update_is_delivered_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = empty_pool_state();
+        state.session_meta.insert(
+            "session".into(),
+            serde_json::json!({ "ai.nuphos/instructionsUpdate": "Ship on Mondays." }),
+        );
+        let pool = super::SessionPool {
+            state: Arc::new(tokio::sync::RwLock::new(state)),
+            config: crate::config::AgentConfig::default(),
+            max_sessions: 4,
+            admission: Arc::new(tokio::sync::Semaphore::new(4)),
+            hung_threshold_secs: 60,
+            mapping_path: dir.path().join("thread_map.json"),
+            meta_path: dir.path().join("session_meta.json"),
+            mapping_order: Arc::new(super::OrderedFile::default()),
+            meta_order: Arc::new(super::OrderedFile::default()),
+            credentials_root: dir.path().join("credentials"),
+            credentials_locks: std::sync::Mutex::new(HashMap::new()),
+            default_config_options: HashMap::new(),
+            session_registrar: None,
+            facade_url: None,
+            spare: None,
+        };
+        assert_eq!(
+            pool.take_instructions_update("session").await.as_deref(),
+            Some("Ship on Mondays.")
+        );
+        assert_eq!(pool.take_instructions_update("session").await, None);
+        assert_eq!(pool.take_instructions_update("unknown").await, None);
     }
 
     /// F3: replacing a hung predecessor's token revokes the predecessor's EXACT token and leaves
@@ -1963,6 +2444,37 @@ mod tests {
             &[server("https://x/mcp-tools?tools=b", "t1")]
         ));
         assert!(mcp_declaration_changed(&[], &started));
+    }
+
+    #[test]
+    fn env_changes_respawn_only_when_a_setting_differs() {
+        use super::super::connection::meta_stable_env;
+        let claude = |window: &str, token: &str| {
+            serde_json::json!({
+                "claudeCode": {"options": {"env": {
+                    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": window,
+                    "NUPHOS_TOKEN": token,
+                }}},
+                "dev.openab/credentials": {"NUPHOS_TOKEN": token},
+            })
+        };
+        let started = meta_stable_env(Some(&claude("100000", "t1")));
+        // A turn's fresh credentials alone never respawn.
+        assert!(!env_changed(
+            started.as_ref(),
+            Some(&claude("100000", "t2"))
+        ));
+        assert!(!env_changed(started.as_ref(), None));
+        // A changed setting does, as does an env the agent started without.
+        assert!(env_changed(started.as_ref(), Some(&claude("200000", "t2"))));
+        assert!(env_changed(None, Some(&claude("100000", "t1"))));
+        // Codex and the ACP shim carry env in their own shapes.
+        let codex = |actor: &str| serde_json::json!({"ai.nuphos/codex": {"env": {"NUPHOS_SESSION_ACTOR": actor}}});
+        let shim = |actor: &str| serde_json::json!({"ai.nuphos/session": {"env": {"NUPHOS_SESSION_ACTOR": actor}}});
+        let owner = meta_stable_env(Some(&codex("owner")));
+        assert!(!env_changed(owner.as_ref(), Some(&codex("owner"))));
+        assert!(env_changed(owner.as_ref(), Some(&codex("guest"))));
+        assert!(!env_changed(owner.as_ref(), Some(&shim("owner"))));
     }
 
     #[test]

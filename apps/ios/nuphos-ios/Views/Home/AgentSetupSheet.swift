@@ -30,6 +30,8 @@ struct AgentSetupView: View {
     @State private var busy = false
     /// A just-created agent is still starting; sign-in needs it to answer first.
     @State private var agentStarting = false
+    /// The wait and sign-in start, which must not outlive the view: Cancel removes a just-added runtime.
+    @State private var starting: Task<Void, Never>?
     @State private var copied = false
     @State private var error: String?
 
@@ -64,13 +66,14 @@ struct AgentSetupView: View {
                 if busy {
                     ProgressView()
                 } else if needsCode {
-                    Button("Continue") { submitCode() }.glassProminentButton().disabled(trimmedCode.isEmpty)
+                    Button("Continue") { submitCode() }.glassProminentButton()
                 } else if connected {
                     Button("Done") { finish(runtime) }.glassProminentButton()
                 }
             }
         }
         .interactiveDismissDisabled(busy || login?.pending == true)
+        .onDisappear { starting?.cancel() }
         .task(id: login?.attemptId) {
             guard let token = auth.token, login?.pending == true else { return }
             while !Task.isCancelled, login?.pending == true {
@@ -156,11 +159,11 @@ struct AgentSetupView: View {
                 if needsCode {
                     Section {
                         HStack {
-                            TextField(runtime.provider == .antigravity ? "http://127.0.0.1…" : "Authorization code", text: $code)
+                            TextField("Authorization code", text: $code)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .submitLabel(.continue)
-                                .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                                .onSubmit(submitCode)
                             PasteButton(payloadType: String.self) { values in
                                 guard let value = values.first else { return }
                                 Task { @MainActor in code = value; submitCode() }
@@ -169,11 +172,9 @@ struct AgentSetupView: View {
                             .buttonBorderShape(.circle)
                         }
                     } header: {
-                        Text(runtime.provider == .antigravity ? "Redirect Address" : "Authorization Code")
+                        Text("Authorization Code")
                     } footer: {
-                        Text(runtime.provider == .antigravity
-                            ? "After signing in, your browser opens a page that won't load. Copy its full address and paste it here."
-                            : "After signing in, copy the code shown on the page and paste it here.")
+                        Text("After signing in, copy the code shown on the page and paste it here.")
                     }
                 } else {
                     Section { HStack { Spacer(); ProgressView("Waiting for \(runtime.providerName)…"); Spacer() } }
@@ -239,7 +240,7 @@ struct AgentSetupView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.continue)
-                .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                .onSubmit(submitCode)
             } header: {
                 Text(step.message ?? "")
             } footer: {
@@ -266,7 +267,7 @@ struct AgentSetupView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.continue)
-                        .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                        .onSubmit(submitCode)
                 } header: {
                     Text(paste == "address" ? "Redirect Address" : "Authorization Code")
                 } footer: {
@@ -309,24 +310,33 @@ struct AgentSetupView: View {
         guard let token = auth.token else { return }
         struct Status: Decodable { let online: Bool }
         busy = true; error = nil
-        Task {
+        starting = Task {
             defer { busy = false; agentStarting = false }
             do {
                 // Like Desktop: wait (up to ~3 minutes) until the agent answers, then sign in.
                 // `wake` resumes a paused Box, which would otherwise never answer.
                 for _ in 0..<90 {
-                    let status: Status? = try? await WorkspaceAPI.request(path(runtime) + "/status", query: [URLQueryItem(name: "wake", value: "1")], token: token)
-                    if status?.online == true { break }
+                    do {
+                        let status: Status = try await WorkspaceAPI.request(path(runtime) + "/status", query: [URLQueryItem(name: "wake", value: "1")], token: token)
+                        if status.online { break }
+                    } catch AgentChatAPI.Conflict.runtimeLoginRequired {
+                        // A just-added runtime answers this way until its first sign-in: it is ready for it (#3959).
+                        break
+                    } catch AgentChatAPI.Conflict.runtimeNotFound {
+                        throw AgentChatAPI.Conflict.runtimeNotFound
+                    } catch {}
                     agentStarting = true
                     try await Task.sleep(for: .seconds(2))
                 }
                 login = try await WorkspaceAPI.request(path(runtime) + "/login", token: token, method: "POST")
+            } catch is CancellationError {
             } catch { self.error = error.localizedDescription }
         }
     }
 
     private func submitCode() {
-        guard let token = auth.token, let login, !trimmedCode.isEmpty else { return }
+        guard !trimmedCode.isEmpty else { error = String(localized: "Fill in the field above, then tap Continue."); return }
+        guard let token = auth.token, let login else { return }
         busy = true; error = nil
         Task {
             defer { busy = false }
@@ -339,7 +349,7 @@ struct AgentSetupView: View {
 
     private func finish(_ runtime: RuntimeInstance) {
         Task {
-            async let runtimes: Void = store.loadRuntimes(force: true)
+            async let runtimes: Void = store.loadRuntimes()
             async let quotas: Void = store.loadQuotas()
             _ = await (runtimes, quotas)
             if selectOnCompletion { store.selectRuntime(runtime) }

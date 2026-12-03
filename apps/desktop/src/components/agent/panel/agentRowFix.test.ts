@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { agentAskText, agentFixLabel, agentProblem, resumeComputer } from './agentRowFix.ts'
+import { agentAskText, agentFixLabel, agentProblem } from './agentRowFix.ts'
 
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime.ts'
 import type { TeamMember } from '../../../types/team.ts'
@@ -83,16 +83,19 @@ test('a signed-out team agent: the administrator signs it in, a member asks them
   assert.equal(agentAskText({ kind: 'ask', name: 'Bryan' }), 'Ask Bryan')
 })
 
-test("this computer's signed-out CLI signs in with its own login and cannot be picked", () => {
-  const problem = agentProblem(
-    local('u-shant', { signedIn: false }),
-    undefined,
-    viewer('u-shant', false, true),
-  )
+test("this computer's signed-out agent signs in as on any other computer and cannot be picked", () => {
+  const claude = local('u-shant', { signedIn: false })
+  const problem = agentProblem(claude, undefined, viewer('u-shant', false, true))
 
-  assert.deepEqual(problem?.fix, { kind: 'cli', provider: 'claude-code' })
+  assert.deepEqual(problem?.fix, { kind: 'signIn', instance: claude })
   assert.equal(problem?.pickable, false)
   assert.equal(agentFixLabel(problem!.fix), 'Sign in')
+  // Only its own Codex signs in with the CLI, which logs Codex in for the terminal too.
+  const codex = { ...claude, id: `${claude.id}_codex`, provider: 'codex' as const }
+
+  assert.deepEqual(agentProblem(codex, undefined, viewer('u-shant', false, true))?.fix, {
+    kind: 'cli',
+  })
 })
 
 test("a teammate's signed-out computer is signed in by its owner", () => {
@@ -102,23 +105,30 @@ test("a teammate's signed-out computer is signed in by its owner", () => {
   assert.deepEqual(problem?.fix, { kind: 'ask', name: 'Bryan', runtimeId: 'local_u-bryan_d1' })
 })
 
-test("your own paused Box resumes; someone else's asks its owner; an offline computer retries", () => {
-  const paused = { online: false, box: { state: 'paused' as const } }
+test('a paused Box says so with nothing to press; an offline computer retries', () => {
+  const paused = { online: false, box: { provider: 'instabox' as const } }
 
-  assert.deepEqual(agentProblem(local('u-shant', paused), undefined, viewer('u-shant'))?.fix, {
-    kind: 'resume',
-    deviceId: 'd1',
-    runtimeId: 'local_u-shant_d1',
-  })
-  assert.deepEqual(agentProblem(local('u-bryan', paused), undefined, viewer('u-shant'))?.fix, {
-    kind: 'ask',
-    name: 'Bryan',
-  })
+  // The composer already says the send resumes it, so the row repeats the word, not an action.
+  for (const owner of ['u-shant', 'u-bryan']) {
+    const problem = agentProblem(local(owner, paused), undefined, viewer('u-shant'))
+
+    assert.equal(problem?.reason, 'Paused')
+    assert.equal(problem?.fix, undefined)
+    assert.equal(problem?.pickable, false)
+  }
+  // A managed runtime's pod is a Box no send can wake, so it is offline and retries.
+  const pod = agentProblem(
+    local('u-shant', { online: false, box: { provider: 'k8s' as const } }),
+    undefined,
+    viewer('u-shant'),
+  )
+
+  assert.equal(pod?.reason, 'Offline')
   const offline = agentProblem(local('u-shant', { online: false }), undefined, viewer('u-shant'))
 
   assert.equal(offline?.reason, 'Offline')
   assert.deepEqual(offline?.fix, { kind: 'retry' })
-  assert.equal(agentFixLabel(offline!.fix), 'Retry')
+  assert.equal(agentFixLabel(offline!.fix!), 'Retry')
 })
 
 test('without the member list the ask names no one yet', () => {
@@ -135,31 +145,4 @@ test('OpenCode on your own computer signs in with the runtime sign-in, not setti
     kind: 'signIn',
     instance: opencode,
   })
-})
-
-test('Resume wakes through the sign-in wake path, waking only while the request runs', async () => {
-  for (const succeeds of [true, false]) {
-    const events: string[] = []
-
-    await resumeComputer({
-      fix: { kind: 'resume', deviceId: 'd1', runtimeId: 'local_u-shant_d1' },
-      wake: async (runtimeId) => {
-        events.push(`wake ${runtimeId}`)
-        if (!succeeds) throw new Error('402')
-      },
-      begin: (deviceId) => {
-        events.push(`begin ${deviceId}`)
-
-        return () => events.push(`end ${deviceId}`)
-      },
-      onResumed: () => events.push('resumed'),
-      onFailed: () => events.push('failed'),
-    })
-    assert.deepEqual(events, [
-      'begin d1',
-      'wake local_u-shant_d1',
-      succeeds ? 'resumed' : 'failed',
-      'end d1',
-    ])
-  }
 })

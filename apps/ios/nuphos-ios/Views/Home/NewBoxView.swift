@@ -16,7 +16,7 @@ struct NewBoxView: View {
 
     private var agents: [RuntimeInstance] {
         guard let made else { return [] }
-        return store.runtimes.filter { $0.local?.deviceId == made.deviceId }
+        return NewRuntime.ordered(store.runtimes.filter { $0.local?.deviceId == made.deviceId })
     }
 
     private var phase: NewBox.Phase {
@@ -46,7 +46,7 @@ struct NewBoxView: View {
             }.padding(24).frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
         .background(Theme.canvas)
-        .navigationTitle("Nuphos computer")
+        .navigationTitle("Rent a computer from Nuphos")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(creating)
         .alert(
@@ -63,7 +63,7 @@ struct NewBoxView: View {
             while made != nil, phase.reads, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 async let devices: Void = store.loadAgentDevices()
-                async let runtimes: Void = store.loadRuntimes(force: true)
+                async let runtimes: Void = store.loadRuntimes()
                 _ = await (devices, runtimes)
                 now = Date()
             }
@@ -72,7 +72,7 @@ struct NewBoxView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("A Linux computer with Claude Code, Codex, OpenCode and other agents on it. Running computers count against your plan's vCPU; paused ones do not.")
+            Text("A Linux computer Nuphos runs, with Claude Code, Codex, OpenCode and more on it. Running computers count against your plan's vCPU; paused ones do not.")
                 .font(.callout).foregroundStyle(Theme.body)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Name").font(.footnote.weight(.medium)).foregroundStyle(Theme.body)

@@ -1,6 +1,6 @@
 ---
 name: nuphos-api
-description: Live reference for Nuphos-native REST resources and operations. For third-party/cloud provider work, use that provider's native skill and semantic scripts first; use this skill when the task specifically needs a Nuphos API operation or route contract.
+description: "Reference for Nuphos-native REST routes, when a task needs a Nuphos API operation."
 ---
 
 # nuphos-api
@@ -9,7 +9,7 @@ Nuphos backend exposes a REST API that wraps most BYOC and BYOS operations the a
 
 The OpenAPI document is the source of truth for documented routes. Do not rely on a copied route list in this skill; fetch the current schema before choosing an endpoint or request shape. If a needed legacy BYOS route is not in OpenAPI yet, do not probe guessed paths. Use the exact setup script or documented route in the provider skill (`aws`, `gcloud`, `kubectl`, `cloudflare`) instead.
 
-Skills have no agent REST route: list them with the `nuphos-tools` MCP tool `skill_list`, and create or revise one with `skill_create` and `skill_upsert`. All three address the team store by default; pass `scope: "personal"` for the conversation owner's personal skills, which works only on the owner's own turn. A refused call returns the reason (for example a VIEWER role writing a team skill, or a guest's turn asking for personal skills).
+Skills have no agent REST route: list them with the `nuphos-tools` MCP tool `skill_list`, create or revise one with `skill_create` and `skill_upsert`, and delete one with `skill_delete` only when the user explicitly asks (an ADMINISTRATOR for a team skill, as on the Skills page). All four address the team store by default; pass `scope: "personal"` for the conversation owner's personal skills, which works only on the owner's own turn. A refused call returns the reason (for example a VIEWER role writing a team skill, or a guest's turn asking for personal skills).
 
 ## Nuphos GUI links
 
@@ -95,7 +95,7 @@ there is no token or approval that turns them on.
 So on `403 conversation_api_forbidden`, do not report it as missing permissions
 and do not ask for the API to be opened. Say plainly that agents cannot perform
 this operation, and name the step the user takes in the Nuphos app (binding a
-cloud account or integration lives under Settings -> Integrations), including
+cloud account or integration lives under Settings -> Connectors), including
 the exact values they need to enter. Do everything you *can* do first — for a
 cloud onboarding that usually means preparing the service account, role, or
 trust policy with the provider skill — so only the human step is left.

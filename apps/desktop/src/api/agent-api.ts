@@ -14,7 +14,6 @@ import type {
   GeneralAccess,
 } from './agent-types.ts'
 import type { LocalSessionSource } from './app-types.ts'
-import type { PlanUpdatePatch } from './plan-types.ts'
 import type { CloudCliProvider } from '../lib/cloudCli.ts'
 import type { AgentProvider } from '../types/runtime.ts'
 
@@ -26,6 +25,12 @@ export const agentApi = {
     resolution?: 'answered' | 'dismissed',
     reason?: string,
   ) => window.api.agentResolveDecision(sessionId, toolCallId, teamId, resolution, reason),
+  agentDecideToolApproval: (
+    sessionId: string,
+    toolCallId: string,
+    teamId: string | undefined,
+    decision: 'allow' | 'reject',
+  ) => window.api.agentDecideToolApproval(sessionId, toolCallId, teamId, decision),
   agentSnoozeDecision: (
     sessionId: string,
     requestId: string,
@@ -59,6 +64,7 @@ export const agentApi = {
     teamId: string
     runtimeId: string
     agentRuntime: AgentProvider
+    withChildren?: boolean
   }) => window.api.agentImportLocalSession(args),
   agentGetSessionConfig: (sessionId: string, teamId: string) =>
     window.api.agentGetSessionConfig(sessionId, teamId),
@@ -92,8 +98,6 @@ export const agentApi = {
       /** 'shared' lists team sessions the viewer joined but does not own. */
       scope?: 'mine' | 'team' | 'shared'
       ownerId?: string
-      /** A Trigger's runs. Omitted lists Chats, which excludes them. */
-      triggerIds?: string[]
       search?: string
       archived?: 'exclude' | 'only'
       sort?: 'activity' | 'created' | 'archived'
@@ -129,6 +133,8 @@ export const agentApi = {
   ) => window.api.agentSetConversationAvatar(sessionId, avatar, teamId, background),
   agentUploadConversationAvatar: (sessionId: string, image: Uint8Array, teamId?: string) =>
     window.api.agentUploadConversationAvatar(sessionId, image, teamId),
+  agentSetBotInstructions: (sessionId: string, instructions: string, teamId?: string) =>
+    window.api.agentSetBotInstructions(sessionId, instructions, teamId),
   agentSetConversationArchived: (sessionId: string, archived: boolean, teamId?: string) =>
     window.api.agentSetConversationArchived(sessionId, archived, teamId),
   agentSetConversationWatched: (sessionId: string, watching: boolean, teamId?: string) =>
@@ -244,11 +250,6 @@ export const agentApi = {
   agentListPlans: (args: { teamId?: string; mine?: boolean; cursor?: string; limit?: number }) =>
     window.api.agentListPlans(args),
   agentGetPlan: (planId: string, teamId?: string) => window.api.agentGetPlan(planId, teamId),
-  agentUpdatePlan: (planId: string, patch: PlanUpdatePatch, teamId?: string) =>
-    window.api.agentUpdatePlan(planId, patch, teamId),
-  agentGetPlanApprovalPolicy: (teamId: string) => window.api.agentGetPlanApprovalPolicy(teamId),
-  agentUpdatePlanApprovalPolicy: (teamId: string, minimumOtherApprovals: number) =>
-    window.api.agentUpdatePlanApprovalPolicy(teamId, minimumOtherApprovals),
   agentListTriggers: (teamId?: string, targetSessionId?: string) =>
     window.api.agentListTriggers(teamId, targetSessionId),
   agentGetTrigger: (triggerId: string, teamId?: string) =>

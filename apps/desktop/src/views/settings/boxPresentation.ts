@@ -1,5 +1,5 @@
 import { t } from '../../i18n/index.ts'
-import { AGENT_PROVIDER } from '../../types/runtime.ts'
+import { agentProvider } from '../../types/runtime.ts'
 
 import { agentName, canManage } from './agentPresentation.ts'
 
@@ -131,12 +131,35 @@ export function accessHint(device: AgentDevice): string | null {
   return t('Shared with {n}', { n: access.userIds.length })
 }
 
-/** Boxes that were creating and are gone: #355 drops a Box whose machine could not be made. */
-export function vanishedBoxes(previous: AgentDevice[], next: AgentDevice[]): BoxDevice[] {
+/** What a Box that could not be made says: nothing is left behind, so creating it again works. */
+export function boxSetupFailed(label: string): { title: string; description: string } {
+  return {
+    title: t('Computer setup failed'),
+    description: t('{name} could not start and was removed. Try creating it again.', {
+      name: label,
+    }),
+  }
+}
+
+/** Boxes this window asked to delete: their leaving the list is no failure. */
+export const deletedBoxIds = new Set<string>()
+
+/**
+ * Boxes that were being set up and are gone: #355 drops a Box whose machine could not be
+ * made, or whose host never joined.
+ */
+export function vanishedBoxes(
+  previous: AgentDevice[],
+  next: AgentDevice[],
+  deleted: ReadonlySet<string> = deletedBoxIds,
+): BoxDevice[] {
   const ids = new Set(next.map((device) => device.deviceId))
 
   return boxes(previous).filter(
-    (device) => device.box.state === 'creating' && !ids.has(device.deviceId),
+    (device) =>
+      setupStates.has(device.box.state) &&
+      !ids.has(device.deviceId) &&
+      !deleted.has(device.deviceId),
   )
 }
 
@@ -156,7 +179,7 @@ export function agentNameTaken(agents: RuntimeInstance[], name: string): boolean
 
 /** A new agent's name: its provider's, numbered past the ones this machine already has. */
 export function defaultAgentName(agents: RuntimeInstance[], provider: LocalAgentProvider): string {
-  const base = AGENT_PROVIDER[provider].label
+  const base = agentProvider(provider).label
   const named = (n: number) => (n === 1 ? base : `${base} ${String(n)}`)
   let n = 1
 
@@ -231,8 +254,9 @@ export const BOX_PLANS = [
 
 /**
  * Sessions a Box of `memMiB` runs at once: 2 GiB for the system, the host and the Box's
- * own desktop, then 1.75 GiB a session (an agent of ~180–300 MB plus the desktop
- * it may start: Xvnc, XFCE and Chromium). 8 GiB → 3, 16 GiB → 8.
+ * one desktop (Xvnc, XFCE and Chromium), which every session shares, then 1.75 GiB a
+ * session: an agent of ~180–300 MB, plus the room a desktop of its own took before
+ * sessions shared one (#5547), so the count errs low. 8 GiB → 3, 16 GiB → 8.
  */
 export function boxSessions(memMiB: number): number {
   return Math.max(1, Math.floor((memMiB - 2048) / 1792))
@@ -242,21 +266,20 @@ export function boxSessions(memMiB: number): number {
 const SIZE_TIERS = [
   { upTo: 2, name: t('Small'), use: t('Light tasks') },
   { upTo: 6, name: t('Medium'), use: t('Everyday work') },
-  { upTo: Infinity, name: t('Large'), use: t('Heavy builds') },
+  { upTo: 8, name: t('Large'), use: t('Heavy builds') },
+  { upTo: Infinity, name: t('Extra large'), use: t('Parallel builds') },
 ]
 
 const sessionCount = (n: number) =>
   n === 1 ? t('Up to 1 task at once') : t('Up to {n} tasks at once', { n })
 
-/** The sizes instabox offers, named by vCPU: up to 2 Small, up to 6 Medium, more Large. */
+/** The sizes instabox offers, named by vCPU: up to 2 Small, up to 6 Medium, up to 8 Large, more Extra large. */
 export function boxSizeChoices(sizes: { vcpus: number; memMiB: number }[]) {
   return sizes.map(({ vcpus, memMiB }) => {
-    // 0 Small, 1 Medium, 2 Large; also how many slabs its glyph fills, less one.
     const tier = SIZE_TIERS.findIndex((size) => vcpus <= size.upTo)
 
     return {
       vcpus,
-      tier,
       name: SIZE_TIERS[tier].name,
       spec: `${String(vcpus)} vCPU · ${String(memMiB / 1024)} GiB`,
       use: SIZE_TIERS[tier].use,

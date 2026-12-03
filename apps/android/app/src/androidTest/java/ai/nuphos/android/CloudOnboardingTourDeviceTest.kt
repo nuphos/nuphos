@@ -1,0 +1,206 @@
+package ai.nuphos.android
+
+import androidx.activity.compose.setContent
+import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.session.MobileOnboardingSwitch
+import ai.nuphos.android.ui.onboarding.CloudOnboardingTour
+import ai.nuphos.android.ui.onboarding.MobileOnboardingEntry
+import ai.nuphos.android.ui.theme.NuphosTheme
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The cloud tour's pages (#5679), written for the smallest supported phone: a 320 x 640 dp
+ * screen at density 1 (API 34). Each page's button must come up whole on screen and work, and system
+ * back must walk back through the pages.
+ */
+@RunWith(AndroidJUnit4::class)
+class CloudOnboardingTourDeviceTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext
+    private var finished = 0
+
+    init {
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .grantRuntimePermission(app.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @After fun tearDown() {
+        MobileOnboardingSwitch.enabledForTests = false
+    }
+
+    private fun showTour(startPage: Int = 0) {
+        compose.runOnIdle {
+            compose.activity.setContent {
+                NuphosTheme { CloudOnboardingTour(more = {}, onFinish = { finished++ }, startPage = startPage) }
+            }
+        }
+    }
+
+    private fun waitForTag(tag: String, timeout: Long = 15_000) {
+        compose.waitUntil(timeout) { compose.onAllNodesWithTagCount(tag) > 0 }
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTagCount(tag: String): Int =
+        onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
+
+    /** Wholly on screen, not only partly: a clipped button on a small phone fails here. */
+    private fun SemanticsNodeInteraction.assertWhollyOnScreen(): SemanticsNodeInteraction {
+        assertIsDisplayed()
+        val bounds = fetchSemanticsNode().boundsInRoot
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("$bounds lies outside $root", bounds.left >= root.left && bounds.top >= root.top &&
+            bounds.right <= root.right && bounds.bottom <= root.bottom)
+        return this
+    }
+
+    private fun pressBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    @Test fun continueComesUpAfterThePlayAndBackReturns() {
+        showTour()
+        compose.onNodeWithTag("onboarding.page.0").assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.onboarding_app_title)).assertIsDisplayed()
+        waitForTag("onboarding.continue")
+        compose.onNodeWithTag("onboarding.continue").assertWhollyOnScreen().performClick()
+        waitForTag("onboarding.page.1")
+        compose.onNodeWithText(app.getString(R.string.onboarding_computer_title)).assertIsDisplayed()
+        pressBack()
+        waitForTag("onboarding.page.0")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.page.1") == 0 }
+        // Coming back plays the page again, and its button comes up again.
+        waitForTag("onboarding.continue")
+        compose.onNodeWithTag("onboarding.continue").assertWhollyOnScreen()
+    }
+
+    @Test fun tappingATabEndsThePlay() {
+        showTour()
+        compose.onNodeWithText(app.getString(R.string.onboarding_app_tab_inbox)).performClick()
+        waitForTag("onboarding.continue", timeout = 2_000)
+        compose.onNodeWithText(app.getString(R.string.onboarding_app_inbox_replies)).assertIsDisplayed()
+        compose.onNodeWithTag("onboarding.continue").assertWhollyOnScreen()
+    }
+
+    @Test fun theComputerPageGoesToTheTools() {
+        showTour(startPage = 1)
+        waitForTag("onboarding.next", timeout = 30_000)
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().performClick()
+        waitForTag("onboarding.page.2")
+        compose.onNodeWithText(app.getString(R.string.onboarding_tools_title)).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, finished) }
+    }
+
+    @Test fun toolPicksTurnSkipIntoContinueAndOutliveThePage() {
+        showTour(startPage = 2)
+        waitForTag("onboarding.next")
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_skip)))
+        compose.onNodeWithTag("onboarding.tool.gmail").assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.slack").performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.slack").performClick().assertIsOff()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
+            .performClick()
+        waitForTag("onboarding.page.3")
+        compose.onNodeWithText(app.getString(R.string.onboarding_notifications_title)).assertIsDisplayed()
+        // Back on the tools page, played again, with the picks kept.
+        pressBack()
+        waitForTag("onboarding.page.2")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.page.3") == 0 }
+        compose.onNodeWithTag("onboarding.tool.gmail").assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.slack").assertIsOff()
+        waitForTag("onboarding.next")
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
+    }
+
+    @Test fun theLastToolIsReachableOnASmallPhone() {
+        showTour(startPage = 2)
+        waitForTag("onboarding.next")
+        compose.onNodeWithTag("onboarding.tool.posthog").performScrollTo().assertIsDisplayed().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen()
+    }
+
+    @Test fun theNotificationsPageEndsTheTourForNow() {
+        // Notifications are allowed (see init), so the page says so and offers Continue.
+        showTour(startPage = 3)
+        waitForTag("onboarding.next", timeout = 15_000)
+        compose.onNodeWithText(app.getString(R.string.onboarding_notifications_on)).assertIsDisplayed()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
+            .performClick()
+        compose.runOnIdle { assertEquals(1, finished) }
+    }
+
+    @Test fun backWalksFromTheNotificationsToTheFirstPage() {
+        showTour(startPage = 3)
+        compose.onNodeWithTag("onboarding.page.3").assertIsDisplayed()
+        pressBack()
+        waitForTag("onboarding.page.2")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.page.3") == 0 }
+        compose.onNodeWithTag("onboarding.back").performClick()
+        waitForTag("onboarding.page.1")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.page.2") == 0 }
+        pressBack()
+        waitForTag("onboarding.page.0")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.back") == 0 }
+    }
+
+    @Test fun theDockOpensAndClosesByHand() {
+        showTour(startPage = 1)
+        compose.onNodeWithContentDescription(app.getString(R.string.onboarding_computer_work_tools)).performClick()
+        waitForTag("onboarding.dock", timeout = 3_000)
+        // Taking over ends the play: the button comes up once the Dock has had its turn.
+        // The Calendar chip, not the window title of the same name.
+        compose.onNode(hasText(app.getString(R.string.onboarding_computer_calendar)) and
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+        compose.onNodeWithContentDescription(app.getString(R.string.onboarding_computer_close)).performClick()
+        compose.waitUntil(3_000) { compose.onAllNodesWithTagCount("onboarding.dock") == 0 }
+        waitForTag("onboarding.next", timeout = 3_000)
+        compose.onNodeWithText(app.getString(R.string.onboarding_computer_booked)).assertIsDisplayed()
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen()
+    }
+
+    @Test fun backFromAPageOpenedDirectlyGoesToTheFirst() {
+        showTour(startPage = 1)
+        compose.onNodeWithTag("onboarding.back").performClick()
+        waitForTag("onboarding.page.0")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.back") == 0 }
+    }
+
+    @Test fun theEntryOffGoesStraightHome() {
+        MobileOnboardingSwitch.enabledForTests = false
+        compose.runOnIdle {
+            compose.activity.setContent {
+                NuphosTheme {
+                    MobileOnboardingEntry(NuphosUser(id = "onboarding-off"), token = "token-onboarding-off",
+                        currentToken = { "token-onboarding-off" }, onSignOut = {}) { Text("home") }
+                }
+            }
+        }
+        compose.onNodeWithText("home").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithTagCount("onboarding.checking"))
+    }
+}

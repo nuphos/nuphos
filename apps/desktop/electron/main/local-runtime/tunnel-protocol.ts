@@ -32,7 +32,7 @@ export type BackendFrame =
 
 /** Why this computer gave up its last tunnel; the backend never sees that close itself. */
 export type TunnelDrop = {
-  reason: 'idle' | 'closed' | 'reconnect'
+  reason: 'idle' | 'closed'
   code: number | undefined
   /** Time since the last frame from the backend. */
   silentMs: number
@@ -62,6 +62,7 @@ export type LocalRuntimeTunnelStatus = {
           /** An added agent's CLI being installed, or why that failed. */
           installing?: true
           installError?: string
+          probeError?: string
         }
         usage?: unknown
         usageAt?: string
@@ -78,6 +79,8 @@ export type LocalRuntimeTunnelStatus = {
     label: string
     /** Pending until its first sign-in; the backend lists only ready agents. */
     state?: 'pending' | 'ready'
+    /** Signed in with a token shared through the Vault: listed only while it is reported. */
+    vault?: true
   } & Partial<NonNullable<LocalRuntimeTunnelStatus['agents']['codex']>>)[]
   backendUrl?: string
   cliVersion?: string
@@ -88,4 +91,6 @@ export type LocalRuntimeTunnelStatus = {
   desktops?: { sessionId: string; display: number }[]
   /** Opens a conversation's desktop on request (`method: 'desktop'`). */
   desktopOpen?: boolean
+  /** What it opens is this computer's own screen, not a desktop per conversation (#5321). */
+  ownScreen?: boolean
 }
