@@ -51,9 +51,11 @@ export function useQueueActions({
         ),
       )
       await api.agentUnqueueMessage(tab.sessionId, queuedId, teamId).catch((error: unknown) => {
-        // A 404 means its turn started or it is gone; anything else, it still waits.
-        if (parseAtlasError(error).code === 'not_found' || !item) return
+        // A 404 means its turn started or it is gone; anything else, it still waits,
+        // and later reads show it again even when this tab no longer holds it.
+        if (parseAtlasError(error).code === 'not_found') return
         forgetTakenBack(queuedId)
+        if (!item) return
         setTabs((previous) =>
           previous.map((candidate) =>
             candidate.id === tabId ? showQueued(candidate, item) : candidate,
