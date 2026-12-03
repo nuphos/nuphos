@@ -34,6 +34,20 @@ const item = (picked?: string | null) =>
     picked,
   })
 
+test("a row knows when its newest post is the viewer's own", () => {
+  const row = (lastMessage: AgentConversation['lastMessage']) =>
+    chatSidebarItem({
+      conversation: { ...conversation, lastMessage },
+      teamId: 'team-a',
+      active: false,
+      runtimeState: undefined,
+      unread: false,
+    })
+
+  assert.equal(row({ text: 'Mine', mine: true }).previewMine, true)
+  assert.equal(row({ text: 'Theirs' }).previewMine, undefined)
+})
+
 test('Bots never receive task Idle classification, but removing their avatar restores Task classification', () => {
   assert.equal(item().bot, true)
   assert.equal(item().taskState, undefined)

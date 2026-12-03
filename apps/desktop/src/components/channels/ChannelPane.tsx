@@ -91,7 +91,7 @@ export function ChannelPane({
     () => setRestore(null),
     Boolean(detail && !detail.readOnly),
   )
-  const { canRead, canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
+  const { canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
 
   useBotDesktops(teamId, channelId, bot, botState, botOwned)
   const stored = detail?.messages ?? []
@@ -102,7 +102,7 @@ export function ChannelPane({
   const stickToBottom = useStickToBottom(scrollRef, composer)
   const questions = useBotChatQuestions(teamId, bot, botOwned, onOpenSession, !messages.length)
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
-  const cards = useBotChatCards(teamId, channelId, bot, canRead, onOpenNuphosLink)
+  const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
   const send: ComposerSend = (text, filePaths, mentions, options) => {
     void postDraft(text, filePaths, mentions, options)
 

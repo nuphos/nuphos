@@ -38,7 +38,7 @@ jobs:
   scope:
     name: Approved iOS change
     if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
-    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       pull-requests: read
@@ -202,7 +202,7 @@ jobs:
     name: Report a failed nightly run
     needs: ui
     if: failure() && inputs.nightly
-    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       issues: write

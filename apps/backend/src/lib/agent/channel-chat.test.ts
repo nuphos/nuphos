@@ -1486,3 +1486,63 @@ describe('a channel wake cut off by a runtime restart', () => {
     ])
   })
 })
+
+// A wake whose turn failed with the usage limit after the Bot had answered went back to the
+// queue with its post unread, so the Bot was woken by the same post again (#5713).
+describe('a channel wake whose turn ran out of usage', () => {
+  const failures = async () =>
+    (await channel()).timelineEvents?.filter((event) => event.kind === 'agent_reply_failed') ?? []
+  const failAfter = async (answer?: string) => {
+    const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async (args) => {
+        await enqueuePendingUserMessage(args.userId, args.sessionId, args.message)
+
+        return { mode: 'queued' }
+      },
+      runAgentForTrigger: async () => {
+        if (answer) await postAsAgent('channel', agent, answer)
+        throw new OpenAbRpcError(
+          '**Internal Error** (code: -32603)\nInternal error: You’ve hit your usage limit',
+          -32603,
+        )
+      },
+    })
+    const pending = await listPendingUserMessages('agent-a-owner', 'agent-a')
+
+    await clearPendingUserMessages('agent-a-owner', 'agent-a')
+    await runTurn(
+      { userId: 'agent-a-owner', teamId: TEAM, targetSessionId: 'agent-a' },
+      agent,
+      'agent.resource',
+      pending,
+    )
+  }
+
+  beforeEach(async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { agentSessionIds: ['agent-a'], 'agentReadIndex.agent-a': -1 } },
+    )
+  })
+
+  test('is not asked again when the Bot answered before the limit', async () => {
+    await say('anyone there?')
+    await failAfter('here')
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
+    expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toEqual([])
+    // Its answer cleared the chat's couldn't-reply record; the limit does not write one back.
+    expect(await failures()).toEqual([])
+  })
+
+  test('waits for the reset when the Bot had not answered yet', async () => {
+    await say('anyone there?')
+    await failAfter()
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
+    expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+    expect(await failures()).toHaveLength(1)
+  })
+})

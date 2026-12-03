@@ -262,7 +262,7 @@ function SecretBlocked({ state }: { state: CardAnswerState | 'notOwner' }) {
     offline: t(
       "The runtime isn't reachable. Wake or reconnect the computer it runs on to send this.",
     ),
-    busy: t('Still working. You can send this when the turn ends.'),
+    loading: null,
     // A closed request shows as one line instead.
     closed: null,
   }[state]

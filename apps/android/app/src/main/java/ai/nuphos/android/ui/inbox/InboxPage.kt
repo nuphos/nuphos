@@ -107,11 +107,11 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         onOpen = { nav.navigate("conversation/${selected.sessionId}") },
                         onAnswer = { answer -> if (allowed()) {
                             advance()
-                            inbox.answer(selected, answer, scope)
+                            inbox.answer(selected, answer, scope, inInbox = true)
                         } },
                         onForm = { body -> if (allowed()) {
                             advance()
-                            inbox.answer(selected, body, scope)
+                            inbox.answer(selected, body, scope, inInbox = true)
                         } },
                         failure = inbox.failures[selected.id],
                         answersInPlace = true,

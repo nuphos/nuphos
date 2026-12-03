@@ -675,3 +675,75 @@ describe('nudge', () => {
     expect(sent).toHaveLength(2)
   })
 })
+
+const onCard = () => Promise.resolve(new Set(['device-aa']))
+const aps = (token: string) =>
+  sent.find((r) => r.deviceToken === token)?.payload.aps as Record<string, unknown>
+
+describe('replies a Live Activity already shows', () => {
+  test('a finished reply reaches the card phone quietly and the other as before', async () => {
+    await notifier({ onCard }).runEnded(run())
+
+    expect(sent).toHaveLength(2)
+    expect(aps('aa')).toMatchObject({
+      alert: { body: 'All done.' },
+      'interruption-level': 'passive',
+      'thread-id': 'session-1',
+      badge: 3,
+    })
+    expect(aps('aa').sound).toBeUndefined()
+    expect(aps('bb')).toMatchObject({ alert: { body: 'All done.' }, sound: 'default' })
+    expect(aps('bb')['interruption-level']).toBeUndefined()
+  })
+
+  test('approvals, plans and failures still alert the card phone', async () => {
+    const gated = run({
+      frames: [
+        frame({ type: 'tool-input-start', toolCallId: 'c1', toolName: 'kubectl delete pod' }),
+        frame({ type: 'tool-approval-request', toolCallId: 'c1' }),
+      ],
+    })
+
+    await notifier({ onCard }).approvalRequested(gated)
+    expect(aps('aa')).toMatchObject({ sound: 'default' })
+
+    for (const turn of [
+      () => {
+        planNumber = 7
+
+        return run({ sessionId: 's-plan' })
+      },
+      () => run({ sessionId: 's-fail', frames: [frame({ type: 'error', errorText: 'Boom' })] }),
+    ]) {
+      sent = []
+      await notifier({ onCard }).runEnded(turn())
+      expect(aps('aa')).toMatchObject({ sound: 'default' })
+      expect(aps('aa')['interruption-level']).toBeUndefined()
+    }
+  })
+
+  test('Android is never quieted, even under a matching device id', async () => {
+    const fcm: FcmRequest[] = []
+
+    devices = [{ ...device('aa'), platform: 'android', projectId: 'p' }]
+    await notifier({
+      onCard,
+      fcmProject: () => 'p',
+      sendFcm: async (_project, request) => {
+        fcm.push(request)
+
+        return { status: 200, deadToken: false }
+      },
+    }).runEnded(run())
+
+    expect(fcm).toHaveLength(1)
+  })
+
+  test('a failed card lookup falls back to the alert', async () => {
+    await notifier({ onCard: () => Promise.reject(new Error('mongo down')) }).runEnded(run())
+
+    expect(sent).toHaveLength(2)
+    expect(aps('aa')).toMatchObject({ alert: { body: 'All done.' }, sound: 'default' })
+    expect(aps('aa')['interruption-level']).toBeUndefined()
+  })
+})

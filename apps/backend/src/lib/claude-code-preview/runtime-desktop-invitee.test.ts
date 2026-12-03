@@ -196,6 +196,29 @@ test('a teammate cannot open a display; only the owner does', async () => {
   })
 })
 
+test('connecting reopens only for whoever may open by hand; a teammate holding the card does not', async () => {
+  const opened: unknown[] = []
+  const open = async (...args: unknown[]) => {
+    opened.push(args)
+
+    return 2
+  }
+
+  expect(
+    (await runtimeDesktopTarget('team', 'mate', 'chat', '2', presence, undefined, open)).invited,
+  ).toBe('control')
+  // The host dropped the display: the teammate's connect does not bring it back.
+  await presence.put('owner', 'box', {
+    conn: 'conn',
+    status: { ...status, desktops: [{ display: 4, sessionId: 'other' }] },
+    seenAt: Date.now(),
+  })
+  await expect(
+    runtimeDesktopTarget('team', 'mate', 'chat', '2', presence, undefined, open),
+  ).rejects.toThrow('not found')
+  expect(opened).toHaveLength(0)
+})
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
 
 /**

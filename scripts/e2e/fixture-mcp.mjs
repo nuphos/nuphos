@@ -78,10 +78,14 @@ function parseArgs(args) {
 }
 
 /** E2E_CALL <tool> <JSON arguments>: calls that tool and logs its answer, for arguments only a scenario knows. */
-export async function callNamed({ log, sessionId, text }) {
+export async function callNamed({ log, send, sessionId, text }) {
   // One call per line, in order, all in this turn's conversation (#3887 drives one tab with several).
   for (const [, name, args] of text.matchAll(/E2E_CALL (\S+) (\{.*\})/g)) {
-    const message = await call(sessionId, name, parseArgs(args))
+    // E2E_SHOWN: each call is also reported to the client as Claude Code and Codex do, so
+    // the transcript keeps it as a step, as it does for a real runtime.
+    const message = text.includes('E2E_SHOWN')
+      ? await shownCall(send, sessionId, name, parseArgs(args))
+      : await call(sessionId, name, parseArgs(args))
 
     log({ sessionId, event: 'called', name, result: message.result ?? message.error })
     if (name === 'request_user_decision') {
@@ -90,6 +94,29 @@ export async function callNamed({ log, sessionId, text }) {
       if (id) lastAsked.set(sessionId, id)
     }
   }
+}
+
+/** Calls a Nuphos tool and reports the call as a runtime does, so the transcript stores it. */
+async function shownCall(send, sessionId, name, args) {
+  const toolCallId = randomUUID()
+  const update = (fields) =>
+    send({ method: 'session/update', params: { sessionId, update: { toolCallId, ...fields } } })
+
+  update({
+    sessionUpdate: 'tool_call',
+    title: `mcp__nuphos-tools__${name}`,
+    status: 'in_progress',
+    rawInput: args,
+  })
+  const message = await call(sessionId, name, args)
+
+  update({
+    sessionUpdate: 'tool_call_update',
+    status: 'completed',
+    rawOutput: message.result?.content,
+  })
+
+  return message
 }
 
 // The question each session asked last through E2E_CALL, for E2E_RECHECK.

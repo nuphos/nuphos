@@ -187,13 +187,21 @@ enum AgentChatAPI {
         return try JSONDecoder().decode(Created.self, from: data).sessionId
     }
 
-    /// A Bot's 1:1 chat: `POST /agent/channels`, unnamed so it is called by the
-    /// Bot, then `POST …/agents` to bring the Bot in.
+    /// A chat: `POST /agent/channels`. Unnamed, it is called by who is in it.
+    static func createChannel(token: String, teamId: String, group: Bool = false, title: String = "") async throws -> String {
+        var body: [String: JSONValue] = [:]
+        if group { body["group"] = .bool(true) }
+        if !title.isEmpty { body["title"] = .string(title) }
+        let data = try await send("POST", "agent/channels", query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: body)
+        return try JSONDecoder().decode(Created.self, from: data).sessionId
+    }
+
+    /// A Bot's 1:1 chat: an unnamed chat, so it is called by the Bot, then
+    /// `POST …/agents` to bring the Bot in.
     static func createBotChannel(token: String, teamId: String, botId: String) async throws -> String {
-        let query = [URLQueryItem(name: "teamId", value: teamId)]
-        let data = try await send("POST", "agent/channels", query: query, token: token, body: [String: String]())
-        let channelId = try JSONDecoder().decode(Created.self, from: data).sessionId
-        _ = try await send("POST", "agent/conversations/\(channelId)/agents", query: query, token: token, body: ["sessionId": botId])
+        let channelId = try await createChannel(token: token, teamId: teamId)
+        _ = try await send("POST", "agent/conversations/\(channelId)/agents",
+                           query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: ["sessionId": botId])
         return channelId
     }
 

@@ -10,7 +10,7 @@ export type AgentInstance = { instanceId: string; provider: LocalAgentProvider; 
 export type AgentInstanceRecord = AgentInstance & {
   state?: 'pending' | 'ready'
   createdAt?: string
-  /** The Vault item a Claude Code agent signs in with, by reference: its value is never stored. */
+  /** Legacy: the Vault item an added Claude Code signed in with, moved to its own directory on load. */
   vault?: { owner: string; item: string }
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u

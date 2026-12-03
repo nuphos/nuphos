@@ -51,6 +51,12 @@ answers a caller whose parent OpenAI signed. Desktop relays each call over the
 device tunnel; approval prompts appear as the conversation's approval card, and
 an app allowed once stays allowed for that conversation.
 
+A keyboard shortcut on Windows is a `press_key` with `modifiers`, not a
+`hotkey`: `hotkey` wants the shortcut's UIA `AcceleratorKey` and otherwise posts
+`WM_KEYDOWN`/`WM_KEYUP`, which a modern XAML app — Notepad and the other inbox
+apps — publishes none of and ignores, while `press_key` goes through
+`SendInput`, which they read.
+
 The workspace's own browser tabs need no Computer Use: the `local_browser`
 tool lists them, opens and navigates pages, runs JavaScript in a page and takes
 screenshots, through each tab's `webContents` (`local-runtime/browser-tabs.ts`).

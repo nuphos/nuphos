@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry). -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="onboarding_more">Más</string>
+    <string name="onboarding_switch_account">Cambiar de cuenta</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_next">Siguiente</string>
+    <string name="onboarding_app_title">Bots, tareas y tu bandeja de entrada</string>
+    <string name="onboarding_app_detail">Los Bots son compañeros que recuerdan tu trabajo, solos o con tu equipo en un canal. Las tareas envían trabajos puntuales a Claude Code, Codex o Grok Build. Lo que te necesite llega a tu bandeja de entrada.</string>
+    <string name="onboarding_app_tab_bots">Bots</string>
+    <string name="onboarding_app_tab_tasks">Tareas</string>
+    <string name="onboarding_app_tab_inbox">Bandeja de entrada</string>
+    <string name="onboarding_app_badge_team">Equipo</string>
+    <string name="onboarding_app_badge_reply">Responder</string>
+    <string name="onboarding_app_frida_detail">Respuestas redactadas para 3 correos</string>
+    <string name="onboarding_app_channel_detail">Leonardo: Las notas de la reunión ya están publicadas para todos</string>
+    <string name="onboarding_app_leonardo_detail">Tu reunión de las 14:00 con Acme pasó a las 15:00</string>
+    <string name="onboarding_app_task_standup">Resumir la reunión diaria de hoy</string>
+    <string name="onboarding_app_task_standup_detail">Listo · 5 puntos clave</string>
+    <string name="onboarding_app_task_review">Buscar un hueco para la revisión de la próxima semana</string>
+    <string name="onboarding_app_task_review_detail">Revisando 4 calendarios</string>
+    <string name="onboarding_app_task_inbox">Limpiar mi bandeja de entrada</string>
+    <string name="onboarding_app_task_inbox_detail">Se archivaron 42 boletines</string>
+    <string name="onboarding_app_inbox_replies">¿Enviar 3 respuestas?</string>
+    <string name="onboarding_app_inbox_replies_detail">Frida necesita tu respuesta</string>
+    <string name="onboarding_app_inbox_move">¿Mover la llamada con Acme a las 15:00?</string>
+    <string name="onboarding_app_inbox_move_detail">Leonardo necesita tu respuesta</string>
+    <string name="onboarding_computer_title">Tus Bots tienen su propio ordenador</string>
+    <string name="onboarding_computer_detail">Un ordenador gratis nuestro, o tu propio Mac o PC. En ambos casos siguen trabajando cuando el teléfono está bloqueado, y puedes abrir el Dock cuando quieras para ver qué hacen.</string>
+    <string name="onboarding_computer_work_tools">Herramientas de trabajo</string>
+    <string name="onboarding_computer_ask">Busca un hueco con Dana la semana que viene y responde a su correo.</string>
+    <string name="onboarding_computer_on_it">En ello. Revisaré ambos calendarios.</string>
+    <string name="onboarding_computer_booked">Reservé el jueves a las 15:00 y respondí a Dana.</string>
+    <string name="onboarding_computer_message_frida">Escribir a Frida</string>
+    <string name="onboarding_computer_dock">Dock</string>
+    <string name="onboarding_computer_close">Cerrar</string>
+    <string name="onboarding_computer_mail_tab">Correo · Re: Arranque del T3</string>
+    <string name="onboarding_computer_calendar">Calendario</string>
+    <string name="onboarding_computer_mail">Correo</string>
+    <string name="onboarding_computer_reply">El jueves a las 15:00 nos viene bien. Mañana envío la agenda.</string>
+    <string name="onboarding_computer_tue">mar</string>
+    <string name="onboarding_computer_wed">mié</string>
+    <string name="onboarding_computer_thu">jue</string>
+    <string name="onboarding_computer_fri">vie</string>
+    <string name="onboarding_computer_sam">1:1 con Sam</string>
+    <string name="onboarding_computer_review">Revisión del T3\n15:00–16:00</string>
+</resources>

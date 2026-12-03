@@ -20,7 +20,8 @@ final class AgentStore {
 
     private(set) var teams: [Team] = []
     private(set) var teamsPhase: Phase = .idle
-    private(set) var selectedTeam: Team?
+    /// The share extension posts to this team's Bots (#5732).
+    private(set) var selectedTeam: Team? { didSet { publishSharingContext() } }
 
     private(set) var conversations: [AgentConversation] = [] {
         didSet { BotFaces.shared.learn(conversations) }
@@ -41,7 +42,9 @@ final class AgentStore {
         didSet { BotFaces.shared.learn(channels) }
     }
     /// The viewer's own Bots, listed by the server rather than found in the loaded history.
-    private(set) var bots: [AgentConversation] = []
+    private(set) var bots: [AgentConversation] = [] {
+        didSet { BotFaces.shared.learn(bots) }
+    }
     /// Set once the chats have loaded, so the home list can open on the right tab.
     private(set) var channelsLoaded = false
 
@@ -400,6 +403,28 @@ final class AgentStore {
         return id
     }
 
+    /// New Group Chat: the chat, then its people and Bots, as Desktop's dialog adds them.
+    /// Throws only when no chat was made, so the sheet keeps its name and picks. Once
+    /// it exists the chat opens anyway, saying when anyone could not be added.
+    func createGroupChat(title: String, people: [String], bots: [String]) async throws -> ChannelSession? {
+        guard let teamId = selectedTeam?.id else { return nil }
+        let scope = workspaceScope
+        let id = try await AgentChatAPI.createChannel(token: token, teamId: teamId, group: true, title: title)
+        let chat = channel(sessionId: id, title: title, teamId: teamId)
+        var missed = false
+        if !people.isEmpty {
+            struct Invite: Encodable { let userIds: [String]; let grantComputerUse: Bool }
+            do { _ = try await chat.access("POST", body: Invite(userIds: people, grantComputerUse: false)) } catch { missed = true }
+        }
+        for bot in bots {
+            do { try await chat.addAgent(bot) } catch { missed = true }
+        }
+        guard scope == workspaceScope else { return nil }
+        if missed { chat.notice = String(localized: "Some people or Bots couldn’t be added. Add them from Members.") }
+        await loadChannels()
+        return chat
+    }
+
     /// "Make this a Bot" or "Turn into a Task". Whether it was saved.
     func setBot(_ bot: Bool, conversation: AgentConversation) async -> Bool {
         guard conversation.ownsChat, let teamId = conversation.teamId ?? selectedTeam?.id else { return false }
@@ -462,7 +487,6 @@ final class AgentStore {
         guard let team = selectedTeam else { return }
         selectedRuntimeId = runtime.id
         UserDefaults.standard.set(runtime.id, forKey: runtimeKey(for: team))
-        publishSharingContext()
     }
 
     func loadRuntimes() async {
@@ -473,7 +497,6 @@ final class AgentStore {
             runtimes = next
             runtimesError = nil
             runtimesLoaded = true
-            publishSharingContext()
         } catch {
             guard !Task.isCancelled, selectedTeam?.id == team.id else { return }
             runtimesError = error.localizedDescription
@@ -689,12 +712,12 @@ final class AgentStore {
     /// What a new conversation starts with.
     var credentialSelection: CredentialSelection {
         get { credentials.selection }
-        set { credentials.selection = newValue; publishSharingContext() }
+        set { credentials.selection = newValue }
     }
     /// Nothing stored yet means Full Access; anything unreadable fails safe
     /// to Auto Mode.
     var permissionMode: PermissionMode = .bypass {
-        didSet { UserDefaults.standard.set(permissionMode.rawValue, forKey: permissionModeKey); publishSharingContext() }
+        didSet { UserDefaults.standard.set(permissionMode.rawValue, forKey: permissionModeKey) }
     }
 
     /// Loads the IAM catalog for the selected team (cached per team).
@@ -703,7 +726,6 @@ final class AgentStore {
         let load = credentials.begin()
         do {
             credentials.finish(load, with: .success(try await NuphosAPI.credentialOptions(token: token, teamId: team.id)))
-            publishSharingContext()
         } catch {
             guard !Task.isCancelled else { return }
             credentials.finish(load, with: .failure(error))
@@ -789,7 +811,6 @@ final class AgentStore {
         Analytics.shared.track("team_switched", teamID: team.id)
         UserDefaults.standard.set(team.id, forKey: lastTeamKey)
         resetTeamScopedState()
-        publishSharingContext()
         Task { await reload() }
     }
 
@@ -800,12 +821,12 @@ final class AgentStore {
 
     private func publishSharingContext() {
         guard !isShareEntry, let team = selectedTeam else { return }
-        sharingOwner.update(.init(teamID: team.id, runtimeID: newConversationRuntime?.id,
-                           credentials: credentialSelection.json, permissionMode: permissionMode.rawValue))
+        sharingOwner.update(.init(teamID: team.id))
     }
 
     /// Strictly the containing app's workspace: no fallback to the first team,
-    /// and no conversation/favorites/history request on the share entry path.
+    /// and no conversation/favorites/history request here. The share extension
+    /// reads only its chats and Bots after this, to share to a Bot (#5732).
     func prepareForSharing(_ lease: SharedShareSession.Record) async throws {
         isShareEntry = true
         guard let context = lease.context else { throw SharedShareSession.Failure.workspace }
@@ -814,13 +835,7 @@ final class AgentStore {
         try SharedShareSession.validate(lease)
         guard let team = teams.first(where: { $0.id == context.teamID }) else { throw SharedShareSession.Failure.workspace }
         self.teams = teams; teamsPhase = .loaded; selectedTeam = team
-        resetTeamScopedState(); selectedRuntimeId = context.runtimeID
-        permissionMode = PermissionMode(rawValue: context.permissionMode) ?? .auto
-        await loadRuntimes()
-        await loadCredentialOptions()
-        try SharedShareSession.validate(lease)
-        guard credentialsReady, credentialCatalog != nil else { throw SharedShareSession.Failure.workspace }
-        if let selected = context.credentials { credentialSelection = CredentialSelection(json: selected).pruned(to: credentialCatalog!) }
+        resetTeamScopedState()
         phase = .loaded
     }
 

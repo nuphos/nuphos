@@ -193,9 +193,9 @@ export async function withChannelPosts<
     messages: kept,
     /**
      * Marks the posts read; what it returns takes that back. Given the messages
-     * of a turn a restart cut off, it leaves read each channel the agent posted
-     * in since, as the restart came after its answer (#5554), and returns those
-     * messages without that channel's wake.
+     * of a turn a restart or a refusal cut off, it leaves read each channel the
+     * agent posted in since, as that came after its answer (#5554), and returns
+     * those messages without that channel's wake.
      */
     markRead: async () => {
       for (const [channel, , upTo] of read)
