@@ -120,13 +120,9 @@ export function useRuntimeFiles(
       setResult({ source: source.current, directory: null, preview: null, loading: true })
       try {
         if (!source.current && conversationId) {
-          const opened = await api.agentGetConversation(conversationId, teamId, { tail: 1 })
-          // A Bot's chat runs no agent of its own: its files are on the Bot's computer.
-          const sessionId = botOfChannel(opened) ?? conversationId
-          const conversation =
-            sessionId === conversationId
-              ? opened
-              : await api.agentGetConversation(sessionId, teamId, { tail: 1 })
+          const chat = await api.agentGetConversation(conversationId, teamId, { tail: 1 })
+          const bot = botOfChannel(chat) // A Bot's chat has no computer; the Bot's session does.
+          const conversation = bot ? await api.agentGetConversation(bot, teamId, { tail: 1 }) : chat
 
           if (cancelled) return
           if (!conversation.runtimeId) {
@@ -140,7 +136,7 @@ export function useRuntimeFiles(
           }
           source.current = {
             teamId,
-            sessionId,
+            sessionId: bot ?? conversationId,
             runtimeId: conversation.runtimeId,
             label: conversation.runtimeLabel || 'Runtime',
           }

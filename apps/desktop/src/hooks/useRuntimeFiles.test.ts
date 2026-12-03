@@ -9,12 +9,13 @@ let effect: (() => (() => void) | undefined) | undefined
 let calls: string[] = []
 let listed: string[] = []
 let errorToasts = 0
+
 type Conversation = {
   runtimeId: string
   runtimeLabel: string
   faces?: { id: string; name: string; agent?: object }[]
 }
-let resolveConversation: (id: string) => Promise<Conversation> = async () => ({
+let resolveConversation: (id: string) => Promise<Conversation> = async (_id) => ({
   runtimeId: 'runtime',
   runtimeLabel: 'Local',
 })
