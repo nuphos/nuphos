@@ -748,5 +748,62 @@
         }
       ]
     }
+  },
+  "GET /agent/conversations/chat-bot-unlisted": {
+    "status": 200,
+    "body": {
+      "sessionId": "chat-bot-unlisted",
+      "kind": "channel",
+      "title": "Dinner helper",
+      "messages": [
+        {
+          "id": "u0",
+          "role": "user",
+          "parts": [
+            {
+              "type": "text",
+              "text": "Pick a date for the team dinner."
+            }
+          ],
+          "metadata": {
+            "version": 1,
+            "sender": {
+              "type": "user",
+              "id": "507f1f77bcf86cd799439011",
+              "displayName": "Preview User",
+              "avatarURL": ""
+            },
+            "sentAt": "2026-11-08T09:20:00.000Z"
+          },
+          "createdAt": "2026-11-08T09:20:00.000Z"
+        }
+      ],
+      "messageCount": 1,
+      "isOwner": true,
+      "readOnly": false,
+      "activitySeq": 1,
+      "readSeq": 1
+    },
+    "delayMs": 3000
+  },
+  "GET /agent/conversations/chat-bot-unlisted/agents": {
+    "status": 200,
+    "body": {
+      "agents": [
+        {
+          "sessionId": "bot-trip",
+          "title": "Dinner helper",
+          "ownerId": "507f1f77bcf86cd799439011",
+          "avatar": "05-rembrandt"
+        }
+      ]
+    }
+  },
+  "POST /agent/conversations/chat-bot-unlisted/read": {
+    "status": 200,
+    "body": {
+      "activitySeq": 1,
+      "readSeq": 1
+    }
   }
 }
