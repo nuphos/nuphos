@@ -264,7 +264,11 @@ test('a queue read already in flight does not bring back a message taken back', 
   ]
 
   rememberTakenBack('next')
-  const shown = syncQueued(tab({ queued: [{ id: 'held', text: 'held', filePaths: [] }] }), listed, {})
+  const shown = syncQueued(
+    tab({ queued: [{ id: 'held', text: 'held', filePaths: [] }] }),
+    listed,
+    {},
+  )
 
   assert.deepEqual(
     shown.queued?.map((item) => item.id),
