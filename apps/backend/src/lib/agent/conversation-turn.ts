@@ -131,7 +131,7 @@ export async function runTurn(
       data.userId,
       pending.filter((message) => !history.answered.has(message.id)),
     )
-    const [head, ...rest] = fresh
+    const [head] = fresh
 
     taken = fresh
     if (!head) return
@@ -177,17 +177,17 @@ export async function runTurn(
         const limited = outOfUsageUntilReset(error) && !fresh.some((message) => message.answers)
         // Only an unbroken run of offline tries counts; out of usage waits for its reset.
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
-        const requeued = { ...head, offlineSince }
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
+        const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
+        const requeued = first && { ...first, offlineSince }
 
         if (!offline && !draining && !limited && !refusedForNow(error)) throw error
         taken = []
-        await unmarkRead?.()
         await requeueTurnQueue(data.userId, data.targetSessionId, rest, requeued, usage)
-        // A channel that woke it says why, once per post, however often it retries.
+        // A channel it is asked again in says why, once per post, however often it retries.
         if (limited)
-          for (const channelId of new Set(fresh.flatMap((m) => channelIdOf(m) ?? [])))
-            await noteReplyFailed(channelId, data.targetSessionId, error)
+          for (const id of new Set(rest.concat(first ?? []).flatMap((m) => channelIdOf(m) ?? [])))
+            await noteReplyFailed(id, data.targetSessionId, error)
 
         return null
       })
