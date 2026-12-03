@@ -297,15 +297,18 @@ class AgentStore(
         read = { ai.nuphos.android.data.SidebarFavoritesApi.read(token, it) },
         write = { team, saved -> ai.nuphos.android.data.SidebarFavoritesApi.write(token, team, saved) },
     )
+    /** The pins the launch lists kept, so a launch shows the shelf before the first favorites read (#5752). */
+    private var cachedPins by mutableStateOf<List<String>?>(null)
+    private val pinnedIds: List<String>? get() = botPins.favorites?.entries?.mapNotNull { it.sessionId } ?: cachedPins
     /** Favorites order is independent of activity order. */
     val pins: List<AgentConversation> get() {
         val rows = botsList.associateBy { it.sessionId }
-        return botPins.favorites?.entries.orEmpty().mapNotNull { rows[it.sessionId] }.distinctBy { it.sessionId }
+        return pinnedIds.orEmpty().mapNotNull { rows[it] }.distinctBy { it.sessionId }
     }
     val pinActionFailed get() = botPins.failed
     val savingPins get() = botPins.saving
     fun clearPinActionError() = botPins.clearError()
-    fun isPinned(row: AgentConversation) = botPins.favorites?.entries?.any { it.sessionId == row.sessionId } == true
+    fun isPinned(row: AgentConversation) = pinnedIds?.contains(row.sessionId) == true
     /** The Bots list rows. A pinned row sits in the pin shelf instead, as on iOS and Desktop; a search hides the shelf, so it lists them all. */
     val listedBots: List<AgentConversation> get() = if (search.isEmpty()) botsList.filterNot(::isPinned) else botsList
     suspend fun loadFavorites() = botPins.load()
@@ -461,7 +464,9 @@ class AgentStore(
             BotFaces.learn(channels)
             channelsLoaded = true
             rememberHasChats()
-            if (query.isEmpty()) rememberLists(team, channels = channels, bots = bots)
+            // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
+            if (query.isEmpty()) rememberLists(team, channels = channels, bots = bots,
+                pins = botPins.favorites?.entries?.mapNotNull { it.sessionId })
             if (current()) loadFavorites()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -554,6 +559,7 @@ class AgentStore(
 
     private fun resetHistory() {
         botPins.reset()
+        cachedPins = null
         // A search clears the history as well, and the archived rows are not part of it.
         if (archivedTeam != selectedTeam?.id) clearArchived()
         runtimesGeneration++
@@ -1320,11 +1326,11 @@ class AgentStore(
     private var savedLists: LaunchLists.Lists? = null
 
     private fun rememberLists(team: Team, conversations: List<AgentConversation>? = null,
-        channels: List<AgentConversation>? = null, bots: List<AgentConversation>? = null) {
+        channels: List<AgentConversation>? = null, bots: List<AgentConversation>? = null, pins: List<String>? = null) {
         if (disposed || !hasAiAccess()) return
         val kept = savedLists?.takeIf { it.team.id == team.id }
         val next = LaunchLists.Lists(team, conversations ?: kept?.conversations, channels ?: kept?.channels,
-            bots ?: kept?.bots).bounded()
+            bots ?: kept?.bots, pins ?: kept?.pins).bounded()
         if (next == kept?.copy(savedAt = 0)) return
         savedLists = next
         launchLists.remember(token, next)
@@ -1344,6 +1350,7 @@ class AgentStore(
             if (cached.channels != null && cached.bots != null) {
                 channels = cached.channels
                 bots = cached.bots
+                cachedPins = cached.pins
                 BotFaces.learn(cached.channels)
                 channelsLoaded = true
             }

@@ -97,7 +97,7 @@ export const deviceApi = {
   boxUseVaultToken: (
     deviceId: string,
     teamId: string,
-    instanceId: string,
+    instanceId: string | undefined,
     token: VaultRef | null,
   ) => window.api.boxUseVaultToken(deviceId, teamId, instanceId, token),
   boxRenameAgent: (deviceId: string, teamId: string, agent: string, label: string) =>

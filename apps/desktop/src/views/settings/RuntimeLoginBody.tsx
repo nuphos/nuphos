@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
+import { queryClient } from '../../lib/query/client'
 import { agentProvider } from '../../types/runtime'
 
 import { AnsweredRows } from './AnsweredRows'
@@ -16,6 +17,7 @@ import { answered } from './runtimeLogin'
 import { RuntimeLoginStep } from './RuntimeLoginStep'
 import { SetupSteps } from './SetupSteps'
 import { VaultTokenPicker } from './VaultTokenPicker'
+import { vaultTokensKey } from './vaultTokens'
 
 import type { SignInMethod } from './ApiKeyEntry'
 import type { Answered } from './runtimeLogin'
@@ -173,11 +175,7 @@ export function RuntimeLoginBody({
         }
       : null
 
-  const local = instance.local
-  const vault =
-    keyable === 'claude-code' && onVault && local?.instanceId
-      ? { ...local, instanceId: local.instanceId }
-      : null
+  const vault = keyable === 'claude-code' && onVault ? (instance.local ?? null) : null
 
   async function pickVault(token: Parameters<typeof api.boxUseVaultToken>[3]) {
     if (!vault || !onVault || !token || !(await state.cancel())) return
@@ -187,6 +185,10 @@ export function RuntimeLoginBody({
       state.restart()
       throw cause
     }
+    // The runtime's card then says which token it signs in with.
+    await queryClient.invalidateQueries({
+      queryKey: vaultTokensKey(vault.deviceId, vault.instanceId),
+    })
     onVault()
   }
 
@@ -219,7 +221,7 @@ export function RuntimeLoginBody({
             teamId={teamId}
             deviceId={vault.deviceId}
             deviceLabel={vault.deviceLabel}
-            instanceId={vault.instanceId}
+            {...(vault.instanceId ? { instanceId: vault.instanceId } : {})}
             {...(device ? { device } : {})}
             onUse={pickVault}
           />

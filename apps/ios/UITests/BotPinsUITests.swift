@@ -334,6 +334,98 @@ final class BotPinsUITests: XCTestCase {
         }
     }
 
+    /// Opening an unread pin and going back leaves it read, as the list's rows are.
+    /// Desk is a pinned Bot with its chat, Atlas a pinned Bot whose chat the list
+    /// has not loaded, so its pin stays a Bot, and design-review an unpinned chat, the control.
+    func testOpeningAnUnreadPinClearsIt() throws {
+        continueAfterFailure = true
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/channel-responses.json")
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        let team = "64b5f1c2e4b0a1d2c3e4f5a6"
+        func bot(_ id: String, _ title: String, _ avatar: String, read: Int) -> [String: Any] {
+            ["sessionId": id, "teamId": team, "title": title, "avatar": avatar, "avatarBackground": "sky",
+             "messageCount": 2, "createdAt": "2026-11-03T08:00:00Z", "lastActiveAt": "2026-11-03T09:40:00Z",
+             "isOwner": true, "readOnly": false, "agentRuntime": "claude-code", "activitySeq": 2, "readSeq": read,
+             "lastMessage": ["text": "\(title) finished the weekly report."],
+             "runtimeState": ["schemaVersion": 2, "epoch": "test", "revision": 1, "state": "idle", "phase": "idle"]]
+        }
+        responses["GET /agent/conversations"] = ["status": 200, "body": ["conversations": [
+            bot("desk", "Release Desk", "07-ada", read: 2), bot("atlas", "Atlas", "16-athena", read: 1),
+        ], "nextCursor": NSNull(), "hasMore": false]]
+        let post: [String: Any] = [
+            "id": "d1", "role": "user", "parts": [["type": "text", "text": "Release Desk finished the weekly report."]],
+            "metadata": ["version": 1, "sender": ["type": "agent", "id": "desk", "displayName": "Release Desk"],
+                         "sentAt": "2026-11-03T09:40:00.000Z", "sourceSessionId": "desk"],
+            "createdAt": "2026-11-03T09:40:00.000Z",
+        ]
+        var channels = try XCTUnwrap(responses["GET /agent/conversations?kind=channel"] as? [String: Any])
+        var listed = try XCTUnwrap(channels["body"] as? [String: Any])
+        let chat: [String: Any] = [
+            "sessionId": "chat-desk", "teamId": team, "kind": "channel", "title": "", "botId": "desk", "agentSessionIds": ["desk"],
+            "messageCount": 1, "createdAt": "2026-11-02T08:00:00Z", "lastActiveAt": "2026-11-03T09:40:00Z",
+            "isOwner": true, "readOnly": false, "activitySeq": 3, "readSeq": 2,
+            "lastMessage": ["text": "Release Desk finished the weekly report."],
+        ]
+        listed["conversations"] = [chat] + (try XCTUnwrap(listed["conversations"] as? [[String: Any]]))
+        channels["body"] = listed
+        responses["GET /agent/conversations?kind=channel"] = channels
+        func detail(_ id: String, _ messages: [[String: Any]], activity: Int, read: Int, bot: String) -> [String: Any] {
+            ["status": 200, "body": ["sessionId": id, "kind": "channel", "title": "", "botId": bot, "messages": messages,
+                                     "messagesFirstIndex": 0, "messageCount": messages.count,
+                                     "transcriptUpdatedAt": "2026-11-03T09:40:00.000Z", "isOwner": true, "canManage": true,
+                                     "readOnly": false, "activitySeq": activity, "readSeq": read, "timelineEvents": []]]
+        }
+        responses["GET /agent/conversations/chat-desk"] = detail("chat-desk", [post], activity: 3, read: 2, bot: "desk")
+        responses["GET /agent/conversations/chat-desk/agents"] = ["status": 200, "body": ["agents": [["sessionId": "desk", "title": "Release Desk"]]]]
+        responses["POST /agent/conversations/chat-desk/read"] = ["status": 200, "body": ["activitySeq": 3, "readSeq": 3]]
+        // Atlas has no chat yet: opening its pin makes one.
+        responses["POST /agent/channels"] = ["status": 201, "body": ["sessionId": "chat-atlas"]]
+        responses["POST /agent/conversations/chat-atlas/agents"] = ["status": 200, "body": ["ok": true]]
+        responses["GET /agent/conversations/chat-atlas"] = detail("chat-atlas", [], activity: 0, read: 0, bot: "atlas")
+        responses["GET /agent/conversations/chat-atlas/agents"] = ["status": 200, "body": ["agents": [["sessionId": "atlas", "title": "Atlas"]]]]
+        responses["POST /agent/conversations/atlas/read"] = ["status": 200, "body": ["activitySeq": 2, "readSeq": 2]]
+        responses["POST /agent/conversations/chat-design/read"] = ["status": 200, "body": ["activitySeq": 3, "readSeq": 3]]
+        let favorites: [String: Any] = ["entries": [
+            ["label": "Release Desk", "href": "/teams/\(team)/agent/chat-desk"],
+            ["label": "Atlas", "href": "/teams/\(team)/agent/atlas"],
+        ], "revision": 1]
+        responses["GET /teams/\(team)/favorites"] = ["status": 200, "body": favorites]
+        let live = URL.temporaryDirectory.appending(path: "pin-read-\(UUID()).json")
+        try JSONSerialization.data(withJSONObject: responses).write(to: live)
+        defer { try? FileManager.default.removeItem(at: live) }
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        app.launch()
+
+        let control = app.staticTexts["design-review"].firstMatch
+        XCTAssertTrue(control.waitForExistence(timeout: 15))
+        for id in ["chat-desk", "atlas"] {
+            XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "Unread posts", "\(id) starts unread")
+        }
+        shot("pin-read-before")
+        for id in ["chat-desk", "atlas"] {
+            app.buttons["PinnedBot-\(id)"].tap()
+            XCTAssertTrue(app.navigationBars.buttons["BackButton"].waitForExistence(timeout: 10), "\(id) did not open")
+            sleep(2)
+            shot("pin-read-open-\(id)")
+            app.navigationBars.buttons["BackButton"].tap()
+            XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 10))
+            sleep(2)
+            shot("pin-read-back-\(id)")
+            XCTAssertEqual(app.buttons["PinnedBot-\(id)"].value as? String, "", "\(id) still reads as unread after opening it")
+        }
+        control.tap()
+        XCTAssertTrue(app.navigationBars.buttons["BackButton"].waitForExistence(timeout: 10))
+        sleep(2)
+        app.navigationBars.buttons["BackButton"].tap()
+        XCTAssertTrue(control.waitForExistence(timeout: 10))
+        sleep(2)
+        shot("pin-read-after")
+        XCTAssertFalse(app.descendants(matching: .any)["Unread posts"].exists, "Something still reads as unread")
+    }
+
     private func launchPins(_ states: [String: (state: String, text: String)]) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/channel-responses.json")

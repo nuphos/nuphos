@@ -1,6 +1,7 @@
 import { upgradeWebSocket } from 'hono/bun'
 import { z } from 'zod'
 
+import { openLocalDesktop } from '@/lib/agent/devices/local-runtime/instances'
 import { requestBoxCacheClear } from '@/lib/claude-code-preview/box-clear-caches'
 import {
   requestComputerAppUpdate,
@@ -23,6 +24,9 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
     display: string,
     device?: string,
   ) => {
+    // Checked first: the target opens the desktop for a viewer who connects.
+    if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
+      throw new AppError(426, 'upgrade_required', 'Connect with a WebSocket')
     const target = await runtimeDesktopTarget(
       c.get('teamId'),
       c.get('userId'),
@@ -30,10 +34,8 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
       display,
       undefined,
       device,
+      openLocalDesktop,
     )
-
-    if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
-      throw new AppError(426, 'upgrade_required', 'Connect with a WebSocket')
 
     return upgradeWebSocket(c as unknown as Context, runtimeDesktopEvents(target))
   }
