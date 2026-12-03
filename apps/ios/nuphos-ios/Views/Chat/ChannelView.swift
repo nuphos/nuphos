@@ -28,7 +28,7 @@ struct ChannelView: View {
     @State private var flashed: String?
     /// The Bot's desktop, opened from the header as its Task page opens it.
     @State private var desktop: DesktopSession?
-    /// The Bot whose agent is being switched, after it could not reply.
+    /// The Bot whose agent is being switched, from the offline strip.
     @State private var switchingBot: ChatSession?
     @State private var openCard: ToolCard?
     @State private var switchError: String?
