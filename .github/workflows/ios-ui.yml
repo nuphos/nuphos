@@ -57,10 +57,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          # At most this many hosted Macs run the suite at once. The organization's macOS
+          # concurrency limit is 15; the rest stay free for ci.yml runs and releases.
+          LANES: 6
         run: |
-          # Two lanes, so at most two hosted Macs run this suite at once and the
-          # plan's other macOS slots stay free for the builds in ci.yml and releases.
-          echo "lane=$(( ${PR:-$GITHUB_RUN_NUMBER} % 2 ))" >> "$GITHUB_OUTPUT"
+          echo "lane=$(( ${PR:-$GITHUB_RUN_NUMBER} % LANES ))" >> "$GITHUB_OUTPUT"
           if [ -z "$PR" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
           for run in $(gh run list --workflow ios-ui.yml --commit "$SHA" --status success --json databaseId --jq '.[].databaseId'); do
             if gh api "repos/$GH_REPO/actions/runs/$run/artifacts" --jq '.artifacts[].name' | grep -qx ios-ui-results; then
@@ -80,8 +81,8 @@ jobs:
     name: iOS UI tests (simulator)
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    # Standard hosted Macs cost nothing on a public repository, but the plan caps how
-    # many macOS jobs run at once, so the suite takes one of two lanes (see `scope`).
+    # Standard hosted Macs cost nothing on a public repository, but macOS jobs have a
+    # concurrency limit, so the suite takes one of `LANES` lanes (see `scope`).
     concurrency:
       group: ios-ui-shared-${{ needs.scope.outputs.lane }}
       queue: max
