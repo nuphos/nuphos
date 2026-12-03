@@ -210,8 +210,12 @@ describe('instructions API', () => {
       expect((await create({ scope: 'personal', title: 't', content: 'x' })).status).toBe(201)
       agentRuns.set('adopted', { sessionId: 'conv-1', done: true, runtimeOwned: true } as AgentRun)
       expect((await create({ scope: 'personal', title: 'u', content: 'x' })).status).toBe(403)
+      // Another conversation's turn, even the same owner's, does not open this one.
+      agentRuns.set('other', { sessionId: 'conv-2', done: false, runtimeOwned: true } as AgentRun)
+      expect((await create({ scope: 'personal', title: 'v', content: 'x' })).status).toBe(403)
     } finally {
       agentRuns.delete('adopted')
+      agentRuns.delete('other')
     }
   })
 })
