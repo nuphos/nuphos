@@ -173,11 +173,7 @@ export function RuntimeLoginBody({
         }
       : null
 
-  const local = instance.local
-  const vault =
-    keyable === 'claude-code' && onVault && local?.instanceId
-      ? { ...local, instanceId: local.instanceId }
-      : null
+  const vault = keyable === 'claude-code' && onVault ? (instance.local ?? null) : null
 
   async function pickVault(token: Parameters<typeof api.boxUseVaultToken>[3]) {
     if (!vault || !onVault || !token || !(await state.cancel())) return
@@ -219,7 +215,7 @@ export function RuntimeLoginBody({
             teamId={teamId}
             deviceId={vault.deviceId}
             deviceLabel={vault.deviceLabel}
-            instanceId={vault.instanceId}
+            {...(vault.instanceId ? { instanceId: vault.instanceId } : {})}
             {...(device ? { device } : {})}
             onUse={pickVault}
           />

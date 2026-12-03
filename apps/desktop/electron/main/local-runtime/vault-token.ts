@@ -1,10 +1,15 @@
 import { execFile } from 'node:child_process'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+
+import { userDir } from './controller-types.ts'
+
+import type { AgentInstanceRecord } from './agent-instances.ts'
+import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 
 /**
  * Hands the Claude Code adapter the setup token chosen for it from what is shared with this
@@ -46,6 +51,89 @@ export function serveVaultToken(read: () => Promise<string | null>): Record<stri
 
 /** A Vault item shared with this computer, by its owner's id and its name. */
 export type VaultRef = { owner: string; item: string }
+
+/** Where an agent keeps the Vault item it signs in with, in the user's directory of its data. */
+const refFile = (dir: string) => path.join(dir, 'vault-token.json')
+
+/** The Vault item the agent whose user directory is `dir` signs in with, if any. */
+export function readVaultRef(dir: string): VaultRef | undefined {
+  try {
+    const { owner, item } = JSON.parse(readFileSync(refFile(dir), 'utf8')) as Partial<VaultRef>
+
+    return typeof owner === 'string' && typeof item === 'string' ? { owner, item } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Keeps which item the agent signs in with, never its value; null lets it use its own login. */
+export function writeVaultRef(dir: string, ref: VaultRef | null): void {
+  if (!ref) {
+    rmSync(refFile(dir), { force: true })
+
+    return
+  }
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  writeFileSync(refFile(dir), JSON.stringify(ref), { mode: 0o600 })
+}
+
+/**
+ * Desktop 0.147–0.151 kept an added agent's Vault item in its record: it moves to the agent's
+ * own directory, where the computer's own agent keeps one too.
+ */
+export function movedVaultRef(
+  { vault, ...record }: AgentInstanceRecord,
+  instanceDir: (id: string) => string,
+  userId: string,
+): AgentInstanceRecord {
+  if (vault) writeVaultRef(userDir(instanceDir(record.instanceId), userId), vault)
+
+  return record
+}
+
+/**
+ * An agent's deps when its Claude Code signs in with a Vault item: the computer's own agent and
+ * an added one alike, each by the item named in its own directory, read again at every start.
+ */
+export function withVaultToken(
+  deps: LocalRuntimeControllerDeps,
+  user: () => string | null,
+): LocalRuntimeControllerDeps {
+  const { vault } = deps
+
+  if (!vault) return deps
+  const ref = () => {
+    const userId = user()
+
+    return userId ? readVaultRef(userDir(deps.dataDir(), userId)) : undefined
+  }
+  const read = () => {
+    const chosen = ref()
+
+    return chosen ? readClaudeToken(vault, chosen) : Promise.resolve(null)
+  }
+  let socket: Record<string, string> | undefined
+  // Only an agent with a token is told of one, since a socket in its environment means a token.
+  const tokenEnv = () => {
+    if (!ref()) return {}
+    socket ??= serveVaultToken(read)
+
+    return socket
+  }
+
+  return {
+    ...deps,
+    // Signed in while the chosen token is shared with this computer; the adapter reads it too.
+    probeCli: async (provider, env, home) => {
+      const cli = await deps.probeCli(provider, env, home)
+
+      return provider === 'claude-code' && cli.installed && ref()
+        ? { ...cli, loggedIn: (await read()) !== null }
+        : cli
+    },
+    userEnv: async (fresh) => ({ ...(await deps.userEnv(fresh)), ...tokenEnv() }),
+  }
+}
 
 /**
  * What people share with this computer through the Vault: `vaults`, whose vaults it is in;

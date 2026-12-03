@@ -128,6 +128,8 @@ test('an agent signed in with a token shared through the Vault gets none of it',
   await deps.createProcess().start(options)
   assert.deepEqual(started, [undefined])
   assert.deepEqual(await deps.probeCli('claude-code', shared, '/h'), signedOut)
+  // The computer's own agents share one environment: Codex keeps its provider.
+  assert.notDeepEqual(await deps.probeCli('codex', shared, '/h'), signedOut)
 })
 
 test('Codex gets the endpoint as its provider entry, which goes with the variables', (t) => {

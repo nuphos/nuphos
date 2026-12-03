@@ -40,7 +40,8 @@ export function VaultTokenPicker({
   teamId: string
   deviceId: string
   deviceLabel: string
-  instanceId: string
+  /** An added agent; without one, the computer's own. */
+  instanceId?: string
   /** Lets a computer outside the vault be added from here. */
   device?: AgentDevice
   /** Signs the runtime in with the token. */

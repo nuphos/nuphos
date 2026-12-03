@@ -118,9 +118,11 @@ export function withHostProvider(
 
   if (!line) return deps
   print(line)
-  // An agent signed in with a token shared through the Vault uses that token alone.
+  // A Claude Code signed in with a token shared through the Vault uses that token alone.
   const own = (provider: LocalAgentProvider, runtimeEnv: NodeJS.ProcessEnv) =>
-    runtimeEnv.NUPHOS_VAULT_SOCKET ? undefined : hostProviderName(provider, env)
+    provider === 'claude-code' && runtimeEnv.NUPHOS_VAULT_SOCKET
+      ? undefined
+      : hostProviderName(provider, env)
 
   return {
     ...deps,
