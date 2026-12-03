@@ -254,14 +254,15 @@ private final class ShareComposerModel {
     }
 }
 
-/// Polls and reads the conversation or Bot chat Sharing pushed. The app's HomeView
-/// does this for its open one, and the extension has no HomeView.
+/// Polls and reads the conversation or Bot chat Sharing pushed, while it is on screen
+/// and the share may still act. The app's HomeView does this for its open one, and the
+/// extension has no HomeView. Not by scene phase: the extension's is always background,
+/// and iOS suspends the extension with its host.
 private struct FollowWhileShown: ViewModifier {
     let chat: AgentPage.OpenChat
     /// False once the share was cancelled or its identity is no longer valid.
     let permitted: Bool
     @Environment(AgentStore.self) private var store
-    @Environment(\.scenePhase) private var scenePhase
     @State private var reader = UUID()
     @State private var shown = false
 
@@ -269,12 +270,11 @@ private struct FollowWhileShown: ViewModifier {
         content
             .onAppear { shown = true; update() }
             .onDisappear { shown = false; update() }
-            .onChange(of: scenePhase) { _, _ in update() }
             .onChange(of: permitted) { _, _ in update() }
     }
 
     private func update() {
-        let open = ShareFollowState(shown: shown, active: scenePhase == .active, permitted: permitted).isOpen
+        let open = shown && permitted
         if let channel = chat.channel { return store.poll(open ? channel : nil) }
         guard let session = chat.session else { return }
         store.unread.setReading(open, reader: reader, team: session.teamId, session: session.sessionId)
