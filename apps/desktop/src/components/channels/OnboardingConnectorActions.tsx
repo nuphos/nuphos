@@ -114,9 +114,6 @@ const connectors: Record<OnboardingConnectorName, ConnectorFlow> = {
   },
 }
 
-/** How long a Connect button waits for the browser sign-in before it can be pressed again. */
-const SIGN_IN_WAIT_MS = 10 * 60 * 1000
-
 function buttonLabel(name: OnboardingConnectorName, connecting: boolean, connected: boolean) {
   if (connecting) return t('Connecting…')
 
@@ -146,24 +143,21 @@ export function OnboardingConnectorActions({
   const [active, setActive] = useState<OnboardingConnectorName>()
   const [binding, setBinding] = useState<OnboardingConnectorName>()
   const [choosing, setChoosing] = useState<{ name: OnboardingConnectorName; choices: Choice[] }>()
-  // The own-account sign-in finishing in the browser: its deep link announces it.
-  const [signingIn, setSigningIn] = useState<OnboardingConnectorName>()
+  // Own-account sign-ins open in the browser: their deep link announces each one. A sign-in
+  // left unfinished sends none, so its button stays pressable and pressing it starts over.
+  const [signingIn, setSigningIn] = useState<OnboardingConnectorName[]>([])
 
   useEffect(() => {
-    if (!signingIn) return
+    if (!signingIn.length) return
     const done = () => {
-      setSigningIn(undefined)
-      void bound(signingIn)
+      for (const name of signingIn) {
+        void bound(name)
+      }
     }
-    // A sign-in left unfinished in the browser sends no deep link: give the button back.
-    const abandoned = window.setTimeout(() => setSigningIn(undefined), SIGN_IN_WAIT_MS)
 
     window.addEventListener(PERSONAL_CREDENTIALS_CHANGED, done)
 
-    return () => {
-      window.clearTimeout(abandoned)
-      window.removeEventListener(PERSONAL_CREDENTIALS_CHANGED, done)
-    }
+    return () => window.removeEventListener(PERSONAL_CREDENTIALS_CHANGED, done)
     // bound reads only state setters and props that do not change while signing in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signingIn])
@@ -185,8 +179,9 @@ export function OnboardingConnectorActions({
 
       if (choices.length === 0 && own) {
         // Waits for the deep link while the browser is open; without one, nothing is granted.
-        setSigningIn(name)
-        if (!(await connectPersonalCredential(own, teamId))) setSigningIn(undefined)
+        setSigningIn((list) => (list.includes(name) ? list : [...list, name]))
+        if (!(await connectPersonalCredential(own, teamId)))
+          setSigningIn((list) => list.filter((item) => item !== name))
       } else if (choices.length === 0) setBinding(name)
       else if (choices.length === 1) await grant(name, choices[0].id)
       else setChoosing({ name, choices })
@@ -232,6 +227,7 @@ export function OnboardingConnectorActions({
       })
     }
     setConnected((list) => [...list, name])
+    setSigningIn((list) => list.filter((item) => item !== name))
   }
 
   function tryConnector(name: OnboardingConnectorName) {
@@ -272,11 +268,15 @@ export function OnboardingConnectorActions({
             <button
               key={name}
               type="button"
-              disabled={Boolean(active ?? binding ?? signingIn)}
+              disabled={active === name}
               className="rounded-full border border-main bg-surface-sheet px-3 py-1 text-xs text-main transition-colors hover:bg-[linear-gradient(var(--color-state-hover),var(--color-state-hover))] disabled:opacity-50"
               onClick={() => (connected.includes(name) ? tryConnector(name) : void connect(name))}
             >
-              {buttonLabel(name, active === name || signingIn === name, connected.includes(name))}
+              {buttonLabel(
+                name,
+                active === name || signingIn.includes(name),
+                connected.includes(name),
+              )}
             </button>
           ))}
       {Dialog && binding && (

@@ -53,8 +53,8 @@ for (const name of ['Asana', 'Github', 'Jira', 'Linear', 'Plaud', 'Sentry', 'Tre
 const { createRoot } = await import('react-dom/client')
 const { OnboardingConnectorActions } = await import('./OnboardingConnectorActions')
 
-async function mountGmail(channelId: string) {
-  dom.localStorage.setItem(`nuphos.onboardingConnectors.${channelId}`, JSON.stringify(['Gmail']))
+async function mountGmail(channelId: string, picks = ['Gmail']) {
+  dom.localStorage.setItem(`nuphos.onboardingConnectors.${channelId}`, JSON.stringify(picks))
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -71,8 +71,9 @@ async function mountGmail(channelId: string) {
     ),
   )
   const button = () => container.querySelector('button') as unknown as HTMLButtonElement
+  const buttons = () => [...container.querySelectorAll('button')] as unknown as HTMLButtonElement[]
 
-  return { button, unmount: () => act(() => root.unmount()) }
+  return { button, buttons, unmount: () => act(() => root.unmount()) }
 }
 
 async function click(button: HTMLButtonElement) {
@@ -101,9 +102,10 @@ test('Connect Gmail stays pending while the browser sign-in runs, then grants Gm
   await click(button())
   assert.equal(signIns, 1)
   assert.equal(button().textContent, 'Connecting…')
-  assert.ok(button().disabled, 'a second click cannot start a second sign-in')
+  assert.ok(!button().disabled, 'a sign-in left in the browser does not lock the button')
   await click(button())
-  assert.equal(signIns, 1)
+  assert.equal(signIns, 2, 'pressing the pending button starts the sign-in over')
+  assert.equal(button().textContent, 'Connecting…')
 
   own = [{ provider: 'gmail', login: 'richard@piedpiper.test' }]
   await announce()
@@ -129,5 +131,30 @@ test('a sign-in that never opens grants nothing on a later credentials change', 
   await announce()
   assert.equal(updates.length, 0, 'the Bot is not given Gmail by a sign-in it did not start')
   assert.equal(button().textContent, 'Connect Gmail')
+  await unmount()
+})
+
+test('a pending sign-in leaves the other tools usable', async () => {
+  starts = true
+  signIns = 0
+  own = []
+  updates.length = 0
+  const { buttons, unmount } = await mountGmail('others', ['Gmail', 'Google Drive'])
+
+  await click(buttons()[0])
+  assert.equal(buttons()[0].textContent, 'Connecting…')
+  assert.equal(buttons()[1].textContent, 'Connect Google Drive')
+  assert.ok(!buttons()[1].disabled, 'another tool can still be connected')
+  await click(buttons()[1])
+  assert.equal(signIns, 2)
+
+  // Only Google Drive finishes: Gmail stays pending and pressable.
+  own = [{ provider: 'google-drive', login: 'richard@piedpiper.test' }]
+  await announce()
+  assert.deepEqual(updates.at(-1)?.personalCredentialIds, ['google-drive'])
+  assert.equal(buttons()[0].textContent, 'Connecting…')
+  assert.ok(!buttons()[0].disabled)
+  assert.equal(buttons()[1].textContent, 'Try Google Drive')
+  assert.ok(!buttons()[1].disabled, 'Try stays usable while Gmail is pending')
   await unmount()
 })
