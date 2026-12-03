@@ -317,6 +317,7 @@ final class AuthSession {
         accountError = nil
         sharingLoginID = nil
         SharedShareSession.revoke()
+        BotShareSuggestions.forgetAll()
         PushNotifications.shared.invalidateRouting()
         generation += 1
         unverified = false
@@ -529,6 +530,7 @@ final class AuthSession {
     private func clearToken() {
         sharingLoginID = nil
         SharedShareSession.revoke()
+        BotShareSuggestions.forgetAll()
         clearLegacyToken()
         LaunchCache.clear()
         TransferFiles.clear()
