@@ -106,6 +106,52 @@
         }
       }
     },
+    "%@ Nothing was created; your name and picks are kept, so you can try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ No se creó nada; tu nombre y tus selecciones se conservan para que puedas intentarlo de nuevo."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tidak ada yang dibuat; nama dan pilihan Anda tetap disimpan, jadi Anda bisa mencoba lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 何も作成されていません。名前と選択内容は残っているので、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 아무것도 만들어지지 않았습니다. 이름과 선택 항목은 그대로 있으니 다시 시도할 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ไม่มีสิ่งใดถูกสร้าง ชื่อและรายการที่เลือกยังคงอยู่ คุณจึงลองอีกครั้งได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有创建任何内容；你的名称和选择都已保留，可以再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 沒有建立任何內容；你的名稱和選擇都已保留，可以再試一次。"
+          }
+        }
+      }
+    },
     "%@ Sign in required" : {
       "localizations" : {
         "es" : {
@@ -13375,6 +13421,52 @@
         }
       }
     },
+    "Couldn’t create the group chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo crear el chat grupal"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat membuat obrolan grup"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループチャットを作成できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그룹 채팅을 만들 수 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถสร้างแชทกลุ่มได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法创建群聊"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法建立群組聊天"
+          }
+        }
+      }
+    },
     "Couldn’t leave the chat" : {
       "localizations" : {
         "es" : {
@@ -18945,6 +19037,52 @@
         }
       }
     },
+    "It’s just you for now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por ahora solo estás tú"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untuk saat ini hanya Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今のところあなただけです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 나만 있습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตอนนี้มีแค่คุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前只有你"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前只有你"
+          }
+        }
+      }
+    },
     "It’s yours" : {
       "localizations" : {
         "es" : {
@@ -21581,6 +21719,52 @@
         }
       }
     },
+    "Name (optional)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre (opcional)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nama (opsional)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前（任意）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름(선택 사항)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ชื่อ (ไม่บังคับ)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称（可选）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名稱（選填）"
+          }
+        }
+      }
+    },
     "Name your Bot" : {
       "localizations" : {
         "es" : {
@@ -22774,6 +22958,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還沒有訊息"
+          }
+        }
+      }
+    },
+    "No one else is in %@ and you have no Bots yet. Create the chat now and add people or Bots later from Members." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nadie más en %@ y aún no tienes bots. Crea el chat ahora y añade personas o bots más tarde desde Miembros."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belum ada orang lain di %@ dan Anda belum punya Bot. Buat obrolan sekarang, lalu tambahkan orang atau Bot nanti dari Anggota."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ には他に誰もおらず、ボットもまだありません。今すぐチャットを作成し、後から「メンバー」で人やボットを追加できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 다른 사람이 없고 아직 봇도 없습니다. 지금 채팅을 만들고 나중에 멤버에서 사람이나 봇을 추가하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่มีใครอื่นใน %@ และคุณยังไม่มีบอท สร้างแชทตอนนี้ แล้วเพิ่มคนหรือบอทภายหลังได้จากสมาชิก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 中还没有其他人，你也还没有 Bot。现在创建聊天，之后可在“成员”中添加人员或 Bot。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 中還沒有其他人，你也還沒有 Bot。現在建立聊天，之後可在「成員」中加入人員或 Bot。"
           }
         }
       }
@@ -31660,6 +31890,52 @@
         }
       }
     },
+    "Search teammates and Bots" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar compañeros y bots"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cari rekan tim dan Bot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームメイトとボットを検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀원 및 봇 검색"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค้นหาเพื่อนร่วมทีมและบอท"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索队友和 Bot"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋隊友和 Bot"
+          }
+        }
+      }
+    },
     "Secret needed: " : {
       "localizations" : {
         "es" : {
@@ -34923,6 +35199,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已延後"
+          }
+        }
+      }
+    },
+    "Some people or Bots couldn’t be added. Add them from Members." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo añadir a algunas personas o bots. Añádelos desde Miembros."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beberapa orang atau Bot tidak dapat ditambahkan. Tambahkan dari Anggota."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の人またはボットを追加できませんでした。「メンバー」から追加してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 사람 또는 봇을 추가할 수 없습니다. 멤버에서 추가하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถเพิ่มบางคนหรือบางบอทได้ เพิ่มได้จากสมาชิก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分人员或 Bot 未能添加。请在“成员”中添加。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分人員或 Bot 未能加入。請在「成員」中加入。"
           }
         }
       }
@@ -44272,6 +44594,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "撤回 AI 資料分享同意"
+          }
+        }
+      }
+    },
+    "Without a name, the chat is called by the people in it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin nombre, el chat se llama según las personas que hay en él."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanpa nama, obrolan dinamai sesuai orang-orang di dalamnya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前がない場合、チャットは参加者の名前で表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름이 없으면 채팅은 참여자 이름으로 표시됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หากไม่มีชื่อ แชทจะแสดงตามชื่อของคนในแชท"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有名称时，聊天会以其中成员的名字显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有名稱時，聊天會以其中成員的名字顯示。"
           }
         }
       }

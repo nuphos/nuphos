@@ -41,6 +41,8 @@ final class ChannelSession {
     /// The post the next one answers, quoted above the composer.
     var replying: ChannelReply?
     var sendError: String?
+    /// A passing word over the chat, as Desktop's toast: who could not be added to a new group chat.
+    var notice: String?
     /// In a Bot's chat: the open questions of the Bot and of every agent under it.
     let questions: OpenQuestions
     /// The signed-in person: whose posts sit on the right.

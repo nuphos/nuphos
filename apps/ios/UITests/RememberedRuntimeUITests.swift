@@ -10,13 +10,12 @@ final class RememberedRuntimeUITests: XCTestCase {
     func testAnUnavailableRememberedRuntimeStillLetsATaskStart() throws {
         let app = try launch()
 
-        let create = app.buttons["Create"]
+        let create = app.buttons["New Task"]
         XCTAssertTrue(create.waitForExistence(timeout: 15))
         let enabled = NSPredicate(format: "isEnabled == true")
         expectation(for: enabled, evaluatedWith: create)
         waitForExpectations(timeout: 10)
         create.tap()
-        app.buttons["New Task"].tap()
         XCTAssertTrue(app.navigationBars["New Task"].waitForExistence(timeout: 5))
 
         let choose = app.buttons["Choose runtime: Choose runtime"]
@@ -30,6 +29,9 @@ final class RememberedRuntimeUITests: XCTestCase {
     /// #3947: New Bot was greyed out here, with no reason. Now Create asks for a runtime, then makes the Bot.
     func testAnUnavailableRememberedRuntimeStillLetsABotBeMade() throws {
         let app = try launch(["POST /agent/bots": ["status": 200, "body": ["sessionId": "bot-atlas"]]])
+        // New Bot is in Create on Bots; "+" on Tasks starts a Task.
+        XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Bots"].tap()
 
         let create = app.buttons["Create"]
         XCTAssertTrue(create.waitForExistence(timeout: 15))
