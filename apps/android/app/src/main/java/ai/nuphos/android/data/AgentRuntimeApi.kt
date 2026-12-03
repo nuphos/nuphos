@@ -54,7 +54,8 @@ interface RuntimeManagementTransport {
     suspend fun remove(runtimeId: String): Boolean
 }
 
-data class CreatedRuntime(val instanceId: String, val runtimeId: String, val label: String)
+data class CreatedRuntime(val instanceId: String?, // stand-in
+    val runtimeId: String, val label: String)
 interface RuntimeCreationTransport {
     suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime
     suspend fun discard(deviceId: String, instanceId: String)
