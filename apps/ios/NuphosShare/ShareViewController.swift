@@ -4,7 +4,6 @@ import Observation
 import Darwin
 import UniformTypeIdentifiers
 import Intents
-import LinkPresentation
 
 /// Sends what was shared to one of the viewer's Bots, in its 1:1 chat (#5732).
 /// It posts as the app does, through the chat's ChannelSession.
@@ -172,7 +171,6 @@ private final class ShareModel {
     /// What was shared, as the post carries it: text and links.
     var text = ""
     var link: URL?
-    var linkTitle: String?
     var attachments: [ComposerAttachment] = []
     var note = ""
     var loaded = false
@@ -192,7 +190,7 @@ private final class ShareModel {
     var picking = false
     var sending: Task<Void, Never>?
     var sent = false
-    var sendError: String?
+    var failed = false
     var ready: Bool { loaded && store != nil && error == nil }
 
     /// The viewer's Bots, the ones whose chats were active last first.
@@ -222,20 +220,12 @@ private final class ShareModel {
             let suggestedBot = BotShareSuggestions.botId(for: suggested, bots: store.bots, chats: store.channels)
             bot = bots.first { $0.sessionId == suggestedBot } ?? bot ?? bots.first
             picking = bot == nil
-            if let link, linkTitle == nil { linkTitle = await Self.title(of: link) }
         } catch { self.error = error.localizedDescription }
-    }
-
-    /// The page's own title, when it answers quickly; the card shows the host until then.
-    private static func title(of url: URL) async -> String? {
-        let provider = LPMetadataProvider()
-        provider.timeout = 5
-        return try? await provider.startFetchingMetadata(for: url).title
     }
 
     func send() {
         guard let store, let bot, sending == nil, !sent else { return }
-        sendError = nil
+        failed = false
         let body = [note.trimmingCharacters(in: .whitespacesAndNewlines), text].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let submission = ComposerSubmission(text: body, attachments: attachments)
         sending = Task {
@@ -246,17 +236,17 @@ private final class ShareModel {
                 guard let channel = try await store.botChannel(botId: bot.sessionId) else { throw SharedShareSession.Failure.noChat }
                 try await channel.post(submission) { try self.validateIdentity() }
                 sent = true
-                try await Task.sleep(for: .milliseconds(700))
+                try await Task.sleep(for: .milliseconds(600))
                 done?()
             } catch is CancellationError {
-            } catch { sendError = error.localizedDescription }
+            } catch { failed = true }
         }
     }
 
     /// Another sign-in: drop everything this share held, so none of it can reach that account.
     private func forget() {
         identityInvalidated = true
-        text = ""; note = ""; link = nil; linkTitle = nil; attachments = []; discardFiles?()
+        text = ""; note = ""; link = nil; attachments = []; discardFiles?()
     }
 
     func validateIdentity() throws {
@@ -288,21 +278,27 @@ private struct ShareSheet: View {
     @Bindable var model: ShareModel
     var cancel: () -> Void
     @State private var search = ""
+    @FocusState private var focus: Field?
+    private enum Field { case note, search }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                Text("Nuphos").font(.headline)
+                Text("Nuphos").font(.headline).foregroundStyle(Theme.heading)
                 HStack {
+                    Spacer()
                     Button(action: cancel) {
-                        Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))
-                            .frame(width: 32, height: 32).background(Color(.tertiarySystemFill), in: Circle())
+                        Image(systemName: "xmark").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.heading)
+                            .frame(width: 44, height: 44)
+                            .background(Theme.surface.opacity(0.94), in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 0.5))
+                            .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
                     }
                     .accessibilityLabel("Cancel")
-                    Spacer()
                 }
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(height: 56).padding(.horizontal, 16).padding(.top, 12)
+            .opacity(model.sent ? 0 : 1)
             if let store = model.store, model.ready {
                 content.environment(store)
             } else if let error = model.error {
@@ -317,83 +313,154 @@ private struct ShareSheet: View {
             }
         }
         .tint(Theme.heading)
-        .background(Color(.systemBackground))
+        .background(Theme.canvas)
+        .animation(.easeOut(duration: 0.15), value: model.sent)
         .task { await model.monitorIdentity() }
+        .onChange(of: model.picking) { focus = $1 ? .search : .note }
+        .onChange(of: model.failed) { if $1 { focus = .note } }
     }
 
     @ViewBuilder private var content: some View {
-        HStack(spacing: 8) {
-            Text("To").foregroundStyle(.secondary)
+        if model.sent, let bot = model.bot {
+            Spacer()
+            VStack(spacing: 10) {
+                Image(systemName: "checkmark").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.success)
+                Text("Sent to \(bot.displayTitle)").font(.headline).foregroundStyle(Theme.heading)
+            }
+            .padding(.top, 28)
+            .frame(maxWidth: .infinity, minHeight: 156, alignment: .top)
+            .background(Theme.raised, in: UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32))
+            .ignoresSafeArea(edges: .bottom)
+        } else {
+            toField.padding(.horizontal, 16)
+            if model.picking { botList.padding(.horizontal, 16).padding(.top, 6) }
+            Spacer(minLength: 0)
+            Group {
+                if model.sending != nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Sending…").font(.footnote.weight(.medium)).foregroundStyle(Theme.muted)
+                        SendingTrack()
+                    }
+                } else if model.failed {
+                    Label("Couldn’t send. Try again.", systemImage: "exclamationmark.circle")
+                        .font(.footnote.weight(.medium)).foregroundStyle(Theme.attention)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20).padding(.bottom, 12)
+            card.padding(.horizontal, 16).padding(.bottom, 12)
+        }
+    }
+
+    private var toField: some View {
+        let shape = RoundedRectangle(cornerRadius: 22)
+        return HStack(spacing: 6) {
+            Text("To:").foregroundStyle(Theme.muted)
             if let bot = model.bot, !model.picking {
                 Button { model.picking = true } label: {
                     HStack(spacing: 6) {
-                        AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 22, showBadge: false)
-                        Text(bot.displayTitle).lineLimit(1)
-                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                        AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 20, showBadge: false)
+                        Text(bot.displayTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.heading).lineLimit(1)
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.muted)
                     }
-                    .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
-                    .background(Color(.secondarySystemFill), in: Capsule())
+                    .padding(.leading, 4).padding(.trailing, 9).frame(height: 28)
+                    .background(Theme.sunken, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .disabled(model.sending != nil || model.sent)
+                .disabled(model.sending != nil)
                 .accessibilityLabel("To \(bot.displayTitle). Change Bot")
             } else {
-                TextField("Search Bots", text: $search).textFieldStyle(.plain)
+                TextField("Search Bots", text: $search).focused($focus, equals: .search)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 20).padding(.vertical, 10)
-        Divider().padding(.leading, 20)
-        if model.picking {
-            botList
-        } else {
-            ScrollView { card.padding(20) }
-            footer
-        }
+        .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 7)
+        .frame(minHeight: 44)
+        .background(Theme.raised, in: shape)
+        .overlay(shape.strokeBorder(Theme.outline, lineWidth: 0.5))
     }
 
     private var botList: some View {
         let query = search.trimmingCharacters(in: .whitespaces)
         let bots = model.bots.filter { query.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(query) }
-        return List(bots) { bot in
-            Button {
-                model.bot = bot; model.picking = false; search = ""
-            } label: {
-                HStack(spacing: 12) {
-                    AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 32)
-                    Text(bot.displayTitle).foregroundStyle(.primary)
+        let rows = VStack(spacing: 0) {
+            ForEach(bots) { bot in
+                Button {
+                    model.bot = bot; model.picking = false; search = ""
+                } label: {
+                    HStack(spacing: 12) {
+                        AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 32)
+                        Text(bot.displayTitle).font(.callout.weight(.medium)).foregroundStyle(Theme.heading)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 12).frame(height: 40)
+                    .background(bot.sessionId == model.bot?.sessionId ? Theme.sunken : .clear, in: RoundedRectangle(cornerRadius: 14))
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
         }
-        .listStyle(.plain)
-        .overlay { if bots.isEmpty { ContentUnavailableView("No Bots", systemImage: "person.2") } }
+        let shape = RoundedRectangle(cornerRadius: 22)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(bots.isEmpty ? "No Bots" : "BOTS").font(.caption.weight(.semibold)).tracking(0.24).foregroundStyle(Theme.muted)
+                .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 2)
+            ViewThatFits(in: .vertical) { rows; ScrollView { rows } }
+        }
+        .padding(4)
+        .background(Theme.raised, in: shape)
+        .overlay(shape.strokeBorder(Theme.outline, lineWidth: 0.5))
     }
 
-    /// The link, the image or file, or the text: one card, the post's preview.
+    /// What is shared, the note and Send, in one card above the keyboard.
     private var card: some View {
-        HStack(spacing: 12) {
-            thumbnail
-                .frame(width: 56, height: 56)
-                .background(Color(.tertiarySystemFill))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 3) {
-                if let link = model.link {
-                    Text(model.linkTitle ?? link.host() ?? link.absoluteString).font(.subheadline.weight(.semibold)).lineLimit(2)
-                    Text(link.absoluteString).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                } else if let first = model.attachments.first {
-                    Text(first.name).font(.subheadline.weight(.semibold)).lineLimit(2)
-                    if model.attachments.count > 1 {
-                        Text("+\(model.attachments.count - 1) more").font(.footnote).foregroundStyle(.secondary)
+        let shape = RoundedRectangle(cornerRadius: 24)
+        let canSend = model.bot != nil && model.sending == nil
+        return VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                thumbnail
+                    .frame(width: 44, height: 44)
+                    .background(Theme.raised)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 0) {
+                    if let link = model.link {
+                        Text(link.host() ?? link.absoluteString).font(.callout.weight(.semibold)).foregroundStyle(Theme.heading).lineLimit(1)
+                        Text(link.absoluteString.replacingOccurrences(of: "^https?://", with: "", options: .regularExpression))
+                            .font(.system(size: 14)).foregroundStyle(Theme.muted).lineLimit(1)
+                    } else if let first = model.attachments.first {
+                        Text(first.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.heading).lineLimit(2)
+                        if model.attachments.count > 1 {
+                            Text("+\(model.attachments.count - 1) more").font(.system(size: 14)).foregroundStyle(Theme.muted)
+                        }
+                    } else {
+                        Text(model.text).font(.callout).foregroundStyle(Theme.heading).lineLimit(4)
                     }
-                } else {
-                    Text(model.text).font(.subheadline).lineLimit(4)
                 }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(8)
+            .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 16))
+            HStack(spacing: 8) {
+                TextField("Add a note", text: $model.note, axis: .vertical)
+                    .lineLimit(1...5)
+                    .focused($focus, equals: .note)
+                    .disabled(model.sending != nil)
+                Button { focus = nil; model.send() } label: {
+                    Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(canSend ? Theme.surface : Theme.muted)
+                        .frame(width: 32, height: 32)
+                        .background(canSend ? Theme.heading : Theme.sunken, in: Circle())
+                }
+                .disabled(!canSend)
+                .accessibilityLabel("Send")
+            }
+            .padding(.leading, 10).padding([.top, .bottom, .trailing], 2)
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(.separator)))
-        .opacity(model.sending != nil ? 0.5 : 1)
+        .padding(8)
+        .background(Theme.raised, in: shape)
+        .overlay(shape.strokeBorder(Theme.outline, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+        .opacity(model.sending != nil ? 0.55 : 1)
+        .onAppear { if !model.picking { focus = .note } }
     }
 
     @ViewBuilder private var thumbnail: some View {
@@ -401,41 +468,21 @@ private struct ShareSheet: View {
             Image(uiImage: image).resizable().scaledToFill()
         } else {
             Image(systemName: model.link != nil ? "link" : model.attachments.isEmpty ? "text.quote" : "doc")
-                .font(.system(size: 20)).foregroundStyle(.secondary)
+                .font(.system(size: 18)).foregroundStyle(Theme.muted)
         }
     }
+}
 
-    @ViewBuilder private var footer: some View {
-        if model.sent, let bot = model.bot {
-            Label("Sent to \(bot.displayTitle)", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green).font(.subheadline.weight(.semibold))
-                .padding(.vertical, 20)
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                if model.sending != nil {
-                    Label { Text("Sending…") } icon: { ProgressView().controlSize(.small) }
-                        .font(.footnote).foregroundStyle(.secondary)
-                } else if let error = model.sendError {
-                    Text("Couldn't send. Try again.").font(.footnote.weight(.semibold)).foregroundStyle(.red)
-                    Text(error).font(.caption).foregroundStyle(.secondary)
-                }
-                HStack(alignment: .bottom, spacing: 10) {
-                    TextField("Add a note", text: $model.note, axis: .vertical)
-                        .lineLimit(1...5)
-                        .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 20))
-                        .disabled(model.sending != nil)
-                    Button(action: model.send) {
-                        Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(Color(.systemBackground))
-                            .frame(width: 36, height: 36)
-                            .background(Color.primary.opacity(model.bot == nil || model.sending != nil ? 0.3 : 1), in: Circle())
-                    }
-                    .disabled(model.bot == nil || model.sending != nil)
-                    .accessibilityLabel("Send")
+/// A thin track that fills while the post is on its way; the post reports no progress of its own.
+private struct SendingTrack: View {
+    @State private var filled = false
+    var body: some View {
+        Capsule().fill(Theme.heading.opacity(0.1)).frame(height: 3)
+            .overlay(alignment: .leading) {
+                GeometryReader { geometry in
+                    Capsule().fill(Theme.heading).frame(width: geometry.size.width * (filled ? 0.9 : 0.1))
                 }
             }
-            .padding(.horizontal, 16).padding(.bottom, 12)
-        }
+            .onAppear { withAnimation(.easeOut(duration: 3)) { filled = true } }
     }
 }
