@@ -56,7 +56,9 @@ export function ComputerCard({
   const own = isOwnScreen(useLocalRuntimeState()?.machineDeviceIds, desktop)
   // One stream per card on screen: the same card may be drawn in the transcript and among open questions.
   const streamId = `computer:${toolCallId}:${useId()}`
-  const live = useLiveDesktop(own ? undefined : streamId, {
+  // Only a question still open, or answered here, has a desktop to watch.
+  const watched = !own && (state === 'open' || chosen)
+  const live = useLiveDesktop(watched ? streamId : undefined, {
     teamId: conversation?.teamId ?? '',
     sessionId: conversation?.sessionId,
     display: desktop.display,
@@ -96,12 +98,13 @@ export function ComputerCard({
           </DecisionTitle>
           <DecisionBody text={body} full={ctx?.fullBody} />
         </div>
-        {own ? (
+        {own && (
           <div className="flex items-center gap-2 rounded-[10px] bg-state-selected px-3 py-2.5 text-[13px] text-secondary">
             <Monitor aria-hidden className="size-3.5 shrink-0" />
             {t('This step is on this computer’s screen. Do it there, then choose I’m done.')}
           </div>
-        ) : (
+        )}
+        {watched && (
           <div
             style={holding ? pane : undefined}
             className={clsx(
