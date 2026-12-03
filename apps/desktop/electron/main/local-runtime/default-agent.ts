@@ -8,6 +8,7 @@ import {
 import { deleteDefaultLogin } from './agent-home.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { agentHomeName } from './providers.ts'
+import { writeVaultRef } from './vault-token.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { Agent, LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -57,6 +58,7 @@ export async function removeDefaultAgent(
   const agent = deletableProvider(provider)
 
   deleteDefaultLogin(agent, userDir(deps.dataDir(), userId), await deps.userEnv())
+  if (agent === 'claude-code') writeVaultRef(userDir(deps.dataDir(), userId), null)
   await refresh(agent, true)
 
   return {}
