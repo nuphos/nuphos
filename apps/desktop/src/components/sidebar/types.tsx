@@ -25,6 +25,8 @@ export type Item = {
   description?: ReactNode
   /** A chat's newest message, shown under its name in Bots. */
   preview?: string
+  /** The preview is the viewer's own post, which a pinned face never says. */
+  previewMine?: boolean
   /** When the chat was last active, beside its name in Bots. */
   time?: string
   icon?: LucideIcon

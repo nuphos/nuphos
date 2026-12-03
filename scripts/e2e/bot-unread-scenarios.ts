@@ -1,4 +1,7 @@
 // Scenarios about a Bot row's unread dot, in the chat of the Bot an earlier scenario created.
+import { rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
 import { agentEvents, agentLog } from './agent-log.ts'
 import { updateBot } from './bot-access-db.ts'
 import { botSubtaskModelScenarios } from './bot-subtask-model-scenarios.ts'
@@ -156,6 +159,63 @@ export const botUnreadScenarios: Scenario[] = [
       await until('the bubble to clear once read', async () => (await bubble.count()) === 0)
       await shot(page, 'pin-bubble-read-light')
       // Unpinned again, in the Bot's chat, for the scenarios after this one.
+      await face.click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Unpin Bot' }).click()
+      await face.waitFor({ state: 'detached' })
+    },
+  },
+  {
+    // A pinned Bot waiting on a question said the person's own newest message in its bubble.
+    name: "a waiting pinned Bot never says the person's own newest message",
+    run: async (page, stack) => {
+      const bots = page.getByRole('tabpanel', { name: 'Bots' })
+      const pins = page.locator('[data-bot-pin-zone]')
+      const face = pins.getByRole('button', { name: 'E2E Bot', exact: true })
+      const own = 'My own words E2E_DELIVERY:hold-pin-own'
+      const release = join(dirname(stack.acpLog), 'release')
+      const count = (event: string) => agentEvents(stack).filter((entry) => entry === event).length
+      const asked = agentLog(stack).filter((entry) => entry.event === 'asked').length
+      const answered = count('finish E2E_DELIVERY:answered')
+
+      await bots
+        .locator('[data-sidebar-row]')
+        .filter({ hasText: 'E2E Bot' })
+        .first()
+        .click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Pin Bot' }).click()
+      await face.click()
+      // The Bot asks and leaves its question open.
+      await send(page, 'Which one? E2E_ASK_CREDENTIAL E2E_DELIVERY:pin-asked')
+      await transcriptPost(page, 'POSTED E2E_DELIVERY:pin-asked').waitFor()
+      await until(
+        'the question to be asked',
+        async () => agentLog(stack).filter((entry) => entry.event === 'asked').length > asked,
+      )
+      // The person writes again; the Bot is still on it, so their words are the newest.
+      rmSync(release, { force: true })
+      await send(page, own)
+      await transcriptPost(page, own).waitFor()
+      await bots.getByText('E2E side chat').first().click()
+      await pins.locator('[aria-label="Needs your input"]').waitFor()
+      await page.waitForTimeout(2_000)
+      if ((await pins.getByText(own).count()) !== 0)
+        throw new Error("The pinned face says the person's own message")
+      await shot(page, 'pin-waiting-own-post-light')
+      // Once the Bot replies, its reply is the newest and the bubble says it.
+      writeFileSync(release, '')
+      await until('the held turn to finish', async () =>
+        agentEvents(stack).includes('finish E2E_DELIVERY:hold-pin-own'),
+      )
+      rmSync(release, { force: true })
+      await pins.getByText('POSTED E2E_DELIVERY:hold-pin-own').waitFor()
+      await shot(page, 'pin-waiting-bot-reply-light')
+      // Answered, unpinned, and back in the Bot's chat for the scenarios after this one.
+      await face.click()
+      await page.getByRole('button', { name: 'E2E_DELIVERY:answered' }).last().click()
+      await until(
+        'the answer to reach the Bot',
+        async () => count('finish E2E_DELIVERY:answered') > answered,
+      )
       await face.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Unpin Bot' }).click()
       await face.waitFor({ state: 'detached' })
