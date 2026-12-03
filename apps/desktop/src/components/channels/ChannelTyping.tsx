@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { t } from '../../i18n'
 import { useAgentRuntimeStates } from '../../lib/agentRuntimeStates'
-import { chatTyping } from '../../lib/runtimeExecution'
+import { runtimeTypingIn } from '../../lib/runtimeExecution'
 import { AgentAvatar } from '../agent/AgentAvatar'
 import { LoadingText } from '../agent/panel/partChrome'
 
@@ -28,17 +28,9 @@ const dots = (
  * One agent's bubble under the chat while it works: what it is doing, in its own
  * words, or the work dots until it says anything.
  */
-function Bubble({
-  agent,
-  channelId,
-  isChatBot,
-}: {
-  agent: ChannelAgent
-  channelId: string
-  isChatBot: boolean
-}) {
+function Bubble({ agent, channelId }: { agent: ChannelAgent; channelId: string }) {
   const snapshot = useAgentRuntimeStates().get(agent.sessionId)
-  const open = chatTyping(snapshot, channelId, isChatBot)
+  const open = runtimeTypingIn(snapshot, channelId)
   // Kept across renders, so a step that says nothing leaves the last words standing.
   const [previous, setPrevious] = useState('')
   const words = heldWords(previous, snapshot, open)
@@ -91,24 +83,11 @@ function Bubble({
 }
 
 /** Under the chat, one bubble per agent; closed ones take no room. */
-export function Typing({
-  agents,
-  channelId,
-  botId,
-}: {
-  agents: ChannelAgent[]
-  channelId: string
-  botId?: string
-}) {
+export function Typing({ agents, channelId }: { agents: ChannelAgent[]; channelId: string }) {
   return (
     <div className="-mt-3">
       {agents.map((agent) => (
-        <Bubble
-          key={agent.sessionId}
-          agent={agent}
-          channelId={channelId}
-          isChatBot={agent.sessionId === botId}
-        />
+        <Bubble key={agent.sessionId} agent={agent} channelId={channelId} />
       ))}
     </div>
   )

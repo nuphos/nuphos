@@ -96,6 +96,25 @@ test('the pill rests, opens the Task while working, and shows the oldest questio
     await render()
     assert.equal(container.textContent, 'Context compacting')
 
+    // A turn answering elsewhere is named by what it is for, so none of its steps
+    // reads as work on this chat (#5500).
+    for (const [reason, said] of [
+      ['report', "Handling a Task's report"],
+      ['other', 'Working outside this chat'],
+    ] as const) {
+      reading = {
+        work: {
+          kind: 'turn',
+          step: { kind: 'words', text: 'Reading the Northwind vendor list' },
+          reason,
+          kids: [],
+        },
+        since: undefined,
+      }
+      await render()
+      assert.equal(container.textContent, said)
+    }
+
     // Tasks are named in the line itself: one, then several.
     const kid = (title: string) => ({ conversation: { sessionId: title, title } }) as Run
     const waiting = (...titles: string[]): BotWork => ({ kind: 'waiting', kids: titles.map(kid) })

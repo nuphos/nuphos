@@ -22,8 +22,7 @@ mock.module('../../lib/agentRuntimeStates', () => ({
 mock.module('../agent/AgentAvatar', () => ({ AgentAvatar: () => null }))
 const { Typing } = await import('./ChannelTyping')
 const agents = [{ sessionId: 'bot', title: 'Atlas' }] as ChannelAgent[]
-const render = (botId?: string) =>
-  renderToStaticMarkup(createElement(Typing, { agents, channelId: 'chat', botId }))
+const render = () => renderToStaticMarkup(createElement(Typing, { agents, channelId: 'chat' }))
 const running = (extra: Partial<RuntimeExecution> = {}): RuntimeExecution => ({
   state: 'active',
   channelIds: ['chat'],
@@ -38,21 +37,27 @@ const running = (extra: Partial<RuntimeExecution> = {}): RuntimeExecution => ({
   ...extra,
 })
 
-test('a private Bot working on an external event still shows its in-chat indicator', () => {
+test('a chat shows the agent typing only for the turn that answers it', () => {
+  // A turn a Trigger or another channel woke says nothing here, not even that it runs.
   states.set('bot', { state: 'active', phase: 'running', channelIds: [] })
-  assert.ok(render('bot').includes('data-open="true"'))
-})
-
-test('group chats do not show an unrelated active agent, but do show channel work', () => {
+  assert.ok(!render().includes('data-open="true"'))
   states.set('bot', { state: 'active', channelIds: ['elsewhere'] })
   assert.ok(!render().includes('data-open="true"'))
   states.set('bot', { state: 'active', channelIds: ['chat'] })
   assert.ok(render().includes('data-open="true"'))
 })
 
+test('the words of a turn answering elsewhere stay out of this chat', () => {
+  states.set('bot', running({ channelIds: ['elsewhere'] }))
+  const said = render()
+
+  assert.ok(!said.includes('data-open="true"'))
+  assert.ok(!said.includes('Checking how the Bot list is filtered'))
+})
+
 test("a described step is shown in the Bot's own words, in place of the dots", () => {
   states.set('bot', running())
-  const said = render('bot')
+  const said = render()
 
   assert.ok(said.includes('Checking how the Bot list is filtered'))
   assert.ok(!said.includes('t-typing-dot'))
@@ -64,10 +69,10 @@ test("a described step is shown in the Bot's own words, in place of the dots", (
     'bot',
     running({ requests: [{ waitId: 'w', kind: 'agent-permission', createdAt: 1 }] }),
   )
-  assert.ok(render('bot').includes('t-typing-dot'))
+  assert.ok(render().includes('t-typing-dot'))
   // A tool that said nothing keeps its name out of the chat.
   states.set('bot', running({ tools: [{ id: 'c', status: 'in_progress', title: 'Terminal' }] }))
-  const bare = render('bot')
+  const bare = render()
 
   assert.ok(bare.includes('t-typing-dot'))
   assert.ok(!bare.includes('Terminal'))
@@ -80,6 +85,6 @@ test('idle, disconnected and reconnecting Bots do not look like they are composi
     { state: 'active', phase: 'resume_disconnected' },
   ] as RuntimeExecution[]) {
     states.set('bot', snapshot)
-    assert.ok(!render('bot').includes('data-open="true"'))
+    assert.ok(!render().includes('data-open="true"'))
   }
 })
