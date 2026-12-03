@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { parseAtlasError } from '../api/errors.ts'
 import { api } from '../api.ts'
@@ -95,7 +95,6 @@ export function useRuntimeFiles(
   refreshKey: number,
   filePath?: string,
 ) {
-  const source = useRef<Source | null>(null)
   // A workspace tab spells "no file linked" as an empty filter, which a default
   // parameter would not replace; the pane opens at the workspace root instead.
   const linked = filePath || '/workspace/'
@@ -111,40 +110,39 @@ export function useRuntimeFiles(
   })
 
   useEffect(() => {
-    if (!isActive || (!source.current && !conversationId)) return
+    if (!isActive || !conversationId) return
+    const id = conversationId
     let cancelled = false
     // A PDF is held as a blob URL; let it go with the preview.
     let blob: string | undefined
 
     async function load() {
-      setResult({ source: source.current, directory: null, preview: null, loading: true })
+      // Every load asks where the files are now: a Bot moved to another computer is read there.
+      let target: Source | null = null
+
+      setResult((prev) => ({ source: prev.source, directory: null, preview: null, loading: true }))
       try {
-        if (!source.current && conversationId) {
-          const chat = await api.agentGetConversation(conversationId, teamId, { tail: 1 })
-          const bot = botOfChannel(chat) // A Bot's chat has no computer; the Bot's session does.
-          const conversation = bot ? await api.agentGetConversation(bot, teamId, { tail: 1 }) : chat
+        const chat = await api.agentGetConversation(id, teamId, { tail: 1 })
+        const bot = botOfChannel(chat) // A Bot's chat has no computer; the Bot's session does.
+        const conversation = bot ? await api.agentGetConversation(bot, teamId, { tail: 1 }) : chat
 
-          if (cancelled) return
-          if (!conversation.runtimeId) {
-            toast.error(
-              t('No runtime selected'),
-              t('Select a runtime for this task, then refresh Files.'),
-            )
-            setResult({ source: null, directory: null, preview: null, loading: false })
+        if (cancelled) return
+        if (!conversation.runtimeId) {
+          toast.error(
+            t('No runtime selected'),
+            t('Select a runtime for this task, then refresh Files.'),
+          )
+          setResult({ source: null, directory: null, preview: null, loading: false })
 
-            return
-          }
-          source.current = {
-            teamId,
-            sessionId: bot ?? conversationId,
-            runtimeId: conversation.runtimeId,
-            label: conversation.runtimeLabel || 'Runtime',
-          }
+          return
         }
-        const target = source.current
-
-        if (!target) return
-        // Exactly one request owns the visible pane. Refresh reloads that same target.
+        target = {
+          teamId,
+          sessionId: bot ?? id,
+          runtimeId: conversation.runtimeId,
+          label: conversation.runtimeLabel || 'Runtime',
+        }
+        // Exactly one request owns the visible pane.
         if (fileName) {
           const kind = mediaKind(fileName)
           // Images small enough still come inline; other media always streams.
@@ -204,10 +202,7 @@ export function useRuntimeFiles(
         const overLimit = tooLarge && Boolean(mediaKind(fileName))
 
         setResult({
-          source:
-            local && source.current
-              ? { ...source.current, label: t('This computer'), local: true }
-              : source.current,
+          source: local && target ? { ...target, label: t('This computer'), local: true } : target,
           directory: null,
           preview: null,
           loading: false,
