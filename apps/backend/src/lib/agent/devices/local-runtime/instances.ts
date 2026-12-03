@@ -249,19 +249,20 @@ export async function listLocalVaultTokens(
 }
 
 /**
- * Has an added Claude Code sign in with a Vault item, or with none again (`null`). The
- * computer keeps which item, never its value, and answers once the agent signs in with it.
+ * Has a Claude Code sign in with a Vault item, or with none again (`null`): an added one by
+ * `instanceId`, else the computer's own. The computer keeps which item, never its value, and
+ * answers once the agent signs in with it.
  */
 export async function useLocalVaultToken(
   target: Target,
-  instanceId: string,
+  instanceId: string | undefined,
   token: { owner: string; item: string } | null,
   options: Options = {},
 ): Promise<void> {
   // Restarting the agent waits for it to stop, as removal does.
   await requestInstances(
     target,
-    { method: 'useVaultToken', instanceId, vault: token },
+    { method: 'useVaultToken', ...(instanceId && { instanceId }), vault: token },
     { timeoutMs: 45_000, ...options },
   )
 }

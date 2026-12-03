@@ -319,17 +319,23 @@ test('a key in place of an account says what it signs out of', async () => {
 })
 
 test('a Claude Code runtime offers a Vault token only where it can use one', async () => {
-  const view = await setup({
-    instance: { ...claude, local: { ...claude.local, deviceId: 'd', instanceId: 'i' } },
-    onVault: () => {},
-  })
+  // An added runtime, and the computer's own one alike.
+  for (const instanceId of ['i', undefined]) {
+    const view = await setup({
+      instance: {
+        ...claude,
+        local: { ...claude.local, deviceId: 'd', ...(instanceId ? { instanceId } : {}) },
+      },
+      onVault: () => {},
+    })
 
-  try {
-    await view.show(waiting)
-    await view.wait(700)
-    assert.match(view.text(), /Use a token from VaultYours or shared with this computer/)
-  } finally {
-    await view.done()
+    try {
+      await view.show(waiting)
+      await view.wait(700)
+      assert.match(view.text(), /Use a token from VaultYours or shared with this computer/)
+    } finally {
+      await view.done()
+    }
   }
 })
 

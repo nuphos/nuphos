@@ -5,10 +5,8 @@ import Security
 /// lives only in a provisioned Keychain access group shared by these two targets.
 enum SharedShareSession {
     struct Context: Codable, Equatable, Sendable {
+        /// The team whose Bots a share goes to.
         var teamID: String
-        var runtimeID: String?
-        var credentials: JSONValue?
-        var permissionMode: String
     }
     struct Record: Codable, Sendable {
         var loginID: UUID
@@ -19,7 +17,7 @@ enum SharedShareSession {
         var context: Context?
     }
     enum Failure: LocalizedError {
-        case unavailable, signedOut, changed, workspace, identity
+        case unavailable, signedOut, changed, workspace, identity, noChat
         case keychain(OSStatus)
         var errorDescription: String? {
             switch self {
@@ -29,6 +27,7 @@ enum SharedShareSession {
             case .workspace: String(localized: "Open Nuphos and select the team for this share.")
             case .keychain(let status): String(localized: "Shared Keychain access failed (\(status)). Both App IDs and profiles need the same shared Keychain group.")
             case .identity: String(localized: "The shared sign-in no longer matches this account. Sign in again in Nuphos.")
+            case .noChat: String(localized: "Couldn't reach this Bot. Open it in Nuphos and try again.")
             }
         }
     }

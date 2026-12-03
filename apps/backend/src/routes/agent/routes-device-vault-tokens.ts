@@ -8,6 +8,7 @@ import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 
 import type { HostDevice } from './device-agent-host'
+import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context, Hono } from 'hono'
 
@@ -35,7 +36,7 @@ export function vaultTokenRoutes(
   routes: Hono<{ Variables: AuthVariables }>,
   deps: VaultTokenDeps & {
     hostDevice: (c: Ctx, level: 'manage') => Promise<HostDevice>
-    removableBy: (c: Ctx, agent: { instanceId: string }) => Promise<HostDevice>
+    removableBy: (c: Ctx, agent: RemovableAgent) => Promise<HostDevice>
   },
 ) {
   // Only the computer can open what is shared with it, so it is asked each time; `agent`
@@ -53,18 +54,21 @@ export function vaultTokenRoutes(
     return c.json(await deps.vaultTokens(host.target, agent.success ? agent.data : undefined))
   })
 
-  // Managers, or whoever is still adding this agent, as for removal. Only an added agent has
-  // an id; the computer's own agent is its CLI login.
-  routes.put(
+  // Managers, or whoever is still adding this agent, as for removal. An added agent is named by
+  // its id; without one, the computer's own Claude Code.
+  for (const path of [
+    '/devices/:deviceId/agents/vault-token',
     '/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token',
-    zv('json', vaultTokenSchema),
-    async (c) => {
+  ])
+    routes.put(path, zv('json', vaultTokenSchema), async (c) => {
       const instanceId = c.req.param('agent')
-      const { target } = await deps.removableBy(c, { instanceId })
+      const { target } = await deps.removableBy(
+        c,
+        instanceId ? { instanceId } : { provider: 'claude-code' as const },
+      )
 
       await deps.useVaultToken(target, instanceId, c.req.valid('json').token)
 
       return c.body(null, 204)
-    },
-  )
+    })
 }
