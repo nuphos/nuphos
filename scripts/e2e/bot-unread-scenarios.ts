@@ -181,6 +181,7 @@ export const botUnreadScenarios: Scenario[] = [
         avatar: '07-ada',
         agentRuntime: 'claude-code',
       })
+
       // A turn it ran on its own, by a Trigger say: no route makes one without an agent.
       updateBot(stack, bot.sessionId, { $set: { activitySeq: 1 } })
       const bots = page.getByRole('tabpanel', { name: 'Bots' })
@@ -201,17 +202,25 @@ export const botUnreadScenarios: Scenario[] = [
       await page.locator('[aria-placeholder="Message Quiet Bot"]').waitFor()
       // Back to the E2E Bot's chat, where the scenarios after this one carry on.
       await bots.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
-      // Long enough for the list to bring the new chat.
-      await page.waitForTimeout(5_000)
-      await shot(page, 'unchatted-bot-opened-light')
-      const listed = await dot.count()
-      const unread = await serverUnread()
+      let listed = -1
+      let unread: boolean | undefined
 
-      console.log(
-        `Quiet Bot after opening: ${String(listed)} dots, server unread ${String(unread)}`,
-      )
-      if (listed !== 0) throw new Error(`Quiet Bot still shows ${String(listed)} unread dots`)
-      if (unread) throw new Error("Quiet Bot's own session is still unread on the server")
+      await until(
+        'Quiet Bot to read as read, in the list and on the server',
+        async () => {
+          listed = await dot.count()
+          unread = await serverUnread()
+
+          return listed === 0 && !unread
+        },
+        20_000,
+      ).finally(async () => {
+        console.log(
+          `Quiet Bot after opening: ${String(listed)} dots, server unread ${String(unread)}`,
+        )
+        await shot(page, 'unchatted-bot-opened-light')
+        await call('PATCH', `/agent/conversations/${bot.sessionId}/archive`, { archived: true })
+      })
     },
   },
   // Then, in the same Bot's chat, the model its sub-Task names.

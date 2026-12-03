@@ -2,6 +2,7 @@ import { api } from '../../api'
 import { openInApp } from '../../app/workspace/openInApp'
 import { t } from '../../i18n'
 import { pickAgentAvatar } from '../../lib/agentAvatarChoices'
+import { botReader } from '../../lib/agentUnreadSessions'
 import { emptyNavigation, pageLocationForNavigation } from '../../lib/appRoutes'
 import { botAvatarName, derivedBotAvatar } from '../../lib/botAvatars'
 import { announceChatArchived, announceChatUnarchived } from '../../lib/chatArchiveEvents'
@@ -68,7 +69,7 @@ function listBotChats(teamId: string, botId: string) {
   )
 }
 
-type BotChat = { chatId: string; archived: boolean }
+type BotChat = { chatId: string; archived: boolean; made?: boolean }
 
 const opening = new Map<string, Promise<BotChat>>()
 
@@ -85,6 +86,7 @@ function findBotChannel(teamId: string, botId: string): Promise<BotChat> {
         chooseBotChat(chats) ?? {
           chatId: await createBotChannel(teamId, botId),
           archived: false,
+          made: true,
         },
     )
 
@@ -95,15 +97,22 @@ function findBotChannel(teamId: string, botId: string): Promise<BotChat> {
 }
 
 /**
- * Opens a Bot from Bots: its chat, made the first time. A Bot archived since the
- * list was read leaves it, rather than coming back.
+ * Opens a Bot from Bots: its chat, made the first time. Until then the Bot was
+ * listed by its own session, so making the chat reads that (#5730). A Bot
+ * archived since the list was read leaves it, rather than coming back.
  */
 export function openBotChannel(teamId: string, botId: string, open: (key: string) => void) {
+  const read = botReader(botId)
+
   findBotChannel(teamId, botId).then(
-    ({ chatId, archived }) =>
-      archived
-        ? announceChatArchived({ sessionId: botId, teamId })
-        : open(`agent-session:${chatId}`),
+    ({ chatId, archived, made }) => {
+      if (archived) {
+        announceChatArchived({ sessionId: botId, teamId })
+      } else {
+        open(`agent-session:${chatId}`)
+        if (made) read()
+      }
+    },
     (error: unknown) => toast.apiError(t('Failed to open task'), error),
   )
 }
