@@ -128,7 +128,7 @@ export function NewAgentMenu({
         {LOCAL_AGENT_PROVIDERS.map((provider) => {
           const action = newAgentAction(agents, provider)
 
-          // Nothing to add or sign in: Antigravity is either not on this computer or already signed in.
+          // Nothing to add or sign in: this computer's Antigravity is already signed in.
           if (!action) return null
           const { label, preview } = agentProvider(provider)
 
