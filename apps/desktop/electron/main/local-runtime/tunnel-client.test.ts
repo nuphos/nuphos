@@ -739,10 +739,31 @@ for (const [purpose, capability] of [
   })
 }
 
-test('only the e2e suite shortens the idle timeout, and only within bounds', () => {
-  assert.equal(tunnelIdleTimeout({}), 12_000)
-  assert.equal(tunnelIdleTimeout({ NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: '4000' }), 4_000)
-  assert.equal(tunnelIdleTimeout({ NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: '60000' }), 12_000)
-  assert.equal(tunnelIdleTimeout({ NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: '100' }), 12_000)
-  assert.equal(tunnelIdleTimeout({ NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: 'soon' }), 12_000)
+test('a backend that pings faster gets proportionally less silence, never more', () => {
+  assert.equal(tunnelIdleTimeout(undefined), 12_000)
+  assert.equal(tunnelIdleTimeout(5_000), 12_000)
+  assert.equal(tunnelIdleTimeout(2_000), 4_800)
+  assert.equal(tunnelIdleTimeout(100), 500)
+  assert.equal(tunnelIdleTimeout(60_000), 12_000)
+  assert.equal(tunnelIdleTimeout(0), 12_000)
+  assert.equal(tunnelIdleTimeout('2000'), 12_000)
+})
+
+test('the idle timeout follows the heartbeat each ping announces', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const { backend, backends, client } = setup()
+
+  backend().emit('open')
+  backend().emit('message', { data: JSON.stringify({ t: 'ping', every: 2_000 }) })
+  t.mock.timers.tick(4_799)
+  assert.equal(backends.length, 1)
+  t.mock.timers.tick(1)
+  t.mock.timers.tick(500)
+  assert.equal(backends.length, 2)
+  // A backend that does not say keeps the default.
+  backends[1]?.emit('open')
+  backends[1]?.emit('message', { data: JSON.stringify({ t: 'ping' }) })
+  t.mock.timers.tick(TUNNEL_IDLE_TIMEOUT_MS - 1)
+  assert.equal(backends.length, 2)
+  client.stop()
 })

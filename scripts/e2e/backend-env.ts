@@ -4,9 +4,10 @@ import { networkInterfaces } from 'node:os'
 
 import { E2E_JWT_SECRET } from './slack-stub.ts'
 
-/** The runtime tunnel's timers, shortened in the same order as the defaults: the backend pings
- *  (5 s) well within the Desktop's idle timeout (12 s), which ends before the backend's (15 s). */
-export const E2E_TUNNEL = { heartbeatMs: 1_000, desktopIdleMs: 4_000, backendIdleMs: 5_000 }
+/** The runtime tunnel's timers, shortened in the same order as the defaults (5 s, 12 s, 15 s).
+ *  The backend pings; the Desktop, told how often, gives up after 2.4 pings (4.8 s here), and the
+ *  backend after that. */
+export const E2E_TUNNEL = { heartbeatMs: 2_000, backendIdleMs: 6_000 }
 
 export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
   return {

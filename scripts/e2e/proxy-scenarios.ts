@@ -14,8 +14,8 @@ import type { Proxies } from './proxy.ts'
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 
-/** Twice the Desktop's idle timeout and eight heartbeats: a tunnel left idle stays up. */
-const IDLE_MS = 2 * E2E_TUNNEL.desktopIdleMs
+/** Longer than either side's idle timeout and five heartbeats: a tunnel left idle stays up. */
+const IDLE_MS = 5 * E2E_TUNNEL.heartbeatMs
 
 /** The system proxy as Chromium reads it on Linux without a desktop environment. */
 const SYSTEM_PROXY: Record<string, (proxies: Proxies) => Record<string, string>> = {

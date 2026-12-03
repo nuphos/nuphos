@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
-import { E2E_TUNNEL } from './backend-env.ts'
 import { backendLog } from './backend-log.ts'
 import { artifacts, spawn, stop, until } from './processes.ts'
 
@@ -71,7 +70,6 @@ export async function startSecondComputer(
     NUPHOS_API_URL: apiUrl,
     NUPHOS_CLI_CONFIG: cliConfig,
     NUPHOS_E2E_AGENT_INSTALLER: resolve(import.meta.dirname, 'fixture-install.sh'),
-    NUPHOS_E2E_TUNNEL_IDLE_TIMEOUT_MS: String(E2E_TUNNEL.desktopIdleMs),
     ...extra,
   }
   let stopped = false

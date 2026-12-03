@@ -79,6 +79,25 @@ describe('runtime tunnel timers', () => {
     expect(config.tunnelIdleTimeoutMs).toBeUndefined()
   })
 
+  for (const localStack of [undefined, 'false'])
+    test(`development without a local stack (${String(localStack)}) leaves them to the tunnel`, () => {
+      set('development')
+      if (localStack) process.env.NUPHOS_LOCAL_STACK = localStack
+      else delete process.env.NUPHOS_LOCAL_STACK
+
+      const config = agentConfig()
+
+      expect(config.tunnelHeartbeatMs).toBeUndefined()
+      expect(config.tunnelIdleTimeoutMs).toBeUndefined()
+    })
+
+  test('a local stack refuses a value out of bounds at startup', () => {
+    set('development')
+    process.env.NUPHOS_TUNNEL_HEARTBEAT_MS = '0'
+
+    expect(() => agentConfig()).toThrow()
+  })
+
   test('unset leaves them to the tunnel', () => {
     set('development')
     delete process.env.NUPHOS_TUNNEL_HEARTBEAT_MS

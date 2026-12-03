@@ -61,9 +61,9 @@ export function agentConfig() {
       : TURN_OFFLINE_GRACE_MS,
     sessionReattachDelaysMs: localStack ? reattachDelays() : SESSION_REATTACH_DELAYS_MS,
     // How often the backend pings a computer's runtime tunnel, and the silence that ends it
-    // (5 s and 15 s by default). Only a local stack may shorten them. Keep the ping below the
-    // Desktop's idle timeout, and that below this one, as the defaults are: 5 < 12 < 15.
-    // Unset, they stay undefined and the tunnel keeps its own defaults.
+    // (5 s and 15 s by default). Only a local stack may shorten them. Each ping tells the
+    // Desktop how often it comes, and the Desktop gives up after 2.4 of them (12 s by default),
+    // so keep the silence here longer than that. Unset, the tunnel keeps its own defaults.
     tunnelHeartbeatMs:
       localStack && optional('NUPHOS_TUNNEL_HEARTBEAT_MS')
         ? boundedInt('NUPHOS_TUNNEL_HEARTBEAT_MS', 0, TUNNEL_TIMER_BOUNDS)
