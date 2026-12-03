@@ -14,16 +14,22 @@ final class Analytics {
 @Observable final class AuthSession { var user: NuphosUser? }
 
 /// One workspace with one chat, whose posts are `Self.posts`, listed with that many messages.
-/// Counts the chat's reads. It has no change stream; everything else is a 404.
+/// Counts the chat's reads, each answered after `Self.delay` seconds. It has no change stream;
+/// everything else is a 404.
 private final class Backend: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var _posts: [String] = []
     nonisolated(unsafe) private static var _reads = 0
+    nonisolated(unsafe) private static var _delay = 0.0
     static var posts: [String] {
         get { lock.withLock { _posts } }
         set { lock.withLock { _posts = newValue } }
     }
     static var reads: Int { lock.withLock { _reads } }
+    static var delay: Double {
+        get { lock.withLock { _delay } }
+        set { lock.withLock { _delay = newValue } }
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -33,6 +39,7 @@ private final class Backend: URLProtocol, @unchecked Sendable {
         let posts = Self.posts
         var code = 404
         var reply = "{}"
+        var delay = 0.0
         if url.path.hasSuffix("/teams") {
             code = 200
             reply = #"{"teams":[{"id":"team","name":"Team"}]}"#
@@ -47,6 +54,7 @@ private final class Backend: URLProtocol, @unchecked Sendable {
             reply = #"{"agents":[]}"#
         } else if url.path.hasSuffix("/conversations/chat") {
             Self.lock.withLock { Self._reads += 1 }
+            delay = Self.delay
             let messages = posts.map { id in
                 #"{"id":"\#(id)","role":"user","parts":[{"type":"text","text":"Post \#(id)"}],"#
                     + #""metadata":{"version":1,"sender":{"type":"user","id":"them","displayName":"Diana Prince"},"#
@@ -56,11 +64,13 @@ private final class Backend: URLProtocol, @unchecked Sendable {
             reply = #"{"kind":"channel","messageCount":\#(posts.count),"timelineEvents":[],"waitingAnswers":[],"faces":[],"#
                 + #""messages":[\#(messages.joined(separator: ","))]}"#
         }
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(
-            url: url, statusCode: code, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!,
-            cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(reply.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(
+                url: url, statusCode: code, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!,
+                cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(reply.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
     }
     override func stopLoading() {}
 }
@@ -108,6 +118,24 @@ enum ChannelListCatchUpTests {
         await store.loadChannels()
         await eventually("The kept chat was not brought up to the post its preview shows", within: 2) { chat.posts.count == 2 }
         check(store.channel(for: row) === chat, "Opening the chat did not reuse the copy read for it")
+
+        // A busy chat on a slow connection: the list shows another post while the chat's read
+        // is still on its way. That read is left to finish rather than restarted, so it lands.
+        Backend.delay = 0.5
+        let busy = Backend.reads
+        Backend.posts = ["1", "2", "3"]
+        await store.loadChannels()
+        try? await Task.sleep(for: .milliseconds(100))
+        Backend.posts = ["1", "2", "3", "4"]
+        await store.loadChannels()
+        await eventually("The busy chat's read never landed") { chat.posts.count >= 3 }
+        check(Backend.reads == busy + 1, "A read still on its way was restarted (\(Backend.reads - busy) reads)")
+
+        // Once it has landed, the list's next change reads the chat again.
+        Backend.delay = 0
+        Backend.posts = ["1", "2", "3", "4", "5"]
+        await store.loadChannels()
+        await eventually("A change after the read landed was not read") { chat.posts.count == 5 }
         print("Channel list catch-up passed")
     }
 }

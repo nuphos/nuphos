@@ -72,16 +72,21 @@ final class AgentStore {
         channelsLoaded = true
         // A chat the device keeps, which the list now shows has new posts, is read now:
         // opened, it shows them at once, as its preview already does (#5791).
-        for row in channels where row.sessionId != polledChannel
+        // A read still running is left to finish; a later change is picked up by a later list read.
+        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil
             && listed[row.sessionId].map({ $0 != row.messageCount }) == true
             && (openedChannels[row.sessionId] != nil || LaunchCache.chat(row.sessionId, token: token) != nil) {
-            let kept = channel(for: row)
-            catchUps[row.sessionId]?.cancel()
-            catchUps[row.sessionId] = Task { await kept.refresh(force: true) }
+            let kept = channel(for: row), id = row.sessionId
+            catchUps[id] = Task {
+                await kept.refresh(force: true)
+                // Only `poll` cancels one, and it has already removed the entry.
+                if !Task.isCancelled { catchUps[id] = nil }
+            }
         }
     }
 
-    /// Kept chats being read because the list showed them changed; the open chat's own poll replaces its read.
+    /// Kept chats being read because the list showed them changed, one read at a time per chat;
+    /// the open chat's own poll replaces its read.
     private var catchUps: [String: Task<Void, Never>] = [:]
     /// The chat `poll` reads, which needs no read from the list.
     private var polledChannel: String?
