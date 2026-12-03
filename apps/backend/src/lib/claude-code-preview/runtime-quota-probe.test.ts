@@ -15,7 +15,11 @@ afterEach(() => {
 })
 
 /** Runs the probe the way the runtime does, with the provider's answer faked. */
-function probe(files: Record<string, unknown>, status: number) {
+function probe(
+  files: Record<string, unknown>,
+  status: number,
+  headers: Record<string, string> = {},
+) {
   const home = mkdtempSync(join(tmpdir(), 'quota-probe-'))
 
   homes.push(home)
@@ -27,7 +31,7 @@ function probe(files: Record<string, unknown>, status: number) {
   writeFileSync(join(home, 'probe.mjs'), RUNTIME_QUOTA_PROBE)
   writeFileSync(
     join(home, 'fake-fetch.mjs'),
-    `globalThis.fetch = async (url, init) => { globalThis.__seen = init.headers.authorization; return new Response('{}', { status: ${status} }) }`,
+    `globalThis.fetch = async (url, init) => { globalThis.__seen = init.headers.authorization; return new Response('{}', { status: ${status}, headers: ${JSON.stringify(headers)} }) }`,
   )
   // The test runner's own binary: Bun preloads the fake before the probe runs.
   const run = spawnSync(
@@ -49,21 +53,58 @@ function planOf(oauth: Record<string, string>) {
   return 'plan' in reading ? reading.plan : undefined
 }
 
-test('a one-year token the usage API refuses says why instead of an HTTP code', () => {
-  expect(
-    probe(
-      {
-        '.nuphos-oauth-token.json': {
-          token: 'sk-ant-oat01-fixture',
-          expiresAt: '2999-01-01T00:00:00Z',
-        },
-      },
-      403,
-    ),
-  ).toEqual({
+const ONE_YEAR = {
+  '.nuphos-oauth-token.json': { token: 'sk-ant-oat01-fixture', expiresAt: '2999-01-01T00:00:00Z' },
+}
+
+test('a one-year token reads its windows from the headers of a one-token message', () => {
+  const reading = probe(ONE_YEAR, 200, {
+    'anthropic-ratelimit-unified-5h-utilization': '0.12',
+    'anthropic-ratelimit-unified-5h-reset': '1796284800',
+    'anthropic-ratelimit-unified-7d-utilization': '0.39',
+    'anthropic-ratelimit-unified-7d-reset': '1796605200',
+  })
+
+  expect(reading).toEqual({
+    usage: {
+      five_hour: { utilization: 12, resets_at: '2026-12-03T08:00:00.000Z' },
+      seven_day: { utilization: 39, resets_at: '2026-12-07T01:00:00.000Z' },
+    },
+  })
+})
+
+test('a one-year token on an account with no 5-hour window reports the week alone', () => {
+  const reading = probe(ONE_YEAR, 200, {
+    'anthropic-ratelimit-unified-7d-utilization': '0.0',
+    'anthropic-ratelimit-unified-7d-reset': '1796745600',
+  })
+
+  expect(reading).toEqual({
+    usage: { seven_day: { utilization: 0, resets_at: '2026-12-08T16:00:00.000Z' } },
+  })
+})
+
+test('a one-year token whose answer carries no windows says why instead of reporting none', () => {
+  expect(probe(ONE_YEAR, 200)).toEqual({
     error: 'Usage is unavailable with this sign-in type (a one-year token)',
     asked: true,
   })
+})
+
+test('a used-up one-year token still reports its windows from the 429 that says so', () => {
+  expect(
+    probe(ONE_YEAR, 429, {
+      'anthropic-ratelimit-unified-5h-utilization': '1.0',
+      'anthropic-ratelimit-unified-5h-reset': '1796284800',
+    }),
+  ).toEqual({
+    usage: { five_hour: { utilization: 100, resets_at: '2026-12-03T08:00:00.000Z' } },
+  })
+})
+
+test('a revoked one-year token reads as signed out, and other refusals keep their HTTP code', () => {
+  expect(probe(ONE_YEAR, 401)).toEqual({ error: 'Sign in required', asked: true })
+  expect(probe(ONE_YEAR, 403)).toEqual({ error: 'HTTP 403', asked: true })
 })
 
 test('an ordinary login keeps its plain HTTP reason', () => {
