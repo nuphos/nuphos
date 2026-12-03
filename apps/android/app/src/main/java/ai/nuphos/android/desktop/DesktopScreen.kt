@@ -32,6 +32,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -108,8 +110,16 @@ internal fun QuestionDesktop(teamId: String, sessionId: String, display: Int, de
 
 @Composable
 internal fun BrowserTabDesktop(chat: ChatSession, tabId: String, store: AgentStore, onClose: () -> Unit) {
+    val window = LocalWindowInfo.current.containerSize
+    if (window.width <= 0 || window.height <= 0) return
+    // The Mac lays out the page in points. Android's equivalent is dp.
+    val viewport = with(LocalDensity.current) {
+        IntSize(window.width.toDp().value.roundToInt().coerceAtLeast(1),
+            window.height.toDp().value.roundToInt().coerceAtLeast(1))
+    }
     DesktopScreen(chat.teamId, chat.sessionId, store, runtimeTarget = false,
-        eligible = { chat.isOwner && chat.canManage }, onClose = onClose, browserTab = tabId)
+        eligible = { chat.isOwner && chat.canManage }, onClose = onClose,
+        browserTab = BrowserTabTarget(tabId, viewport))
 }
 
 @Composable
@@ -117,7 +127,7 @@ private fun DesktopScreen(
     teamId: String, targetId: String, store: AgentStore, runtimeTarget: Boolean,
     eligible: () -> Boolean, onClose: () -> Unit, existingDisplay: Int? = null,
     device: String? = null,
-    preview: Boolean = false, onTakeOver: () -> Unit = {}, browserTab: String? = null,
+    preview: Boolean = false, onTakeOver: () -> Unit = {}, browserTab: BrowserTabTarget? = null,
     embedded: Boolean = false,
 ) {
     val auth=LocalAuthSession.current; val scope=rememberCoroutineScope(); val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -236,10 +246,38 @@ private fun DesktopScreen(
                     DesktopSession.Phase.Live -> Unit
                 }
             }
-            val ratio = if (desktop.width > 0 && desktop.height > 0) desktop.width.toFloat() / desktop.height else 16f / 9f
+            val ratio = when {
+                desktop.width > 0 && desktop.height > 0 -> desktop.width.toFloat() / desktop.height
+                browserTab != null -> browserTab.viewport.width.toFloat() / browserTab.viewport.height
+                else -> 16f / 9f
+            }
             BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).then(remoteKeyboard)) {
                 val landscape = maxWidth > maxHeight
-                if (landscape) {
+                if (browserTab != null) {
+                    Column(
+                        Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            val width = minOf(maxWidth, maxHeight * ratio)
+                            Box(Modifier.size(width, width / ratio)) {
+                                DesktopCanvas(desktop, decoder, video, Modifier.fillMaxHeight())
+                            }
+                            status()
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            close()
+                            Spacer(Modifier.weight(1f))
+                            keyboardControl()
+                            controlButton()
+                        }
+                        if (keyboard && desktop.controlling) DesktopKeyboard(desktop, keyboardInput)
+                    }
+                } else if (landscape) {
                     val fit = desktop.canFitWindow && desktop.showsWindow && desktop.controlling
                     val width = if (fit) maxWidth else minOf(maxWidth, maxHeight * ratio)
                     val height = if (fit) maxHeight else width / ratio

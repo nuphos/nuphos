@@ -319,7 +319,7 @@ class BotDesktopFixtureDeviceTest {
         compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.chat_dock_close_tab)).onFirst().performScrollTo().performClick()
         compose.waitUntilExactlyOneExists(hasTestTag("dock-web-address"), timeoutMillis = 5_000)
         compose.onNodeWithText("Fixture page").assertDoesNotExist()
-        assertEquals(listOf("open", "focus", "view", "close"), dockWrites.toList())
+        assertEquals(listOf("open", "view", "close"), dockWrites.toList())
     }
 
     @Test fun browserDockNewTabShowsSixRecentPagesAndOpensWorkspaceDestinations() {
@@ -343,7 +343,7 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(5_000) { "view" in dockWrites }
         val href = org.json.JSONObject(dockOpenedTargets.last()).getString("href")
         assertTrue(href.endsWith("?url=https%3A%2F%2Fexample.com%2F1"))
-        assertEquals(listOf("open", "focus", "open", "focus", "view"), dockWrites.toList())
+        assertEquals(listOf("open", "focus", "open", "view"), dockWrites.toList())
     }
 
     @Test fun browserDockListsFavoritesAndBoundSourcesAndOpensTheirDestinations() {
@@ -411,10 +411,10 @@ class BotDesktopFixtureDeviceTest {
         val href = org.json.JSONObject(dockOpenedTargets.single()).getString("href")
         val encodedSearch = android.net.Uri.parse(href).getQueryParameter("url")
         assertEquals("preview & notes", android.net.Uri.parse(requireNotNull(encodedSearch)).getQueryParameter("q"))
-        assertEquals(listOf("open", "focus", "view"), dockWrites.toList())
+        assertEquals(listOf("open", "view"), dockWrites.toList())
     }
 
-    @Test fun browserDockFocusesAndConnectsToSelectedTab() {
+    @Test fun browserDockConnectsToSelectedTabWithoutFocusingOnMac() {
         dockOpen.set(true)
         render("chat-box", listBots = true)
         val dock = compose.activity.getString(R.string.chat_dock_browser_tabs)
@@ -423,7 +423,7 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntilExactlyOneExists(hasText("Fixture page"))
         compose.onNodeWithText("Fixture page").performClick()
         compose.waitUntil(5_000) { "view" in dockWrites }
-        assertEquals(listOf("focus", "view"), dockWrites.toList())
+        assertEquals(listOf("view"), dockWrites.toList())
     }
 
     @Test fun channelMembershipDoesNotExposePrivateBotTask() {

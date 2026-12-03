@@ -183,7 +183,6 @@ internal fun BrowserDockDialog(
             runAction {
                 val body = JsonValue.obj("href" to JsonValue.Str(teamPath("browser", url = destination)))
                 val tab = Http.json.decodeFromString<OpenedDockTab>(request("POST", body = body)).id
-                request("POST", tab, focus = true)
                 address = ""
                 selected = tab
             }
@@ -288,7 +287,8 @@ internal fun BrowserDockDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(
                                 Modifier.widthIn(max = 180.dp).clickable(enabled = !busy) {
-                                    scope.launch { runAction { request("POST", tab.id, focus = true); selected = tab.id } }
+                                    // Watching a tab should not bring its Dock to the foreground on the Mac.
+                                    selected = tab.id
                                 }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
