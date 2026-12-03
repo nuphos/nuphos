@@ -73,6 +73,33 @@ test("a described step is said in the chat, in the agent's own words", () => {
   assert.ok(plain.includes('Thinking…'))
 })
 
+test('a turn held on a question says nothing in the chat', () => {
+  // The card it put in the chat answers it, and the call it holds is not work:
+  // `pending` reads as running, so without this the held tool's words shimmer.
+  states.set('bot', running())
+  assert.ok(render().includes('Checking how the Bot list is filtered'))
+  states.set(
+    'bot',
+    running({
+      tools: [
+        {
+          id: 'c',
+          status: 'pending',
+          title: 'Bash',
+          description: 'Removing the stale release tags',
+        },
+      ],
+      requests: [{ waitId: 'w', kind: 'agent-permission', ref: 'c', createdAt: 1 }],
+    }),
+  )
+  const said = render()
+
+  assert.ok(!said.includes('data-open="true"'))
+  assert.ok(!said.includes('Removing the stale release tags'))
+  // The words it held before are gone with the line, not kept for the next turn.
+  assert.ok(!said.includes('Checking how the Bot list is filtered'))
+})
+
 test('idle, disconnected and reconnecting Bots do not look like they are composing', () => {
   for (const snapshot of [
     { state: 'idle' },

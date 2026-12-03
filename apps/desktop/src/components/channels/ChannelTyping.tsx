@@ -17,7 +17,9 @@ import type { ChannelAgent } from '../../api'
  */
 function Line({ agent, channelId }: { agent: ChannelAgent; channelId: string }) {
   const snapshot = useAgentRuntimeStates().get(agent.sessionId)
-  const open = runtimeTypingIn(snapshot, channelId)
+  // A turn held on a question or on a tool approval runs no step, whatever its
+  // held call's status says: the card it put in the chat is what answers it.
+  const open = runtimeTypingIn(snapshot, channelId) && !snapshot?.requests?.length
   // Kept across renders, so a step that describes nothing leaves the last words standing.
   const [previous, setPrevious] = useState('')
   const words = heldWords(previous, snapshot, open)
@@ -40,8 +42,10 @@ function Line({ agent, channelId }: { agent: ChannelAgent; channelId: string }) 
           data-open={String(open)}
           style={{ transitionDelay }}
           role="status"
-          // Named for who is at work rather than for the step: the steps pass
-          // every few seconds, and a reader would be read every one of them.
+          // Named for who is at work rather than for the step, and silent as it
+          // changes: the steps pass every few seconds, and the role's own live
+          // region would read every one of them over whatever is being read.
+          aria-live="off"
           aria-label={t('{name} is thinking', { name: agent.title })}
         >
           <AgentAvatar
