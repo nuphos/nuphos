@@ -16751,6 +16751,52 @@
         }
       }
     },
+    "Fill in the field above, then tap Continue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellena el campo de arriba y luego toca Continuar."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isi kolom di atas, lalu ketuk Lanjutkan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上の欄に入力してから「続行」をタップしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위 칸을 채운 다음 계속을 탭하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กรอกช่องด้านบน แล้วแตะ ดำเนินการต่อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先填写上方的栏位，再点按“继续”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先填好上方欄位，再點按「繼續」。"
+          }
+        }
+      }
+    },
     "Find a time for next week’s review" : {
       "localizations" : {
         "es" : {
@@ -45876,9 +45922,6 @@
           }
         }
       }
-    },
-    "http://127.0.0.1…" : {
-      "shouldTranslate" : false
     },
     "http://localhost…" : {
       "shouldTranslate" : false
