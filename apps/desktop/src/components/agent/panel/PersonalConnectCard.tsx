@@ -1,5 +1,7 @@
 import { useContext } from 'react'
 
+import { connectPersonalCredential } from '../../../views/settings/personalCredentials'
+
 import { WhyNotOpen } from './ChoiceCard'
 import { ConnectCardContext } from './connectCardContext'
 import { personalConnectStatus } from './connectCardModel'
@@ -13,7 +15,7 @@ import type { PersonalCredentialProvider } from '../../../types'
 /**
  * The Connect card of a question naming the member's own credentials: only
  * selecting one in this conversation answers it, never a team binding. One not
- * connected yet is connected in Connectors, not here.
+ * connected yet signs in here first; back from the browser, it is ready to use.
  */
 export function PersonalConnectCard({
   toolCallId,
@@ -52,7 +54,8 @@ export function PersonalConnectCard({
               key={provider}
               provider={provider}
               status={status}
-              interactive={interactive && status !== 'idle'}
+              interactive={interactive}
+              onConnect={() => void connectPersonalCredential(provider, teamId)}
               onUse={() =>
                 credentials?.onChange(setPersonalOnly(credentials.value, provider, true))
               }
