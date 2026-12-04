@@ -59,7 +59,7 @@
     <string name="onboarding_tools_monitoring">監控</string>
     <string name="onboarding_tools_more">AWS、Grafana、資料庫等 20 多種服務，可從你電腦上的 Nuphos 連接。</string>
     <string name="onboarding_notifications_title">知道 Bot 什麼時候需要你</string>
-    <string name="onboarding_notifications_detail">在鎖定畫面上查看進行中的工作，完成或需要你回答時會通知你。</string>
+    <string name="onboarding_notifications_detail">工作完成或需要你回答時會通知你，也能直接在通知裡回覆。</string>
     <string name="onboarding_notifications_date">11 月 20 日，星期五</string>
     <string name="onboarding_notifications_running">執行中</string>
     <string name="onboarding_notifications_runtime">OpenCode · Box</string>

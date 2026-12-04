@@ -56,7 +56,7 @@
     <string name="onboarding_tools_monitoring">监控</string>
     <string name="onboarding_tools_more">AWS、Grafana、数据库等 20 多种服务，可从你电脑上的 Nuphos 连接。</string>
     <string name="onboarding_notifications_title">知道 Bot 什么时候需要你</string>
-    <string name="onboarding_notifications_detail">在锁定屏幕上查看进行中的工作，完成或需要你回答时会通知你。</string>
+    <string name="onboarding_notifications_detail">工作完成或需要你回答时会通知你，也能直接在通知里回复。</string>
     <string name="onboarding_notifications_running">运行中</string>
     <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <string name="onboarding_notifications_standup_done">已完成。整理出 5 个要点和 2 个待办事项。</string>

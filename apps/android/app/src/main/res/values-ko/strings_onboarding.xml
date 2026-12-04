@@ -56,7 +56,7 @@
     <string name="onboarding_tools_monitoring">모니터링</string>
     <string name="onboarding_tools_more">AWS, Grafana, 데이터베이스 등 20가지 이상을 컴퓨터의 Nuphos에서 연결합니다.</string>
     <string name="onboarding_notifications_title">봇이 당신을 필요로 할 때 알기</string>
-    <string name="onboarding_notifications_detail">잠금 화면에서 진행 중인 작업을 보고, 끝나거나 답이 필요할 때 알림을 받으세요.</string>
+    <string name="onboarding_notifications_detail">작업이 끝나거나 답이 필요할 때 알림을 받고, 알림에서 바로 답장하세요.</string>
     <string name="onboarding_notifications_running">실행 중</string>
     <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <string name="onboarding_notifications_standup_done">완료했어요. 핵심 5개와 할 일 2개입니다.</string>

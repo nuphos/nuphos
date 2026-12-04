@@ -56,7 +56,7 @@
     <string name="onboarding_tools_monitoring">Pemantauan</string>
     <string name="onboarding_tools_more">AWS, Grafana, basis data, dan 20+ lainnya terhubung dari Nuphos di komputer Anda.</string>
     <string name="onboarding_notifications_title">Ketahui saat Bot Anda membutuhkan Anda</string>
-    <string name="onboarding_notifications_detail">Ikuti pekerjaan yang berjalan di Layar Kunci, dan dapatkan pemberitahuan saat selesai atau butuh jawaban.</string>
+    <string name="onboarding_notifications_detail">Dapatkan pemberitahuan saat pekerjaan selesai atau butuh jawaban, dan balas langsung dari pemberitahuan.</string>
     <string name="onboarding_notifications_running">Berjalan</string>
     <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <string name="onboarding_notifications_standup_done">Selesai. 5 poin penting dan 2 tindak lanjut.</string>

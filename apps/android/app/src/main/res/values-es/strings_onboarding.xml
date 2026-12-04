@@ -56,7 +56,7 @@
     <string name="onboarding_tools_monitoring">Supervisión</string>
     <string name="onboarding_tools_more">AWS, Grafana, bases de datos y más de 20 se conectan desde Nuphos en tu ordenador.</string>
     <string name="onboarding_notifications_title">Entérate cuando tu Bot te necesite</string>
-    <string name="onboarding_notifications_detail">Sigue el trabajo en marcha en la pantalla de bloqueo y recibe un aviso cuando termine o necesite una respuesta.</string>
+    <string name="onboarding_notifications_detail">Recibe un aviso cuando el trabajo termine o necesite una respuesta, y responde desde el propio aviso.</string>
     <string name="onboarding_notifications_running">En curso</string>
     <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <string name="onboarding_notifications_standup_done">Listo. 5 puntos clave y 2 tareas pendientes.</string>
