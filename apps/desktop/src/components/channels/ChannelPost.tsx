@@ -19,6 +19,7 @@ import { ChannelFiles } from './ChannelFiles'
 import { isChannelRecord, speaksInChannel } from './channelSpeakers'
 import { textOf } from './channelReply'
 import { exactTime } from './chatTime'
+import { DecisionRecord } from './DecisionRecord'
 import { channelFiles } from './postFiles'
 import { ReplyButton } from './ReplyButton'
 
@@ -287,17 +288,6 @@ function CreatedTriggersLine({
         <span aria-hidden>·</span>
         <span className="truncate">{t('Off until you turn them on')}</span>
       </Rule>
-    </div>
-  )
-}
-
-/** "Yuanlin answered: Which regions? → us-east", one muted line per question. */
-function DecisionRecord({ text }: { text: string }) {
-  return (
-    <div className="flex flex-col py-1 pl-11 text-[12px] text-tertiary" data-decision-record="">
-      {text.split('\n').map((line, index) => (
-        <span key={index}>{line}</span>
-      ))}
     </div>
   )
 }
