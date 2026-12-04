@@ -131,15 +131,20 @@ function useMacPermissions(): Record<MacPermission, boolean> | null | undefined 
     let timer: ReturnType<typeof setTimeout> | undefined
     let live = true
     const read = () =>
-      api
-        .appMacPermissions()
-        .catch(() => null)
-        .then((next) => {
+      api.appMacPermissions().then(
+        (next) => {
           if (!live) return
           setGranted(next)
           if (next && !(next.screen && next.accessibility))
             timer = setTimeout(() => void read(), POLL_MS)
-        })
+        },
+        () => {
+          if (!live) return
+          // A failed read is not "off macOS": keep Allow usable and read again.
+          setGranted((now) => now ?? null)
+          timer = setTimeout(() => void read(), POLL_MS)
+        },
+      )
 
     void read()
 

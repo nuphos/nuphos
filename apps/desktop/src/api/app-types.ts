@@ -178,7 +178,6 @@ export type MacPermission = 'screen' | 'accessibility'
 export type WindowMacPermissionsApi = {
   /** Whether Nuphos holds each grant; null off macOS. */
   appMacPermissions(): Promise<Record<MacPermission, boolean> | null>
-  /** Opens that grant's list in System Settings with a card to drag Nuphos into it. */
+  /** Asks macOS for that grant, which adds Nuphos to its list, and opens the list in System Settings. */
   appAskMacPermission(permission: MacPermission): Promise<void>
-  /** Takes the card away. */
 }

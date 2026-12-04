@@ -3,7 +3,9 @@
 // the screen, so a Mac that looks connected also takes clicks and keys (#2947). The host
 // still checks them itself; this only reads and asks.
 
-import { shell, systemPreferences } from 'electron'
+import { desktopCapturer, shell, systemPreferences } from 'electron'
+
+import { askAccessibility } from './local-runtime/mac-screen-app.ts'
 
 export type MacPermission = 'screen' | 'accessibility'
 
@@ -24,8 +26,17 @@ export function readMacPermissions(): MacPermissions {
   }
 }
 
-/** Opens the grant's list in System Settings, where the person turns Nuphos on. */
+/**
+ * Asks macOS for the grant, then opens its list in System Settings, where the person turns
+ * Nuphos on. macOS lists an app only once it has asked: Accessibility through the trust
+ * prompt, Screen Recording through a first capture.
+ */
 export async function askMacPermission(permission: MacPermission): Promise<void> {
   if (process.platform !== 'darwin') return
+  if (permission === 'accessibility') askAccessibility()
+  else
+    void desktopCapturer
+      .getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
+      .catch(() => undefined)
   await shell.openExternal(PANES[permission])
 }

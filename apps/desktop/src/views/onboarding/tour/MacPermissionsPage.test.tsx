@@ -19,8 +19,8 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-/** What macOS answers on each read, in order; the last one repeats. */
-let answers: ({ screen: boolean; accessibility: boolean } | null)[] = []
+/** What macOS answers on each read, in order; the last one repeats. An Error fails that read. */
+let answers: ({ screen: boolean; accessibility: boolean } | null | Error)[] = []
 let reads = 0
 const asked: string[] = []
 
@@ -28,8 +28,11 @@ mock.module('../../../api', () => ({
   api: {
     appMacPermissions: async () => {
       reads += 1
+      const answer = answers.length > 1 ? answers.shift() : answers[0]
 
-      return answers.length > 1 ? answers.shift() : answers[0]
+      if (answer instanceof Error) throw answer
+
+      return answer
     },
     appAskMacPermission: async (permission: string) => {
       asked.push(permission)
@@ -133,4 +136,31 @@ test('when the grants cannot be read, Allow still works', async () => {
   await act(() => page.buttons()[0].click())
   assert.deepEqual(asked, ['screen'])
   await page.unmount()
+})
+
+test('a failed read keeps reading, and leaving the page stops it', async () => {
+  answers = [
+    new Error('ipc'),
+    { screen: false, accessibility: false },
+    { screen: true, accessibility: true },
+  ]
+  reads = 0
+  const page = await render()
+
+  assert.deepEqual(
+    page.buttons().map((b) => b.textContent),
+    ['Allow', 'Allow', 'Later'],
+  )
+  await wait(2_200)
+  assert.equal(reads, 3)
+  assert.match(page.container.textContent, /This Mac is ready to be controlled/)
+  await page.unmount()
+
+  answers = [{ screen: false, accessibility: false }]
+  reads = 0
+  const left = await render()
+
+  await left.unmount()
+  await wait(1_200)
+  assert.equal(reads, 1)
 })
