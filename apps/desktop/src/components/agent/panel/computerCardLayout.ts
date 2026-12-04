@@ -5,7 +5,8 @@ import type { CSSProperties, RefObject } from 'react'
 /**
  * Where the held desktop goes: the area under the header of the view the card is in, so the
  * sidebar and that view's header stay in view. Every view draws that area with `HeaderEdge`.
- * When the view is hidden, `onHidden` runs: a desktop no one can see is not held.
+ * When the view is hidden or squeezed to nothing (an expanded dock), `onHidden` runs: a desktop
+ * no one can see is not held.
  */
 export function useHostPane(
   host: RefObject<HTMLElement | null>,
@@ -21,7 +22,7 @@ export function useHostPane(
     const measure = () => {
       const { top, left, width, height } = pane.getBoundingClientRect()
 
-      if (!width && !height) onHidden()
+      if (!width || !height) onHidden()
       else setRect({ top, left, width, height })
     }
     const observer = new ResizeObserver(measure)
