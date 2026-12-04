@@ -22,6 +22,7 @@ import {
   prepareCodexHome,
 } from './agent-home.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
+import { prepareShimHome } from './providers.ts'
 
 const CUA_CACHE = path.join('plugins', 'cache', 'openai-bundled', 'unified-computer-use')
 const CUA_CLIENT = path.join(
@@ -293,4 +294,18 @@ test('a free Box’s OpenCode signed out of its gifted OpenRouter key falls back
     { model: gift, small_model: gift, provider: {} },
   )
   for (const json of kept) assert.deepEqual(prepared(json), json)
+})
+
+test('on macOS an agent’s home reaches the account’s login Keychain, as a session home does', (t) => {
+  if (process.platform !== 'darwin') return t.skip('macOS only')
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'shim-home-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const home = prepareShimHome('antigravity', dir)
+
+  assert.ok(home)
+  const link = path.join(home, 'Library', 'Keychains')
+  assert.equal(readlinkSync(link), path.join(os.userInfo().homedir, 'Library', 'Keychains'))
+  // Preparing it again keeps the link.
+  assert.equal(prepareShimHome('antigravity', dir), home)
+  assert.equal(readlinkSync(link), path.join(os.userInfo().homedir, 'Library', 'Keychains'))
 })

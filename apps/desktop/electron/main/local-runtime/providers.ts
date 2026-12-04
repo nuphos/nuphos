@@ -1,5 +1,6 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, symlinkSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
@@ -42,6 +43,20 @@ export function prepareShimHome(provider: LocalAgentProvider, userDir: string): 
 
   try {
     mkdirSync(home, { recursive: true, mode: 0o700 })
+    // macOS finds the login Keychain through HOME, so without this an agent signing in here
+    // (Antigravity) cannot save its token and is signed out once its access token expires.
+    // As in a session home (session-home.mjs), OS credential stores stay shared.
+    if (process.platform === 'darwin') {
+      mkdirSync(path.join(home, 'Library'), { recursive: true, mode: 0o700 })
+      try {
+        symlinkSync(
+          path.join(os.userInfo().homedir, 'Library', 'Keychains'),
+          path.join(home, 'Library', 'Keychains'),
+        )
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      }
+    }
 
     return home
   } catch {
