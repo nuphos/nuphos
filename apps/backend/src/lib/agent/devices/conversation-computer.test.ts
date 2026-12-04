@@ -72,6 +72,19 @@ describe('resolveConversationAccess', () => {
       await resolveConversationAccess({ ...onMac, runtimeId: 'local_owner_gone' }, 'user', deps),
     ).toBe('view')
   })
+
+  test('a group chat runs on no computer: its people reply whatever it records', async () => {
+    const group = { ...onMac, kind: 'channel', generalAccess: 'none' as const }
+
+    for (const runtimeId of ['local_owner_mac', 'local_owner_gone']) {
+      expect(await resolveConversationAccess({ ...group, runtimeId }, 'reader', deps)).toBe('reply')
+      expect(await resolveConversationAccess({ ...group, runtimeId }, 'user', deps)).toBe('reply')
+      expect(await resolveConversationAccess({ ...group, runtimeId }, 'stranger', deps)).toBeNull()
+      expect(
+        (await resolveConversationAccessList([{ ...group, runtimeId }], 'reader', deps))[0],
+      ).toBe('reply')
+    }
+  })
 })
 
 test('a page asks about each computer once per viewer', async () => {
