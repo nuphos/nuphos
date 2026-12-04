@@ -24,11 +24,14 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as ImageCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -39,8 +42,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withTranslation
@@ -50,9 +55,11 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.round
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -148,14 +155,8 @@ internal class BoxGeometry(val side: Double, val turn: Double) {
 private fun hex(value: Long) = Color(0xFF000000 or value)
 
 /** Draws [block] in a face's own coordinates, projected by [transform]. */
-private inline fun DrawScope.face(transform: Transform3D, alpha: Float = 1f, block: DrawScope.() -> Unit) {
-    val canvas = drawContext.canvas.nativeCanvas
-    canvas.save()
-    canvas.concat(transform.matrix())
-    if (alpha < 1f) canvas.saveLayerAlpha(null, (alpha.coerceIn(0f, 1f) * 255).toInt())
-    block()
-    canvas.restore()
-    if (alpha < 1f) canvas.restore()
+private inline fun DrawScope.face(transform: Transform3D, block: DrawScope.() -> Unit) {
+    drawContext.canvas.nativeCanvas.withMatrix(transform.matrix()) { this@face.block() }
 }
 
 private fun rounded(rect: Rect, top: Float, bottom: Float) = Path().apply {
@@ -165,6 +166,70 @@ private fun rounded(rect: Rect, top: Float, bottom: Float) = Path().apply {
 private fun blurred(color: Color, radius: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     this.color = color.toArgb()
     if (radius > 0) maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
+}
+
+/** The box's paints and face artwork, made once per composition and reused on every frame. */
+private class BoxPaints {
+    val shadow = blurred(Color.Black.copy(alpha = 0.3f), 10f)
+    val glow = blurred(Color.Transparent, 3f)
+    val light = Paint(Paint.ANTI_ALIAS_FLAG)
+    val art = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    val top = FaceArt()
+    val front = FaceArt()
+}
+
+/**
+ * A face's flat artwork, drawn off screen and laid onto the face's projected outline with a bitmap
+ * mesh. The face's content is never drawn under a perspective matrix: the emulator's host renderer
+ * (`swiftshader_indirect`) exits when gradients and vectors are drawn that way. The artwork is drawn
+ * again only when [key] changes.
+ */
+private class FaceArt {
+    private var key: Any? = null
+    private var bitmap: ImageBitmap? = null
+    private val scope = CanvasDrawScope()
+    private val vertices = FloatArray((MESH + 1) * (MESH + 1) * 2)
+
+    /**
+     * Draws [content], [width] by [height] dp in the face's own coordinates, onto the face placed by
+     * [transform]. [key] holds everything [content] depends on.
+     */
+    fun DrawScope.drawFace(transform: Transform3D, key: Any, width: Float, height: Float, paint: Paint,
+        content: DrawScope.() -> Unit) {
+        val fullWidth = width + 2 * PAD
+        val fullHeight = height + 2 * PAD
+        val pixelWidth = ceil(fullWidth * density).toInt()
+        val pixelHeight = ceil(fullHeight * density).toInt()
+        val reusable = bitmap?.takeIf { it.width == pixelWidth && it.height == pixelHeight }
+        val image = if (reusable != null && key == this@FaceArt.key) reusable else {
+            val target = reusable ?: ImageBitmap(pixelWidth, pixelHeight)
+            target.asAndroidBitmap().eraseColor(android.graphics.Color.TRANSPARENT)
+            val canvas = ImageCanvas(target)
+            scope.draw(Density(density), LayoutDirection.Ltr, canvas, Size(pixelWidth.toFloat(), pixelHeight.toFloat())) {
+                canvas.nativeCanvas.scale(pixelWidth / fullWidth, pixelHeight / fullHeight)
+                canvas.nativeCanvas.translate(PAD, PAD)
+                content()
+            }
+            this@FaceArt.key = key
+            bitmap = target
+            target
+        }
+        var index = 0
+        for (row in 0..MESH) for (column in 0..MESH) {
+            val point = transform.project((-PAD + fullWidth * column / MESH).toDouble(), (-PAD + fullHeight * row / MESH).toDouble())
+            vertices[index++] = point.x
+            vertices[index++] = point.y
+        }
+        drawContext.canvas.nativeCanvas.drawBitmapMesh(image.asAndroidBitmap(), MESH, MESH, vertices, 0, null, 0, paint)
+    }
+
+    private companion object {
+        /** Cells per side of the mesh: a perspective is not linear, so a finer mesh follows it closer. */
+        const val MESH = 8
+
+        /** A clear border, in dp, so the artwork's own anti-aliased edges are kept at the mesh's edge. */
+        const val PAD = 2f
+    }
 }
 
 /**
@@ -177,22 +242,25 @@ private fun blurred(color: Color, radius: Float) = Paint(Paint.ANTI_ALIAS_FLAG).
 internal fun OnboardingBox(turn: Float, light: Float, side: Dp, modifier: Modifier = Modifier) {
     val geometry = BoxGeometry(side.value.toDouble(), turn.toDouble())
     val mark = painterResource(R.drawable.onboarding_instabox_mark)
+    val paints = remember { BoxPaints() }
     Canvas(modifier.size(geometry.frameWidth.dp, geometry.frameHeight.dp)) {
         drawContext.canvas.nativeCanvas.save()
         // Everything below is in dp, as iOS draws in points.
         drawContext.canvas.nativeCanvas.scale(density, density)
-        drawBox(geometry, light.toDouble(), mark)
+        drawBox(geometry, light.toDouble(), mark, paints)
         drawContext.canvas.nativeCanvas.restore()
     }
 }
 
-private fun DrawScope.drawBox(geometry: BoxGeometry, light: Double, mark: Painter) {
+private fun DrawScope.drawBox(geometry: BoxGeometry, light: Double, mark: Painter, paints: BoxPaints) {
     val s = geometry.side.toFloat()
     val h = geometry.height.toFloat()
     val turn = geometry.turn
     val big = 26 * s / 168
-    // The near corners sharpen as the box turns, as Desktop draws it.
-    val near = (26 * s / 168 - 24 * s / 168 * min(1.0, turn * 1.5)).toFloat()
+    // The near corners sharpen as the box turns, as Desktop draws it. In sixteen steps, so the faces'
+    // artwork is drawn again at most sixteen times in a turn, not on every frame.
+    val sharpen = round(min(1.0, turn * 1.5) * SHARPEN_STEPS) / SHARPEN_STEPS
+    val near = (26 * s / 168 - 24 * s / 168 * sharpen).toFloat()
     // The rounding of the near corners where the box meets the desk.
     val foot = 12 * s / 168
     val room = BoxGeometry.SHADOW_ROOM.toFloat()
@@ -201,7 +269,7 @@ private fun DrawScope.drawBox(geometry: BoxGeometry, light: Double, mark: Painte
         val left = room + 10
         val top = room + 8
         drawContext.canvas.nativeCanvas.drawRoundRect(RectF(left, top, left + s - 20, top + s - 16), s * 0.18f, s * 0.18f,
-            blurred(Color.Black.copy(alpha = 0.3f), 10f))
+            paints.shadow)
     }
     // The body: the top's outline stacked from the desk up, so the sides keep the top's round
     // corners at every angle and the front never shows as a separate plate.
@@ -212,7 +280,7 @@ private fun DrawScope.drawBox(geometry: BoxGeometry, light: Double, mark: Painte
             drawPath(rounded(Rect(0f, 0f, s, s), big, near + (1 - up) * max(0f, foot - near)), hex(0x1E1E21))
         }
     }
-    face(geometry.top) {
+    with(paints.top) { drawFace(geometry.top, s to near, s, s, paints.art.apply { alpha = 255 }) {
         drawPath(rounded(Rect(0f, 0f, s, s), big, near),
             Brush.linearGradient(listOf(hex(0x3C3C41), hex(0x2A2A2E), hex(0x222225)), Offset.Zero, Offset(s, s)))
         // Only the lit top edge.
@@ -223,8 +291,14 @@ private fun DrawScope.drawBox(geometry: BoxGeometry, light: Double, mark: Painte
         translate((s - width) / 2, (s - height) / 2) {
             with(mark) { draw(Size(width, height), alpha = 0.95f, colorFilter = ColorFilter.tint(Color.White)) }
         }
-    }
-    face(geometry.front, alpha = min(1.0, turn * 3).toFloat()) {
+    } }
+    // Ports and the light, centred on the front as one group.
+    val lead = s * 0.14f
+    val start = (s - (9 + 6 + 9 + 6 + 4 + 6 + lead + 4)) / 2
+    val middle = h / 2
+    val fade = min(1.0, turn * 3).toFloat()
+    // The front's artwork holds everything but the power light, which pulses on every frame.
+    with(paints.front) { drawFace(geometry.front, s to near, s, h + 6, paints.art.apply { alpha = (fade * 255).toInt() }) {
         val plate = Rect(near, 0f, s - near, h)
         val corner = max(5f, foot)
         drawPath(rounded(plate, 0f, corner),
@@ -232,23 +306,30 @@ private fun DrawScope.drawBox(geometry: BoxGeometry, light: Double, mark: Painte
         drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.3f), 0.1f to Color.Transparent,
             0.9f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.3f), startX = plate.left, endX = plate.right),
             plate.topLeft, plate.size)
-        // Ports and the light, centred on the face as one group.
-        val lead = s * 0.14f
-        var x = (s - (9 + 6 + 9 + 6 + 4 + 6 + lead + 4)) / 2
-        val middle = h / 2
         val port = hex(0x0E0E10)
-        repeat(2) {
-            drawRoundRect(port, Offset(x, middle - 1.75f), Size(9f, 3.5f), CornerRadius(1.75f))
-            x += 15
-        }
-        drawCircle(port, 2f, Offset(x + 2, middle))
-        x += 10 + lead
-        val blue = hex(0x6E8BFF)
-        if (light > 0) drawContext.canvas.nativeCanvas.drawCircle(x + 2, middle, 2f, blurred(blue.copy(alpha = light.toFloat()), 3f))
-        drawCircle(blue.copy(alpha = (0.25 + 0.75 * light).toFloat()), 2f, Offset(x + 2, middle))
+        repeat(2) { drawRoundRect(port, Offset(start + it * 15f, middle - 1.75f), Size(9f, 3.5f), CornerRadius(1.75f)) }
+        drawCircle(port, 2f, Offset(start + 32, middle))
         drawPath(rounded(Rect(14f, h, s - 14, h + 6), 0f, 4f), hex(0x09090A))
+    } }
+    // The power light, drawn flat where the front's perspective puts it.
+    val x = (start + 42 + lead).toDouble()
+    val y = middle.toDouble()
+    val centre = geometry.front.project(x, y)
+    val across = (geometry.front.project(x + 2, y).x - geometry.front.project(x - 2, y).x) / 2
+    val down = (geometry.front.project(x, y + 2).y - geometry.front.project(x, y - 2).y) / 2
+    val spot = RectF(centre.x - across, centre.y - down, centre.x + across, centre.y + down)
+    val blue = hex(0x6E8BFF)
+    val canvas = drawContext.canvas.nativeCanvas
+    if (light > 0) {
+        paints.glow.color = blue.copy(alpha = light.toFloat() * fade).toArgb()
+        canvas.drawOval(spot, paints.glow)
     }
+    paints.light.color = blue.copy(alpha = (0.25 + 0.75 * light).toFloat() * fade).toArgb()
+    canvas.drawOval(spot, paints.light)
 }
+
+/** Steps in which the box's near corners sharpen as it turns. */
+private const val SHARPEN_STEPS = 16.0
 
 /** A Bot face's artwork, rasterised at [px] for drawing in a canvas; null until it has loaded. */
 @Composable
