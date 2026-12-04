@@ -35,7 +35,7 @@ struct PinShelf: View {
             .overlay(alignment: .topLeading) {
                 let faces = pins.map(bubbled)
                 // A face with a dot keeps its column, as Desktop's `bubbleSpan`, so no bubble hides the dot.
-                let marked = pins.indices.map { !faces[$0] && state(pins[$0]).map { $0 != .running } == true }
+                let marked = pins.indices.map { !faces[$0] && [.waiting, .unread].contains(store.pinState(pins[$0])) }
                 let top = Self.lanes(pins.indices.map { faces[$0] ? pressing(pins[$0]) : nil })
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
@@ -44,13 +44,13 @@ struct PinShelf: View {
                             let peers = faces.indices.map { marked[$0] || faces[$0] && top[$0] == top[i] }
                             let before = Self.reach(peers, i, -1)
                             let after = Self.reach(peers, i, 1)
-                            PinBubble(text: last.text, waiting: state(row) == .waiting, below: !top[i],
+                            PinBubble(text: last.text, waiting: store.pinState(row) == .waiting, below: !top[i],
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 // A lower bubble ends 2pt above the name: face 64, spacing 6.
                                 .frame(width: before + Self.tile + after, height: Self.lane + (top[i] ? Self.overlap : 68))
                                 .offset(x: CGFloat(i) * Self.pitch - before)
                         } else if marked[i] {
-                            let waiting = state(row) == .waiting
+                            let waiting = store.pinState(row) == .waiting
                             ListRowMetrics.dot(waiting ? Theme.attention : Theme.unread)
                                 .accessibilityElement()
                                 .accessibilityLabel(waiting ? String(localized: "Needs your input") : String(localized: "Unread reply"))
@@ -96,7 +96,7 @@ struct PinShelf: View {
 
     /// A question waiting on you comes first, then the newest post.
     private func pressing(_ row: AgentConversation) -> Date {
-        state(row) == .waiting ? .distantFuture : row.lastActiveAt
+        store.pinState(row) == .waiting ? .distantFuture : row.lastActiveAt
     }
 
     private func tile(_ row: AgentConversation) -> some View {
@@ -121,33 +121,21 @@ struct PinShelf: View {
     }
 
     private func statusLabel(_ row: AgentConversation) -> String {
-        switch state(row) {
+        switch store.pinState(row) {
         case .waiting: String(localized: "Needs your input")
         case .running: String(localized: "Running")
         case .unread: String(localized: "Unread posts")
-        case nil: ""
+        case .read: ""
         }
-    }
-
-    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
-    private func state(_ row: AgentConversation) -> PinState? {
-        let bot = row.isBot ? row : store.bot(of: row)
-        let runs = bot.map { [$0] + store.threads(of: $0) } ?? []
-        if runs.contains(where: \.isWaiting) { return .waiting }
-        if runs.contains(where: store.inTurn) { return .running }
-        let team = row.teamId ?? store.selectedTeam?.id ?? ""
-        return store.unread.contains(team: team, session: row.sessionId) ? .unread : nil
     }
 
     /// A question or an unread reply says the newest post over the face, unless it
     /// is the viewer's own; a turn says nothing.
     private func bubbled(_ row: AgentConversation) -> Bool {
-        guard let state = state(row), state != .running, let last = row.lastMessage else { return false }
+        guard [.waiting, .unread].contains(store.pinState(row)), let last = row.lastMessage else { return false }
         return last.mine != true
     }
 }
-
-enum PinState { case waiting, running, unread }
 
 /// The newest post over an unread face, iMessage style: up to two lines, its
 /// tail on the face, its body sliding to stay inside the room it was given.

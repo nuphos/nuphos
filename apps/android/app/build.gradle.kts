@@ -113,6 +113,8 @@ dependencies {
     implementation("androidx.compose.material3.adaptive:adaptive-layout:1.3.0")
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
+    // Home screen Bot widgets (#5803): RemoteViews from Compose-style code, Jetpack's supported way.
+    implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.credentials)
     // Passkeys on Android 13, which predates the platform Credential Manager.

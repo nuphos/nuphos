@@ -205,7 +205,8 @@ export async function attachRuntimeTunnel(
 
       return shut(TUNNEL_CLOSE_IDLE, 'Device channel unavailable')
     }
-    connection.send({ t: 'ping' })
+    // Saying how often lets the computer time out a silent tunnel in step with these pings.
+    connection.send({ t: 'ping', every: heartbeatMs })
     void deps.bus
       .publish(channel, JSON.stringify({ t: 'ping', conn } satisfies HolderMessage))
       .catch(() => {})

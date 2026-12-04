@@ -194,6 +194,35 @@ final class AgentStore {
         return observations.value(team: row.teamId ?? selectedTeam?.id ?? "", session: row.sessionId)?.turnActive == true
     }
 
+    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
+    func pinState(_ row: AgentConversation) -> BotWidgetSnapshot.State {
+        let bot = row.isBot ? row : bot(of: row)
+        let runs = bot.map { [$0] + threads(of: $0) } ?? []
+        if runs.contains(where: \.isWaiting) { return .waiting }
+        if runs.contains(where: inTurn) { return .running }
+        let team = row.teamId ?? selectedTeam?.id ?? ""
+        return unread.contains(team: team, session: row.sessionId) ? .unread : .read
+    }
+
+    /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
+    var widgetBots: [BotWidgetSnapshot.Bot] {
+        guard let team = selectedTeam?.id else { return [] }
+        return botsList.compactMap { row in
+            guard let bot = bot(of: row) else { return nil }
+            return BotWidgetSnapshot.Bot(
+                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
+                avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
+                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) },
+                state: pinState(row))
+        }
+    }
+
+    /// Hands the widgets what the Bots page shows now. The share extension lists Bots too, but never publishes.
+    func publishWidgets(_ bots: [BotWidgetSnapshot.Bot]) {
+        guard !isShareEntry else { return }
+        BotWidgetSnapshot.write(bots: bots)
+    }
+
     /// What a Bot dispatched itself: its direct threads, not Bots.
     func threads(of bot: AgentConversation) -> [AgentConversation] {
         conversations.filter { !$0.isBot && $0.parentSessionId == bot.sessionId }

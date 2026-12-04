@@ -1230,6 +1230,8 @@ private struct ClaimFlow: View {
     @State private var runtime: RuntimeInstance?
     @State private var animationDone = false
     @State private var claimError: String?
+    /// The computer is still starting a minute in: Continue goes into the app while it keeps starting.
+    @State private var slow = false
     @State private var createError: String?
     @State private var creating = false
     @State private var provisionTask: Task<Void, Never>?
@@ -1268,6 +1270,7 @@ private struct ClaimFlow: View {
         if created { return "Your first Bot is on your computer, ready to work." }
         if naming { return "You can change its face and name anytime." }
         if ready { return "Next, give your first Bot a name." }
+        if slow && claimError == nil { return "You can continue now. Your computer keeps starting in the background." }
         if starting { return "While it starts, pick a face for your first Bot." }
         return claimed ? "Unboxing your computer…" : "OpenCode is ready on it, so your Bots can start right away. You can also connect your own computer anytime."
     }
@@ -1289,7 +1292,7 @@ private struct ClaimFlow: View {
     }
 
     private var content: some View {
-        TourLayout(title: title, detail: detail, revealed: claimed ? (ready || claimError != nil) : offered, headerHeight: short ? 84 : 110) {
+        TourLayout(title: title, detail: detail, revealed: claimed ? (ready || claimError != nil || slow) : offered, headerHeight: short ? 84 : 110) {
             VStack(spacing: short ? 12 : 18) {
                 stage
                 // On a phone it always takes its room, so nothing above moves when it arrives or
@@ -1330,6 +1333,7 @@ private struct ClaimFlow: View {
         .animation(.easeInOut(duration: 0.3), value: ready)
         .animation(.easeInOut(duration: 0.3), value: starting)
         .animation(.easeInOut(duration: 0.3), value: claimed)
+        .animation(.easeInOut(duration: 0.3), value: slow)
         .animation(.easeInOut(duration: 0.35), value: created)
         .task {
             await play(animate, steps: [
@@ -1342,6 +1346,14 @@ private struct ClaimFlow: View {
             if startClaimed { claim() }
         }
         .onDisappear { provisionTask?.cancel() }
+        // A Box can stay listed as starting for good, which never fails the claim: a minute in,
+        // Continue goes into the app instead of leaving the screen waiting on it.
+        .task(id: starting) {
+            guard starting, session?.token != nil else { return }
+            try? await Task.sleep(for: .seconds(FreeComputerClaim.slowAfter))
+            guard !Task.isCancelled, !ready, claimError == nil else { return }
+            slow = true
+        }
         .task(id: starting && !ready && claimError == nil) {
             guard starting, !ready, claimError == nil, animate else { return }
             while !Task.isCancelled && !ready && claimError == nil {
@@ -1372,6 +1384,8 @@ private struct ClaimFlow: View {
         else if naming { createBot() }
         else if claimed {
             guard claimError == nil else { return }
+            // Still starting: into the app, and the computer keeps starting there.
+            if slow && !ready { leave(); return }
             picking?.cancel()
             withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
                 leaving = false
@@ -1508,13 +1522,14 @@ private struct ClaimFlow: View {
                     .contentTransition(.opacity)
             } else {
                 ProgressView().controlSize(.small)
-                Text(Self.checks[min(checked, Self.checks.count - 1)])
+                Text(slow ? "Taking longer than usual" : Self.checks[min(checked, Self.checks.count - 1)])
                     .font(.footnote)
                     .contentTransition(.opacity)
             }
         }
         .foregroundStyle(claimError != nil && !ready ? Theme.attention : Theme.muted)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(slow && !ready && claimError == nil ? "onboarding.claim.slow" : "onboarding.claim.status")
     }
 
     /// The sticker on the box is peeled all the way off and fades where it is; then
