@@ -48,11 +48,9 @@
     <string name="onboarding_tools_title">Apa yang harus bisa dijangkau Bot Anda?</string>
     <string name="onboarding_tools_detail">Pilih alat yang Anda pakai. Bot akan membantu menghubungkannya di percakapan pertama.</string>
     <string name="onboarding_tools_personal">Pribadi</string>
-    <string name="onboarding_tools_communication">Komunikasi</string>
     <string name="onboarding_tools_projects">Proyek &amp; tugas</string>
     <string name="onboarding_tools_docs">Dokumen &amp; pengetahuan</string>
     <string name="onboarding_tools_code">Kode</string>
-    <string name="onboarding_tools_cloud">Cloud</string>
     <string name="onboarding_tools_monitoring">Pemantauan</string>
     <string name="onboarding_tools_more">AWS, Grafana, basis data, dan 20+ lainnya terhubung dari Nuphos di komputer Anda.</string>
     <string name="onboarding_notifications_title">Ketahui saat Bot Anda membutuhkan Anda</string>

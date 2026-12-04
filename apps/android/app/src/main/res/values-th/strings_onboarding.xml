@@ -48,11 +48,9 @@
     <string name="onboarding_tools_title">บอทควรเข้าถึงอะไรได้บ้าง</string>
     <string name="onboarding_tools_detail">เลือกเครื่องมือที่คุณใช้ บอทจะช่วยเชื่อมต่อในแชทแรก</string>
     <string name="onboarding_tools_personal">ส่วนตัว</string>
-    <string name="onboarding_tools_communication">การสื่อสาร</string>
     <string name="onboarding_tools_projects">โปรเจกต์และงาน</string>
     <string name="onboarding_tools_docs">เอกสารและความรู้</string>
     <string name="onboarding_tools_code">โค้ด</string>
-    <string name="onboarding_tools_cloud">คลาวด์</string>
     <string name="onboarding_tools_monitoring">การตรวจสอบ</string>
     <string name="onboarding_tools_more">AWS, Grafana, ฐานข้อมูล และอีกกว่า 20 รายการเชื่อมต่อจาก Nuphos บนคอมพิวเตอร์ของคุณ</string>
     <string name="onboarding_notifications_title">รู้เมื่อบอทต้องการคุณ</string>

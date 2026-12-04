@@ -51,11 +51,9 @@
     <string name="onboarding_tools_title">你的 Bot 應該能接觸什麼？</string>
     <string name="onboarding_tools_detail">選你用的工具。Bot 會在第一次對話裡幫你接上它們。</string>
     <string name="onboarding_tools_personal">個人</string>
-    <string name="onboarding_tools_communication">溝通</string>
     <string name="onboarding_tools_projects">專案與任務</string>
     <string name="onboarding_tools_docs">文件與知識</string>
     <string name="onboarding_tools_code">程式碼</string>
-    <string name="onboarding_tools_cloud">雲端</string>
     <string name="onboarding_tools_monitoring">監控</string>
     <string name="onboarding_tools_more">AWS、Grafana、資料庫等 20 多種服務，可從你電腦上的 Nuphos 連接。</string>
     <string name="onboarding_notifications_title">知道 Bot 什麼時候需要你</string>

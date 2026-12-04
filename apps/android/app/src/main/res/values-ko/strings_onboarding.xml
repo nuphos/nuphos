@@ -48,11 +48,9 @@
     <string name="onboarding_tools_title">봇이 무엇에 접근할 수 있어야 하나요?</string>
     <string name="onboarding_tools_detail">쓰는 도구를 고르세요. 첫 대화에서 봇이 연결을 도와줍니다.</string>
     <string name="onboarding_tools_personal">개인</string>
-    <string name="onboarding_tools_communication">커뮤니케이션</string>
     <string name="onboarding_tools_projects">프로젝트와 작업</string>
     <string name="onboarding_tools_docs">문서와 지식</string>
     <string name="onboarding_tools_code">코드</string>
-    <string name="onboarding_tools_cloud">클라우드</string>
     <string name="onboarding_tools_monitoring">모니터링</string>
     <string name="onboarding_tools_more">AWS, Grafana, 데이터베이스 등 20가지 이상을 컴퓨터의 Nuphos에서 연결합니다.</string>
     <string name="onboarding_notifications_title">봇이 당신을 필요로 할 때 알기</string>

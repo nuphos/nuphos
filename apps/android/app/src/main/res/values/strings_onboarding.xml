@@ -56,11 +56,9 @@
     <string name="onboarding_tools_title">What should your Bot be able to reach?</string>
     <string name="onboarding_tools_detail">Pick the tools you use. Your Bot will help you connect them in your first chat.</string>
     <string name="onboarding_tools_personal">Personal</string>
-    <string name="onboarding_tools_communication">Communication</string>
     <string name="onboarding_tools_projects">Projects &amp; tasks</string>
     <string name="onboarding_tools_docs">Docs &amp; knowledge</string>
     <string name="onboarding_tools_code">Code</string>
-    <string name="onboarding_tools_cloud">Cloud</string>
     <string name="onboarding_tools_monitoring">Monitoring</string>
     <string name="onboarding_tools_more">AWS, Grafana, databases, and 20+ more connect from Nuphos on your computer.</string>
     <string name="onboarding_notifications_title">Know when your Bot needs you</string>

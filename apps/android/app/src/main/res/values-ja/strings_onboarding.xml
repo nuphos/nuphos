@@ -48,11 +48,9 @@
     <string name="onboarding_tools_title">ボットは何にアクセスできるようにしますか？</string>
     <string name="onboarding_tools_detail">使うツールを選んでください。最初のチャットで、ボットが接続を手伝います。</string>
     <string name="onboarding_tools_personal">個人</string>
-    <string name="onboarding_tools_communication">コミュニケーション</string>
     <string name="onboarding_tools_projects">プロジェクトとタスク</string>
     <string name="onboarding_tools_docs">ドキュメントとナレッジ</string>
     <string name="onboarding_tools_code">コード</string>
-    <string name="onboarding_tools_cloud">クラウド</string>
     <string name="onboarding_tools_monitoring">モニタリング</string>
     <string name="onboarding_tools_more">AWS、Grafana、データベースなど 20 以上を、コンピュータ上の Nuphos から接続します。</string>
     <string name="onboarding_notifications_title">ボットがあなたを必要とするときに気づく</string>

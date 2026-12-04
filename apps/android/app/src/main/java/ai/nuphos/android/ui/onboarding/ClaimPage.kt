@@ -107,6 +107,7 @@ import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.FreeComputerClaim
 import ai.nuphos.android.session.MobileOnboardingSwitch
+import ai.nuphos.android.session.TourToolPicks
 import ai.nuphos.android.ui.components.BotFace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -258,7 +259,7 @@ internal fun ClaimPage(
         scope.launch {
             try {
                 val template = withContext(Dispatchers.IO) { context.assets.open("NubieOnboarding.json").bufferedReader().use { it.readText() } }
-                val target = NubieOnboardingImport.run(token, team, runtimeNow, title, avatar, language, template, pickedTools(toolPicks))
+                val target = NubieOnboardingImport.run(token, team, runtimeNow, title, avatar, language, template, TourToolPicks.keys(toolPicks))
                 onOpenBot(target)
             } catch (e: CancellationException) {
                 throw e
