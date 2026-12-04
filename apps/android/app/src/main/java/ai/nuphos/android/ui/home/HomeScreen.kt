@@ -143,6 +143,7 @@ fun HomeRoute(
     agentStore: AgentStore,
     plansStore: PlansStore,
     connectorsStore: ConnectorsStore,
+    firstBotChat: ai.nuphos.android.data.OnboardingBotChat? = null,
 ) {
     val shareDrafts = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).incomingShares
     val membershipAuth = LocalAuthSession.current
@@ -252,6 +253,17 @@ fun HomeRoute(
             nav.navigate("conversation/${android.net.Uri.encode(target.sessionId)}") { launchSingleTop = true }
         }
         ai.nuphos.android.ui.chat.IncomingShareSheet(nav)
+        // The cloud tour's first Bot, as iOS `firstBotChat`: its workspace, then its chat, once.
+        var firstChatOpened by rememberSaveable { mutableStateOf(firstBotChat == null) }
+        LaunchedEffect(agentStore.teamsPhase, agentStore.teams) {
+            val target = firstBotChat ?: return@LaunchedEffect
+            if (firstChatOpened || agentStore.teamsPhase != AgentStore.Phase.Loaded) return@LaunchedEffect
+            firstChatOpened = true
+            val team = agentStore.teams.firstOrNull { it.id == target.teamId } ?: return@LaunchedEffect
+            agentStore.select(team)
+            if (agentStore.channelSession(target.sessionId, target.title) == null) return@LaunchedEffect
+            nav.navigate("channel/${android.net.Uri.encode(target.sessionId)}") { launchSingleTop = true }
+        }
         val entry by nav.currentBackStackEntryAsState()
         val showingDetail = entry?.destination?.route?.let { it != "home" } == true
         val info = currentWindowAdaptiveInfoV2()
@@ -269,7 +281,8 @@ fun HomeRoute(
                         showComposer = !wide,
                         // On a phone the list pane stays composed behind an open chat; it must not poll there.
                         listVisible = wide || !showingDetail,
-                        selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer)
+                        selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer,
+                        startOnChats = firstBotChat != null)
                 }
             },
             detailPane = {
@@ -307,7 +320,8 @@ fun HomeRoute(
                         else ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
                             onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
                             onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
-                            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
+                            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } },
+                            onboarding = firstBotChat?.takeIf { it.sessionId == id })
                     }
                     composable("dock-connectors") {
                         if (membershipsLoading) SplashScreen()
@@ -339,12 +353,14 @@ fun HomeScreen(
     selectedSessionId: String? = null,
     newChatComposer: @Composable () -> Unit = { NewChatComposer(nav) },
     listVisible: Boolean = true,
+    startOnChats: Boolean = false,
 ) {
     val store = LocalAgentStore.current
     val toolbarFocus = androidx.compose.ui.platform.LocalFocusManager.current
-    var page by rememberSaveable { mutableStateOf(HomePage.launch(store.rememberedHasChats).route) }
+    // Opened on the cloud tour's first Bot, Home shows Bots, as iOS with `firstBotChat`.
+    var page by rememberSaveable { mutableStateOf(if (startOnChats) HomePage.Chats.route else HomePage.launch(store.rememberedHasChats).route) }
     // Once chats load, the launch page is corrected unless the viewer already picked one or opened something.
-    var pagePicked by rememberSaveable { mutableStateOf(false) }
+    var pagePicked by rememberSaveable { mutableStateOf(startOnChats) }
     // The Bots without a chat come from the history, so wait for both before choosing.
     val historySettled = store.phase == AgentStore.Phase.Loaded || store.phase == AgentStore.Phase.Failed
     LaunchedEffect(store.channelsLoaded, historySettled, store.botsList.isEmpty(), store.workspaceRevision) {
@@ -367,6 +383,7 @@ fun HomeScreen(
     var showNewBot by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewTask by rememberSaveable(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showCreateMenu by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
+    var showNewGroupChat by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     LaunchedEffect(shared?.id, shared?.destination) {
         if (shared?.destination?.destination == ai.nuphos.android.session.ComposerDrafts.Destination.NewChat) {
             page = HomePage.Agent.route
@@ -495,16 +512,20 @@ fun HomeScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
                 actions = {
+                    // "+" follows its tab (#5825), as on iOS: Tasks makes a Task at once; elsewhere a menu,
+                    // with New Group Chat once there is a chat or a Bot, and New Task only on Inbox.
+                    val createsTask = current == HomePage.Agent
                     Box {
                         IconButton(
-                            onClick = { toolbarFocus.clearFocus(); showCreateMenu = true },
+                            onClick = { toolbarFocus.clearFocus(); if (createsTask) showNewTask = true else showCreateMenu = true },
                             enabled = canCreate,
                             modifier = Modifier.testTag("home-create"),
                         ) {
                             Icon(painterResource(R.drawable.home_toolbar_plus),
-                                contentDescription = stringResource(R.string.home_toolbar_create), modifier = Modifier.size(20.dp))
+                                contentDescription = stringResource(if (createsTask) R.string.home_toolbar_new_task else R.string.home_toolbar_create),
+                                modifier = Modifier.size(20.dp))
                         }
-                        DropdownMenu(expanded = showCreateMenu && canCreate, onDismissRequest = { showCreateMenu = false }) {
+                        DropdownMenu(expanded = showCreateMenu && canCreate && !createsTask, onDismissRequest = { showCreateMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_toolbar_new_bot)) },
                                 leadingIcon = { Icon(painterResource(R.drawable.home_tab_bots), null) },
@@ -512,7 +533,13 @@ fun HomeScreen(
                                 onClick = { if (canCreate && !store.creatingBot) { showCreateMenu = false; showNewBot = true } },
                                 enabled = canCreate && !store.creatingBot,
                             )
-                            DropdownMenuItem(
+                            if (store.botsList.isNotEmpty()) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.chats_new_group_chat)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.home_lucide_users), null) },
+                                onClick = { if (canCreate) { showCreateMenu = false; showNewGroupChat = true } },
+                                enabled = canCreate,
+                            )
+                            if (current == HomePage.Inbox) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_toolbar_new_task)) },
                                 leadingIcon = { Icon(painterResource(R.drawable.home_tab_tasks), null) },
                                 onClick = { if (canCreate) { showCreateMenu = false; showNewTask = true } },
@@ -608,6 +635,12 @@ fun HomeScreen(
         )
     }
     if (showNewBot) CreateBotDialog(nav, requireCurrentRuntime = true) { showNewBot = false }
+    // The new chat opens on Bots, where it is listed.
+    if (showNewGroupChat && auth.aiAllowed) ai.nuphos.android.ui.chats.NewGroupChatSheet(onCreated = { chat ->
+        showNewGroupChat = false
+        selectPage(HomePage.Chats)
+        nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
+    }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav) { showNewTask = false }
     if (showWorkspacePicker) {
         ModalBottomSheet(onDismissRequest = { showWorkspacePicker = false }) {

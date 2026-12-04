@@ -32,14 +32,12 @@ struct AgentPage: View {
 
     /// A chat to show, with the prompt a new one starts with. Keyed by
     /// session id, so the list highlights its row once it is listed.
-    struct OpenChat: Identifiable, Hashable {
+    struct OpenChat: Identifiable {
         /// An agent's conversation, or else a chat.
         var session: ChatSession?
         var prompt: ComposerSubmission?
         var channel: ChannelSession?
         var id: String { channel?.channelId ?? session?.sessionId ?? "" }
-        static func == (a: OpenChat, b: OpenChat) -> Bool { a.id == b.id }
-        func hash(into hasher: inout Hasher) { hasher.combine(id) }
     }
 
     var body: some View {

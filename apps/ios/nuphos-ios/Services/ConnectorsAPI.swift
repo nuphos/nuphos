@@ -67,6 +67,27 @@ enum ConnectorsAPI {
         try await sendIgnoringResponse("POST", "teams/\(teamId)/\(path)", token: token, body: body)
     }
 
+    /// `POST /personal-credentials/:provider/start` — the member's own account, as the desktop's
+    /// Connectors page signs in to it. A Google provider names the team whose OAuth client it uses.
+    static func startPersonalOAuth(token: String, provider: String, teamId: String) async throws -> PendingOAuth {
+        struct Body: Encodable { let teamId: String }
+        struct Response: Decodable { let authorizeUrl: String; let state: String }
+        let response: Response = try await send(
+            "POST", "personal-credentials/\(provider)/start", token: token, body: Body(teamId: teamId)
+        )
+        guard let url = URL(string: response.authorizeUrl) else { throw NuphosAPI.Failure.invalidResponse }
+        return PendingOAuth(authorizeUrl: url, state: response.state)
+    }
+
+    /// `POST /personal-credentials/:provider/complete` — claims the grant the callback staged with
+    /// the redirect's one-time code, so only the app that received the redirect saves it.
+    static func completePersonalOAuth(token: String, provider: String, state: String, code: String) async throws {
+        struct Body: Encodable { let state: String; let code: String }
+        try await sendIgnoringResponse(
+            "POST", "personal-credentials/\(provider)/complete", token: token, body: Body(state: state, code: code)
+        )
+    }
+
     // MARK: - Transport
 
     private struct Empty: Encodable {}

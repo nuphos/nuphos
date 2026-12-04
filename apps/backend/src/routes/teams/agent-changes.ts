@@ -1,4 +1,5 @@
 import { onBoardChange } from '@/lib/agent/board-changes'
+import { onBoardFolderChange } from '@/lib/agent/board-folder-changes'
 import { conversationChangesBody, onConversationChange } from '@/lib/agent/conversation-changes'
 import { verifyAgentForActor } from '@/lib/agents/identity'
 import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
@@ -24,6 +25,7 @@ export const teamAgentChanges: Handler<{
     viewerId: userId,
     ...(agent ? {} : { subscribe: onConversationChange }),
     subscribeBoards: onBoardChange,
+    subscribeBoardFolders: onBoardFolderChange,
     isMember: async () => {
       if (!(await getTeamMembership(userId, teamId))) return false
       if (!agent) return true

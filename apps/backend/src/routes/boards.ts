@@ -5,6 +5,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { placeBoard } from '@/lib/agent/board-folder-placement'
 import { isBot } from '@/lib/agent/db/access'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { AppError } from '@/lib/errors'
@@ -22,6 +23,12 @@ const boardSchema = z
     title: z.string().trim().min(1).max(200),
     html: z.string().max(500_000),
     botId: z.string().min(1).max(128).nullable().optional(),
+    folderId: z
+      .string()
+      .regex(/^[0-9a-f]{24}$/iu)
+      .toLowerCase()
+      .nullable()
+      .optional(),
   })
   .strict()
 const metadataSchema = boardSchema.partial().refine((input) => Object.keys(input).length > 0)
@@ -73,11 +80,14 @@ function boardFilter(c: BoardContext) {
   }
 }
 
-function summary(board: Pick<Board, '_id' | 'title' | 'botId' | 'createdAt' | 'updatedAt'>) {
+function summary(
+  board: Pick<Board, '_id' | 'title' | 'botId' | 'folderId' | 'createdAt' | 'updatedAt'>,
+) {
   return {
     id: board._id.toHexString(),
     title: board.title,
     botId: board.botId,
+    folderId: board.folderId ?? null,
     createdAt: board.createdAt,
     updatedAt: board.updatedAt,
   }
@@ -112,9 +122,10 @@ async function checkBot(c: BoardContext, botId: string | null | undefined) {
 boardsRoutes.get('/', async (c) => {
   const rows = await boards()
     .find({ teamId: c.get('teamId'), deletedAt: { $exists: false } })
-    .project<Pick<Board, '_id' | 'title' | 'botId' | 'createdAt' | 'updatedAt'>>({
+    .project<Pick<Board, '_id' | 'title' | 'botId' | 'folderId' | 'createdAt' | 'updatedAt'>>({
       title: 1,
       botId: 1,
+      folderId: 1,
       createdAt: 1,
       updatedAt: 1,
     })
@@ -139,7 +150,9 @@ boardsRoutes.post('/', edit, zv('json', boardSchema), async (c) => {
     updatedAt: now,
   }
 
-  await boards().insertOne(board)
+  await placeBoard(board.teamId, board.folderId, (session) =>
+    boards().insertOne(board, { session }),
+  )
 
   return c.json({ ...summary(board), html: board.html }, 201)
 })
@@ -154,10 +167,13 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
   const input = c.req.valid('json')
 
   await checkBot(c, input.botId)
-  const board = await boards().findOneAndUpdate(
-    boardFilter(c),
-    { $set: input, $currentDate: { updatedAt: true } },
-    { returnDocument: 'after' },
+  const filter = boardFilter(c)
+  const board = await placeBoard(filter.teamId, input.folderId, (session) =>
+    boards().findOneAndUpdate(
+      filter,
+      { $set: input, $currentDate: { updatedAt: true } },
+      { returnDocument: 'after', session },
+    ),
   )
 
   if (!board) throw boardNotFound()
@@ -167,7 +183,7 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
 
 boardsRoutes.delete('/:boardId', edit, async (c) => {
   const result = await boards().updateOne(boardFilter(c), {
-    $set: { title: '', html: '', items: [], botId: null },
+    $set: { title: '', html: '', items: [], botId: null, folderId: null },
     $currentDate: { deletedAt: true, updatedAt: true },
   })
 

@@ -118,7 +118,7 @@ export function usePickerFixes({
         onClose={() => setSignIn(null)}
       />
     ) : signIn?.kind === 'cli' ? (
-      <LocalAgentSignIn provider={signIn.provider} initiallyOpen onClosed={() => setSignIn(null)} />
+      <LocalAgentSignIn initiallyOpen onClosed={() => setSignIn(null)} />
     ) : null
 
   return {

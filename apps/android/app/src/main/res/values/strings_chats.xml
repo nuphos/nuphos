@@ -95,4 +95,14 @@
     <string name="chats_members_remove_failed">Couldn’t remove them</string>
     <string name="chats_members_load_failed">Couldn’t load the members</string>
     <string name="chats_members_retry">Retry</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">New Group Chat</string>
+    <string name="chats_new_group_name">Name (optional)</string>
+    <string name="chats_new_group_name_note">Without a name, the chat is called by the people in it.</string>
+    <string name="chats_new_group_search">Search teammates and Bots</string>
+    <string name="chats_new_group_alone_title">It’s just you for now</string>
+    <string name="chats_new_group_alone_body">No one else is in %1$s and you have no Bots yet. Create the chat now and add people or Bots later from Members.</string>
+    <string name="chats_new_group_failed_title">Couldn’t create the group chat</string>
+    <string name="chats_new_group_failed_body">%1$s Nothing was created; your name and picks are kept, so you can try again.</string>
+    <string name="chats_new_group_partial">Some people or Bots couldn’t be added. Add them from Members.</string>
 </resources>

@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.Instant
@@ -370,6 +371,10 @@ object AgentChatApi {
         query: List<Pair<String, String>> = emptyList(),
         body: JsonValue? = null,
         encodedPath: Boolean = false,
+        /** A ZIP to send instead of [body], as the Bot import takes (iOS `zipBody`). */
+        zip: ByteArray? = null,
+        /** Overrides the client's read timeout, for a slow call such as applying a Bot import. */
+        timeoutSeconds: Long? = null,
     ): String = withContext(Dispatchers.IO) {
         val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().apply {
             if (encodedPath) addEncodedPathSegments(path) else addPathSegments(path)
@@ -380,9 +385,11 @@ object AgentChatApi {
             .header("Authorization", "Bearer $token")
             .header("Accept", "application/json")
             .header("x-atlas-client", Http.clientHeader())
-        val payload = body?.let { Http.json.encodeToString(JsonValue.serializer(), it).toRequestBody(Http.jsonMedia) }
+        val payload = zip?.toRequestBody("application/zip".toMediaType())
+            ?: body?.let { Http.json.encodeToString(JsonValue.serializer(), it).toRequestBody(Http.jsonMedia) }
         builder.method(method, if (method == "GET" || method == "HEAD") null else (payload ?: "".toRequestBody(null)))
-        Http.client.newCall(builder.build()).execute().use { response ->
+        val client = timeoutSeconds?.let { Http.client.newBuilder().readTimeout(it, java.util.concurrent.TimeUnit.SECONDS).build() } ?: Http.client
+        client.newCall(builder.build()).execute().use { response ->
             val text = response.body.string()
             when {
                 response.isSuccessful -> text

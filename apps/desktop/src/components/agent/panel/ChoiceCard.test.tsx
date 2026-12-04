@@ -6,6 +6,7 @@ import { act, createElement } from 'react'
 
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionQuestion } from './decisionFormModel'
+import type { CardAnswerState } from './replyTarget'
 import type { DecisionAnswer } from '../../../api/agent-chat-types'
 import type { ReactNode } from 'react'
 
@@ -63,19 +64,21 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     snooze: () => {},
     source: createElement('span', null, 'Release notes · 5:52 PM'),
   }
-  const render = (value: ConnectCardContextValue | null, canAct = true) =>
+  const render = (value: ConnectCardContextValue | null, state: CardAnswerState = 'open') =>
     act(() =>
       root.render(
         createElement(
           ConnectCardContext.Provider,
           { value },
           createElement(ChoiceCard, {
+            // A fresh card for each state, so a dismiss drawn before doesn't carry over.
+            key: state,
             toolCallId: 'q1',
             category: 'approval',
             question: 'Merge the release branch?',
             body: 'CI is green.',
             options: ['Merge', 'Wait'],
-            canAct,
+            state,
           }),
         ),
       ),
@@ -163,10 +166,21 @@ test('the card leads with its question, answers with its buttons, and is snoozed
     assert.equal(button('Merge')?.disabled, true)
 
     // A card that cannot be answered here offers neither, and one from this chat names no source.
-    await render({ ...ctx, source: undefined }, false)
+    await render({ ...ctx, source: undefined }, 'offline')
     assert.equal(button('Dismiss'), undefined)
     assert.equal(button('Snooze'), undefined)
     assert.match(container.textContent ?? '', /^Merge the release branch\?/)
+    assert.match(container.textContent ?? '', /You can read this question here but not answer it\./)
+    assert.equal(button('Merge')?.disabled, true)
+    // A question no longer open, as one its agent withdrew, says so beside its disabled options.
+    await render(ctx, 'closed')
+    assert.equal(button('Merge')?.disabled, true)
+    assert.equal(button('Wait')?.disabled, true)
+    assert.match(
+      container.textContent ?? '',
+      /This question is no longer open\. It was answered elsewhere or withdrawn\./,
+    )
+    assert.doesNotMatch(container.textContent ?? '', /Reply below to answer\./)
   } finally {
     await act(() => root.unmount())
     for (const [key, descriptor] of originals)
@@ -222,7 +236,7 @@ test('a single- and a multi-select question are one option row: multiSelect only
             options: ['us-east', 'eu-west', 'ap-northeast'],
             multiSelect,
             questions,
-            canAct: true,
+            state: 'open',
           }),
         ),
       ),
@@ -340,7 +354,7 @@ test('an integration this app has no Connect card for offers no words or option,
             category: 'integration',
             question: 'Connect Slack',
             options: ['Done'],
-            canAct: true,
+            state: 'open',
             selectOnly: true,
           }),
         ),

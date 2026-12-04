@@ -15,10 +15,18 @@ export const approvalFeedbackScenarios: Scenario[] = [
     run: async (page, stack) => {
       const sessionId = randomUUID()
       const prompt = 'Run a safe test command. E2E_PERMISSION E2E_DELIVERY:approval-feedback'
+      const as = client(stack.apiUrl, stack.token)
+      const listed = await as('GET', `/teams/${stack.teamId}/agent-runtimes`)
+      const runtimeId = (
+        listed.body as { runtimes: { id: string; label: string }[] }
+      ).runtimes.find((runtime) => runtime.label === 'E2E fixture agent')?.id
+
+      must(typeof runtimeId === 'string', `the fixture agent, got ${listed.status}`)
       let release = stack.holdSessionOpening()
 
       try {
-        const as = client(stack.apiUrl, stack.token)
+        // Named, so the new Task does not inherit the last one's model: checking that model
+        // opens a session on the agent, which the hold above keeps waiting for about 110 s.
         const asked = await as('POST', '/mcp', {
           jsonrpc: '2.0',
           id: 1,
@@ -30,6 +38,7 @@ export const approvalFeedbackScenarios: Scenario[] = [
               session_id: sessionId,
               prompt,
               full_access: false,
+              runtime_id: runtimeId,
               wait: false,
             },
           },
