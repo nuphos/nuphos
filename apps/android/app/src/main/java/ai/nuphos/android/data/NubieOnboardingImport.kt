@@ -28,12 +28,12 @@ data class OnboardingBotChat(
 )
 
 /**
- * The language the onboarding speaks, as iOS `OnboardingLanguage`: one of its eight codes. Android
+ * The language the onboarding speaks, as iOS `OnboardingLanguage`: one of its nine codes. Android
  * has no in-tour language picker, so this is the app's language (the system's, or the one picked for
  * the app in system settings), matched as iOS `effectiveCode` matches the preferred languages.
  */
 object OnboardingLanguage {
-    val codes = listOf("en", "zh-Hant", "zh-Hans", "ja", "ko", "th", "id", "es")
+    val codes = listOf("en", "zh-Hant", "zh-Hans", "ja", "ko", "th", "id", "es", "fr")
 
     fun code(locale: Locale): String {
         val language = locale.language
@@ -55,6 +55,7 @@ object OnboardingLanguage {
         "th" -> "Thai"
         "id" -> "Indonesian"
         "es" -> "Spanish"
+        "fr" -> "French"
         else -> "English"
     }
 }
