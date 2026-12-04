@@ -141,7 +141,9 @@ struct TransferCard: View {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             Group {
                 if file.isVideo {
-                    VideoFrame(url: url)
+                    // A video this device just sent draws from its copy at once; others decode from the link.
+                    let copy = TransferFiles.path(file)
+                    VideoFrame(url: FileManager.default.fileExists(atPath: copy.path) ? copy : url)
                 } else {
                     CopiedImage(file: file) { image in
                         image.resizable().scaledToFill()
@@ -161,11 +163,7 @@ struct TransferCard: View {
                 if opening == file.id {
                     ProgressView()
                 } else if file.isVideo {
-                    LucideIcon("play")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white)
-                        .frame(width: 28, height: 28)
-                        .background(.black.opacity(0.6), in: Circle())
+                    PlayGlyph()
                 }
             }
         } else {
@@ -268,9 +266,20 @@ private struct CopiedImage<Content: View, Placeholder: View>: View {
     }
 }
 
+/// The glyph over a video's frame.
+struct PlayGlyph: View {
+    var body: some View {
+        LucideIcon("play")
+            .font(.system(size: 12))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(.black.opacity(0.6), in: Circle())
+    }
+}
+
 /// A video's first frame, read from the stream without downloading the file.
 /// Black until it decodes, or if it can't.
-private struct VideoFrame: View {
+struct VideoFrame: View {
     let url: URL
     @State private var frame: CGImage?
 
