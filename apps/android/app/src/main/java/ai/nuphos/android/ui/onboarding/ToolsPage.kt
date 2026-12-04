@@ -1,6 +1,5 @@
 package ai.nuphos.android.ui.onboarding
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,40 +51,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.MaterialTheme
 import ai.nuphos.android.R
+import ai.nuphos.android.model.OnboardingConnectors
 import ai.nuphos.android.session.TourToolPicks
 import ai.nuphos.android.ui.connectors.rememberConnectorImageLoader
 import coil3.compose.AsyncImage
 
-/** [logo]: the light and dark files in assets/connector-logos, the same art as iOS's `logo-*` images. */
-private class Tool(val key: String, val title: String, val logo: Pair<String, String>)
-
-private class ToolGroup(@StringRes val title: Int, val tools: List<Tool>)
-
-private fun tool(key: String, title: String, dark: Boolean = false) =
-    Tool(key, title, "logo-$key-light.svg" to if (dark) "logo-$key-dark.svg" else "logo-$key-light.svg")
-
 /**
- * The connectors bound by signing in to the provider, which a phone can finish by itself, in
- * Desktop's categories and order, as iOS `toolGroups`. Ones that need keys, a console or a computer
- * are left for the Connectors page.
+ * The tour's tools come from [OnboardingConnectors.tools], the same table the first chat's Connect
+ * buttons and greeting use. Only the ones a phone can finish connecting are offered, as iOS
+ * `toolGroups`, so every pick gets a Connect button in the first chat.
  */
-private val toolGroups = listOf(
-    ToolGroup(R.string.onboarding_tools_personal, listOf(tool("gmail", "Gmail"), tool("google-drive", "Google Drive"),
-        tool("google-calendar", "Google Calendar"))),
-    ToolGroup(R.string.onboarding_tools_communication, listOf(tool("slack", "Slack"), tool("discord", "Discord"))),
-    ToolGroup(R.string.onboarding_tools_projects, listOf(tool("linear", "Linear"), tool("jira", "Jira"), tool("asana", "Asana"),
-        tool("trello", "Trello"))),
-    ToolGroup(R.string.onboarding_tools_docs, listOf(tool("plaud", "Plaud"))),
-    ToolGroup(R.string.onboarding_tools_code, listOf(tool("github", "GitHub", dark = true), tool("gitlab", "GitLab"))),
-    ToolGroup(R.string.onboarding_tools_cloud, listOf(tool("cloudflare", "Cloudflare"))),
-    ToolGroup(R.string.onboarding_tools_monitoring, listOf(tool("sentry", "Sentry"), tool("posthog", "PostHog"))),
-)
+private val toolGroups = OnboardingConnectors.tourGroups()
 
-/** The picked tools as (key, title), in the page's order, for the first Bot's connectors (iOS `createBot`). */
-internal fun pickedTools(picks: String): List<Pair<String, String>> {
-    val selected = TourToolPicks.keys(picks).toSet()
-    return toolGroups.flatMap { it.tools }.filter { it.key in selected }.map { it.key to it.title }
-}
+/** [OnboardingConnectors.Tool]'s light and dark files in assets/connector-logos, the same art as iOS's `logo-*` images. */
+private fun OnboardingConnectors.Tool.logo(dark: Boolean) = if (dark && darkLogo) "logo-$key-dark.svg" else "logo-$key-light.svg"
 
 /**
  * The tools the Bot should reach, picked as chips; the Bot helps connect them in the first chat. The
@@ -161,10 +140,10 @@ private fun Tools(shown: Int, motion: TourMotion, selected: List<String>, onTogg
             val progress by animateFloatAsState(if (shown > index) 1f else 0f, motion.spec(), label = "tool-group")
             Column(Modifier.graphicsLayer { alpha = progress; translationY = (1 - progress) * rise },
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(group.title), color = TourColors.muted, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(group.first), color = TourColors.muted, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (tool in group.tools) {
-                        Chip(tool, on = tool.key in selected, logo = if (dark) tool.logo.second else tool.logo.first, loader = loader) { onToggle(tool.key) }
+                    for (tool in group.second) {
+                        Chip(tool, on = tool.key in selected, logo = tool.logo(dark), loader = loader) { onToggle(tool.key) }
                     }
                 }
             }
@@ -179,7 +158,7 @@ private fun Tools(shown: Int, motion: TourMotion, selected: List<String>, onTogg
 }
 
 @Composable
-private fun Chip(tool: Tool, on: Boolean, logo: String, loader: coil3.ImageLoader, onToggle: () -> Unit) {
+private fun Chip(tool: OnboardingConnectors.Tool, on: Boolean, logo: String, loader: coil3.ImageLoader, onToggle: () -> Unit) {
     // Not animated: a chip that widens can wrap its row, and the rows must not slide over each other.
     Row(
         Modifier.height(38.dp).background(TourColors.surface, CircleShape)
