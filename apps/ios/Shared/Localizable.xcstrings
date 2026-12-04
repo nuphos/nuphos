@@ -11206,7 +11206,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ordinateurs et environnements d’exécution"
+            "value" : "Ordinateurs et runtimes"
           }
         },
         "id" : {
@@ -24643,7 +24643,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyer un message à %@"
+            "value" : "Écrire à %@"
           }
         },
         "id" : {
@@ -24695,7 +24695,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyer un message à Frida"
+            "value" : "Écrire à Frida"
           }
         },
         "id" : {
