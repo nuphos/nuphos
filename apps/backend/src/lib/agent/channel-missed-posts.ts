@@ -1,4 +1,5 @@
 // A post an agent never got while it was away reaches it once it is back.
+import { authRefusedRuntimes } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { logError } from '@/lib/observability'
 
 import { notifyAgent } from './channel-chat'
@@ -22,14 +23,25 @@ export function wakeOnRuntime(teamId: string, endpoint: TeamRuntimeEndpoint): Pr
 /**
  * The agents `filter` picks can run again (their computer is back): each one a
  * post in a channel never reached is woken for it, as the post would have. Its
- * place in the channel already records what it missed. Never throws.
+ * place in the channel already records what it missed. One whose sign-in was refused cannot
+ * run: its refused turn left the post unread, so waking it on each reconnect only failed again,
+ * until it signs in or a turn there succeeds. Never throws.
  */
 export async function wakeMissedPosts(filter: Record<string, unknown>): Promise<void> {
   try {
-    const agents = await agentConversations()
-      .find({ ...filter, archivedAt: { $exists: false } }, { projection: { sessionId: 1 } })
+    const found = await agentConversations()
+      .find(
+        { ...filter, archivedAt: { $exists: false } },
+        { projection: { sessionId: 1, teamId: 1, runtimeId: 1 } },
+      )
       .limit(500)
       .toArray()
+    const refused = new Set<string>()
+
+    for (const teamId of new Set(found.flatMap(({ teamId }) => teamId ?? [])))
+      for (const runtimeId of await authRefusedRuntimes(teamId))
+        refused.add(`${teamId}/${runtimeId}`)
+    const agents = found.filter(({ teamId, runtimeId }) => !refused.has(`${teamId}/${runtimeId}`))
 
     const channels = await agentConversations()
       .find({
