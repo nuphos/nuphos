@@ -41,7 +41,7 @@ function RowAction({
   interactive: boolean
   /** Why this viewer cannot bind it: shown instead of Connect, which could only fail. */
   blocked?: { label: string }
-  onConnect?: () => void
+  onConnect: () => void
   onUse: () => void
 }) {
   if (status === 'connected') {
@@ -101,8 +101,7 @@ export function ConnectRow({
   status: ConnectRowStatus
   interactive: boolean
   blocked?: { label: string }
-  /** Absent on a personal row, which is connected in Settings and only ever selected here. */
-  onConnect?: () => void
+  onConnect: () => void
   onUse: () => void
 }) {
   const item = connectItem(provider)
