@@ -81,6 +81,12 @@ private val toolGroups = listOf(
     ToolGroup(R.string.onboarding_tools_monitoring, listOf(tool("sentry", "Sentry"), tool("posthog", "PostHog"))),
 )
 
+/** The picked tools as (key, title), in the page's order, for the first Bot's connectors (iOS `createBot`). */
+internal fun pickedTools(picks: String): List<Pair<String, String>> {
+    val selected = TourToolPicks.keys(picks).toSet()
+    return toolGroups.flatMap { it.tools }.filter { it.key in selected }.map { it.key to it.title }
+}
+
 /**
  * The tools the Bot should reach, picked as chips; the Bot helps connect them in the first chat. The
  * groups come in one after another. As iOS `ToolsPage`; [picks] lives in the tour ([TourToolPicks]).
