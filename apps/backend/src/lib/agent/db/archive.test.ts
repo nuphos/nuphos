@@ -293,6 +293,22 @@ describe('a Bot is archived and restored as one thing with its chat', () => {
     expect(await restoreArchivedConversation('bot', by)).toBe(false)
   })
 
+  test('a named chat with the Bot alone is a channel, not the Bot', async () => {
+    // Named before the group mark existed, so it has none.
+    conversations.docs.push({
+      sessionId: 'named',
+      userId: 'u',
+      teamId: 't',
+      kind: 'channel',
+      title: 'Plain room',
+      agentSessionIds: ['bot'],
+    })
+    await setConversationArchived('bot', true, by)
+
+    expect(archived('named')).toBe(false)
+    expect(await setConversationArchived('named', true, by)).toEqual({ sessionIds: ['named'] })
+  })
+
   test("a Task's chat is just a chat", async () => {
     expect(await setConversationArchived('task-chat', true, by)).toEqual({
       sessionIds: ['task-chat'],
