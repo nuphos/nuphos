@@ -50,7 +50,8 @@ export function PinBubble({
         {bot.dot === 'waiting' && (
           <StatusDot tone="attention" label={t('Needs your input')} className="mt-1" />
         )}
-        {bot.typing && <TypingPreview />}
+        {/* Bare dots one text line tall, so the bubble keeps its size when the reply lands. */}
+        {bot.typing && <TypingPreview className="h-[14px]" />}
         {!bot.typing &&
           (bot.preview === t('Attachment') ? (
             <span className="flex items-center gap-1 text-secondary">
