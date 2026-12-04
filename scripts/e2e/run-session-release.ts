@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-import { backendLog } from './backend-log.ts'
+import { backendLines, backendLog } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, logPath, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
@@ -73,7 +73,7 @@ try {
   await say(kept, 'to-keep')
   check('both conversations opened a runtime session', opened() === 2)
 
-  const from = backendLog().length
+  const from = backendLines()
   const resetsBefore = resets().length
   const archivedAt = Date.now()
   const moved = await as('PATCH', `/agent/conversations/${archived}/archive`, {
