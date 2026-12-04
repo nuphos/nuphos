@@ -30,8 +30,9 @@ export type ChannelFields = {
   group?: true
   agentSessionIds?: string[]
   /**
-   * Those of them a teammate brought in while public (#5683): where their owner is not
-   * in the chat, they answer only while public, and their owner may read what was asked.
+   * The Bots a teammate brought in while public (#5683): where their owner is not in the
+   * chat, they answer only while public, and their owner may read what was asked. A Bot
+   * stays listed once it leaves, so its owner can still read what it was asked.
    */
   guestAgentIds?: string[]
   /** An ordinary member selected as the group's lead; never an access grant. */

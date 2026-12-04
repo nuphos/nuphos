@@ -64,7 +64,8 @@ test('made private, a Bot leaves the group chats its owner is not in (#5683)', a
   const left = await agentConversations().findOne({ sessionId: 'mate-group' })
 
   expect(left?.agentSessionIds).toEqual(['other'])
-  expect(left?.guestAgentIds).toEqual([])
+  // Still a guest on record, so its owner can read what it was asked there.
+  expect(left?.guestAgentIds).toEqual(['bot'])
   expect(left?.leadAgentSessionId).toBeUndefined()
   for (const kept of ['shared-group', 'own-group', 'mate-dm'])
     expect((await agentConversations().findOne({ sessionId: kept }))?.agentSessionIds).toEqual([

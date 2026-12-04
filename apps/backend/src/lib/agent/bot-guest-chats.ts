@@ -7,15 +7,18 @@ import { parseMessageMetadata } from './message-metadata'
 const MAX_CHATS = 200
 const MAX_MESSAGES = 1000
 
-export type DirectChatSummary = {
+export type GuestChatSummary = {
   sessionId: string
+  /** Whether it started as a group chat, and its name if it has one. */
+  group: boolean
+  title: string
   user: { id: string; name: string; email: string; avatarURL: string }
   lastActiveAt: string
   messageCount: number
   archived: boolean
 }
 
-export type DirectChatMessage = {
+export type GuestChatMessage = {
   index: number
   sender: { type: string; id: string; name: string } | null
   sentAt: string | null
@@ -37,25 +40,24 @@ function ownedBot(botId: string, ownerId: string, teamId: string) {
 }
 
 /**
- * Teammates' direct chats with a Bot, which its owner may read but not write in (#5683):
- * still so once someone else joins, as long as the owner is not in it and the Bot is.
+ * The chats teammates brought a Bot into without its owner, direct or group, which its
+ * owner may read but not write in (#5683). One stays listed after the Bot leaves it,
+ * until its owner joins.
  */
 const teammateChats = (botId: string, ownerId: string, teamId: string) => ({
   teamId,
   kind: 'channel' as const,
-  group: { $exists: false },
-  agentSessionIds: botId,
   guestAgentIds: botId,
   userId: { $ne: ownerId },
   participantIds: { $ne: ownerId },
 })
 
-/** Who opened a direct chat with the owner's Bot, newest first; null when it is not their Bot. */
-export async function botDirectChats(
+/** Who brought the owner's Bot into a chat, newest first; null when it is not their Bot. */
+export async function botGuestChats(
   botId: string,
   ownerId: string,
   teamId: string,
-): Promise<DirectChatSummary[] | null> {
+): Promise<GuestChatSummary[] | null> {
   if (!(await ownedBot(botId, ownerId, teamId))) return null
   const chats = await agentConversations()
     .find(teammateChats(botId, ownerId, teamId))
@@ -72,6 +74,8 @@ export async function botDirectChats(
 
     return {
       sessionId: chat.sessionId,
+      group: Boolean(chat.group),
+      title: chat.title,
       user: {
         id: chat.userId,
         name: member?.name ?? '',
@@ -86,12 +90,12 @@ export async function botDirectChats(
 }
 
 /** One such chat as it was written, oldest first; null when it is not one of them. */
-export async function botDirectChatMessages(
+export async function botGuestChatMessages(
   botId: string,
   ownerId: string,
   teamId: string,
   chatId: string,
-): Promise<DirectChatMessage[] | null> {
+): Promise<GuestChatMessage[] | null> {
   if (!(await ownedBot(botId, ownerId, teamId))) return null
   const chat = await agentConversations().findOne({
     ...teammateChats(botId, ownerId, teamId),

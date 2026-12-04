@@ -22,7 +22,7 @@ export async function assertBot(agentSessionId: string) {
 /**
  * Only its owner changes whether a Bot is public; false when it is not their Bot.
  * Made private, it leaves the group chats teammates brought it into without its
- * owner. Their direct chats keep it, silent there, so its owner can still read them.
+ * owner. Their direct chats keep it, silent there. Its owner can still read both.
  */
 export async function setBotPublic(
   sessionId: string,
@@ -38,7 +38,13 @@ export async function setBotPublic(
   if (!result.matchedCount) return false
   if (!value) {
     const chats = await agentConversations()
-      .find({ teamId, kind: 'channel', group: true, guestAgentIds: sessionId })
+      .find({
+        teamId,
+        kind: 'channel',
+        group: true,
+        agentSessionIds: sessionId,
+        guestAgentIds: sessionId,
+      })
       .toArray()
 
     for (const chat of chats.filter((one) => guestOf(one, sessionId, userId)))
@@ -48,12 +54,12 @@ export async function setBotPublic(
   return true
 }
 
-/** Takes an agent out of one chat it is in. */
+/** Takes an agent out of one chat it is in; a guest stays recorded for its owner's audit. */
 async function leaveChat(chat: AgentConversation, agentSessionId: string) {
   await agentConversations().updateOne(
     { sessionId: chat.sessionId },
     {
-      $pull: { agentSessionIds: agentSessionId, guestAgentIds: agentSessionId },
+      $pull: { agentSessionIds: agentSessionId },
       // A lead that left leads no more.
       ...(chat.leadAgentSessionId === agentSessionId ? { $unset: { leadAgentSessionId: '' } } : {}),
     },

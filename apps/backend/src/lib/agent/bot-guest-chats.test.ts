@@ -17,7 +17,7 @@ useIdentity({
     ] as never,
 })
 
-const { botDirectChatMessages, botDirectChats } = await import('./bot-direct-chats')
+const { botGuestChatMessages, botGuestChats } = await import('./bot-guest-chats')
 const { readChannelMessages } = await import('./db/channels')
 const { agentConversations, agentMessages } = await import('./db/shared')
 
@@ -69,12 +69,21 @@ beforeEach(async () => {
   await post('mate-dm', 'mate', 0, 'mate')
 })
 
-test('a Bot’s owner sees only teammates’ direct chats with it (#5683)', async () => {
-  expect(await botDirectChats('bot', 'owner', 'team')).toMatchObject([
-    { sessionId: 'mate-dm', user: { id: 'mate', name: 'Tom' }, archived: false },
-  ])
-  expect(await botDirectChats('bot', 'mate', 'team')).toBeNull()
-  expect(await botDirectChats('bot', 'owner', 'other-team')).toBeNull()
+test('a Bot’s owner sees the chats teammates brought it into, direct or group (#5683)', async () => {
+  const chats = await botGuestChats('bot', 'owner', 'team')
+
+  expect(chats?.find((one) => one.sessionId === 'mate-dm')).toMatchObject({
+    group: false,
+    user: { id: 'mate', name: 'Tom' },
+    archived: false,
+  })
+  expect(chats?.find((one) => one.sessionId === 'mate-group')).toMatchObject({
+    group: true,
+    title: 'mate-group',
+  })
+  expect(chats).toHaveLength(2)
+  expect(await botGuestChats('bot', 'mate', 'team')).toBeNull()
+  expect(await botGuestChats('bot', 'owner', 'other-team')).toBeNull()
 })
 
 test('a direct chat stays in the audit once others join, until its owner does', async () => {
@@ -82,25 +91,38 @@ test('a direct chat stays in the audit once others join, until its owner does', 
     { sessionId: 'mate-dm' },
     { $set: { agentSessionIds: ['bot', 'other-bot'], participantIds: ['someone'] } },
   )
-  expect((await botDirectChats('bot', 'owner', 'team'))?.map((one) => one.sessionId)).toEqual([
+  expect((await botGuestChats('bot', 'owner', 'team'))?.map((one) => one.sessionId)).toContain(
     'mate-dm',
-  ])
-  expect(await botDirectChatMessages('bot', 'owner', 'team', 'mate-dm')).toHaveLength(1)
+  )
+  expect(await botGuestChatMessages('bot', 'owner', 'team', 'mate-dm')).toHaveLength(1)
 
   await agentConversations().updateOne(
     { sessionId: 'mate-dm' },
     { $set: { participantIds: ['someone', 'owner'] } },
   )
-  expect(await botDirectChats('bot', 'owner', 'team')).toEqual([])
+  expect((await botGuestChats('bot', 'owner', 'team'))?.map((one) => one.sessionId)).toEqual([
+    'mate-group',
+  ])
 })
 
-test('the owner reads a teammate’s direct chat, and nothing else, through it', async () => {
-  expect(await botDirectChatMessages('bot', 'owner', 'team', 'mate-dm')).toMatchObject([
+test('a chat stays in the audit after the Bot leaves it', async () => {
+  await agentConversations().updateOne(
+    { sessionId: 'mate-group' },
+    { $set: { agentSessionIds: [] } },
+  )
+  expect((await botGuestChats('bot', 'owner', 'team'))?.map((one) => one.sessionId)).toContain(
+    'mate-group',
+  )
+  expect(await botGuestChatMessages('bot', 'owner', 'team', 'mate-group')).toEqual([])
+})
+
+test('the owner reads a chat a teammate brought the Bot into, and nothing else, through it', async () => {
+  expect(await botGuestChatMessages('bot', 'owner', 'team', 'mate-dm')).toMatchObject([
     { index: 0, sender: { id: 'mate' }, text: 'from mate' },
   ])
-  expect(await botDirectChatMessages('bot', 'owner', 'team', 'mate-group')).toBeNull()
-  expect(await botDirectChatMessages('bot', 'owner', 'team', 'own-chat')).toBeNull()
-  expect(await botDirectChatMessages('bot', 'mate', 'team', 'mate-dm')).toBeNull()
+  expect(await botGuestChatMessages('bot', 'owner', 'team', 'mate-group')).toEqual([])
+  expect(await botGuestChatMessages('bot', 'owner', 'team', 'own-chat')).toBeNull()
+  expect(await botGuestChatMessages('bot', 'mate', 'team', 'mate-dm')).toBeNull()
 })
 
 test('in a teammate’s direct chat their posts reach the Bot as requests, never as its owner’s', async () => {
