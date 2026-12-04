@@ -53,7 +53,7 @@ class NewGroupChatFixtureDeviceTest {
     private lateinit var auth: AuthSession
     private var savedAccess: Any? = null
     private lateinit var savedAuth: AuthSession
-    private var savedLastTeam: String? = null
+    private var savedPrefs: Map<String, *> = emptyMap<String, Any>()
     private val originals = mutableMapOf<String, OkHttpClient>()
     @Suppress("UNCHECKED_CAST") private fun state(target: Any, name: String, delegated: Boolean = true) =
         target.javaClass.getDeclaredField(name + if (delegated) "\$delegate" else "").also { it.isAccessible = true }.get(target) as MutableState<Any?>
@@ -64,7 +64,8 @@ class NewGroupChatFixtureDeviceTest {
         override fun before() {
             app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuphosApplication
             savedAuth = app.authSession
-            savedLastTeam = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).getString("nuphos.workspace.lastTeamId", null)
+            // AgentStore writes the last team, the remembered "has chats" launch tab and more; later tests read them.
+            savedPrefs = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).all.toMap()
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 savedAccess = state(AiAccess, "state", false).value
                 AiAccess.activate(token); AiAccess.grant(token)
@@ -122,7 +123,18 @@ class NewGroupChatFixtureDeviceTest {
                 NuphosApplication::class.java.getDeclaredField("authSession").also { it.isAccessible = true }.set(app, savedAuth)
                 state(AiAccess, "state", false).value = savedAccess
                 app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit().apply {
-                    if (savedLastTeam == null) remove("nuphos.workspace.lastTeamId") else putString("nuphos.workspace.lastTeamId", savedLastTeam)
+                    clear()
+                    savedPrefs.forEach { (key, value) ->
+                        @Suppress("UNCHECKED_CAST")
+                        when (value) {
+                            is String -> putString(key, value)
+                            is Boolean -> putBoolean(key, value)
+                            is Int -> putInt(key, value)
+                            is Long -> putLong(key, value)
+                            is Float -> putFloat(key, value)
+                            is Set<*> -> putStringSet(key, value as Set<String>)
+                        }
+                    }
                 }.commit()
             }
             originals.forEach { (name, client) -> Http::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(null, client) }
