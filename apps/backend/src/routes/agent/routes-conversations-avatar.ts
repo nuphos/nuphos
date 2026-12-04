@@ -168,8 +168,8 @@ agent.post('/bots', async (c) => {
       title: body.data.title,
       avatar: body.data.avatar,
       background: body.data.background,
-      // A new Bot is public unless its maker unticks it (#5683).
-      public: body.data.public ?? true,
+      // Private unless its maker chose public: older clients never send it (#5683).
+      public: body.data.public,
       agentRuntime,
       runtimeId,
       runtimeLabel,

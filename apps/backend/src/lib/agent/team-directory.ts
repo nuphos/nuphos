@@ -16,13 +16,14 @@ const matches = (query: string, ...fields: string[]) =>
 
 /**
  * The team's people and the Bots they may be reached through (#5683): every
- * member, their public Bots, and all of the viewer's own. A query keeps the
- * members whose name or email matches, or who have a matching Bot.
+ * member, their public Bots, and all of the viewer's own unless `onlyPublic`.
+ * A query keeps the members whose name or email matches, or who have a matching Bot.
  */
 export async function teamDirectory(
   teamId: string,
   viewerId: string,
   query = '',
+  onlyPublic = false,
 ): Promise<DirectoryMember[]> {
   const members = await getTeamMembers(teamId)
   const bots = await agentConversations()
@@ -33,7 +34,7 @@ export async function teamDirectory(
         kind: { $ne: 'channel' },
         avatar: { $exists: true },
         archivedAt: { $exists: false },
-        $or: [{ public: true }, { userId: viewerId }],
+        $or: [{ public: true }, ...(onlyPublic ? [] : [{ userId: viewerId }])],
       },
       { projection: { sessionId: 1, userId: 1, title: 1, avatar: 1, public: 1 } },
     )

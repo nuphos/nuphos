@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { addChannelAgent } from '@/lib/agent/db/channels'
 import { inviteToConversation } from '@/lib/agent/mentions'
 import { teamDirectory } from '@/lib/agent/team-directory'
@@ -9,6 +10,8 @@ import { toolInputJsonSchema } from './ai-sdk-adapter'
 import {
   addableBots,
   answer,
+  answeringTeammate,
+  assertOwnersWord,
   channelId,
   label,
   memberChannel,
@@ -52,12 +55,19 @@ const directory = z
 /** Brings teammates and Bots into a chat this agent is in, as its owner would from the app. */
 async function inviteToChannel(ctx: PreviewToolContext, input: z.infer<typeof invite>) {
   const { channel, self } = await memberChannel(ctx, input.channelId)
+
+  // Not its owner's chat: they never said who may join it (#5683).
+  if (ownerAbsent(channel, self.userId))
+    throw new Error(
+      'Your owner is not in this chat, so you cannot invite anyone to it. Its members can.',
+    )
+  await assertOwnersWord(ctx, self)
   const people = await teammates(ctx, input.people)
   const agents = await addableBots(ctx, self.userId, input.agents ?? [], ctx.sessionId)
   const present = channel.agentSessionIds ?? []
   const added = agents.filter((id) => !present.includes(id))
 
-  for (const id of added) await addChannelAgent(channel.sessionId, id)
+  for (const id of added) await addChannelAgent(channel.sessionId, id, self.userId)
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
 
   if (invitees.length > 0)
@@ -107,7 +117,12 @@ export function channelInviteToolModule(): PreviewToolModule {
 
         return answer(
           owner(ctx).then(async (self) => ({
-            members: await teamDirectory(ctx.teamId, self.userId, parsed.data.query),
+            members: await teamDirectory(
+              ctx.teamId,
+              self.userId,
+              parsed.data.query,
+              await answeringTeammate(ctx, self),
+            ),
           })),
         )
       },

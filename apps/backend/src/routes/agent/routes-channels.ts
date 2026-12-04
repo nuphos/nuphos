@@ -8,12 +8,12 @@ import {
   getReadableConversation,
   upsertConversationShell,
 } from '@/lib/agent/db'
+import { mayAddChannelAgent } from '@/lib/agent/db/bot-guests'
 import { listChannelAgents } from '@/lib/agent/db/channel-agents'
 import {
   addChannelAgent,
   isChannel,
   listChannelMentions,
-  mayAddChannelAgent,
   ownsChannelAgent,
   removeChannelAgent,
 } from '@/lib/agent/db/channels'
@@ -176,7 +176,7 @@ channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   if (!(await mayAddChannelAgent(agentSessionId, userId, teamId)))
     throw new AppError(403, 'forbidden', 'Only its owner can add this private Bot')
 
-  const channel = await addChannelAgent(channelId, agentSessionId)
+  const channel = await addChannelAgent(channelId, agentSessionId, userId)
 
   await greetFromTask(userId, teamId, agentSessionId, channel)
 

@@ -226,13 +226,15 @@ export function createSessionTools(
     public: z
       .boolean()
       .optional()
-      .describe('Whether teammates may find it and add it to chats. Defaults to true.'),
+      .describe(
+        'Whether teammates may find it, add it to chats and message it directly. Defaults to false; set it only when the user asks.',
+      ),
   }
   const create_bot = withLabel(
     tool({
       description: CREATE_BOT_DESCRIPTION,
       inputSchema: z.object(createBotShape),
-      execute: async ({ name, avatar, instructions, public: visible = true }) => {
+      execute: async ({ name, avatar, instructions, public: visible = false }) => {
         // Never more access than the caller has, as create_thread does.
         const [bypass, maker] = await Promise.all([
           getSessionBypass(conversationId, userId),

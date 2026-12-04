@@ -64,8 +64,8 @@ beforeEach(async () => {
   memory = portabilityDb()
   await seed('bot', 'owner', { avatar: '07-ada', public: true })
   await seed('own-chat', 'owner', chat('bot'))
-  await seed('mate-dm', 'mate', chat('bot'))
-  await seed('mate-group', 'mate', chat('bot', { group: true }))
+  await seed('mate-dm', 'mate', chat('bot', { guestAgentIds: ['bot'] }))
+  await seed('mate-group', 'mate', chat('bot', { group: true, guestAgentIds: ['bot'] }))
   await post('mate-dm', 'mate', 0, 'mate')
 })
 
@@ -75,6 +75,23 @@ test('a Bot’s owner sees only teammates’ direct chats with it (#5683)', asyn
   ])
   expect(await botDirectChats('bot', 'mate', 'team')).toBeNull()
   expect(await botDirectChats('bot', 'owner', 'other-team')).toBeNull()
+})
+
+test('a direct chat stays in the audit once others join, until its owner does', async () => {
+  await agentConversations().updateOne(
+    { sessionId: 'mate-dm' },
+    { $set: { agentSessionIds: ['bot', 'other-bot'], participantIds: ['someone'] } },
+  )
+  expect((await botDirectChats('bot', 'owner', 'team'))?.map((one) => one.sessionId)).toEqual([
+    'mate-dm',
+  ])
+  expect(await botDirectChatMessages('bot', 'owner', 'team', 'mate-dm')).toHaveLength(1)
+
+  await agentConversations().updateOne(
+    { sessionId: 'mate-dm' },
+    { $set: { participantIds: ['someone', 'owner'] } },
+  )
+  expect(await botDirectChats('bot', 'owner', 'team')).toEqual([])
 })
 
 test('the owner reads a teammate’s direct chat, and nothing else, through it', async () => {

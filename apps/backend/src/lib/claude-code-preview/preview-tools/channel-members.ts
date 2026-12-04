@@ -1,11 +1,14 @@
 import { z } from 'zod'
 
 import { getConversationBySessionId } from '@/lib/agent/db'
+import { mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { assertBot } from '@/lib/agent/db/bot-membership'
-import { isChannel, mayAddChannelAgent } from '@/lib/agent/db/channels'
+import { isChannel } from '@/lib/agent/db/channels'
+import { getActiveAgentRunForSession, readRunChannels } from '@/lib/agent/run-store'
 import { getTeamMembers, getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
+import type { AgentConversation } from '@/lib/agent/db'
 import type { PreviewToolContext } from '../preview-tool-context'
 
 export const label = z
@@ -38,6 +41,32 @@ export async function owner(ctx: PreviewToolContext) {
     throw new Error('This agent’s owner is no longer on the team.')
 
   return self
+}
+
+/**
+ * Whether this turn answers a chat its owner is not in (#5683): a teammate asks there, so the
+ * agent does not speak for its owner by naming their private Bots or bringing anyone in.
+ */
+export async function answeringTeammate(ctx: PreviewToolContext, self: AgentConversation) {
+  const active = await getActiveAgentRunForSession(self.userId, ctx.sessionId)
+
+  if (!active) return false
+  for (const id of await readRunChannels(self.userId, active.streamId)) {
+    const chat = await getConversationBySessionId(id)
+
+    if (chat && ownerAbsent(chat, self.userId)) return true
+  }
+
+  return false
+}
+
+/** Only on its owner's word does an agent bring anyone into a chat. */
+export async function assertOwnersWord(ctx: PreviewToolContext, self: AgentConversation) {
+  if (await answeringTeammate(ctx, self))
+    throw new Error(
+      'This turn answers a chat your owner is not in, so you cannot bring people or Bots ' +
+        'into a chat for them. Ask the teammate to add them, or your owner to.',
+    )
 }
 
 export async function teammates(ctx: PreviewToolContext, wanted: string[] = []) {

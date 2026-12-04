@@ -1,12 +1,12 @@
 import { AppError } from '@/lib/errors'
-import { getTeamMembership } from '@/lib/identity'
 
 import { resolveConversationAccessList } from '../devices/conversation-computer'
 import { parseMessageMetadata } from '../message-metadata'
 import { fenceUntrusted } from '../untrusted-content'
 
 import { canReply, readableConversationScope } from './access'
-import { chatName, isBotChat } from './archive'
+import { chatName } from './archive'
+import { guestOf } from './bot-guests'
 import { assertBot } from './bot-membership'
 import { fromOwner, readNote } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
@@ -29,6 +29,11 @@ export type ChannelFields = {
   /** Started as a group chat: never a Bot's 1:1 chat, even with only one Bot in it. */
   group?: true
   agentSessionIds?: string[]
+  /**
+   * Those of them a teammate brought in while public (#5683): where their owner is not
+   * in the chat, they answer only while public, and their owner may read what was asked.
+   */
+  guestAgentIds?: string[]
   /** An ordinary member selected as the group's lead; never an access grant. */
   leadAgentSessionId?: string
   /** The index of the last channel message each agent has read, by session id. */
@@ -62,15 +67,23 @@ export function assertNotChannel(conversation: ChannelFields | null | undefined)
  * Adding a session leaves it as it was, and only a Bot is added. Never to a
  * Slack channel's record (#3702): its one Bot is set by its owner's choice alone.
  */
+/** Brings a Bot into a chat; `addedBy` someone not its owner makes it a guest there. */
 export async function addChannelAgent(
   channelId: string,
   agentSessionId: string,
+  addedBy?: string,
 ): Promise<AgentConversation | null> {
-  await assertBot(agentSessionId)
+  const ownerId = await assertBot(agentSessionId)
+  const guest = addedBy !== undefined && addedBy !== ownerId
 
   return agentConversations().findOneAndUpdate(
     { sessionId: channelId, kind: 'channel', external: { $exists: false } },
-    { $addToSet: { agentSessionIds: agentSessionId } },
+    {
+      $addToSet: {
+        agentSessionIds: agentSessionId,
+        ...(guest ? { guestAgentIds: agentSessionId } : {}),
+      },
+    },
     { returnDocument: 'after' },
   )
 }
@@ -83,25 +96,6 @@ export async function ownsChannelAgent(agentSessionId: string, userId: string, t
     throw new AppError(404, 'not_found', 'Agent conversation not found')
 
   return agent.userId === userId
-}
-
-/**
- * Who may bring a Bot into a chat: its owner, or any teammate when the Bot is
- * public (#5683) and its owner is still on the team.
- */
-export async function mayAddChannelAgent(agentSessionId: string, userId: string, teamId: string) {
-  const agent = await agentConversations().findOne({ sessionId: agentSessionId })
-
-  if (!agent || agent.teamId !== teamId || isChannel(agent))
-    throw new AppError(404, 'not_found', 'Agent conversation not found')
-  if (agent.userId === userId) return true
-
-  return Boolean(
-    agent.public &&
-    agent.avatar &&
-    !agent.archivedAt &&
-    (await getTeamMembership(agent.userId, teamId)),
-  )
 }
 
 export async function removeChannelAgent(
@@ -160,6 +154,7 @@ export async function readChannelMessages(
     | 'kind'
     | 'group'
     | 'participantIds'
+    | 'guestAgentIds'
   >,
   agentSessionId: string,
   /** The reading agent's owner, whose posts carry `fromOwner`. */
@@ -181,8 +176,9 @@ export async function readChannelMessages(
     .limit(READ_PAGE + 1)
     .toArray()
   const page = docs.slice(0, READ_PAGE)
-  // A teammate's direct chat with this Bot: their posts ask it for work (#5683).
-  const requester = isBotChat(channel) && channel.userId !== ownerId ? channel.userId : undefined
+  // A teammate's direct chat with this Bot, even once others join: their posts ask it for work (#5683).
+  const requester =
+    guestOf(channel, agentSessionId, ownerId) && !channel.group ? channel.userId : undefined
   const held = peek ? page.findIndex((doc) => channelUploadIds(doc.parts).length > 0) : -1
   const last = held < 0 ? page.at(-1) : page[held - 1]
 

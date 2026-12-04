@@ -4,6 +4,7 @@ import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as transfers from '@/lib/file-transfer/service'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
@@ -20,6 +21,7 @@ import type * as dbActual from '@/lib/db'
 
 const CHANNEL = '00000000-0000-4000-8000-000000000001'
 const OTHER_CHANNEL = '00000000-0000-4000-8000-000000000002'
+const ALICE_DM = '00000000-0000-4000-8000-000000000003'
 let memory = portabilityDb()
 let appended: Parameters<typeof agentDb.appendConversationMessages>[0][] = []
 
@@ -34,6 +36,16 @@ useIdentity({
       { id: 'alice', name: 'Alice', email: 'Alice@example.com' },
       { id: 'bob', name: 'Bob', email: 'bob@example.com' },
     ] as never,
+})
+// The chats whose posts started or steered the running turn.
+let runChannels: string[] = []
+
+useAgentRunStore({
+  getActiveAgentRunForSession: async () =>
+    runChannels.length
+      ? { streamId: 'stream', startedAt: null, actorUserId: null, runtimeOwned: false }
+      : null,
+  readRunChannels: async () => runChannels,
 })
 useAgentDb({
   appendConversationMessages: async (data) => {
@@ -69,6 +81,7 @@ beforeEach(async () => {
   memory = portabilityDb()
   ownerOnTeam = true
   appended = []
+  runChannels = []
   installTurnRunner({
     claimAgentRunOrEnqueue: async () => ({ mode: 'queued' }),
   })
@@ -516,4 +529,50 @@ test('channel_invite adds teammates and public Bots to a chat the agent is in', 
       people: ['bob'],
     }),
   ).toMatchObject({ isError: true })
+})
+
+test('answering a teammate’s chat, an agent names no private Bot and brings no one in (#5683)', async () => {
+  await agentConversations().updateOne({ sessionId: 'agent-b' }, { $set: { public: true } })
+  await seed(ALICE_DM, {
+    kind: 'channel',
+    userId: 'alice',
+    agentSessionIds: ['agent-a'],
+    guestAgentIds: ['agent-a'],
+  })
+  runChannels = [ALICE_DM]
+  const { members } = content(await tools('agent-a').team_directory?.({ label: 'x' })) as {
+    members: { id: string; bots: { sessionId: string }[] }[]
+  }
+
+  expect(members.find((member) => member.id === 'owner')?.bots).toEqual([
+    expect.objectContaining({ sessionId: 'agent-b' }),
+  ])
+  expect(await tools('agent-a').channel_create?.({ label: 'x', name: 'For Alice' })).toMatchObject({
+    isError: true,
+  })
+  expect(
+    await tools('agent-a').channel_invite?.({ label: 'x', channelId: CHANNEL, people: ['bob'] }),
+  ).toMatchObject({ isError: true })
+  expect(
+    (await agentConversations().findOne({ sessionId: CHANNEL }))?.participantIds,
+  ).toBeUndefined()
+})
+
+test('an agent invites no one to a chat its owner is not in', async () => {
+  await seed(ALICE_DM, {
+    kind: 'channel',
+    userId: 'alice',
+    agentSessionIds: ['agent-a'],
+    guestAgentIds: ['agent-a'],
+  })
+  expect(
+    await tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: ALICE_DM,
+      agents: ['agent-b'],
+    }),
+  ).toMatchObject({ isError: true })
+  expect((await agentConversations().findOne({ sessionId: ALICE_DM }))?.agentSessionIds).toEqual([
+    'agent-a',
+  ])
 })

@@ -1,6 +1,5 @@
 import { getTeamMembers } from '@/lib/identity'
 
-import { isBotChat } from './db/archive'
 import { postText } from './db/channels'
 import { agentConversations, agentMessages } from './db/shared'
 import { parseMessageMetadata } from './message-metadata'
@@ -37,13 +36,18 @@ function ownedBot(botId: string, ownerId: string, teamId: string) {
   )
 }
 
-/** Teammates' direct chats with a Bot, which its owner may read but not write in (#5683). */
+/**
+ * Teammates' direct chats with a Bot, which its owner may read but not write in (#5683):
+ * still so once someone else joins, as long as the owner is not in it and the Bot is.
+ */
 const teammateChats = (botId: string, ownerId: string, teamId: string) => ({
   teamId,
   kind: 'channel' as const,
   group: { $exists: false },
   agentSessionIds: botId,
+  guestAgentIds: botId,
   userId: { $ne: ownerId },
+  participantIds: { $ne: ownerId },
 })
 
 /** Who opened a direct chat with the owner's Bot, newest first; null when it is not their Bot. */
@@ -53,13 +57,11 @@ export async function botDirectChats(
   teamId: string,
 ): Promise<DirectChatSummary[] | null> {
   if (!(await ownedBot(botId, ownerId, teamId))) return null
-  const chats = (
-    await agentConversations()
-      .find(teammateChats(botId, ownerId, teamId))
-      .sort({ lastActiveAt: -1 })
-      .limit(MAX_CHATS)
-      .toArray()
-  ).filter(isBotChat)
+  const chats = await agentConversations()
+    .find(teammateChats(botId, ownerId, teamId))
+    .sort({ lastActiveAt: -1 })
+    .limit(MAX_CHATS)
+    .toArray()
   // Someone who has left the team is still named in what they wrote.
   const members = new Map(
     (await getTeamMembers(teamId, { includeRemoved: true })).map((member) => [member.id, member]),
@@ -96,7 +98,7 @@ export async function botDirectChatMessages(
     sessionId: chatId,
   })
 
-  if (!chat || !isBotChat(chat)) return null
+  if (!chat) return null
   const docs = await agentMessages()
     .find({ sessionId: chatId, userId: chat.userId })
     .sort({ index: 1 })

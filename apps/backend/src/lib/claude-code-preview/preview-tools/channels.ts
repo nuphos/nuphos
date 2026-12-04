@@ -16,6 +16,7 @@ import { toolInputJsonSchema } from './ai-sdk-adapter'
 import {
   addableBots,
   answer,
+  assertOwnersWord,
   channelId,
   label,
   memberChannel,
@@ -129,6 +130,8 @@ async function withFiles(
  */
 async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof create>) {
   const self = await owner(ctx)
+
+  await assertOwnersWord(ctx, self)
   const people = await teammates(ctx, input.people)
   const speaker = await speakingBot(self)
   const agents = await addableBots(ctx, self.userId, input.agents ?? [], speaker.sessionId)
@@ -144,7 +147,7 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   })
   // Named, it is a group: with only its owner and one Bot it would be the Bot's own chat.
   await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
-  for (const id of [speaker.sessionId, ...agents]) await addChannelAgent(sessionId, id)
+  for (const id of [speaker.sessionId, ...agents]) await addChannelAgent(sessionId, id, self.userId)
   // The owner is already in their own channel.
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
   const channel = await inviteToConversation(ctx.teamId, sessionId, self.userId, invitees)

@@ -217,6 +217,10 @@ describe('agents in a channel', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ agents: [{ sessionId: 'teammate-public' }] })
+    // A guest here: its owner is not in this chat, so it answers only while public.
+    expect((await agentConversations().findOne({ sessionId: channelId }))?.guestAgentIds).toEqual([
+      'teammate-public',
+    ])
     // Made private again, it is its owner's to bring in once more.
     await seedAgent('teammate-private', TEAMMATE)
     expect(
