@@ -159,6 +159,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		000000000000000000000603 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000100000000;
+			remoteInfo = "nuphos-ios";
+		};
 		000000000000000000000403 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 000000000000000000000000 /* Project object */;
@@ -198,6 +205,7 @@
 
 /* Begin PBXFileReference section */
 		000000000000000000000401 /* nuphos-iosUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "nuphos-iosUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000601 /* nuphos-iosTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "nuphos-iosTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000120 /* nuphos-ios.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "nuphos-ios.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000301 /* NuphosWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NuphosWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000501 /* NuphosNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NuphosNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -233,6 +241,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		000000000000000000000610 /* nuphos-iosTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "nuphos-iosTests";
+			sourceTree = "<group>";
+		};
 		000000000000000000000410 /* UITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = UITests;
@@ -281,6 +294,11 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		000000000000000630000000 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 		000000000000000430000000 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
@@ -317,6 +335,7 @@
 				000000000000000000000320 /* Shared */,
 				000000000000000000000420 /* ShareSupport */,
 				000000000000000000000410 /* UITests */,
+				000000000000000000000610 /* nuphos-iosTests */,
 				000000000000000000000510 /* NuphosNotifications */,
 				000000000000000000000520 /* BotAvatars */,
 				000000000000000000000020 /* Products */,
@@ -330,6 +349,7 @@
 				000000000000000000000301 /* NuphosWidgets.appex */,
 				A1022A000000000000000401 /* NuphosShare.appex */,
 				000000000000000000000401 /* nuphos-iosUITests.xctest */,
+				000000000000000000000601 /* nuphos-iosTests.xctest */,
 				000000000000000000000501 /* NuphosNotifications.appex */,
 			);
 			name = Products;
@@ -338,6 +358,27 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		000000000000000600000000 /* nuphos-iosTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000610000000 /* Build configuration list for PBXNativeTarget "nuphos-iosTests" */;
+			buildPhases = (
+				000000000000000620000000 /* Sources */,
+				000000000000000630000000 /* Frameworks */,
+				000000000000000640000000 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				000000000000000000000604 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				000000000000000000000610 /* nuphos-iosTests */,
+			);
+			name = "nuphos-iosTests";
+			productName = "nuphos-iosTests";
+			productReference = 000000000000000000000601 /* nuphos-iosTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		000000000000000400000000 /* nuphos-iosUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 000000000000000410000000 /* Build configuration list for PBXNativeTarget "nuphos-iosUITests" */;
@@ -459,6 +500,10 @@
 					000000000000000500000000 = {
 						CreatedOnToolsVersion = 27.1;
 					};
+					000000000000000600000000 = {
+						CreatedOnToolsVersion = 27.1;
+						TestTargetID = 000000000000000100000000;
+					};
 				};
 			};
 			buildConfigurationList = 000000000000000010000000 /* Build configuration list for PBXProject "nuphos-ios" */;
@@ -493,11 +538,17 @@
 				A1022A000000000400000000 /* NuphosShare */,
 				000000000000000400000000 /* nuphos-iosUITests */,
 				000000000000000500000000 /* NuphosNotifications */,
+				000000000000000600000000 /* nuphos-iosTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		000000000000000640000000 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 		000000000000000440000000 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
@@ -521,6 +572,11 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		000000000000000620000000 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 		000000000000000420000000 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
@@ -544,6 +600,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		000000000000000000000604 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 000000000000000100000000 /* nuphos-ios */;
+			targetProxy = 000000000000000000000603 /* PBXContainerItemProxy */;
+		};
 		000000000000000000000404 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 000000000000000100000000 /* nuphos-ios */;
@@ -564,6 +625,46 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		000000000000000611000000 /* Debug configuration for PBXNativeTarget "nuphos-iosTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6T873K59LQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.nuphos.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/nuphos-ios.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/nuphos-ios";
+			};
+			name = Debug;
+		};
+		000000000000000612000000 /* Release configuration for PBXNativeTarget "nuphos-iosTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6T873K59LQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.nuphos.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/nuphos-ios.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/nuphos-ios";
+			};
+			name = Release;
+		};
 		000000000000000411000000 /* Debug configuration for PBXNativeTarget "nuphos-iosUITests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -921,6 +1022,14 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		000000000000000610000000 /* Build configuration list for PBXNativeTarget "nuphos-iosTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000611000000 /* Debug configuration for PBXNativeTarget "nuphos-iosTests" */,
+				000000000000000612000000 /* Release configuration for PBXNativeTarget "nuphos-iosTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
 		000000000000000410000000 /* Build configuration list for PBXNativeTarget "nuphos-iosUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

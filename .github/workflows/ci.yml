@@ -132,6 +132,7 @@ jobs:
       desktop_package: ${{ steps.filter.outputs.desktop_package }}
       ios: ${{ steps.filter.outputs.ios == 'true' && steps.bump.outputs.version_only != 'true' }}
       cli: ${{ steps.filter.outputs.cli }}
+      cli_macos: ${{ steps.filter.outputs.cli_macos }}
       openab: ${{ steps.filter.outputs.openab }}
       skill_install: ${{ steps.filter.outputs.skill_install }}
       dev_scripts: ${{ steps.filter.outputs.dev_scripts }}
@@ -198,13 +199,15 @@ jobs:
               - 'apps/desktop/build/**'
               - 'apps/desktop/scripts/**'
               - 'apps/desktop/patches/**'
-              - '.github/workflows/ci.yml'
+            # The Mac filters leave out this workflow: an edit to it alone reaches the Mac
+            # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
-              - '.github/workflows/ci.yml'
             cli:
               - 'apps/cli/**'
               - '.github/workflows/ci.yml'
+            cli_macos:
+              - 'apps/cli/**'
             openab:
               - 'apps/runtime/openab/**'
               - '.github/workflows/ci.yml'
@@ -344,26 +347,94 @@ jobs:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    # A hung run has held a Mac for hours.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: Test runtime observations
-        run: bash apps/ios/tests/run.sh
-      - name: Build for iOS Simulator
+      # The simulator boots after the build, not beside it: beside a booting simulator the build
+      # took 25 minutes (runs 47081333286, 47087424302), where it alone takes about 8.
+      # Only the arch this Mac's simulator runs: a generic destination builds x86_64 too.
+      - name: Build for testing on the iOS Simulator
         working-directory: apps/ios
         run: |
           set -euo pipefail
           xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build -quiet
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
+      - name: Boot an iPhone simulator
+        run: |
+          set -euo pipefail
+          type=$(xcrun simctl list devicetypes | sed -n 's/^iPhone 17 Pro (\(.*\))$/\1/p' | head -1)
+          # The newest iOS that runs that iPhone, as ios-ui.yml picks it.
+          runtime=$(xcrun simctl list runtimes -j | node -e '
+            const ios = JSON.parse(require("fs").readFileSync(0, "utf8")).runtimes
+              .filter((r) => r.isAvailable && r.identifier.includes("SimRuntime.iOS"))
+              .filter((r) => r.supportedDeviceTypes.some((d) => d.name === "iPhone 17 Pro"))
+              .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
+            console.log(ios.at(-1).identifier)')
+          udid=$(xcrun simctl create unit "$type" "$runtime")
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          echo "$udid" > "$RUNNER_TEMP/simulator"
+      # The nuphos-iosTests target: suites that need only the app, in Swift Testing. They run on
+      # the booted simulator itself: parallel testing first clones it, about 3 minutes a step.
+      - name: Unit tests
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
+            -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
+            -only-testing:nuphos-iosTests -skip-testing:nuphos-iosTests/PreviewIsolationTests \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building
+      # Preview mode, once installed, holds for the life of the process: it moves the API host,
+      # blocks the network and turns off the launch cache. Every other suite runs in the
+      # same process and at the same time, so this one gets a process of its own. The suite skips
+      # itself without TEST_RUNNER_NUPHOS_PREVIEW_ISOLATION, so a skip here must fail the step.
+      - name: Preview isolation tests
+        working-directory: apps/ios
+        env:
+          TEST_RUNNER_NUPHOS_PREVIEW_ISOLATION: '1'
+        run: |
+          set -euo pipefail
+          xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug \
+            -destination "id=$(cat "$RUNNER_TEMP/simulator")" -derivedDataPath build \
+            -only-testing:nuphos-iosTests/PreviewIsolationTests -resultBundlePath "$RUNNER_TEMP/preview.xcresult" \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/preview.xcresult" |
+            node -e '
+              const s = JSON.parse(require("fs").readFileSync(0, "utf8"))
+              console.log(`passed ${s.passedTests}, skipped ${s.skippedTests}, failed ${s.failedTests}`)
+              if (!(s.passedTests > 0) || s.skippedTests) process.exit(1)'
       # A string added in code without a catalog entry would ship untranslated.
       - name: Check that the string catalog matches the code
         working-directory: apps/ios
         run: |
           bash tests/sync-strings.sh build
           git diff --exit-code Shared/Localizable.xcstrings
+
+  # The suites run.sh still compiles one by one with swiftc. They get a Mac of their own: after
+  # the simulator build and tests (about 18 minutes) they ran past the 35-minute limit (run
+  # 47093656658), and beside the build on one Mac they doubled both (run 47070202673).
+  ios-suites:
+    name: iOS (Mac Catalyst and script suites)
+    needs: changes
+    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.ios == 'true') }}
+    runs-on: xcode-27
+    concurrency:
+      group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios-suites
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Test the Mac Catalyst and script suites
+        run: bash apps/ios/tests/run.sh
 
   cli:
     name: CLI (fmt + clippy + test)
@@ -408,7 +479,7 @@ jobs:
     name: CLI (macOS clippy + test)
     needs: changes
     # Not in the merge queue: each PR already passed it, and macOS runners are scarce.
-    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli == 'true') }}
+    if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli_macos == 'true') }}
     runs-on: macos-15
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-cli-macos
@@ -1708,6 +1779,7 @@ jobs:
       - dco
       - changes
       - ios
+      - ios-suites
       - cli
       - cli-macos
       - skill-install
@@ -1741,7 +1813,7 @@ jobs:
           # The checks the main ruleset required one by one before this job replaced them, and the
           # ones folded in from their own workflows since.
           REQUIRED: >-
-            ["format", "changes", "ios", "cli", "backend", "desktop", "dev-scripts",
+            ["format", "changes", "ios", "ios-suites", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
             "desktop-checks", "android", "android-device", "deploy", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
