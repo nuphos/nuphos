@@ -8,6 +8,7 @@ import { ChatSummaryPanel } from '../../components/agent/summary/ChatSummaryPane
 import { ChatSummaryToggle } from '../../components/agent/summary/ChatSummaryToggle'
 import { useSessionInputRequests } from '../../components/agent/summary/useSessionInputRequests'
 import { SkeletonReveal } from '../../components/SkeletonReveal'
+import { HeaderEdge } from '../../components/ui/header-edge'
 import { useDetailSidebarTransition } from '../../hooks/useDetailSidebarTransition'
 import { t } from '../../i18n'
 import { setChatSummaryDocked } from '../../lib/chatSummaryPanel'
@@ -120,7 +121,7 @@ function BotTaskBody({
           pendingCount={inputQueue.requests.length}
         />
       </header>
-      <div data-takeover-area className="relative flex min-h-0 flex-1">
+      <HeaderEdge className="relative flex min-h-0 flex-1">
         <SkeletonReveal
           ready={settled}
           skeleton={<TaskSkeleton />}
@@ -161,7 +162,7 @@ function BotTaskBody({
           requestsLoaded={inputQueue.loaded}
           requestsFailed={inputQueue.failed}
         />
-      </div>
+      </HeaderEdge>
     </section>
   )
 }

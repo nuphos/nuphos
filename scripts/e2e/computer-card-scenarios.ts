@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import { heldMisfit } from './computer-card-fit.ts'
 import { artifacts, until } from './processes.ts'
 import { startSecondComputer } from './second-computer.ts'
 import { fixtureBundle } from './tunnel-scenarios.ts'
@@ -201,15 +202,45 @@ export const computerCardScenarios: Scenario[] = [
         await page.mouse.move(box.x + box.width / 3, box.y + box.height / 3)
         await until('a pointer event to reach the computer', async () => pointers() > before)
         await page.screenshot({ path: join(artifacts, 'computer-card-2-in-control.png') })
+        const chatMisfit = await heldMisfit(card.last())
+
+        if (chatMisfit) throw new Error(`Take over in a chat does not fill its view: ${chatMisfit}`)
+
+        // #5828: another view in front hands the desktop back. The chat stays mounted out of
+        // sight, and a desktop held there would leave the agent paused with nothing on screen.
+        await page.getByRole('tab', { name: 'Inbox' }).click()
+        await until(
+          'the hidden chat to hand the desktop back',
+          async () => (await page.getByText('You’re in control').count()) === 0,
+        )
+
+        // #5827: Take over from the Inbox fills the Inbox's view, not the whole window.
+        await page.locator('[data-inbox-question]', { hasText: QUESTION }).first().click()
+        const inboxCard = page.locator(`[data-decision-question="${QUESTION}"]:visible`).last()
+
+        await until('the card in the Inbox to go live', () =>
+          inboxCard.getByRole('button', { name: 'Take over' }).isEnabled(),
+        )
+        await inboxCard.getByRole('button', { name: 'Take over' }).click()
+        await page.getByText('You’re in control').filter({ visible: true }).waitFor()
+        const inboxMisfit = await heldMisfit(inboxCard)
+
+        await page.screenshot({ path: join(artifacts, 'computer-card-3-inbox-in-control.png') })
+        if (inboxMisfit)
+          throw new Error(`Take over in the Inbox does not fill its view: ${inboxMisfit}`)
 
         // I'm done, under the held desktop: it is handed back and the question answered. The
         // fixture agent's call is no transcript part, so the card leaves with the open question
-        // and the answer's row says it was handed back.
-        await page.getByRole('button', { name: 'I’m done' }).first().click()
+        // and the answer's row, back in the chat, says it was handed back.
+        await page
+          .getByRole('button', { name: 'I’m done' })
+          .filter({ visible: true })
+          .first()
+          .click()
+        await page.getByRole('tab', { name: 'Tasks' }).click()
         await page.getByText(/I.m done \(handed back after \S+\)/u).waitFor({ timeout: 30_000 })
         if ((await page.getByText('You’re in control').count()) > 0)
           throw new Error('The desktop is still held after I’m done')
-        await page.screenshot({ path: join(artifacts, 'computer-card-3-handed-back.png') })
 
         // #5557: in a Bot chat, Take over fills that chat's pane too, not the whole window, where
         // the transcript's faded edge cut it off.
@@ -243,39 +274,7 @@ export const computerCardScenarios: Scenario[] = [
         )
         await botCard.getByRole('button', { name: 'Take over' }).click()
         await page.getByText('You’re in control').waitFor()
-        // The held desktop is exactly the pane, with its bar and I'm done inside it.
-        const misfit = await botCard.evaluate((card) => {
-          const area = card.closest('[data-takeover-area]')?.getBoundingClientRect()
-          const bar = [...card.querySelectorAll('span')].find(
-            (each) => each.textContent === 'You’re in control',
-          )
-          const held = bar?.closest('.fixed')?.getBoundingClientRect()
-          const done = [...card.querySelectorAll('.fixed button')].find(
-            (each) => each.textContent === 'I’m done',
-          )
-          const inside = (box: DOMRect | undefined) =>
-            !!box &&
-            !!area &&
-            box.left >= area.left &&
-            box.right <= area.right &&
-            box.top >= area.top &&
-            box.bottom <= area.bottom
-          const near = (a: number, b: number) => Math.abs(a - b) <= 1
-
-          if (!area) return `the held desktop ${JSON.stringify(held)} has no take over area to fill`
-          if (
-            !held ||
-            !near(held.left, area.left) ||
-            !near(held.top, area.top) ||
-            !near(held.width, area.width) ||
-            !near(held.height, area.height)
-          )
-            return `the held desktop ${JSON.stringify(held)} is not the pane ${JSON.stringify(area)}`
-          if (!inside(bar?.getBoundingClientRect())) return 'the bar is outside the pane'
-          if (!inside(done?.getBoundingClientRect())) return 'I’m done is outside the pane'
-
-          return ''
-        })
+        const misfit = await heldMisfit(botCard)
 
         await page.screenshot({ path: join(artifacts, 'computer-card-4-bot-in-control.png') })
         if (misfit) throw new Error(`Take over in a Bot chat does not fill its pane: ${misfit}`)

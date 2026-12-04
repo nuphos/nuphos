@@ -51,7 +51,7 @@ const { ComputerCard } = await import('./ComputerCard')
 const { CardConversationContext, ConnectCardContext } = await import('./connectCardContext')
 const { DecisionAnswersContext } = await import('./decisionAnswers')
 
-function setUpDom() {
+function setUpDom(resizeObserver?: typeof ResizeObserver) {
   const dom = new Window()
   const values = {
     window: dom,
@@ -59,7 +59,7 @@ function setUpDom() {
     HTMLElement: dom.HTMLElement,
     Element: dom.Element,
     Node: dom.Node,
-    ResizeObserver: dom.ResizeObserver,
+    ResizeObserver: resizeObserver ?? dom.ResizeObserver,
     IS_REACT_ACT_ENVIRONMENT: true,
   }
 
@@ -70,15 +70,26 @@ function setUpDom() {
 }
 
 const desktop = { deviceId: 'box-1', display: 2, title: 'Studio Box' }
+const noop = () => null
 
 async function renderCard(
   recorded?: RecordedAnswer,
   state: CardAnswerState = 'open',
   shown = desktop,
+  options: { area?: boolean; resizeObserver?: typeof ResizeObserver } = {},
 ) {
-  const dom = setUpDom()
+  const dom = setUpDom(options.resizeObserver)
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
+  const card = createElement(ComputerCard, {
+    toolCallId: 'call-1',
+    question: 'Sign in to the staging dashboard',
+    body: 'Use your own account; I will continue from there.',
+    desktop: shown,
+    state,
+  })
+  // Every view draws the area under its header with HeaderEdge, which sizes the held desktop.
+  const content = options.area ? createElement('div', { className: 'header-edge' }, card) : card
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
@@ -100,17 +111,7 @@ async function renderCard(
         createElement(
           DecisionAnswersContext.Provider,
           { value: new Map(recorded ? [['call-1', recorded]] : []) },
-          createElement(
-            ConnectCardContext.Provider,
-            { value: ctx },
-            createElement(ComputerCard, {
-              toolCallId: 'call-1',
-              question: 'Sign in to the staging dashboard',
-              body: 'Use your own account; I will continue from there.',
-              desktop: shown,
-              state,
-            }),
-          ),
+          createElement(ConnectCardContext.Provider, { value: ctx }, content),
         ),
       ),
     ),
@@ -337,6 +338,89 @@ test('a card for the screen this window is on streams nothing, and asks for the 
   assert.ok(box.button('Take over'))
   await box.unmount()
   here = undefined
+})
+
+test('Take over fills the view under its header, not the whole window', async () => {
+  holds.length = 0
+  phase = { kind: 'connected' }
+  const card = await renderCard(undefined, 'open', desktop, { area: true })
+  const area = card.container.querySelector('.header-edge') as unknown as HTMLElement
+  const view = {
+    left: 256,
+    top: 52,
+    width: 1136,
+    height: 820,
+    right: 1392,
+    bottom: 872,
+    x: 256,
+    y: 52,
+    toJSON: () => ({}),
+  }
+
+  // The Inbox beside the sidebar: the area under its toolbar, not the whole window.
+  Object.defineProperty(area, 'getBoundingClientRect', { configurable: true, value: () => view })
+  await card.click('Take over')
+  const overlay = card.container.querySelector('.fixed') as unknown as HTMLElement
+  const bar = overlay.firstElementChild as unknown as HTMLElement
+
+  assert.deepEqual(
+    {
+      top: overlay.style.top,
+      left: overlay.style.left,
+      width: overlay.style.width,
+      height: overlay.style.height,
+    },
+    { top: '52px', left: '256px', width: '1136px', height: '820px' },
+  )
+  assert.notEqual(overlay.style.inset, '0px', 'no full-window fallback')
+  // Clear of the dock toggle that sits over the Inbox's top-right corner.
+  assert.ok(bar.classList.contains('pr-[var(--dock-toggle-pad)]'))
+  await card.unmount()
+})
+
+test('a view hidden after Take over hands the desktop back', async () => {
+  holds.length = 0
+  phase = { kind: 'connected' }
+  let resize: ResizeObserverCallback | undefined
+
+  class ManualResizeObserver {
+    constructor(callback: ResizeObserverCallback) {
+      resize = callback
+    }
+    observe = noop
+    unobserve = noop
+    disconnect = noop
+  }
+
+  const card = await renderCard(undefined, 'open', desktop, {
+    area: true,
+    resizeObserver: ManualResizeObserver as unknown as typeof ResizeObserver,
+  })
+  const area = card.container.querySelector('.header-edge') as unknown as HTMLElement
+  let view = {
+    left: 256,
+    top: 52,
+    width: 1136,
+    height: 820,
+    right: 1392,
+    bottom: 872,
+    x: 256,
+    y: 52,
+    toJSON: () => ({}),
+  }
+
+  Object.defineProperty(area, 'getBoundingClientRect', { configurable: true, value: () => view })
+  await card.click('Take over')
+  assert.deepEqual(holds, [true])
+  assert.match(card.container.textContent ?? '', /You’re in control/)
+
+  // Switching to the Inbox keeps the chat mounted but hides its zero-width area.
+  view = { ...view, width: 0, right: 256 }
+  await act(() => resize?.([], {} as ResizeObserver))
+  assert.deepEqual(holds, [true, false])
+  assert.doesNotMatch(card.container.textContent ?? '', /You’re in control/)
+  assert.equal(card.container.querySelector('.fixed'), null)
+  await card.unmount()
 })
 
 test('the screen of the CLI running on this machine is this window’s own too', async () => {

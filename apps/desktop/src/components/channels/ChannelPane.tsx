@@ -174,7 +174,7 @@ export function ChannelPane({
         onOpenNuphosLink={onOpenNuphosLink}
         onOpenComputers={onOpenAgentSettings}
       />
-      <HeaderEdge data-takeover-area className="relative flex min-h-0 flex-1">
+      <HeaderEdge className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             ref={scrollRef}
