@@ -483,8 +483,11 @@ starting one, in the console or from Nuphos, stops any sign-in already running.
 - **Codex:** the app shows a device code to enter on the ChatGPT page.
 - **Grok Build:** the app shows a device code to confirm on the xAI page.
 - **Antigravity:** the app opens Google's sign-in page. Google then sends the browser
-  to `http://127.0.0.1:<port>/…`, which does not load because that address is inside
-  the container; paste the whole address into the app and it is delivered there.
+  to `https://antigravity.google/oauth-callback?…`; paste the code that page shows, or
+  its whole address, into the app, and `agy acp --login` reads the code from either.
+  Images with an older CLI send the browser to `http://127.0.0.1:<port>/…` instead,
+  which does not load because that address is inside the container; paste the whole
+  address and it is delivered there.
 - **Claude Code:** the app opens Claude's sign-in page. After you approve, that page
   shows a code; paste it into the app. The code reaches `claude auth login` in the
   container through the operator channel (`_openab/runtime/login/input`).

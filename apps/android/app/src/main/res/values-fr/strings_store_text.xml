@@ -13,6 +13,8 @@
     <string name="storetext_connectors_auth_other_team">L’autorisation appartient à une autre équipe ou n’est plus permise.</string>
     <string name="storetext_connectors_auth_missing">L’autorisation est revenue, mais le connecteur attendu est absent. Actualisez et vérifiez les connecteurs.</string>
     <string name="storetext_connectors_auth_unconfirmed">Impossible de confirmer l’autorisation. Actualisez et vérifiez les connecteurs avant de recommencer.</string>
+    <string name="storetext_personal_credential_mismatch">Le fournisseur a renvoyé une demande qui ne correspond pas. Veuillez réessayer.</string>
+    <string name="storetext_personal_credential_no_code">Le fournisseur a renvoyé une réponse sans code de confirmation. Veuillez réessayer.</string>
     <string name="storetext_connectors_linked_slack">Canaux Slack associés</string>
     <plurals name="storetext_connectors_linked_channels">
         <item quantity="one">%1$d canal associé</item>
