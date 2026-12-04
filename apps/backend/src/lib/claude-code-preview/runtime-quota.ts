@@ -7,6 +7,7 @@ import { normalizeGrokUsage } from './runtime-quota-grok'
 import { recordRuntimeQuotaSample } from './runtime-quota-history'
 import { probeRuntimeQuota } from './runtime-quota-probe'
 import { clampPercent, codexWindowLabel, onCodexCredits, unavailable } from './runtime-quota-shape'
+import { normalizeWindowsUsage } from './runtime-quota-windows'
 import { RuntimeCapabilityError } from './team-openab-runtime'
 
 import type { RuntimeInstance } from './runtime-instances'
@@ -142,10 +143,27 @@ export function normalizeCodexUsage(
   }
 }
 
+/** Pi reports the subscription it is signed in to: the device names it and sends that provider's own answer. */
+export function normalizePiUsage(
+  instance: RuntimeInstance,
+  body: unknown,
+  fetchedAt: string,
+): RuntimeQuota {
+  const { via, usage } = (body ?? {}) as { via?: unknown; usage?: unknown }
+
+  if (via === 'anthropic') return normalizeClaudeUsage(instance, usage, fetchedAt)
+  if (via === 'openai-codex') return normalizeCodexUsage(instance, usage, fetchedAt)
+
+  return unavailable(instance, fetchedAt, 'Unrecognized usage response')
+}
+
 const NORMALIZE = {
   'claude-code': normalizeClaudeUsage,
   codex: normalizeCodexUsage,
   grok: normalizeGrokUsage,
+  hermes: normalizeWindowsUsage,
+  dsh: normalizeWindowsUsage,
+  pi: normalizePiUsage,
 } as const
 
 export type RuntimeQuotaDeps = {

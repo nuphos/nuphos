@@ -5,7 +5,9 @@ import {
   fetchRuntimeQuota,
   normalizeClaudeUsage,
   normalizeCodexUsage,
+  normalizePiUsage,
 } from './runtime-quota'
+import { normalizeWindowsUsage } from './runtime-quota-windows'
 import {
   parseQuotaReading,
   RUNTIME_QUOTA_SENTINEL,
@@ -428,4 +430,51 @@ test('an agent on your own computer keeps its readings in the history like any o
   // No instant to key it by, so nothing is kept rather than a row per poll.
   await fetchRuntimeQuota('t', onOwnComputer(usage), Date.now, { ...deps, record })
   expect(recorded).toEqual(['local-1@2026-09-15T12:00:00.000Z'])
+})
+
+test('normalizes the windows Hermes and DeepSeek Harness report', () => {
+  const hermes: RuntimeInstance = { ...claude, id: 'h-1', provider: 'hermes', label: 'Hermes' }
+
+  expect(
+    normalizeWindowsUsage(
+      hermes,
+      {
+        plan: 'Plus',
+        windows: [
+          { label: 'Session', used_percent: 37, resets_at: '2026-09-15T14:30:00+00:00' },
+          { label: 'Weekly', used_percent: 120, resets_at: null },
+        ],
+      },
+      fetchedAt,
+    ),
+  ).toMatchObject({
+    available: true,
+    plan: 'Plus',
+    windows: [
+      { label: 'Session', usedPercent: 37, resetsAt: '2026-09-15T14:30:00+00:00' },
+      { label: 'Weekly', usedPercent: 100, resetsAt: null },
+    ],
+  })
+  expect(normalizeWindowsUsage(hermes, { windows: [] }, fetchedAt).available).toBe(false)
+  expect(normalizeWindowsUsage(hermes, 'nope', fetchedAt).available).toBe(false)
+})
+
+test('Pi reports the usage of the subscription it is signed in to', () => {
+  const pi: RuntimeInstance = { ...claude, id: 'pi-1', provider: 'pi', label: 'Pi' }
+
+  expect(
+    normalizePiUsage(
+      pi,
+      { via: 'anthropic', usage: { seven_day: { utilization: 12, resets_at: null } } },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'seven_day', usedPercent: 12 }])
+  expect(
+    normalizePiUsage(
+      pi,
+      { via: 'openai-codex', usage: { rate_limit: { primary_window: { used_percent: 5 } } } },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'primary', usedPercent: 5 }])
+  expect(normalizePiUsage(pi, { via: 'xai', usage: {} }, fetchedAt).available).toBe(false)
 })

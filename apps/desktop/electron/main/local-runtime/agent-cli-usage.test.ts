@@ -177,3 +177,109 @@ test('a Grok that is signed out or missing reports nothing', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("reads Hermes's own usage windows and reports nothing when it fails", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'usage-hermes-'))
+  const bin = path.join(dir, 'hermes')
+  const script = (body: string) =>
+    writeFileSync(bin, `#!${process.execPath}\n${body}\n`, { mode: 0o755 })
+
+  try {
+    script(
+      "console.log(JSON.stringify({ args: process.argv.slice(2), windows: [{ label: 'Weekly', used_percent: 12, resets_at: null }] }))",
+    )
+    assert.deepEqual(await readAgentUsage('hermes', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }), {
+      args: ['usage', '--json'],
+      windows: [{ label: 'Weekly', used_percent: 12, resets_at: null }],
+    })
+    script('process.exit(1)')
+    assert.equal(
+      await readAgentUsage('hermes', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }),
+      undefined,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('reads DeepSeek Harness usage on an OpenCode Go key only', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'usage-dsh-'))
+  const seen: { url?: string; auth?: string } = {}
+
+  mkdirSync(path.join(home, '.dsh'))
+  stubFetch((url, headers) => {
+    seen.url = url
+    seen.auth = headers.authorization
+
+    return Response.json({
+      usage: {
+        rolling: { percent: 40, resetsAt: '2026-12-04T18:00:00Z' },
+        weekly: { percent: 7 },
+      },
+    })
+  })
+  try {
+    writeFileSync(
+      path.join(home, '.dsh', '.credentials.yaml'),
+      'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-d\n',
+    )
+    assert.equal(await readAgentUsage('dsh', { HOME: home }), undefined)
+    assert.equal(seen.url, undefined)
+
+    writeFileSync(
+      path.join(home, '.dsh', '.credentials.yaml'),
+      'version: 1\nrefs:\n  OPENCODE_API_KEY: "oc-key"\n',
+    )
+    assert.deepEqual(await readAgentUsage('dsh', { HOME: home }), {
+      windows: [
+        { label: 'Rolling window', used_percent: 40, resets_at: '2026-12-04T18:00:00Z' },
+        { label: 'Weekly', used_percent: 7, resets_at: null },
+      ],
+    })
+    assert.equal(seen.url, 'https://opencode.ai/zen/go/v1/usage')
+    assert.equal(seen.auth, 'Bearer oc-key')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("reads Pi's usage from the subscription its default provider is signed in to", async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'usage-pi-'))
+  const dir = path.join(home, '.pi', 'agent')
+  const seen: { url?: string; account?: string } = {}
+  const sign = (settings: unknown, auth: unknown) => {
+    writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(settings))
+    writeFileSync(path.join(dir, 'auth.json'), JSON.stringify(auth))
+  }
+
+  mkdirSync(dir, { recursive: true })
+  stubFetch((url, headers) => {
+    seen.url = url
+    seen.account = headers['chatgpt-account-id']
+
+    return Response.json({ plan_type: 'plus' })
+  })
+  try {
+    sign(
+      { defaultProvider: 'openai-codex' },
+      { 'openai-codex': { type: 'oauth', access: 'tok', accountId: 'acct' } },
+    )
+    assert.deepEqual(await readAgentUsage('pi', { HOME: home }), {
+      via: 'openai-codex',
+      usage: { plan_type: 'plus' },
+    })
+    assert.equal(seen.url, 'https://chatgpt.com/backend-api/wham/usage')
+    assert.equal(seen.account, 'acct')
+
+    sign({ defaultProvider: 'anthropic' }, { anthropic: { type: 'oauth', access: 'tok' } })
+    assert.equal((await readAgentUsage('pi', { HOME: home })) !== undefined, true)
+    assert.equal(seen.url, 'https://api.anthropic.com/api/oauth/usage')
+
+    seen.url = undefined
+    sign({ defaultProvider: 'openai' }, { openai: { type: 'api_key', key: 'sk' } })
+    assert.equal(await readAgentUsage('pi', { HOME: home }), undefined)
+    assert.equal(seen.url, undefined)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})

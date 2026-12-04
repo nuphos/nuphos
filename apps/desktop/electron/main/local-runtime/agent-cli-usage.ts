@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { GROK_BILLING } from '../../../../backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
@@ -10,10 +11,12 @@ import type { LocalAgentProvider } from './providers.ts'
 
 const USAGE_TIMEOUT_MS = 10_000
 const MAX_USAGE_CHARS = 200_000
+// Hermes starts Python and reads its own credential pool before it asks.
+const HERMES_TIMEOUT_MS = 20_000
 
 type UsageRequest = { url: string; headers: Record<string, string> }
 
-async function codexUsageRequest(
+async function codexLoginRequest(
   home: string,
   env: NodeJS.ProcessEnv,
 ): Promise<UsageRequest | null> {
@@ -21,12 +24,18 @@ async function codexUsageRequest(
   const tokens = auth?.tokens as { access_token?: unknown; account_id?: unknown } | undefined
 
   if (typeof tokens?.access_token !== 'string' || !tokens.access_token) return null
-  const account = typeof tokens.account_id === 'string' ? tokens.account_id : ''
 
+  return codexUsageRequest(
+    tokens.access_token,
+    typeof tokens.account_id === 'string' ? tokens.account_id : '',
+  )
+}
+
+function codexUsageRequest(token: string, account: string): UsageRequest {
   return {
     url: 'https://chatgpt.com/backend-api/wham/usage',
     headers: {
-      authorization: `Bearer ${tokens.access_token}`,
+      authorization: `Bearer ${token}`,
       ...(account ? { 'chatgpt-account-id': account } : {}),
     },
   }
@@ -41,12 +50,13 @@ async function claudeUsageRequest(
 
   if (typeof oauth?.accessToken !== 'string' || !oauth.accessToken) return null
 
+  return anthropicUsageRequest(oauth.accessToken)
+}
+
+function anthropicUsageRequest(token: string): UsageRequest {
   return {
     url: 'https://api.anthropic.com/api/oauth/usage',
-    headers: {
-      authorization: `Bearer ${oauth.accessToken}`,
-      'anthropic-beta': 'oauth-2025-04-20',
-    },
+    headers: { authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' },
   }
 }
 
@@ -58,7 +68,7 @@ function usageRequest(
 ): Promise<UsageRequest | null> {
   const home = homeOf(env)
 
-  if (provider === 'codex') return codexUsageRequest(home, env)
+  if (provider === 'codex') return codexLoginRequest(home, env)
   if (provider === 'claude-code') return claudeUsageRequest(home, env)
 
   return Promise.resolve(null)
@@ -95,6 +105,80 @@ process.stdout.write(JSON.stringify(await grokBilling(process.env.NUPHOS_AGENT_E
   })
 }
 
+/** Hermes answers `hermes usage --json` for the provider it is set to use: windows with a
+ *  percent used and a reset time, or a failure with nothing on stdout. */
+function readHermesUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
+  return new Promise((resolve) => {
+    execFile(
+      env.NUPHOS_AGENT_EXECUTABLE || 'hermes',
+      ['usage', '--json'],
+      { env, timeout: HERMES_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS, windowsHide: true },
+      (error, stdout) => {
+        try {
+          resolve(error ? undefined : (JSON.parse(stdout) as unknown))
+        } catch {
+          resolve(undefined)
+        }
+      },
+    )
+  })
+}
+
+/** DeepSeek Harness has a quota only on an OpenCode Go key, whose usage endpoint reports
+ *  rolling, weekly and monthly percent used. A DeepSeek key or account is a money balance. */
+async function readDshUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
+  const file = path.join(homeOf(env), '.dsh', '.credentials.yaml')
+  const key = /^\s*OPENCODE_API_KEY:\s*["']?([^\s"']+)/mu.exec(
+    await readFile(file, 'utf8').catch(() => ''),
+  )?.[1]
+  const body = (await fetchUsage(
+    key
+      ? { url: 'https://opencode.ai/zen/go/v1/usage', headers: { authorization: `Bearer ${key}` } }
+      : null,
+  )) as
+    { usage?: Record<string, { percent?: unknown; resetsAt?: unknown } | undefined> } | undefined
+  const windows = [
+    ['rolling', 'Rolling window'],
+    ['weekly', 'Weekly'],
+    ['monthly', 'Monthly'],
+  ].flatMap(([id, label]) => {
+    const window = body?.usage?.[id as string]
+
+    return typeof window?.percent === 'number'
+      ? [
+          {
+            label,
+            used_percent: window.percent,
+            resets_at: typeof window.resetsAt === 'string' ? window.resetsAt : null,
+          },
+        ]
+      : []
+  })
+
+  return windows.length ? { windows } : undefined
+}
+
+/** Pi reads the subscription its default provider is signed in to; a key or any other
+ *  provider has no quota to read. */
+async function readPiUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
+  const agentDir = path.join(homeOf(env), '.pi', 'agent')
+  const provider = (await readJson(path.join(agentDir, 'settings.json')))?.defaultProvider
+  const credential = (await readJson(path.join(agentDir, 'auth.json')))?.[String(provider)] as
+    { type?: unknown; access?: unknown; accountId?: unknown } | undefined
+
+  if (credential?.type !== 'oauth' || typeof credential.access !== 'string') return
+  const account = typeof credential.accountId === 'string' ? credential.accountId : ''
+  const request =
+    provider === 'anthropic'
+      ? anthropicUsageRequest(credential.access)
+      : provider === 'openai-codex'
+        ? codexUsageRequest(credential.access, account)
+        : null
+  const usage = await fetchUsage(request)
+
+  return usage === undefined ? undefined : { via: provider, usage }
+}
+
 /** Asks the provider what is left of this computer's own account. It runs here,
  *  not in Nuphos, because the credential is here — and because the rate limit it
  *  spends is this person's, not a shared one. Every failure reports nothing:
@@ -105,8 +189,14 @@ export async function readAgentUsage(
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
   if (provider === 'grok') return readGrokUsage(env)
-  const request = await usageRequest(provider, env)
+  if (provider === 'hermes') return readHermesUsage(env)
+  if (provider === 'dsh') return readDshUsage(env)
+  if (provider === 'pi') return readPiUsage(env)
 
+  return fetchUsage(await usageRequest(provider, env))
+}
+
+async function fetchUsage(request: UsageRequest | null): Promise<unknown> {
   if (!request) return
   try {
     const response = await fetch(request.url, {
