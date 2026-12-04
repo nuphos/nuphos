@@ -10,6 +10,7 @@ import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import * as executionState from '../session-execution-state'
 
+import { channelInviteToolModule } from './channel-invites'
 import { channelToolModule } from './channels'
 
 import type { PreviewToolContext } from '../preview-tool-context'
@@ -58,13 +59,11 @@ async function seed(sessionId: string, extra: Partial<AgentConversation> = {}) {
   })
 }
 
-const tools = (sessionId: string) =>
-  channelToolModule().handlers({
-    userId: 'teammate',
-    teamId: 'team',
-    sessionId,
-    locale: 'en',
-  } as PreviewToolContext)
+const tools = (sessionId: string) => {
+  const ctx = { userId: 'teammate', teamId: 'team', sessionId, locale: 'en' } as PreviewToolContext
+
+  return { ...channelToolModule().handlers(ctx), ...channelInviteToolModule().handlers(ctx) }
+}
 
 beforeEach(async () => {
   memory = portabilityDb()
@@ -423,4 +422,98 @@ test('a member answers one post by its index, and the reply quotes it', async ()
   await post?.({ label: 'x', channelId: chat, text: 'Nothing else is down.', replyTo: 99 })
   expect(appended).toHaveLength(2)
   expect(appended[1]?.messages[0]?.metadata?.replyTo).toBeUndefined()
+})
+
+const content = (result: unknown) =>
+  (result as { structuredContent: Record<string, unknown> }).structuredContent
+
+test('team_directory lists teammates with their public Bots and all of the owner’s own', async () => {
+  await seed('alice-public', {
+    userId: 'alice',
+    avatar: '01-ada',
+    public: true,
+    title: 'Release Bot',
+  })
+  await seed('alice-private', { userId: 'alice', avatar: '02-ada' })
+  await seed('alice-task', { userId: 'alice', public: true })
+  const { members } = content(await tools('agent-a').team_directory?.({ label: 'x' })) as {
+    members: { id: string; bots: { sessionId: string }[] }[]
+  }
+  const botsOf = (id: string) =>
+    members.find((member) => member.id === id)?.bots.map((bot) => bot.sessionId)
+
+  expect(members.map((member) => member.id)).toEqual(['owner', 'alice', 'bob'])
+  expect(botsOf('alice')).toEqual(['alice-public'])
+  expect(botsOf('owner')?.sort()).toEqual(['agent-a', 'agent-b'])
+
+  const found = content(await tools('agent-a').team_directory?.({ label: 'x', query: 'release' }))
+
+  expect(found).toEqual({
+    members: [
+      expect.objectContaining({
+        id: 'alice',
+        bots: [expect.objectContaining({ sessionId: 'alice-public' })],
+      }),
+    ],
+  })
+})
+
+test('a teammate’s public Bot can be brought into a chat, a private one cannot', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  await seed('alice-private', { userId: 'alice', avatar: '02-ada' })
+  const direct = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'Agent A and Alice’s Bot',
+    agents: ['alice-public'],
+  })
+  const { channelId } = content(direct) as { channelId: string }
+
+  expect((await agentConversations().findOne({ sessionId: channelId }))?.agentSessionIds).toEqual([
+    'agent-a',
+    'alice-public',
+  ])
+  const refused = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'Nope',
+    agents: ['alice-private'],
+  })
+
+  expect(refused).toMatchObject({ isError: true })
+  expect(await tools('agent-a').channel_create?.({ label: 'x', name: 'Empty' })).toMatchObject({
+    isError: true,
+  })
+})
+
+test('channel_invite adds teammates and public Bots to a chat the agent is in', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  await seed('alice-private', { userId: 'alice', avatar: '02-ada' })
+  const result = await tools('agent-a').channel_invite?.({
+    label: 'x',
+    channelId: CHANNEL,
+    people: ['bob@example.com'],
+    agents: ['alice-public', 'agent-b'],
+  })
+
+  expect(content(result)).toEqual({
+    channelId: CHANNEL,
+    people: [{ id: 'bob', name: 'Bob' }],
+    agents: ['alice-public'],
+  })
+  const channel = await agentConversations().findOne({ sessionId: CHANNEL })
+
+  expect(channel?.agentSessionIds).toContain('alice-public')
+  expect(
+    await tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: CHANNEL,
+      agents: ['alice-private'],
+    }),
+  ).toMatchObject({ isError: true })
+  expect(
+    await tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: OTHER_CHANNEL,
+      people: ['bob'],
+    }),
+  ).toMatchObject({ isError: true })
 })

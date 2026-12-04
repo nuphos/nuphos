@@ -223,12 +223,16 @@ export function createSessionTools(
     instructions: botInstructions
       .optional()
       .describe('Its standing instructions, in the second person.'),
+    public: z
+      .boolean()
+      .optional()
+      .describe('Whether teammates may find it and add it to chats. Defaults to true.'),
   }
   const create_bot = withLabel(
     tool({
       description: CREATE_BOT_DESCRIPTION,
       inputSchema: z.object(createBotShape),
-      execute: async ({ name, avatar, instructions }) => {
+      execute: async ({ name, avatar, instructions, public: visible = true }) => {
         // Never more access than the caller has, as create_thread does.
         const [bypass, maker] = await Promise.all([
           getSessionBypass(conversationId, userId),
@@ -239,6 +243,7 @@ export function createSessionTools(
           credentialAccess: maker?.credentialAccess ?? null,
           title: name,
           avatar,
+          public: visible,
         })
         const saved =
           !instructions || (await updateBotSelf(bot.sessionId, userId, teamId, { instructions }))
@@ -247,6 +252,7 @@ export function createSessionTools(
           session_id: bot.sessionId,
           name: bot.title,
           avatar: bot.avatar,
+          public: bot.public,
           full_access: bypass,
           ...(saved ? {} : { error: 'The Bot was created, but its instructions were not saved.' }),
           _links: { web: `/teams/${teamId}/agent/${bot.sessionId}` },

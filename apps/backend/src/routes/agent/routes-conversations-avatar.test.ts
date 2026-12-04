@@ -287,6 +287,8 @@ test('"+" on Bots creates a Bot with a name and its derived face, before any mes
       credentialAccess: expect.objectContaining({ allCredentials: true, allDevices: true }),
       bot: {
         avatar: body.avatar,
+        // A new Bot is public (#5683).
+        public: true,
         change: {
           kind: 'bot_changed',
           at: expect.any(Date),

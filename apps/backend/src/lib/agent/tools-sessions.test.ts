@@ -387,6 +387,8 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
     credentialAccess: callerAccess,
     bot: {
       avatar: '07-ada',
+      // Public unless the agent says otherwise (#5683).
+      public: true,
       // The record says which conversation's agent made it.
       change: {
         kind: 'bot_changed',
@@ -405,6 +407,7 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
     session_id: result.session_id,
     name: 'Release Helper',
     avatar: '07-ada',
+    public: true,
     full_access: true,
     _links: { web: `/teams/team/agent/${result.session_id}` },
   })

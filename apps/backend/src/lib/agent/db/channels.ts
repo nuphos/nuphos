@@ -1,11 +1,12 @@
 import { AppError } from '@/lib/errors'
+import { getTeamMembership } from '@/lib/identity'
 
 import { resolveConversationAccessList } from '../devices/conversation-computer'
 import { parseMessageMetadata } from '../message-metadata'
 import { fenceUntrusted } from '../untrusted-content'
 
 import { canReply, readableConversationScope } from './access'
-import { chatName } from './archive'
+import { chatName, isBotChat } from './archive'
 import { assertBot } from './bot-membership'
 import { fromOwner, readNote } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
@@ -84,6 +85,25 @@ export async function ownsChannelAgent(agentSessionId: string, userId: string, t
   return agent.userId === userId
 }
 
+/**
+ * Who may bring a Bot into a chat: its owner, or any teammate when the Bot is
+ * public (#5683) and its owner is still on the team.
+ */
+export async function mayAddChannelAgent(agentSessionId: string, userId: string, teamId: string) {
+  const agent = await agentConversations().findOne({ sessionId: agentSessionId })
+
+  if (!agent || agent.teamId !== teamId || isChannel(agent))
+    throw new AppError(404, 'not_found', 'Agent conversation not found')
+  if (agent.userId === userId) return true
+
+  return Boolean(
+    agent.public &&
+    agent.avatar &&
+    !agent.archivedAt &&
+    (await getTeamMembership(agent.userId, teamId)),
+  )
+}
+
 export async function removeChannelAgent(
   channelId: string,
   agentSessionId: string,
@@ -137,6 +157,9 @@ export async function readChannelMessages(
     | 'agentSessionIds'
     | 'instructions'
     | 'leadAgentSessionId'
+    | 'kind'
+    | 'group'
+    | 'participantIds'
   >,
   agentSessionId: string,
   /** The reading agent's owner, whose posts carry `fromOwner`. */
@@ -158,6 +181,8 @@ export async function readChannelMessages(
     .limit(READ_PAGE + 1)
     .toArray()
   const page = docs.slice(0, READ_PAGE)
+  // A teammate's direct chat with this Bot: their posts ask it for work (#5683).
+  const requester = isBotChat(channel) && channel.userId !== ownerId ? channel.userId : undefined
   const held = peek ? page.findIndex((doc) => channelUploadIds(doc.parts).length > 0) : -1
   const last = held < 0 ? page.at(-1) : page[held - 1]
 
@@ -175,7 +200,11 @@ export async function readChannelMessages(
               type: metadata.sender.type,
               id: metadata.sender.id,
               name: metadata.sender.displayName,
-              ...(fromOwner(metadata, ownerId) ? { fromOwner: true } : {}),
+              ...(fromOwner(metadata, ownerId)
+                ? { fromOwner: true }
+                : requester && fromOwner(metadata, requester)
+                  ? { fromRequester: true }
+                  : {}),
             }
           : null,
         sentAt: metadata?.sentAt ?? null,

@@ -16,6 +16,21 @@ export async function assertBot(agentSessionId: string) {
   if (!bot) throw new AppError(409, 'not_a_bot', 'Only a Bot can be in a chat, not a Task')
 }
 
+/** Only its owner changes whether a Bot is public; false when it is not their Bot. */
+export async function setBotPublic(
+  sessionId: string,
+  userId: string,
+  teamId: string,
+  value: boolean,
+) {
+  const result = await agentConversations().updateOne(
+    { sessionId, userId, teamId, kind: { $ne: 'channel' }, avatar: { $exists: true } },
+    value ? { $set: { public: true } } : { $unset: { public: '' } },
+  )
+
+  return result.matchedCount > 0
+}
+
 /** Who speaks in a chat for this agent: itself as a Bot, else the Bot above it, the same owner's. */
 export async function speakingBot(self: AgentConversation): Promise<AgentConversation> {
   const above = self.parentSessionId
