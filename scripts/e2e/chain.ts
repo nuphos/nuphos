@@ -38,23 +38,25 @@ export function chain(name: string, scenarios: Scenario[]) {
       if (desktop) rmSync(desktop.profile, { recursive: true, force: true })
     })
 
+    // From the result rather than a catch: a scenario that times out never reaches one.
+    test.afterEach(() => {
+      const info = test.info()
+
+      if (info.status !== info.expectedStatus) failed = true
+    })
+
     for (const [index, scenario] of scenarios.entries())
       test(scenario.name, async () => {
         const app = desktop!
 
-        try {
-          await app.traceNextScenario()
-          const from = backendLines()
+        await app.traceNextScenario()
+        const from = backendLines()
 
-          await scenario.run(app.page, stack, app)
-          const failures = backendFailures(from, scenario.expected)
+        await scenario.run(app.page, stack, app)
+        const failures = backendFailures(from, scenario.expected)
 
-          await app.page.screenshot({ path: `${artifacts}/${String(index + 1)}.png` })
-          expect(failures, `"${scenario.name}" made the backend fail`).toEqual([])
-        } catch (error) {
-          failed = true
-          throw error
-        }
+        await app.page.screenshot({ path: `${artifacts}/${String(index + 1)}.png` })
+        expect(failures, `"${scenario.name}" made the backend fail`).toEqual([])
       })
   })
 }
