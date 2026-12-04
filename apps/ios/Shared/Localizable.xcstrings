@@ -2472,6 +2472,52 @@
     "A" : {
       "shouldTranslate" : false
     },
+    "A Bot is a teammate you chat with and hand work to. Tap + to make your first one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Bot es un compañero de equipo con el que chateas y al que le encargas trabajo. Toca + para crear el primero."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot adalah rekan tim yang bisa Anda ajak mengobrol dan serahi pekerjaan. Ketuk + untuk membuat yang pertama."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボットは、チャットして仕事を任せられるチームメイトです。+ をタップして最初のボットを作成しましょう。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "봇은 대화하며 일을 맡길 수 있는 팀원입니다. +를 눌러 첫 번째 봇을 만드세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บอทคือเพื่อนร่วมทีมที่คุณแชตด้วยและมอบหมายงานให้ได้ แตะ + เพื่อสร้างบอทตัวแรก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 是可以聊天、交办工作的队友。点按 + 建立你的第一个 Bot。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 是可以聊天、交辦工作的隊友。點按 + 建立你的第一個 Bot。"
+          }
+        }
+      }
+    },
     "A Bot's latest post. Shows the Bot that needs you, or pick one." : {
       "localizations" : {
         "es" : {
@@ -13055,6 +13101,52 @@
         }
       }
     },
+    "Couldn't open chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir el chat"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat membuka chat"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チャットを開けませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "채팅을 열 수 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดแชทไม่สำเร็จ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开聊天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開啟聊天"
+          }
+        }
+      }
+    },
     "Couldn't reach your Mac" : {
       "localizations" : {
         "es" : {
@@ -23334,6 +23426,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有 Bot"
+          }
+        }
+      }
+    },
+    "No Bots match your search." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún Bot coincide con tu búsqueda."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada Bot yang cocok dengan pencarian Anda."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索に一致するボットはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검색과 일치하는 봇이 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มีบอทที่ตรงกับการค้นหาของคุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有符合搜索条件的 Bot。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有符合搜尋條件的 Bot。"
           }
         }
       }
@@ -37651,6 +37789,52 @@
         }
       }
     },
+    "Taking longer than usual" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está tardando más de lo habitual"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Butuh waktu lebih lama dari biasanya"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いつもより時間がかかっています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평소보다 오래 걸리고 있습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้เวลานานกว่าปกติ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比平常久一些"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比平常久一些"
+          }
+        }
+      }
+    },
     "Task" : {
       "localizations" : {
         "es" : {
@@ -37877,6 +38061,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "任務"
+          }
+        }
+      }
+    },
+    "Tasks you start, and the ones your Bots start, show up here. Tap + to start one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aparecen las tareas que inicias tú y las que inician tus Bots. Toca + para iniciar una."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tugas yang Anda mulai, dan yang dimulai Bot Anda, muncul di sini. Ketuk + untuk memulai."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたやボットが始めたタスクがここに表示されます。+ をタップして始めましょう。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 시작한 작업과 봇이 시작한 작업이 여기에 표시됩니다. +를 눌러 시작하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "งานที่คุณเริ่มและงานที่บอทของคุณเริ่มจะแสดงที่นี่ แตะ + เพื่อเริ่มงาน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你和你的 Bot 开始的任务都会显示在这里。点按 + 开始一个任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你和你的 Bot 開始的任務都會顯示在這裡。點按 + 開始一個任務。"
           }
         }
       }
@@ -46263,6 +46493,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之後只有在有人把你加回來時，你才能回來。"
+          }
+        }
+      }
+    },
+    "You can continue now. Your computer keeps starting in the background." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya puedes continuar. Tu ordenador seguirá iniciándose en segundo plano."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda bisa lanjut sekarang. Komputer Anda akan terus dinyalakan di latar belakang."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このまま続行できます。コンピュータはバックグラウンドで起動を続けます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 계속할 수 있습니다. 컴퓨터는 백그라운드에서 계속 시작됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณดำเนินการต่อได้เลย คอมพิวเตอร์ของคุณจะเริ่มทำงานต่อในเบื้องหลัง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你现在可以继续，电脑会在后台继续启动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你現在可以繼續，電腦會在背景繼續啟動。"
           }
         }
       }

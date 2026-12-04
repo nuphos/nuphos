@@ -318,7 +318,8 @@ struct ChannelView: View {
             ProgressView().tint(Theme.muted)
         } else if let error = channel.loadError {
             ContentUnavailableView("Couldn't load this chat", image: "lucide-message-circle-warning", description: Text(error))
-        } else if channel.posts.isEmpty {
+        } else if rows.isEmpty {
+            // Only a truly empty chat: a Bot already typing, an event or a question has started it.
             VStack(alignment: .leading, spacing: 12) {
                 ChatIcon(faces: channel.faces, title: channel.title, size: 44)
                 Text(channel.title).font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
