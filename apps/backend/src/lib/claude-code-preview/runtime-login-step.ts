@@ -138,12 +138,20 @@ export const AUTHORIZATION_CODE =
 /** In place of the account sign-in: an API key for the runtime's CLI, or removing it. */
 export const API_KEY_ANSWER = /^(?:sk-[\w-]{20,400}|sign-out)$/u
 const LOOPBACK_ADDRESS = /^http:\/\/(?:127\.0\.0\.1|localhost):\d{1,5}\/\S*$/u
+/** The address of antigravity.google's callback page, which agy takes in place of its code. */
+const ANTIGRAVITY_CALLBACK =
+  /^https:\/\/antigravity\.google\/oauth-callback\?[\w.~%&=/+:-]{1,4096}$/u
 
 /** Whether `answer` is what the sign-in is waiting for; the runtime checks it again. */
 export function acceptsAnswer(doc: RuntimeLoginDoc, answer: string): boolean {
   const { step } = doc
 
-  if (!step) return AUTHORIZATION_CODE.test(answer) || API_KEY_ANSWER.test(answer)
+  if (!step)
+    return (
+      AUTHORIZATION_CODE.test(answer) ||
+      ANTIGRAVITY_CALLBACK.test(answer) ||
+      API_KEY_ANSWER.test(answer)
+    )
   if (step.kind === 'choose') return step.options.some((option) => option.value === answer)
   if (step.kind === 'browser' && step.paste === 'address') return LOOPBACK_ADDRESS.test(answer)
 
