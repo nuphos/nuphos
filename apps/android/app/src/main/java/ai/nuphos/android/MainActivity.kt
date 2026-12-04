@@ -9,7 +9,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.content.edit
 import ai.nuphos.android.ui.NuphosRoot
 import ai.nuphos.android.ui.theme.NuphosTheme
 import coil3.ImageLoader
@@ -21,29 +20,13 @@ import okhttp3.OkHttpClient
 class MainActivity : ComponentActivity() {
     private var handledConversationUrl: String? = null
     private var handledShare = false
-    private var notificationPermissionResult: ((Boolean) -> Unit)? = null
-    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-        notificationPermissionResult?.invoke(granted)
-        notificationPermissionResult = null
-    }
+    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
 
-    /** Whether the system prompt for notifications was already shown once; it is never shown again. */
-    val notificationPermissionAsked: Boolean get() = getPreferences(MODE_PRIVATE).getBoolean("notification_permission_asked", false)
-
-    /** The system prompt counts as shown: also after Later on the tour, so Home does not show it right after. */
-    fun markNotificationPromptAsked() {
-        getPreferences(MODE_PRIVATE).edit { putBoolean("notification_permission_asked", true) }
-    }
-
-    /**
-     * Shows the system prompt once. [onResult] hears whether notifications are allowed: at once when
-     * the prompt is not shown, else when it is answered (not after the Activity is recreated meanwhile).
-     */
-    fun requestNotificationPermission(onResult: (Boolean) -> Unit = {}) {
-        val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (granted || notificationPermissionAsked) return onResult(granted)
-        markNotificationPromptAsked()
-        notificationPermissionResult = onResult
+    fun requestNotificationPermission() {
+        val prefs = getPreferences(MODE_PRIVATE)
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            prefs.getBoolean("notification_permission_asked", false)) return
+        prefs.edit().putBoolean("notification_permission_asked", true).apply()
         notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
@@ -99,12 +82,7 @@ class MainActivity : ComponentActivity() {
         val anyServer = intent?.getStringExtra(switch.ANY_SERVER_EXTRA)
             ?: if (intent?.getBooleanExtra(switch.ANY_SERVER_EXTRA, false) == true) "true" else null
         val page = intent?.takeIf { fresh && it.hasExtra(switch.TOUR_PAGE_EXTRA) }?.getIntExtra(switch.TOUR_PAGE_EXTRA, 0)
-        val walk = ai.nuphos.android.session.ClaimWalk(
-            naming = intent?.getBooleanExtra(switch.NAMING_EXTRA, false) == true,
-            type = intent?.getBooleanExtra(switch.TYPE_EXTRA, false) == true,
-            create = intent?.getBooleanExtra(switch.CREATE_EXTRA, false) == true,
-        )
-        switch.capture(anyServer, page, walk)
+        switch.capture(anyServer, page)
     }
 
     private fun handleShareIntent(intent: Intent?): Boolean {
