@@ -120,16 +120,18 @@ for (const personal of [false, true]) {
 }
 
 // #5895: the member's own Gmail, never connected, is signed in to from the card.
-test('a personal Connect card for a credential never connected offers Connect, which signs in', async () => {
+test('a personal Connect card for a credential never connected offers Connect, which signs in and reloads', async () => {
   const dom = setUpDom()
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
+  const onOpen = mock()
   const none = {
     ...credentials,
     options: { personalCredentials: [] },
+    onOpen,
   } as unknown as NonNullable<ConnectCardContextValue['credentials']>
 
   await act(() =>
@@ -154,5 +156,10 @@ test('a personal Connect card for a credential never connected offers Connect, w
   assert.ok(connect, container.textContent)
   await act(() => (connect as unknown as HTMLElement).click())
   assert.deepEqual(connectPersonalCredential.mock.calls, [['gmail', 'team']])
+  // The sign-in landing reloads the card's options, with no picker to open (a Bot chat, the Inbox).
+  await act(() => {
+    dom.dispatchEvent(new dom.Event(personalCredentials.PERSONAL_CREDENTIALS_CHANGED))
+  })
+  assert.equal(onOpen.mock.calls.length, 1)
   await act(() => root.unmount())
 })

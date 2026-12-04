@@ -84,9 +84,9 @@ export const personalConnectScenarios: Scenario[] = [
           stack.teamId,
           LOGIN,
         )
-        // Options already loaded predate the grant.
-        await page.reload()
-        await openInInbox(page)
+        // What the app does when the sign-in's deep link lands: the open card reloads its
+        // options and offers the grant, with no reopen (#5895).
+        await page.evaluate(() => window.dispatchEvent(new Event('personal-credentials:changed')))
         const use = card(page).getByRole('button', { name: 'Use in task', exact: true })
 
         await use.waitFor()
