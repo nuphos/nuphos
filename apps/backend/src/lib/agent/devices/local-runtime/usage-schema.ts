@@ -38,10 +38,14 @@ export const localUsageSchema = z.object({
         .object({ type: z.string().max(60).optional(), end: z.string().max(60).optional() })
         .optional(),
     })
-    .optional(),
+    .optional()
+    .catch(undefined),
   // Cursor's dashboard.
-  billingCycleEnd: z.union([z.string().max(20), z.number()]).optional(),
-  planUsage: z.object({ totalPercentUsed: z.number().optional() }).optional(),
+  billingCycleEnd: z
+    .union([z.string().max(20), z.number()])
+    .optional()
+    .catch(undefined),
+  planUsage: z.object({ totalPercentUsed: z.number().optional() }).optional().catch(undefined),
   // CodeBuddy's billing summary.
   data: z
     .object({
@@ -57,5 +61,6 @@ export const localUsageSchema = z.object({
         .optional(),
       SubscriptionPackageName: z.string().max(60).optional(),
     })
-    .optional(),
+    .optional()
+    .catch(undefined),
 })

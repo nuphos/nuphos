@@ -24,7 +24,7 @@ export function normalizeCursorUsage(
   const parsed = cursorUsageSchema.safeParse(body)
 
   if (!parsed.success) return unavailable(instance, fetchedAt, 'Unrecognized usage response')
-  const end = Number(parsed.data.billingCycleEnd)
+  const end = new Date(Number(parsed.data.billingCycleEnd))
 
   return {
     runtimeId: instance.id,
@@ -36,7 +36,8 @@ export function normalizeCursorUsage(
         id: 'period',
         label: 'Billing cycle',
         usedPercent: clampPercent(parsed.data.planUsage.totalPercentUsed),
-        resetsAt: end > 0 ? new Date(end).toISOString() : null,
+        // A timestamp out of Date's range must read as no reset, never throw.
+        resetsAt: end.getTime() > 0 ? end.toISOString() : null,
       },
     ],
   }
@@ -46,7 +47,8 @@ export function normalizeCursorUsage(
 // each with this cycle's total and what remains, as decimal strings. It names
 // no reset time: that sits in package listings that need CodeBuddy's own
 // package codes, so the window has none.
-const credits = z.coerce.number().catch(0)
+// A missing, null or unreadable amount fails the parse: it must never pass for 0.
+const credits = z.union([z.string().trim().min(1), z.number()]).pipe(z.coerce.number().finite())
 const codebuddyUsageSchema = z
   .object({
     data: z.object({
@@ -81,7 +83,9 @@ export function normalizeCodebuddyUsage(
   const remaining = packages.reduce((sum, p) => sum + p.CycleRemainCapacity, 0)
   const { SubscriptionPackageName: plan } = parsed.data.data
 
-  if (total <= 0) return unavailable(instance, fetchedAt, 'No usage windows reported')
+  // More left than granted is rollover and reads 0% used; less than nothing is not a reading.
+  if (total <= 0 || remaining < 0)
+    return unavailable(instance, fetchedAt, 'No usage windows reported')
 
   return {
     runtimeId: instance.id,
