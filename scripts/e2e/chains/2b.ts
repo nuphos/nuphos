@@ -1,6 +1,7 @@
 // Chain 2b (#5893): one CI runner, on one stack and one Desktop app, in this order.
 import { approvalFeedbackScenarios } from '../approval-feedback-scenarios.ts'
 import { botImportModeScenarios } from '../bot-import-mode-scenarios.ts'
+import { botImportRuntimeScenarios } from '../bot-import-runtime-scenarios.ts'
 import { chain } from '../chain.ts'
 import { cliBrowserScenarios } from '../cli-browser-scenarios.ts'
 import { computerScenarios } from '../computer-scenarios.ts'
@@ -45,6 +46,7 @@ chain('2b', [
   ...tunnelScenarios,
   ...terminalScenarios,
   ...cliBrowserScenarios,
+  ...botImportRuntimeScenarios,
   // Imports a Bot of its own and makes another with "+".
   ...botImportModeScenarios,
   // Last: this computer has Claude Code from then on.

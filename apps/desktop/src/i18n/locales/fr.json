@@ -1644,7 +1644,6 @@
   "Desktop connects to it with your own SSH, or you run one command on it.": "Desktop s’y connecte avec votre propre SSH, ou vous y exécutez une seule commande.",
   "Desktop signs in only with your SSH keys and ssh-agent, never a password. Add a key, or run the command on the machine yourself.": "Desktop se connecte uniquement avec vos clés SSH et ssh-agent, jamais avec un mot de passe. Ajoutez une clé, ou exécutez vous-même la commande sur la machine.",
   "Desktop|device": "Ordinateur de bureau",
-  "Destination runtime": "Environnement d’exécution de destination",
   "Destinations": "Destinations",
   "Detail": "Détail",
   "Detailed SQLite schema inspection is not enabled in this team yet.": "L’inspection détaillée du schéma SQLite n’est pas encore activée pour cette équipe.",
