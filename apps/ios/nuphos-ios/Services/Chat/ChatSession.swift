@@ -191,6 +191,13 @@ final class ChatSession {
     var sendQueues: Bool { isNativeRuntime && !isNew && !allows("send") && !canReply && !canSteer && runtimeMayAcceptLater }
     /// This person's messages waiting in the session queue, in the order they run.
     private(set) var serverQueued: [AgentChatAPI.QueuedMessage] = []
+    /// Bumped when this chat takes a message off the queue, and again when the
+    /// take-back answers: a queue read that started before either answers from
+    /// before the change and is dropped.
+    @ObservationIgnored private var queueRevision = 0
+    /// Take-backs whose DELETE has not answered: the server may not have
+    /// applied them yet, so a queue read that answers meanwhile is dropped.
+    @ObservationIgnored private var takeBacksInFlight = 0
     /// The agent's usage limit holding the queue, as the last read of it said.
     private(set) var queueHold: AgentChatAPI.QueueHold?
     /// Queued messages being steered into the running turn.
@@ -620,8 +627,10 @@ final class ChatSession {
     /// Reads the session queue: drops what the server ran or another device
     /// took back, and shows what still waits after a relaunch.
     func refreshQueue() async {
-        guard isNativeRuntime, !isNew,
-              let queue = try? await AgentChatAPI.queue(token: token, teamId: teamId, sessionId: sessionId) else { return }
+        guard isNativeRuntime, !isNew else { return }
+        let revision = queueRevision
+        guard let queue = try? await AgentChatAPI.queue(token: token, teamId: teamId, sessionId: sessionId),
+              revision == queueRevision, takeBacksInFlight == 0 else { return }
         let mine = queue.messages.filter(\.mine)
         if mine != serverQueued { serverQueued = mine }
         if queue.held != queueHold { queueHold = queue.held }
@@ -632,6 +641,13 @@ final class ChatSession {
     @discardableResult
     func unqueue(_ id: String) async -> Bool {
         guard let index = serverQueued.firstIndex(where: { $0.id == id }) else { return false }
+        queueRevision += 1
+        takeBacksInFlight += 1
+        // A read that started while the DELETE was on its way is dropped too.
+        defer {
+            takeBacksInFlight -= 1
+            queueRevision += 1
+        }
         let item = serverQueued.remove(at: index)
         do {
             try await AgentChatAPI.unqueue(token: token, teamId: teamId, sessionId: sessionId, messageId: id)
@@ -639,7 +655,9 @@ final class ChatSession {
         } catch AgentChatAPI.Conflict.other(_, _, let status) where status == 404 {
             return false
         } catch {
-            serverQueued.insert(item, at: min(index, serverQueued.count))
+            if !serverQueued.contains(where: { $0.id == item.id }) {
+                serverQueued.insert(item, at: min(index, serverQueued.count))
+            }
             self.error = "Couldn't take the message back. \(error.localizedDescription)"
             return false
         }
@@ -654,6 +672,7 @@ final class ChatSession {
         let assistantId = messages.last?.id
         do {
             let messageId = try await AgentChatAPI.steer(token: token, teamId: teamId, sessionId: sessionId, text: item.text, queuedId: id)
+            queueRevision += 1
             serverQueued.removeAll { $0.id == id }
             Analytics.shared.track("agent_message_sent", teamID: teamId, properties: ["mode": "steer"])
             if currentStreamId == streamId, messages.last?.id == assistantId {
