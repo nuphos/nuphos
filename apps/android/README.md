@@ -527,7 +527,12 @@ validation evidence; build properties alone are not proof.
 
 Share text, URLs, images or files to Nuphos, choose a workspace and a new or
 existing agent, then review the editable draft. Sharing never sends a message.
-Existing text is preserved and shared text is appended. Binary inputs must be
+Existing text is preserved and shared text is appended. The New task menu also
+lists the viewer's Bots; picking one opens the Bot's 1:1 chat with the share
+placed above anything already typed there, still as an editable draft. Once a Bot
+has a chat, a Direct Share shortcut for it appears in the system share sheet and
+opens that chat; shortcuts for Bots that are gone, or that belong to another
+workspace, are removed, and sign-out removes them all. Binary inputs must be
 content-provider URIs; at most 20 attachments, 100 MiB per file and 500 MiB total
 are accepted, using the composer's existing image conversion and size limits.
 Shared text and the resulting merged draft are limited to 100,000 characters.
