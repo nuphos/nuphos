@@ -9,7 +9,12 @@ export const kvKeysKey = (teamId: string, accountId: string, namespaceId: string
   queryKeys.cloudflare(teamId, accountId, 'kv', namespaceId, 'keys')
 
 /** One namespace's keys under a prefix, read a page at a time. */
-export const kvKeysQuery = (teamId: string, accountId: string, namespaceId: string, prefix: string) =>
+export const kvKeysQuery = (
+  teamId: string,
+  accountId: string,
+  namespaceId: string,
+  prefix: string,
+) =>
   infiniteQueryOptions({
     queryKey: [...kvKeysKey(teamId, accountId, namespaceId), prefix],
     queryFn: ({ pageParam }) =>
