@@ -9,7 +9,7 @@ import { agentLog } from './agent-log.ts'
 import { forgetComputer } from './computer-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { DESKTOP_DIR, startSecondComputer } from './second-computer.ts'
-import { newTask, pickAgent, pickInRow, send } from './ui.ts'
+import { newTask, pickInRow, send } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -101,7 +101,16 @@ export const modelRecoveryScenarios: Scenario[] = [
 
       try {
         await newTask(page)
-        await pickAgent(page, 'E2E fixture agent')
+        // The pointer first opens another row's submenu, as a row that slides under it does
+        // (#5902), and the pick still reaches the fixture agent.
+        await page.getByRole('button', { name: /^Runtime:/ }).click()
+        await page
+          .getByRole('menu')
+          .getByRole('menuitem')
+          .filter({ hasText: 'E2E second agent' })
+          .hover()
+        await page.locator('[role="menu"][data-nested][data-open]').waitFor()
+        await pickInRow(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
         await send(page, 'Before the move E2E_DELIVERY:model-recovery')
         await page.getByText('ACK E2E_DELIVERY:model-recovery').waitFor({ timeout: 60_000 })
         // The move a person makes: the computer's row in the runtime menu, then its Codex.
