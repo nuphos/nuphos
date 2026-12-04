@@ -77,8 +77,9 @@ async function newTaskOn(page: Page, label: string) {
 export const computerCardScenarios: Scenario[] = [
   {
     name: 'a computer card its agent withdrew says why it offers nothing to do, and releases its desktop',
-    // The second Task's card may ask before the computer reports the screen it just opened.
-    expected: /\/runtime-desktop\/[^"]+","status":404/u,
+    // The second Task's card may ask before the computer reports the screen it just opened. The
+    // first may show as open until the withdrawal reaches it, and then closes its stream (#5809).
+    expected: /\/runtime-desktop\/[^"]+","status":(?:404|499,"error_code":"client_closed")/u,
     run: async (page, stack) => {
       writeFileSync(
         HOST,
