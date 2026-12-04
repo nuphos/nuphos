@@ -6,12 +6,12 @@ import {
   normalizeClaudeUsage,
   normalizeCodexUsage,
 } from './runtime-quota'
+import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
 import {
   parseQuotaReading,
   RUNTIME_QUOTA_SENTINEL,
   RUNTIME_QUOTA_PROBE,
 } from './runtime-quota-probe'
-import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
 import { RuntimeCapabilityError } from './team-openab-runtime'
 
 import type { RuntimeInstance } from './runtime-instances'
@@ -244,6 +244,7 @@ test("normalizes Antigravity's usage buckets", async () => {
               },
             ],
           },
+          { buckets: [{ id: '3p-5h', reset_time: '2026-09-25T15:00:00Z' }] },
           { buckets: [{ id: 'future-group', remaining_fraction: 0.5 }] },
         ],
       },
@@ -260,6 +261,7 @@ test("normalizes Antigravity's usage buckets", async () => {
         resetsAt: '2026-09-25T14:51:03Z',
       },
       { id: 'gemini-weekly', label: 'Gemini · Weekly', usedPercent: 14.7 },
+      { id: '3p-5h', usedPercent: 100, resetsAt: '2026-09-25T15:00:00Z' },
     ],
   })
   expect(

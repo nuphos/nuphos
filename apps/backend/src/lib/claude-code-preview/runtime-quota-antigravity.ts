@@ -8,7 +8,8 @@ import type { RuntimeQuota } from './runtime-quota-shape'
 // `agy -p /usage --output-format json` answers with the quota buckets of the
 // signed-in account: Gemini and the third-party models each have a five-hour and
 // a weekly bucket. A bucket id this list does not know is a group added later,
-// and is skipped rather than shown without a name.
+// and is skipped rather than shown without a name. A bucket with a reset time
+// but no fraction is read as used up, in case protobuf JSON leaves the zero out.
 const antigravityUsageSchema = z
   .object({
     status: z.string(),
@@ -56,13 +57,16 @@ export function normalizeAntigravityUsage(
     .flatMap((bucket) => {
       const label = ANTIGRAVITY_BUCKETS[bucket.id ?? '']
 
-      if (!bucket.id || !label || typeof bucket.remaining_fraction !== 'number') return []
+      if (!bucket.id || !label) return []
+      const remaining = bucket.remaining_fraction ?? (bucket.reset_time ? 0 : undefined)
+
+      if (remaining === undefined) return []
 
       return [
         {
           id: bucket.id,
           label,
-          usedPercent: clampPercent((1 - bucket.remaining_fraction) * 100),
+          usedPercent: clampPercent((1 - remaining) * 100),
           resetsAt: bucket.reset_time ?? null,
         },
       ]

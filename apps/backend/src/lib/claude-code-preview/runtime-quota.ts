@@ -264,12 +264,8 @@ export function fetchRuntimeQuota(
   // Answered from the instance alone, so there is nothing to ask and nothing to
   // hold: an agent re-enabled a moment ago must not read as disabled for the
   // length of a cache entry.
-  // OpenCode fronts many providers and has no quota of its own to report.
-  // Antigravity is read only on a computer: the probe for a registered runtime has no job for it.
-  if (
-    !(instance.provider in NORMALIZE) ||
-    (instance.provider === 'antigravity' && instance.kind !== 'local')
-  )
+  // No quota to report: OpenCode has none of its own, and Antigravity is read only on a computer.
+  if (!(instance.provider in NORMALIZE) || (instance.provider === 'antigravity' && !instance.local))
     return Promise.resolve(
       unavailable(
         instance,
