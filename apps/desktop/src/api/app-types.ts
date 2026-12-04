@@ -171,3 +171,14 @@ export type PastedAttachmentPayload = {
 
 // Workload kinds whose pod template can be restarted / edited in place.
 export type ScalableWorkloadKind = 'Deployment' | 'StatefulSet' | 'DaemonSet'
+
+/** The macOS grants this Mac's own screen needs: Screen Recording to show it, Accessibility for input. */
+export type MacPermission = 'screen' | 'accessibility'
+
+export type WindowMacPermissionsApi = {
+  /** Whether Nuphos holds each grant; null off macOS. */
+  appMacPermissions(): Promise<Record<MacPermission, boolean> | null>
+  /** Opens that grant's list in System Settings with a card to drag Nuphos into it. */
+  appAskMacPermission(permission: MacPermission): Promise<void>
+  /** Takes the card away. */
+}
