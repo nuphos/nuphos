@@ -47,7 +47,6 @@
     <string name="onboarding_skip">건너뛰기</string>
     <string name="onboarding_tools_title">봇이 무엇에 접근할 수 있어야 하나요?</string>
     <string name="onboarding_tools_detail">쓰는 도구를 고르세요. 첫 대화에서 봇이 연결을 도와줍니다.</string>
-    <string name="onboarding_tools_personal">개인</string>
     <string name="onboarding_tools_projects">프로젝트와 작업</string>
     <string name="onboarding_tools_docs">문서와 지식</string>
     <string name="onboarding_tools_code">코드</string>
@@ -103,9 +102,6 @@
     <string name="onboarding_connector_failed">연결할 수 없습니다</string>
     <string name="onboarding_connector_ok">확인</string>
     <string name="onboarding_connector_no_credentials">자격 증명을 불러올 수 없습니다. 다시 시도하세요.</string>
-    <string name="onboarding_try_prompt_gmail">Gmail을 연결했어요. 아무것도 보내지 말고 최근 이메일 세 통을 요약해 주세요.</string>
-    <string name="onboarding_try_prompt_google_drive">Google Drive를 연결했어요. 아무것도 바꾸지 말고 최근에 편집한 파일을 최대 세 개 알려 주세요.</string>
-    <string name="onboarding_try_prompt_google_calendar">Google Calendar를 연결했어요. 아무것도 바꾸지 말고 다음 일정 세 개를 알려 주세요.</string>
     <string name="onboarding_try_prompt_linear">Linear를 연결했어요. 열려 있는 이슈를 최대 세 개 알려 주세요.</string>
     <string name="onboarding_try_prompt_jira">Jira를 연결했어요. 저에게 배정된 티켓을 최대 세 개 알려 주세요.</string>
     <string name="onboarding_try_prompt_asana">Asana를 연결했어요. 끝나지 않은 작업을 최대 세 개 알려 주세요.</string>

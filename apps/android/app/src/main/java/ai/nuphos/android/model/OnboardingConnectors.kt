@@ -9,24 +9,16 @@ import ai.nuphos.android.R
  * ([tourGroups]), so every pick gets a Connect button in the first chat ([connectable]).
  */
 object OnboardingConnectors {
-    enum class Kind {
-        /** The member's own account, a Personal Credential selected by its provider name. */
-        Personal,
-
-        /** A team connector, by its [ConnectorProvider.key]. */
-        Team,
-    }
-
     /**
-     * [darkLogo]: whether assets/connector-logos has a dark variant. [task] and [taskZh] are what the
-     * Bot offers once it is connected, for the greeting; [instruction] is the same task for its instructions;
-     * [tryPrompt] asks for it when Try is tapped, in the chat's language.
+     * A team connector, by its [ConnectorProvider.key]. [darkLogo]: whether assets/connector-logos has
+     * a dark variant. [task] and [taskZh] are what the Bot offers once it is connected, for the greeting;
+     * [instruction] is the same task for its instructions; [tryPrompt] asks for it when Try is tapped,
+     * in the chat's language.
      */
     class Tool(
         val key: String,
         val title: String,
         @StringRes val group: Int,
-        val kind: Kind,
         val task: String,
         val taskZh: String,
         val instruction: String,
@@ -34,37 +26,29 @@ object OnboardingConnectors {
         val darkLogo: Boolean = false,
     )
 
-    /** Every tool the tour can offer, in iOS's table order (Desktop's categories, personal first). */
+    /** Every tool the tour can offer, in iOS's table order (Desktop's categories). */
     val tools = listOf(
-        Tool("gmail", "Gmail", R.string.onboarding_tools_personal, Kind.Personal,
-            "sum up your recent mail", "整理最近的信", "sum up their three most recent emails without sending anything",
-            R.string.onboarding_try_prompt_gmail),
-        Tool("google-drive", "Google Drive", R.string.onboarding_tools_personal, Kind.Personal,
-            "find the documents you worked on recently", "找出最近編輯過的文件", "list up to three files they edited recently without changing anything",
-            R.string.onboarding_try_prompt_google_drive),
-        Tool("google-calendar", "Google Calendar", R.string.onboarding_tools_personal, Kind.Personal,
-            "see what’s coming up on your calendar", "看看接下來的行程", "list their next three events without changing anything",
-            R.string.onboarding_try_prompt_google_calendar),
-        Tool("linear", "Linear", R.string.onboarding_tools_projects, Kind.Team,
+        // Gmail, Google Drive and Google Calendar join when Android can sign in to a member's own Google account.
+        Tool("linear", "Linear", R.string.onboarding_tools_projects,
             "see what’s on your to-do list", "看看手上有哪些待辦", "list up to three of their open issues",
             R.string.onboarding_try_prompt_linear),
-        Tool("jira", "Jira", R.string.onboarding_tools_projects, Kind.Team,
+        Tool("jira", "Jira", R.string.onboarding_tools_projects,
             "see which tickets are assigned to you", "看看指派給你的工單", "list up to three tickets assigned to them",
             R.string.onboarding_try_prompt_jira),
-        Tool("asana", "Asana", R.string.onboarding_tools_projects, Kind.Team,
+        Tool("asana", "Asana", R.string.onboarding_tools_projects,
             "see which tasks are on your plate", "看看你手上的任務", "list up to three of their open tasks",
             R.string.onboarding_try_prompt_asana),
-        Tool("trello", "Trello", R.string.onboarding_tools_projects, Kind.Team,
+        Tool("trello", "Trello", R.string.onboarding_tools_projects,
             "sum up what’s on your boards", "整理看板上的卡片", "sum up up to three cards on their boards",
             R.string.onboarding_try_prompt_trello),
-        Tool("plaud", "Plaud", R.string.onboarding_tools_docs, Kind.Team,
+        Tool("plaud", "Plaud", R.string.onboarding_tools_docs,
             "sum up your recent recordings", "整理最近的錄音", "sum up their most recent recording",
             R.string.onboarding_try_prompt_plaud),
-        Tool("github", "GitHub", R.string.onboarding_tools_code, Kind.Team,
+        Tool("github", "GitHub", R.string.onboarding_tools_code,
             "catch you up on recent pull requests and issues", "整理最近的 PR 和 issue",
             "list up to three recent pull requests or issues that need their attention",
             R.string.onboarding_try_prompt_github, darkLogo = true),
-        Tool("sentry", "Sentry", R.string.onboarding_tools_monitoring, Kind.Team,
+        Tool("sentry", "Sentry", R.string.onboarding_tools_monitoring,
             "see which errors happened recently", "看看最近發生了哪些錯誤", "list up to three recent unresolved errors",
             R.string.onboarding_try_prompt_sentry),
     )
@@ -73,16 +57,11 @@ object OnboardingConnectors {
 
     /**
      * Whether the phone can finish connecting [tool] by itself: a team connector bound by signing in
-     * (OAuth or the GitHub App) whose selection key the server answers. Unlike iOS, Android cannot
-     * yet sign in to the member's own Google account, so Gmail, Google Drive and Google Calendar wait
-     * for the Connectors page on a computer.
+     * (OAuth or the GitHub App) whose selection key the server answers.
      */
-    fun isConnectable(tool: Tool, connectKeys: Map<String, String> = CredentialCatalog.CONNECT_KEYS): Boolean = when (tool.kind) {
-        Kind.Personal -> false
-        Kind.Team -> {
-            val connector = ConnectorCatalog.named(tool.key)
-            connectKeys[tool.key] != null && connector != null && (connector.oauth || tool.key == "github")
-        }
+    fun isConnectable(tool: Tool, connectKeys: Map<String, String> = CredentialCatalog.CONNECT_KEYS): Boolean {
+        val connector = ConnectorCatalog.named(tool.key)
+        return connectKeys[tool.key] != null && connector != null && (connector.oauth || tool.key == "github")
     }
 
     /** The tools the tour offers, grouped in order. Only ones the phone can connect are listed. */
@@ -121,7 +100,7 @@ object OnboardingConnectors {
         return listOf(introduction, trial, invitation(traditionalChinese, connectors)).joinToString("\n\n")
     }
 
-    // Android lists no personal tools yet (see [isConnectable]), so iOS's Google sign-in notes are left out.
+    // Android lists no personal tools yet (see [tools]), so iOS's Google sign-in notes are left out.
     private fun invitation(zh: Boolean, connectors: List<Tool>): String {
         // No buttons to point at: nothing picked, so ask instead.
         val first = connectors.firstOrNull() ?: return if (zh) "想先試哪件小事？" else "What would you like to try first?"
