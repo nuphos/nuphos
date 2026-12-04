@@ -13,7 +13,6 @@ import { agentConversations, agentMessages } from './shared'
 import type { AgentConversation } from './shared'
 import type { MessageMetadata } from '../message-metadata'
 
-
 /** A channel holds people and Bot sessions; it runs no agent of its own. */
 export type ChannelFields = {
   /** Absent is an ordinary agent conversation. */
