@@ -173,7 +173,7 @@ class PushNotifications(private val app: NuphosApplication) : Application.Activi
             // A post from a Bot on the widgets turns it unread with that post (#5803), unless the
             // app is started and publishes them itself.
             if (PushBindingPolicy.patchesWidgets(started > 0))
-                data["body"]?.takeIf { it.isNotBlank() }?.let { ai.nuphos.android.widget.BotWidgets.received(app, target.sessionId, it) }
+                data["body"]?.takeIf { it.isNotBlank() }?.let { ai.nuphos.android.widget.BotWidgets.received(app, target.teamId, target.sessionId, it) }
             if (PushBindingPolicy.isReading(started > 0, reading, target)) {
                 if (badge != null) app.localNotifications.updateBadge(badge)
                 return

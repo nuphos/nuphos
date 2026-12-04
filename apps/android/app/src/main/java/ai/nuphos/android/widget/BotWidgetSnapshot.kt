@@ -138,9 +138,9 @@ object BotWidgetFiles {
      * A push about a Bot or its chat: its newest post, unread, unless a question still waits on it.
      * Only when a snapshot exists, so a push never brings back a signed-out widget.
      */
-    fun received(file: File, sessionId: String, text: String, now: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
+    fun received(file: File, teamId: String, sessionId: String, text: String, now: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
         val snapshot = read(file) ?: return false
-        val index = snapshot.bots.indexOfFirst { it.sessionId == sessionId || it.botId == sessionId }
+        val index = snapshot.bots.indexOfFirst { it.teamId == teamId && (it.sessionId == sessionId || it.botId == sessionId) }
         if (index < 0) return false
         val bot = snapshot.bots[index]
         val patched = if (bot.state == BotWidgetSnapshot.State.Waiting) bot.copy(lastMessage = BotWidgetSnapshot.plain(text))

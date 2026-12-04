@@ -135,7 +135,7 @@ class BotWidgetFixtureDeviceTest {
 
         instrument.runOnMainSync { app.authSession.onIdentityReset() }
         assertFalse(BotWidgets.file(context).exists())
-        BotWidgets.received(context, research.sessionId, "A post after sign-out")
+        BotWidgets.received(context, team, research.sessionId, "A post after sign-out")
         assertFalse(BotWidgets.file(context).exists())
         awaitText(small, context.getString(R.string.widget_sign_in))
         awaitText(medium, context.getString(R.string.widget_signed_out_message))
@@ -158,7 +158,7 @@ class BotWidgetFixtureDeviceTest {
         assertEquals(read.map { it.name }, (shown as BotWidgetEntry.CaughtUp).bots.map { it.name })
         screenshot("caught-up")
 
-        BotWidgets.received(context, scout.botId, "**Three** demos booked for Friday.")
+        BotWidgets.received(context, team, scout.botId, "**Three** demos booked for Friday.")
         awaitText(small, "Three demos booked for Friday.")
     }
 

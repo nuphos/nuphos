@@ -31,9 +31,9 @@ object BotWidgets {
         if (BotWidgetFiles.write(file(context), bots, current)) changed(context)
     }
 
-    /** A push about [sessionId] with its post [text]; nothing when signed out. */
-    fun received(context: Context, sessionId: String, text: String) {
-        if (BotWidgetFiles.received(file(context), sessionId, text)) changed(context)
+    /** A push about [sessionId] in [teamId] with its post [text]; nothing when signed out. */
+    fun received(context: Context, teamId: String, sessionId: String, text: String) {
+        if (BotWidgetFiles.received(file(context), teamId, sessionId, text)) changed(context)
     }
 
     fun clear(context: Context) {

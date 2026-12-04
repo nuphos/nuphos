@@ -79,16 +79,18 @@ class BotWidgetSnapshotTest {
 
     @Test fun aPushPatchesOneBotOnlyWhileASnapshotExistsAndSignOutDeletesIt() {
         val file = folder.root.resolve("widgets/bots.json")
-        assertFalse(BotWidgetFiles.received(file, "read-new", "Hello"))
+        assertFalse(BotWidgetFiles.received(file, "t", "read-new", "Hello"))
         assertFalse(file.exists())
         assertFalse(BotWidgetFiles.write(file, bots) { false })
         assertTrue(BotWidgetFiles.write(file, bots))
         assertFalse(BotWidgetFiles.write(file, bots))
 
-        assertTrue(BotWidgetFiles.received(file, "read-new", "**New** post\n\nmore", now = 100))
+        assertTrue(BotWidgetFiles.received(file, "t", "read-new", "**New** post\n\nmore", now = 100))
         // A push may name the Bot rather than its chat; a question still waiting keeps its place.
-        assertTrue(BotWidgetFiles.received(file, "waiting-old", "Still there?", now = 100))
-        assertFalse(BotWidgetFiles.received(file, "someone-else", "Hi", now = 100))
+        assertTrue(BotWidgetFiles.received(file, "t", "waiting-old", "Still there?", now = 100))
+        assertFalse(BotWidgetFiles.received(file, "t", "someone-else", "Hi", now = 100))
+        // A push stays in the team the snapshot belongs to.
+        assertFalse(BotWidgetFiles.received(file, "other-team", "unread-old", "Hi", now = 100))
         val patched = BotWidgetFiles.load(file)!!.bots.associateBy { it.sessionId }
         assertEquals(bot("read-new", State.Unread, 100, "New post"), patched["read-new"])
         assertEquals(bot("waiting-old", State.Waiting, 20, "Still there?"), patched["waiting-old"])
@@ -96,7 +98,7 @@ class BotWidgetSnapshotTest {
 
         assertTrue(BotWidgetFiles.clear(file))
         assertNull(BotWidgetFiles.load(file))
-        assertFalse(BotWidgetFiles.received(file, "read-new", "After sign-out"))
+        assertFalse(BotWidgetFiles.received(file, "t", "read-new", "After sign-out"))
         assertFalse(file.exists())
     }
 }
