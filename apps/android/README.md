@@ -46,8 +46,8 @@ Play app signing and CI upload keys remain separate from this development key.
 
 ## Translations
 
-The app follows the system language, using the seven languages Desktop ships
-(`zh-rTW`, `zh-rCN`, `ja`, `ko`, `th`, `in` for Indonesian, `es`) with English as
+The app follows the system language, using the eight languages Desktop ships
+(`zh-rTW`, `zh-rCN`, `ja`, `ko`, `th`, `in` for Indonesian, `es`, `fr`) with English as
 the fallback. Android 13 and later list them in the app's language setting; there
 is no in-app picker.
 
@@ -68,7 +68,7 @@ It keeps translations written by hand and copies Desktop's where the English
 matches exactly. Write the rest, and every plural, in each
 `values-<locale>/strings_<area>.xml`. `lintDebug` fails when a string is missing
 any of the languages (`MissingTranslation`). Mark text that must stay as written
-`translatable="false"`. If you cannot write all seven languages, ask for
+`translatable="false"`. If you cannot write all eight languages, ask for
 translations in the pull request; a follow-up commit on the same branch fills
 them before it merges.
 

@@ -87,6 +87,7 @@ class NubieOnboardingImportTest {
         assertEquals("zh-Hans", OnboardingLanguage.code(Locale.forLanguageTag("zh-CN")))
         assertEquals("id", OnboardingLanguage.code(Locale("in", "ID")))
         assertEquals("ja", OnboardingLanguage.code(Locale.JAPAN))
+        assertEquals("fr", OnboardingLanguage.code(Locale.CANADA_FRENCH))
         assertEquals("en", OnboardingLanguage.code(Locale.GERMANY))
         assertEquals("Chinese, Traditional", OnboardingLanguage.englishName("zh-Hant"))
     }
