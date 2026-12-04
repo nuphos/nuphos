@@ -317,6 +317,22 @@
         </provider>
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
         <receiver android:name=".notifications.NotificationReplyReceiver" android:exported="false" />
+        <!-- Bot widgets on the home screen (#5803); they read only the app's snapshot. -->
+        <receiver android:name=".widget.BotWidgetReceiver" android:exported="false" android:label="@string/widget_bot_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bot_info" />
+        </receiver>
+        <receiver android:name=".widget.BotsWidgetReceiver" android:exported="false" android:label="@string/widget_bots_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bots_info" />
+        </receiver>
+        <activity
+            android:name=".widget.BotWidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Nuphos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <service android:name=".notifications.NuphosMessagingService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>

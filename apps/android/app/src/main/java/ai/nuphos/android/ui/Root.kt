@@ -94,6 +94,15 @@ internal fun SignedInHost(user: NuphosUser, token: String, agentFactory: (String
             (context as ai.nuphos.android.NuphosApplication).incomingShares.pruneTeams(user.id, agent.teams.map { it.id }.toSet())
         }
     }
+    // The home screen widgets show what the Bots page shows, written whenever it changes (#5803).
+    val widgetBots = if (agent.channelsLoaded) agent.widgetBots else null
+    LaunchedEffect(widgetBots) {
+        val bots = widgetBots ?: return@LaunchedEffect
+        val current = AiAccess.bind(token)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            ai.nuphos.android.widget.BotWidgets.publish(context, bots) { current() }
+        }
+    }
     val plans = remember(token) { PlansStore(token) }
     val connectors = remember(token, user.id) { ConnectorsStore(ConnectorApi(token), ConnectorPendingPreferences(context, user.id)) }
     HomeRoute(user, agent, plans, connectors)
