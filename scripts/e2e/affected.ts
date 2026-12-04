@@ -35,14 +35,13 @@ function localFiles(file: string): string[] {
   return paths.filter((path) => !path.startsWith('..') && existsSync(join(here, path)))
 }
 
-// Every file under scripts/e2e the given files load, the files included. It does not walk into
-// the files in `decides`: they pick what runs.
+// Every file under scripts/e2e the given files load, the files included.
 export function closure(files: string[]): Set<string> {
   const seen = new Set<string>()
   const queue = [...files]
 
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-    if (seen.has(file) || decides.has(file) || !existsSync(join(here, file))) continue
+    if (seen.has(file) || !existsSync(join(here, file))) continue
     seen.add(file)
     queue.push(...localFiles(file))
   }
@@ -50,16 +49,16 @@ export function closure(files: string[]): Set<string> {
   return seen
 }
 
-// The chains under chains/, by E2E_SHARD value, each with its own file as the root.
-export function shardRoots(): Map<string, string[]> {
-  const chains = readdirSync(join(here, 'chains')).filter((file) => file.endsWith('.ts'))
-
-  return new Map(chains.map((file) => [file.slice(0, -3), [`chains/${file}`]]))
+// The chains under chains/ by E2E_SHARD value, chains/<name>.ts each.
+export function chainNames(): string[] {
+  return readdirSync(join(here, 'chains'))
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => file.slice(0, -3))
 }
 
 // The shards the changed paths reach; every shard and the standalone leg when unsure.
-export function affectedShards(changed: string[], roots = shardRoots()): string[] {
-  const reach = new Map([...roots].map(([shard, files]) => [shard, closure(files)]))
+export function affectedShards(changed: string[]): string[] {
+  const reach = new Map(chainNames().map((name) => [name, closure([`chains/${name}.ts`])]))
 
   reach.set('standalone', closure(standaloneEntries))
   const all = [...reach.keys()]
