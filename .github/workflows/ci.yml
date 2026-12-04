@@ -1291,6 +1291,11 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # Run without host GPU emulation. With the runner's default -gpu swiftshader_indirect,
+          # the emulator goes offline while it draws the onboarding claim page, which aborts the
+          # run without a test failure. With -gpu off the same tests pass. The other options
+          # keep the action's defaults.
+          emulator-options: -no-window -gpu off -no-snapshot -noaudio -no-boot-anim
           working-directory: apps/android
           script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
