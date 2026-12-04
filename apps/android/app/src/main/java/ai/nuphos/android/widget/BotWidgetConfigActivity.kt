@@ -41,6 +41,14 @@ import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** How many Bots the widget from [providerPackage] / [providerClass] takes; null when it isn't ours. */
+internal fun pickLimit(ownPackage: String, providerPackage: String?, providerClass: String?): Int? = when {
+    providerPackage != ownPackage -> null
+    providerClass == BotWidgetReceiver::class.java.name -> 1
+    providerClass == BotsWidgetReceiver::class.java.name -> 3
+    else -> null
+}
+
 /**
  * Picks the Bots a widget shows, from the Bots the app last listed, as iOS's widget settings do.
  * Optional: a new widget shows Automatic without it, and leaving every Bot unchecked returns to
@@ -52,16 +60,17 @@ class BotWidgetConfigActivity : ComponentActivity() {
         val widgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
+        // Exported for APPWIDGET_CONFIGURE, so any app can start it: only our two widgets get picks.
+        val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider
+        val limit = pickLimit(packageName, provider?.packageName, provider?.className) ?: run { finish(); return }
         // Leaving without Done keeps the widget as it was, never removes it.
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
-        val medium = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className ==
-            BotsWidgetReceiver::class.java.name
         val snapshot = BotWidgetFiles.load(BotWidgets.file(this))
         val picked = BotWidgetPicks.get(this, widgetId)
         enableEdgeToEdge()
         setContent {
             NuphosTheme {
-                BotWidgetPicker(snapshot, picked, limit = if (medium) 3 else 1) { ids ->
+                BotWidgetPicker(snapshot, picked, limit) { ids ->
                     BotWidgetPicks.set(this, widgetId, ids)
                     BotWidgets.changed(this)
                     finish()
