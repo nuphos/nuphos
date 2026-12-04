@@ -94,4 +94,14 @@
     <string name="chats_members_remove_failed">无法移除</string>
     <string name="chats_members_load_failed">无法加载成员</string>
     <string name="chats_members_retry">重试</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">新建群聊</string>
+    <string name="chats_new_group_name">名称（可选）</string>
+    <string name="chats_new_group_name_note">没有名称时，聊天会以其中成员的名字显示。</string>
+    <string name="chats_new_group_search">搜索队友和 Bot</string>
+    <string name="chats_new_group_alone_title">目前只有你</string>
+    <string name="chats_new_group_alone_body">%1$s 中还没有其他人，你也还没有 Bot。现在创建聊天，之后可在“成员”中添加人员或 Bot。</string>
+    <string name="chats_new_group_failed_title">无法创建群聊</string>
+    <string name="chats_new_group_failed_body">%1$s 没有创建任何内容；你的名称和选择都已保留，可以再试一次。</string>
+    <string name="chats_new_group_partial">部分人员或 Bot 未能添加。请在“成员”中添加。</string>
 </resources>

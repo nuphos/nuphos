@@ -588,6 +588,7 @@ class HomeNavigationFixtureDeviceTest {
     /** #3947: New Bot was greyed out here. Now Create asks for a runtime, then makes the Bot on the one picked. */
     @Test fun staleRuntimeChoiceAsksForARuntimeBeforeMakingABot() {
         render(newTask = true)
+        select("inbox")
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         compose.runOnIdle {
             val selection = auth.runtimeSelections.bind(NuphosUser.preview.id, a.id)
@@ -646,6 +647,7 @@ class HomeNavigationFixtureDeviceTest {
 
     @Test fun toolbarCreationUsesCurrentRuntimeAvailability() {
         render()
+        select("inbox")
         val create = compose.onNodeWithTag("home-create")
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         create.performClick()
@@ -939,21 +941,26 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
+    /** #5825: "+" follows its tab. On Tasks it makes a Task at once; Inbox keeps the menu. */
     @Test fun homeReachesNewTaskAndNewBot() {
         render()
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         reach("Home has no Create") { compose.onAllNodesWithTag("home-create") }
-        compose.onNodeWithTag("home-create").assertIsEnabled().performClick()
         val newTask = app.getString(R.string.home_toolbar_new_task)
         val newBot = app.getString(R.string.home_toolbar_new_bot)
-        reach("Create offers no New Task") { compose.onAllNodesWithText(newTask) }
-        reach("Create offers no New Bot") { compose.onAllNodesWithText(newBot) }
+        compose.onNodeWithTag("home-tab-agent").assertIsSelected()
+        compose.onNodeWithTag("home-create").assertIsEnabled().performClick()
+        reach("Create on Tasks did not open New Task") { compose.onAllNodesWithTag("new-task-sheet") }
+        compose.onAllNodesWithText(newBot).assertCountEquals(0)
+        compose.onNodeWithTag("new-task-cancel").performClick()
+        compose.onNodeWithTag("new-task-sheet").assertDoesNotExist()
+
+        // Inbox keeps the menu, with both. (The empty Bots tab has a New Bot button of its own.)
+        select("inbox")
+        compose.onNodeWithTag("home-create").performClick()
+        reach("Create on Inbox offers no New Task") { compose.onAllNodesWithText(newTask) }
         compose.onNodeWithText(newBot).assertIsEnabled().performClick()
         reach("New Bot did not open") { compose.onAllNodesWithText(app.getString(R.string.chats_new_bot_name)) }
-        pressSystemBack()
-        compose.onNodeWithTag("home-create").performClick()
-        compose.onNodeWithText(newTask).assertIsEnabled().performClick()
-        reach("New Task did not open") { compose.onAllNodesWithTag("new-task-sheet") }
         noWrites()
     }
 }
