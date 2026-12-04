@@ -145,7 +145,7 @@
     <string name="chat_upload_retry">Réessayer le message avec pièces jointes</string>
     <string name="chat_upload_remove">Retirer le message avec pièces jointes</string>
     <string name="chat_read_only_task">Tâche en lecture seule</string>
-    <string name="chat_computers_and_runtimes">Ordinateurs et environnements d’exécution</string>
+    <string name="chat_computers_and_runtimes">Ordinateurs et runtimes</string>
     <string name="chat_always_allow_title">Toujours autoriser</string>
     <string name="chat_always_allow_body">Les commandes correspondant à cette description s’exécuteront sans demander.</string>
     <string name="chat_allow">Autoriser</string>

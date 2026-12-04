@@ -61,7 +61,7 @@
     <string name="chats_reply">Répondre</string>
     <string name="chats_copy">Copier</string>
     <string name="chats_send_failed_title">Impossible d’envoyer le message</string>
-    <string name="chats_message_placeholder">Envoyer un message à %1$s</string>
+    <string name="chats_message_placeholder">Écrire à %1$s</string>
     <string name="chats_replying_to">Réponse à %1$s</string>
     <string name="chats_cancel_reply">Annuler la réponse</string>
     <string name="chats_question_snooze">Reporter</string>
