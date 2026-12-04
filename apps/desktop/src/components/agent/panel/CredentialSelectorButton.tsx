@@ -3,6 +3,7 @@ import { ChevronRight, Laptop, Loader2, Shield, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { t } from '../../../i18n'
+import { usePersonalCredentialsQuery } from '../../../lib/query/account'
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from '../../ui/menu'
 import { Switch } from '../../ui/Switch'
 import { SummaryMenuRow } from '../summary/ChatSummaryRows'
@@ -11,7 +12,7 @@ import { expandAll, setAll, withoutAll } from './allSelection'
 import { allCredentialAccess, emptyCredentialAccess } from './credentialAccess'
 import { buildDeviceCredentialSections, selectAllDevices, shownDevices } from './credentialSections'
 import { countSelectedCredentials, countTotalCredentials } from './credentialSelectorButtonCounts'
-import { useCredentialSections, usePersonalCredentials } from './credentialSelectorButtonHooks'
+import { useCredentialSections } from './credentialSelectorButtonHooks'
 import { CredentialSelectorSectionList } from './credentialSelectorButtonSections'
 import { personalRows, setAllPersonal } from './personalIdentity'
 
@@ -53,7 +54,8 @@ function SelectionButton({
   const all = Boolean(stored[flag])
   const value = expandAll(stored, options)
   const onChange = (next: typeof value) => save(withoutAll(next, flag))
-  const personal = usePersonalCredentials(Boolean(personalIdentity) && !devices && menuOpen)
+  const personal =
+    usePersonalCredentialsQuery(Boolean(personalIdentity) && !devices && menuOpen).data ?? null
   const listedDevices = shownDevices(options.devices, value.deviceIds)
   // The member's own GitHub / Linear rows count like the credentials beside them.
   const rows = personalIdentity && !devices ? personalRows(options, value) : []
