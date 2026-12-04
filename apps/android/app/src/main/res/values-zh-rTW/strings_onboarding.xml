@@ -59,8 +59,6 @@
     <string name="onboarding_notifications_title">知道 Bot 什麼時候需要你</string>
     <string name="onboarding_notifications_detail">工作完成或需要你回答時會通知你，也能直接在通知裡回覆。</string>
     <string name="onboarding_notifications_date">11 月 20 日，星期五</string>
-    <string name="onboarding_notifications_running">執行中</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <string name="onboarding_notifications_now">剛剛</string>
     <string name="onboarding_notifications_standup_done">已完成。整理出 5 個重點和 2 個待辦事項。</string>
     <string name="onboarding_notifications_frida">我已草擬 3 封回信。你想先看過再寄出嗎？</string>

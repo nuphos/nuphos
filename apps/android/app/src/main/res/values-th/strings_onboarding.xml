@@ -55,8 +55,6 @@
     <string name="onboarding_tools_more">AWS, Grafana, ฐานข้อมูล และอีกกว่า 20 รายการเชื่อมต่อจาก Nuphos บนคอมพิวเตอร์ของคุณ</string>
     <string name="onboarding_notifications_title">รู้เมื่อบอทต้องการคุณ</string>
     <string name="onboarding_notifications_detail">ได้รับการแจ้งเตือนเมื่องานเสร็จหรือต้องการคำตอบ และตอบกลับได้จากการแจ้งเตือนทันที</string>
-    <string name="onboarding_notifications_running">กำลังทำงาน</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <string name="onboarding_notifications_standup_done">เสร็จแล้ว ประเด็นสำคัญ 5 ข้อและสิ่งที่ต้องทำ 2 รายการ</string>
     <string name="onboarding_notifications_frida">ฉันร่างคำตอบอีเมล 3 ฉบับแล้ว อยากตรวจดูก่อนส่งไหม</string>
     <string name="onboarding_notifications_on">เปิดการแจ้งเตือนแล้ว</string>

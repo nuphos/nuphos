@@ -55,8 +55,6 @@
     <string name="onboarding_tools_more">AWS、Grafana、データベースなど 20 以上を、コンピュータ上の Nuphos から接続します。</string>
     <string name="onboarding_notifications_title">ボットがあなたを必要とするときに気づく</string>
     <string name="onboarding_notifications_detail">作業が完了したときや返答が必要なときに通知を受け取り、通知からそのまま返信できます。</string>
-    <string name="onboarding_notifications_running">実行中</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <string name="onboarding_notifications_standup_done">完了しました。要点 5 つとアクションアイテム 2 つです。</string>
     <string name="onboarding_notifications_frida">3 件のメールの返信を下書きしました。送信する前に確認しますか？</string>
     <string name="onboarding_notifications_on">通知はオンです</string>

@@ -65,8 +65,6 @@
     <string name="onboarding_notifications_detail">Get a notification when your Bot’s work is done or needs an answer, and reply right from it.</string>
     <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
     <string name="onboarding_notifications_date" tools:ignore="MissingTranslation">Friday, November 20</string>
-    <string name="onboarding_notifications_running">Running</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
     <string name="onboarding_notifications_now" tools:ignore="MissingTranslation">now</string>
     <string name="onboarding_notifications_standup_done">Done. 5 key points and 2 action items.</string>
