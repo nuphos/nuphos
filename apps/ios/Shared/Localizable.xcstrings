@@ -40711,6 +40711,12 @@
             "value" : "Sesión cerrada"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déconnecté"
+          }
+        },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
