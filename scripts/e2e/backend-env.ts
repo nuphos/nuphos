@@ -23,6 +23,8 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     NUPHOS_SESSION_REATTACH_DELAYS_MS: '0,1000,2000,5000,10000,15000',
     // The dashboard refresh scheduler looks for due slots every 2 s instead of once a minute.
     NUPHOS_DASHBOARD_SCHEDULE_SWEEP_MS: '2000',
+    // A failed webhook delivery is first retried after about 1 s instead of 10 s.
+    NUPHOS_WEBHOOK_FIRST_RETRY_MS: '1000',
     // Cloudflare is never reached: a scenario answers for it on this redirect.
     CLOUDFLARE_OAUTH_CLIENT_ID: 'e2e-cloudflare-client',
     CLOUDFLARE_OAUTH_CLIENT_SECRET: 'e2e-cloudflare-secret-not-a-production-credential',
