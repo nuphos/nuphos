@@ -327,7 +327,7 @@ fun ChannelScreen(
             session.replying?.let { ReplyChip(it) { session.replying = null } }
             if (onboarding != null && onboarding.teamId == session.teamId && onboarding.connectorKeys.isNotEmpty()) {
                 val scope = rememberCoroutineScope()
-                OnboardingConnectorActions(onboarding, store, ai.nuphos.android.ui.LocalConnectorsStore.current, auth.token.orEmpty()) { submission ->
+                OnboardingConnectorActions(onboarding, store, checkNotNull(ai.nuphos.android.ui.LocalConnectorsStore.current), auth.token.orEmpty()) { submission ->
                     val user = auth.user
                     val generation = auth.generation
                     val consent = AiAccess.revision

@@ -4,6 +4,9 @@ import ai.nuphos.android.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import ai.nuphos.android.data.ConnectorHttpFailure
 import ai.nuphos.android.data.ConnectorTransport
 import ai.nuphos.android.data.JsonValue
@@ -226,6 +229,25 @@ class ConnectorsStore(
         personalOutcome = PersonalOutcome(value.teamId, value.provider, message?.let(PersonalSignIn::Failed) ?: PersonalSignIn.Cancelled)
     }
     fun consumePersonalOutcome() { personalOutcome = null }
+    /**
+     * The member's own sign-in from start to end, as iOS `ConnectorsStore.connectPersonal`, for a
+     * question's card. [open] shows the authorize URL and returns once the app is in front again; a
+     * sign-in still pending a moment later was closed without a return and ends quietly.
+     */
+    suspend fun connectPersonal(provider: String, teamId: String, open: suspend (String) -> Unit): PersonalSignIn {
+        val url = startPersonal(provider, teamId)
+        if (url != null) {
+            try { open(url) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                cancelPersonal(Words(R.string.connectors_browser_failed))
+            }
+            if (withTimeoutOrNull(1500) { snapshotFlow { personalPending == null }.first { it } } == null) cancelPersonal()
+            // A return is cleared before its claim ends; its outcome comes after.
+            snapshotFlow { connectingPersonal }.first { it == null }
+        }
+        val outcome = personalOutcome?.takeIf { it.provider == provider && it.teamId == teamId } ?: return PersonalSignIn.Cancelled
+        consumePersonalOutcome()
+        return outcome.result
+    }
     /**
      * The personal sign-in's return, from the Activity whichever screen is up: it must name the
      * pending provider and state, then `complete` claims the staged grant with its one-time code. A
