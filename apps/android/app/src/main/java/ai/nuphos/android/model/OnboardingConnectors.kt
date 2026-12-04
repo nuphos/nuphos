@@ -19,7 +19,8 @@ object OnboardingConnectors {
 
     /**
      * [darkLogo]: whether assets/connector-logos has a dark variant. [task] and [taskZh] are what the
-     * Bot offers once it is connected, for the greeting; [instruction] is the same task for its instructions.
+     * Bot offers once it is connected, for the greeting; [instruction] is the same task for its instructions;
+     * [tryPrompt] asks for it when Try is tapped, in the chat's language.
      */
     class Tool(
         val key: String,
@@ -29,32 +30,43 @@ object OnboardingConnectors {
         val task: String,
         val taskZh: String,
         val instruction: String,
+        @StringRes val tryPrompt: Int,
         val darkLogo: Boolean = false,
     )
 
     /** Every tool the tour can offer, in iOS's table order (Desktop's categories, personal first). */
     val tools = listOf(
         Tool("gmail", "Gmail", R.string.onboarding_tools_personal, Kind.Personal,
-            "sum up your recent mail", "整理最近的信", "sum up their three most recent emails without sending anything"),
+            "sum up your recent mail", "整理最近的信", "sum up their three most recent emails without sending anything",
+            R.string.onboarding_try_prompt_gmail),
         Tool("google-drive", "Google Drive", R.string.onboarding_tools_personal, Kind.Personal,
-            "find the documents you worked on recently", "找出最近編輯過的文件", "list up to three files they edited recently without changing anything"),
+            "find the documents you worked on recently", "找出最近編輯過的文件", "list up to three files they edited recently without changing anything",
+            R.string.onboarding_try_prompt_google_drive),
         Tool("google-calendar", "Google Calendar", R.string.onboarding_tools_personal, Kind.Personal,
-            "see what’s coming up on your calendar", "看看接下來的行程", "list their next three events without changing anything"),
+            "see what’s coming up on your calendar", "看看接下來的行程", "list their next three events without changing anything",
+            R.string.onboarding_try_prompt_google_calendar),
         Tool("linear", "Linear", R.string.onboarding_tools_projects, Kind.Team,
-            "see what’s on your to-do list", "看看手上有哪些待辦", "list up to three of their open issues"),
+            "see what’s on your to-do list", "看看手上有哪些待辦", "list up to three of their open issues",
+            R.string.onboarding_try_prompt_linear),
         Tool("jira", "Jira", R.string.onboarding_tools_projects, Kind.Team,
-            "see which tickets are assigned to you", "看看指派給你的工單", "list up to three tickets assigned to them"),
+            "see which tickets are assigned to you", "看看指派給你的工單", "list up to three tickets assigned to them",
+            R.string.onboarding_try_prompt_jira),
         Tool("asana", "Asana", R.string.onboarding_tools_projects, Kind.Team,
-            "see which tasks are on your plate", "看看你手上的任務", "list up to three of their open tasks"),
+            "see which tasks are on your plate", "看看你手上的任務", "list up to three of their open tasks",
+            R.string.onboarding_try_prompt_asana),
         Tool("trello", "Trello", R.string.onboarding_tools_projects, Kind.Team,
-            "sum up what’s on your boards", "整理看板上的卡片", "sum up up to three cards on their boards"),
+            "sum up what’s on your boards", "整理看板上的卡片", "sum up up to three cards on their boards",
+            R.string.onboarding_try_prompt_trello),
         Tool("plaud", "Plaud", R.string.onboarding_tools_docs, Kind.Team,
-            "sum up your recent recordings", "整理最近的錄音", "sum up their most recent recording"),
+            "sum up your recent recordings", "整理最近的錄音", "sum up their most recent recording",
+            R.string.onboarding_try_prompt_plaud),
         Tool("github", "GitHub", R.string.onboarding_tools_code, Kind.Team,
             "catch you up on recent pull requests and issues", "整理最近的 PR 和 issue",
-            "list up to three recent pull requests or issues that need their attention", darkLogo = true),
+            "list up to three recent pull requests or issues that need their attention",
+            R.string.onboarding_try_prompt_github, darkLogo = true),
         Tool("sentry", "Sentry", R.string.onboarding_tools_monitoring, Kind.Team,
-            "see which errors happened recently", "看看最近發生了哪些錯誤", "list up to three recent unresolved errors"),
+            "see which errors happened recently", "看看最近發生了哪些錯誤", "list up to three recent unresolved errors",
+            R.string.onboarding_try_prompt_sentry),
     )
 
     fun tool(key: String) = tools.firstOrNull { it.key == key }

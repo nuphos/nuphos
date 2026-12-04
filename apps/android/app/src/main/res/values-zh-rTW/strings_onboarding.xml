@@ -110,4 +110,14 @@
     <string name="onboarding_connector_failed">無法連接</string>
     <string name="onboarding_connector_ok">好</string>
     <string name="onboarding_connector_no_credentials">無法載入你的憑證。請再試一次。</string>
+    <string name="onboarding_try_prompt_gmail">Gmail 已連接。請摘要我最近的三封信，只讀不寄。</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive 已連接。請列出我最近編輯過的最多三個檔案，不做任何修改。</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar 已連接。請列出我接下來的三個行程，不做任何修改。</string>
+    <string name="onboarding_try_prompt_linear">Linear 已連接。請列出我手上最多三筆待辦事項。</string>
+    <string name="onboarding_try_prompt_jira">Jira 已連接。請列出最多三張指派給我的工單。</string>
+    <string name="onboarding_try_prompt_asana">Asana 已連接。請列出我手上最多三個未完成的任務。</string>
+    <string name="onboarding_try_prompt_trello">Trello 已連接。請摘要我看板上最多三張卡片。</string>
+    <string name="onboarding_try_prompt_plaud">Plaud 已連接。請摘要我最近的一段錄音。</string>
+    <string name="onboarding_try_prompt_github">GitHub 已連接。請列出最多三個需要我注意的 PR 或 issue。</string>
+    <string name="onboarding_try_prompt_sentry">Sentry 已連接。請列出最多三個最近未解決的錯誤。</string>
 </resources>

@@ -105,4 +105,14 @@
     <string name="onboarding_connector_failed">No se pudo conectar</string>
     <string name="onboarding_connector_ok">Aceptar</string>
     <string name="onboarding_connector_no_credentials">No se pudieron cargar tus credenciales. Inténtalo de nuevo.</string>
+    <string name="onboarding_try_prompt_gmail">Gmail está conectado. Resume mis tres correos más recientes sin enviar nada.</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive está conectado. Muéstrame hasta tres archivos que editara hace poco sin cambiar nada.</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar está conectado. Muéstrame mis próximos tres eventos sin cambiar nada.</string>
+    <string name="onboarding_try_prompt_linear">Linear está conectado. Muéstrame hasta tres de mis issues abiertos.</string>
+    <string name="onboarding_try_prompt_jira">Jira está conectado. Muéstrame hasta tres tickets asignados a mí.</string>
+    <string name="onboarding_try_prompt_asana">Asana está conectado. Muéstrame hasta tres de mis tareas pendientes.</string>
+    <string name="onboarding_try_prompt_trello">Trello está conectado. Resume hasta tres tarjetas de mis tableros.</string>
+    <string name="onboarding_try_prompt_plaud">Plaud está conectado. Resume mi grabación más reciente.</string>
+    <string name="onboarding_try_prompt_github">GitHub está conectado. Muéstrame hasta tres pull requests o issues recientes que necesiten mi atención.</string>
+    <string name="onboarding_try_prompt_sentry">Sentry está conectado. Muéstrame hasta tres errores recientes sin resolver.</string>
 </resources>

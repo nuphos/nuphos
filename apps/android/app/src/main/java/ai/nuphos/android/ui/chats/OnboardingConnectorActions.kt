@@ -43,6 +43,7 @@ import ai.nuphos.android.model.ConnectorCatalog
 import ai.nuphos.android.model.ConnectorProvider
 import ai.nuphos.android.model.CredentialCatalog
 import ai.nuphos.android.model.CredentialSelection
+import ai.nuphos.android.model.OnboardingConnectors
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.ConnectorsStore
@@ -140,12 +141,12 @@ internal fun OnboardingConnectorActions(
         }
     }
 
+    // Each tour tool's own small read-only task in the chat's language, as iOS `tryPrompt`. A Bot made
+    // before the tour narrowed its tools may still hold another connector, which gets a general ask.
     fun tryConnector(connector: ConnectorProvider) {
         val english = OnboardingLanguage.englishName(language)
-        val prompt = if (connector.key == "linear") {
-            if (language == "zh-Hant") "Linear 已連接。請列出我手上最多三筆待辦事項，用繁體中文摘要。"
-            else "Linear is connected. Please list up to three of my open issues and reply in $english."
-        } else {
+        val tool = OnboardingConnectors.tool(connector.key)
+        val prompt = if (tool != null) context.getString(tool.tryPrompt) else {
             if (language == "zh-Hant") "${connector.title} 已連接。請示範一個唯讀的小任務，用繁體中文說明結果。"
             else "${connector.title} is connected. Please show me one small read-only task I can try and reply in $english."
         }

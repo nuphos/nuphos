@@ -105,4 +105,14 @@
     <string name="onboarding_connector_failed">Tidak dapat terhubung</string>
     <string name="onboarding_connector_ok">OK</string>
     <string name="onboarding_connector_no_credentials">Tidak dapat memuat kredensial Anda. Coba lagi.</string>
+    <string name="onboarding_try_prompt_gmail">Gmail sudah terhubung. Tolong ringkas tiga email terbaru saya tanpa mengirim apa pun.</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive sudah terhubung. Tolong tampilkan hingga tiga file yang baru saya edit tanpa mengubah apa pun.</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar sudah terhubung. Tolong tampilkan tiga acara saya berikutnya tanpa mengubah apa pun.</string>
+    <string name="onboarding_try_prompt_linear">Linear sudah terhubung. Tolong tampilkan hingga tiga issue saya yang masih terbuka.</string>
+    <string name="onboarding_try_prompt_jira">Jira sudah terhubung. Tolong tampilkan hingga tiga tiket yang ditugaskan kepada saya.</string>
+    <string name="onboarding_try_prompt_asana">Asana sudah terhubung. Tolong tampilkan hingga tiga tugas saya yang belum selesai.</string>
+    <string name="onboarding_try_prompt_trello">Trello sudah terhubung. Tolong ringkas hingga tiga kartu di papan saya.</string>
+    <string name="onboarding_try_prompt_plaud">Plaud sudah terhubung. Tolong ringkas rekaman terbaru saya.</string>
+    <string name="onboarding_try_prompt_github">GitHub sudah terhubung. Tolong tampilkan hingga tiga pull request atau issue terbaru yang perlu saya perhatikan.</string>
+    <string name="onboarding_try_prompt_sentry">Sentry sudah terhubung. Tolong tampilkan hingga tiga error terbaru yang belum diselesaikan.</string>
 </resources>

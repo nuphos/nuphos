@@ -105,4 +105,14 @@
     <string name="onboarding_connector_failed">연결할 수 없습니다</string>
     <string name="onboarding_connector_ok">확인</string>
     <string name="onboarding_connector_no_credentials">자격 증명을 불러올 수 없습니다. 다시 시도하세요.</string>
+    <string name="onboarding_try_prompt_gmail">Gmail을 연결했어요. 아무것도 보내지 말고 최근 이메일 세 통을 요약해 주세요.</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive를 연결했어요. 아무것도 바꾸지 말고 최근에 편집한 파일을 최대 세 개 알려 주세요.</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar를 연결했어요. 아무것도 바꾸지 말고 다음 일정 세 개를 알려 주세요.</string>
+    <string name="onboarding_try_prompt_linear">Linear를 연결했어요. 열려 있는 이슈를 최대 세 개 알려 주세요.</string>
+    <string name="onboarding_try_prompt_jira">Jira를 연결했어요. 저에게 배정된 티켓을 최대 세 개 알려 주세요.</string>
+    <string name="onboarding_try_prompt_asana">Asana를 연결했어요. 끝나지 않은 작업을 최대 세 개 알려 주세요.</string>
+    <string name="onboarding_try_prompt_trello">Trello를 연결했어요. 보드에 있는 카드를 최대 세 장 요약해 주세요.</string>
+    <string name="onboarding_try_prompt_plaud">Plaud를 연결했어요. 가장 최근 녹음을 요약해 주세요.</string>
+    <string name="onboarding_try_prompt_github">GitHub를 연결했어요. 제가 확인해야 할 최근 pull request나 이슈를 최대 세 개 알려 주세요.</string>
+    <string name="onboarding_try_prompt_sentry">Sentry를 연결했어요. 최근 해결되지 않은 오류를 최대 세 개 알려 주세요.</string>
 </resources>

@@ -105,4 +105,14 @@
     <string name="onboarding_connector_failed">接続できませんでした</string>
     <string name="onboarding_connector_ok">OK</string>
     <string name="onboarding_connector_no_credentials">認証情報を読み込めませんでした。もう一度お試しください。</string>
+    <string name="onboarding_try_prompt_gmail">Gmail を接続しました。送信はせずに、最新のメール 3 通を要約してください。</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive を接続しました。何も変更せずに、最近編集したファイルを最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar を接続しました。何も変更せずに、次の予定を 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_linear">Linear を接続しました。未完了の issue を最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_jira">Jira を接続しました。自分に割り当てられたチケットを最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_asana">Asana を接続しました。未完了のタスクを最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_trello">Trello を接続しました。ボード上のカードを最大 3 枚要約してください。</string>
+    <string name="onboarding_try_prompt_plaud">Plaud を接続しました。最新の録音を要約してください。</string>
+    <string name="onboarding_try_prompt_github">GitHub を接続しました。対応が必要な最近の pull request か issue を最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_sentry">Sentry を接続しました。最近の未解決エラーを最大 3 件挙げてください。</string>
 </resources>
