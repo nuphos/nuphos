@@ -82,6 +82,13 @@
                 <data android:scheme="nuphos" android:host="sentry-callback" />
                 <data android:scheme="nuphos" android:host="github-callback" />
             </intent-filter>
+            <!-- The member's own account (Gmail, Google Drive, Google Calendar) returns here; see PersonalCredentialFlow.kt. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nuphos" android:host="personal-credential" />
+            </intent-filter>
         </activity>
         <!-- The launcher entry, one per app icon (Account > App icon); exactly one is enabled. -->
         <activity-alias

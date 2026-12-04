@@ -108,6 +108,7 @@ import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.PlansStore
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.ConnectorIntents
+import ai.nuphos.android.session.PersonalCredentialReturns
 import ai.nuphos.android.ui.LocalConnectorsStore
 import ai.nuphos.android.ui.connectors.ConnectorsPage
 import kotlinx.coroutines.delay
@@ -175,6 +176,7 @@ fun HomeRoute(
                 }
             }
         }
+        PersonalCredentialReturns(connectorsStore)
         LaunchedEffect(connectorsStore) {
             while (true) { delay(1000); connectorsStore.expire() }
         }
