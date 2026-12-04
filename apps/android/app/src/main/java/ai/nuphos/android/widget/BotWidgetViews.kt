@@ -114,6 +114,7 @@ abstract class BotWidgetBase(private val medium: Boolean) : GlanceAppWidget() {
             is BotWidgetEntry.CaughtUp -> entry.bots.zip(CaughtUpSpots).associate { (bot, spot) ->
                 bot.id to WidgetFaces.turned(context, bot, spot.third) }
             is BotWidgetEntry.Columns -> entry.bots.associate { it.id to WidgetFaces.face(context, it) }
+            BotWidgetEntry.SignedOut -> mapOf(MARK to WidgetFaces.mark(context))
             else -> emptyMap()
         }
         return Shown(revision, entry, faces)
@@ -146,7 +147,31 @@ internal object WidgetFaces {
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         }
     }
+
+    /**
+     * Signed out: the app icon as a rounded square, as iOS draws its mark. The launcher icon is
+     * adaptive and would take the device's mask, a circle on Pixel, so the art is cut here instead:
+     * the middle of its full-bleed layer, with corners 10/44 of its side.
+     */
+    fun mark(context: Context): Bitmap {
+        val art = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.app_icon_b2)
+        val side = (art.width * 0.58f).toInt()
+        val from = android.graphics.Rect((art.width * 0.21f).toInt(), (art.height * 0.23f).toInt(), 0, 0)
+            .apply { right = left + side; bottom = top + side }
+        return createBitmap(SIZE, SIZE).also { out ->
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val radius = SIZE * 10f / 44f
+            Canvas(out).apply {
+                drawRoundRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), radius, radius, paint)
+                paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+                drawBitmap(art, from, android.graphics.Rect(0, 0, SIZE, SIZE), paint)
+            }
+        }
+    }
 }
+
+/** The key of the signed-out mark among [Shown.faces]. */
+private const val MARK = "nuphos.mark"
 
 /** Where All caught up scatters the most recent faces in its 170dp square: left, top and tilt. */
 internal val CaughtUpSpots = listOf(Triple(22f, 30f, -8f), Triple(67f, 26f, 4f), Triple(112f, 34f, 10f),
@@ -216,7 +241,7 @@ private fun Small(shown: Shown) {
             }
         }
         BotWidgetEntry.Missing -> EmptyCard(circles = 1, R.string.widget_bot_not_found, R.string.widget_pick_another)
-        BotWidgetEntry.SignedOut -> SignedOut(null)
+        BotWidgetEntry.SignedOut -> SignedOut(shown, null)
         else -> EmptyCard(circles = 1, R.string.widget_no_bots, null)
     }
 }
@@ -238,7 +263,7 @@ private fun Medium(shown: Shown) {
                 }
             }
         }
-        BotWidgetEntry.SignedOut -> SignedOut(R.string.widget_signed_out_message)
+        BotWidgetEntry.SignedOut -> SignedOut(shown, R.string.widget_signed_out_message)
         else -> EmptyCard(circles = 3, R.string.widget_no_bots, R.string.widget_create_bot)
     }
 }
@@ -308,12 +333,12 @@ private fun EmptyCard(circles: Int, title: Int, message: Int?) {
 }
 
 @Composable
-private fun SignedOut(message: Int?) {
+private fun SignedOut(shown: Shown, message: Int?) {
     val context = LocalContext.current
     Column(GlanceModifier.widget(R.color.widget_surface).padding(14.dp)
         .clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(ImageProvider(R.mipmap.app_icon_b2), null, GlanceModifier.size(44.dp).cornerRadius(10.dp))
+        shown.faces[MARK]?.let { Image(ImageProvider(it), null, GlanceModifier.size(44.dp)) }
         Spacer(GlanceModifier.height(8.dp))
         Text(context.getString(R.string.widget_sign_in), style = TextStyle(color = Heading, fontSize = 15.sp,
             fontWeight = FontWeight.Medium, textAlign = TextAlign.Center))

@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import ai.nuphos.android.widget.BotWidgetEntry
+import ai.nuphos.android.widget.BotWidgetFiles
 import ai.nuphos.android.widget.BotWidgetPicks
 import ai.nuphos.android.widget.BotWidgetReceiver
 import ai.nuphos.android.widget.BotWidgetSnapshot
@@ -54,11 +56,17 @@ class BotWidgetFixtureDeviceTest {
     private val now = System.currentTimeMillis()
     private val team = "aaaaaaaaaaaaaaaaaaaaaaaa"
     private val captain = BotWidgetSnapshot.Bot(team, "bbbbbbbbbbbbbbbbbbbbbb01", "cccccccccccccccccccccc01", "Release Captain",
-        "29-amelia-earhart", "sky", null, now - 3_600_000, "Ship 2.4 to the App Store today?", State.Waiting)
+        "29-amelia-earhart", "sky", null, now - 3_600_000, "Ship 2.4 to the App Store today, or hold for the Acme Inc. sign-off?",
+        State.Waiting)
     private val research = BotWidgetSnapshot.Bot(team, "bbbbbbbbbbbbbbbbbbbbbb02", "cccccccccccccccccccccc02", "Research Desk",
-        "16-athena", "lilac", null, now - 60_000, "Q4 pricing brief is ready: 3 rivals raised prices.", State.Unread)
+        "16-athena", "lilac", null, now - 60_000, "Q4 pricing brief is ready. Three rivals raised prices.", State.Unread)
     private val scout = BotWidgetSnapshot.Bot(team, "bbbbbbbbbbbbbbbbbbbbbb03", "cccccccccccccccccccccc03", "Lead Scout",
-        "09-frida", "peach", null, now - 120_000, "14 new leads at Acme Inc. accounts.", State.Read)
+        "09-frida", "peach", null, now - 120_000, "Found 14 new leads at Acme Inc. accounts.", State.Running)
+    private val docs = BotWidgetSnapshot.Bot(team, "bbbbbbbbbbbbbbbbbbbbbb04", "cccccccccccccccccccccc04", "Docs Keeper",
+        "07-ada", "mint", null, now - 7_200_000, "The 0.26 release notes are ready for review.", State.Read)
+    private val ops = BotWidgetSnapshot.Bot(team, "bbbbbbbbbbbbbbbbbbbbbb05", "cccccccccccccccccccccc05", "Ops Sage",
+        "08-socrates", "sand", null, now - 10_800_000, "Nightly backups finished without errors.", State.Read)
+    private val ship = captain.lastMessage!!
 
     @Before fun setUp() {
         BotWidgetsFiles.reset(context)
@@ -81,7 +89,7 @@ class BotWidgetFixtureDeviceTest {
         BotWidgets.publish(context, listOf(research, captain, scout)) { true }
         val small = place(BotWidgetReceiver::class.java, 170, 170)
         show(listOf(small to (170 to 170)))
-        awaitText(small, "Ship 2.4 to the App Store today?")
+        awaitText(small, ship)
         assertTrue("Automatic showed another Bot", small.texts().none { it.startsWith("Q4 pricing") })
 
         val monitor = instrument.addMonitor(MainActivity::class.java.name, null, false)
@@ -100,18 +108,22 @@ class BotWidgetFixtureDeviceTest {
     }
 
     @Test fun mediumShowsPicksFirstThenTheBotsThatNeedYou() {
-        BotWidgets.publish(context, listOf(research, captain, scout)) { true }
+        BotWidgets.publish(context, listOf(research, captain, scout, docs)) { true }
         val small = place(BotWidgetReceiver::class.java, 170, 170)
         val medium = place(BotsWidgetReceiver::class.java, 300, 170)
-        BotWidgetPicks.set(context, placed.last(), listOf(scout.id))
-        BotWidgets.changed(context)
         show(listOf(small to (170 to 170), medium to (300 to 170)))
-        awaitText(medium, "14 new leads at Acme Inc. accounts.")
-        awaitText(medium, "Ship 2.4 to the App Store today?")
-        awaitText(medium, "Q4 pricing brief is ready: 3 rivals raised prices.")
-        assertEquals(listOf("Lead Scout", "Release Captain", "Research Desk"),
+        // Automatic: waiting, then running, then unread, as on iOS. A running Bot shows that it works.
+        awaitText(medium, context.getString(R.string.widget_working))
+        assertEquals(listOf("Release Captain", "Lead Scout", "Research Desk"),
             medium.descriptions().map { it.substringBefore(",") })
+        assertTrue("A running Bot showed its post", medium.texts().none { it.startsWith("Found 14") })
         screenshot("bots")
+
+        BotWidgetPicks.set(context, placed.last(), listOf(docs.id))
+        BotWidgets.changed(context)
+        awaitText(medium, "The 0.26 release notes are ready for review.")
+        assertEquals(listOf("Docs Keeper", "Release Captain", "Lead Scout"),
+            medium.descriptions().map { it.substringBefore(",") })
     }
 
     @Test fun signOutShowsSignInAndAPushDoesNotBringPostsBack() {
@@ -119,7 +131,7 @@ class BotWidgetFixtureDeviceTest {
         val small = place(BotWidgetReceiver::class.java, 170, 170)
         val medium = place(BotsWidgetReceiver::class.java, 300, 170)
         show(listOf(small to (170 to 170), medium to (300 to 170)))
-        awaitText(small, "Ship 2.4 to the App Store today?")
+        awaitText(small, ship)
 
         instrument.runOnMainSync { app.authSession.onIdentityReset() }
         assertFalse(BotWidgets.file(context).exists())
@@ -132,7 +144,8 @@ class BotWidgetFixtureDeviceTest {
     }
 
     @Test fun aPushPatchesTheBotAndOtherStatesRead() {
-        BotWidgets.publish(context, listOf(scout.copy(state = State.Read), research.copy(state = State.Read))) { true }
+        val read = listOf(research, scout, captain, docs, ops).map { it.copy(state = State.Read) }
+        BotWidgets.publish(context, read) { true }
         val small = place(BotWidgetReceiver::class.java, 170, 170)
         val missing = place(BotWidgetReceiver::class.java, 170, 170)
         BotWidgetPicks.set(context, placed.last(), listOf("$team/gone"))
@@ -140,6 +153,9 @@ class BotWidgetFixtureDeviceTest {
         show(listOf(small to (170 to 170), missing to (170 to 170)))
         awaitText(small, context.getString(R.string.widget_caught_up))
         awaitText(missing, context.getString(R.string.widget_bot_not_found))
+        // The five most recent faces, which the widget scatters three over two as iOS does.
+        val shown = BotWidgetEntry.small(BotWidgetFiles.load(BotWidgets.file(context)), null)
+        assertEquals(read.map { it.name }, (shown as BotWidgetEntry.CaughtUp).bots.map { it.name })
         screenshot("caught-up")
 
         BotWidgets.received(context, scout.botId, "**Three** demos booked for Friday.")
