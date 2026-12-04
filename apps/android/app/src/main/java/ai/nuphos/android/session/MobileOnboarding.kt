@@ -78,20 +78,24 @@ object MobileOnboardingGate {
 }
 
 /**
- * Who may see the onboarding until it opens in release builds (#5679): debug builds only, on Nuphos
- * Cloud. As iOS `MobileOnboardingGate.anyServer`, a launch can let another server stand in, to try
- * the flow against a development backend, and a debug launch can open the tour on a given page for
- * screenshots, as iOS `cloudTourPage` does:
+ * Who sees the onboarding (#5679): every build, on Nuphos Cloud. As iOS `MobileOnboardingGate.anyServer`,
+ * a debug launch can let another server stand in, to try the flow against a development backend, and
+ * can open the tour on a given page for screenshots, as iOS `cloudTourPage` does:
  *
  *     adb shell am start -S -n ai.nuphos.android/.MainActivity \
- *         -e NUPHOS_ONBOARDING_ANY_SERVER 1 --ei cloudTourPage 1
+ *         -e NUPHOS_ONBOARDING_ANY_SERVER 1 --ei cloudTourPage 4
  *
- * Release builds read neither extra: any app can start this Activity with extras, and the entry
- * stays off there until the tour has all its pages.
+ * On the claim page, a debug launch with no session can walk on as iOS's `cloudTourNaming`,
+ * `cloudTourType` and `cloudTourCreate` do ([ClaimWalk]), adding `--ez cloudTourNaming true` and so on.
+ *
+ * Release builds read none of these extras: any app can start this Activity with extras.
  */
 object MobileOnboardingSwitch {
     const val ANY_SERVER_EXTRA = "NUPHOS_ONBOARDING_ANY_SERVER"
     const val TOUR_PAGE_EXTRA = "cloudTourPage"
+    const val NAMING_EXTRA = "cloudTourNaming"
+    const val TYPE_EXTRA = "cloudTourType"
+    const val CREATE_EXTRA = "cloudTourCreate"
 
     /** Device tests that do not test the onboarding turn it off, so their fixtures still open Home. */
     @Volatile var enabledForTests: Boolean? = null
@@ -100,11 +104,11 @@ object MobileOnboardingSwitch {
     /** The page the tour opens on, without the gate (debug launches only); null for a normal launch. */
     @Volatile var tourPage: Int? = null
         private set
+    /** How far the offline claim page walks by itself after claiming (debug launches only). */
+    @Volatile var claimWalk: ClaimWalk = ClaimWalk()
 
-    val enabled: Boolean get() = enabledForTests ?: entryEnabled(ai.nuphos.android.BuildConfig.DEBUG)
-
-    /** Release builds go Home as before until the claim page ships. */
-    fun entryEnabled(debug: Boolean): Boolean = debug
+    /** On in every build now the tour has all its pages, the claim page included. */
+    val enabled: Boolean get() = enabledForTests ?: true
 
     /** "1" or "true" lets a non-default server stand in; only a debug build reads it. */
     fun anyServer(extra: String?, debug: Boolean): Boolean = debug && (extra == "1" || extra.equals("true", ignoreCase = true))
@@ -113,11 +117,18 @@ object MobileOnboardingSwitch {
     fun tourPage(extra: Int?, debug: Boolean): Int? = extra?.takeIf { debug && it >= 0 }
 
     /** Reads the launch's extras once, when the Activity is created. */
-    fun capture(anyServerExtra: String?, tourPageExtra: Int?, debug: Boolean = ai.nuphos.android.BuildConfig.DEBUG) {
+    fun capture(anyServerExtra: String?, tourPageExtra: Int?, walk: ClaimWalk = ClaimWalk(), debug: Boolean = ai.nuphos.android.BuildConfig.DEBUG) {
         anyServer = anyServer(anyServerExtra, debug)
         tourPage = tourPage(tourPageExtra, debug)
+        claimWalk = if (debug) walk else ClaimWalk()
     }
 }
+
+/**
+ * iOS's DEBUG `cloudTourNaming`, `cloudTourType` and `cloudTourCreate`, for screenshots of the offline
+ * claim page: walk on to naming, then focus the name, then create.
+ */
+data class ClaimWalk(val naming: Boolean = false, val type: Boolean = false, val create: Boolean = false)
 
 /**
  * The tools picked on the cloud tour's tools page, kept as iOS keeps `onboarding.toolPicks`: the

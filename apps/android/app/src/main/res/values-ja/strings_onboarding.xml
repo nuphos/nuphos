@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry). -->
+<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry, OnboardingConnectorActions, NubieOnboardingImport). -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="onboarding_more">その他</string>
     <string name="onboarding_switch_account">アカウントを切り替え</string>
@@ -66,4 +66,45 @@
     <string name="onboarding_notifications_later">あとで</string>
     <string name="onboarding_notifications_open_settings">設定を開く</string>
     <string name="onboarding_notifications_turn_on">オンにする</string>
+    <string name="onboarding_claim_title_offer">無料のコンピュータから始める</string>
+    <string name="onboarding_claim_title_claimed">あなたのです</string>
+    <string name="onboarding_claim_title_starting">コンピュータを起動しています</string>
+    <string name="onboarding_claim_title_ready">コンピュータの準備ができました</string>
+    <string name="onboarding_claim_title_naming">最初のボットに名前をつける</string>
+    <string name="onboarding_claim_title_created">%1$s にあいさつ</string>
+    <string name="onboarding_claim_detail_offer">OpenCode の準備はできているので、ボットはすぐ始められます。自分のコンピュータもいつでも接続できます。</string>
+    <string name="onboarding_claim_detail_claimed">コンピュータを開梱しています…</string>
+    <string name="onboarding_claim_detail_starting">起動を待つあいだに、最初のボットの顔を選んでください。</string>
+    <string name="onboarding_claim_detail_ready">次に、最初のボットに名前をつけてください。</string>
+    <string name="onboarding_claim_detail_naming">顔と名前はいつでも変えられます。</string>
+    <string name="onboarding_claim_detail_created">最初のボットはコンピュータ上で、作業できる状態です。</string>
+    <string name="onboarding_claim_claim">自分のコンピュータを受け取る</string>
+    <string name="onboarding_claim_create">作成</string>
+    <string name="onboarding_claim_creating">ボットを設定しています…</string>
+    <string name="onboarding_claim_start_chatting">チャットを始める</string>
+    <string name="onboarding_claim_skip">自分のコンピュータを使う</string>
+    <string name="onboarding_claim_computer">あなたの Nuphos コンピュータ</string>
+    <string name="onboarding_claim_powered_by">[InstaBox](https://instabox.sh) で動作</string>
+    <string name="onboarding_claim_face">最初のボットの顔</string>
+    <string name="onboarding_claim_name_field">ボットに名前をつける</string>
+    <string name="onboarding_claim_name_label">ボットの名前</string>
+    <string name="onboarding_claim_greeting">こんにちは。%1$s です。メールを読み、カレンダーを整え、会議のメモを取れます。何から始めましょうか？</string>
+    <string name="onboarding_claim_idea_inbox">受信トレイを整理</string>
+    <string name="onboarding_claim_idea_week">今週の予定を立てる</string>
+    <string name="onboarding_claim_idea_meeting">会議の準備</string>
+    <string name="onboarding_claim_check_allocating">コンピュータを割り当てています</string>
+    <string name="onboarding_claim_check_installing">OpenCode をインストールしています</string>
+    <string name="onboarding_claim_check_connecting">Nuphos に接続しています</string>
+    <string name="onboarding_claim_ready">準備完了</string>
+    <string name="onboarding_claim_instabox_body">InstaBox はコンピュータを動かします。Nuphos のコンピュータもその一つなので、ボットはファイルとツールを一か所に置き、電話がロックされても作業を続けます。</string>
+    <string name="onboarding_claim_instabox_visit">instabox.sh を開く</string>
+    <string name="onboarding_claim_failed">無料のコンピュータは起動しませんでした。代わりに自分のコンピュータを使えます。</string>
+    <string name="onboarding_claim_nubie_failed">Nubie を設定できませんでした。もう一度お試しください。</string>
+    <string name="onboarding_connector_connect">%1$s を接続</string>
+    <string name="onboarding_connector_try">%1$s を試す</string>
+    <string name="onboarding_connector_choose">認証情報を選択</string>
+    <string name="onboarding_connector_cancel">キャンセル</string>
+    <string name="onboarding_connector_failed">接続できませんでした</string>
+    <string name="onboarding_connector_ok">OK</string>
+    <string name="onboarding_connector_no_credentials">認証情報を読み込めませんでした。もう一度お試しください。</string>
 </resources>

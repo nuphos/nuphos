@@ -67,10 +67,10 @@ fun NuphosRoot(auth: AuthSession) {
                         if (user != null && key == "home" && auth.aiAllowed) {
                             val token = auth.token.orEmpty()
                             // A new Nuphos Cloud account takes the cloud tour first (#5679).
-                            MobileOnboardingEntry(user, token, currentToken = { auth.token }, onSignOut = { auth.signOut() }) {
+                            MobileOnboardingEntry(user, token, currentToken = { auth.token }, onSignOut = { auth.signOut() }) { firstBotChat ->
                                 // Asked once Home shows, so the system prompt never covers the cloud tour.
                                 LaunchedEffect(Unit) { host?.requestNotificationPermission() }
-                                SignedInHost(user, token)
+                                SignedInHost(user, token, firstBotChat = firstBotChat)
                             }
                         }
                         // Outgoing Home must never turn into a consent form during the fade.
@@ -86,7 +86,12 @@ fun NuphosRoot(auth: AuthSession) {
 }
 
 @Composable
-internal fun SignedInHost(user: NuphosUser, token: String, agentFactory: (String, android.content.Context) -> AgentStore = ::AgentStore) {
+internal fun SignedInHost(
+    user: NuphosUser,
+    token: String,
+    firstBotChat: ai.nuphos.android.data.OnboardingBotChat? = null,
+    agentFactory: (String, android.content.Context) -> AgentStore = ::AgentStore,
+) {
     val context = LocalContext.current.applicationContext
     val agent = remember(token, AiAccess.revision) { agentFactory(token, context) }
     LaunchedEffect(agent.teamsPhase, agent.teams) {
@@ -96,5 +101,5 @@ internal fun SignedInHost(user: NuphosUser, token: String, agentFactory: (String
     }
     val plans = remember(token) { PlansStore(token) }
     val connectors = remember(token, user.id) { ConnectorsStore(ConnectorApi(token), ConnectorPendingPreferences(context, user.id)) }
-    HomeRoute(user, agent, plans, connectors)
+    HomeRoute(user, agent, plans, connectors, firstBotChat)
 }

@@ -99,7 +99,12 @@ class MainActivity : ComponentActivity() {
         val anyServer = intent?.getStringExtra(switch.ANY_SERVER_EXTRA)
             ?: if (intent?.getBooleanExtra(switch.ANY_SERVER_EXTRA, false) == true) "true" else null
         val page = intent?.takeIf { fresh && it.hasExtra(switch.TOUR_PAGE_EXTRA) }?.getIntExtra(switch.TOUR_PAGE_EXTRA, 0)
-        switch.capture(anyServer, page)
+        val walk = ai.nuphos.android.session.ClaimWalk(
+            naming = intent?.getBooleanExtra(switch.NAMING_EXTRA, false) == true,
+            type = intent?.getBooleanExtra(switch.TYPE_EXTRA, false) == true,
+            create = intent?.getBooleanExtra(switch.CREATE_EXTRA, false) == true,
+        )
+        switch.capture(anyServer, page, walk)
     }
 
     private fun handleShareIntent(intent: Intent?): Boolean {

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry). -->
+<!-- Copied verbatim from iOS apps/ios/Shared/Localizable.xcstrings (CloudOnboardingTour, MobileOnboardingEntry, OnboardingConnectorActions, NubieOnboardingImport). -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="onboarding_version" translatable="false">Nuphos %1$s</string>
+    <string name="onboarding_claim_instabox" translatable="false">InstaBox</string>
     <string name="onboarding_more">More</string>
     <string name="onboarding_switch_account">Switch account</string>
     <string name="onboarding_continue">Continue</string>
@@ -77,4 +78,45 @@
     <string name="onboarding_notifications_later">Later</string>
     <string name="onboarding_notifications_open_settings">Open Settings</string>
     <string name="onboarding_notifications_turn_on">Turn On</string>
+    <string name="onboarding_claim_title_offer">Start with a free computer</string>
+    <string name="onboarding_claim_title_claimed">It’s yours</string>
+    <string name="onboarding_claim_title_starting">Starting your computer</string>
+    <string name="onboarding_claim_title_ready">Your computer is ready</string>
+    <string name="onboarding_claim_title_naming">Name your first Bot</string>
+    <string name="onboarding_claim_title_created">Say hi to %1$s</string>
+    <string name="onboarding_claim_detail_offer">OpenCode is ready on it, so your Bots can start right away. You can also connect your own computer anytime.</string>
+    <string name="onboarding_claim_detail_claimed">Unboxing your computer…</string>
+    <string name="onboarding_claim_detail_starting">While it starts, pick a face for your first Bot.</string>
+    <string name="onboarding_claim_detail_ready">Next, give your first Bot a name.</string>
+    <string name="onboarding_claim_detail_naming">You can change its face and name anytime.</string>
+    <string name="onboarding_claim_detail_created">Your first Bot is on your computer, ready to work.</string>
+    <string name="onboarding_claim_claim">Claim my computer</string>
+    <string name="onboarding_claim_create">Create</string>
+    <string name="onboarding_claim_creating">Setting up your Bot…</string>
+    <string name="onboarding_claim_start_chatting">Start chatting</string>
+    <string name="onboarding_claim_skip">I’ll use my own computer</string>
+    <string name="onboarding_claim_computer">Your Nuphos computer</string>
+    <string name="onboarding_claim_powered_by">Powered by [InstaBox](https://instabox.sh)</string>
+    <string name="onboarding_claim_face">Your first Bot’s face</string>
+    <string name="onboarding_claim_name_field">Name your Bot</string>
+    <string name="onboarding_claim_name_label">Bot name</string>
+    <string name="onboarding_claim_greeting">Hi! I’m %1$s. I can read your email, keep your calendar, and take notes in meetings. What should we start with?</string>
+    <string name="onboarding_claim_idea_inbox">Sort my inbox</string>
+    <string name="onboarding_claim_idea_week">Plan my week</string>
+    <string name="onboarding_claim_idea_meeting">Prep a meeting</string>
+    <string name="onboarding_claim_check_allocating">Allocating your computer</string>
+    <string name="onboarding_claim_check_installing">Installing OpenCode</string>
+    <string name="onboarding_claim_check_connecting">Connecting to Nuphos</string>
+    <string name="onboarding_claim_ready">Ready</string>
+    <string name="onboarding_claim_instabox_body">InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your phone is locked.</string>
+    <string name="onboarding_claim_instabox_visit">Visit instabox.sh</string>
+    <string name="onboarding_claim_failed">Your free computer didn’t start. You can use your own computer instead.</string>
+    <string name="onboarding_claim_nubie_failed">Couldn’t set up Nubie. Try again.</string>
+    <string name="onboarding_connector_connect">Connect %1$s</string>
+    <string name="onboarding_connector_try">Try %1$s</string>
+    <string name="onboarding_connector_choose">Choose credentials</string>
+    <string name="onboarding_connector_cancel">Cancel</string>
+    <string name="onboarding_connector_failed">Couldn\'t connect</string>
+    <string name="onboarding_connector_ok">OK</string>
+    <string name="onboarding_connector_no_credentials">Couldn\'t load your credentials. Try again.</string>
 </resources>
