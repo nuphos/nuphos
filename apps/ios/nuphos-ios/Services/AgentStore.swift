@@ -331,8 +331,11 @@ final class AgentStore {
     /// The viewer's favorites in this team, which Desktop pins Bots and chats into.
     private(set) var favorites: SidebarFavorites?
 
+    /// The pins the last launch showed, until the favorites are read (#5763).
+    private var launchPins: [String]?
+
     /// Pinned chats and Bots, in the order they were pinned or arranged.
-    private var pinnedIds: [String] { favorites?.entries.compactMap(\.sessionId) ?? [] }
+    private var pinnedIds: [String] { favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins ?? [] }
 
     /// The pin shelf above Bots: only Bots and chats pin; an older Task pin stays stored.
     var pins: [AgentConversation] {
@@ -658,6 +661,7 @@ final class AgentStore {
         channels = []
         bots = []
         favorites = nil
+        launchPins = nil
         archived = []
         archivedFailed = false
         archivedFailedMore = false
@@ -783,6 +787,7 @@ final class AgentStore {
                 self.bots = bots
                 channelsLoaded = true
             }
+            launchPins = cached.pins
             selectedRuntimeId = UserDefaults.standard.string(forKey: runtimeKey(for: cached.team))
             phase = .loaded
         }
@@ -896,7 +901,8 @@ final class AgentStore {
             if search.isEmpty {
                 LaunchCache.write(LaunchCache.Agents(
                     team: team, conversations: rows, accountKey: LaunchCache.accountKey(token),
-                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil))
+                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil,
+                    pins: favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins))
             }
         } catch {
             guard generation == loadGeneration else { return }
