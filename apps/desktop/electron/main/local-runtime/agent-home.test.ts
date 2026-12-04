@@ -314,4 +314,6 @@ test('on macOS an agent’s home reaches the account’s login Keychain, as a se
   // Preparing it again keeps the link.
   assert.equal(prepareShimHome('antigravity', dir), home)
   assert.equal(readlinkSync(link), keychains)
+  // Every other agent keeps its login in its own home.
+  assert.equal(existsSync(path.join(prepareShimHome('cursor', dir) ?? '', 'Library')), false)
 })

@@ -36,17 +36,19 @@ export function shimEnv(cliPath: string, home: string): Record<string, string> {
 /**
  * The HOME a native ACP agent runs with for Nuphos, as /home/node is in the
  * cloud runtime: it starts empty, so the owner's own login and config stay out,
- * and the agent's Sign in writes its credential here.
+ * and the agent's Sign in writes its credential here, except Antigravity's on
+ * macOS, which goes to the shared login Keychain.
  */
 export function prepareShimHome(provider: LocalAgentProvider, userDir: string): string | undefined {
   const home = path.join(userDir, `${provider}-home`)
 
   try {
     mkdirSync(home, { recursive: true, mode: 0o700 })
-    // macOS finds the login Keychain through HOME, so without this an agent signing in here
-    // (Antigravity) cannot save its token and is signed out once its access token expires.
-    // As in a session home (session-home.mjs), OS credential stores stay shared.
-    if (process.platform === 'darwin') {
+    // Antigravity's sign-in is the OS's shared one: its CLI keeps the token in the login
+    // Keychain, which macOS finds through HOME. Without the account's Keychains here, as a
+    // session home has them (session-home.mjs), it cannot save the token and is signed out
+    // once its access token expires. Every other agent keeps its login in this home.
+    if (provider === 'antigravity' && process.platform === 'darwin') {
       mkdirSync(path.join(home, 'Library'), { recursive: true, mode: 0o700 })
       try {
         symlinkSync(
