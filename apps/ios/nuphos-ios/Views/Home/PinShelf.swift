@@ -45,7 +45,7 @@ struct PinShelf: View {
                             let peers = faces.indices.map { marked[$0] || faces[$0] && top[$0] == top[i] }
                             let before = Self.reach(peers, i, -1)
                             let after = Self.reach(peers, i, 1)
-                            PinBubble(text: typing(row) ? nil : row.lastMessage?.text ?? "", typing: "\(store.title(of: row)) is thinking",
+                            PinBubble(text: typing(row) ? nil : row.lastMessage?.text ?? "", title: store.title(of: row),
                                       waiting: store.pinState(row) == .waiting, below: !top[i],
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 // A lower bubble ends 2pt above the name: face 64, spacing 6.
@@ -150,7 +150,8 @@ struct PinShelf: View {
 /// No text is a chat that types: the dots stand in for the post to come.
 private struct PinBubble: View {
     let text: String?
-    let typing: String
+    /// Its face's name, for VoiceOver while it types.
+    let title: String
     let waiting: Bool
     /// Over the lower half of the face, its tail pointing up.
     let below: Bool
@@ -167,7 +168,7 @@ private struct PinBubble: View {
                 }
                 switch text {
                 case nil:
-                    TypingDots(size: 5).frame(height: 15).accessibilityLabel(typing)
+                    TypingDots(size: 5).frame(height: 15).accessibilityLabel("\(title) is thinking")
                 // A post with only files has no text, as the list's preview line.
                 case ""?:
                     LucideIcon("paperclip", size: 14).foregroundStyle(Theme.body).padding(.vertical, 0.5)
