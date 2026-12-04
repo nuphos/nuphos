@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
 /// the order of the favorites Desktop shares. A face with a question or an
-/// unread reply says its newest post in a bubble. Of two adjacent bubbles, one
-/// drops over the lower half of its face, as iMessage staggers them.
+/// unread reply says its newest post in a bubble, unless it is the viewer's
+/// own; then the face carries a dot, as Desktop's `PinMark`. Of two adjacent
+/// bubbles, one drops over the lower half of its face, as iMessage staggers them.
 struct PinShelf: View {
     let pins: [AgentConversation]
     let open: (AgentConversation) -> Void
@@ -33,12 +34,14 @@ struct PinShelf: View {
             // and a lower bubble the lower half of the faces under it.
             .overlay(alignment: .topLeading) {
                 let faces = pins.map(bubbled)
+                // A face with a dot keeps its column, as Desktop's `bubbleSpan`, so no bubble hides the dot.
+                let marked = pins.indices.map { !faces[$0] && state(pins[$0]).map { $0 != .running } == true }
                 let top = Self.lanes(pins.indices.map { faces[$0] ? pressing(pins[$0]) : nil })
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
                         if faces[i], let last = row.lastMessage {
                             // Each lane lends room on its own: a bubble in the other lane leaves this one free.
-                            let peers = faces.indices.map { faces[$0] && top[$0] == top[i] }
+                            let peers = faces.indices.map { marked[$0] || faces[$0] && top[$0] == top[i] }
                             let before = Self.reach(peers, i, -1)
                             let after = Self.reach(peers, i, 1)
                             PinBubble(text: last.text, waiting: state(row) == .waiting, below: !top[i],
@@ -46,6 +49,13 @@ struct PinShelf: View {
                                 // A lower bubble ends 2pt above the name: face 64, spacing 6.
                                 .frame(width: before + Self.tile + after, height: Self.lane + (top[i] ? Self.overlap : 68))
                                 .offset(x: CGFloat(i) * Self.pitch - before)
+                        } else if marked[i] {
+                            let waiting = state(row) == .waiting
+                            ListRowMetrics.dot(waiting ? Theme.attention : Theme.unread)
+                                .accessibilityElement()
+                                .accessibilityLabel(waiting ? String(localized: "Needs your input") : String(localized: "Unread reply"))
+                                .accessibilityIdentifier("PinMark-\(row.sessionId)")
+                                .offset(x: CGFloat(i) * Self.pitch + Self.tile - 12, y: Self.lane)
                         }
                     }
                 }
@@ -129,10 +139,11 @@ struct PinShelf: View {
         return store.unread.contains(team: team, session: row.sessionId) ? .unread : nil
     }
 
-    /// A question or an unread reply says the newest post over the face; a turn says nothing.
+    /// A question or an unread reply says the newest post over the face, unless it
+    /// is the viewer's own; a turn says nothing.
     private func bubbled(_ row: AgentConversation) -> Bool {
-        guard let state = state(row) else { return false }
-        return state != .running && row.lastMessage != nil
+        guard let state = state(row), state != .running, let last = row.lastMessage else { return false }
+        return last.mine != true
     }
 }
 
