@@ -41,7 +41,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/asc"
           "$RUNNER_TEMP/asc" auth login --bypass-keychain --skip-validation --name ci \
             --key-id "$KEY_ID" --issuer-id "$ISSUER" --private-key "$KEY_PATH" >/dev/null
-          rm -f "$KEY_PATH"
+          # asc reads the key file on every call, so it goes when the job ends.
+          trap 'rm -f "$KEY_PATH"' EXIT
           if [[ -n "$CANCEL" ]]; then
             [[ "$CANCEL" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::cancel must be a submission id"; exit 1; }
             "$RUNNER_TEMP/asc" review submissions-update --id "$CANCEL" --canceled=true --confirm >/dev/null
