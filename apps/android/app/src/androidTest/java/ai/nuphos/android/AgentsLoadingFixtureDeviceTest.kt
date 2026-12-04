@@ -196,7 +196,7 @@ class AgentsLoadingFixtureDeviceTest {
                 NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     val nav = rememberNavController()
                     if (showHistory) NavHost(nav, startDestination = "history") {
-                        composable("history") { AgentPage(false, {}, nav) }
+                        composable("history") { AgentPage(nav) }
                         composable("conversation/{sessionId}") { back ->
                             ConversationScreen(back.arguments!!.getString("sessionId")!!, false, { nav.popBackStack() }, nav)
                         }

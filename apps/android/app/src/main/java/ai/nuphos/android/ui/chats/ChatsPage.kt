@@ -58,8 +58,8 @@ internal fun AgentConversation.hasUnreadPosts(): Boolean = with(Unread) { unread
 
 /** Chats where people and agents talk, and each Bot without a chat yet, as on iOS and Desktop. */
 @Composable
-internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null, searching: Boolean = false,
-    onSearchingChange: (Boolean) -> Unit = {}, active: Boolean = true, showCreateButton: Boolean = true,
+internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null,
+    active: Boolean = true, showCreateButton: Boolean = true,
     onNewBot: (() -> Unit)? = null) {
     val store = LocalAgentStore.current
     val team = store.selectedTeam?.id
@@ -123,12 +123,6 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     LaunchedEffect(store.notice) { store.notice?.let { notices.showSnackbar(it); store.notice = null } }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-    if (searching) ai.nuphos.android.ui.components.SearchField(
-        value = store.search,
-        onValueChange = store::updateSearch,
-        placeholder = stringResource(R.string.chats_search_bots),
-        onCancel = { store.updateSearch(""); onSearchingChange(false) },
-    )
     if (store.hasRuntimes == false) ai.nuphos.android.ui.agent.FirstRuntimePrompt()
     // Like iOS, no "+" either: a Bot would have nothing to run on.
     else if (!store.channelsLoaded && store.botsList.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -154,7 +154,7 @@ class HistoryStatusFixtureDeviceTest {
                 NuphosTheme { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     val nav = rememberNavController()
                     NavHost(nav, startDestination = "history") {
-                        composable("history") { AgentPage(false, {}, nav) }
+                        composable("history") { AgentPage(nav) }
                         composable("conversation/{sessionId}") { back ->
                             ConversationScreen(back.arguments!!.getString("sessionId")!!, false, { nav.popBackStack() }, nav)
                         }

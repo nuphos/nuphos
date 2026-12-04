@@ -91,7 +91,6 @@ import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.chat.ChatComposer
 import ai.nuphos.android.ui.components.NuphosAvatar
-import ai.nuphos.android.ui.components.SearchField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -99,8 +98,6 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgentPage(
-    searching: Boolean,
-    onSearchingChange: (Boolean) -> Unit,
     nav: NavHostController,
     showComposer: Boolean = true,
     selectedSessionId: String? = null,
@@ -208,17 +205,6 @@ fun AgentPage(
     }
 
     Column(Modifier.fillMaxSize().dismissRowActionsOnOutsidePress(rowInteractions)) {
-        if (searching) {
-            SearchField(
-                value = store.search,
-                onValueChange = store::updateSearch,
-                placeholder = stringResource(R.string.search_chats),
-                onCancel = {
-                    store.updateSearch("")
-                    onSearchingChange(false)
-                },
-            )
-        }
         if (store.phase == AgentStore.Phase.Loaded && store.phaseError != null) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.agent_refresh_failed), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
