@@ -35,8 +35,9 @@ export async function askMacPermission(permission: MacPermission): Promise<void>
   if (process.platform !== 'darwin') return
   if (permission === 'accessibility') askAccessibility()
   else
+    // 1x1, not 0x0: at 0x0 Electron skips the capture, so macOS would never see one.
     void desktopCapturer
-      .getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
+      .getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
       .catch(() => undefined)
   await shell.openExternal(PANES[permission])
 }
