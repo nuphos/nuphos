@@ -5,7 +5,7 @@ import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { inDatabase } from './agent-sign-in-scenarios.ts'
-import { backendLog } from './backend-log.ts'
+import { backendLines, backendLog } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startSecondComputer } from './second-computer.ts'
@@ -93,18 +93,18 @@ try {
     await db.collection('agent_conversations').updateOne({ sessionId: id }, { $set: set })`,
     ops,
   )
-  let mark = backendLog().length
+  let mark = backendLines()
 
   await post(ops, 'Status?')
   await until('each signed-out Bot to fail once', async () => failedTurns(mark) === BOTS)
 
   // Over a fresh backend each time, so the first Claude Code gets new connections.
   for (const round of [1, 2]) {
-    mark = backendLog().length
+    mark = backendLines()
     await stack.restartBackend()
     // The computer coming back wakes every agent on it, once.
     await until('the computer to wake its Bots', async () => failedTurns(mark) >= BOTS)
-    mark = backendLog().length
+    mark = backendLines()
     await post(other, `Hello ${String(round)}`)
     await until(
       'the Bot on the first Claude Code to answer',

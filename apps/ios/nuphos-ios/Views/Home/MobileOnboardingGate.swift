@@ -29,6 +29,26 @@ enum MobileOnboardingGate {
     /// A local server can stand in, to try the flow against a development backend: Debug builds read
     /// `-onboardingAnyServer YES`, and any build reads `NUPHOS_ONBOARDING_ANY_SERVER=1` from its
     /// environment, which only whoever launches the process can set (the release UI test does).
+    enum SignedOutScreen: Equatable {
+        /// The animated welcome and its onboarding language. `backToAccount`: adding an account, so it
+        /// can return to the account in use.
+        case welcome(backToAccount: Bool)
+        /// The sign-in form. `backToWelcome`: it was reached from the welcome, which its Back returns to.
+        case signIn(backToWelcome: Bool)
+    }
+
+    /// Signed out, the animated welcome (with the onboarding language) comes before the sign-in form on
+    /// a server that onboards: the first sign-in, after signing out, and adding an account, which may
+    /// be new. A self-hosted server opens the sign-in form directly. `signingIn`: the welcome's sign-in
+    /// was tapped. `failed`: signed out with a reason (an expired session, no connection), which only
+    /// the sign-in form shows.
+    static func signedOutScreen(onCloud: Bool, anyServer: Bool, signingIn: Bool, failed: Bool,
+                                addingAccount: Bool) -> SignedOutScreen {
+        guard onCloud || anyServer else { return .signIn(backToWelcome: false) }
+        if signingIn || failed { return .signIn(backToWelcome: true) }
+        return .welcome(backToAccount: addingAccount)
+    }
+
     static func anyServer(environment: [String: String] = ProcessInfo.processInfo.environment,
                           defaults: UserDefaults = .standard) -> Bool {
         if environment["NUPHOS_ONBOARDING_ANY_SERVER"] == "1" { return true }

@@ -36,6 +36,8 @@ enum FreeComputerClaimTests {
         let limit = FreeComputerClaim.noComputerLimit
         check(FreeComputerClaim.label == "Computer 1", "The free computer is the Box named \"Computer 1\"")
         check(limit == 180, "The no-computer limit is three minutes, got \(limit) s")
+        check(FreeComputerClaim.slowAfter == 60, "A computer is called slow after a minute, got \(FreeComputerClaim.slowAfter) s")
+        check(FreeComputerClaim.slowAfter < limit, "Continue is offered before the no-computer limit gives up")
 
         // Waits on "Computer 1" while it starts, even when another Box's OpenCode is ready.
         let other = box("d-other", label: "Work Mac", state: "running")

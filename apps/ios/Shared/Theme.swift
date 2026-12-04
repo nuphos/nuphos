@@ -236,3 +236,39 @@ struct SetupEmptyState: View {
         .padding(24).frame(maxWidth: 400).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+/// An empty Bots, Tasks or Inbox page: the tab's icon, a title and a line on what shows up here,
+/// on the page's canvas, so the three tabs read the same when there is nothing in them.
+struct PageEmptyState<Actions: View>: View {
+    /// An asset name, such as the tab's own icon.
+    let image: String
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    var identifier = "page.empty"
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(image)
+                .resizable().scaledToFit().frame(width: 32, height: 32)
+                .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(.callout).foregroundStyle(Theme.body).multilineTextAlignment(.center)
+            actions()
+        }
+        .padding(24).frame(maxWidth: 400)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+extension PageEmptyState where Actions == EmptyView {
+    init(image: String, title: LocalizedStringKey, message: LocalizedStringKey, identifier: String = "page.empty") {
+        self.init(image: image, title: title, message: message, identifier: identifier) { EmptyView() }
+    }
+}
