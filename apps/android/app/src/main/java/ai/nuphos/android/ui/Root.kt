@@ -13,6 +13,11 @@ import ai.nuphos.android.ui.profile.ConsentRecoveryScreen
 import ai.nuphos.android.data.AccountApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import ai.nuphos.android.data.ConnectorApi
@@ -95,13 +100,18 @@ internal fun SignedInHost(user: NuphosUser, token: String, agentFactory: (String
         }
     }
     // The home screen widgets show what the Bots page shows, written whenever it changes (#5803).
-    val widgetBots = if (agent.channelsLoaded) agent.widgetBots else null
-    LaunchedEffect(widgetBots) {
-        val bots = widgetBots ?: return@LaunchedEffect
+    // Read in a snapshotFlow, not the composition, so a list change never recomposes this host, and
+    // the rows are mapped off the main thread.
+    LaunchedEffect(agent) {
         val current = AiAccess.bind(token)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            ai.nuphos.android.widget.BotWidgets.publish(context, bots) { current() }
-        }
+        snapshotFlow { if (agent.channelsLoaded) agent.widgetBots else null }
+            .filterNotNull().distinctUntilChanged()
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
+            .collectLatest { bots ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    ai.nuphos.android.widget.BotWidgets.publish(context, bots) { current() }
+                }
+            }
     }
     val plans = remember(token) { PlansStore(token) }
     val connectors = remember(token, user.id) { ConnectorsStore(ConnectorApi(token), ConnectorPendingPreferences(context, user.id)) }
