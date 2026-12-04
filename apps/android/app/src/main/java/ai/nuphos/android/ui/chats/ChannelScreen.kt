@@ -200,7 +200,7 @@ fun ChannelScreen(
     val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) } }
     val leftNotice = stringResource(R.string.chats_members_left, session.title)
     if (showMembers && members != null) ChannelMembersSheet(members, session.title, session.agents, viewerId,
-        yourBots = store.bots.filter { it.isOwner == true && it.readOnly != true && it.archivedAt == null },
+        yourBots = store.addableBots,
         teamName = store.selectedTeam?.name, canSend = !session.readOnly,
         onLeft = { showMembers = false; store.notice = leftNotice; onBack() }) { showMembers = false }
     if (detailsOpen && bot != null && auth.token != null) {
@@ -293,6 +293,15 @@ fun ChannelScreen(
                     ChannelTranscript(session, items, viewerId, onLink, allowed = {
                         AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed
                     })
+                }
+            }
+            // A word as the chat opens, as when a new group chat couldn't bring everyone in; gone after 5 s.
+            session.notice?.let { notice ->
+                LaunchedEffect(session, notice) { delay(5_000); session.notice = null }
+                Surface(Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp, vertical = 8.dp).testTag("channel-notice"),
+                    shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 2.dp) {
+                    Text(notice, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.inverseOnSurface)
                 }
             }
         }

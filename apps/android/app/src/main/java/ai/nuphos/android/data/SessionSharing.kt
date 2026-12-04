@@ -51,8 +51,10 @@ class SessionSharingApi(private val token: String, private val team: String, ses
     override suspend fun read() = access("GET", "participants")
     override suspend fun members() = NuphosApi.teamMembers(token, team, includeRemoved = false)
     override suspend fun general(value: GeneralAccess) = access("PATCH", "access", JsonValue.obj("generalAccess" to JsonValue.Str(value.raw)))
-    override suspend fun invite(userId: String, grantComputerUse: Boolean) = access("POST", "participants", JsonValue.obj(
-        "userIds" to JsonValue.Arr(listOf(JsonValue.Str(userId))), "grantComputerUse" to JsonValue.Bool(grantComputerUse)))
+    override suspend fun invite(userId: String, grantComputerUse: Boolean) = invite(listOf(userId), grantComputerUse)
+    /** Several people in one request, as a new group chat brings in the ones picked for it. */
+    suspend fun invite(userIds: List<String>, grantComputerUse: Boolean) = access("POST", "participants", JsonValue.obj(
+        "userIds" to JsonValue.Arr(userIds.map { JsonValue.Str(it) }), "grantComputerUse" to JsonValue.Bool(grantComputerUse)))
     override suspend fun remove(userId: String) = access("DELETE", "participants/${segment(userId)}")
     companion object {
         private fun segment(value: String) = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")

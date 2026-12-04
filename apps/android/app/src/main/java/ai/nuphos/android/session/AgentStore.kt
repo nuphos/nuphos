@@ -459,6 +459,37 @@ class AgentStore(
         }
     }
 
+    /** The viewer's own Bots that may join a group chat: only a Bot's owner may add it. */
+    val addableBots: List<AgentConversation> get() = bots.filter { it.isOwner == true && it.readOnly != true && it.archivedAt == null }
+
+    /**
+     * New Group Chat (#5825): the chat, then its people and Bots, as Desktop's dialog adds them.
+     * Throws only when no chat was made, so the sheet keeps its name and picks. Once it exists
+     * the chat opens anyway, saying when anyone could not be added. Null if the workspace moved on.
+     */
+    suspend fun createGroupChat(title: String, people: List<String>, bots: List<String>): String? {
+        val team = selectedTeam?.id ?: return null
+        if (disposed || !hasAiAccess()) return null
+        val workspace = workspaceRevision
+        val consent = AiAccess.revision
+        fun current() = !disposed && hasAiAccess() && AiAccess.revision == consent &&
+            selectedTeam?.id == team && workspaceRevision == workspace
+        val chat = BotActions.createChannel(token, team, group = true, title = title)
+        var missed = false
+        if (people.isNotEmpty()) try {
+            ai.nuphos.android.data.SessionSharingApi(token, team, chat).invite(people, grantComputerUse = false)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { missed = true }
+        for (bot in bots) try {
+            BotActions.addBot(token, team, chat, bot)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { missed = true }
+        if (!current()) return null
+        loadChannels()
+        if (!current()) return null
+        val session = channelSession(chat, title.takeIf { it.isNotEmpty() })
+        if (missed) session?.notice = strings.getString(R.string.chats_new_group_partial)
+        return chat
+    }
+
     private fun rememberHasChats() {
         if (search.isEmpty()) prefs.edit().putBoolean(HAS_CHATS_KEY, botsList.isNotEmpty()).apply()
     }

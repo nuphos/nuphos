@@ -94,4 +94,14 @@
     <string name="chats_members_remove_failed">제거하지 못했습니다</string>
     <string name="chats_members_load_failed">멤버를 불러오지 못했습니다</string>
     <string name="chats_members_retry">다시 시도</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">새 그룹 채팅</string>
+    <string name="chats_new_group_name">이름(선택 사항)</string>
+    <string name="chats_new_group_name_note">이름이 없으면 채팅은 참여자 이름으로 표시됩니다.</string>
+    <string name="chats_new_group_search">팀원 및 봇 검색</string>
+    <string name="chats_new_group_alone_title">지금은 나만 있습니다</string>
+    <string name="chats_new_group_alone_body">%1$s에 다른 사람이 없고 아직 봇도 없습니다. 지금 채팅을 만들고 나중에 멤버에서 사람이나 봇을 추가하세요.</string>
+    <string name="chats_new_group_failed_title">그룹 채팅을 만들 수 없습니다</string>
+    <string name="chats_new_group_failed_body">%1$s 아무것도 만들어지지 않았습니다. 이름과 선택 항목은 그대로 있으니 다시 시도할 수 있습니다.</string>
+    <string name="chats_new_group_partial">일부 사람 또는 봇을 추가할 수 없습니다. 멤버에서 추가하세요.</string>
 </resources>

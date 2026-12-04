@@ -94,4 +94,14 @@
     <string name="chats_members_remove_failed">Tidak dapat menghapus</string>
     <string name="chats_members_load_failed">Tidak dapat memuat anggota</string>
     <string name="chats_members_retry">Coba lagi</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">Obrolan Grup Baru</string>
+    <string name="chats_new_group_name">Nama (opsional)</string>
+    <string name="chats_new_group_name_note">Tanpa nama, obrolan dinamai sesuai orang-orang di dalamnya.</string>
+    <string name="chats_new_group_search">Cari rekan tim dan Bot</string>
+    <string name="chats_new_group_alone_title">Untuk saat ini hanya Anda</string>
+    <string name="chats_new_group_alone_body">Belum ada orang lain di %1$s dan Anda belum punya Bot. Buat obrolan sekarang, lalu tambahkan orang atau Bot nanti dari Anggota.</string>
+    <string name="chats_new_group_failed_title">Tidak dapat membuat obrolan grup</string>
+    <string name="chats_new_group_failed_body">%1$s Tidak ada yang dibuat; nama dan pilihan Anda tetap disimpan, jadi Anda bisa mencoba lagi.</string>
+    <string name="chats_new_group_partial">Beberapa orang atau Bot tidak dapat ditambahkan. Tambahkan dari Anggota.</string>
 </resources>
