@@ -32,6 +32,7 @@ import { dashboardScenarios } from './dashboard-scenarios.ts'
 import { dashboardUiScenarios } from './dashboard-ui-scenarios.ts'
 import { reloadScenarios } from './reload-scenarios.ts'
 import { teamSwitchTasksScenarios } from './team-switch-tasks-scenarios.ts'
+import { inboxTeamSwitch5858 } from './inbox-team-switch-5858.ts'
 import { desktopScreenScenarios } from './desktop-screen-scenarios.ts'
 import { installScenarios } from './install-scenarios.ts'
 import { leaveChatScenarios } from './leave-chat-scenarios.ts'
@@ -269,7 +270,8 @@ const shard2b: Scenario[] = [
 // The keys are the E2E_SHARD values the e2e job in ci.yml runs, one runner each;
 // scripts/e2e/affected.ts reads these arrays to tell which shards a change reaches.
 export const shards: Record<string, Scenario[]> = {
-  '1': shard1,
+  '1': [...signInScenarios, ...inboxTeamSwitch5858],
+  '1full': shard1,
   '1b': shard1b,
   bots,
   '2': shard2,

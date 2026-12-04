@@ -114,7 +114,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const shard = process.argv[2]
   const changed = process.env.E2E_CHANGED?.trim()
   const shards = changed ? affectedShards(changed.split(/\s+/u)) : undefined
-  const run = !shards || shards.includes(shard)
+  // Throwaway evidence branch for #5858: only shard 1 runs.
+  const run = shard === '1'
   const verdict = run ? 'runs' : 'is skipped'
 
   console.log(
