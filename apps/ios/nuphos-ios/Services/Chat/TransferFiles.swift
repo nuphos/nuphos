@@ -45,17 +45,6 @@ enum TransferFiles {
         try? FileManager.default.removeItem(at: root)
     }
 
-    /// Keeps what this device uploaded as `file`'s copy, so it never downloads its own file.
-    static func keep(_ attachment: ComposerAttachment, as file: TransferDownloadGroup.File, root: URL = defaultRoot) {
-        let local = path(file, root)
-        guard !FileManager.default.fileExists(atPath: local.path) else { return }
-        try? FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
-        switch attachment.kind {
-        case .image(let data): try? data.write(to: local)
-        case .file(let url): try? FileManager.default.copyItem(at: url, to: local)
-        }
-    }
-
     /// Where `file`'s copy lives, whether or not it has been fetched yet.
     static func path(_ file: TransferDownloadGroup.File, _ root: URL = defaultRoot) -> URL {
         root.appending(path: file.id).appending(path: file.fileName.replacingOccurrences(of: "/", with: "_"))

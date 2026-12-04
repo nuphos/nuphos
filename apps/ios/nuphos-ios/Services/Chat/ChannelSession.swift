@@ -220,7 +220,13 @@ final class ChannelSession {
             guard let upload = sendingUploads[post.id] else { continue }
             let sent = post.uploads.flatMap { files[$0.groupId] ?? [] }
             for (attachment, file) in zip(upload.attachments, sent) where attachment.uploadName == file.fileName {
-                TransferFiles.keep(attachment, as: file)
+                let local = TransferFiles.path(file)
+                guard !FileManager.default.fileExists(atPath: local.path) else { continue }
+                try? FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+                switch attachment.kind {
+                case .image(let data): try? data.write(to: local)
+                case .file(let url): try? FileManager.default.copyItem(at: url, to: local)
+                }
             }
         }
     }
