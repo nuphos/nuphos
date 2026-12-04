@@ -93,6 +93,14 @@ export const modelRecoveryScenarios: Scenario[] = [
     run: async (page, stack) => {
       writeFileSync(PROBE_FAILS, '')
       const home = codexHome()
+      // The computer joins while the runtime menu is open and the pointer rests on the fixture
+      // agent's row, so its row slides another row under the pointer and opens that row's
+      // submenu. The pick must still reach the fixture agent (#5902).
+      await newTask(page)
+      await page.getByRole('button', { name: /^Runtime:/ }).click()
+      const row = (label: string) =>
+        page.getByRole('menu').getByRole('menuitem').filter({ hasText: label }).first()
+      await row('E2E fixture agent').hover()
       const computer = await startSecondComputer(stack, LABEL, {
         runtimeDir: codexBundle(stack),
         // Its own `codex` comes first, ahead of anything this runner has on its PATH.
@@ -100,16 +108,7 @@ export const modelRecoveryScenarios: Scenario[] = [
       })
 
       try {
-        await newTask(page)
-        // The pointer first opens another row's submenu, as a row that slides under it does
-        // (#5902), and the pick still reaches the fixture agent.
-        await page.getByRole('button', { name: /^Runtime:/ }).click()
-        await page
-          .getByRole('menu')
-          .getByRole('menuitem')
-          .filter({ hasText: 'E2E second agent' })
-          .hover()
-        await page.locator('[role="menu"][data-nested][data-open]').waitFor()
+        await row(LABEL).waitFor({ timeout: 60_000 })
         await pickInRow(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
         await send(page, 'Before the move E2E_DELIVERY:model-recovery')
         await page.getByText('ACK E2E_DELIVERY:model-recovery').waitFor({ timeout: 60_000 })
