@@ -47,6 +47,7 @@
     <string name="onboarding_skip">Ignorer</string>
     <string name="onboarding_tools_title">À quoi votre Bot doit-il pouvoir accéder ?</string>
     <string name="onboarding_tools_detail">Choisissez les outils que vous utilisez. Votre Bot vous aidera à les connecter lors de votre premier chat.</string>
+    <string name="onboarding_tools_personal">Personnel</string>
     <string name="onboarding_tools_projects">Projets et tâches</string>
     <string name="onboarding_tools_docs">Docs et connaissances</string>
     <string name="onboarding_tools_code">Code</string>
@@ -102,6 +103,9 @@
     <string name="onboarding_connector_failed">Connexion impossible</string>
     <string name="onboarding_connector_ok">OK</string>
     <string name="onboarding_connector_no_credentials">Impossible de charger vos identifiants. Réessayez.</string>
+    <string name="onboarding_try_prompt_gmail">Gmail est connecté. Veuillez résumer mes trois e-mails les plus récents sans rien envoyer.</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive est connecté. Veuillez lister jusqu’à trois fichiers que j’ai modifiés récemment sans rien changer.</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar est connecté. Veuillez lister mes trois prochains événements sans rien changer.</string>
     <string name="onboarding_try_prompt_linear">Linear est connecté. Veuillez lister jusqu’à trois de mes issues ouvertes.</string>
     <string name="onboarding_try_prompt_jira">Jira est connecté. Veuillez lister jusqu’à trois tickets qui me sont assignés.</string>
     <string name="onboarding_try_prompt_asana">Asana est connecté. Veuillez lister jusqu’à trois de mes tâches ouvertes.</string>
