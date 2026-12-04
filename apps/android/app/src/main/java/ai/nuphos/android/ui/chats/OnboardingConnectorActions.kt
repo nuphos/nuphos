@@ -26,6 +26,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ internal fun OnboardingConnectorActions(
     send: (ComposerSubmission) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val language = OnboardingLanguage.code(LocalConfiguration.current.locales[0])
@@ -146,7 +148,7 @@ internal fun OnboardingConnectorActions(
     fun tryConnector(connector: ConnectorProvider) {
         val english = OnboardingLanguage.englishName(language)
         val tool = OnboardingConnectors.tool(connector.key)
-        val prompt = if (tool != null) context.getString(tool.tryPrompt) else {
+        val prompt = if (tool != null) resources.getString(tool.tryPrompt) else {
             if (language == "zh-Hant") "${connector.title} 已連接。請示範一個唯讀的小任務，用繁體中文說明結果。"
             else "${connector.title} is connected. Please show me one small read-only task I can try and reply in $english."
         }
