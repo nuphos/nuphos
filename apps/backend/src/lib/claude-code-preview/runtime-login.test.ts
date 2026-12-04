@@ -320,6 +320,15 @@ test('an Antigravity sign-in takes the address of the page Google lands on, on t
     expect(acceptsAnswer(doc, bad)).toBe(false)
 })
 
+test('an Antigravity callback address fits the 4096-character line the runtime reads', async () => {
+  const { acceptsAnswer } = await import('./runtime-login-step')
+  const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+  const callback = 'https://antigravity.google/oauth-callback?'
+
+  expect(acceptsAnswer(doc, callback + 'c'.repeat(4096 - callback.length))).toBe(true)
+  expect(acceptsAnswer(doc, callback + 'c'.repeat(4097 - callback.length))).toBe(false)
+})
+
 test('a stepped sign-in takes one answer per step, each checked against that step', async () => {
   const { acceptsAnswer } = await import('./runtime-login-step')
   const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
