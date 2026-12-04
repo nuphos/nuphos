@@ -38,3 +38,19 @@ test('any other refused request still is', () => {
   log([{ level: 'info', event: 'http.request', status: 409, error_code: 'conflict' }])
   assert.equal(backendFailures(0).length, 1)
 })
+
+// #5879: a computer's desktop stream the client left before it opened, which the backend answers
+// 499 instead of a 5xx (errors.ts), as a card's view does when it closes as the page moves on.
+test('a desktop stream the client left is not a backend failure', () => {
+  log([
+    {
+      level: 'info',
+      event: 'http.request',
+      method: 'GET',
+      path: '/teams/t/runtime-desktop/d/0',
+      status: 499,
+      error_code: 'client_closed',
+    },
+  ])
+  assert.deepEqual(backendFailures(0), [])
+})
