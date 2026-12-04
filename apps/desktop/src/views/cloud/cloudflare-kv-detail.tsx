@@ -9,7 +9,7 @@ import { toast } from '../../components/ui/toast'
 import { UiIcon } from '../../components/ui/ui-icon'
 import { useReportLoading } from '../../components/useReportLoading'
 import { t } from '../../i18n'
-import { queryKeys } from '../../lib/query/keys'
+import { kvKeysKey, kvKeysQuery } from '../../lib/query/cloudflareKv'
 import { refreshAfterWrite } from '../../lib/query/refreshAfterWrite'
 
 import { CfDetailActionBar } from './cf-shared'
@@ -34,21 +34,12 @@ export function CloudflareKvNamespaceDetailView({
     null,
   )
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
-  const query = useInfiniteQuery({
-    queryKey: queryKeys.cloudflare(teamId, accountId, 'kv', namespaceId, 'keys', prefix),
-    queryFn: ({ pageParam }) =>
-      api.atlasListCloudflareKvKeys(teamId, accountId, namespaceId, prefix || undefined, pageParam),
-    initialPageParam: null as string | null,
-    // Cloudflare ends a listing with an empty cursor, not a missing one.
-    getNextPageParam: (page) => page.cursor || null,
-  })
+  const query = useInfiniteQuery(kvKeysQuery(teamId, accountId, namespaceId, prefix))
   const keys = query.data?.pages.flatMap((page) => page.keys) ?? []
   const client = useQueryClient()
   // A write changes the listing under every prefix, not only the one on screen.
   const reload = () =>
-    void refreshAfterWrite(client, {
-      queryKey: queryKeys.cloudflare(teamId, accountId, 'kv', namespaceId, 'keys'),
-    })
+    void refreshAfterWrite(client, { queryKey: kvKeysKey(teamId, accountId, namespaceId) })
 
   // Not polled, so a fetch is the first page or a reload after a write; "Load more" shows its own.
   useReportLoading(query.isFetching && !query.isFetchingNextPage, onLoading)
