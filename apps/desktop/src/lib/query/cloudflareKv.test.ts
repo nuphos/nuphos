@@ -59,7 +59,7 @@ test('a listing ends at the empty cursor Cloudflare sends on the last page', asy
   stop()
 })
 
-test('a write refreshes every loaded page and every prefix already read', async () => {
+test('a write refreshes the loaded pages and marks every other prefix stale', async () => {
   calls.length = 0
   pages = {
     '': { keys: [{ name: 'a' }], cursor: 'c1' },
@@ -80,6 +80,7 @@ test('a write refreshes every loaded page and every prefix already read', async 
   await refreshAfterWrite(client, { queryKey: kvKeysKey('t', 'a', 'n') })
   // Both pages are still loaded, and the first now has the written key.
   assert.deepEqual(names(all.observer.getCurrentResult().data), ['a', 'new', 'b'])
-  assert.ok(calls.some((call) => call.prefix === 'a'), 'the prefix read earlier was refreshed too')
+  // A prefix off screen is read again when it is shown next, instead of from the old rows.
+  assert.equal(client.getQueryState(kvKeysQuery('t', 'a', 'n', 'a').queryKey)?.isInvalidated, true)
   all.stop()
 })
