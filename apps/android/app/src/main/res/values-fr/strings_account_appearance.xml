@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_appearance">Apparence</string>
+    <string name="account_bot_avatars">Avatars des Bots</string>
+    <string name="account_bot_avatars_help">Donnez un avatar de personnage aux Bots. Désactivez pour afficher les icônes de Runtime.</string>
+    <string name="account_integrations">Intégrations</string>
+    <string name="account_connectors">Connecteurs</string>
+    <string name="account_signed_in_accounts">Comptes connectés</string>
+</resources>

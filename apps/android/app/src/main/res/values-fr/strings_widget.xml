@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_bot_name">Bot</string>
+    <string name="widget_bots_name">Bots</string>
+    <string name="widget_bot_description">La dernière publication d’un Bot. Affiche le Bot qui a besoin de vous, ou choisissez-en un.</string>
+    <string name="widget_bots_description">Les dernières publications de vos Bots, ceux qui ont besoin de vous en premier.</string>
+    <string name="widget_bot_pick_hint">Laissez vide pour afficher le Bot qui a besoin de vous.</string>
+    <string name="widget_bots_pick_hint">Laissez vide pour afficher d’abord les Bots qui ont besoin de vous.</string>
+    <string name="widget_caught_up">Vous êtes à jour</string>
+    <string name="widget_bot_not_found">Bot introuvable</string>
+    <string name="widget_pick_another">Appuyez de manière prolongée pour choisir un autre Bot.</string>
+    <string name="widget_no_bots">Aucun Bot pour l’instant</string>
+    <string name="widget_create_bot">Créez un Bot dans Nuphos pour voir ses dernières publications ici.</string>
+    <string name="widget_sign_in">Se connecter à Nuphos</string>
+    <string name="widget_signed_out_message">Vos Bots et leurs dernières publications apparaissent ici.</string>
+    <string name="widget_working">En cours…</string>
+    <string name="widget_new_post">Nouvelle publication</string>
+    <string name="widget_no_new_posts">Aucune nouvelle publication</string>
+    <string name="widget_no_posts_yet">Aucune publication pour l’instant</string>
+</resources>

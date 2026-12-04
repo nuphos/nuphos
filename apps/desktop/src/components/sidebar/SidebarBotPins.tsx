@@ -115,7 +115,7 @@ export function SidebarBotPins({
         createPortal(
           <div
             ref={ghost}
-            className="pointer-events-none fixed left-0 top-0 z-[9999] flex w-[88px] flex-col items-center gap-1 rounded-xl bg-surface-raised/90 p-2 shadow-lg"
+            className="pointer-events-none fixed left-0 top-0 z-drag flex w-[88px] flex-col items-center gap-1 rounded-xl bg-surface-raised/90 p-2 shadow-lg"
           >
             <BotPinFace item={draggedBot} size={faceSize} />
             <span className="w-full truncate text-center text-[11px] text-main">

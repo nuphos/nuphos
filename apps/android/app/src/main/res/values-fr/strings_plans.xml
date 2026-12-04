@@ -1,0 +1,48 @@
+<resources>
+    <string name="plans_title_fallback">Plan</string>
+    <string name="plans_back">Retour</string>
+    <string name="plans_actions">Actions</string>
+    <string name="plans_mark_unplanned">Marquer comme non planifié</string>
+    <string name="plans_plan_number">Plan %1$s</string>
+    <string name="plans_untitled">Plan sans titre</string>
+    <string name="plans_still_building">L’agent construit encore ce plan — les étapes, le coût et le risque arrivent avant qu’il puisse être approuvé.</string>
+    <string name="plans_decisions">Décisions</string>
+    <string name="plans_steps">Étapes</string>
+    <string name="plans_cost">Coût</string>
+    <string name="plans_cost_one_time">Ponctuel\u0020\u0020%1$s</string>
+    <string name="plans_cost_monthly">Mensuel\u0020\u0020%1$s</string>
+    <string name="plans_cost_savings">Économies\u0020\u0020%1$s</string>
+    <string name="plans_risk">Risque</string>
+    <string name="plans_risk_worst_case">Pire scénario\u0020\u0020%1$s</string>
+    <string name="plans_approval">Approbation</string>
+    <string name="plans_approval_requester">Demandeur %1$s</string>
+    <string name="plans_approval_team">Équipe %1$d/%2$d</string>
+    <string name="plans_loading">Chargement du forfait…</string>
+    <string name="plans_unplan_confirm_title">Marquer le plan %1$s comme non planifié ?</string>
+    <string name="plans_unplan_confirm_body">Le plan est conservé pour référence mais ne sera plus exécuté.</string>
+    <string name="plans_error_title">Une erreur s’est produite</string>
+    <string name="plans_ok">OK</string>
+    <string name="plans_approval_notice_title">Approbation du plan</string>
+    <string name="plans_approval_already_recorded">Votre approbation est déjà enregistrée sur ce plan.</string>
+    <string name="plans_approve_failed">Impossible d’approuver le plan.</string>
+    <plurals name="plans_step_count">
+        <item quantity="one">%1$d étape</item>
+        <item quantity="many">%1$d étapes</item>
+        <item quantity="other">%1$d étapes</item>
+    </plurals>
+    <plurals name="plans_job_count">
+        <item quantity="one">%1$d job</item>
+        <item quantity="many">%1$d jobs</item>
+        <item quantity="other">%1$d jobs</item>
+    </plurals>
+    <plurals name="plans_command_count">
+        <item quantity="one">%1$d commande</item>
+        <item quantity="many">%1$d commandes</item>
+        <item quantity="other">%1$d commandes</item>
+    </plurals>
+    <plurals name="plans_approvals_recorded">
+        <item quantity="one">%1$d approbation enregistrée.</item>
+        <item quantity="many">%1$d approbations enregistrées.</item>
+        <item quantity="other">%1$d approbations enregistrées.</item>
+    </plurals>
+</resources>

@@ -94,6 +94,7 @@ export function botChatRows({
       ...(chat.face && { face: <ChatIcon faces={face} title={chat.label} sidebar looping /> }),
     }),
     ...(previewNode && { previewNode }),
+    typing,
   }
 
   return [row, ...nested]

@@ -297,7 +297,7 @@ jobs:
               - 'apps/desktop/electron/main/local-runtime/rfb-input.ts'
               - 'apps/desktop/scripts/windows-screen-e2e.ts'
               - '.github/workflows/ci.yml'
-            # What `bun run e2e` starts: the backend, the Desktop app and OpenAB.
+            # What an e2e run starts: the backend, the Desktop app and OpenAB.
             e2e:
               - 'apps/desktop/**'
               - 'apps/backend/**'
@@ -726,11 +726,11 @@ jobs:
           cache-from: ${{ !inputs.no_cache && 'type=gha,scope=backend-image' || '' }}
 
   # The Desktop app driven against a real backend, MongoDB, file store and OpenAB,
-  # with a deterministic agent in place of a model: `bun run e2e`, the same command
-  # a contributor runs. It runs on pull requests and on main after a merge; the merge
-  # queue skips it (see `if`).
+  # with a deterministic agent in place of a model: `bun run e2e` with one chain,
+  # the same command a contributor runs. It runs on pull requests and on main after
+  # a merge; the merge queue skips it (see `if`).
   e2e:
-    # The five shards of the main scenarios (E2E_SHARD in scripts/e2e/shards.ts) and the suites
+    # The five chains of the main scenarios (E2E_SHARD names a file in scripts/e2e/chains) and the suites
     # that start a stack of their own run side by side; the first shard keeps the check name
     # and the `e2e` artifact. On a pull request a shard the change cannot reach skips its
     # steps (scripts/e2e/affected.ts).
@@ -877,7 +877,7 @@ jobs:
           E2E_SHARD: ${{ matrix.part }}
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          xvfb-run --auto-servernum bun run e2e
+          xvfb-run --auto-servernum bun run e2e "scripts/e2e/chains/$E2E_SHARD.ts"
       - name: Run Bot onboarding lifecycle scenarios
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:

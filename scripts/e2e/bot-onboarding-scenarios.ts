@@ -50,7 +50,7 @@ export const botOnboardingScenarios: Scenario[] = [
         0,
       )
       await page.screenshot({ path: `${artifacts}/onboarding-chat.png` })
-      await page.getByRole('tab', { name: 'Inbox', exact: true }).click()
+      await page.getByRole('tab', { name: /^Inbox/ }).click()
       await page
         .getByText('Which marker should the fixture use?', { exact: true })
         .waitFor({ state: 'hidden' })
@@ -108,7 +108,7 @@ export const botOnboardingScenarios: Scenario[] = [
       await until('the normal question to reach the Inbox', async () =>
         (await list(true)).conversations.some((row) => row.sessionId === bot.sessionId),
       )
-      await page.getByRole('tab', { name: 'Inbox', exact: true }).click()
+      await page.getByRole('tab', { name: /^Inbox/ }).click()
       await page
         .getByText('Which marker should the fixture use?', { exact: true })
         .first()

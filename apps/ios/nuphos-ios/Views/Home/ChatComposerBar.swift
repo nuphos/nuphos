@@ -211,6 +211,10 @@ struct ChatComposerBar<Controls: View>: View {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-focus-composer") { focused = true }
             if args.contains("-preview-attachments"), attachments.isEmpty { attachments = Self.previewAttachments() }
+            // A video as Photos hands one over: a movie file named Video.<ext>.
+            if let video = ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_VIDEO"], attachments.isEmpty {
+                attachments = [ComposerAttachment(name: "Video.mp4", kind: .file(URL(fileURLWithPath: video)))]
+            }
             if args.contains("-open-photos") { showPhotos = true }
             if args.contains("-open-files") { showFiles = true }
         }

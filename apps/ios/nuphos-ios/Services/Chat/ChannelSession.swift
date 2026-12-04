@@ -163,6 +163,9 @@ final class ChannelSession {
             }
             if changed {
                 let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
+                // A post this device sent replaces its sending row with its files read, so they
+                // never drop out and come back; the rest show first and read theirs after.
+                await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
                 apply(read, agents: try await listed)
                 reads += 1
             } else {
@@ -210,6 +213,22 @@ final class ChannelSession {
             }
             // Any other failed read stays out, so the next refresh, or the card itself, tries again.
             for await (id, ready) in group { if let ready { files[id] = ready } }
+        }
+        // The files this device just sent stay on it as their copies, so their cards draw
+        // from the device rather than waiting on a link. A group keeps the order they went up in.
+        for post in posts {
+            guard let upload = sendingUploads[post.id] else { continue }
+            let sent = post.uploads.flatMap { files[$0.groupId] ?? [] }
+            for (attachment, file) in zip(upload.attachments, sent) where attachment.uploadName == file.fileName {
+                let local = TransferFiles.path(file)
+                guard !FileManager.default.fileExists(atPath: local.path) else { continue }
+                try? FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+                switch attachment.kind {
+                case .image(let data): try? data.write(to: local)
+                // A link, not a copy: a long video costs nothing before the post shows.
+                case .file(let url): try? FileManager.default.linkItem(at: url, to: local)
+                }
+            }
         }
     }
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import ai.nuphos.android.data.ConnectorApi
 import ai.nuphos.android.data.ConnectorPendingPreferences
+import ai.nuphos.android.data.PersonalPendingPreferences
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.AiAccess
@@ -119,6 +120,9 @@ internal fun SignedInHost(
             }
     }
     val plans = remember(token) { PlansStore(token) }
-    val connectors = remember(token, user.id) { ConnectorsStore(ConnectorApi(token), ConnectorPendingPreferences(context, user.id)) }
+    val connectors = remember(token, user.id) { ConnectorsStore(
+        ConnectorApi(token), ConnectorPendingPreferences(context, user.id),
+        personalStorage = PersonalPendingPreferences(context, user.id),
+    ) }
     HomeRoute(user, agent, plans, connectors, firstBotChat)
 }

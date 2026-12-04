@@ -108,6 +108,7 @@ import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.PlansStore
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.ConnectorIntents
+import ai.nuphos.android.session.PersonalCredentialReturns
 import ai.nuphos.android.ui.LocalConnectorsStore
 import ai.nuphos.android.ui.connectors.ConnectorsPage
 import kotlinx.coroutines.delay
@@ -175,6 +176,7 @@ fun HomeRoute(
                 }
             }
         }
+        PersonalCredentialReturns(connectorsStore)
         LaunchedEffect(connectorsStore) {
             while (true) { delay(1000); connectorsStore.expire() }
         }
@@ -471,7 +473,8 @@ fun HomeScreen(
                         selected = current == destination,
                         onClick = { selectPage(destination) },
                         modifier = Modifier.testTag("home-tab-${destination.route}"),
-                        label = { Text(stringResource(destination.label)) },
+                        // The onboarding tour's tab name, which can be shorter than the page title (French).
+                        label = { Text(stringResource(if (destination == HomePage.Inbox) R.string.onboarding_app_tab_inbox else destination.label)) },
                         icon = {
                             BadgedBox(badge = {
                                 if (destination == HomePage.Inbox && (inbox?.waiting?.size ?: 0) > 0)
