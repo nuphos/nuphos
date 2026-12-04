@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="failed_turn_failed">Le tour a échoué.</string>
+    <string name="failed_turn_timed_out">Le délai du tour a expiré.</string>
+    <string name="failed_turn_stopped">Arrêté.</string>
+    <string name="failed_turn_retry">Réessayer</string>
+    <string name="failed_turn_copy">Copier</string>
+    <string name="failed_turn_copied">Copié</string>
+</resources>

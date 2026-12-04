@@ -67,10 +67,10 @@ export function AlertModal({ teamId, dashboardId, panel, onClose }: Props) {
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        {/* z-[1000]+ is the app's popup tier — see PanelEditorModal for why
-            anything under 999 gets swallowed by Base UI's internal backdrop. */}
-        <Dialog.Backdrop className="fixed inset-0 z-[1000] bg-black/50" />
-        <Dialog.Viewport className="fixed inset-0 z-[1001] flex items-center justify-center p-6">
+        {/* The modal layer (lib/layers.ts) — see PanelEditorModal for why a
+            dialog must not sit under Base UI's internal backdrop. */}
+        <Dialog.Backdrop className="fixed inset-0 z-modal bg-black/50" />
+        <Dialog.Viewport className="fixed inset-0 z-modal flex items-center justify-center p-6">
           <Dialog.Popup className="relative flex w-full max-w-md flex-col overflow-hidden rounded-xl border border-line-control bg-surface-canvas shadow-2xl outline-none">
             <div className="flex items-center justify-between border-b border-line-control px-4 py-3">
               <Dialog.Title className="text-[14px] font-medium text-main">
@@ -103,7 +103,6 @@ export function AlertModal({ teamId, dashboardId, panel, onClose }: Props) {
                     {t('Watch')}
                   </span>
                   <AppSelect
-                    positionerClassName="!z-[1100]"
                     ariaLabel={t('Metric to watch')}
                     value={extract}
                     onValueChange={(value) => setExtract(value as PanelAlertExtract)}
@@ -125,7 +124,6 @@ export function AlertModal({ teamId, dashboardId, panel, onClose }: Props) {
                 )}
                 <div className="flex gap-2">
                   <AppSelect
-                    positionerClassName="!z-[1100]"
                     ariaLabel={t('Comparison operator')}
                     value={op}
                     onValueChange={(value) => setOp(value as PanelAlertOp)}
@@ -148,7 +146,6 @@ export function AlertModal({ teamId, dashboardId, panel, onClose }: Props) {
                   </span>
                   <div className="flex gap-2">
                     <AppSelect
-                      positionerClassName="!z-[1100]"
                       ariaLabel={t('Notification channel type')}
                       value={channelType}
                       onValueChange={(value) => {

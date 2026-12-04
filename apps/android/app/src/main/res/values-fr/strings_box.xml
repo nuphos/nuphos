@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="box_title">Ordinateur Nuphos</string>
+    <string name="box_setup">Configuration de l’environnement d’exécution</string>
+    <string name="box_connect">Connecter un ordinateur</string>
+    <string name="box_guide_body">Vos Bots et Tâches ont besoin d’un environnement d’exécution pour fonctionner. Connectez votre ordinateur avec Nuphos Desktop, ou demandez à un administrateur de l’équipe d’en partager un.</string>
+    <string name="box_description">Un ordinateur Linux que Nuphos fait tourner pour vous, avec Claude Code, Codex, OpenCode et d’autres agents. Connectez-vous avec votre propre compte.</string>
+    <string name="box_step1">1. Ouvrez Nuphos sur votre ordinateur.</string>
+    <string name="box_step2">2. Connectez-vous et choisissez cette équipe.</string>
+    <string name="box_step3">3. Connectez votre ordinateur et ajoutez un environnement d’exécution.</string>
+    <string name="box_body">Un ordinateur Linux avec Claude Code, Codex, OpenCode et d’autres agents. Les ordinateurs en cours d’exécution sont décomptés des vCPU de votre forfait, pas ceux en pause.</string>
+    <string name="box_name_help">Laissez vide pour le nommer %1$s.</string>
+    <string name="box_create">Créer un ordinateur</string>
+    <string name="box_creating">Création…</string>
+    <string name="box_starting">Démarrage de l’ordinateur et de ses environnements d’exécution, généralement 10 à 30 secondes…</string>
+    <string name="box_ready">Votre ordinateur est en marche. Choisissez un environnement d’exécution pour vous connecter.</string>
+    <string name="box_failed">Impossible de démarrer l’ordinateur.</string>
+    <string name="box_timeout">L’ordinateur n’a pas démarré au bout de 5 minutes.</string>
+    <string name="box_plan">Choisissez un forfait dans Nuphos sur votre ordinateur.</string>
+    <string name="box_state_starting">Démarrage</string>
+    <string name="box_state_connecting">Connexion</string>
+    <string name="box_state_paused">En pause</string>
+    <string name="box_state_error">Non démarré</string>
+    <string name="box_resume">Reprendre</string>
+    <string name="box_create_failed">Impossible de créer l’ordinateur</string>
+    <string name="box_refresh_failed">Impossible d’actualiser les ordinateurs. Réessayez.</string>
+    <string name="box_resume_failed">Impossible de reprendre l’ordinateur. Réessayez.</string>
+    <string name="box_uncertain">La requête a peut-être abouti. Vérifiez Ordinateurs et environnements d’exécution avant de créer un autre ordinateur.</string>
+    <string name="box_visit">Visiter Nuphos</string>
+    <string name="box_name">Nom</string>
+    <string name="box_not_available">La création d’un ordinateur Nuphos n’est plus disponible pour cette équipe.</string>
+</resources>

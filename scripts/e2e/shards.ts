@@ -79,6 +79,7 @@ import { splitPaneScenarios } from './split-pane-scenarios.ts'
 import { sessionResourceScenarios } from './session-resource-scenarios.ts'
 import { sessionRevokedScenario } from './session-revoked-scenario.ts'
 import { stepUpScenarios } from './step-up-scenarios.ts'
+import { deleteTeamStepUpScenario } from './delete-team-step-up-scenario.ts'
 import { twoFactorResumeScenarios } from './two-factor-resume-scenarios.ts'
 import { teammateBotScenarios } from './teammate-bot-scenarios.ts'
 import { terminalScenarios } from './terminal-scenarios.ts'
@@ -172,6 +173,8 @@ const shard1b: Scenario[] = [
   finishBotSetupScenario,
   // Turns two-factor authentication on for this account, and off again.
   ...stepUpScenarios,
+  // Also turns two-factor authentication on and off, and deletes a team it creates.
+  deleteTeamStepUpScenario,
   ...twoFactorResumeScenarios,
   ...accessScenarios,
   // A second app of its own, signed in with a gmail.com address, which it quits again.

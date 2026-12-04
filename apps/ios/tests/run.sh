@@ -47,6 +47,8 @@ chat_sources=(
   nuphos-ios/Models/SessionAccess.swift \
   nuphos-ios/Services/LaunchCache.swift \
   nuphos-ios/Views/Home/ComposerAttachment.swift \
+  nuphos-ios/Views/Chat/VideoFrame.swift \
+  nuphos-ios/Services/Chat/TransferFiles.swift \
   nuphos-ios/Services/AccountAPI.swift \
   nuphos-ios/Models/TeamMember.swift \
   nuphos-ios/Services/StepUp.swift \

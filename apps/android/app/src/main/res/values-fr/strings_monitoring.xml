@@ -1,0 +1,29 @@
+<resources>
+    <string name="monitoring_search">Rechercher dans la supervision</string>
+    <string name="monitoring_clear_filters">Effacer les filtres</string>
+    <string name="monitoring_refresh">Actualiser</string>
+    <string name="monitoring_all_providers">Tous les fournisseurs</string>
+    <string name="monitoring_all_statuses">Tous les statuts</string>
+    <string name="monitoring_select_team">Sélectionnez une équipe pour voir la supervision.</string>
+    <string name="monitoring_loading">Chargement de la supervision…</string>
+    <string name="monitoring_access_denied">Accès à la supervision refusé. Vérifiez votre appartenance à l’équipe.</string>
+    <string name="monitoring_load_failed">Impossible de charger la supervision. %1$s</string>
+    <string name="monitoring_stale">Données obsolètes — échec de l’actualisation. %1$s</string>
+    <string name="monitoring_provider_errors_title">Certains fournisseurs n’ont pas pu être chargés</string>
+    <string name="monitoring_hide_provider_errors">Masquer les erreurs des fournisseurs</string>
+    <string name="monitoring_show_provider_errors">Afficher les erreurs des fournisseurs</string>
+    <string name="monitoring_empty_title">Aucun contrôle de supervision</string>
+    <string name="monitoring_empty_body">Les contrôles pris en charge de Better Stack, Grafana et GCP apparaissent ici.</string>
+    <string name="monitoring_open_connectors">Ouvrir Connecteurs</string>
+    <string name="monitoring_no_matching_checks">Aucun contrôle correspondant</string>
+    <string name="monitoring_detail_status">Statut : %1$s</string>
+    <string name="monitoring_detail_provider">Fournisseur : %1$s</string>
+    <string name="monitoring_detail_connector">Connecteur : %1$s</string>
+    <string name="monitoring_detail_last_incident">Dernier incident : %1$s</string>
+    <string name="monitoring_detail_kind">Type : %1$s</string>
+    <string name="monitoring_detail_resource">Ressource : %1$s</string>
+    <string name="monitoring_detail_target">Cible : %1$s</string>
+    <string name="monitoring_open_provider">Ouvrir le fournisseur</string>
+    <string name="monitoring_open_provider_failed">Impossible d’ouvrir le lien du fournisseur.</string>
+    <string name="monitoring_close">Fermer</string>
+</resources>

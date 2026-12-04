@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_computer_alerts">Notifications des ordinateurs</string>
+    <string name="computer_notifications_intro_title">Choisissez l’essentiel</string>
+    <string name="computer_notifications_intro">Suivez les ordinateurs dont vous dépendez. Les autres restent silencieux.</string>
+    <string name="computer_notifications_empty">Aucun ordinateur dans cette équipe.</string>
+    <string name="computer_notifications_help">Désactivées par défaut. Les ordinateurs sélectionnés vous préviennent après 2 minutes hors ligne et lorsqu’ils se reconnectent. Seul votre compte est concerné.</string>
+    <string name="computer_notifications_online">En ligne</string>
+    <string name="computer_notifications_offline">Hors ligne</string>
+    <string name="account_notifications">Notifications</string>
+    <string name="computer_notifications_load_failed">Impossible de charger les ordinateurs.</string>
+</resources>
