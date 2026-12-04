@@ -5,6 +5,7 @@ import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.AccountApi
 import android.view.KeyEvent
 import androidx.compose.runtime.*
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.json.*
@@ -15,6 +16,8 @@ import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import java.io.IOException
 
+internal data class BrowserTabTarget(val id: String, val viewport: IntSize)
+
 /** Each connection starts watching. Its captured identity must remain valid for every operation. */
 internal class DesktopSession(
     private val token: String, private val team: String, private val conversation: String,
@@ -24,7 +27,7 @@ internal class DesktopSession(
     private val timing: DesktopTiming = DesktopTiming(),
     private val runtimeTarget: Boolean = false,
     private val existingDisplay: Int? = null,
-    private val browserTab: String? = null,
+    private val browserTab: BrowserTabTarget? = null,
     /** The computer that display is on, when a `computer` question hands over another computer than the conversation's own. */
     private val device: String? = null,
 ) {
@@ -246,8 +249,10 @@ internal class DesktopSession(
             // Display numbers are per computer, so another computer's is named.
             .apply { if (device != null) addQueryParameter("device", device) }.build()
         else endpoint.toHttpUrl().newBuilder().addPathSegment("teams").addPathSegment(team)
-            .addPathSegment("browser-tabs").addPathSegment(conversation).addPathSegment(browserTab)
-            .addPathSegment("view").build()
+            .addPathSegment("browser-tabs").addPathSegment(conversation).addPathSegment(browserTab.id)
+            .addPathSegment("view")
+            .addQueryParameter("w", browserTab.viewport.width.toString())
+            .addQueryParameter("h", browserTab.viewport.height.toString()).build()
         val ws=calls.newBuilder().pingInterval(15,java.util.concurrent.TimeUnit.SECONDS).build().newWebSocket(authorize(Request.Builder().url(url)).build(),object: WebSocketListener() {
             override fun onMessage(webSocket: WebSocket,text: String) {
                 if(!active(owner) || text.length>RfbProtocol.MAX_BYTES*4/3+4) { webSocket.cancel(); chunks.close(IOException("Invalid desktop frame")); return }

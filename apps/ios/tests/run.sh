@@ -12,12 +12,10 @@ bash tests/analytics.sh
 bash tests/social-login.sh
 bash tests/auth-session.sh
 
-swiftc nuphos-ios/Services/Chat/JSONValue.swift ShareSupport/SharedShareSession.swift tests/ShareSessionLeaseTests.swift -o "$test_dir/share-lease-tests"
+swiftc ShareSupport/SharedShareSession.swift tests/ShareSessionLeaseTests.swift -o "$test_dir/share-lease-tests"
 "$test_dir/share-lease-tests"
 swiftc -D DEBUG -parse-as-library nuphos-ios/Services/NuphosAPIBase.swift nuphos-ios/Services/PreviewIsolation.swift nuphos-ios/Services/PreviewTransport.swift nuphos-ios/Services/Chat/SSEClient.swift tests/PreviewIsolationTests.swift -o "$test_dir/preview-isolation-tests"
 "$test_dir/preview-isolation-tests"
-swiftc NuphosShare/ShareFollowState.swift tests/ShareFollowStateTests.swift -o "$test_dir/share-follow-tests"
-"$test_dir/share-follow-tests"
 swiftc nuphos-ios/Views/Home/HomeColumns.swift tests/HomeColumnsTests.swift -o "$test_dir/home-columns-tests"
 "$test_dir/home-columns-tests"
 swiftc nuphos-ios/Views/Home/HistoryTime.swift tests/HistoryTimeTests.swift -o "$test_dir/history-time-tests"
@@ -27,6 +25,8 @@ swiftc nuphos-ios/Views/Home/NewBox.swift tests/NewBoxTests.swift -o "$test_dir/
 swiftc nuphos-ios/Services/PushTarget.swift tests/PushTargetTests.swift -o "$test_dir/push-target-tests"
 "$test_dir/push-target-tests"
 swiftc nuphos-ios/Models/Connector.swift nuphos-ios/Services/Chat/JSONValue.swift tests/ConnectorCategoryTests.swift -o "$test_dir/connector-category-tests"
+swiftc nuphos-ios/Models/Connector.swift nuphos-ios/Services/Chat/JSONValue.swift nuphos-ios/Models/OnboardingConnectors.swift tests/OnboardingConnectorsTests.swift -o "$test_dir/onboarding-connectors-tests"
+"$test_dir/onboarding-connectors-tests" Shared/Localizable.xcstrings
 "$test_dir/connector-category-tests"
 swiftc BotAvatars/BotAvatars.swift nuphos-ios/Models/SelectorBox.swift nuphos-ios/Models/AgentRuntime.swift nuphos-ios/Views/Home/FreeComputerClaim.swift tests/FreeComputerClaimTests.swift -o "$test_dir/free-computer-claim-tests"
 swiftc nuphos-ios/Models/Team.swift nuphos-ios/Views/Home/MobileOnboardingGate.swift tests/MobileOnboardingGateTests.swift -o "$test_dir/mobile-onboarding-gate-tests"
@@ -76,8 +76,12 @@ chat_sources=(
   nuphos-ios/Views/Theme.swift \
   nuphos-ios/Services/Passkeys.swift \
   nuphos-ios/Services/Chat/SSEClient.swift \
+  ShareSupport/SubmissionAdmission.swift \
+  ShareSupport/SharedShareSession.swift \
+  nuphos-ios/Services/BotShareSuggestions.swift \
   nuphos-ios/Services/Chat/ChannelSession.swift)
-for chat_test in CancelledLoadTests ChannelPushTests ChannelWakeTests ExpiredFilesTests HeldFilesTests QueueHoldTests StaleLinksTests UploadProgressTests; do
+# A Bot the share sheet suggests, and a chat the share extension posts to (#5732).
+for chat_test in BotShareSuggestionTests CancelledLoadTests ChannelOpenTests ChannelPushTests ChannelWakeTests ExpiredFilesTests HeldFilesTests QueueHoldTests StaleLinksTests UploadProgressTests; do
   swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
     -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
     "${chat_sources[@]}" "tests/$chat_test.swift" -o "$test_dir/$chat_test"
@@ -87,8 +91,8 @@ done
 swiftc BotAvatars/BotAvatars.swift tests/HostedBotAvatarTests.swift -o "$test_dir/hosted-bot-avatar-tests"
 "$test_dir/hosted-bot-avatar-tests"
 
-# The store and the session it keeps (#3525), the runtimes it reloads, a chat moved between them (#4214), a run over that the conversation still names (#5248), the archived read Retry repeats (#5470), and a model picked during a reply that outlives the app (#5613), with what they name. Analytics and AuthSession are stand-ins in the tests.
-for store_test in ChatReopenTests RuntimeReloadTests RuntimeMoveTests EndedRunTests RuntimePollTests ArchivedRetryTests PendingModelTests; do
+# The store and the session it keeps (#3525), a kept chat the list shows changed (#5791), the runtimes it reloads, a chat moved between them (#4214), a run over that the conversation still names (#5248), the archived read Retry repeats (#5470), and a model picked during a reply that outlives the app (#5613), with what they name. Analytics and AuthSession are stand-ins in the tests.
+for store_test in ChannelListCatchUpTests ChatReopenTests RuntimeReloadTests RuntimeMoveTests EndedRunTests RuntimePollTests ArchivedRetryTests PendingModelTests; do
 swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
   "${chat_sources[@]}" \
@@ -109,8 +113,6 @@ swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk
   nuphos-ios/Views/Components/AvatarView.swift \
   nuphos-ios/Views/Home/HomePage.swift \
   nuphos-ios/Views/Home/NewBox.swift \
-  ShareSupport/SubmissionAdmission.swift \
-  ShareSupport/SharedShareSession.swift \
   "tests/$store_test.swift" -o "$test_dir/$store_test"
 "$test_dir/$store_test"
 done

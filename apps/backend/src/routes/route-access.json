@@ -1070,5 +1070,6 @@
   "PUT /vault/devices/:id/computer": "user",
   "PUT /vault/items/:name": "user",
   "GET /agent/devices/:deviceId/agents/vault-tokens": "user",
+  "PUT /agent/devices/:deviceId/agents/vault-token": "user",
   "PUT /agent/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token": "user"
 }

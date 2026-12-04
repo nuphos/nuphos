@@ -20,6 +20,11 @@ final class ChannelSession {
     private(set) var events: [AgentConversationDetail.TimelineEvent] = []
     private(set) var agents: [ChannelAgent] = []
     private(set) var loaded = false
+    /// Reads since the chat was opened, or the app came back to it.
+    private var reads = 0
+    /// Whether new posts arrive on screen: not those the first read finds, which were
+    /// posted while the chat was closed and show as if they had been there all along.
+    var animatesArrivals: Bool { reads > 1 }
     private(set) var loadError: String?
     private(set) var readOnly = false
     /// Posts shown at once, until the chat returns them under the same id.
@@ -41,6 +46,8 @@ final class ChannelSession {
     /// The post the next one answers, quoted above the composer.
     var replying: ChannelReply?
     var sendError: String?
+    /// A passing word over the chat, as Desktop's toast: who could not be added to a new group chat.
+    var notice: String?
     /// In a Bot's chat: the open questions of the Bot and of every agent under it.
     let questions: OpenQuestions
     /// The signed-in person: whose posts sit on the right.
@@ -78,6 +85,7 @@ final class ChannelSession {
     /// The server pushes which conversations changed (#3906), so the chat is read the moment it
     /// does and polls only while that stream is down. Its questions are polled either way.
     func poll() async {
+        reads = 0
         let (wakes, wake) = AsyncStream.makeStream(of: Wake.self)
         let ticker = Task {
             while !Task.isCancelled {
@@ -156,6 +164,7 @@ final class ChannelSession {
             if changed {
                 let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
                 apply(read, agents: try await listed)
+                reads += 1
             } else {
                 let people = try await listed
                 if people != agents { agents = people }
@@ -263,9 +272,7 @@ final class ChannelSession {
         guard !text.isEmpty || !submission.attachments.isEmpty else { return }
         let reply = replying
         replying = nil
-        let key = ([reply?.id ?? "", text] + submission.attachments.map(\.name)).joined(separator: "\n")
-        let id = retry?.key == key ? retry!.id : UUID().uuidString.lowercased()
-        retry = (key, id)
+        let id = postID(text: text, reply: reply, attachments: submission.attachments)
         sending.append(ChannelPost(
             id: id, senderId: viewerId ?? "", isAgent: false, name: me?.name ?? "You", avatar: me?.avatar,
             text: text, sentAt: .now, replyTo: reply, sending: true))
@@ -316,21 +323,28 @@ final class ChannelSession {
         }
     }
 
+    /// The share extension's one post (#5732): returns once the chat has it, or throws.
+    /// `check` is its sign-in, run before the upload, before the post, and between them.
+    func post(_ submission: ComposerSubmission, check: @escaping () throws -> Void) async throws {
+        let text = submission.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let upload = submission.attachments.isEmpty ? nil : SendingUpload(attachments: submission.attachments)
+        let id = postID(text: text, reply: nil, attachments: submission.attachments)
+        try await deliver(id: id, text: text, reply: nil, upload: upload, check: check)
+    }
+
+    /// A post sent again unchanged keeps its id, so the server takes it once.
+    private func postID(text: String, reply: ChannelReply?, attachments: [ComposerAttachment]) -> String {
+        let key = ([reply?.id ?? "", text] + attachments.map(\.name)).joined(separator: "\n")
+        let id = retry?.key == key ? retry!.id : UUID().uuidString.lowercased()
+        retry = (key, id)
+        return id
+    }
+
     private func submit(id: String, text: String, reply: ChannelReply?, submission: ComposerSubmission?) {
         let upload = sendingUploads[id]
         Task {
             do {
-                var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
-                if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
-                if let upload {
-                    let group = try await WorkspaceAPI.upload(
-                        token: token, team: teamId, attachments: upload.attachments, progress: upload.progress)
-                    body["upload"] = .string(group.groupId)
-                }
-                _ = try await AgentChatAPI.send(
-                    "POST", "agent/conversations/\(channelId)/channel-messages",
-                    query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue.object(body))
-                retry = nil
+                try await deliver(id: id, text: text, reply: reply, upload: upload)
                 await refresh(force: true)
             } catch {
                 sending.removeAll { $0.id == id }
@@ -339,6 +353,28 @@ final class ChannelSession {
                 unsent = submission ?? ComposerSubmission(text: text, attachments: upload?.attachments ?? [])
                 replying = reply
             }
+        }
+    }
+
+    private func deliver(id: String, text: String, reply: ChannelReply?, upload: SendingUpload?,
+                         check: (() throws -> Void)? = nil) async throws {
+        var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
+        if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
+        if let upload {
+            let group = try await SubmissionAdmission.prepare(check: check) {
+                try await WorkspaceAPI.upload(
+                    token: token, team: teamId, attachments: upload.attachments, progress: upload.progress)
+            }
+            body["upload"] = .string(group.groupId)
+        }
+        try Task.checkCancellation()
+        try check?()
+        _ = try await AgentChatAPI.send(
+            "POST", "agent/conversations/\(channelId)/channel-messages",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue.object(body))
+        retry = nil
+        if let botId {
+            BotShareSuggestions.donate(botId: botId, name: title, provider: faces.first { $0.id == botId }?.agent?.provider, token: token)
         }
     }
 

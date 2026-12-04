@@ -6,6 +6,7 @@ import { todoScenarios } from './todo-scenarios.ts'
 import { calledTool } from './computer-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
+import { withdrawnConnectScenarios } from './withdrawn-connect-scenarios.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -31,7 +32,54 @@ async function callAndWait(
   await page.getByText(`ACK E2E_DELIVERY:${marker}`).waitFor()
 }
 
+const WITHDRAWN =
+  'If the cleanup still leaves the disk above 85%, may I remove the old test runtime?'
+
 export const staleQuestionScenarios: Scenario[] = [
+  {
+    name: 'a question its agent withdrew says so on its card, even in the latest reply',
+    run: async (page) => {
+      const ask = {
+        label: 'Ask',
+        category: 'approval',
+        question: WITHDRAWN,
+        body: 'The demo disk has 31 GB free, 87% used. The old runtime takes 8 GB.',
+        options: ['Remove it when needed', 'Keep it', 'Keep it, I will name a backup'],
+      }
+
+      await newTask(page)
+      // Asked and withdrawn in one turn, the call kept as a step as a real runtime keeps it.
+      await send(
+        page,
+        `Clean up E2E_SHOWN E2E_CALL request_user_decision ${JSON.stringify(ask)} E2E_RECHECK E2E_DELIVERY:withdrawn`,
+      )
+      await page.getByText('ACK E2E_DELIVERY:withdrawn').waitFor()
+      const card = page.locator(`[data-decision-question="${WITHDRAWN}"]:visible`)
+      const closed = card.getByText(
+        'This question is no longer open. It was answered elsewhere or withdrawn.',
+      )
+
+      await closed.waitFor()
+      const disabled = await card
+        .getByRole('button')
+        .evaluateAll((buttons) => buttons.map((b) => (b as HTMLButtonElement).disabled))
+
+      must(
+        disabled.length === 3 && disabled.every(Boolean),
+        `its three options disabled, got ${JSON.stringify(disabled)}`,
+      )
+      await page.evaluate(() => {
+        document.documentElement.classList.remove('dark')
+        document.documentElement.classList.add('light')
+      })
+      await card.screenshot({ path: `${artifacts}/withdrawn-card.png` })
+      await page.screenshot({ path: `${artifacts}/withdrawn-card-chat.png` })
+      // Still closed, and still saying why, once a later turn follows it.
+      await send(page, 'Thanks E2E_DELIVERY:withdrawn-after')
+      await page.getByText('ACK E2E_DELIVERY:withdrawn-after').waitFor()
+      await closed.waitFor()
+    },
+  },
   {
     name: 'an edited question says so in the Inbox, and leaves once the thread it is about is archived',
     run: async (page, stack) => {
@@ -211,4 +259,5 @@ export const staleQuestionScenarios: Scenario[] = [
   },
   ...busyAnswerScenarios,
   ...todoScenarios,
+  ...withdrawnConnectScenarios,
 ]

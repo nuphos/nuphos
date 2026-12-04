@@ -205,6 +205,23 @@ test('a waiting pinned Bot leads its bubble with the attention dot', async () =>
   })
 })
 
+test("a waiting pinned Bot never says the viewer's own newest post", async () => {
+  await withDom(
+    pins({ ...bot, dot: 'waiting', preview: 'My own words', previewMine: true }),
+    (container) => {
+      const face = container.querySelector('[data-bot-pin-key]')
+
+      assert.ok(!container.textContent?.includes('My own words'))
+      assert.deepEqual(
+        [...(face?.querySelectorAll('[role=img]') ?? [])].map((mark) =>
+          mark.getAttribute('aria-label'),
+        ),
+        ['Needs your input'],
+      )
+    },
+  )
+})
+
 test('a pinned Bot with an error mark shows no bubble', async () => {
   const error = createElement('span', { 'data-error-mark': true })
 

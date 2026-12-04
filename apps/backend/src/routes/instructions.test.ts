@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { agentRuns } from '@/lib/agent/run-admission'
 import { errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useModels } from '@/lib/test/doubles/models'
 import { createFakeInstructionsCollection } from '@/lib/test/fake-instructions-collection'
 
 import type { NuphosTeamRole } from '@/lib/identity'
 import type { TeamAuthVariables } from '@/middleware/auth'
+import type { AgentRun } from '@/routes/agent/types'
 import type { ConversationTeamAuthVariables } from '@/routes/teams/conversation-auth'
 
 const TEAM_ID = new ObjectId().toHexString()
@@ -16,17 +19,19 @@ const collection = createFakeInstructionsCollection()
 let currentUserId = 'admin-user'
 let currentRole: NuphosTeamRole = 'ADMINISTRATOR'
 
-type ConversationTurn = { key?: string } | null
+// The runtime conversation the request comes from, and the turn of it that runs.
+type ConversationTurn = { run?: 'here' | 'elsewhere' } | null
 let conversationTurn: ConversationTurn = null
 
 useModels({ agentInstructions: () => collection })
 useAgentDb({
-  getConversationBySessionId: async (sessionId) => ({
-    sessionId,
-    claudeCodePreviewContext: {
-      activeTurnKey: conversationTurn?.key,
-    },
-  }),
+  getConversationBySessionId: async (sessionId) => ({ sessionId, userId: 'owner' }),
+})
+useAgentRunStore({
+  getActiveAgentRunForSession: async (userId, sessionId) =>
+    conversationTurn?.run === 'elsewhere' && userId === 'owner' && sessionId === 'conv-1'
+      ? { streamId: 'stream-1', startedAt: null, actorUserId: null, runtimeOwned: true }
+      : null,
 })
 
 const { instructionsRoutes } = await import('@/routes/instructions')
@@ -191,8 +196,26 @@ describe('instructions API', () => {
     )
     expect(collection.docs).toHaveLength(0)
 
-    // What woke the turn does not matter, only that one is live.
-    conversationTurn = { key: 'turn-1' }
+    // A turn on another replica.
+    conversationTurn = { run: 'elsewhere' }
     expect((await create({ scope: 'personal', title: 't', content: 'x' })).status).toBe(201)
+  })
+
+  test('a turn the runtime carries on by itself, after a deploy handed it over, can change instructions', async () => {
+    conversationTurn = { run: 'here' }
+    // What a new backend opens for the output of a turn it adopted: the runtime's, with no
+    // interactive turn behind it.
+    agentRuns.set('adopted', { sessionId: 'conv-1', done: false, runtimeOwned: true } as AgentRun)
+    try {
+      expect((await create({ scope: 'personal', title: 't', content: 'x' })).status).toBe(201)
+      agentRuns.set('adopted', { sessionId: 'conv-1', done: true, runtimeOwned: true } as AgentRun)
+      expect((await create({ scope: 'personal', title: 'u', content: 'x' })).status).toBe(403)
+      // Another conversation's turn, even the same owner's, does not open this one.
+      agentRuns.set('other', { sessionId: 'conv-2', done: false, runtimeOwned: true } as AgentRun)
+      expect((await create({ scope: 'personal', title: 'v', content: 'x' })).status).toBe(403)
+    } finally {
+      agentRuns.delete('adopted')
+      agentRuns.delete('other')
+    }
   })
 })

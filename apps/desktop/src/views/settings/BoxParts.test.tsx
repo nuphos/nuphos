@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { AgentDevice } from '../../api'
 import type { RuntimeInstance } from '../../types/runtime'
@@ -43,13 +43,14 @@ function items(agents: RuntimeInstance[]) {
   )
 }
 
-test('a computer without Antigravity does not list it', () => {
+test('a computer without Antigravity offers to install it', () => {
   const rows = items([agent('codex', true)])
 
   assert.ok(rows.some((row) => row.text === 'Codex'))
   assert.equal(
-    rows.find((row) => row.text.includes('Antigravity')),
-    undefined,
+    rows.find((row) => row.text.includes('Antigravity'))?.text,
+    'Antigravity',
+    'A computer without Antigravity cannot add it',
   )
   assert.equal(rows.filter((row) => row.disabled).length, 0)
 })

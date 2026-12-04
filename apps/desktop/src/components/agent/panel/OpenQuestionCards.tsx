@@ -1,7 +1,5 @@
 import { useContext, useMemo } from 'react'
 
-import { runtimeIsExecuting } from '../../../lib/runtimeExecution'
-
 import { DecisionToolPart } from './ConnectCard'
 import { ConnectCardContext } from './connectCardContext'
 import { openQuestionParts } from './openQuestionParts'
@@ -27,13 +25,7 @@ export function OpenQuestionCards({ tab, now }: { tab: Tab; now: number }) {
   return (
     <>
       {cards.map((part) => (
-        <DecisionToolPart
-          key={part.toolCallId}
-          part={part}
-          now={now}
-          canAct={!runtimeIsExecuting(tab.runtimeState) && canReply}
-          canReply={canReply}
-        />
+        <DecisionToolPart key={part.toolCallId} part={part} now={now} canReply={canReply} />
       ))}
     </>
   )

@@ -142,6 +142,52 @@ test('opening by hand always asks the Box, which answers the display it holds or
   expect(opened).toHaveLength(2)
 })
 
+test('connecting opens a desktop the host dropped while nobody watched, as opening by hand does', async () => {
+  const opened: unknown[] = []
+  const open = async (target: unknown, sessionId: string) => {
+    opened.push([target, sessionId])
+
+    return 2
+  }
+  const refuse = async () => {
+    throw new Error('refused')
+  }
+
+  // A Mac drops a screen's lock three minutes after its last viewer, so a card shown later finds it gone.
+  await presence.put('owner', 'box', {
+    conn: 'conn',
+    status: { ...status, desktops: [] },
+    seenAt: Date.now(),
+  })
+  expect(
+    await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, open),
+  ).toMatchObject({ sessionId: 'chat', display: 2 })
+  expect(opened).toEqual([
+    [{ userId: 'owner', actorId: 'owner', deviceId: 'box', teamId: 'team' }, 'chat'],
+  ])
+  // An open stream's invitation recheck passes no `open`: it only looks, every two seconds.
+  await expect(runtimeDesktopTarget('team', 'owner', 'chat', '2', presence)).rejects.toThrow(
+    'not found',
+  )
+  // Another display than the one asked for, or a refusal, is not it.
+  await expect(
+    runtimeDesktopTarget('team', 'owner', 'chat', '3', presence, undefined, open),
+  ).rejects.toThrow('not found')
+  await expect(
+    runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
+  ).rejects.toThrow('not found')
+  // A host that cannot open on request is not asked.
+  await presence.put('owner', 'box', {
+    conn: 'conn',
+    status: { ...status, desktops: [], desktopOpen: undefined },
+    seenAt: Date.now(),
+  })
+  await expect(
+    runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, open),
+  ).rejects.toThrow('not found')
+  expect(opened).toHaveLength(2)
+})
+
 test('a computer’s own desktop opens from its runtime, for its owner alone', async () => {
   const lock = 'runtime:local_owner_box'
   const codex = {

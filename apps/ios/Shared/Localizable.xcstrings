@@ -106,6 +106,52 @@
         }
       }
     },
+    "%@ Nothing was created; your name and picks are kept, so you can try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ No se creó nada; tu nombre y tus selecciones se conservan para que puedas intentarlo de nuevo."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tidak ada yang dibuat; nama dan pilihan Anda tetap disimpan, jadi Anda bisa mencoba lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 何も作成されていません。名前と選択内容は残っているので、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 아무것도 만들어지지 않았습니다. 이름과 선택 항목은 그대로 있으니 다시 시도할 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ไม่มีสิ่งใดถูกสร้าง ชื่อและรายการที่เลือกยังคงอยู่ คุณจึงลองอีกครั้งได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有创建任何内容；你的名称和选择都已保留，可以再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 沒有建立任何內容；你的名稱和選擇都已保留，可以再試一次。"
+          }
+        }
+      }
+    },
     "%@ Sign in required" : {
       "localizations" : {
         "es" : {
@@ -3300,6 +3346,52 @@
         }
       }
     },
+    "Add a note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una nota"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan catatan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メモを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메모 추가"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เพิ่มโน้ต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加备注"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加上備註"
+          }
+        }
+      }
+    },
     "Add a passkey" : {
       "localizations" : {
         "es" : {
@@ -4815,6 +4907,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已封存 42 封電子報"
+          }
+        }
+      }
+    },
+    "Asana is connected. Please list up to three of my open tasks." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana está conectado. Muéstrame hasta tres de mis tareas pendientes."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana sudah terhubung. Tolong tampilkan hingga tiga tugas saya yang belum selesai."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana を接続しました。未完了のタスクを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana를 연결했어요. 끝나지 않은 작업을 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Asana แล้ว ช่วยแสดงงานที่ยังไม่เสร็จของฉันไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana 已连接。请列出我手上最多三个未完成的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asana 已連接。請列出我手上最多三個未完成的任務。"
           }
         }
       }
@@ -9186,6 +9325,7 @@
       }
     },
     "Communication" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13053,6 +13193,52 @@
         }
       }
     },
+    "Couldn't send. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo enviar. Vuelve a intentarlo."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat mengirim. Coba lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信できませんでした。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보낼 수 없습니다. 다시 시도하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ส่งไม่สำเร็จ ลองอีกครั้ง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法发送，请重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法傳送，請再試一次。"
+          }
+        }
+      }
+    },
     "Couldn't switch runtime" : {
       "localizations" : {
         "es" : {
@@ -13279,6 +13465,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法新增此人"
+          }
+        }
+      }
+    },
+    "Couldn’t create the group chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo crear el chat grupal"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat membuat obrolan grup"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループチャットを作成できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그룹 채팅을 만들 수 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถสร้างแชทกลุ่มได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法创建群聊"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法建立群組聊天"
           }
         }
       }
@@ -16751,6 +16983,52 @@
         }
       }
     },
+    "Fill in the field above, then tap Continue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellena el campo de arriba y luego toca Continuar."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isi kolom di atas, lalu ketuk Lanjutkan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上の欄に入力してから「続行」をタップしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위 칸을 채운 다음 계속을 탭하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กรอกช่องด้านบน แล้วแตะ ดำเนินการต่อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先填写上方的栏位，再点按“继续”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先填好上方欄位，再點按「繼續」。"
+          }
+        }
+      }
+    },
     "Find a time for next week’s review" : {
       "localizations" : {
         "es" : {
@@ -17595,6 +17873,53 @@
         }
       }
     },
+    "GitHub is connected. Please list up to three recent pull requests or issues that need my attention." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub está conectado. Muéstrame hasta tres pull requests o issues recientes que necesiten mi atención."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub sudah terhubung. Tolong tampilkan hingga tiga pull request atau issue terbaru yang perlu saya perhatikan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub を接続しました。対応が必要な最近の pull request か issue を最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub를 연결했어요. 제가 확인해야 할 최근 pull request나 이슈를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ GitHub แล้ว ช่วยแสดง pull request หรือ issue ล่าสุดที่ต้องให้ฉันดูไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 已连接。请列出最多三个需要我关注的 PR 或 issue。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 已連接。請列出最多三個需要我注意的 PR 或 issue。"
+          }
+        }
+      }
+    },
     "Give Bots a character avatar. Turn off to show Runtime icons." : {
       "localizations" : {
         "es" : {
@@ -17637,6 +17962,147 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為 Bot 使用角色頭像。關閉後改為顯示執行環境圖示。"
+          }
+        }
+      }
+    },
+    "Gmail is connected. Please sum up my three most recent emails without sending anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail está conectado. Resume mis tres correos más recientes sin enviar nada."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail sudah terhubung. Tolong ringkas tiga email terbaru saya tanpa mengirim apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail を接続しました。送信はせずに、最新のメール 3 通を要約してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail을 연결했어요. 아무것도 보내지 말고 최근 이메일 세 통을 요약해 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Gmail แล้ว ช่วยสรุปอีเมลล่าสุด 3 ฉบับโดยไม่ต้องส่งอะไรออกไป"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail 已连接。请摘要我最近的三封邮件，只读不发。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail 已連接。請摘要我最近的三封信，只讀不寄。"
+          }
+        }
+      }
+    },
+    "Google Calendar is connected. Please list my next three events without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar está conectado. Muéstrame mis próximos tres eventos sin cambiar nada."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar sudah terhubung. Tolong tampilkan tiga acara saya berikutnya tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar を接続しました。何も変更せずに、次の予定を 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar를 연결했어요. 아무것도 바꾸지 말고 다음 일정 세 개를 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Calendar แล้ว ช่วยแสดงกิจกรรม 3 รายการถัดไปของฉันโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar 已连接。请列出我接下来的三个日程，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Calendar 已連接。請列出我接下來的三個行程，不做任何修改。"
+          }
+        }
+      }
+    },
+    "Google Drive is connected. Please list up to three files I edited recently without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive está conectado. Muéstrame hasta tres archivos que editara hace poco sin cambiar nada."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive sudah terhubung. Tolong tampilkan hingga tiga file yang baru saya edit tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive を接続しました。何も変更せずに、最近編集したファイルを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive를 연결했어요. 아무것도 바꾸지 말고 최근에 편집한 파일을 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Drive แล้ว ช่วยแสดงไฟล์ที่ฉันแก้ไขล่าสุดไม่เกิน 3 ไฟล์โดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive 已连接。请列出我最近编辑过的最多三个文件，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive 已連接。請列出我最近編輯過的最多三個檔案，不做任何修改。"
           }
         }
       }
@@ -18807,6 +19273,52 @@
         }
       }
     },
+    "It’s just you for now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por ahora solo estás tú"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untuk saat ini hanya Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今のところあなただけです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 나만 있습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตอนนี้มีแค่คุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前只有你"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前只有你"
+          }
+        }
+      }
+    },
     "It’s yours" : {
       "localizations" : {
         "es" : {
@@ -18942,6 +19454,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我完成了"
+          }
+        }
+      }
+    },
+    "Jira is connected. Please list up to three tickets assigned to me." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira está conectado. Muéstrame hasta tres tickets asignados a mí."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira sudah terhubung. Tolong tampilkan hingga tiga tiket yang ditugaskan kepada saya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira を接続しました。自分に割り当てられたチケットを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira를 연결했어요. 저에게 배정된 티켓을 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Jira แล้ว ช่วยแสดงทิกเก็ตที่มอบหมายให้ฉันไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira 已连接。请列出最多三张分配给我的工单。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jira 已連接。請列出最多三張指派給我的工單。"
           }
         }
       }
@@ -19681,6 +20240,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已達上限"
+          }
+        }
+      }
+    },
+    "Linear is connected. Please list up to three of my open issues." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear está conectado. Muéstrame hasta tres de mis issues abiertos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear sudah terhubung. Tolong tampilkan hingga tiga issue saya yang masih terbuka."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear を接続しました。未完了の issue を最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear를 연결했어요. 열려 있는 이슈를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Linear แล้ว ช่วยแสดง issue ที่ยังเปิดอยู่ของฉันไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear 已连接。请列出我手上最多三条待办事项。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear 已連接。請列出我手上最多三筆待辦事項。"
           }
         }
       }
@@ -21443,6 +22049,52 @@
         }
       }
     },
+    "Name (optional)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre (opcional)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nama (opsional)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前（任意）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름(선택 사항)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ชื่อ (ไม่บังคับ)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称（可选）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名稱（選填）"
+          }
+        }
+      }
+    },
     "Name your Bot" : {
       "localizations" : {
         "es" : {
@@ -21853,52 +22505,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增任務"
-          }
-        }
-      }
-    },
-    "New conversation" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nueva conversación"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Percakapan baru"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しい会話"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새 대화"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "การสนทนาใหม่"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新对话"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新對話"
           }
         }
       }
@@ -22364,6 +22970,52 @@
         }
       }
     },
+    "No Bots" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay Bots"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada Bot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot がありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 없음"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มี Bot"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有 Bot"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有 Bot"
+          }
+        }
+      }
+    },
     "No computers connected" : {
       "localizations" : {
         "es" : {
@@ -22636,6 +23288,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還沒有訊息"
+          }
+        }
+      }
+    },
+    "No one else is in %@ and you have no Bots yet. Create the chat now and add people or Bots later from Members." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nadie más en %@ y aún no tienes bots. Crea el chat ahora y añade personas o bots más tarde desde Miembros."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belum ada orang lain di %@ dan Anda belum punya Bot. Buat obrolan sekarang, lalu tambahkan orang atau Bot nanti dari Anggota."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ には他に誰もおらず、ボットもまだありません。今すぐチャットを作成し、後から「メンバー」で人やボットを追加できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 다른 사람이 없고 아직 봇도 없습니다. 지금 채팅을 만들고 나중에 멤버에서 사람이나 봇을 추가하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่มีใครอื่นใน %@ และคุณยังไม่มีบอท สร้างแชทตอนนี้ แล้วเพิ่มคนหรือบอทภายหลังได้จากสมาชิก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 中还没有其他人，你也还没有 Bot。现在创建聊天，之后可在“成员”中添加人员或 Bot。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 中還沒有其他人，你也還沒有 Bot。現在建立聊天，之後可在「成員」中加入人員或 Bot。"
           }
         }
       }
@@ -27081,6 +27779,53 @@
         }
       }
     },
+    "Plaud is connected. Please sum up my most recent recording." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud está conectado. Resume mi grabación más reciente."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud sudah terhubung. Tolong ringkas rekaman terbaru saya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud を接続しました。最新の録音を要約してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud를 연결했어요. 가장 최근 녹음을 요약해 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Plaud แล้ว ช่วยสรุปการบันทึกเสียงล่าสุดของฉัน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud 已连接。请摘要我最近的一段录音。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaud 已連接。請摘要我最近的一段錄音。"
+          }
+        }
+      }
+    },
     "Please wait…" : {
       "localizations" : {
         "es" : {
@@ -27261,52 +28006,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在準備指令…"
-          }
-        }
-      }
-    },
-    "Preparing conversation…" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando la conversación…"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menyiapkan percakapan…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会話を準備中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "대화 준비 중…"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "กำลังเตรียมการสนทนา…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在准备对话…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在準備對話…"
           }
         }
       }
@@ -31199,7 +31898,6 @@
       }
     },
     "Search Bots" : {
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -31565,6 +32263,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋隊友"
+          }
+        }
+      }
+    },
+    "Search teammates and Bots" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar compañeros y bots"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cari rekan tim dan Bot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームメイトとボットを検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀원 및 봇 검색"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค้นหาเพื่อนร่วมทีมและบอท"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索队友和 Bot"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋隊友和 Bot"
           }
         }
       }
@@ -32301,6 +33045,99 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在傳送…"
+          }
+        }
+      }
+    },
+    "Sent to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado a %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terkirim ke %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に送信しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에게 보냈습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ส่งถึง %@ แล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送给 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已傳送給 %@"
+          }
+        }
+      }
+    },
+    "Sentry is connected. Please list up to three recent unresolved errors." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry está conectado. Muéstrame hasta tres errores recientes sin resolver."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry sudah terhubung. Tolong tampilkan hingga tiga error terbaru yang belum diselesaikan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry を接続しました。最近の未解決エラーを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry를 연결했어요. 최근 해결되지 않은 오류를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Sentry แล้ว ช่วยแสดงข้อผิดพลาดล่าสุดที่ยังไม่ได้แก้ไม่เกิน 3 รายการ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry 已连接。请列出最多三个最近未解决的错误。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentry 已連接。請列出最多三個最近未解決的錯誤。"
           }
         }
       }
@@ -34786,6 +35623,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已延後"
+          }
+        }
+      }
+    },
+    "Some people or Bots couldn’t be added. Add them from Members." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo añadir a algunas personas o bots. Añádelos desde Miembros."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beberapa orang atau Bot tidak dapat ditambahkan. Tambahkan dari Anggota."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の人またはボットを追加できませんでした。「メンバー」から追加してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 사람 또는 봇을 추가할 수 없습니다. 멤버에서 추가하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถเพิ่มบางคนหรือบางบอทได้ เพิ่มได้จากสมาชิก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分人员或 Bot 未能添加。请在“成员”中添加。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分人員或 Bot 未能加入。請在「成員」中加入。"
           }
         }
       }
@@ -39476,6 +40359,52 @@
         }
       }
     },
+    "To %@. Change Bot" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para %@. Cambiar Bot"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kepada %@. Ganti Bot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宛先 %@。Bot を変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받는 사람 %@. Bot 변경"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ถึง %@ เปลี่ยน Bot"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给 %@。更换 Bot"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "給 %@。更換 Bot"
+          }
+        }
+      }
+    },
     "To-dos" : {
       "localizations" : {
         "es" : {
@@ -39518,6 +40447,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "待辦事項"
+          }
+        }
+      }
+    },
+    "To:" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para:"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kepada:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宛先："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받는 사람:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ถึง:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收件人："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收件人："
           }
         }
       }
@@ -39713,6 +40688,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轉寫提示"
+          }
+        }
+      }
+    },
+    "Trello is connected. Please sum up up to three cards on my boards." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello está conectado. Resume hasta tres tarjetas de mis tableros."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello sudah terhubung. Tolong ringkas hingga tiga kartu di papan saya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello を接続しました。ボード上のカードを最大 3 枚要約してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello를 연결했어요. 보드에 있는 카드를 최대 세 장 요약해 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Trello แล้ว ช่วยสรุปการ์ดบนบอร์ดของฉันไม่เกิน 3 ใบ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello 已连接。请摘要我看板上最多三张卡片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trello 已連接。請摘要我看板上最多三張卡片。"
           }
         }
       }
@@ -44047,6 +45069,52 @@
         }
       }
     },
+    "Without a name, the chat is called by the people in it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin nombre, el chat se llama según las personas que hay en él."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanpa nama, obrolan dinamai sesuai orang-orang di dalamnya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前がない場合、チャットは参加者の名前で表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름이 없으면 채팅은 참여자 이름으로 표시됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หากไม่มีชื่อ แชทจะแสดงตามชื่อของคนในแชท"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有名称时，聊天会以其中成员的名字显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有名稱時，聊天會以其中成員的名字顯示。"
+          }
+        }
+      }
+    },
     "Without a photo, your initials are shown." : {
       "localizations" : {
         "es" : {
@@ -45876,9 +46944,6 @@
           }
         }
       }
-    },
-    "http://127.0.0.1…" : {
-      "shouldTranslate" : false
     },
     "http://localhost…" : {
       "shouldTranslate" : false

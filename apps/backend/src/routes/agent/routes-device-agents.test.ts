@@ -95,12 +95,16 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
 
   const tokens = (agent = '') =>
     server.request(`/devices/box/agents/vault-tokens?teamId=69e989027ab63e8d6a0ffcb6${agent}`)
+  // Without an agent, the computer's own Claude Code.
   const useToken = (agent: string, token: unknown) =>
-    server.request(`/devices/box/agents/${agent}/vault-token?teamId=69e989027ab63e8d6a0ffcb6`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
-    })
+    server.request(
+      `/devices/box/agents${agent ? '/' + agent : ''}/vault-token?teamId=69e989027ab63e8d6a0ffcb6`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      },
+    )
 
   return { create, remove, rename, tokens, useToken, calls }
 }
@@ -431,7 +435,7 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-cli/0.36.0').create({ provider: 'antigravity' })).status).toBe(201)
 })
 
-test('the computer lists its Vault tokens, and an added agent signs in with one by reference', async () => {
+test('the computer lists its Vault tokens, and its agents sign in with one by reference', async () => {
   const { tokens, useToken, calls } = app()
 
   expect(await (await tokens()).json()).toEqual({
@@ -443,14 +447,16 @@ test('the computer lists its Vault tokens, and an added agent signs in with one 
   })
   expect((await useToken(id, { owner: 'owner', item: 'claude' })).status).toBe(204)
   expect((await useToken(id, null)).status).toBe(204)
+  expect((await useToken('', { owner: 'owner', item: 'claude' })).status).toBe(204)
   expect(calls).toMatchObject([
     { instanceId: id, token: { owner: 'owner', item: 'claude' } },
     { instanceId: id, token: null },
+    { instanceId: undefined, token: { owner: 'owner', item: 'claude' } },
   ])
-  // The computer's own agent is its CLI login, and names are only what the computer listed.
+  // An agent is named by its id alone, and names are only what the computer listed.
   expect((await useToken('claude-code', null)).status).toBe(404)
   expect((await useToken(id, { owner: 'owner', item: '../x' })).status).toBe(400)
-  expect(calls).toHaveLength(2)
+  expect(calls).toHaveLength(3)
 })
 
 test('without manage access a computer neither lists its Vault tokens nor signs an agent in', async () => {
@@ -462,6 +468,7 @@ test('without manage access a computer neither lists its Vault tokens nor signs 
 
   expect((await tokens()).status).toBe(403)
   expect((await useToken(id, { owner: 'owner', item: 'claude' })).status).toBe(403)
+  expect((await useToken('', { owner: 'owner', item: 'claude' })).status).toBe(403)
   expect(calls).toEqual([])
 })
 

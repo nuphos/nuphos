@@ -29,7 +29,7 @@ function added(
     'instance-dir',
     'u1',
     () => seen.push({ ...install }),
-    { install },
+    install,
   )
 
   return { probe: () => deps.probeCli(provider, {}, undefined), install, seen }
@@ -108,59 +108,4 @@ test('an agent this computer already had only probes', async () => {
 
   assert.deepEqual(await deps.probeCli('claude-code', {}, undefined), missing)
   assert.equal(calls, 0)
-})
-
-test('an agent signs in with the token chosen for it while it is shared', async () => {
-  let shared = true
-  let chosen: { owner: string; item: string } | undefined = { owner: 'alice', item: 'claude' }
-  const deps = instanceControllerDeps(
-    {
-      userEnv: () => Promise.resolve({ PATH: '/bin' }),
-      probeCli: () => Promise.resolve(present),
-      vault: {
-        list: () => Promise.resolve({ vaults: [], items: [] }),
-        read: () =>
-          shared ? Promise.resolve('sk-ant-oat01-fictional') : Promise.reject(new Error('gone')),
-      },
-    } as unknown as LocalRuntimeControllerDeps,
-    'instance-dir',
-    'u1',
-    () => undefined,
-    { vault: () => chosen },
-  )
-  const env = await deps.userEnv()
-
-  assert.equal(env.PATH, '/bin')
-  assert.equal(typeof env.NUPHOS_VAULT_SOCKET, 'string')
-  assert.match(env.NUPHOS_VAULT_KEY ?? '', /^[0-9a-f]{64}$/u)
-  // Its own home holds no login: the token is its sign-in.
-  assert.deepEqual(await deps.probeCli('claude-code', env, undefined), {
-    ...present,
-    loggedIn: true,
-  })
-  // Unshared or revoked: not signed in, and the agent is told of no token.
-  shared = false
-  assert.deepEqual(await deps.probeCli('claude-code', env, undefined), {
-    ...present,
-    loggedIn: false,
-  })
-  chosen = undefined
-  assert.equal((await deps.userEnv()).NUPHOS_VAULT_SOCKET, undefined)
-  assert.deepEqual(await deps.probeCli('claude-code', env, undefined), present)
-})
-
-test('an added agent of its own login is told of no token', async () => {
-  const deps = instanceControllerDeps(
-    {
-      userEnv: () => Promise.resolve({ PATH: '/bin' }),
-      probeCli: () => Promise.resolve(present),
-    } as unknown as LocalRuntimeControllerDeps,
-    'instance-dir',
-    'u1',
-    () => undefined,
-  )
-  const env = await deps.userEnv()
-
-  assert.equal(env.NUPHOS_VAULT_SOCKET, undefined)
-  assert.deepEqual(await deps.probeCli('claude-code', env, undefined), present)
 })

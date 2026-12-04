@@ -106,8 +106,8 @@ export function BotStatusPill({
   const onClick = asking
     ? () => showBotQuestion(chat.current, teamId, work.id, onOpenLink)
     : undefined
-  const openWork =
-    !asking && work.kind !== 'onboarding' && onOpenTask ? () => onOpenTask(botId) : onClick
+  // A Bot getting started opens its Task too, so a stalled setup can be seen.
+  const openWork = !asking && onOpenTask ? () => onOpenTask(botId) : onClick
   const Pill = openWork ? 'button' : 'div'
 
   return (
