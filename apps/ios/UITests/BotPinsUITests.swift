@@ -534,23 +534,24 @@ final class BotPinsUITests: XCTestCase {
             "entries": [["label": "Release notes", "href": "/teams/\(team)/agent/chat-bot-plain"]], "revision": 1]]
         let live = URL.temporaryDirectory.appending(path: "pin-typing-\(UUID()).json")
         addTeardownBlock { try? FileManager.default.removeItem(at: live) }
-        // The preview transport reads the file on every request, so rewriting it is the Bot at work.
-        func write(working: Bool) throws {
+        // The preview transport reads the file on every request, so rewriting it is the Bot at work;
+        // each state carries a newer revision, as the runtime's do, or the app keeps the older one.
+        func write(working: Bool, revision: Int) throws {
             var all = responses
             var list = try XCTUnwrap(all["GET /agent/conversations"] as? [String: Any])
             var body = try XCTUnwrap(list["body"] as? [String: Any])
             var rows = try XCTUnwrap(body["conversations"] as? [[String: Any]])
             for i in rows.indices where rows[i]["sessionId"] as? String == "bot-plain" {
                 rows[i]["runtimeState"] = working
-                    ? ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "working", "channelIds": ["chat-bot-plain"]]
-                    : ["schemaVersion": 2, "epoch": "test", "revision": 3, "state": "idle", "phase": "idle"]
+                    ? ["schemaVersion": 2, "epoch": "test", "revision": revision, "state": "active", "phase": "working", "channelIds": ["chat-bot-plain"]]
+                    : ["schemaVersion": 2, "epoch": "test", "revision": revision, "state": "idle", "phase": "idle"]
             }
             body["conversations"] = rows
             list["body"] = body
             all["GET /agent/conversations"] = list
             try JSONSerialization.data(withJSONObject: all).write(to: live, options: .atomic)
         }
-        try write(working: false)
+        try write(working: false, revision: 1)
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
@@ -560,13 +561,13 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertFalse(typing.exists, "An idle pin types")
         shot("pin-typing-idle")
 
-        try write(working: true)
+        try write(working: true, revision: 2)
         XCTAssertTrue(typing.waitForExistence(timeout: 15), "A pinned Bot that starts a reply shows no typing over its face")
         let face = app.buttons["PinnedBot-chat-bot-plain"].frame
         XCTAssertLessThan(typing.frame.maxY, face.minY + 43, "The typing bubble sits over its face")
         shot("pin-typing-working")
 
-        try write(working: false)
+        try write(working: false, revision: 3)
         XCTAssertTrue(typing.waitForNonExistence(timeout: 15), "The typing stays after the turn ends")
         app.terminate()
     }
