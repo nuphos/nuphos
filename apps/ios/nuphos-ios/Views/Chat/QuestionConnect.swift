@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// An integration question's "Choose credentials", the same in the Inbox and a Bot's chat: the
-/// member's own credentials are added as named, with no picker, signing in to any not connected yet; otherwise the asking conversation's
-/// picker opens on its own selection, offering only the providers the question asks for. Closing
-/// it saves the selection; the server answers the question it covers, and the card says why if not.
+/// member's own credentials are added as named, with no picker, after signing in to any not
+/// connected yet; otherwise the asking conversation's picker opens on its own selection, offering
+/// only the providers the question asks for. Closing it saves the selection; the server answers
+/// the question it covers, and the card says why if not.
 struct QuestionConnect: View {
     @Environment(AgentStore.self) private var store
     @Environment(ConnectorsStore.self) private var connectors: ConnectorsStore?
@@ -34,20 +35,22 @@ struct QuestionConnect: View {
     private func connect() async {
         if let own = question.personalCredentials {
             await store.loadCredentialOptions()
-            var connected = ownConnected
+            var connected = store.credentialCatalog.map { catalog in
+                Set(catalog.allItems.filter { $0.provider.selectionKey == "personalCredentialIds" }.map(\.id))
+            }
             // One not connected yet is signed in to here, as onboarding does, then selected.
             if let missing = connected.map({ c in own.filter { !c.contains($0) } }), !missing.isEmpty, let connectors {
+                questions.fail(question, nil)
                 for provider in missing {
                     connectors.connectError = nil
                     guard await connectors.connectPersonal(provider: provider, teamId: questions.teamId) else {
                         // Cancelled says nothing; the card stays to try again.
-                        if let why = connectors.connectError { questions.fail(question, why) }
+                        questions.fail(question, connectors.connectError)
                         connectors.connectError = nil
                         return
                     }
                 }
-                await store.loadCredentialOptions(force: true)
-                connected = ownConnected
+                connected?.formUnion(missing)
             }
             await questions.useOwn(own, for: question, connected: connected)
             return
@@ -55,13 +58,6 @@ struct QuestionConnect: View {
         guard let current = await questions.storedSelection(for: question) else { return }
         selection = current
         connecting = true
-    }
-
-    /// The member's own connected credentials, nil when they could not be read.
-    private var ownConnected: Set<String>? {
-        store.credentialCatalog.map { catalog in
-            Set(catalog.allItems.filter { $0.provider.selectionKey == "personalCredentialIds" }.map(\.id))
-        }
     }
 
     private func save() {

@@ -96,8 +96,8 @@ final class OpenQuestions {
         await select(selection, for: question)
     }
 
-    /// Says on its card why a step before answering it failed.
-    func fail(_ question: BotQuestion, _ why: String) {
+    /// Says on its card why a step before answering it failed, or clears that with nil.
+    func fail(_ question: BotQuestion, _ why: String?) {
         failures[question.id] = why
     }
 

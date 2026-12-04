@@ -215,7 +215,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
             .max(2)
             .optional()
             .describe(
-              "With category `integration`: the member's own credential: the (provider, id) pair list_credentials shows, e.g. {provider: 'personal', id: 'github'}.",
+              "With category `integration`: the member's own credential, connected or not, e.g. {provider: 'personal', id: 'github'}.",
             ),
           ...secretSchema,
           device: z.string().optional().describe('`computer` only: the computer to hand over.'),
