@@ -36,6 +36,12 @@
     <string name="chats_archive_bot">Archive Bot</string>
     <string name="chats_more_actions">More actions</string>
     <string name="chats_is_typing">%1$s is typing</string>
+    <string name="chats_is_thinking">%1$s is thinking</string>
+    <string name="chats_working_two">%1$s and %2$s are working…</string>
+    <plurals name="chats_working_others">
+        <item quantity="one">%1$s, %2$s and %3$d other are working…</item>
+        <item quantity="other">%1$s, %2$s and %3$d others are working…</item>
+    </plurals>
     <string name="chats_unread_posts">unread posts</string>
     <string name="chats_opening">opening</string>
     <string name="chats_untitled_chat">Untitled chat</string>

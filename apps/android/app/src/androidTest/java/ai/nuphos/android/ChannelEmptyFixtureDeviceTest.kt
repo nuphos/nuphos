@@ -186,7 +186,7 @@ class ChannelEmptyFixtureDeviceTest {
     @Test fun anAgentAtWorkInAnEmptyChatShowsItsDotsInstead() {
         running = true
         render()
-        compose.waitUntil(8_000) { compose.onAllNodes(hasContentDescription("Release ops is typing")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodes(hasContentDescription("Release ops is thinking")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("chat-empty").assertDoesNotExist()
     }
 

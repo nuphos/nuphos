@@ -573,9 +573,12 @@ class AgentStore(
     /** The runtime state the last checks found for agents in an open chat. An agent not checked yet has no entry. */
     private var agentTurns by mutableStateOf<Map<String, JsonValue>>(emptyMap())
 
-    /** The agent is in a turn that answers this chat; a turn about anything else shows no dots there. */
-    fun typingIn(sessionId: String, channelId: String): Boolean = RuntimeObservation.typingIn(
-        agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState, channelId)
+    /** The runtime state last seen for an agent in an open chat: its own check, else its row in the list. */
+    fun agentRuntime(sessionId: String): JsonValue? =
+        agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState
+
+    /** The agent is in a turn that answers this chat; a turn about anything else shows no line there. */
+    fun typingIn(sessionId: String, channelId: String): Boolean = RuntimeObservation.typingIn(agentRuntime(sessionId), channelId)
 
     /**
      * Asks each agent in an open chat whether it is in a turn. The agent list is one page of many
