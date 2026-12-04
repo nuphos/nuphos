@@ -1,10 +1,8 @@
 import { clsx } from 'clsx'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
 
 import { t } from '../../i18n'
 import { formatElapsed } from '../agent/panel/voiceDictation'
-import { Tooltip } from '../ui/tooltip'
 
 import { showBotQuestion } from './showBotQuestion'
 import { useBotWork, useTicking } from './useBotWork'
@@ -13,9 +11,10 @@ import type { BotWork, Step } from './botWork'
 import type { RefObject } from 'react'
 
 function stepText(step: Step): string {
+  if (step.kind === 'words') return step.text
   if (step.kind === 'command') return t('Running: {command}', { command: step.command })
   // A step's title already says what it does ("Context compacting"), as the chat shows it.
-  if (step.kind === 'tool' || step.kind === 'plan') return step.title
+  if (step.kind === 'tool') return step.title
 
   return t('Thinking…')
 }
@@ -36,18 +35,25 @@ function waitingText(work: BotWork & { kind: 'waiting' }): string {
     : t('Waiting on {count} Tasks: {names}', { count: work.kids.length, names })
 }
 
-/** The one line the pill says: what the Bot does, and why when it is not this chat. */
-function workText(work: BotWork): string {
+/** The line the pill says outright, kept to what someone here can act on. */
+function saidText(work: Exclude<BotWork, { kind: 'turn' }>): string {
   if (work.kind === 'onboarding') return t('Getting started')
   if (work.kind === 'asking') return askingText(work)
   if (work.kind === 'waiting') return waitingText(work)
-  if (work.kind === 'background') return t('Working in the background')
-  if (work.reason === 'report' && work.step.kind === 'thinking')
-    return t("Handling a Task's report")
-  if (work.reason === 'other' && work.step.kind === 'thinking')
-    return t('Working outside this chat')
 
-  return stepText(work.step)
+  return t('Working in the background')
+}
+
+/**
+ * What the pill says outright, and the name it goes by. A turn's own step is
+ * the Bot's business: the chat's own line is where it is said, and the pill
+ * only spins — but the step still names it, so it is not left unnamed.
+ */
+function pillWords(work: BotWork): { text: string; name: string } {
+  if (work.kind === 'turn') return { text: '', name: stepText(work.step) }
+  const said = saidText(work)
+
+  return { text: said, name: said }
 }
 
 function pillClass(asking: boolean, pressable: boolean): string {
@@ -60,8 +66,8 @@ function pillClass(asking: boolean, pressable: boolean): string {
 
 /**
  * Beside the Bot's name in its chat's title bar, while the Bot or a Task under
- * it works: one line saying what it does and for how long, as its sidebar row
- * knows it. Nothing is drawn, and no room is kept, while the Bot rests.
+ * it works: what still waits for someone here and for how long, as its sidebar
+ * row knows it. Nothing is drawn, and no room is kept, while the Bot rests.
  */
 export function BotStatusPill({
   teamId,
@@ -83,25 +89,9 @@ export function BotStatusPill({
 }) {
   const { work, since } = useBotWork(teamId, botId, channelId)
   const now = useTicking(work !== null && since !== undefined)
-  const words = useRef<HTMLSpanElement>(null)
-  const [cut, setCut] = useState(false)
-  const text = work ? workText(work) : ''
-
-  // Only cut-off words get the tooltip, so it is measured as the words or the room change.
-  useEffect(() => {
-    const el = words.current
-
-    if (!el) return
-    const measure = () => setCut(el.scrollWidth > el.clientWidth)
-    const observer = new ResizeObserver(measure)
-
-    measure()
-    observer.observe(el)
-
-    return () => observer.disconnect()
-  }, [text])
 
   if (!work || !botId) return null
+  const { text, name } = pillWords(work)
   const asking = work.kind === 'asking'
   const onClick = asking
     ? () => showBotQuestion(chat.current, teamId, work.id, onOpenLink)
@@ -113,34 +103,28 @@ export function BotStatusPill({
   return (
     // Its own container, so the pill leaves altogether once under 120px remain.
     <div className="@container flex min-w-0 flex-1 items-center pl-0.5">
-      <Tooltip
-        content={text}
-        side="bottom"
-        align="start"
-        delay={500}
-        disabled={!cut}
-        trigger={
-          <Pill
-            type={openWork ? 'button' : undefined}
-            onClick={openWork}
-            role={openWork ? undefined : 'status'}
-            className={pillClass(asking, openWork !== undefined)}
-          />
-        }
+      <Pill
+        type={openWork ? 'button' : undefined}
+        onClick={openWork}
+        role={openWork ? undefined : 'status'}
+        // Its words name it, so a pill that only spins is not left unnamed.
+        aria-label={name}
+        className={pillClass(asking, openWork !== undefined)}
       >
         {asking || work.kind === 'onboarding' ? (
           <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
         ) : (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
         )}
-        <span ref={words} className={clsx('min-w-0 truncate', asking && 'font-medium')}>
+        {/* Empty for a turn, whose step the chat's own line says: no words, no room. */}
+        <span className={clsx('min-w-0 truncate empty:hidden', asking && 'font-medium')}>
           {text}
         </span>
         {/* No run says when it started: no time rather than a wrong one. */}
         {since !== undefined && (
           <span className="shrink-0 tabular-nums opacity-70">{formatElapsed(now - since)}</span>
         )}
-      </Tooltip>
+      </Pill>
     </div>
   )
 }
