@@ -16,11 +16,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /**
@@ -54,8 +58,12 @@ fun rememberQuestionConnect(open: OpenQuestions?, allowed: () -> Boolean): (BotQ
         if (connectors == null || teamId == null) return PersonalSignIn.Failed(Words(R.string.storetext_connectors_start_failed))
         val result = connectors.connectPersonal(provider, teamId) { url ->
             CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, url.toUri())
-            lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) }
-            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+            // Back in front, or the return already ended it: a pause as brief as the return's may not be seen.
+            merge(flow {
+                lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) }
+                lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+                emit(Unit)
+            }, snapshotFlow { connectors.personalPending }.filter { it == null }).first()
         }
         // Reloaded so the next question finds it.
         if (result == PersonalSignIn.Saved) store.loadCredentialOptions(force = true)
