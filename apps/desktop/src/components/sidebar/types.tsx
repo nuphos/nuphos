@@ -67,6 +67,8 @@ export type Item = {
   botNested?: boolean
   /** Replaces the preview line while a Bot works (its live status). */
   previewNode?: ReactNode
+  /** A Bot's chat while the Bot types in it: a pinned face shows the dots in place of its row. */
+  typing?: boolean
   /** Runs on a click before the row navigates (which copy of a twice-listed row was opened). */
   onPress?: () => void
   /** A Bot's face, shown where Bots are listed; elsewhere its row shows its Runtime. */
