@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -170,7 +171,7 @@ class OwnCredentialCardFixtureDeviceTest {
 
         compose.onNodeWithTag("bot-question-connect").performClick()
         compose.waitUntil(15_000) {
-            browser.hits == 1 || compose.onAllNodes(hasText("Connect it in Connectors on Nuphos Desktop first.")).fetchSemanticsNodes().isNotEmpty()
+            browser.hits == 1 || compose.onAllNodesWithTag("bot-question-failure").fetchSemanticsNodes().isNotEmpty()
         }
         capture("own-gmail-2-after-tap")
         // The Google sign-in opens from the card, not a dead end pointing to the desktop.
