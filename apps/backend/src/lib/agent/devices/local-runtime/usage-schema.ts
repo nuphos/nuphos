@@ -30,4 +30,32 @@ export const localUsageSchema = z.object({
     .nullable()
     .optional(),
   credits: codexCreditsSchema,
+  // Grok's ACP billing.
+  config: z
+    .object({
+      creditUsagePercent: z.number().optional(),
+      currentPeriod: z
+        .object({ type: z.string().max(60).optional(), end: z.string().max(60).optional() })
+        .optional(),
+    })
+    .optional(),
+  // Cursor's dashboard.
+  billingCycleEnd: z.union([z.string().max(20), z.number()]).optional(),
+  planUsage: z.object({ totalPercentUsed: z.number().optional() }).optional(),
+  // CodeBuddy's billing summary.
+  data: z
+    .object({
+      Packages: z
+        .array(
+          z.object({
+            CycleTotalCapacity: z.union([z.string().max(40), z.number()]).optional(),
+            CycleRemainCapacity: z.union([z.string().max(40), z.number()]).optional(),
+            CapacityUnit: z.string().max(20).optional(),
+          }),
+        )
+        .max(100)
+        .optional(),
+      SubscriptionPackageName: z.string().max(60).optional(),
+    })
+    .optional(),
 })
