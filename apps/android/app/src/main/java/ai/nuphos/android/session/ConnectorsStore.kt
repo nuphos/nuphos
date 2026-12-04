@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import ai.nuphos.android.data.ConnectorHttpFailure
 import ai.nuphos.android.data.ConnectorTransport
 import ai.nuphos.android.data.JsonValue
+import ai.nuphos.android.data.PersonalCredentialTransport
 import ai.nuphos.android.model.*
 import kotlinx.coroutines.CancellationException
 import java.security.SecureRandom
@@ -16,12 +17,36 @@ interface ConnectorPendingStorage {
     fun read(): ConnectorPending?
     fun write(pending: ConnectorPending?)
 }
+/** The member's own sign-in waiting for its `nuphos://personal-credential` return, kept as [ConnectorPending]. */
+data class PersonalPending(val teamId: String, val provider: String, val state: String, val expiresAt: Long)
+interface PersonalPendingStorage {
+    fun read(): PersonalPending?
+    fun write(pending: PersonalPending?)
+}
+/** How the member's own sign-in for [provider] from [teamId] ended, until the onboarding chat takes it. */
+data class PersonalOutcome(val teamId: String, val provider: String, val result: PersonalSignIn)
+private val unavailablePersonal = PersonalCredentialTransport { _, _, _ -> throw ConnectorHttpFailure(503) }
+/** A refused sign-in reads as cancelled; any other error code as unconfirmed. */
+private fun personalErrorText(error: String) =
+    if (error == "access_denied") R.string.storetext_connectors_auth_canceled else R.string.storetext_connectors_auth_unconfirmed
 class ConnectorsStore(
     private val transport: ConnectorTransport,
     private val storage: ConnectorPendingStorage? = null,
     private val now: () -> Long = System::currentTimeMillis,
+    /** The routes outside `/teams/:id`; a transport without them answers every request as unavailable. */
+    private val personal: PersonalCredentialTransport = transport as? PersonalCredentialTransport ?: unavailablePersonal,
+    private val personalStorage: PersonalPendingStorage? = null,
 ) {
     enum class Phase { Idle, Loading, Loaded, Failed }
+    /** The member's own sign-in away in the browser ([startPersonal]); it outlives the Activity, as [pending]. */
+    var personalPending: PersonalPending? by mutableStateOf(personalStorage?.read()); private set
+    /** The last personal sign-in's end, until [consumePersonalOutcome]. */
+    var personalOutcome: PersonalOutcome? by mutableStateOf(null); private set
+    private var personalStarting: String? by mutableStateOf(null)
+    private var personalCompleting: String? by mutableStateOf(null)
+    private val retiredPersonalStates = linkedSetOf<String>()
+    /** The provider whose personal sign-in is underway, one at a time as iOS. */
+    val connectingPersonal: String? get() = personalStarting ?: personalPending?.provider ?: personalCompleting
     var team: Team? by mutableStateOf(null); private set
     var inventory by mutableStateOf(ConnectorInventory()); private set
     var phase by mutableStateOf(Phase.Idle); private set
@@ -157,6 +182,80 @@ class ConnectorsStore(
             null
         } finally { if (same(selected, operation)) busy = false }
     }
+    /**
+     * Starts the member's own sign-in for [provider] (e.g. "gmail"), as iOS
+     * `ConnectorsStore.connectPersonal` and the desktop's Connectors page: `start` names the team whose
+     * Google OAuth client it uses and returns the authorize URL to open, or null with the failure in
+     * [personalOutcome]. The sign-in stays pending, stored as a team sign-in is, until its
+     * `nuphos://personal-credential` return reaches [handlePersonalCallback], [cancelPersonal] or
+     * [expire]. Any member may do this, unlike a team connector. Both routes need step-up, which
+     * [ai.nuphos.android.data.StepUpInterceptor] asks for.
+     */
+    suspend fun startPersonal(provider: String, teamId: String): String? {
+        if (connectingPersonal != null) return null
+        personalOutcome = null
+        personalStarting = provider
+        try {
+            val response = try {
+                personal.request("POST", "personal-credentials/$provider/start", JsonValue.obj("teamId" to JsonValue.Str(teamId)))
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            val url = response?.get("authorizeUrl")?.stringValue?.takeIf(::validHttpUrl)
+            val state = response?.get("state")?.stringValue?.takeIf(String::isNotEmpty)
+            if (url == null || state == null) return failStart(teamId, provider)
+            PersonalPending(teamId, provider, state, now() + 600_000).let { personalPending = it; personalStorage?.write(it) }
+            return url
+        } finally {
+            personalStarting = null
+        }
+    }
+    private fun failStart(teamId: String, provider: String): String? {
+        personalOutcome = PersonalOutcome(teamId, provider, PersonalSignIn.Failed(Words(R.string.storetext_connectors_start_failed)))
+        return null
+    }
+    private fun clearPersonal(): PersonalPending? {
+        val value = personalPending ?: return null
+        retiredPersonalStates.add(value.state)
+        while (retiredPersonalStates.size > 32) retiredPersonalStates.remove(retiredPersonalStates.first())
+        personalPending = null
+        personalStorage?.write(null)
+        return value
+    }
+    /** Ends the pending personal sign-in: quietly when [message] is null (closed without a return), as iOS. */
+    fun cancelPersonal(message: String? = null) {
+        val value = clearPersonal() ?: return
+        personalOutcome = PersonalOutcome(value.teamId, value.provider, message?.let(PersonalSignIn::Failed) ?: PersonalSignIn.Cancelled)
+    }
+    fun consumePersonalOutcome() { personalOutcome = null }
+    /**
+     * The personal sign-in's return, from the Activity whichever screen is up: it must name the
+     * pending provider and state, then `complete` claims the staged grant with its one-time code. A
+     * return for a sign-in already ended is ignored.
+     */
+    suspend fun handlePersonalCallback(uri: String) {
+        if (!PersonalCredentialCallback.isUri(uri)) return
+        val query = PersonalCredentialCallback.query(uri)
+        if (query?.get("state") in retiredPersonalStates) return
+        // Consume once before `complete`; a replayed return cannot claim again.
+        val value = clearPersonal() ?: return
+        fun end(result: PersonalSignIn) { personalOutcome = PersonalOutcome(value.teamId, value.provider, result) }
+        if (query == null) return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch)))
+        // The provider's refusal, or the callback's own error code, in the app's words: the return
+        // carries no state, so its text is not the app's to show.
+        query["error"]?.let { return end(PersonalSignIn.Failed(Words(personalErrorText(it)))) }
+        if (query["provider"] != value.provider || query["state"] != value.state) {
+            return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch)))
+        }
+        val code = query["code"]?.takeIf(String::isNotEmpty) ?: return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_no_code)))
+        personalCompleting = value.provider
+        try {
+            personal.request("POST", "personal-credentials/${value.provider}/complete", JsonValue.obj("state" to JsonValue.Str(value.state), "code" to JsonValue.Str(code)))
+            end(PersonalSignIn.Saved)
+        } catch (e: CancellationException) { throw e } catch (_: Exception) {
+            end(PersonalSignIn.Failed(Words(R.string.storetext_connectors_auth_unconfirmed)))
+        } finally {
+            personalCompleting = null
+        }
+    }
     suspend fun cancel(message: String = Words(R.string.storetext_connectors_auth_canceled)) {
         val value = pending ?: return
         clearPending() // Invalidate before any suspension; late callbacks cannot bind.
@@ -169,6 +268,7 @@ class ConnectorsStore(
         }
     }
     suspend fun expire() {
+        if (personalPending?.expiresAt?.let { now() >= it } == true) cancelPersonal(Words(R.string.storetext_connectors_auth_expired))
         if (pending?.expiresAt?.let { now() >= it } == true) cancel(Words(R.string.storetext_connectors_auth_expired))
     }
     suspend fun handleCallback(uri: String) {

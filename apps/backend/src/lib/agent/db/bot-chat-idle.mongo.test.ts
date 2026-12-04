@@ -32,6 +32,7 @@ const archived = async (sessionId: string) =>
   Boolean((await agentConversations().findOne({ sessionId }))?.archivedAt)
 const chatOf = (bot: string, fields = {}) => ({
   kind: 'channel',
+  title: '',
   agentSessionIds: [bot],
   participantIds: [userId],
   ...fields,

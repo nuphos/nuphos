@@ -14,6 +14,8 @@
     <string name="storetext_connectors_auth_other_team">Authorization belongs to another team or is no longer permitted.</string>
     <string name="storetext_connectors_auth_missing">Authorization returned, but the expected connector is missing. Refresh and review connectors.</string>
     <string name="storetext_connectors_auth_unconfirmed">Could not confirm authorization. Refresh and review connectors before starting again.</string>
+    <string name="storetext_personal_credential_mismatch">The provider came back with a mismatched request. Please try again.</string>
+    <string name="storetext_personal_credential_no_code">The provider came back without a confirmation code. Please try again.</string>
     <string name="storetext_connectors_linked_slack">Linked Slack channels</string>
     <plurals name="storetext_connectors_linked_channels">
         <item quantity="one">%1$d linked channel</item>
