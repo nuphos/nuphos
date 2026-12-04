@@ -62,8 +62,8 @@ fun rememberQuestionConnect(open: OpenQuestions?, allowed: () -> Boolean): (BotQ
             merge(flow {
                 lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) }
                 lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-                emit(Unit)
-            }, snapshotFlow { connectors.personalPending }.filter { it == null }).first()
+                emit(true)
+            }, snapshotFlow { connectors.personalPending == null }.filter { it }).first()
         }
         // Reloaded so the next question finds it.
         if (result == PersonalSignIn.Saved) store.loadCredentialOptions(force = true)
