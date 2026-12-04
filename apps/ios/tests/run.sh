@@ -73,7 +73,7 @@ chat_sources=(
   nuphos-ios/Models/TeamMember.swift \
   nuphos-ios/Services/StepUp.swift \
   nuphos-ios/Views/Home/LucideIcon.swift \
-  nuphos-ios/Views/Theme.swift \
+  Shared/Theme.swift \
   nuphos-ios/Services/Passkeys.swift \
   nuphos-ios/Services/Chat/SSEClient.swift \
   ShareSupport/SubmissionAdmission.swift \
@@ -88,6 +88,8 @@ for chat_test in BotShareSuggestionTests CancelledLoadTests ChannelOpenTests Cha
   "$test_dir/$chat_test"
 done
 
+swiftc BotAvatars/BotWidgetSnapshot.swift tests/BotWidgetSnapshotTests.swift -o "$test_dir/bot-widget-snapshot-tests"
+"$test_dir/bot-widget-snapshot-tests"
 swiftc BotAvatars/BotAvatars.swift tests/HostedBotAvatarTests.swift -o "$test_dir/hosted-bot-avatar-tests"
 "$test_dir/hosted-bot-avatar-tests"
 
@@ -96,6 +98,7 @@ for store_test in ChannelListCatchUpTests ChatReopenTests RuntimeReloadTests Run
 swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
   "${chat_sources[@]}" \
+  BotAvatars/BotWidgetSnapshot.swift \
   nuphos-ios/Services/AgentStore.swift \
   nuphos-ios/Services/Chat/ChatSession.swift \
   nuphos-ios/Services/Chat/UIStreamReducer.swift \

@@ -8,6 +8,10 @@ final class NotificationService: UNNotificationServiceExtension {
     override func didReceive(
         _ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
     ) {
+        // A post from a Bot on the widgets turns it unread with that post (#5803).
+        if let sessionId = request.content.userInfo["sessionId"] as? String, !request.content.body.isEmpty {
+            BotWidgetSnapshot.received(sessionId: sessionId, text: request.content.body)
+        }
         contentHandler(Self.fromAgent(request.content) ?? request.content)
     }
 

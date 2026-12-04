@@ -20,6 +20,10 @@ enum Theme {
     static let link = adaptive(light: 0x2F4F7F, dark: 0x7C9CCB)
     static let success = adaptive(light: 0x2B7346, dark: 0x5FB57E)
     static let attention = adaptive(light: 0xB83A0A, dark: 0xF47A3F)
+    /// The Bot widget's card: `sunken`, a step lighter in the dark so it stands off the Home Screen.
+    static let widgetCard = adaptive(light: 0xEEECE8, dark: 0x2A2927)
+    /// A Bot widget's speech bubble: always a step lighter than the card under it.
+    static let widgetBubble = adaptive(light: 0xFFFFFF, dark: 0x383633)
     static let warning = attention
     static let unread = heading
     static let badge = attention
