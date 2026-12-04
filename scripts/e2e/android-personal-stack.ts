@@ -1,8 +1,6 @@
-// Real backend for Android's OnboardingPersonalConnectLiveDeviceTest (#5851): a team with a Google
-// OAuth client and a first Bot with its private chat. Only Google's consent and code exchange can't
-// run here, so a stand-in on `stagePort` stages the grant the callback would have staged. Writes
-// `$E2E_ARTIFACTS/personal.json` (the test's arguments; reach both ports with `adb reverse`) and
-// keeps the stack up until `$E2E_ARTIFACTS/done` exists.
+// Real backend for OnboardingPersonalConnectLiveDeviceTest (#5851); a stand-in on `stagePort` replaces
+// only Google's consent and code exchange. Writes the test's arguments to `$E2E_ARTIFACTS/personal.json`
+// (reach both ports with `adb reverse`) and runs until `$E2E_ARTIFACTS/done` exists.
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -19,7 +17,9 @@ const stack = await startStack({
       // Google's redirect URI must be https; nothing reaches this host, the device calls the port.
       NUPHOS_PUBLIC_BACKEND_URL: 'https://e2e-backend.invalid',
       // Seals the team's client secret and the PKCE verifier, as on a server with Google set up.
-      LINEAR_TOKEN_ENCRYPTION_KEY: Buffer.from('local-e2e-linear-key-not-product').toString('base64'),
+      LINEAR_TOKEN_ENCRYPTION_KEY: Buffer.from('local-e2e-linear-key-not-product').toString(
+        'base64',
+      ),
     },
   },
 })
