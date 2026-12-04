@@ -9,8 +9,8 @@ import type { Scenario } from './ui.ts'
 
 // Five pages of group chats in one listing: a poll that read every page would ask eight times.
 const CHATS = 450
-// A minute, so the count is the rate per minute.
-const WINDOW_MS = 60_000
+// The sidebar polls every 4 s (AGENT_SESSIONS_POLL_MS); four polls show how much one reads.
+const POLLS = 4
 
 export const sidebarPollScenarios: Scenario[] = [
   {
@@ -45,24 +45,28 @@ export const sidebarPollScenarios: Scenario[] = [
         .first()
         .waitFor()
 
-      // Idle, so the window holds the polls and little else.
+      // Idle, so the log holds the polls and little else.
       const from = backendLines()
-
-      await page.waitForTimeout(WINDOW_MS)
       // Each poll is a burst of listing requests a few hundred milliseconds apart.
-      const times = backendLog(from)
-        .filter((line) => /"method":"GET","path":"\/agent\/conversations"/.test(line))
-        .map((line) => Date.parse((JSON.parse(line) as { ts: string }).ts))
-      const bursts: number[] = []
+      const pollBursts = () => {
+        const times = backendLog(from)
+          .filter((line) => /"method":"GET","path":"\/agent\/conversations"/.test(line))
+          .map((line) => Date.parse((JSON.parse(line) as { ts: string }).ts))
+        const sizes: number[] = []
 
-      times.forEach((time, index) => {
-        if (index === 0 || time - times[index - 1]! > 1_000) bursts.push(0)
-        bursts[bursts.length - 1]!++
-      })
-      writeFileSync(
-        `${artifacts}/sidebar-poll.json`,
-        JSON.stringify({ chats: CHATS, windowMs: WINDOW_MS, listRequests: times.length, bursts }),
-      )
+        times.forEach((time, index) => {
+          if (index === 0 || time - times[index - 1]! > 1_000) sizes.push(0)
+          sizes[sizes.length - 1]!++
+        })
+
+        return sizes
+      }
+
+      // A later burst has begun, so the first POLLS are whole.
+      await until(`${String(POLLS)} sidebar polls`, async () => pollBursts().length > POLLS)
+      const bursts = pollBursts().slice(0, POLLS)
+
+      writeFileSync(`${artifacts}/sidebar-poll.json`, JSON.stringify({ chats: CHATS, bursts }))
       // Four listings, one page each, and room for other queries' reads beside them; reading
       // every page is eight.
       must(Math.max(...bursts) < 8, `a poll to read first pages only, got bursts ${bursts.join()}`)

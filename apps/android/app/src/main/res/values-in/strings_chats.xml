@@ -35,6 +35,11 @@
     <string name="chats_archive_bot">Arsipkan Bot</string>
     <string name="chats_more_actions">Tindakan lainnya</string>
     <string name="chats_is_typing">%1$s sedang mengetik</string>
+    <string name="chats_is_thinking">%1$s sedang berpikir</string>
+    <string name="chats_working_two">%1$s dan %2$s sedang bekerja…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s, %2$s, dan %3$d lainnya sedang bekerja…</item>
+    </plurals>
     <string name="chats_unread_posts">ada pesan belum dibaca</string>
     <string name="chats_opening">sedang dibuka</string>
     <string name="chats_untitled_chat">Obrolan tanpa judul</string>

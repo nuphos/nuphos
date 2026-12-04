@@ -124,16 +124,17 @@ struct ChannelView: View {
 
     /// The chat's agents in a turn that answers this chat, as far as this device
     /// has seen their runtimes. A turn about anything else, such as a direct
-    /// message in the agent's own conversation, shows no dots here.
+    /// message in the agent's own conversation, shows no line here.
     /// Seen from the conversation list's poll, not this chat's, so it only
     /// takes effect (`typing`) after a read of the chat that started later. An
     /// agent posts before its turn ends, so its reply and the end of its dots
     /// arrive in the same update, never the dots' end first. A post during the
-    /// turn shows above the dots: the agent is still working.
+    /// turn shows above the line: the agent is still working. A turn held on a
+    /// question or a tool approval shows none: its card answers it.
     private var inTurn: [ChannelAgent] {
         channel.agents.filter { agent in
-            store.observations.value(team: channel.teamId, session: agent.sessionId)?
-                .typing(in: channel.channelId) == true
+            guard let observation = store.observations.value(team: channel.teamId, session: agent.sessionId) else { return false }
+            return observation.typing(in: channel.channelId) && !observation.holdsRequest
         }
     }
 
@@ -496,7 +497,7 @@ struct ChannelView: View {
                     .padding(.horizontal, 12)
                     .accessibilityIdentifier("channel.decisionRecord")
             case .typing(let agents):
-                TypingRow(agents: agents)
+                TypingRow(agents: agents, teamId: channel.teamId)
             case .card(let card):
                 ToolCardView(card: card) { openCard = card }
             case .question(let question):
@@ -756,32 +757,62 @@ private struct PausedLine: View {
     }
 }
 
-/// A compact typing bubble beside each replying agent, as on Desktop.
+/// One line under the chat while its agents work, as on Desktop (#5500): their
+/// faces, and — when one works alone — what it is doing in its own words, on
+/// the shimmering line a conversation's turn uses. Several at once are named
+/// instead: one step cannot speak for all of them.
 private struct TypingRow: View {
     let agents: [ChannelAgent]
+    let teamId: String
     @Environment(AgentStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
+    /// The last words and whose they were, so a step that describes nothing
+    /// leaves them standing. A crew that changed is another speaker.
+    @State private var heldCrew = ""
+    @State private var heldWords = ""
+
+    /// What the line says while several agents work at once: who they are.
+    static func crowd(_ names: [String]) -> String {
+        guard names.count > 1 else { return "" }
+        let first = names[0], second = names[1], rest = names.count - 2
+        if rest == 0 { return String(localized: "\(first) and \(second) are working…") }
+        return rest == 1
+            ? String(localized: "\(first), \(second) and 1 other are working…")
+            : String(localized: "\(first), \(second) and \(rest) others are working…")
+    }
+
+    private var crew: String { agents.map(\.sessionId).joined(separator: " ") }
+    private var words: String {
+        if agents.count > 1 { return Self.crowd(agents.map(\.title)) }
+        let observation = agents.first.flatMap { store.observations.value(team: teamId, session: $0.sessionId) }
+        return RuntimeObservation.heldWords(previous: crew == heldCrew ? heldWords : "", observation, open: agents.count == 1)
+    }
+    private func face(_ agent: ChannelAgent) -> ChatFace {
+        let runtime = agent.provider ?? store.conversations.first { $0.sessionId == agent.sessionId }?.agentRuntime
+        return ChatFace(id: agent.sessionId, name: agent.title, avatarURL: nil,
+                        agent: .init(avatar: agent.avatar, avatarBackground: agent.avatarBackground, provider: runtime))
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(agents) { agent in
-                let runtime = agent.provider ?? store.conversations.first { $0.sessionId == agent.sessionId }?.agentRuntime
-                HStack(alignment: .bottom, spacing: 8) {
-                    AgentAvatar(agentId: agent.sessionId, runtime: runtime, size: 28)
-                    TypingDots(size: 6)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .background(Theme.sunken, in: UnevenRoundedRectangle(cornerRadii: .init(
-                            topLeading: 16, bottomLeading: 6, bottomTrailing: 16, topTrailing: 16), style: .continuous))
-                        .scaleEffect(shown || reduceMotion ? 1 : 0.5, anchor: .bottomLeading)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(agent.title) is thinking")
-            }
+        let words = words
+        let line = words.isEmpty ? String(localized: "Thinking…") : words
+        HStack(spacing: 10) {
+            ChatIcon(faces: agents.map(face), title: agents.first?.title ?? "", size: 28)
+            // Until the agent says what it is at, the line says it is thinking.
+            ActivityRow(text: line)
+                .lineLimit(1)
         }
+        .scaleEffect(shown || reduceMotion ? 1 : 0.8, anchor: .bottomLeading)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Named for who is at work rather than for the step, which changes every few seconds.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(agents.count == 1 ? String(localized: "\(agents[0].title) is thinking") : words)
+        // The step itself stays readable on request, never announced as it changes.
+        .accessibilityValue(agents.count == 1 ? line : "")
+        .accessibilityIdentifier("channel.workLine")
         .onAppear { withAnimation(.spring(duration: 0.3, bounce: 0.25)) { shown = true } }
+        .onChange(of: [crew, words], initial: true) { heldCrew = crew; heldWords = words }
     }
 }
 

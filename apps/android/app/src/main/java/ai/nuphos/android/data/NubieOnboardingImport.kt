@@ -1,8 +1,7 @@
 package ai.nuphos.android.data
 
 import ai.nuphos.android.R
-import ai.nuphos.android.model.ConnectorCatalog
-import ai.nuphos.android.model.CredentialCatalog
+import ai.nuphos.android.model.OnboardingConnectors
 import ai.nuphos.android.model.Words
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -71,12 +70,6 @@ object NubieOnboardingImport {
     private data class Item(val key: String, val sessionId: String, val state: String, val privateChatId: String?, val error: String?)
     private data class Batch(val id: String, val items: List<Item>)
 
-    /** Only connectors a phone can connect by signing in, as iOS keeps `.oauth` and `.githubApp`. */
-    fun connectable(connectors: List<Pair<String, String>>): List<Pair<String, String>> = connectors.filter { (key, _) ->
-        val provider = ConnectorCatalog.named(key)
-        CredentialCatalog.CONNECT_KEYS[key] != null && provider != null && (provider.oauth || key == "github")
-    }
-
     suspend fun run(
         token: String,
         teamId: String,
@@ -85,9 +78,9 @@ object NubieOnboardingImport {
         avatar: String,
         language: String,
         template: String,
-        connectors: List<Pair<String, String>>,
+        picks: List<String>,
     ): OnboardingBotChat {
-        val picked = connectable(connectors)
+        val picked = OnboardingConnectors.connectable(picks)
         val archive = zip(bundle(template, language, picked))
         val query = listOf("teamId" to teamId, "runtimeId" to runtime.id, "agentRuntime" to runtime.provider)
         val batch = decode(AgentChatApi.send("POST", "agent/bot-imports/preview", token, query, zip = archive))
@@ -109,7 +102,7 @@ object NubieOnboardingImport {
         ConversationActions.rename(token, teamId, item.sessionId, title)
         AgentChatApi.send("PATCH", "agent/conversations/${ConversationActions.segment(item.sessionId)}/avatar", token,
             listOf("teamId" to teamId), JsonValue.obj("avatar" to JsonValue.Str(avatar)), encodedPath = true)
-        return OnboardingBotChat(teamId, channelId, title, item.sessionId, picked.map { it.first })
+        return OnboardingBotChat(teamId, channelId, title, item.sessionId, picked.map { it.key })
     }
 
     private fun decode(text: String): Batch {
@@ -128,7 +121,7 @@ object NubieOnboardingImport {
      * The manifest: the template with the greeting and the language and onboarding notes added to its
      * instructions, keys sorted as iOS encodes it. [language] is an [OnboardingLanguage] code.
      */
-    fun bundle(template: String, language: String, connectors: List<Pair<String, String>>): String {
+    fun bundle(template: String, language: String, connectors: List<OnboardingConnectors.Tool>): String {
         val manifest = Json.parseToJsonElement(template).jsonObject
         val bots = manifest["bots"] as? JsonArray ?: throw NuphosApi.Failure.InvalidResponse
         val index = bots.indexOfFirst { (it as? JsonObject)?.get("key")?.jsonPrimitive?.contentOrNull == KEY }
@@ -136,39 +129,13 @@ object NubieOnboardingImport {
         val bot = bots[index].jsonObject
 
         val traditionalChinese = language == "zh-Hant"
-        val names = connectors.joinToString(if (traditionalChinese) "、" else ", ") { it.second }
-        val selected = connectors.joinToString(", ") { "${it.second} (${it.first})" }
-        val introduction = if (traditionalChinese)
-            "歡迎！這是 Nuphos 送你的第一台 Box，也就是一台雲端電腦。它附有免費 AI 試用額度，讓你先交給我一件小事，看看 Bot 能怎麼幫你。"
-        else "Welcome! This is your first Box, a cloud computer from Nuphos. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do."
-        val invitation = when {
-            connectors.isEmpty() -> if (traditionalChinese) "想先試哪件小事？" else "What would you like to try first?"
-            connectors.size == 1 && connectors.first().first == "linear" -> if (traditionalChinese)
-                "你剛才選了 Linear。點下方的「連接 Linear」，我就能用試用額度幫你看看手上有哪些待辦。"
-            else "You picked Linear. Tap Connect Linear below to try using your trial credit to see what’s on your to-do list."
-            traditionalChinese -> "你剛才選了$names。選下方想連接的工具，就能用試用額度跑一個小任務。"
-            else -> "You picked $names. Pick a tool below to connect it and try a small task with your trial credit."
-        }
-        val trial = if (traditionalChinese) "這台 Box 是暫時給你試用的。等你想繼續使用，我再帶你連接自己的 AI 訂閱或電腦。"
-        else "This Box is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer."
         val languageLine = if (traditionalChinese)
             "使用者在 onboarding 選擇了繁體中文（台灣）。每輪都用繁體中文回覆。即使使用者只說 Hi、Hey、OK，或夾用英文產品名稱，也維持繁體中文。只有使用者明確要求改用其他語言時才切換。"
         else "The user selected ${OnboardingLanguage.englishName(language)} during onboarding. Reply in that language every turn. A greeting, short acknowledgement, or product name in another language does not change this preference. Switch only when explicitly asked."
         val original = bot["instructions"]?.jsonPrimitive?.contentOrNull ?: throw NuphosApi.Failure.InvalidResponse
-        // As iOS's note, naming this platform's onboarding chat.
-        val instructions = """
-            |$languageLine
-            |
-            |$original
-            |
-            |Android onboarding:
-            |The user has a temporary starter Box with free AI trial credit. Do not quote a dollar amount or push them to connect their own subscription or computer before trying it.
-            |Connector interests: ${selected.ifEmpty { "none selected" }}.
-            |These are interests only. The Android onboarding chat offers buttons that start authorization and give this Bot access. If they ask to connect an onboarding connector, point them to its button and wait for confirmation. Never claim access until verified.
-            |Once connected and selected, help them try a small read-only task, such as listing a few of their Linear issues. If no connector was selected, offer a small task first. Bring up their own subscription or computer when they want to continue beyond the trial. Use the Bot’s current name.
-        """.trimMargin()
+        val instructions = listOf(languageLine, original, OnboardingConnectors.instructions(connectors)).joinToString("\n\n")
         val updated = JsonObject(bot + mapOf(
-            "greeting" to JsonPrimitive(listOf(introduction, trial, invitation).joinToString("\n\n")),
+            "greeting" to JsonPrimitive(OnboardingConnectors.greeting(traditionalChinese, connectors)),
             "instructions" to JsonPrimitive(instructions),
         ))
         val result = JsonObject(manifest + ("bots" to JsonArray(bots.toMutableList().also { it[index] = updated })))

@@ -35,6 +35,11 @@
     <string name="chats_archive_bot">เก็บถาวรบอท</string>
     <string name="chats_more_actions">การทำงานเพิ่มเติม</string>
     <string name="chats_is_typing">%1$s กำลังพิมพ์</string>
+    <string name="chats_is_thinking">%1$s กำลังคิด</string>
+    <string name="chats_working_two">%1$s และ %2$s กำลังทำงาน…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s, %2$s และอีก %3$d คนกำลังทำงาน…</item>
+    </plurals>
     <string name="chats_unread_posts">มีข้อความที่ยังไม่ได้อ่าน</string>
     <string name="chats_opening">กำลังเปิด</string>
     <string name="chats_untitled_chat">แชทไม่มีชื่อ</string>

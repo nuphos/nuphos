@@ -30,6 +30,30 @@ struct RuntimeObservationTests {
         precondition(answering.typing(in: "chat-a"))
         precondition(!answering.typing(in: "chat-b"))
         precondition(!snapshot(#"{"schemaVersion":2,"epoch":"a","revision":5,"state":"active","phase":"working","channelIds":[]}"#, at: 100).typing(in: "chat-a"))
+        // The chat's line says what the agent is doing in its own words (#5831, Desktop's `stepOf`).
+        func tools(_ tools: String, phase: String = "running_tools", label: String = "Running tools…", requests: String = "[]") -> RuntimeObservation {
+            snapshot(#"{"schemaVersion":2,"state":"active","phase":"\#(phase)","label":"\#(label)","channelIds":["chat-a"],"requests":\#(requests),"tools":\#(tools)}"#, at: 100)
+        }
+        let described = tools(#"[{"id":"t1","status":"completed","description":"Read the release notes"},{"id":"t2","status":"running","title":"mcp__notes__search","description":"Look up\n  the  launch checklist","terminal":{"status":"running","command":"grep -r launch"}}]"#)
+        // The agent's words outrank the command and the tool's name, on one line.
+        precondition(described.ownWords == "Look up the launch checklist")
+        // A finished call does not describe live work; a running one that says nothing is no sentence.
+        precondition(tools(#"[{"id":"t1","status":"completed","description":"Read the release notes"}]"#).ownWords == nil)
+        precondition(tools(#"[{"id":"t1","status":"running","title":"mcp__notes__search"}]"#).ownWords == nil)
+        precondition(tools(#"[{"id":"t1","status":"completed","terminal":{"status":"running","command":"make"}}]"#, phase: "plan", label: "Draft the plan").ownWords == nil)
+        // With nothing running, the plan entry is the agent's own words; any other phase label is not.
+        precondition(tools("[]", phase: "plan", label: "Draft the plan").ownWords == "Draft the plan")
+        precondition(tools("[]").ownWords == nil)
+        // The line keeps the last words through a step that describes none, and forgets them when it closes.
+        let quiet = tools(#"[{"id":"t3","status":"running","title":"Bash"}]"#)
+        precondition(RuntimeObservation.heldWords(previous: "", described, open: true) == "Look up the launch checklist")
+        precondition(RuntimeObservation.heldWords(previous: "Look up the launch checklist", quiet, open: true) == "Look up the launch checklist")
+        precondition(RuntimeObservation.heldWords(previous: "", quiet, open: true) == "")
+        precondition(RuntimeObservation.heldWords(previous: "Look up the launch checklist", described, open: false) == "")
+        precondition(RuntimeObservation.heldWords(previous: "Old words", nil, open: true) == "Old words")
+        // A turn held on a question or a tool approval runs no step: its card answers it.
+        precondition(tools("[]", requests: #"[{"id":"q1","kind":"question"}]"#).holdsRequest)
+        precondition(!described.holdsRequest)
         // A Bot's row in the chats list shows the dots its chat shows, from the same observation.
         func botChat(_ id: String) -> AgentConversation {
             var chat = AgentConversation(sessionId: id, title: "", messageCount: 1, createdAt: .now, lastActiveAt: .now)

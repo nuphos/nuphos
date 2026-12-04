@@ -121,9 +121,12 @@ class CloudOnboardingTourDeviceTest {
         showTour(startPage = 2)
         waitForTag("onboarding.next")
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_skip)))
-        compose.onNodeWithTag("onboarding.tool.gmail").assertIsOff().performClick().assertIsOn()
-        compose.onNodeWithTag("onboarding.tool.slack").performClick().assertIsOn()
-        compose.onNodeWithTag("onboarding.tool.slack").performClick().assertIsOff()
+        compose.onNodeWithTag("onboarding.tool.linear").assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.jira").performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.jira").performClick().assertIsOff()
+        // Only tools the phone can connect are offered (OnboardingConnectors.isConnectable).
+        assertEquals(0, compose.onAllNodesWithTagCount("onboarding.tool.gmail"))
+        assertEquals(0, compose.onAllNodesWithTagCount("onboarding.tool.slack"))
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
             .performClick()
         waitForTag("onboarding.page.3")
@@ -132,8 +135,8 @@ class CloudOnboardingTourDeviceTest {
         pressBack()
         waitForTag("onboarding.page.2")
         compose.waitUntil(5_000) { compose.onAllNodesWithTagCount("onboarding.page.3") == 0 }
-        compose.onNodeWithTag("onboarding.tool.gmail").assertIsOn()
-        compose.onNodeWithTag("onboarding.tool.slack").assertIsOff()
+        compose.onNodeWithTag("onboarding.tool.linear").assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.jira").assertIsOff()
         waitForTag("onboarding.next")
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
     }
@@ -141,7 +144,7 @@ class CloudOnboardingTourDeviceTest {
     @Test fun theLastToolIsReachableOnASmallPhone() {
         showTour(startPage = 2)
         waitForTag("onboarding.next")
-        compose.onNodeWithTag("onboarding.tool.posthog").performScrollTo().assertIsDisplayed().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.sentry").performScrollTo().assertIsDisplayed().performClick().assertIsOn()
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen()
     }
 

@@ -292,6 +292,10 @@ class AgentStore(
     /** The Bots page: every chat, and each Bot without one yet. */
     val botsList: List<AgentConversation> get() = botsList(channels, bots)
 
+    /** The Bots the home screen widgets show (#5803): every Bots row with a Bot, no group chat. */
+    val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
+        get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()
+
     private val botPins = BotPins(
         scope = {
             selectedTeam?.id?.takeIf { !disposed && hasAiAccess() }?.let {
@@ -569,9 +573,12 @@ class AgentStore(
     /** The runtime state the last checks found for agents in an open chat. An agent not checked yet has no entry. */
     private var agentTurns by mutableStateOf<Map<String, JsonValue>>(emptyMap())
 
-    /** The agent is in a turn that answers this chat; a turn about anything else shows no dots there. */
-    fun typingIn(sessionId: String, channelId: String): Boolean = RuntimeObservation.typingIn(
-        agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState, channelId)
+    /** The runtime state last seen for an agent in an open chat: its own check, else its row in the list. */
+    fun agentRuntime(sessionId: String): JsonValue? =
+        agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState
+
+    /** The agent is in a turn that answers this chat; a turn about anything else shows no line there. */
+    fun typingIn(sessionId: String, channelId: String): Boolean = RuntimeObservation.typingIn(agentRuntime(sessionId), channelId)
 
     /**
      * Asks each agent in an open chat whether it is in a turn. The agent list is one page of many

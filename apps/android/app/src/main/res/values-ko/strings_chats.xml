@@ -35,6 +35,11 @@
     <string name="chats_archive_bot">봇 보관</string>
     <string name="chats_more_actions">더 보기</string>
     <string name="chats_is_typing">%1$s 입력 중</string>
+    <string name="chats_is_thinking">%1$s이(가) 생각하는 중</string>
+    <string name="chats_working_two">%1$s 및 %2$s 작업 중…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s, %2$s 외 %3$d명 작업 중…</item>
+    </plurals>
     <string name="chats_unread_posts">읽지 않은 메시지 있음</string>
     <string name="chats_opening">여는 중</string>
     <string name="chats_untitled_chat">제목 없는 채팅</string>

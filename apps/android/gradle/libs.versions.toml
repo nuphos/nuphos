@@ -9,6 +9,7 @@ lifecycle = "2.10.0"
 activityCompose = "1.12.4"
 kotlin = "2.4.10"
 composeBom = "2026.08.00"
+glance = "1.2.0"
 navigation = "2.9.3"
 okhttp = "5.1.0"
 coil = "3.2.0"
@@ -47,6 +48,7 @@ androidx-credentials-play-services-auth = { group = "androidx.credentials", name
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 coil-svg = { group = "io.coil-kt.coil3", name = "coil-svg", version.ref = "coil" }
+androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }

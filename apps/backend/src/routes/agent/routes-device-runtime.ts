@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { upgradeWebSocket } from 'hono/bun'
 import { z } from 'zod'
 
+import { config } from '@/config'
 import { conversationTitlesFor } from '@/lib/agent/devices/audit'
 import {
   decodeActivityCursor,
@@ -78,6 +79,8 @@ function defaultDependencies(): DeviceRuntimeRouteDependencies {
       bus: tunnelBus(),
       presence: runtimePresenceStore(),
       isMember: isActiveTeamMember,
+      heartbeatMs: config.agent.tunnelHeartbeatMs,
+      idleTimeoutMs: config.agent.tunnelIdleTimeoutMs,
       recordAgents: (userId, deviceId, status, from) =>
         recordStatusReport(userId, deviceId, status, from),
       connectionChanged: (userId, deviceId, online) => {
