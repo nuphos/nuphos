@@ -93,6 +93,7 @@ export const modelRecoveryScenarios: Scenario[] = [
     run: async (page, stack) => {
       writeFileSync(PROBE_FAILS, '')
       const home = codexHome()
+
       // The computer joins while the runtime menu is open and the pointer rests on the fixture
       // agent's row, so its row slides another row under the pointer and opens that row's
       // submenu. The pick must still reach the fixture agent (#5902).
@@ -100,6 +101,7 @@ export const modelRecoveryScenarios: Scenario[] = [
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       const row = (label: string) =>
         page.getByRole('menu').getByRole('menuitem').filter({ hasText: label }).first()
+
       await row('E2E fixture agent').hover()
       const computer = await startSecondComputer(stack, LABEL, {
         runtimeDir: codexBundle(stack),
