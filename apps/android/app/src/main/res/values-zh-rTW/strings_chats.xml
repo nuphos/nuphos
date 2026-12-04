@@ -35,6 +35,11 @@
     <string name="chats_archive_bot">封存 Bot</string>
     <string name="chats_more_actions">更多動作</string>
     <string name="chats_is_typing">%1$s 正在輸入</string>
+    <string name="chats_is_thinking">%1$s 正在思考</string>
+    <string name="chats_working_two">%1$s 和 %2$s 正在處理…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s、%2$s 和另外 %3$d 人正在處理…</item>
+    </plurals>
     <string name="chats_unread_posts">有未讀訊息</string>
     <string name="chats_opening">正在開啟</string>
     <string name="chats_untitled_chat">未命名對話</string>
@@ -94,4 +99,14 @@
     <string name="chats_members_remove_failed">無法移除</string>
     <string name="chats_members_load_failed">無法載入成員</string>
     <string name="chats_members_retry">重試</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">新群組聊天</string>
+    <string name="chats_new_group_name">名稱（選填）</string>
+    <string name="chats_new_group_name_note">沒有名稱時，聊天會以其中成員的名字顯示。</string>
+    <string name="chats_new_group_search">搜尋隊友和 Bot</string>
+    <string name="chats_new_group_alone_title">目前只有你</string>
+    <string name="chats_new_group_alone_body">%1$s 中還沒有其他人，你也還沒有 Bot。現在建立聊天，之後可在「成員」中加入人員或 Bot。</string>
+    <string name="chats_new_group_failed_title">無法建立群組聊天</string>
+    <string name="chats_new_group_failed_body">%1$s 沒有建立任何內容；你的名稱和選擇都已保留，可以再試一次。</string>
+    <string name="chats_new_group_partial">部分人員或 Bot 未能加入。請在「成員」中加入。</string>
 </resources>

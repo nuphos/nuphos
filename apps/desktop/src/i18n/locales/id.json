@@ -1644,7 +1644,6 @@
   "Desktop connects to it with your own SSH, or you run one command on it.": "Desktop terhubung dengan SSH Anda sendiri, atau Anda menjalankan satu perintah di mesin itu.",
   "Desktop signs in only with your SSH keys and ssh-agent, never a password. Add a key, or run the command on the machine yourself.": "Desktop hanya masuk dengan kunci SSH dan ssh-agent Anda, tidak pernah dengan kata sandi. Tambahkan kunci, atau jalankan perintah itu sendiri di mesin tersebut.",
   "Desktop|device": "Desktop",
-  "Destination runtime": "Runtime tujuan",
   "Destinations": "Tujuan",
   "Detail": "Detail",
   "Detailed SQLite schema inspection is not enabled in this team yet.": "Inspeksi skema SQLite terperinci belum diaktifkan di tim ini.",

@@ -44,7 +44,7 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun ConnectorsPage() {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val store = LocalConnectorsStore.current
+    val store = checkNotNull(LocalConnectorsStore.current) { "ConnectorsStore not provided" }
     val context = LocalContext.current
     val browserFailed = stringResource(R.string.connectors_browser_failed)
     val logoLoader = rememberConnectorImageLoader()

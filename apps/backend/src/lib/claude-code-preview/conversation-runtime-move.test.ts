@@ -288,6 +288,15 @@ test('only the owner moves the session; a participant, even a former manager, ca
   })
   expect(conversation.runtimeId).toBe('old')
 })
+test('a group chat runs on no agent, so it is never moved onto one', async () => {
+  Object.assign(conversation, { kind: 'channel' })
+
+  await expect(moveConversationRuntime({ ...conversation }, 'new', 'owner')).rejects.toMatchObject({
+    status: 409,
+  })
+  expect(conversation.runtimeId).toBe('old')
+  expect(conversation.runtimeOperation).toBeUndefined()
+})
 test('readers and disabled destinations are rejected', async () => {
   await expect(moveConversationRuntime(conversation, 'new', 'reader')).rejects.toMatchObject({
     status: 403,

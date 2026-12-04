@@ -45,7 +45,7 @@ private object AgentImages {
 }
 
 @Composable
-private fun agentImageLoader(): ImageLoader = AgentImages.get(LocalContext.current)
+internal fun agentImageLoader(): ImageLoader = AgentImages.get(LocalContext.current)
 
 /** A Bot wears its face; a Task, or a Bot not seen yet, shows its runtime mark. */
 @Composable

@@ -1644,7 +1644,6 @@
   "Desktop connects to it with your own SSH, or you run one command on it.": "Desktop 会用你自己的 SSH 连接到它，或由你在它上面运行一行命令。",
   "Desktop signs in only with your SSH keys and ssh-agent, never a password. Add a key, or run the command on the machine yourself.": "Desktop 只会用你的 SSH 密钥和 ssh-agent 登录，不会使用密码。请添加密钥，或自行在该机器上运行命令。",
   "Desktop|device": "桌面端",
-  "Destination runtime": "目标运行环境",
   "Destinations": "页面",
   "Detail": "详情",
   "Detailed SQLite schema inspection is not enabled in this team yet.": "此团队尚未启用详细的 SQLite 架构检查。",

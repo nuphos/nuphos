@@ -43,7 +43,8 @@ class ConversationTriggersFixtureDeviceTest {
     private fun triggers() = if (none) "[]" else """[
         {"id": "digest", "name": "Morning PR digest", "enabled": true, "triggerType": "cron", "cronExpression": "0 9 * * 1-5", "scheduleDescription": "Weekdays at 09:00 UTC", "nextRunAt": "2027-01-04T09:00:00.000Z", "canManage": true, "messageTemplate": "Summarize the pull requests merged since yesterday and post the list here."},
         {"id": "watch", "name": "Production alerts", "enabled": true, "triggerType": "webhook", "scheduleDescription": "When a webhook arrives", "canManage": true},
-        {"id": "weekly", "name": "Weekly dependency review", "enabled": $weeklyEnabled, "triggerType": "cron", "cronExpression": "0 10 * * 1", "scheduleDescription": "Mondays at 10:00 UTC", "canManage": true}
+        {"id": "weekly", "name": "Weekly dependency review", "enabled": $weeklyEnabled, "triggerType": "cron", "cronExpression": "0 10 * * 1", "scheduleDescription": "Mondays at 10:00 UTC", "canManage": true},
+        {"id": "inbox", "name": "Invoice inbox", "enabled": true, "triggerType": "composio", "scheduleDescription": "When a new email arrives", "canManage": true, "messageTemplate": "File each new invoice email in the finance tracker."}
     ]"""
 
     @Before fun blockNetwork() {
@@ -186,6 +187,23 @@ class ConversationTriggersFixtureDeviceTest {
         compose.onNodeWithText("Waiting for webhook").assertIsDisplayed()
         compose.onNodeWithTag("trigger-instruction").assertDoesNotExist()
         compose.onNodeWithTag("trigger-edit").assertIsDisplayed()
+    }
+
+    @Test fun emailTriggerShowsItsEventNotNoUpcomingRuns() {
+        render()
+        openTriggers("trigger-row-inbox")
+        // An email or calendar Trigger runs when its event arrives, so it never has a next run.
+        // On a short screen the sheet opens half expanded with this row below the fold, so drag it up as a person would.
+        compose.onNodeWithTag("trigger-row-digest").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("trigger-row-inbox").performScrollTo()
+        compose.onNodeWithText("When a new email arrives").assertIsDisplayed()
+        compose.onNodeWithText("No upcoming runs").assertDoesNotExist()
+
+        compose.onNodeWithTag("trigger-row-inbox").performClick()
+        compose.onNodeWithTag("trigger-title").assertTextEquals("Invoice inbox")
+        compose.onNodeWithText("When a new email arrives").assertIsDisplayed()
+        compose.onNodeWithText("No upcoming runs").assertDoesNotExist()
     }
 
     @Test fun emptySheetAsksHere() {

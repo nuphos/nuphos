@@ -1,0 +1,69 @@
+import Foundation
+import Testing
+@testable import nuphos_ios
+
+enum SessionMentionTests {
+    @Test static func run() {
+        startsAtALineStartOrAfterWhitespace()
+        replacesTheQueryWithTheLink()
+        matchesDeviceLabels()
+        filtersListedSessions()
+        sendsPickedNamesAsLinks()
+        showsKnownLinksByName()
+        print("Session mention passed")
+    }
+
+    private static func startsAtALineStartOrAfterWhitespace() {
+        #expect(SessionMention.query(in: "@") == "")
+        #expect(SessionMention.query(in: "see @dep") == "dep")
+        #expect(SessionMention.query(in: "line\n@bo") == "bo")
+        #expect(SessionMention.query(in: "mail me at a@b") == nil)
+        #expect(SessionMention.query(in: "@deploy done") == nil)
+        #expect(SessionMention.query(in: "no mention") == nil)
+    }
+
+    private static func replacesTheQueryWithTheLink() {
+        let link = "https://nuphos.ai/teams/t1/agent/s1"
+        #expect(SessionMention.insert(link, into: "compare with @dep") == "compare with https://nuphos.ai/teams/t1/agent/s1 ")
+        #expect(SessionMention.insert("@Ann's Mac", into: "run on @ann") == "run on @Ann's Mac ")
+    }
+
+    private static func matchesDeviceLabels() {
+        #expect(SessionMention.matches("Ann's MacBook Pro", "macbook"))
+        #expect(SessionMention.matches("build-box", ""))
+        #expect(!SessionMention.matches("build-box", "mac"))
+    }
+
+    /// An `@` filters the sessions listed before it: by title or first message, newest first, five at most.
+    private static func filtersListedSessions() {
+        let row = { (id: String, title: String, first: String) in
+            try! JSONDecoder().decode(AgentConversation.self, from: Data(#"{"sessionId":"\#(id)","title":"\#(title)","firstMessage":"\#(first)"}"#.utf8))
+        }
+        let rows = [row("a", "Deploy agent", ""), row("b", "", "deploy the docs"), row("c", "Review", "")]
+            + (1...6).map { row("x\($0)", "Deploy \($0)", "") }
+        #expect(SessionMention.sessions(rows, matching: "DEPLOY").map(\.sessionId) == ["a", "b", "x1", "x2", "x3"])
+        #expect(SessionMention.sessions(rows, matching: "review").map(\.sessionId) == ["c"])
+        #expect(SessionMention.sessions(rows, matching: "").count == 5)
+    }
+
+    private static func sendsPickedNamesAsLinks() {
+        let link = URL(string: "https://nuphos.ai/teams/t1/agent/s1")!
+        let wider = URL(string: "https://nuphos.ai/teams/t1/agent/s2")!
+        #expect(SessionMention.expand("ask @Notes and @Notes v2 ", links: ["@Notes": link, "@Notes v2": wider])
+            == "ask https://nuphos.ai/teams/t1/agent/s1 and https://nuphos.ai/teams/t1/agent/s2 ")
+        #expect(SessionMention.expand("no picks", links: [:]) == "no picks")
+    }
+
+    private static func showsKnownLinksByName() {
+        let team = "0123456789abcdef01234567"
+        let link = "https://nuphos.ai/teams/\(team)/agent/bot-a"
+        let titles = ["bot-a": "Sign-in [beta]"]
+        #expect(SessionMention.named("Ask \(link) now", title: { titles[$0] })
+            == "Ask [@Sign-in \\[beta\\]](\(link)) now")
+        #expect(SessionMention.named("\(link)", title: { titles[$0] }) == "[@Sign-in \\[beta\\]](\(link))")
+        // Unknown conversations and links already written as markdown keep their text.
+        #expect(SessionMention.named("see https://nuphos.ai/teams/\(team)/agent/other", title: { titles[$0] })
+            == "see https://nuphos.ai/teams/\(team)/agent/other")
+        #expect(SessionMention.named("[here](\(link))", title: { titles[$0] }) == "[here](\(link))")
+    }
+}

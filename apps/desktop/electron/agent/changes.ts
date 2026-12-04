@@ -1,10 +1,10 @@
 // Which of a team's conversations changed, as the backend pushes it (#3523), passed to every
 // window so a chat on screen reads again at once instead of on its next poll.
-import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../client-version'
+import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../client-version.ts'
 
-import { agentAccount } from './http'
-import { broadcast } from './notify'
-import { abortableSleep } from './stream-errors'
+import { agentAccount } from './http.ts'
+import { broadcast } from './notify.ts'
+import { abortableSleep } from './stream-errors.ts'
 
 /**
  * `sessionId` null with `connected`: the stream came up (whatever is on screen reads again)
@@ -61,6 +61,13 @@ async function follow(teamId: string, signal: AbortSignal) {
 
       return
     }
+    // The team was deleted or this account left it: asking again is refused every time. A window
+    // that shows the team again follows it again.
+    if (outcome === 'refused') {
+      followed.delete(teamId)
+
+      return
+    }
     failures += 1
     await abortableSleep(Math.min(30_000, 500 * 2 ** failures), signal).catch(() => undefined)
   }
@@ -82,6 +89,7 @@ async function listen(teamId: string, signal: AbortSignal, opened: () => void) {
 
   try {
     if (res.status === 404) return 'unsupported'
+    if (res.status === 403) return 'refused'
     if (!res.ok || !res.body) return 'failed'
     opened()
     up.add(teamId)

@@ -13,6 +13,8 @@
     <string name="storetext_connectors_auth_other_team">Otorisasi ini milik tim lain atau tidak lagi diizinkan.</string>
     <string name="storetext_connectors_auth_missing">Otorisasi kembali, tetapi konektor yang diharapkan tidak ada. Muat ulang dan tinjau konektor.</string>
     <string name="storetext_connectors_auth_unconfirmed">Tidak dapat memastikan otorisasi. Muat ulang dan tinjau konektor sebelum memulai lagi.</string>
+    <string name="storetext_personal_credential_mismatch">Penyedia mengembalikan permintaan yang tidak cocok. Coba lagi.</string>
+    <string name="storetext_personal_credential_no_code">Penyedia tidak mengembalikan kode konfirmasi. Coba lagi.</string>
     <string name="storetext_connectors_linked_slack">Kanal Slack tertaut</string>
     <plurals name="storetext_connectors_linked_channels">
         <item quantity="other">%1$d kanal tertaut</item>

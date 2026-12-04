@@ -9,7 +9,7 @@ import { agentLog } from './agent-log.ts'
 import { forgetComputer } from './computer-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { DESKTOP_DIR, startSecondComputer } from './second-computer.ts'
-import { newTask, pickAgent, pickInRow, send } from './ui.ts'
+import { newTask, pickInRow, send } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -93,6 +93,16 @@ export const modelRecoveryScenarios: Scenario[] = [
     run: async (page, stack) => {
       writeFileSync(PROBE_FAILS, '')
       const home = codexHome()
+
+      // The computer joins while the runtime menu is open and the pointer rests on the fixture
+      // agent's row, so its row slides another row under the pointer and opens that row's
+      // submenu. The pick must still reach the fixture agent (#5902).
+      await newTask(page)
+      await page.getByRole('button', { name: /^Runtime:/ }).click()
+      const row = (label: string) =>
+        page.getByRole('menu').getByRole('menuitem').filter({ hasText: label }).first()
+
+      await row('E2E fixture agent').hover()
       const computer = await startSecondComputer(stack, LABEL, {
         runtimeDir: codexBundle(stack),
         // Its own `codex` comes first, ahead of anything this runner has on its PATH.
@@ -100,8 +110,8 @@ export const modelRecoveryScenarios: Scenario[] = [
       })
 
       try {
-        await newTask(page)
-        await pickAgent(page, 'E2E fixture agent')
+        await row(LABEL).waitFor({ timeout: 60_000 })
+        await pickInRow(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
         await send(page, 'Before the move E2E_DELIVERY:model-recovery')
         await page.getByText('ACK E2E_DELIVERY:model-recovery').waitFor({ timeout: 60_000 })
         // The move a person makes: the computer's row in the runtime menu, then its Codex.

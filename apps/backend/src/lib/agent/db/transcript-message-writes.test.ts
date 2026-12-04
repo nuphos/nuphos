@@ -60,30 +60,40 @@ test('a well-known key an agent printed is redacted inside its own string', asyn
 })
 
 test('a long conversation syncs in linear time', async () => {
-  const messages = Array.from({ length: 6000 }, (_, i) => ({
-    id: `m${String(i)}`,
-    role: 'assistant' as const,
-    parts: [...Array(8).keys()].map((j) => ({
-      type: 'tool-exec',
-      toolCallId: `t${String(i)}-${String(j)}`,
-      state: 'output-available',
-      runtimeResult: true,
-    })),
-  }))
-  const startedAt = performance.now()
+  // Counts reads of the stored runtime parts instead of timing the sync: the
+  // same sync took anywhere from 0.4s to 1.6s on CI runners.
+  let reads = 0
+  const runtimeToolParts = Array.from({ length: 4000 }, (_, i) => ({
+    type: 'tool-exec',
+    toolCallId: `t${String(i)}`,
+    state: 'output-available',
+    get runtimeResult() {
+      reads += 1
 
-  await messageWrites(
-    { sessionId: 'conv-1', userId: 'u1', teamId: 't1', firstMessage: '', messages } as Parameters<
-      typeof messageWrites
-    >[0],
-    {
-      attribution: new Map(),
-      runtimeToolParts: messages.flatMap((message) => message.parts),
-      storedAt: new Map(),
-      now: new Date(0),
+      return true
     },
-  )
+  }))
+  const readsToSync = async (length: number) => {
+    const messages = Array.from({ length }, (_, i) => ({
+      id: `m${String(i)}`,
+      role: 'assistant' as const,
+      parts: [{ type: 'tool-exec', toolCallId: `t${String(i)}`, state: 'input-available' }],
+    }))
 
-  // Rebuilding the tool-result map per message took seconds at this size.
-  expect(performance.now() - startedAt).toBeLessThan(1500)
+    reads = 0
+    await messageWrites(
+      { sessionId: 'conv-1', userId: 'u1', teamId: 't1', firstMessage: '', messages } as Parameters<
+        typeof messageWrites
+      >[0],
+      { attribution: new Map(), runtimeToolParts, storedAt: new Map(), now: new Date(0) },
+    )
+
+    return reads
+  }
+
+  const reads1000 = await readsToSync(1000)
+
+  // Rebuilding the tool-result map per message read every stored part again for each message.
+  expect(reads1000).toBeGreaterThan(0)
+  expect(await readsToSync(2000)).toBe(reads1000)
 })

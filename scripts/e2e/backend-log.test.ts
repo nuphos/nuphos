@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 process.env.E2E_ARTIFACTS = mkdtempSync(join(tmpdir(), 'nuphos-e2e-log-'))
-const { backendFailures } = await import('./backend-log.ts')
+const { backendFailures, DESKTOP_STREAM_LEFT } = await import('./backend-log.ts')
 
 const log = (lines: object[]) =>
   writeFileSync(
@@ -37,4 +37,36 @@ test('a stream that is no longer resumable is not a backend failure', () => {
 test('any other refused request still is', () => {
   log([{ level: 'info', event: 'http.request', status: 409, error_code: 'conflict' }])
   assert.equal(backendFailures(0).length, 1)
+})
+
+// #5879: a 499 the client left is excused only where a scenario expects it (the computer card's
+// desktop stream), so one on any other route, such as a hang the client gave up on, still counts.
+test('a request the client left is still a backend failure', () => {
+  log([
+    {
+      level: 'info',
+      event: 'http.request',
+      method: 'GET',
+      path: '/teams/t/agents',
+      status: 499,
+      error_code: 'client_closed',
+    },
+  ])
+  assert.equal(backendFailures(0).length, 1)
+})
+
+// #5879: the withdrawn computer card scenario excuses its desktop stream's 499 only when the
+// backend says the client left; any other 499 on that route still counts.
+test('a desktop stream the client left is excused only as client_closed', () => {
+  const desktop = {
+    level: 'info',
+    event: 'http.request',
+    method: 'GET',
+    path: '/teams/t/runtime-desktop/d/0',
+  }
+
+  log([{ ...desktop, status: 499, error_code: 'client_closed' }])
+  assert.deepEqual(backendFailures(0, DESKTOP_STREAM_LEFT), [])
+  log([{ ...desktop, status: 499, error_code: 'request_timeout' }])
+  assert.equal(backendFailures(0, DESKTOP_STREAM_LEFT).length, 1)
 })

@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb, db } from '@/lib/db'
+import { OpenAbRpcError } from '@/lib/claude-code-preview/acp-refusal-notice'
+import { forgetAuthRefusal, noteTurnSignIn } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { AppError } from '@/lib/errors'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 
@@ -35,6 +37,10 @@ const HEARS = `${TEAM}-hears`
 const ALONE = `${TEAM}-alone`
 const BOTS_CHANNEL = `${TEAM}-bots-channel`
 const OWN_CHANNEL = `${TEAM}-own-channel`
+// On a fifth computer: two Bots on a Claude Code whose sign-in expired, behind on a channel.
+const AIR = `local_${OWNER}_air`
+const SIGNED_OUT = [`${TEAM}-signed-out-a`, `${TEAM}-signed-out-b`]
+const AIR_CHANNEL = `${TEAM}-air-channel`
 const woken: string[] = []
 // Whether each wake waits for a running turn to end, as an agent's post does online.
 const fromAgent = new Map<string, boolean>()
@@ -45,6 +51,18 @@ useChannelChat({
       throw new AppError(409, 'runtime_moving', 'This conversation is being moved.')
     woken.push(sessionId)
     fromAgent.set(sessionId, byAgent)
+    // Its turn is refused for the sign-in; the post stays unread, so the next wake has it again.
+    if (SIGNED_OUT.includes(sessionId))
+      await noteTurnSignIn(
+        TEAM,
+        AIR,
+        Promise.reject(
+          new OpenAbRpcError(
+            '**Internal Error** (code: -32603)\nInternal error: Failed to authenticate: OAuth session expired and could not be refreshed',
+            -32603,
+          ),
+        ),
+      ).catch(() => undefined)
   },
 })
 
@@ -166,7 +184,33 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
       })),
       behind(BOTS_CHANNEL, TEAM, [HEARS]),
       behind(OWN_CHANNEL, TEAM, [ALONE]),
+      ...SIGNED_OUT.map((sessionId) => ({
+        sessionId,
+        teamId: TEAM,
+        userId: OWNER,
+        title: 'agent',
+        runtimeId: AIR,
+        lastActiveAt: new Date(),
+        createdAt: new Date(),
+      })),
+      behind(AIR_CHANNEL, TEAM, SIGNED_OUT),
     ] as never)
+    await agentMessages().insertOne({
+      sessionId: AIR_CHANNEL,
+      userId: OWNER,
+      messageId: 'missed',
+      index: 1,
+      role: 'user',
+      parts: [{ type: 'text', text: 'Anyone there?' }],
+      metadata: {
+        version: 1,
+        source: 'nuphos',
+        sender: { type: 'user', id: OWNER, displayName: 'Ada' },
+        sentAt: new Date().toISOString(),
+      },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as never)
     // Posts by agents only: another Bot's in one channel, the reader's own in the other.
     await agentMessages().insertMany(
       (
@@ -196,8 +240,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
   afterAll(async () => {
     await agentConversations().deleteMany({ teamId: { $in: [TEAM, OTHER_TEAM] } })
     await agentMessages().deleteMany({
-      sessionId: { $in: [CHANNEL, MINI_CHANNEL, OTHER_CHANNEL, BOTS_CHANNEL, OWN_CHANNEL] },
+      sessionId: {
+        $in: [CHANNEL, MINI_CHANNEL, OTHER_CHANNEL, BOTS_CHANNEL, OWN_CHANNEL, AIR_CHANNEL],
+      },
     })
+    await forgetAuthRefusal(TEAM, AIR)
     await closeDb()
   })
 
@@ -245,5 +292,32 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
 
     expect(woken).toEqual([HEARS])
     expect(fromAgent.get(HEARS)).toBe(true)
+  })
+
+  // Each connection to a Claude Code whose sign-in expired woke its Bots on the post they could
+  // not answer, and their refused turns left it unread for the next one: a computer reconnecting
+  // every few minutes retried them without end.
+  test('a signed-out runtime’s Bots fail once, not on every reconnect, until it signs in', async () => {
+    woken.length = 0
+    const reconnect = () =>
+      wakeOnRuntime(TEAM, {
+        runtimeId: AIR,
+        url: 'nuphos-device://runtime',
+        authKey: 'transport',
+        local: { userId: OWNER, deviceId: 'air' },
+      })
+
+    for (let i = 0; i < 3; i++) {
+      await reconnect()
+      await wakeMissedPosts(onDevice(OWNER, 'air'))
+    }
+
+    expect(woken).toEqual(SIGNED_OUT)
+
+    woken.length = 0
+    await forgetAuthRefusal(TEAM, AIR)
+    await reconnect()
+
+    expect(woken).toEqual(SIGNED_OUT)
   })
 })

@@ -38,7 +38,7 @@ object BotShareShortcuts {
 
     /**
      * The Bot to open for a shortcut, only when it is one of the viewer's Bots in the current
-     * workspace. A Task, a chat, an unknown or another workspace's id opens New task instead, as on iOS.
+     * workspace. A Task, a chat, an unknown or another workspace's id opens New task instead; iOS has no New task path and only shares to Bots.
      */
     fun bot(botId: String?, bots: List<AgentConversation>): AgentConversation? =
         botId?.let { id -> bots.firstOrNull { it.sessionId == id && it.isBot } }

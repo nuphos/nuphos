@@ -100,6 +100,9 @@ struct AttachmentPreview: View {
         #if canImport(UIKit)
         if let image = attachment.thumbnail {
             Image(uiImage: image).resizable().scaledToFill()
+        } else if case .file(let url) = attachment.kind, UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true {
+            // A video shows as its posted card will: its first frame under a play glyph.
+            VideoFrame(url: url).overlay { PlayGlyph() }
         } else {
             filePlaceholder
         }

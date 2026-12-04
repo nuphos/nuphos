@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import { DESKTOP_STREAM_LEFT } from './backend-log.ts'
 import { heldMisfit } from './computer-card-fit.ts'
 import { artifacts, until } from './processes.ts'
 import { startSecondComputer } from './second-computer.ts'
@@ -77,8 +78,7 @@ async function newTaskOn(page: Page, label: string) {
 export const computerCardScenarios: Scenario[] = [
   {
     name: 'a computer card its agent withdrew says why it offers nothing to do, and releases its desktop',
-    // The second Task's card may ask before the computer reports the screen it just opened.
-    expected: /\/runtime-desktop\/[^"]+","status":404/u,
+    expected: DESKTOP_STREAM_LEFT,
     run: async (page, stack) => {
       writeFileSync(
         HOST,

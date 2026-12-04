@@ -112,6 +112,10 @@ final class NewGroupChatUITests: XCTestCase {
     /// The chat was made but a Bot could not join: it opens anyway and says so.
     func testAPartlyFailedChatOpensAndSaysWhoWasMissed() throws {
         set("POST /agent/channels", ["sessionId": chat])
+        // The notice shows as soon as the chat opens, before the chat itself has loaded (#5824).
+        var open = try XCTUnwrap(responses["GET /agent/conversations/\(chat)"] as? [String: Any])
+        open["delayMs"] = 3000
+        responses["GET /agent/conversations/\(chat)"] = open
         set("POST /agent/conversations/\(chat)/agents", ["error": ["message": "Synthetic failure"]], status: 500)
         try listNewChat()
         try openSheet()
@@ -119,7 +123,7 @@ final class NewGroupChatUITests: XCTestCase {
         app.navigationBars["New Group Chat"].buttons["Create"].tap()
         let notice = app.staticTexts["Some people or Bots couldn’t be added. Add them from Members."]
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "No notice for the Bot that was not added")
-        XCTAssertTrue(app.descendants(matching: .any)["chat.empty"].exists, "The chat did not open")
+        XCTAssertTrue(app.descendants(matching: .any)["chat.empty"].waitForExistence(timeout: 10), "The chat did not open")
         shot("partial")
     }
 
