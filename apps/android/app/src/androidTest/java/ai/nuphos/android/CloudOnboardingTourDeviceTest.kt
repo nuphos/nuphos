@@ -121,12 +121,15 @@ class CloudOnboardingTourDeviceTest {
         showTour(startPage = 2)
         waitForTag("onboarding.next")
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_skip)))
-        compose.onNodeWithTag("onboarding.tool.linear").assertIsOff().performClick().assertIsOn()
-        compose.onNodeWithTag("onboarding.tool.jira").performClick().assertIsOn()
-        compose.onNodeWithTag("onboarding.tool.jira").performClick().assertIsOff()
-        // Only tools the phone can connect are offered (OnboardingConnectors.isConnectable).
-        assertEquals(0, compose.onAllNodesWithTagCount("onboarding.tool.gmail"))
+        // Only tools the phone can connect are offered (OnboardingConnectors.isConnectable): the
+        // member's own Google tools are (#5851), Slack is not.
+        compose.onNodeWithTag("onboarding.tool.gmail").performScrollTo().assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.gmail").performClick().assertIsOff()
+        assertEquals(1, compose.onAllNodesWithTagCount("onboarding.tool.google-calendar"))
         assertEquals(0, compose.onAllNodesWithTagCount("onboarding.tool.slack"))
+        compose.onNodeWithTag("onboarding.tool.linear").performScrollTo().assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.jira").performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithTag("onboarding.tool.jira").performClick().assertIsOff()
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(app.getString(R.string.onboarding_continue)))
             .performClick()
         waitForTag("onboarding.page.3")

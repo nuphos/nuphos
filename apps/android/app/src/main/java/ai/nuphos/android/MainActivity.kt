@@ -178,7 +178,9 @@ class MainActivity : ComponentActivity() {
                 return
             }
         }
-        if (ai.nuphos.android.session.ConnectorIntents.dispatch(data.toString()) || auth.handleCallback(data)) {
+        if (ai.nuphos.android.session.ConnectorIntents.dispatch(data.toString()) ||
+            ai.nuphos.android.session.PersonalCredentialIntents.dispatch(data.toString()) || auth.handleCallback(data)
+        ) {
             setIntent(Intent(intent).also { it.data = null })
         }
     }

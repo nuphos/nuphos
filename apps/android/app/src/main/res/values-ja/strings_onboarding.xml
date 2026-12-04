@@ -47,6 +47,7 @@
     <string name="onboarding_skip">スキップ</string>
     <string name="onboarding_tools_title">ボットは何にアクセスできるようにしますか？</string>
     <string name="onboarding_tools_detail">使うツールを選んでください。最初のチャットで、ボットが接続を手伝います。</string>
+    <string name="onboarding_tools_personal">個人</string>
     <string name="onboarding_tools_projects">プロジェクトとタスク</string>
     <string name="onboarding_tools_docs">ドキュメントとナレッジ</string>
     <string name="onboarding_tools_code">コード</string>
@@ -102,6 +103,9 @@
     <string name="onboarding_connector_failed">接続できませんでした</string>
     <string name="onboarding_connector_ok">OK</string>
     <string name="onboarding_connector_no_credentials">認証情報を読み込めませんでした。もう一度お試しください。</string>
+    <string name="onboarding_try_prompt_gmail">Gmail を接続しました。送信はせずに、最新のメール 3 通を要約してください。</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive を接続しました。何も変更せずに、最近編集したファイルを最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar を接続しました。何も変更せずに、次の予定を 3 件挙げてください。</string>
     <string name="onboarding_try_prompt_linear">Linear を接続しました。未完了の issue を最大 3 件挙げてください。</string>
     <string name="onboarding_try_prompt_jira">Jira を接続しました。自分に割り当てられたチケットを最大 3 件挙げてください。</string>
     <string name="onboarding_try_prompt_asana">Asana を接続しました。未完了のタスクを最大 3 件挙げてください。</string>

@@ -50,6 +50,7 @@
     <string name="onboarding_skip">略過</string>
     <string name="onboarding_tools_title">你的 Bot 應該能接觸什麼？</string>
     <string name="onboarding_tools_detail">選你用的工具。Bot 會在第一次對話裡幫你接上它們。</string>
+    <string name="onboarding_tools_personal">個人</string>
     <string name="onboarding_tools_projects">專案與任務</string>
     <string name="onboarding_tools_docs">文件與知識</string>
     <string name="onboarding_tools_code">程式碼</string>
@@ -107,6 +108,9 @@
     <string name="onboarding_connector_failed">無法連接</string>
     <string name="onboarding_connector_ok">好</string>
     <string name="onboarding_connector_no_credentials">無法載入你的憑證。請再試一次。</string>
+    <string name="onboarding_try_prompt_gmail">Gmail 已連接。請摘要我最近的三封信，只讀不寄。</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive 已連接。請列出我最近編輯過的最多三個檔案，不做任何修改。</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar 已連接。請列出我接下來的三個行程，不做任何修改。</string>
     <string name="onboarding_try_prompt_linear">Linear 已連接。請列出我手上最多三筆待辦事項。</string>
     <string name="onboarding_try_prompt_jira">Jira 已連接。請列出最多三張指派給我的工單。</string>
     <string name="onboarding_try_prompt_asana">Asana 已連接。請列出我手上最多三個未完成的任務。</string>

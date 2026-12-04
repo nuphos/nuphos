@@ -13,6 +13,8 @@
     <string name="storetext_connectors_auth_other_team">การอนุญาตนี้เป็นของทีมอื่น หรือไม่ได้รับอนุญาตอีกต่อไป</string>
     <string name="storetext_connectors_auth_missing">การอนุญาตกลับมาแล้ว แต่ไม่พบตัวเชื่อมต่อที่คาดไว้ รีเฟรชและตรวจสอบตัวเชื่อมต่อ</string>
     <string name="storetext_connectors_auth_unconfirmed">ยืนยันการอนุญาตไม่ได้ รีเฟรชและตรวจสอบตัวเชื่อมต่อก่อนเริ่มอีกครั้ง</string>
+    <string name="storetext_personal_credential_mismatch">ผู้ให้บริการส่งคำขอที่ไม่ตรงกันกลับมา โปรดลองอีกครั้ง</string>
+    <string name="storetext_personal_credential_no_code">ผู้ให้บริการไม่ได้ส่งรหัสยืนยันกลับมา โปรดลองอีกครั้ง</string>
     <string name="storetext_connectors_linked_slack">ช่อง Slack ที่เชื่อมโยงแล้ว</string>
     <plurals name="storetext_connectors_linked_channels">
         <item quantity="other">%1$d ช่องที่เชื่อมโยงแล้ว</item>
