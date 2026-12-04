@@ -50,6 +50,63 @@ async function claudeUsageRequest(
   }
 }
 
+/** The usage API's shape, read from the rate-limit headers of a one-token message: a fraction
+ *  and Unix seconds there, a percent and a date here. A window is reported only by an account
+ *  that has it. A one-year token has no scope for the usage API, but every answer it gets carries
+ *  these headers, a 429 for a used-up account included. Each read is a real message, so an idle
+ *  account may open a new 5-hour window by being read. */
+export async function readClaudeTokenUsage(token: string): Promise<unknown> {
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'anthropic-beta': 'oauth-2025-04-20',
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5',
+        max_tokens: 1,
+        system: "You are Claude Code, Anthropic's official CLI for Claude.",
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+      signal: AbortSignal.timeout(USAGE_TIMEOUT_MS),
+    })
+    const windows: Record<string, { utilization: number; resets_at: string | null }> = {}
+
+    for (const [key, id] of [
+      ['five_hour', '5h'],
+      ['seven_day', '7d'],
+    ] as const) {
+      const used = response.headers.get(`anthropic-ratelimit-unified-${id}-utilization`)
+      const reset = Number(response.headers.get(`anthropic-ratelimit-unified-${id}-reset`))
+
+      if (used !== null && Number.isFinite(Number(used)))
+        windows[key] = {
+          utilization: Math.round(Number(used) * 1000) / 10,
+          resets_at: reset > 0 ? new Date(reset * 1000).toISOString() : null,
+        }
+    }
+
+    return Object.keys(windows).length ? windows : undefined
+  } catch {
+    return
+  }
+}
+
+/** The one-year token `claude-login.mjs --long-lived` stores, while it has not lapsed. */
+async function longLivedToken(env: NodeJS.ProcessEnv): Promise<string | null> {
+  const dir = env.CLAUDE_CONFIG_DIR ?? path.join(homeOf(env), '.claude')
+  const record = await readJson(path.join(dir, '.nuphos-oauth-token.json'))
+
+  return typeof record?.token === 'string' &&
+    record.token &&
+    Date.parse(String(record.expiresAt)) > Date.now()
+    ? record.token
+    : null
+}
+
 /** Where this computer keeps the credential, and what the provider wants to see
  *  with it. Null when nothing is signed in. */
 function usageRequest(
@@ -105,6 +162,12 @@ export async function readAgentUsage(
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
   if (provider === 'grok') return readGrokUsage(env)
+  if (provider === 'claude-code') {
+    // It wins over the ordinary login, as it does for the agent.
+    const token = await longLivedToken(env)
+
+    if (token) return readClaudeTokenUsage(token)
+  }
   const request = await usageRequest(provider, env)
 
   if (!request) return
