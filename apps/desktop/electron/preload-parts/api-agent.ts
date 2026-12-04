@@ -13,6 +13,12 @@ export const agentApi = {
     reason?: string,
   ) =>
     ipcRenderer.invoke('agent:resolveDecision', sessionId, toolCallId, teamId, resolution, reason),
+  agentDecideToolApproval: (
+    sessionId: string,
+    toolCallId: string,
+    teamId: string | undefined,
+    decision: 'allow' | 'reject',
+  ) => ipcRenderer.invoke('agent:decideToolApproval', sessionId, toolCallId, teamId, decision),
   agentSnoozeDecision: (
     sessionId: string,
     requestId: string,
@@ -57,6 +63,7 @@ export const agentApi = {
     teamId: string
     runtimeId: string
     agentRuntime: AgentProvider
+    withChildren?: boolean
   }) => ipcRenderer.invoke('agent:importLocalSession', args),
   agentSetSessionConfig: (
     sessionId: string,

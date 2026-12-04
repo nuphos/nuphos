@@ -54,12 +54,15 @@ test('an OAuth-connected binding starts private to the member who connected it',
   expect(await accessFor({})).toMatchObject({ memberAllowList: ['u1'], ownerUserId: 'u1' })
 })
 
-test('it follows the team default and the choice made when starting the flow', async () => {
+test('it stays private unless sharing is chosen when starting the flow', async () => {
   teamDefault = 'team'
-  expect((await accessFor({}))?.memberAllowList).toEqual(['*'])
-  // Cloudflare and Trello stay private whatever the team default.
+  expect((await accessFor({}))?.memberAllowList).toEqual(['u1'])
+  // Cloudflare, Trello, Figma, Supabase and Vercel stay private whatever the team default.
   expect((await accessFor({ provider: 'cloudflare' }))?.memberAllowList).toEqual(['u1'])
   expect((await accessFor({ provider: 'trello' }))?.memberAllowList).toEqual(['u1'])
+  expect((await accessFor({ provider: 'figma' }))?.memberAllowList).toEqual(['u1'])
+  expect((await accessFor({ provider: 'supabase' }))?.memberAllowList).toEqual(['u1'])
+  expect((await accessFor({ provider: 'vercel' }))?.memberAllowList).toEqual(['u1'])
   teamDefault = 'private'
   expect((await accessFor({ share: { mode: 'team', memberIds: [] } }))?.memberAllowList).toEqual([
     '*',
@@ -79,12 +82,15 @@ test('a deferred grant keeps the decided access for the requester to complete', 
   expect(staged[0]).toMatchObject({ access: { memberAllowList: ['u1'], ownerUserId: 'u1' } })
 })
 
-test('a grant staged before its access was kept follows the team default, unless high privilege', () => {
+test('a grant staged before its access was kept stays private whatever the team default', () => {
   const team = { bindingShareDefault: 'team' as const }
   const staged = (provider: string) =>
     stagedGrantAccess({ provider, requesterUserId: 'u1' }, team).memberAllowList
 
-  expect(staged('linear')).toEqual(['*'])
+  expect(staged('linear')).toEqual(['u1'])
   expect(staged('cloudflare')).toEqual(['u1'])
   expect(staged('trello')).toEqual(['u1'])
+  expect(staged('figma')).toEqual(['u1'])
+  expect(staged('supabase')).toEqual(['u1'])
+  expect(staged('vercel')).toEqual(['u1'])
 })

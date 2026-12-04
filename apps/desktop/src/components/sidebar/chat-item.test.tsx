@@ -34,13 +34,52 @@ const item = (picked?: string | null) =>
     picked,
   })
 
+test("a row knows when its newest post is the viewer's own", () => {
+  const row = (lastMessage: AgentConversation['lastMessage']) =>
+    chatSidebarItem({
+      conversation: { ...conversation, lastMessage },
+      teamId: 'team-a',
+      active: false,
+      runtimeState: undefined,
+      unread: false,
+    })
+
+  assert.equal(row({ text: 'Mine', mine: true }).previewMine, true)
+  assert.equal(row({ text: 'Theirs' }).previewMine, undefined)
+})
+
 test('Bots never receive task Idle classification, but removing their avatar restores Task classification', () => {
   assert.equal(item().bot, true)
   assert.equal(item().taskState, undefined)
   assert.equal(item(null).bot, undefined)
   assert.equal(item(null).taskState, 'idle')
 })
-const working = { state: 'active' as const, schemaVersion: 2, phase: 'running' }
+
+test('a Task held on a tool approval asks for attention instead of showing it runs', () => {
+  const task = { ...conversation, avatar: undefined, parentSessionId: 'parent' }
+  const approving = {
+    state: 'active' as const,
+    requests: [{ waitId: 'w1', kind: 'agent-permission', ref: 'tool-1', createdAt: 1 }],
+  }
+  const shown = chatSidebarItem({
+    conversation: task,
+    teamId: 'team-a',
+    active: false,
+    runtimeState: approving,
+    unread: false,
+  })
+
+  assert.equal(shown.taskState, 'attention')
+  assert.equal(shown.dot, 'waiting')
+})
+
+// Answering the chat these rows have: a turn about anything else is not its typing.
+const working = {
+  state: 'active' as const,
+  schemaVersion: 2,
+  phase: 'running',
+  channelIds: ['typing-chat'],
+}
 const row = (sessionId: string, fields: Partial<AgentConversation> = {}): AgentConversation => ({
   sessionId,
   teamId: 'one-indicator',
@@ -185,9 +224,9 @@ test('a pinned face receives its actual rendering size rather than a larger wrap
     size: 56,
   })
 
-  assert.ok(isValidElement<{ size: number; sidebar: boolean }>(result))
-  assert.equal(result.props.size, 56)
-  assert.equal(result.props.sidebar, false)
+  const html = markup(result)
+
+  assert.equal((html.match(/width:56px;height:56px/g) ?? []).length, 2, html)
 })
 
 test('Bots show actual sub-agents directly, without a duplicate own Task', () => {
@@ -236,7 +275,7 @@ test('a Bot an agent nested is a top-level Bot; a nested Task keeps its parent',
   assert.equal(nested(null).parentKey, 'agent-session:lead')
 })
 
-test('a Bot question stays out of the preview, which keeps the newest post', () => {
+test('a Bot question stays out of the preview, which keeps the newest post, and wins the dot', () => {
   const chat = {
     ...item(),
     key: 'chat',
@@ -270,9 +309,8 @@ test('a Bot question stays out of the preview, which keeps the newest post', () 
       openId: undefined,
     })
 
-    assert.ok(isValidElement<{ dot: string | null }>(row?.trailing))
-    assert.equal(row.trailing.props.dot, unread ? 'unread' : null)
-    assert.equal(row.dot, unread ? 'unread' : null)
+    // A pinned face says the question over its face, as it does an unread post.
+    assert.equal(row?.dot, 'waiting')
     assert.equal(row.previewNode, undefined)
     assert.equal(row.preview, 'The newest reply posted in this chat')
   }
@@ -290,7 +328,7 @@ test('finishing Bot work restores the latest chat post, never its older Task pre
       ...conversation,
       lastMessage: { text: 'An old Task response from yesterday', role: 'assistant' as const },
     },
-    runtimeState: { state: 'active' as const, phase: 'running' },
+    runtimeState: { state: 'active' as const, phase: 'running', channelIds: ['chat'] },
   }
   const make = (state: 'active' | 'idle') =>
     botChatRows({
@@ -329,7 +367,7 @@ test("a busy Bot's chat row never previews the Bot's own transcript, only the ch
   })
   const bot = {
     conversation: { ...conversation, lastMessage: { text: 'Narration for the owner only' } },
-    runtimeState: { state: 'active' as const, phase: 'running' },
+    runtimeState: { state: 'active' as const, phase: 'running', channelIds: ['chat'] },
   }
   const row = (state: 'active' | 'idle') =>
     botChatRows({
@@ -375,4 +413,19 @@ test("a Bot whose last run failed keeps the chat's newest post, with the alert m
   assert.equal(failedRow.preview, 'The newest reply posted in this chat')
   assert.ok(isValidElement<{ runtimeState: unknown }>(failedRow.trailing))
   assert.equal(failedRow.trailing.props.runtimeState, failed, 'the alert mark still says it failed')
+})
+
+test('an unread Bot with no failure leaves the mark empty, so its pinned face shows the dot', () => {
+  const [unreadRow] = botChatRows({
+    chat: { ...item(), key: 'chat', channel: true },
+    bot: { conversation, runtimeState: { state: 'idle', schemaVersion: 2 } },
+    kids: [],
+    faces: [],
+    teamId: 'team-a',
+    unread: true,
+    openId: undefined,
+  })
+
+  assert.equal(unreadRow?.dot, 'unread')
+  assert.equal(unreadRow.trailing, undefined)
 })

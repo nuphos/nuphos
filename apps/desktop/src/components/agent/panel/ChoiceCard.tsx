@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ChevronDown, X } from 'lucide-react'
-import { useContext, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'
 import { comboText } from '../../../lib/platform'
@@ -14,11 +14,10 @@ import { clickOptions, formQuestions, ownBody } from './decisionFormModel'
 import { DecisionOptions, PILL } from './DecisionOptions'
 import { DecisionTitle } from './DecisionTitle'
 import { useDecisionKeys } from './useDecisionKeys'
+import { useDecisionSubmit as useSubmit } from './useDecisionSubmit'
 
-import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionQuestion } from './decisionFormModel'
-import type { DecisionCardRef } from './replyTarget'
-import type { DecisionAnswer } from '../../../api/agent-chat-types'
+import type { CardAnswerState } from './replyTarget'
 import type { ReactNode } from 'react'
 
 /**
@@ -27,8 +26,9 @@ import type { ReactNode } from 'react'
  * "Other…" to type one in the card instead, then "Snooze" to set it aside until a time
  * and "Dismiss" to withdraw it unanswered, all one row of the same pill
  * (`DecisionOptions`). A multi-select or several questions pick their options and
- * send them at once. The answer
- * wakes the agent that asked; no message is sent. Once answered, the options go.
+ * send them at once with Send, in one footer after Snooze and Dismiss. The answer
+ * wakes the agent that asked; no message is sent. Once answered, the options go;
+ * while they can't be chosen, the card says why.
  */
 export function ChoiceCard({
   toolCallId,
@@ -38,7 +38,7 @@ export function ChoiceCard({
   options,
   multiSelect,
   questions,
-  canAct,
+  state,
   selectOnly,
 }: {
   toolCallId: string
@@ -50,8 +50,8 @@ export function ChoiceCard({
   multiSelect?: boolean
   /** Related questions answered together; `question` is their headline. */
   questions?: DecisionQuestion[]
-  /** The viewer may answer this question. */
-  canAct: boolean
+  /** Whether the viewer may answer this question now, and if not, why. */
+  state: CardAnswerState
   /** Still open, and only selecting what it names answers it: no option or words, which the server refuses. */
   selectOnly?: boolean
 }) {
@@ -61,6 +61,7 @@ export function ChoiceCard({
   const card = { toolCallId, question, options }
   const { chosen, failed, submit } = useSubmit(ctx, card, recorded)
   const [dismissed, setDismissed] = useState<'no' | 'sending' | 'yes'>('no')
+  const canAct = state === 'open'
   const interactive = Boolean(ctx?.answer) && canAct && !chosen && dismissed !== 'yes'
   const answers = interactive && !selectOnly
   // A credential takes words only beside its options, never as its value (#4029).
@@ -116,7 +117,12 @@ export function ChoiceCard({
         {question}
       </DecisionTitle>
       <DecisionBody text={ownBody(body, questions)} full={ctx?.fullBody} />
-      <AnswerStatus recorded={recorded} failed={failed} dismissed={dismissed === 'yes'} />
+      <AnswerStatus
+        recorded={recorded}
+        failed={failed}
+        dismissed={dismissed === 'yes'}
+        state={chosen ? 'open' : state}
+      />
       {!chosen &&
         (selectOnly ? (
           <SelectToAnswer>{asides}</SelectToAnswer>
@@ -154,44 +160,17 @@ function SelectToAnswer({ children }: { children: ReactNode }) {
   )
 }
 
-/**
- * Sends a card's answer: the card goes quiet at once, and is live again with
- * an error if the server refuses it or it could not be sent.
- */
-function useSubmit(
-  ctx: ConnectCardContextValue | null,
-  card: DecisionCardRef,
-  recorded: string | undefined,
-) {
-  const [sent, setSent] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const submit = (answer: DecisionAnswer) => {
-    const taken = ctx?.answer?.(answer, card)
-
-    if (taken === false) return false
-    setSent(true)
-    setFailed(false)
-    void Promise.resolve(taken).then((ok) => {
-      if (ok !== false) return
-      setSent(false)
-      setFailed(true)
-    })
-
-    return true
-  }
-
-  return { chosen: sent || recorded !== undefined, failed, submit }
-}
-
-/** What answered the card, that it was dismissed, or that its answer was not taken. */
+/** What answered the card, that it was dismissed, that its answer was not taken, or why it can't be answered. */
 function AnswerStatus({
   recorded,
   failed,
   dismissed,
+  state,
 }: {
   recorded: string | undefined
   failed: boolean
   dismissed: boolean
+  state: CardAnswerState
 }) {
   if (recorded)
     return (
@@ -207,42 +186,53 @@ function AnswerStatus({
       </div>
     )
 
-  return failed ? (
-    <div className="mt-2 text-[12px] text-status-danger">{t('Could not send your answer')}</div>
-  ) : null
+  if (failed)
+    return (
+      <div className="mt-2 text-[12px] text-status-danger">{t('Could not send your answer')}</div>
+    )
+
+  return <WhyNotOpen state={state} className="mt-2" />
+}
+
+/** Why a card can't be acted on in this state; nothing when it can be or is still loading. */
+export function WhyNotOpen({ state, className }: { state: CardAnswerState; className?: string }) {
+  const why = {
+    open: null,
+    loading: null,
+    // The record keeps no trace of how it closed: answered elsewhere, or withdrawn.
+    closed: t('This question is no longer open. It was answered elsewhere or withdrawn.'),
+    offline: t('You can read this question here but not answer it.'),
+  }[state]
+
+  return why ? <div className={clsx('text-[12.5px] text-secondary', className)}>{why}</div> : null
 }
 
 /**
- * The question's markdown body: four lines at first, the last fading out, and a
- * full-width "Show more" under them. The collapsed lines open it too.
+ * The question's markdown body: four whole lines at first, the last ending in an
+ * ellipsis, and a full-width "Show more" under them when that cuts it.
  */
-function DecisionBody({ text, full = false }: { text: string | undefined; full?: boolean }) {
+export function DecisionBody({ text, full = false }: { text: string | undefined; full?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [overflows, setOverflows] = useState(false)
+  const [cut, setCut] = useState(false)
   const [expanded, setExpanded] = useState(full)
-  const clipped = overflows && !expanded
 
-  useLayoutEffect(() => {
+  // Measured whenever its size changes, so a card laid out while hidden still finds out.
+  useEffect(() => {
     const el = ref.current
 
-    if (el && !expanded) setOverflows(el.scrollHeight > el.clientHeight + 1)
+    if (!el || expanded) return
+    const observer = new ResizeObserver(() => setCut(el.scrollHeight > el.clientHeight + 1))
+
+    observer.observe(el)
+
+    return () => observer.disconnect()
   }, [text, expanded])
 
   if (!text) return null
 
   return (
     <div className="flex flex-col gap-2 pt-1.5">
-      {/* Keyboard users open it with the row below. */}
-      <div
-        ref={ref}
-        onClick={clipped ? () => setExpanded(true) : undefined}
-        className={clsx(
-          'overflow-hidden',
-          !expanded && 'max-h-[88px]',
-          clipped &&
-            'cursor-pointer [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]',
-        )}
-      >
+      <div ref={ref} className={clsx(!expanded && 'line-clamp-4')}>
         <MessageResponse
           className="selectable text-[13.5px] leading-[22px] text-secondary"
           streaming={false}
@@ -250,7 +240,7 @@ function DecisionBody({ text, full = false }: { text: string | undefined; full?:
           {text}
         </MessageResponse>
       </div>
-      {!full && (overflows || expanded) && (
+      {!full && (cut || expanded) && (
         <button
           type="button"
           aria-expanded={expanded}

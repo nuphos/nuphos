@@ -1,18 +1,26 @@
 // Turns the fixture refuses, worded as OpenAB reports Claude Code's refusals.
 import { existsSync, writeFileSync } from 'node:fs'
 
-/** #3926: Claude Code's refusal for an account Anthropic holds for verification, as production logged it. */
-export const VERIFICATION_HOLD =
-  "API Error: Your account can't receive replies from Claude right now. You can find the next step in the Anthropic Verification Portal: https://portal.anthropic.com/verify?org=00000000-0000-4000-8000-000000000000"
+export function refuse(text, outOfUsage, turn) {
+  // A session limit after the answer began, as Claude Code's adapter ends such a turn.
+  if (text.includes('E2E_SESSION_LIMIT') && process.env.E2E_AGENT !== 'second') {
+    const update = {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'On it. ' },
+    }
 
-export function refuse(text, outOfUsage) {
-  // While a scenario holds the account, a new Bot's setup turn is refused for verification.
-  if (
-    text.includes('The person just created you') &&
-    existsSync(`${process.env.E2E_ACP_LOG}.verification-hold`)
-  )
+    turn.send({ method: 'session/update', params: { sessionId: turn.sessionId, update } })
     throw Object.assign(
-      new Error(`Internal error: ${VERIFICATION_HOLD}\n> {"errorKind":"verification_required"}`),
+      new Error('Internal error: You’ve hit your session limit · resets 11:10am (UTC)'),
+      { code: -32603 },
+    )
+  }
+  // #4873: the usage limit stopping Claude Code's automatic compaction, as production logged it.
+  if (text.includes('E2E_COMPACTION_LIMIT'))
+    throw Object.assign(
+      new Error(
+        `Internal error: Prompt is too long · automatic compaction failed: You've hit your weekly limit · resets Nov 25, 3am (UTC)\n> {"errorKind":"invalid_request"}`,
+      ),
       { code: -32603 },
     )
   // A computer's own Codex, a broken npm install: codex-acp's startup error, its CLI's stderr.
@@ -27,7 +35,7 @@ export function refuse(text, outOfUsage) {
       ),
       { code: 1001 },
     )
-  // A turn that cannot reach the API once; Nuphos resends it with the next turn, which goes through.
+  // A turn that cannot reach the API once; the next turn goes through.
   const once = `${process.env.E2E_ACP_LOG}.failed-once`
 
   if (text.includes('E2E_FAIL_ONCE') && !existsSync(once)) {

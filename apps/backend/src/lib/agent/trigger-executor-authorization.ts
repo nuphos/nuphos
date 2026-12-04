@@ -5,6 +5,7 @@ import { getConversationBySessionId } from './db'
 import { executionAuthorizationIsCurrent } from './trigger-access'
 import { agentTriggers } from './trigger-db'
 import { writeTrigger } from './trigger-history'
+import { releaseComposioInstance } from './trigger-service/composio-instance'
 
 import type { AgentTrigger } from './trigger-db'
 import type { Collection } from 'mongodb'
@@ -21,7 +22,7 @@ export async function pauseTrigger(
   triggers: Pick<Collection<AgentTrigger>, 'updateOne'> = agentTriggers(),
   via: 'authorization' | 'failed_runs' = 'authorization',
 ): Promise<boolean> {
-  return writeTrigger(
+  const paused = await writeTrigger(
     {
       before: trigger,
       after: { ...trigger, enabled: false },
@@ -47,6 +48,11 @@ export async function pauseTrigger(
         )
       ).modifiedCount > 0,
   )
+
+  // A paused email or calendar Trigger stops holding its Composio instance.
+  if (paused && trigger.composio) await releaseComposioInstance(trigger.composio, trigger._id)
+
+  return paused
 }
 
 /**
@@ -68,6 +74,13 @@ async function markExecutionAuthorizationValid(trigger: AgentTrigger, now: Date)
   )
 }
 
+/** What a Trigger that was just paused instead of run throws. */
+export const TRIGGER_PAUSED = new Set([
+  'trigger_target_session_invalid',
+  'trigger_target_session_archived',
+  'trigger_execution_principal_invalid',
+])
+
 /** A Trigger runs in its Task, as that Task's owner. */
 export async function resolveExecutionAuthorization(trigger: AgentTrigger) {
   const now = new Date()
@@ -82,11 +95,10 @@ export async function resolveExecutionAuthorization(trigger: AgentTrigger) {
     throw new AppError(409, 'trigger_target_session_invalid', error)
   }
   if (target.archivedAt) {
-    throw new AppError(
-      409,
-      'trigger_target_session_archived',
-      'The Task this Trigger belongs to is archived.',
-    )
+    const error = 'The Task this Trigger belongs to is archived. The Trigger was paused.'
+
+    await pauseTrigger(trigger, error, now)
+    throw new AppError(409, 'trigger_target_session_archived', error)
   }
   if (!(await getTeamMembership(target.userId, target.teamId))) {
     const error =

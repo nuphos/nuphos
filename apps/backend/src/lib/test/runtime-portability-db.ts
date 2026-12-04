@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 
+import { ObjectId } from 'mongodb'
+
 // Small Mongo fixture for the lifecycle state machine, including positional
 // updates (by `placements.id` or a top-level $elemMatch) and duplicate-key
 // behavior used by the placement lease.
@@ -11,13 +13,15 @@ function matches(doc: Doc, query: Doc): boolean {
   return Object.entries(query).every(([key, expected]) => {
     if (key === '$or') return expected.some((part: Doc) => matches(doc, part))
     if (key === '$nor') return !expected.some((part: Doc) => matches(doc, part))
-    // A path through an array matches when any element does, as in Mongo.
+    // A path through an array matches when any element does, and a number indexes it, as in Mongo.
     const [head = key, ...rest] = key.split('.')
 
-    if (rest.length && Array.isArray(doc[head]))
+    if (rest.length && Array.isArray(doc[head]) && !/^\d+$/.test(rest[0]!))
       return doc[head].some((entry: Doc) => matches(entry, { [rest.join('.')]: expected }))
     const actual = valueAt(doc, key)
 
+    // Like Mongo, an ObjectId is compared by value.
+    if (expected instanceof ObjectId) return expected.equals(actual)
     if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
       if ('$not' in expected) return !matches(doc, { [key]: expected.$not })
       if ('$elemMatch' in expected)

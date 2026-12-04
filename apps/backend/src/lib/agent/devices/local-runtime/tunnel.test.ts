@@ -347,6 +347,33 @@ describe('local runtime tunnel', () => {
     expect(await installing()).toBe(true)
   })
 
+  test('the computer’s own agent shows in presence as soon as it installs, not at the next heartbeat', async () => {
+    const presence = createMemoryPresenceStore()
+    const desktop = await connectDesktop(createLocalTunnelBus(), presence, new Set(['t1']), {
+      recordAgents: async () => {},
+    })
+    const report = (antigravity: { installed: boolean; loggedIn: boolean; installing?: true }) =>
+      desktop.send({
+        t: 'status',
+        status: {
+          agents: {
+            'claude-code': { cli: { installed: true, loggedIn: true } },
+            antigravity: { cli: antigravity },
+          },
+        },
+      })
+    const installing = async () =>
+      (await presence.get(owner.userId, owner.deviceId))?.status?.agents.antigravity?.cli.installing
+
+    report({ installed: false, loggedIn: false })
+    for (let i = 0; i < 100 && !(await presence.get(owner.userId, owner.deviceId))?.status; i++)
+      await tick()
+    // The heartbeat is a minute away: only the status report itself can write this.
+    report({ installed: false, loggedIn: false, installing: true })
+    for (let i = 0; i < 100 && (await installing()) !== true; i++) await tick()
+    expect(await installing()).toBe(true)
+  })
+
   test('a newer connection from the same computer supersedes the old one', async () => {
     const bus = createLocalTunnelBus()
     const presence = createMemoryPresenceStore()
@@ -443,8 +470,8 @@ describe('local runtime tunnel', () => {
     tunnels.push(...held)
     const start = Date.now()
 
-    closeTunnelsForRestart(90)
-    await eventually(() => closes.length === 3)
+    await closeTunnelsForRestart(90)
+    expect(closes).toHaveLength(3)
     expect(closes.map((close) => close.code)).toEqual([1012, 1012, 1012])
     expect(closes[0]!.at - start).toBeLessThan(30)
     expect(closes[2]!.at - start).toBeGreaterThanOrEqual(55)
@@ -486,6 +513,33 @@ describe('local runtime tunnel', () => {
     expect(
       lines.find((line) => line.event === 'agent.local_runtime.tunnel_closed'),
     ).not.toHaveProperty('team_ids')
+  })
+
+  test('the opened tunnel logs which app holds it', async () => {
+    const lines = await logged('log', async () => {
+      tunnels.push(
+        await attachRuntimeTunnel(
+          owner.userId,
+          owner.deviceId,
+          { send: () => {}, close: () => {} },
+          {
+            bus: createLocalTunnelBus(),
+            presence: createMemoryPresenceStore(),
+            isMember: async () => true,
+            heartbeatMs: 60_000,
+          },
+          'nuphos-desktop/1.2.3',
+        ),
+      )
+    })
+
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        event: 'agent.local_runtime.tunnel_opened',
+        device_id: owner.deviceId,
+        client: 'nuphos-desktop/1.2.3',
+      }),
+    )
   })
 
   test('the computer reports why it gave up its last tunnel', async () => {

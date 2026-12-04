@@ -483,7 +483,7 @@ pub struct PermissionResponder {
 }
 
 impl PermissionResponder {
-    pub async fn respond(&self, request_id: u64, outcome: Value) -> Result<()> {
+    pub async fn respond(&self, request_id: Value, outcome: Value) -> Result<()> {
         let reply = JsonRpcResponse::new(request_id, outcome);
         let data = serde_json::to_string(&reply)?;
         let mut stdin = self.stdin.lock().await;
@@ -509,8 +509,6 @@ pub struct AcpConnection {
     /// The MCP servers this agent's session was opened with. The agent reads
     /// their tool lists only then, so a later declaration needs a new process.
     pub mcp_servers: Vec<serde_json::Value>,
-    /// The system prompt its session opened with, in whichever `_meta` shape the agent reads.
-    pub system_prompt: Option<serde_json::Value>,
     /// Its env as it opened, without the credentials refreshed through files on every prompt.
     pub stable_env: Option<serde_json::Value>,
     pub supports_load_session: bool,
@@ -615,7 +613,7 @@ pub(crate) async fn run_reader_loop_with_state<R>(
         // "(no response)" and leaving the agent blocked forever on an answer
         // that never comes.
         if msg.method.is_none() {
-            if let Some(id) = msg.id {
+            if let Some(id) = msg.id.as_ref().and_then(Value::as_u64) {
                 let mut map = pending.lock().await;
                 if let Some(tx) = map.remove(&id) {
                     // Forward to subscriber so they see the completion
@@ -623,7 +621,7 @@ pub(crate) async fn run_reader_loop_with_state<R>(
                         // Clone the essential fields for the subscriber
                         let _ = ntx
                             .send(JsonRpcMessage {
-                                id: Some(id),
+                                id: Some(id.into()),
                                 method: None,
                                 result: msg.result.clone(),
                                 error: msg.error.clone(),
@@ -646,7 +644,7 @@ pub(crate) async fn run_reader_loop_with_state<R>(
         // dropped there, leaving the agent to wait out the inactivity timeout in silence.
         // Refused at once, the agent carries on without it.
         if let (Some(id), Some(method), Some(stdin)) =
-            (msg.id, msg.method.as_deref(), stdin.clone())
+            (msg.id.clone(), msg.method.as_deref(), stdin.clone())
         {
             if method != "session/request_permission" {
                 let refusal = json!({
@@ -810,6 +808,12 @@ pub(crate) fn baseline_command(
     cmd
 }
 
+/// Agent groups signalled and not yet gone. openab waits for them before it exits: an agent
+/// still stopping keeps writing into its home, which the host deletes once openab is gone (#5383).
+#[cfg(unix)]
+static STOPPING: std::sync::Mutex<Vec<std::thread::JoinHandle<()>>> =
+    std::sync::Mutex::new(Vec::new());
+
 /// SIGTERM → SIGKILL a process group, for the agent connection's teardown.
 /// Uses std::thread (not tokio::spawn) so SIGKILL fires even during
 /// runtime shutdown or panic unwinding.
@@ -819,17 +823,20 @@ pub(crate) fn kill_process_group(pgid: i32) {
     }
     #[cfg(unix)]
     {
-        // Stage 1: SIGTERM the process group
         unsafe {
             libc::kill(-pgid, libc::SIGTERM);
         }
-        // Stage 2: SIGKILL after brief grace (std::thread survives runtime shutdown)
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(1500));
-            unsafe {
-                libc::kill(-pgid, libc::SIGKILL);
+        let stopping = std::thread::spawn(move || {
+            if !group_gone_within(pgid, std::time::Duration::from_millis(1500)) {
+                unsafe {
+                    libc::kill(-pgid, libc::SIGKILL);
+                }
+                group_gone_within(pgid, std::time::Duration::from_millis(1500));
             }
         });
+        let mut all = STOPPING.lock().unwrap_or_else(|e| e.into_inner());
+        all.retain(|handle| !handle.is_finished());
+        all.push(stopping);
     }
     // No process groups to signal: end the whole tree, since codex-acp runs Codex under cmd.exe
     // and a Codex left running keeps the session's thread, so restoring it fails (#3371).
@@ -843,6 +850,30 @@ pub(crate) fn kill_process_group(pgid: i32) {
             .stderr(std::process::Stdio::null())
             .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
             .status();
+    }
+}
+
+#[cfg(unix)]
+fn group_gone_within(pgid: i32, limit: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + limit;
+    loop {
+        // The leader is our child: as an unreaped zombie it would keep the group alive.
+        unsafe { while libc::waitpid(-pgid, std::ptr::null_mut(), libc::WNOHANG) > 0 {} }
+        if unsafe { libc::kill(-pgid, 0) } != 0 {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+/// Blocks until every agent group signalled so far has exited.
+pub fn wait_for_stopping_agents() {
+    #[cfg(unix)]
+    for stopping in std::mem::take(&mut *STOPPING.lock().unwrap_or_else(|e| e.into_inner())) {
+        let _ = stopping.join();
     }
 }
 
@@ -950,7 +981,6 @@ impl AcpConnection {
             idle_notify_tx,
             acp_session_id: None,
             mcp_servers: Vec::new(),
-            system_prompt: None,
             stable_env: None,
             supports_load_session: false,
             supports_resume_session: false,
@@ -1159,7 +1189,6 @@ impl AcpConnection {
         info!(session_id = %session_id, "session created");
         self.acp_session_id = Some(session_id.clone());
         self.mcp_servers = mcp_servers.to_vec();
-        self.system_prompt = meta_system_prompt(session_meta).cloned();
         self.stable_env = meta_stable_env(session_meta);
         if let Some(result) = resp.result.as_ref() {
             self.config_options = parse_config_options(result);
@@ -1326,6 +1355,7 @@ impl AcpConnection {
     pub async fn session_prompt(
         &mut self,
         content_blocks: Vec<ContentBlock>,
+        instructions_update: Option<String>,
     ) -> Result<(mpsc::Receiver<JsonRpcMessage>, u64)> {
         self.last_active = Instant::now();
         self.activity.touch();
@@ -1345,13 +1375,19 @@ impl AcpConnection {
         // Convert content blocks to JSON
         let prompt_json: Vec<Value> = content_blocks.iter().map(|b| b.to_json()).collect();
 
+        let mut params = json!({
+            "sessionId": session_id,
+            "prompt": prompt_json,
+        });
+        // An agent that ignores instruction changes in a user message (Codex) receives
+        // them out of band, for its adapter to inject as the developer.
+        if let Some(update) = instructions_update {
+            params["_meta"] = json!({ (INSTRUCTIONS_UPDATE_META_KEY): update });
+        }
         let req = JsonRpcRequest::new(
             id,
             "session/prompt",
-            Some(json!({
-                "sessionId": session_id,
-                "prompt": prompt_json,
-            })),
+            Some(params),
         );
         let data = serde_json::to_string(&req)?;
 
@@ -1460,7 +1496,6 @@ impl AcpConnection {
         info!(session_id, "session loaded");
         self.acp_session_id = Some(session_id.to_string());
         self.mcp_servers = mcp_servers.to_vec();
-        self.system_prompt = meta_system_prompt(session_meta).cloned();
         self.stable_env = meta_stable_env(session_meta);
         if let Some(result) = resp.result.as_ref() {
             self.config_options = parse_config_options(result);
@@ -1477,24 +1512,18 @@ impl AcpConnection {
         let _ = self._proc.start_kill();
     }
 
-    /// Kill the entire process group: SIGTERM → SIGKILL.
+    /// Kill the entire process group: SIGTERM → SIGKILL, once per connection.
     fn kill_process_group(&mut self) {
-        if let Some(pgid) = self.child_pgid {
+        if let Some(pgid) = self.child_pgid.take() {
             kill_process_group(pgid);
         }
     }
 }
 
-/// The system prompt in a client's `_meta`: Claude Code's `systemPrompt`, Codex's
-/// developer instructions, or the ACP shim's session prompt (backend `sessionMeta`).
-pub(crate) fn meta_system_prompt(meta: Option<&serde_json::Value>) -> Option<&serde_json::Value> {
-    let meta = meta?;
-    meta.get("systemPrompt")
-        .or_else(|| meta.get("ai.nuphos/codex")?.get("developerInstructions"))
-        .or_else(|| meta.get("ai.nuphos/session")?.get("systemPrompt"))
-}
+/// Changed standing instructions, carried by one prompt's session meta.
+pub(crate) const INSTRUCTIONS_UPDATE_META_KEY: &str = "ai.nuphos/instructionsUpdate";
 
-/// The env in a client's `_meta`, in the same three shapes as the system prompt, without the
+/// The env in a client's `_meta`, in any of the backend's three shapes, without the
 /// credentials it also hands over to be refreshed as files: those change on every prompt.
 pub(crate) fn meta_stable_env(meta: Option<&serde_json::Value>) -> Option<serde_json::Value> {
     let meta = meta?;
@@ -1561,6 +1590,44 @@ mod tests {
         session_new_params,
     };
     use serde_json::json;
+
+    /// An agent that keeps writing into its home while it stops, from its leader and from a
+    /// process it started in its group (#5383).
+    #[cfg(unix)]
+    #[test]
+    fn waits_for_a_stopping_agent_group_to_finish_writing() {
+        use std::os::unix::process::CommandExt;
+
+        let home = std::env::temp_dir().join(format!("openab-stopping-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let script = r#"
+            sh -c 'trap "sleep 0.4; touch helper" TERM; while :; do sleep 0.05; done' &
+            trap 'sleep 0.3; touch leader; wait; exit 0' TERM
+            touch ready
+            while :; do sleep 0.05; done
+        "#;
+        let leader = std::process::Command::new("sh")
+            .args(["-c", script])
+            .current_dir(&home)
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        while !home.join("ready").exists() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+
+        let pgid = leader.id() as i32;
+        super::kill_process_group(pgid);
+        super::wait_for_stopping_agents();
+
+        assert_ne!(
+            unsafe { libc::kill(-pgid, 0) },
+            0,
+            "the group is still running"
+        );
+        assert!(home.join("leader").exists() && home.join("helper").exists());
+        std::fs::remove_dir_all(&home).unwrap();
+    }
 
     #[test]
     fn session_new_params_carry_the_passed_mcp_servers_verbatim() {
@@ -1914,6 +1981,54 @@ mod retirement_tests {
     }
 }
 
+/// The agent's process group is signalled once per connection: `kill_agent` and then dropping
+/// the connection sent it SIGTERM twice, and a second stop signal can hang a process in the
+/// group that is still handling the first (#4727).
+#[cfg(all(test, unix))]
+mod group_kill_tests {
+    use super::AcpConnection;
+
+    #[tokio::test]
+    async fn killing_the_agent_then_dropping_the_connection_signals_the_group_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("signals");
+        // A child of the agent, in its group, that counts the SIGTERMs it gets: `kill_agent`
+        // SIGKILLs the agent itself.
+        let child = dir.path().join("child.py");
+        std::fs::write(
+            &child,
+            "import signal, sys, time\n\
+             signal.signal(signal.SIGTERM, lambda *_: open(sys.argv[1], 'a').write('term\\n'))\n\
+             open(sys.argv[1], 'a').close()\n\
+             while True: time.sleep(1)\n",
+        )
+        .unwrap();
+        let args = vec![
+            "-c".to_string(),
+            format!("python3 {} {} & wait", child.display(), log.display()),
+        ];
+        let mut conn = AcpConnection::spawn("sh", &args, ".", &Default::default(), &[])
+            .await
+            .unwrap();
+        let terms = || {
+            std::fs::read_to_string(&log)
+                .ok()
+                .map(|s| s.lines().count())
+        };
+        for _ in 0..200 {
+            if terms().is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+
+        conn.kill_agent();
+        drop(conn);
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        assert_eq!(terms(), Some(1));
+    }
+}
+
 #[cfg(test)]
 mod reader_loop_tests {
     use super::*;
@@ -1946,7 +2061,7 @@ mod reader_loop_tests {
                 .await
                 .expect("permission request must not be consumed by the broker")
                 .expect("subscriber must remain connected");
-        assert_eq!(forwarded.id, Some(41));
+        assert_eq!(forwarded.id, Some(41.into()));
         assert_eq!(
             forwarded.method.as_deref(),
             Some("session/request_permission")
@@ -2114,8 +2229,52 @@ mod reader_loop_tests {
             .await
             .expect("subscriber should receive stale message before timeout")
             .expect("subscriber channel should not be closed");
-        assert_eq!(forwarded.id, Some(42));
+        assert_eq!(forwarded.id, Some(42.into()));
         assert!(pending.lock().await.is_empty());
+
+        drop(agent_stdout_writer);
+        handle.await.unwrap();
+    }
+
+    /// JSON-RPC lets an agent pick string ids for its own requests, and Antigravity does
+    /// for `session/request_permission`. Such a request must reach the subscriber (which
+    /// answers it with the same id), not vanish as an unparsable line and leave the
+    /// agent waiting for an answer until the inactivity timeout.
+    #[tokio::test]
+    async fn agent_request_with_a_string_id_is_forwarded() {
+        let (mut agent_stdout_writer, agent_stdout_reader) = duplex(8 * 1024);
+        let pending: Arc<Mutex<HashMap<u64, oneshot::Sender<JsonRpcMessage>>>> =
+            Arc::new(Mutex::new(HashMap::new()));
+        let notify_tx: Arc<Mutex<Option<mpsc::Sender<JsonRpcMessage>>>> =
+            Arc::new(Mutex::new(None));
+        let (sub_tx, mut sub_rx) = mpsc::channel(ACP_NOTIFICATION_CAPACITY);
+        *notify_tx.lock().await = Some(sub_tx);
+
+        let handle = tokio::spawn(run_reader_loop(
+            agent_stdout_reader,
+            pending.clone(),
+            notify_tx.clone(),
+            Arc::new(Mutex::new(None)),
+        ));
+
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": "front:3",
+            "method": "session/request_permission",
+            "params": {"sessionId": "s1", "options": [{"optionId": "allow", "kind": "allow_once"}]},
+        });
+        agent_stdout_writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        agent_stdout_writer.flush().await.unwrap();
+
+        let forwarded = tokio::time::timeout(std::time::Duration::from_secs(2), sub_rx.recv())
+            .await
+            .expect("the permission request should reach the subscriber")
+            .expect("subscriber channel should not be closed");
+        assert_eq!(json!(forwarded.id), json!("front:3"));
+        assert_eq!(forwarded.method.as_deref(), Some("session/request_permission"));
 
         drop(agent_stdout_writer);
         handle.await.unwrap();
@@ -2154,13 +2313,13 @@ mod reader_loop_tests {
             .await
             .expect("oneshot should resolve")
             .expect("oneshot should not be cancelled");
-        assert_eq!(resolved.id, Some(7));
+        assert_eq!(resolved.id, Some(7.into()));
 
         let forwarded = tokio::time::timeout(std::time::Duration::from_secs(2), sub_rx.recv())
             .await
             .expect("subscriber should receive forwarded copy")
             .expect("subscriber channel should not be closed");
-        assert_eq!(forwarded.id, Some(7));
+        assert_eq!(forwarded.id, Some(7.into()));
         assert!(pending.lock().await.is_empty());
 
         drop(agent_stdout_writer);
@@ -2324,7 +2483,7 @@ mod reader_loop_tests {
         let activity = SessionActivity::new();
         activity.note_stderr("Error: ENOSPC: no space left on device, mkdir '/home/node/x'");
         let bare = JsonRpcMessage {
-            id: Some(7),
+            id: Some(7.into()),
             method: None,
             result: None,
             error: Some(crate::acp::protocol::JsonRpcError {
@@ -2346,7 +2505,7 @@ mod reader_loop_tests {
         let activity = SessionActivity::new();
         activity.note_stderr("unrelated noise");
         let error = |code, data| JsonRpcMessage {
-            id: Some(7),
+            id: Some(7.into()),
             method: None,
             result: None,
             error: Some(crate::acp::protocol::JsonRpcError {

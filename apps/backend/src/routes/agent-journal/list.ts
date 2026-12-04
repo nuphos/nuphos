@@ -1,5 +1,5 @@
 import { agentConversations } from '@/lib/agent/db'
-import { fetchCachedUsers } from '@/lib/agent/directory'
+import { fetchDirectoryUsers } from '@/lib/agent/directory'
 import { MUTATING_TOOL_NAMES } from '@/lib/agent/journal-capture'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
@@ -191,7 +191,7 @@ export function registerAgentJournalListRoute(agentJournal: Hono<{ Variables: Au
           { projection: JOURNAL_CONVERSATION_PROJECTION },
         )
         .toArray(),
-      fetchCachedUsers([...new Set(page.flatMap((row) => row.userIds))]),
+      fetchDirectoryUsers([...new Set(page.flatMap((row) => row.userIds))]),
     ])
     const sealedThroughBySession = new Map(
       sessionStates.map((doc) => [doc._id.slice(2), doc.sealedThrough ?? 0]),

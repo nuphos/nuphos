@@ -49,11 +49,23 @@ pub struct LoginCommand {
     pub args: Vec<String>,
 }
 
-/// Whitespace-separated argv. Deliberately not a shell: the value is operator
-/// configuration for a fixed command, and a shell would turn it into an execution
-/// surface for anything that can write the environment.
+/// Whitespace-separated argv, or a JSON array of strings for paths with spaces. Deliberately
+/// not a shell: the value is operator configuration for a fixed command, and a shell would
+/// turn it into an execution surface for anything that can write the environment.
 pub fn parse_login_command(raw: &str) -> Option<LoginCommand> {
-    let mut parts = raw.split_whitespace().map(str::to_string);
+    let raw = raw.trim();
+    let parts: Vec<String> = if raw.starts_with('[') {
+        match serde_json::from_str(raw) {
+            Ok(parts) => parts,
+            Err(error) => {
+                warn!(error = %error, "a command is not a JSON string array; it is ignored");
+                return None;
+            }
+        }
+    } else {
+        raw.split_whitespace().map(str::to_string).collect()
+    };
+    let mut parts = parts.into_iter();
     let program = parts.next()?;
     Some(LoginCommand {
         program,
@@ -427,6 +439,21 @@ mod tests {
             })
         );
         assert_eq!(parse_login_command("   "), None);
+    }
+
+    #[test]
+    fn a_json_array_carries_paths_with_spaces() {
+        assert_eq!(
+            parse_login_command(
+                r#" ["/Users/me/Library/Application Support/node", "/opt/login.mjs"] "#
+            ),
+            Some(LoginCommand {
+                program: "/Users/me/Library/Application Support/node".into(),
+                args: vec!["/opt/login.mjs".into()],
+            })
+        );
+        assert_eq!(parse_login_command("[]"), None);
+        assert_eq!(parse_login_command(r#"["node", 1]"#), None);
     }
 
     #[test]

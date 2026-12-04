@@ -3,6 +3,10 @@ import { optional } from './env'
 // Chat surfaces the agent talks through, plus product analytics.
 export function messagingConfig() {
   return {
+    feedbackWebhook: {
+      url: optional('FEEDBACK_WEBHOOK_URL'),
+      secret: optional('FEEDBACK_WEBHOOK_SECRET'),
+    },
     posthog: {
       apiKey: optional('POSTHOG_API_KEY') ?? optional('POSTHOG_PROJECT_API_KEY'),
       host: process.env.POSTHOG_HOST ?? 'https://us.i.posthog.com',
@@ -25,6 +29,8 @@ export function messagingConfig() {
       },
     },
     discord: {
+      // Its REST API; e2e points it at a local stand-in.
+      apiBaseUrl: optional('DISCORD_API_BASE_URL') ?? 'https://discord.com/api/v10',
       botToken: optional('DISCORD_BOT_TOKEN'),
       clientId: optional('DISCORD_CLIENT_ID'),
       clientSecret: optional('DISCORD_CLIENT_SECRET'),

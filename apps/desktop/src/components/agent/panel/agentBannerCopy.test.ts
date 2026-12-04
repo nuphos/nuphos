@@ -62,12 +62,32 @@ function banner(
   return { ...copy, runs }
 }
 
-test("this computer's own signed-out agent signs in through its CLI, for members too", () => {
-  const copy = banner(agent('u-alex', {}), { onThisComputer: () => true })
+test("this computer's own signed-out agent signs in through the runtime sign-in, for members too", () => {
+  const instance = agent('u-alex', {})
+  const copy = banner(instance, { onThisComputer: () => true })
 
   assert.equal(copy.text, 'Claude Code on Studio Mac is signed out. Sign it in to send messages.')
   assert.equal(copy.action?.label, 'Sign in')
-  assert.deepEqual(copy.runs, [{ kind: 'cli', provider: 'claude-code' }])
+  assert.deepEqual(copy.runs, [{ kind: 'signIn', instance }])
+})
+
+test('an unusable runtime shows its existing probe guidance instead of signed-out copy', () => {
+  const guidance =
+    "DeepSeek Harness couldn't start on this computer. Update Node.js, then try again."
+  const instance = { ...agent('u-alex', { probeError: guidance }), provider: 'dsh' as const }
+  const calls: AgentFix[] = []
+  const copy = reachabilityCopy(
+    'signIn',
+    { value: instance, options: [instance] },
+    { kind: 'cli' },
+    {
+      run: (fix) => calls.push(fix),
+      canAsk: () => false,
+    },
+  )
+
+  assert.equal(copy.text, guidance)
+  assert.equal(copy.action, null)
 })
 
 test('your own other computer signs in with the runtime sign-in', () => {

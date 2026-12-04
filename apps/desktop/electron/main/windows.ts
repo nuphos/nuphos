@@ -4,19 +4,21 @@ import { fileURLToPath } from 'node:url'
 import { BrowserWindow, session } from 'electron'
 
 import { apiUrl } from '../api-endpoint'
-import * as k8s from '../k8s'
-import * as podExec from '../pod-exec'
-import * as terminal from '../terminal'
 import { raiseWindow } from '../window-raise'
 
 import { flushPendingDeepLinks } from './deep-links'
 import { APP_NAME, isDev } from './env'
-import { guardFilePreviewFrames } from './file-preview-guard'
-import { closeBrowserTabs } from './local-runtime/browser-tabs'
+import { guardFrames } from './frame-guards'
 import { openExternal } from './open-external'
 import { initSidebarGestures } from './sidebar-gestures'
 import { sidebarShortcutAction } from './sidebar-shortcuts'
-import { lastClosedWindow, placementFor, readSavedWindows, trackWindow } from './window-session'
+import {
+  isAppQuitting,
+  lastClosedWindow,
+  placementFor,
+  readSavedWindows,
+  trackWindow,
+} from './window-session'
 import { MIN_WINDOW_SIZE } from './window-session-core'
 import { windowShortcut } from './window-shortcuts'
 import { titleBarOverlayFor } from './window-titlebar'
@@ -111,8 +113,14 @@ export function restoreWindows() {
   for (const window of saved) createWindow(window)
 }
 
-/** With no window open, a new one takes the last closed window's place. */
-export function createWindow(restore: SavedWindow | null = lastClosedWindow()): BrowserWindow {
+/**
+ * With no window open, a new one takes the last closed window's place. A `hidden` one stays
+ * out of sight until the app is activated, holding an agent's browser tabs in its dock.
+ */
+export function createWindow(
+  restore: SavedWindow | null = lastClosedWindow(),
+  { hidden = false } = {},
+): BrowserWindow {
   const isDarwin = process.platform === 'darwin'
   const isWindows = process.platform === 'win32'
   const placement = placementFor(restore)
@@ -172,6 +180,7 @@ export function createWindow(restore: SavedWindow | null = lastClosedWindow()): 
   trackWindow(win, restore)
 
   win.once('ready-to-show', () => {
+    if (hidden) return
     if (placement.maximized) win.maximize()
     win.show()
     if (placement.fullScreen) win.setFullScreen(true)
@@ -179,22 +188,14 @@ export function createWindow(restore: SavedWindow | null = lastClosedWindow()): 
     if (isDev) console.log('[nuphos-dev] electron window opened')
   })
   win.on('focus', () => rememberAppWindowFocus(win))
-  win.on('closed', () => {
-    forgetAppWindow(win)
-    // These teardown APIs are global (they close every active session, not
-    // just this window's), so running them per-window would drop sessions
-    // still in use by other open windows. On macOS, closing the final window
-    // doesn't quit the app (before-quit won't fire), so tear the global
-    // streams down here once the last tracked window is gone — otherwise their
-    // websockets (and the remote exec shells behind them) would outlive the UI.
-    if (appWindows.size === 0) {
-      k8s.stopAllPortForwards()
-      terminal.closeAllSshSessions()
-      podExec.closeAllPodExecSessions()
-      // Where the last window quits the app, an agent's hidden tab would keep it running.
-      if (process.platform !== 'darwin') closeBrowserTabs()
-    }
+  // A Mac app outlives its last window, so closing that one hides it: the agents' browser tabs in
+  // its dock, and their sign-ins, live on, and clicking the app in the Dock shows it again.
+  win.on('close', (event) => {
+    if (process.platform !== 'darwin' || isAppQuitting() || appWindows.size > 1) return
+    event.preventDefault()
+    win.hide()
   })
+  win.on('closed', () => forgetAppWindow(win))
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     openExternal(url).catch((e: unknown) => {
@@ -204,7 +205,7 @@ export function createWindow(restore: SavedWindow | null = lastClosedWindow()): 
     return { action: 'deny' }
   })
 
-  guardFilePreviewFrames(win.webContents)
+  guardFrames(win.webContents)
 
   win.webContents.on('did-fail-load', (_e, code, desc, url) => {
     console.error('[did-fail-load]', code, desc, url)

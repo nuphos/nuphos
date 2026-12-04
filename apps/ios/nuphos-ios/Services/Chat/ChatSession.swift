@@ -35,6 +35,10 @@ final class ChatSession {
     var ownsChat: Bool { loaded && isOwner && !readOnly }
     private(set) var readOnly = false
     private(set) var loaded = false
+    /// On screen is the read this device kept, until a read of the server's lands: `load()`'s,
+    /// or the idle poll's when that one is slow or failed. Nothing can be sent until then,
+    /// so the kept read is never built on or written back.
+    private(set) var fromDevice = false
     private(set) var loadError: String?
     /// The user asked for the stream to stop; suppresses error copy.
     private(set) var stoppedByUser = false
@@ -83,9 +87,14 @@ final class ChatSession {
     private(set) var sessionConfig: SessionConfigState?
     private(set) var sessionConfigError: String?
     private(set) var sessionConfigSaving = false
-    private(set) var pendingModelSettings: [String: String] = [:]
+    /// Choices held until the reply ends. Kept on disk, so quitting before then does not drop them (#5613).
+    private(set) var pendingModelSettings: [String: String] = [:] {
+        didSet {
+            guard pendingModelSettings != oldValue, let data = try? JSONEncoder().encode(pendingModelSettings) else { return }
+            LaunchCache.storeChat(data, as: "\(sessionId).model", token: token)
+        }
+    }
     private var sessionConfigRequest = UUID()
-    private var sessionConfigReading = false
 
     private(set) var initialModelTitle: String?
     /// Settings picked before this conversation existed; the first message carries them.
@@ -174,7 +183,7 @@ final class ChatSession {
     var canSteer: Bool { !readOnly && isNativeRuntime && allows("steer") && !allows("reply") && !steeringPending }
     var canReply: Bool { !readOnly && (!isNativeRuntime || allows("reply")) }
     var canCancel: Bool { !readOnly && !isStopping && (isNativeRuntime ? allows("cancel") : transportStreaming) }
-    var canSubmit: Bool { loaded && loadError == nil && !readOnly && failedSubmission == nil && !submitting && !awaitingAdmission && !steeringPending && (!isNativeRuntime || isNew || allows("send") || canReply || canSteer || runtimeMayAcceptLater) }
+    var canSubmit: Bool { loaded && !fromDevice && loadError == nil && !readOnly && failedSubmission == nil && !submitting && !awaitingAdmission && !steeringPending && (!isNativeRuntime || isNew || allows("send") || canReply || canSteer || runtimeMayAcceptLater) }
     /// A message the agent cannot take now still goes: it waits in the
     /// session queue, as on Desktop.
     private var runtimeMayAcceptLater: Bool { runtimeObservation?.mayAcceptLater ?? true }
@@ -182,6 +191,8 @@ final class ChatSession {
     var sendQueues: Bool { isNativeRuntime && !isNew && !allows("send") && !canReply && !canSteer && runtimeMayAcceptLater }
     /// This person's messages waiting in the session queue, in the order they run.
     private(set) var serverQueued: [AgentChatAPI.QueuedMessage] = []
+    /// The agent's usage limit holding the queue, as the last read of it said.
+    private(set) var queueHold: AgentChatAPI.QueueHold?
     /// Queued messages being steered into the running turn.
     private(set) var steeringQueued: Set<String> = []
     private func allows(_ action: String) -> Bool { runtimeObservation?.allows(action) == true }
@@ -251,7 +262,6 @@ final class ChatSession {
 
     // MARK: - Private
 
-    @ObservationIgnored var admissionCheck: (() throws -> Void)?
     private let token: String
     private var streamTask: Task<Void, Never>?
     /// The stream only follows a run already going, so nothing is lost by closing it.
@@ -318,22 +328,26 @@ final class ChatSession {
         backlogFlushTask = nil
     }
 
-    /// A run we aborted; the idle poll must not re-attach to it.
-    private var lastStoppedStreamId: String?
+    /// A run we aborted, or one whose stream ended or is gone. The conversation
+    /// can go on naming it as active; neither the idle poll nor a reread
+    /// attaches to it again, or each attach would end the same way (#5248).
+    /// A connection that failed says nothing about the run, so it stays followable.
+    private var endedStreamId: String?
     /// The server said it owns this transcript (native runtime or Slack);
     /// PUTs are pointless from then on.
     private var transcriptOwnedByServer = false
 
-    /// `agentRuntime` / `runtimeLabel` are what the list already knows about
-    /// the conversation; carrying them in means the chat can say which agent
-    /// answers before its detail arrives. `load()` refines them.
+    /// `agentRuntime` / `runtimeLabel` / `isBot` are what the list already knows
+    /// about the conversation; carrying them in means the chat can say which agent
+    /// answers before its detail arrives, or if it never does. `load()` refines them.
     init(
         token: String,
         teamId: String,
         sessionId: String = UUID().uuidString.lowercased(),
         title: String = String(localized: "New task"),
         agentRuntime: String? = nil,
-        runtimeLabel: String? = nil
+        runtimeLabel: String? = nil,
+        isBot: Bool = false
     ) {
         self.token = token
         observations = RuntimeObservations.forAccount(token)
@@ -342,6 +356,20 @@ final class ChatSession {
         self.title = title
         self.agentRuntime = agentRuntime
         self.runtimeLabel = runtimeLabel
+        self.isBot = isBot
+        // The chat opens on its last read, as a messaging app does; `load()` reads it again.
+        if let cached = NuphosAPI.cachedConversationDetail(token: token, sessionId: sessionId) {
+            adopt(cached)
+            messages = cached.messages
+            loaded = true
+            fromDevice = true
+            // What the server sent is never written back to it.
+            lastSyncedSignature = signature()
+        }
+        if let data = LaunchCache.chat("\(sessionId).model", token: token),
+           let pending = try? JSONDecoder().decode([String: String].self, from: data) {
+            pendingModelSettings = pending
+        }
     }
 
     /// A brand-new conversation, not yet known to the server.
@@ -367,32 +395,27 @@ final class ChatSession {
     /// Loads the tail of an existing conversation; if a reply is still
     /// running on the server, attaches to it.
     func load() async {
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
+        // A reread that lands after this chat sent or changed is stale.
+        let shown = loaded ? signature() : nil
         do {
             let observedAt = ProcessInfo.processInfo.systemUptime
             let detail = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId)
+            if let shown, streaming || signature() != shown { return }
+            fromDevice = false
             serverTail = ServerTail(detail)
-            // A link can name a chat; the app shows it as one, not as an agent.
-            isChannel = detail.isChannel
-            isBot = detail.avatar != nil && !detail.isChannel
-            shareable = detail.shareable ?? !isBot
+            adopt(detail)
             var msgs = detail.messages
-            baseIndex = detail.messagesFirstIndex ?? 0
-            readOnly = detail.readOnly ?? true
-            isOwner = detail.isOwner ?? false
-            manages = detail.canManage ?? isOwner
-            archives = detail.canArchive ?? manages
-            adoptRuntime(from: detail)
             receiveRuntime(detail.runtimeState, observedAt: observedAt)
             Task { await refreshQueue() }
-            followsBot = detail.followsBot
-            // Nothing stored is stored too: the server reads every kind left unset as team-wide (#4034).
-            credentialAccess = CredentialSelection(json: detail.credentialAccess ?? .object([:]))
             Task { [weak self] in
                 guard let self, canManage, let bypass = try? await AgentChatAPI.bypass(token: token, sessionId: sessionId) else { return }
                 permissionMode = bypass ? .bypass : .auto
             }
 
-            if let run = detail.activeRun {
+            if let run = detail.activeRun, run.streamId != endedStreamId {
                 // Whatever assistant content is stored may be stale; the
                 // replay from frame 0 rebuilds it.
                 if !isNativeRuntime, let lastUser = msgs.lastIndex(where: { $0.role == .user }) {
@@ -400,7 +423,8 @@ final class ChatSession {
                 }
                 messages = msgs
                 loaded = true
-                awaitingReplay = true
+                // Only a chat with nothing on screen yet waits for the replay to show.
+                awaitingReplay = shown == nil
                 startTurn(TurnOptions(streamId: run.streamId, explicitResume: true, resumeFrom: 0))
                 // A replay that never arrives must not hide the chat for good.
                 Task { [weak self] in
@@ -415,9 +439,42 @@ final class ChatSession {
             Task { await refreshResourcesAndDownloads() }
             if isNativeRuntime, !transportStreaming { Task { await refreshSessionConfig() } }
         } catch {
+            // A failed reread keeps the transcript already shown.
+            guard !loaded else { return }
             loadError = error.localizedDescription
             loaded = true
         }
+    }
+
+    /// What a read says about the conversation, short of acting on it: the read
+    /// itself and the last one kept on this device both show it so.
+    private func adopt(_ detail: AgentConversationDetail) {
+        // A link can name a chat; the app shows it as one, not as an agent.
+        isChannel = detail.isChannel
+        isBot = detail.avatar != nil && !detail.isChannel
+        shareable = detail.shareable ?? !isBot
+        baseIndex = detail.messagesFirstIndex ?? 0
+        readOnly = detail.readOnly ?? true
+        isOwner = detail.isOwner ?? false
+        manages = detail.canManage ?? isOwner
+        archives = detail.canArchive ?? manages
+        adoptRuntime(from: detail)
+        followsBot = detail.followsBot
+        // Nothing stored is stored too: the server reads every kind left unset as team-wide (#4034).
+        credentialAccess = CredentialSelection(json: detail.credentialAccess ?? .object([:]))
+    }
+
+    /// One read at a time: a second one would replay the same run again.
+    private var loading = false
+
+    /// A turn this device started is still streaming into this session.
+    var streaming: Bool { streamTask != nil || submitting }
+
+    /// A reopened chat keeps showing what it has while this reads it again,
+    /// unless its own turn is still streaming into it.
+    func revalidate() async {
+        guard !streaming else { return }
+        await load()
     }
 
     // MARK: - Sending
@@ -491,12 +548,11 @@ final class ChatSession {
         let progress = sending!.progress
         sending?.task = Task {
             do {
-                try await SubmissionAdmission.prepare(check: admissionCheck) {
-                    if !uploads.isEmpty {
-                        let upload = try await WorkspaceAPI.upload(token: token, team: teamId, attachments: uploads, progress: progress)
-                        parts.append(isNativeRuntime ? upload.part : .text(.init(text: upload.instruction, state: .done)))
-                    }
+                if !uploads.isEmpty {
+                    let upload = try await WorkspaceAPI.upload(token: token, team: teamId, attachments: uploads, progress: progress)
+                    parts.append(isNativeRuntime ? upload.part : .text(.init(text: upload.instruction, state: .done)))
                 }
+                try Task.checkCancellation()
                 sending = nil
                 let message = ChatMessage(role: .user, parts: parts)
                 await dispatch(message, title: trimmed.isEmpty ? (attachments.first?.name ?? "Attachment") : trimmed,
@@ -565,9 +621,10 @@ final class ChatSession {
     /// took back, and shows what still waits after a relaunch.
     func refreshQueue() async {
         guard isNativeRuntime, !isNew,
-              let items = try? await AgentChatAPI.queue(token: token, teamId: teamId, sessionId: sessionId) else { return }
-        let mine = items.filter(\.mine)
+              let queue = try? await AgentChatAPI.queue(token: token, teamId: teamId, sessionId: sessionId) else { return }
+        let mine = queue.messages.filter(\.mine)
         if mine != serverQueued { serverQueued = mine }
+        if queue.held != queueHold { queueHold = queue.held }
     }
 
     /// Takes a waiting message back off the queue. Its turn may already have
@@ -643,11 +700,9 @@ final class ChatSession {
 
     func refreshSessionConfig() async {
         // Reading model settings is allowed for conversation participants; writes remain owner-only.
-        guard loaded, (!isNew || isBot), isNativeRuntime, !sessionConfigSaving, !sessionConfigReading else { return }
+        guard !isNew || isBot, isNativeRuntime, !sessionConfigSaving else { return }
         let request = UUID()
         sessionConfigRequest = request
-        sessionConfigReading = true
-        defer { sessionConfigReading = false }
         do {
             let incoming = try await AgentChatAPI.sessionConfig(token: token, teamId: teamId, sessionId: sessionId)
             guard sessionConfigRequest == request else { return }
@@ -728,11 +783,7 @@ final class ChatSession {
     }
 
     func access<B: Encodable>(_ method: String, _ path: String = "participants", body: B?) async throws -> SessionAccess {
-        let data = try await AgentChatAPI.send(
-            method, "agent/conversations/\(sessionId)/\(path)",
-            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: body, timeout: 12
-        )
-        return try JSONDecoder().decode(SessionAccess.self, from: data)
+        try await AgentChatAPI.access(method, path, body: body, token: token, teamId: teamId, sessionId: sessionId)
     }
 
     /// Asks whoever can sign this conversation's agent in; answers with whom it asked.
@@ -890,7 +941,7 @@ final class ChatSession {
         phaseLabel = "Stopping…"
         queued = []
         guard let streamId = currentStreamId else { forceLocalStop(); return }
-        lastStoppedStreamId = streamId
+        endedStreamId = streamId
         Task { [weak self] in
             guard let self else { return }
             let status = await AgentChatAPI.abort(token: token, streamId: streamId)
@@ -956,9 +1007,9 @@ final class ChatSession {
         var autoResumable: Bool { reason == "model-silence" || reason == "tool-execution-timeout" }
     }
 
-    /// The chat left the screen. Each open builds a new session, so a stream
-    /// left following a run here is never read again; the next open replays
-    /// the run. A turn this device started keeps its stream until it ends.
+    /// The chat left the screen. A stream left following a run here is not
+    /// read off screen; the next open reads the conversation again and
+    /// replays the run. A turn this device started keeps its stream until it ends.
     func leave() {
         guard following else { return }
         streamTask?.cancel()
@@ -984,6 +1035,7 @@ final class ChatSession {
             while true {
                 let result = await runTurn(options)
                 guard !Task.isCancelled, currentStreamId == options.streamId else { return }
+                if case .completed = result { endedStreamId = options.streamId }
                 switch result {
                 case .aborted:
                     // A cancelled URL request without task cancellation is only a lost subscription.
@@ -1088,6 +1140,7 @@ final class ChatSession {
 
     private func adoptTranscript(from detail: AgentConversationDetail) {
         serverTail = ServerTail(detail)
+        fromDevice = false
         let serverTotal = (detail.messagesFirstIndex ?? 0) + detail.messages.count
         let localTotal = baseIndex + messages.count
         guard serverTotal >= localTotal, !detail.messages.isEmpty else { return }
@@ -1148,16 +1201,17 @@ final class ChatSession {
             // tail (hundreds of KB, decoded on the main thread) is read only
             // when the conversation moved or a run is live.
             guard let head = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId, tail: 1, displayed: false) else { continue }
-            let moved = head.activeRun != nil || ServerTail(head) != serverTail
+            let moved = (head.activeRun.map { $0.streamId != endedStreamId } ?? false) || ServerTail(head) != serverTail
             guard let detail = moved ? try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) : head else { continue }
             guard !Task.isCancelled else { return }
             receiveRuntime(detail.runtimeState, observedAt: observedAt)
             adoptRuntime(from: detail)
-            // A waiting message leaves the strip once its turn starts.
-            if !serverQueued.isEmpty { await refreshQueue() }
+            // A waiting message leaves the strip once its turn starts, and a usage hold once it lifts.
+            // A Trigger's turn can be held before it shows here, so a moved transcript reads it too.
+            if moved || !serverQueued.isEmpty || queueHold != nil { await refreshQueue() }
             if !pendingModelSettings.isEmpty { await refreshSessionConfig() }
             guard moved, !submitting, attachedStreamId == attached else { continue }
-            let follow = RuntimeTranscript.runToFollow(active: detail.activeRun?.streamId, attached: attached, stopped: lastStoppedStreamId)
+            let follow = RuntimeTranscript.runToFollow(active: detail.activeRun?.streamId, attached: attached, stopped: endedStreamId)
             let mayMove = attached == nil ? signature() == previousSignature : isNativeRuntime && !awaitingAdmission
             if let follow, mayMove {
                 RuntimeTranscript.adopt(
@@ -1236,7 +1290,6 @@ final class ChatSession {
             do {
                 defer { applyFrames(backlog.flush()) }
                 try Task.checkCancellation()
-                try admissionCheck?()
                 let request = try AgentChatAPI.chatRequest(token: token, body: body)
                 debugLog("POST /agent/chat stream=\(options.streamId.prefix(8)) resume=\(shouldResume) from=\(resumeFrom) msgs=\(window.messages.count) base=\(window.baseIndex)")
                 for try await event in SSEClient.events(for: request) {
@@ -1252,6 +1305,7 @@ final class ChatSession {
                     resumeFrom += 1
                     if type == "error" {
                         let code = frame["errorCode"]?.stringValue
+                        if code == "stream_unresumable" { endedStreamId = options.streamId }
                         if code == "stream_unresumable", sawTurnComplete { continue }
                         lastErrorText = frame["errorText"]?.stringValue ?? "The agent hit an error."
                         // A signed-out or out-of-usage agent runtime is not transient:
@@ -1348,6 +1402,7 @@ final class ChatSession {
                     await adoptServerTranscript()
                     return .failed("This task changed elsewhere and was reloaded. Retry to send your message.")
                 default:
+                    if case .streamNotResumable = conflict { endedStreamId = options.streamId }
                     // Only a send the server refused, never one it queued or already runs.
                     if !accepted && !shouldResume && reconnects == 0 { rejectUnadmittedSubmission(options.submission) }
                     return .failed(conflict.localizedDescription)

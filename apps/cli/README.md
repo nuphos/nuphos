@@ -81,6 +81,7 @@ nuphos agents NAME --login                   # sign an existing runtime in
 nuphos bots                                  # list your Bots in the team
 nuphos bots NAME --create [--avatar A]       # create a Bot; it runs with Full Access
 nuphos bots NAME --create --agent RUNTIME    # ... on a chosen runtime
+nuphos bots NAME --token                     # a token a script reads and posts with as NAME, in its channels only
 nuphos model                                 # list the runtime's models
 nuphos model [VALUE] [--effort E] --session ID
 nuphos stop --session ID
@@ -88,6 +89,7 @@ nuphos vault enroll [--name N]               # add this device to your end-to-en
 nuphos vault devices | approve ID | remove-device ID
 echo -n "..." | nuphos vault set NAME        # save an item; the value comes from stdin
 nuphos vault get NAME | list | rm NAME
+nuphos vault get NAME --computer [--user ID]  # on a computer added from Desktop's "Add to Vault", once approved
 nuphos login | logout
 nuphos login --device                        # sign in with a code approved on another device
 nuphos login --token -                       # an agent token from nuphos.ai/settings/tokens, on stdin
@@ -119,6 +121,12 @@ shown. `nuphos agent` runs as a LaunchAgent in that desktop, also when started
 over SSH while someone is signed in (see below). On a Mac
 without a display, approve the two prompts once through the built-in Screen
 Sharing.
+
+On Linux, `nuphos agent` runs one desktop for the computer, shared by all of its
+conversations, when `Xvnc`, `xfce4-session` and `open-computer-use` are on
+`PATH`. Otherwise, on an X11 session with TigerVNC's `x0vncserver` on `PATH`, it
+hands this computer's own screen over the same way; Wayland is not supported
+yet. On Windows, only the desktop app hands the screen over, not `nuphos agent`.
 
 ### On a server
 

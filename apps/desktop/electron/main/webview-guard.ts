@@ -6,6 +6,7 @@ import { app, BrowserWindow, session } from 'electron'
 import { guardBrowserDownloads } from './browser-downloads.ts'
 import { CHANGELOG_PAGE_PREFIX } from './changelog-feed.ts'
 import { saveAgentDownload } from './local-runtime/agent-downloads.ts'
+import { opensHiddenPopups } from './local-runtime/browser-tabs.ts'
 import { openExternal } from './open-external.ts'
 
 function isHttp(url: string) {
@@ -30,12 +31,12 @@ function isPopup(url: string, disposition: string) {
 }
 
 /**
- * A popup sits above the window that opened it. A hidden agent tab's popup stays
- * hidden instead, as a tab of its own (browser-tabs.ts), until it or its tab is shown;
- * transparent until its first paint, like that tab.
+ * A popup sits above the window that opened it. The popup of an agent's tab the person is not
+ * looking at, or of a hidden window, stays hidden instead, as a tab of its own (browser-tabs.ts),
+ * until it or its tab is shown; transparent until its first paint, so it never flashes.
  */
-function popupPlacement(opener: BrowserWindow | null) {
-  return opener?.isVisible() === false
+function popupPlacement(opener: BrowserWindow | null, hidden: boolean) {
+  return hidden || opener?.isVisible() === false
     ? { show: false, opacity: 0 }
     : { parent: opener ?? undefined }
 }
@@ -46,6 +47,9 @@ function openExternally(url: string) {
   })
 }
 
+/** What `navigator.clipboard.writeText` asks for; Chrome grants it without a prompt. */
+const CLIPBOARD_WRITE = 'clipboard-sanitized-write'
+
 const isExtensionPage = (url: string) => url.startsWith('chrome-extension://')
 
 /**
@@ -55,10 +59,16 @@ const isExtensionPage = (url: string) => url.startsWith('chrome-extension://')
 export function initWebviewGuard() {
   const browserSession = session.fromPartition('persist:browser')
 
-  // Remote pages cannot gain device, clipboard, or other permissions implicitly.
-  // Keep both paths denied until the browser has an explicit permission UI.
-  browserSession.setPermissionCheckHandler(() => false)
-  browserSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+  // Remote pages cannot gain device, clipboard-read, or other permissions implicitly.
+  // Keep both paths denied until the browser has an explicit permission UI. The one
+  // exception is writing to the clipboard, which Chrome grants every page so a
+  // "Copy" button works: it needs a click and never reveals what is on the clipboard.
+  browserSession.setPermissionCheckHandler(
+    (_contents, permission) => permission === CLIPBOARD_WRITE,
+  )
+  browserSession.setPermissionRequestHandler((_contents, permission, callback) =>
+    callback(permission === CLIPBOARD_WRITE),
+  )
   browserSession.setDevicePermissionHandler(() => false)
   const trackDownloads = guardBrowserDownloads(browserSession, saveAgentDownload)
 
@@ -128,7 +138,10 @@ export function initWebviewGuard() {
         return {
           action: 'allow',
           overrideBrowserWindowOptions: {
-            ...popupPlacement(BrowserWindow.fromWebContents(contents.hostWebContents ?? contents)),
+            ...popupPlacement(
+              BrowserWindow.fromWebContents(contents.hostWebContents ?? contents),
+              opensHiddenPopups(contents),
+            ),
             autoHideMenuBar: true,
             webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
           },

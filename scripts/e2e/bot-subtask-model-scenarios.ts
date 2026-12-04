@@ -28,8 +28,6 @@ export const botSubtaskModelScenarios: Scenario[] = [
 
       await page.getByRole('tab', { name: 'Bots' }).click()
       await bot.click()
-      // The sub-Task's session runs a model the agent's own list never offers.
-      writeFileSync(behind, 'fixture-unlisted')
       rmSync(release, { force: true })
       try {
         await send(page, 'Hand this off E2E_SUBTASK E2E_DELIVERY:unlisted-handoff')
@@ -43,6 +41,16 @@ export const botSubtaskModelScenarios: Scenario[] = [
         await kid.click()
         const chip = page.getByRole('button', { name: /^Model settings/ }).last()
 
+        // #5407: the sub-Task's chip has read its settings, which then change mid-turn: its
+        // session moves to a model the agent's own list never offers, and reports that.
+        await page
+          .getByText('Reply E2E_WAIT_RELEASE E2E_DELIVERY:unlisted-kid', { exact: true })
+          .waitFor()
+        await until(
+          "the running sub-Task's chip to name the model it opened on",
+          async () => (await chip.getAttribute('aria-label')) === 'Model settings: fixture',
+        )
+        writeFileSync(behind, 'fixture-unlisted')
         // #3789: while it still runs, its chip names the model its session reports, not the
         // agent's listed default. The reply is held until the release file exists.
         await until("the running sub-Task's chip to name its model", async () =>
@@ -81,14 +89,22 @@ export const botSubtaskModelScenarios: Scenario[] = [
         rmSync(behind, { force: true })
         rmSync(release, { force: true })
       }
-      // Back in the Bot's chat, where the channel scenarios carry on. The finished sub-Task
-      // leaves the sidebar with no count in its place, so the Bot's name has the row's width.
+      // Back in the Bot's chat, where the channel scenarios carry on. #4602: the sub-Task is
+      // finished, read and no longer open, and still stays under its Bot, past the session
+      // list's 4 s poll. The Bot's row shows no count beside it.
       await bot.click()
-      await kid.waitFor({ state: 'detached' })
       await page.mouse.move(600, 400)
-      await page.waitForTimeout(3_000)
+      await page.waitForTimeout(5_000)
+      if (!(await kid.isVisible())) throw new Error('The finished sub-Task left the Bot tree')
       await light()
       await bots.screenshot({ path: `${artifacts}/bot-row-light.png` })
+      // The tree's fold hides the finished sub-Task and brings it back.
+      await bot.locator('[aria-label="Hide sub-tasks"]').dispatchEvent('click')
+      await kid.waitFor({ state: 'detached' })
+      await light()
+      await bots.screenshot({ path: `${artifacts}/bot-row-folded-light.png` })
+      await bot.locator('[aria-label="Show sub-tasks"]').dispatchEvent('click')
+      await kid.waitFor()
       if (await bots.locator('[title$=" done"]').count())
         throw new Error("The Bot's row still shows a done count")
     },

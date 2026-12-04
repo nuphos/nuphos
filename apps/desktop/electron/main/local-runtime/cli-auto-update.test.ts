@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import {
   autoInstallFiles,
   checkCliUpdate,
+  cliAutoUpdate,
   newerRelease,
   readCliAutoInstall,
   runCliUpdate,
@@ -25,7 +26,7 @@ function deps(overrides: Partial<CliAutoUpdateDeps> = {}) {
     version: '0.22.0',
     home: mkdtempSync(path.join(tmpdir(), 'cli-auto-update-')),
     latest: async () => '0.23.0',
-    busy: () => false,
+    busy: async () => false,
     update: async () => {
       calls.update++
 
@@ -53,7 +54,7 @@ test('a computer with a newer CLI out and no task running updates itself, once',
 
 test('it waits while a task runs, and updates at the first check between turns (#4210)', async () => {
   let running = true
-  const { value, calls } = deps({ busy: () => running })
+  const { value, calls } = deps({ busy: async () => running })
 
   assert.equal(await checkCliUpdate(value), null)
   assert.equal(calls.update, 0)
@@ -105,6 +106,26 @@ test('the switch is on until the card turns it off, and other requests pass thro
   // A broken file reads as the default, on.
   writeFileSync(autoInstallFiles(home).preferences, '{')
   assert.equal(readCliAutoInstall(home).enabled, true)
+})
+
+test('only a host that updates itself reports the switch, not one in the foreground (#4792)', () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'cli-auto-update-'))
+  const status = (env: NodeJS.ProcessEnv) =>
+    cliAutoUpdate(
+      () => 'http://127.0.0.1:1',
+      () => {},
+      env,
+    ).wrap(() => ({}))[0]()
+
+  assert.deepEqual(status({ NUPHOS_AGENT_HOME: home, NUPHOS_CLI_VERSION: '0.22.0' }), {})
+  assert.deepEqual(
+    status({
+      NUPHOS_AGENT_HOME: home,
+      NUPHOS_CLI_VERSION: '0.22.0',
+      NUPHOS_CLI_EXE: '/bin/nuphos',
+    }),
+    { autoInstall: true },
+  )
 })
 
 test('releases compare by number', () => {

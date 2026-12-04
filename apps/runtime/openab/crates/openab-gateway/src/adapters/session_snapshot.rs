@@ -148,6 +148,15 @@ impl SessionSnapshots {
             "idle" | "dormant" | "active" | "unknown" | "interrupted" | "systemError" | "notLoaded"
         ) {
             ("provider_state", format!("Runtime: {provider_state}"))
+        } else if let Some(step) = provider["planStep"].as_str().filter(|_| {
+            // A raw ACP agent can emit a live plan without provider lifecycle metadata.
+            request_pending
+                && operation == "prompt"
+                && provider_state == "idle"
+                && provider["providerDetails"]["source"] == "session_initialized"
+                && tools.is_empty()
+        }) {
+            ("plan", step.to_string())
         } else if request_pending && !executing {
             match provider_state {
                 "idle" if ran => ("finishing", "Finishing the request…".to_string()),
@@ -163,6 +172,21 @@ impl SessionSnapshots {
         } else if executing {
             if let Some(step) = provider["planStep"].as_str() {
                 ("plan", step.to_string())
+            } else if let Some(retry) = provider["activity"].get("retry") {
+                let message = retry["message"]
+                    .as_str()
+                    .unwrap_or("Retrying the model request…");
+                (
+                    "retrying",
+                    match retry["additionalDetails"]
+                        .as_str()
+                        .and_then(|d| d.lines().next())
+                        .filter(|d| !d.is_empty())
+                    {
+                        Some(details) => format!("{message} — {details}"),
+                        None => message.to_string(),
+                    },
+                )
             } else if provider["activity"] == "responding" {
                 ("responding", "Responding…".to_string())
             } else if provider["activity"] == "thinking" {
@@ -326,6 +350,30 @@ mod tests {
         assert_eq!(snapshot["tools"], json!([]));
     }
     #[test]
+    fn a_prompt_plan_is_visible_without_a_provider_lifecycle_extension() {
+        let snapshots = SessionSnapshots::default();
+        let mut provider = json!({
+            "state": "idle", "providerState": "idle", "operation": "prompt",
+            "providerDetails": {"source": "session_initialized"},
+            "planStep": "Inspect fictional project", "tools": {},
+        });
+        let live = snapshots.project("raw", provider.clone(), true);
+        assert_eq!(live["providerState"], "idle");
+        assert_eq!(live["phase"], "plan");
+        assert_eq!(live["label"], "Inspect fictional project");
+        assert_eq!(live["tools"], json!([]));
+        assert_eq!(
+            snapshots.project("raw", provider.clone(), false)["phase"],
+            "finishing"
+        );
+
+        provider["providerDetails"] = json!({"state": "idle"});
+        assert_eq!(
+            snapshots.project("raw", provider, true)["phase"],
+            "starting"
+        );
+    }
+    #[test]
     fn owed_continuation_does_not_block_a_person() {
         let owed = SessionSnapshots::default().project(
             "a",
@@ -403,6 +451,22 @@ mod tests {
         );
         assert_eq!(registered["label"], "Waiting for approval");
         assert_eq!(registered["actions"]["reply"], true);
+    }
+    #[test]
+    fn a_model_retry_is_shown_instead_of_working() {
+        let retrying = SessionSnapshots::default().project(
+            "a",
+            json!({"state":"active","operation":"prompt","activity":{"retry":{
+                "message":"Reconnecting... 3/5",
+                "additionalDetails":"Selected model is at capacity. Please try a different model.\nRequest id: fictional-1"
+            }}}),
+            true,
+        );
+        assert_eq!(retrying["phase"], "retrying");
+        assert_eq!(
+            retrying["label"],
+            "Reconnecting... 3/5 — Selected model is at capacity. Please try a different model."
+        );
     }
     #[test]
     fn cancel_and_unfamiliar_states_are_never_hidden() {

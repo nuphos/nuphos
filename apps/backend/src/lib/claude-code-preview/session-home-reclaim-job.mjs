@@ -19,9 +19,15 @@ const { sessionId, epoch } = JSON.parse(
 )
 if (typeof sessionId !== 'string' || !sessionId.trim()) process.exit(2)
 if (epoch !== undefined && (!Number.isSafeInteger(epoch) || epoch < 0)) process.exit(2)
-const generation = epoch === undefined || epoch === 0 ? '' : `.g-${epoch}`
-const id = createHash('sha256').update(sessionId).digest('hex') + generation
-const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// Every generation up to this one (<hash>, <hash>.g-1 …), the owner's and each
+// teammate's: the Task has moved off all of them, and a computer from before
+// generations ran a restored Task's turns in the first one (#4473). A later
+// generation is a restored Task's and stays.
+const ours = new RegExp(
+  '^(' +
+    createHash('sha256').update(sessionId).digest('hex') +
+    '(?:\\.g-([1-9][0-9]*))?(?:\\.[0-9a-f]{64})?)(\\.reclaim-([0-9]+)-.*)?$',
+)
 const homes = path.join(os.homedir(), '.nuphos', 'session-homes')
 let unreadable
 const done = (result) => {
@@ -106,7 +112,10 @@ const inUse = async (dir, byHome) => {
     // No working directory: the process has exited, possibly an unreaped
     // zombie whose environ is unreadable. An unreadable process in the
     // runtime's tree counts as a user, since keeping a home is always safe;
-    // one outside it (a host's systemd --user) is not a session.
+    // one outside it (a host's systemd --user) is not a session, and neither
+    // is one that exits during the scan: its environ stops being readable
+    // before its working directory does, and by then it is gone or flagged
+    // PF_EXITING (0x4, the ninth field of /proc/<pid>/stat).
     const cwd = await fs
       .readlink('/proc/' + pid + '/cwd')
       .catch((err) => (err.code === 'ENOENT' || err.code === 'ESRCH' ? null : ''))
@@ -114,6 +123,8 @@ const inUse = async (dir, byHome) => {
     const env = await fs.readFile('/proc/' + pid + '/environ', 'utf8').catch(() => null)
     if (env === null || cwd === '') {
       if (!inTree) continue
+      const stat = await fs.readFile('/proc/' + pid + '/stat', 'utf8').catch(() => '')
+      if (!stat || stat.slice(stat.lastIndexOf(')') + 2).split(' ')[6] & 4) continue
       const comm = await fs.readFile('/proc/' + pid + '/comm', 'utf8').catch(() => '?')
       unreadable = pid + ' ' + comm.trim()
       return true
@@ -123,16 +134,16 @@ const inUse = async (dir, byHome) => {
   }
   return false
 }
-const names = await fs.readdir(homes).catch(() => [])
+const matches = (await fs.readdir(homes).catch(() => []))
+  .map((name) => ours.exec(name))
+  .filter((match) => match && Number(match[2] ?? 0) <= (epoch ?? 0))
 // A job killed during the rm, or a failed rename back, leaves a home's
 // <home>.reclaim-<ms>-* behind; its next reclaim removes it once nothing uses it.
 // One younger than any job may still belong to a running job, so it waits.
-const leftover = new RegExp('^(' + escapedId + '(?:\\.[0-9a-f]{64})?)\\.reclaim-([0-9]+)-')
-for (const name of names) {
-  const match = leftover.exec(name)
-  if (!match || !(Date.now() - Number(match[2]) > 10 * 60_000)) continue
+for (const [name, home, , leftover, ms] of matches) {
+  if (!leftover || !(Date.now() - Number(ms) > 10 * 60_000)) continue
   const left = path.join(homes, name)
-  if (!(await inUse(left, path.join(homes, match[1]))))
+  if (!(await inUse(left, path.join(homes, home))))
     await fs.rm(left, { recursive: true, force: true }).catch(() => {})
 }
 const reclaim = async (home) => {
@@ -154,9 +165,7 @@ const reclaim = async (home) => {
   await fs.rm(aside, { recursive: true, force: true })
   return 'removed'
 }
-const teammates = names.filter((name) =>
-  new RegExp('^' + escapedId + '\\.[0-9a-f]{64}$').test(name),
-)
 const results = []
-for (const name of [id, ...teammates]) results.push(await reclaim(path.join(homes, name)))
+for (const [name, , , leftover] of matches)
+  if (!leftover) results.push(await reclaim(path.join(homes, name)))
 done(results.includes('in_use') ? 'in_use' : results.includes('removed') ? 'removed' : 'absent')

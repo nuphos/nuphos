@@ -1,12 +1,20 @@
 import SwiftUI
 
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
-/// the order of the favorites Desktop shares. A face carries its row's most
-/// pressing state.
+/// the order of the favorites Desktop shares. A face with a question or an
+/// unread reply says its newest post in a bubble, unless it is the viewer's
+/// own; then the face carries a dot, as Desktop's `PinMark`. Of two adjacent
+/// bubbles, one drops over the lower half of its face, as iMessage staggers them.
 struct PinShelf: View {
     let pins: [AgentConversation]
     let open: (AgentConversation) -> Void
     @Environment(AgentStore.self) private var store
+
+    /// Room above a face for its bubble, and how far the bubble's tail reaches into the face.
+    static let lane: CGFloat = 22
+    static let overlap: CGFloat = 21
+    private static let tile: CGFloat = 76
+    private static let pitch: CGFloat = 92
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -18,9 +26,40 @@ struct PinShelf: View {
                         accessibilityLabel: store.title(of: row), accessibilityValue: statusLabel(row),
                         unpinTitle: row.isBot || row.botId != nil ? String(localized: "Unpin Bot") : String(localized: "Unpin"),
                         open: { open(row) }, unpin: { Task { await store.setPinned(false, row) } })
-                        .frame(width: 76, height: 100)
+                        .frame(width: Self.tile, height: 100 + Self.lane)
 
                 }
+            }
+            // Over every face, so a bubble may cover the top of a free neighbour,
+            // and a lower bubble the lower half of the faces under it.
+            .overlay(alignment: .topLeading) {
+                let faces = pins.map(bubbled)
+                // A face with a dot keeps its column, as Desktop's `bubbleSpan`, so no bubble hides the dot.
+                let marked = pins.indices.map { !faces[$0] && [.waiting, .unread].contains(store.pinState(pins[$0])) }
+                let top = Self.lanes(pins.indices.map { faces[$0] ? pressing(pins[$0]) : nil })
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
+                        if faces[i], let last = row.lastMessage {
+                            // Each lane lends room on its own: a bubble in the other lane leaves this one free.
+                            let peers = faces.indices.map { marked[$0] || faces[$0] && top[$0] == top[i] }
+                            let before = Self.reach(peers, i, -1)
+                            let after = Self.reach(peers, i, 1)
+                            PinBubble(text: last.text, waiting: store.pinState(row) == .waiting, below: !top[i],
+                                      center: before + Self.tile / 2, roomy: before + after > 12)
+                                // A lower bubble ends 2pt above the name: face 64, spacing 6.
+                                .frame(width: before + Self.tile + after, height: Self.lane + (top[i] ? Self.overlap : 68))
+                                .offset(x: CGFloat(i) * Self.pitch - before)
+                        } else if marked[i] {
+                            let waiting = store.pinState(row) == .waiting
+                            ListRowMetrics.dot(waiting ? Theme.attention : Theme.unread)
+                                .accessibilityElement()
+                                .accessibilityLabel(waiting ? String(localized: "Needs your input") : String(localized: "Unread reply"))
+                                .accessibilityIdentifier("PinMark-\(row.sessionId)")
+                                .offset(x: CGFloat(i) * Self.pitch + Self.tile - 12, y: Self.lane)
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
             }
             .padding(.horizontal, 16)
         }
@@ -29,21 +68,44 @@ struct PinShelf: View {
         .accessibilityIdentifier("PinnedBotsShelf")
     }
 
+    /// How far a bubble may reach past its tile on one side. A neighbour with
+    /// nothing on its face lends its whole pitch, shared half and half with a
+    /// bubble beyond it; otherwise the bubble keeps its 6pt edge.
+    static func reach(_ faces: [Bool], _ i: Int, _ dir: Int) -> CGFloat {
+        let edge: CGFloat = 6, next = i + dir
+        guard faces.indices.contains(next), !faces[next] else { return edge }
+        return faces.indices.contains(next + dir) && faces[next + dir] ? pitch / 2 + edge : pitch
+    }
+
+    /// Which bubbles sit above their face. A bubble alone does; in a run of
+    /// adjacent bubbles the most pressing one does and the rest alternate
+    /// outward from it, below and above. Nil is a face without a bubble.
+    static func lanes(_ pressing: [Date?]) -> [Bool] {
+        var top = pressing.map { _ in true }
+        var start = 0
+        while start < pressing.count {
+            guard pressing[start] != nil else { start += 1; continue }
+            var end = start
+            while end + 1 < pressing.count, pressing[end + 1] != nil { end += 1 }
+            let anchor = (start...end).max { pressing[$0]! < pressing[$1]! }!
+            for k in start...end { top[k] = (k - anchor).isMultiple(of: 2) }
+            start = end + 1
+        }
+        return top
+    }
+
+    /// A question waiting on you comes first, then the newest post.
+    private func pressing(_ row: AgentConversation) -> Date {
+        store.pinState(row) == .waiting ? .distantFuture : row.lastActiveAt
+    }
+
     private func tile(_ row: AgentConversation) -> some View {
         let title = store.title(of: row)
         return VStack(spacing: 6) {
-            Group {
-                if row.isChannel {
-                    ChatIcon(faces: row.faces ?? [], title: title, size: 64)
-                } else {
-                    AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if let color = status(row) {
-                    Circle().fill(color).frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(Theme.canvas, lineWidth: 2))
-                }
+            if row.isChannel {
+                ChatIcon(faces: row.faces ?? [], title: title, size: 64)
+            } else {
+                AgentAvatar(agentId: row.sessionId, runtime: row.agentRuntime, size: 64)
             }
             Text(title)
                 .font(Theme.Text.caption)
@@ -51,29 +113,104 @@ struct PinShelf: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
         }
-        .frame(width: 76, alignment: .top)
-        .frame(minHeight: 100, alignment: .top)
+        .padding(.top, Self.lane)
+        .frame(width: Self.tile, alignment: .top)
+        .frame(minHeight: 100 + Self.lane, alignment: .top)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
     private func statusLabel(_ row: AgentConversation) -> String {
-        let bot = row.isBot ? row : store.bot(of: row)
-        let runs = bot.map { [$0] + store.threads(of: $0) } ?? []
-        if runs.contains(where: \.isWaiting) { return String(localized: "Needs your input") }
-        if runs.contains(where: store.inTurn) { return String(localized: "Running") }
-        let team = row.teamId ?? store.selectedTeam?.id ?? ""
-        return store.unread.contains(team: team, session: row.sessionId) ? String(localized: "Unread posts") : ""
+        switch store.pinState(row) {
+        case .waiting: String(localized: "Needs your input")
+        case .running: String(localized: "Running")
+        case .unread: String(localized: "Unread posts")
+        case .read: ""
+        }
     }
 
-    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
-    private func status(_ row: AgentConversation) -> Color? {
-        let bot = row.isBot ? row : store.bot(of: row)
-        let runs = bot.map { [$0] + store.threads(of: $0) } ?? []
-        if runs.contains(where: \.isWaiting) { return Theme.attention }
-        if runs.contains(where: store.inTurn) { return Theme.warning }
-        let team = row.teamId ?? store.selectedTeam?.id ?? ""
-        return store.unread.contains(team: team, session: row.sessionId) ? Theme.unread : nil
+    /// A question or an unread reply says the newest post over the face, unless it
+    /// is the viewer's own; a turn says nothing.
+    private func bubbled(_ row: AgentConversation) -> Bool {
+        guard [.waiting, .unread].contains(store.pinState(row)), let last = row.lastMessage else { return false }
+        return last.mine != true
+    }
+}
+
+/// The newest post over an unread face, iMessage style: up to two lines, its
+/// tail on the face, its body sliding to stay inside the room it was given.
+private struct PinBubble: View {
+    let text: String
+    let waiting: Bool
+    /// Over the lower half of the face, its tail pointing up.
+    let below: Bool
+    let center: CGFloat
+    /// A neighbour lent its tile, so an attachment can say its name.
+    let roomy: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        BubbleLayout(center: center, below: below) {
+            HStack(alignment: .top, spacing: 4) {
+                if waiting {
+                    Circle().fill(Theme.attention).frame(width: 7, height: 7).padding(.top, 4)
+                }
+                // A post with only files has no text, as the list's preview line.
+                if text.isEmpty {
+                    LucideIcon("paperclip", size: 14).foregroundStyle(Theme.body).padding(.vertical, 0.5)
+                    if roomy { Text("Attachment").foregroundStyle(Theme.body).fixedSize() }
+                } else {
+                    Text(text).foregroundStyle(Theme.heading).lineLimit(2)
+                }
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Theme.raised, in: .rect(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).stroke(Theme.outline, lineWidth: 0.5) }
+            Tail()
+                .fill(Theme.raised)
+                .overlay { Tail(open: true).stroke(Theme.outline, lineWidth: 0.5) }
+                .frame(width: 12, height: 6)
+                .scaleEffect(y: below ? -1 : 1)
+        }
+        .compositingGroup()
+        .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.1), radius: 4, y: 2)
+    }
+}
+
+/// The bubble's tail: a triangle pointing down, or just its two sides.
+private struct Tail: Shape {
+    var open = false
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            if !open { path.closeSubpath() }
+        }
+    }
+}
+
+/// Puts the tail over the face and centres the body above it, or for a lower
+/// bubble ends the body at the bottom with the tail on top, slid to stay inside the bounds.
+private struct BubbleLayout: Layout {
+    let center: CGFloat
+    let below: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let size = subviews[0].sizeThatFits(ProposedViewSize(width: min(168, bounds.width), height: nil))
+        let x = min(max(center - size.width / 2, 0), bounds.width - size.width)
+        // The tail tucks half a point under the body, hiding its outline there.
+        subviews[0].place(at: CGPoint(x: bounds.minX + x, y: bounds.maxY - (below ? 0 : 5.5)), anchor: .bottomLeading,
+                          proposal: ProposedViewSize(size))
+        subviews[1].place(at: CGPoint(x: bounds.minX + center, y: bounds.maxY - (below ? size.height - 0.5 : 0)), anchor: .bottom,
+                          proposal: ProposedViewSize(width: 12, height: 6))
     }
 }
 

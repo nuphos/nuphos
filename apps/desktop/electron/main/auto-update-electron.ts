@@ -52,20 +52,24 @@ export function startAutoInstall(update: {
   if (timer) return
   const idleSeconds = idleThreshold(process.env)
 
-  timer = setInterval(() => {
+  const check = async () => {
+    // Asked of the agents each time: a turn the tunnel lost sight of still counts (#5543).
+    const busy = await taskActivity.refresh()
     const ready = update.ready()
     const install = shouldAutoInstall(
       {
         enabled: readAutoInstall().enabled,
         ready: ready !== null,
         failedBefore: ready?.failedBefore ?? false,
-        busy: taskActivity.busy(),
+        busy,
         idleSeconds: powerMonitor.getSystemIdleTime(),
       },
       idleSeconds,
     )
 
     if (install) update.install()
-  }, AUTO_INSTALL_CHECK_MS)
+  }
+
+  timer = setInterval(() => void check(), AUTO_INSTALL_CHECK_MS)
   timer.unref()
 }

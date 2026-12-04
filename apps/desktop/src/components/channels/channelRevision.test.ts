@@ -39,13 +39,13 @@ test('a new post or member still changes the revision', () => {
   )
 })
 
-test('an opening failure refreshes the chat even before its first message', () => {
-  const failed = {
+test('a new timeline line refreshes the chat even before its first message', () => {
+  const invited = {
     ...probe,
     timelineEvents: [
-      { kind: 'agent_reply_failed', at: '2026-11-07T09:01:00Z', text: 'Could not reply' },
+      { kind: 'participant_invited', at: '2026-11-07T09:01:00Z', text: 'Alice invited Bob' },
     ],
   }
 
-  assert.notEqual(channelRevision(failed), channelRevision(probe))
+  assert.notEqual(channelRevision(invited), channelRevision(probe))
 })

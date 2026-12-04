@@ -1,10 +1,10 @@
+import { emptyNavigation } from '../../../lib/app-routes/parseShared.ts'
+import { navigationFromAppPath } from '../../../lib/appRoutes.ts'
 import {
   dockHistoryKey,
   parseDockHistory,
   readDockHistorySnapshot,
 } from '../../../lib/dockHistory.ts'
-import { emptyNavigation } from '../../../lib/app-routes/parseShared.ts'
-import { navigationFromAppPath } from '../../../lib/appRoutes.ts'
 import { createWorkspaceTabFromNavigation } from '../../workspaceTabFactory.ts'
 import { browserViewId, isWatchedDockTab, setWatchedDockTab } from '../watchedDockTabs.ts'
 
@@ -12,6 +12,7 @@ import { dockMirror } from './dockMirror.ts'
 import { sessionKeyOf } from './workspaceState.ts'
 
 import type { DockMirror } from './dockMirror'
+import type { OpenTabOptions } from './workspaceActions'
 import type { WorkspaceState } from './workspaceState'
 import type { WorkspaceActions } from './workspaceStore'
 
@@ -66,6 +67,15 @@ declare global {
       height: number,
     ) => Promise<number | null>
     nuphosUnwatchDockTab?: (tabId: string) => void
+    /**
+     * An agent's `open` (`browser-tabs.ts`): `url` in a new tab of the conversation's dock,
+     * unseen and kept painting at a desktop's size. Resolves the tab and its page's webContents id.
+     */
+    nuphosOpenAgentTab?: (
+      sessionId: string,
+      teamId: string,
+      url: string,
+    ) => Promise<{ tab: string; id: number } | null>
   }
 }
 
@@ -94,7 +104,12 @@ function closeDockTab(sessionId: string, tabId: string): boolean {
 }
 
 /** Opens a page in the conversation's dock without bringing it on screen; only this team's pages. */
-function openDockTab(sessionId: string, teamId: string, target: OpenTarget): string | null {
+function openDockTab(
+  sessionId: string,
+  teamId: string,
+  target: OpenTarget,
+  options?: OpenTabOptions,
+): string | null {
   const store = storeWithDock(sessionId) ?? [...stores][0]
   const navigation =
     'href' in target
@@ -106,12 +121,18 @@ function openDockTab(sessionId: string, teamId: string, target: OpenTarget): str
   if (!store || navigation?.scope.teamId !== teamId) return null
   const tab = createWorkspaceTabFromNavigation(navigation)
 
-  store.actions.openTabInSession(sessionId, tab)
+  store.actions.openTabInSession(sessionId, tab, options)
 
   return tab.id
 }
 
-async function watchDockTab(sessionId: string, tabId: string, width: number, height: number) {
+async function watchDockTab(
+  sessionId: string,
+  tabId: string,
+  width: number,
+  height: number,
+  agent = false,
+) {
   const store = [...stores].find((candidate) =>
     dockBrowserTabs(candidate.getState(), sessionId).some((tab) => tab.id === tabId),
   )
@@ -119,13 +140,34 @@ async function watchDockTab(sessionId: string, tabId: string, width: number, hei
   // One phone per tab: a second would resize the first's page and end its watch on leaving.
   if (!store || isWatchedDockTab(tabId)) return null
   store.actions.mountTab(sessionId, tabId)
-  setWatchedDockTab(tabId, { width, height, sessionId })
+  setWatchedDockTab(tabId, { width, height, sessionId, agent })
   const id = await browserViewId(tabId, ATTACH_TIMEOUT_MS)
 
   // A page that never attached leaves no watch behind to keep the pane laid out.
   if (id === null) setWatchedDockTab(tabId, null)
 
   return id
+}
+
+/** The page size of an agent's tab, whatever the user's screen: sites lay out for a desktop. */
+const AGENT_PAGE = { width: 1440, height: 900 }
+
+async function openAgentTab(sessionId: string, teamId: string, url: string) {
+  const query = new URLSearchParams({ url })
+  const tab = openDockTab(
+    sessionId,
+    teamId,
+    { href: `/teams/${encodeURIComponent(teamId)}/browser?${query.toString()}` },
+    { background: true },
+  )
+
+  if (!tab) return null
+  const id = await watchDockTab(sessionId, tab, AGENT_PAGE.width, AGENT_PAGE.height, true)
+
+  // A page that never attached is no tab the agent can drive.
+  if (id === null) closeDockTab(sessionId, tab)
+
+  return id === null ? null : { tab, id }
 }
 
 /** Mirrors a pane's docks to the main process, and lets the phone change and watch them, while it is mounted. */
@@ -136,6 +178,7 @@ export function exposeDockBrowserTabs(store: PaneStore): () => void {
   window.nuphosOpenDockTab = openDockTab
   window.nuphosWatchDockTab = watchDockTab
   window.nuphosUnwatchDockTab = (tabId) => setWatchedDockTab(tabId, null)
+  window.nuphosOpenAgentTab = openAgentTab
 
   return () => {
     stores.delete(store)

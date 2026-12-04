@@ -2,12 +2,12 @@ package ai.nuphos.android.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Memory
 import ai.nuphos.android.model.RuntimeIdentity
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,9 +20,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import ai.nuphos.android.model.BotAvatars
+import ai.nuphos.android.model.SenderAvatar
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import ai.nuphos.android.ui.theme.avatarBackground
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
+import ai.nuphos.android.NuphosApplication
 import coil3.svg.SvgDecoder
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -37,23 +45,34 @@ private object AgentImages {
 }
 
 @Composable
-private fun agentImageLoader(): ImageLoader = AgentImages.get(LocalContext.current)
+internal fun agentImageLoader(): ImageLoader = AgentImages.get(LocalContext.current)
 
 /** A Bot wears its face; a Task, or a Bot not seen yet, shows its runtime mark. */
 @Composable
 fun AgentAvatar(sessionId: String, runtime: String?, size: Dp = 36.dp, showBadge: Boolean = true) {
     val loader = agentImageLoader()
-    val face = ai.nuphos.android.model.BotFaces.face(sessionId)
+    val app = LocalContext.current.applicationContext as NuphosApplication
+    val face = if (app.botAvatarsEnabled) ai.nuphos.android.model.BotFaces.face(sessionId) else null
     Box(Modifier.size(size).testTag("agent-identity-avatar"), contentAlignment = Alignment.Center) {
         // A face this build doesn't ship falls back to the one the ID derives, as on iOS and Desktop.
         if (face != null) {
-            // Behind the character, unclipped: a head may break out of the disc.
-            avatarBackground(ai.nuphos.android.model.BotFaces.background(sessionId))?.let { Box(Modifier.size(size).background(it, CircleShape)) }
-            AsyncImage(model = "file:///android_asset/bot-avatars/${BotAvatars.named(face) ?: BotAvatars.file(sessionId)}",
-            imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit,
-            modifier = Modifier.size(size))
-            if (showBadge) Box(Modifier.align(Alignment.BottomEnd)) {
-                AgentRuntimeBadge(runtime, if (size <= 24.dp) 9.dp else 12.dp)
+            // Keep the disc at the requested size and inset only the built-in artwork.
+            Box(Modifier.size(size).background(avatarBackground(ai.nuphos.android.model.BotFaces.background(sessionId)), CircleShape))
+            // A photo the owner uploaded shows as-is, in a circle; until it loads, or if it fails, the derived face.
+            val photo = SenderAvatar.trusted(face)
+            var photoShown by remember(photo) { mutableStateOf(false) }
+            if (!photoShown) AsyncImage(model = "file:///android_asset/bot-avatars/${BotAvatars.named(face) ?: BotAvatars.file(sessionId)}",
+                imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size / 1.18f))
+            if (photo != null) AsyncImage(model = photo, imageLoader = loader, contentDescription = null,
+                contentScale = ContentScale.Crop, onSuccess = { photoShown = true },
+                modifier = Modifier.size(size).clip(CircleShape).alpha(if (photoShown) 1f else 0f).testTag("agent-photo-avatar"))
+            if (showBadge && runtime != null) {
+                val badgeSize = if (size <= 24.dp) 11.dp else if (size < 44.dp) 14.dp else 18.dp
+                // At 45 degrees, the badge center meets the edge of the circle.
+                val offset = badgeSize / 2 - size / 2 + size * 0.3535534f
+                Box(Modifier.align(Alignment.BottomEnd).offset(offset, offset)) {
+                    AgentRuntimeBadge(runtime, badgeSize)
+                }
             }
         } else RuntimeMark(runtime, 20.dp, loader)
     }
@@ -66,12 +85,16 @@ fun BotFace(file: String, size: Dp, modifier: Modifier = Modifier) {
         contentScale = ContentScale.Fit, modifier = modifier.size(size))
 }
 
-/** Decorative mark; the adjacent runtime text supplies the accessible name once. */
+/**
+ * Decorative mark; the adjacent runtime text supplies the accessible name once.
+ * Until the provider is known it holds the same space empty, never a guess.
+ */
 @Composable
 fun RuntimeMark(runtime: String?, size: Dp = 14.dp, loader: ImageLoader = agentImageLoader()) {
     val logo = RuntimeIdentity.logo(runtime)
-    if (logo == null) Icon(if (runtime == "nuphos") Icons.Outlined.ChatBubbleOutline else Icons.Outlined.Memory, null,
+    if (runtime == "nuphos") Icon(Icons.Outlined.ChatBubbleOutline, null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(size).testTag("runtime-provider-mark"))
+    else if (logo == null) Box(Modifier.size(size))
     else AsyncImage(model = "file:///android_asset/agent-logos/$logo.svg", imageLoader = loader,
         contentDescription = null,
         colorFilter = if (RuntimeIdentity.originalColor(runtime)) null else ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),

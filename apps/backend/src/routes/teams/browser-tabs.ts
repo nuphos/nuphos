@@ -1,6 +1,6 @@
 import { upgradeWebSocket } from 'hono/bun'
 
-import { runtimeDesktopEvents } from '@/lib/claude-code-preview/runtime-desktop'
+import { runtimeDesktopEvents } from '@/lib/claude-code-preview/runtime-desktop-stream'
 import {
   browserTabsOf,
   closeSessionDockTab,

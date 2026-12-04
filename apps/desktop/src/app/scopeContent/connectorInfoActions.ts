@@ -189,6 +189,9 @@ export function connectorInfoActions(
       ]
     case 'huawei':
     case 'notion':
+    case 'figma':
+    case 'supabase':
+    case 'vercel':
     case 'upstash':
     case 'trello':
     case 'resend':
@@ -237,6 +240,9 @@ function connectorInfoRow(ctx: ConnectorInfoContext, connectorId: string) {
       secureframeIntegrations: accounts.secureframe,
       sonarqubeIntegrations: accounts.sonarqube,
       notionIntegrations: accounts.notion,
+      figmaIntegrations: accounts.figma,
+      supabaseIntegrations: accounts.supabase,
+      vercelIntegrations: accounts.vercel,
       upstashAccounts: accounts.upstash,
       resendIntegrations: accounts.resend,
       trelloIntegrations: accounts.trello,

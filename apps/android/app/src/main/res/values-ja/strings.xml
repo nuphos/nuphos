@@ -39,4 +39,5 @@
     <string name="deny">拒否</string>
     <string name="auto_mode">自動モード</string>
     <string name="bypass_permissions">権限確認をスキップ</string>
+    <string name="shell_desktop_trackpad">ドラッグでポインタを移動。タップでクリック、2本指でスクロール。</string>
 </resources>

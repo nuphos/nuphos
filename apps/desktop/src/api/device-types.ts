@@ -43,8 +43,18 @@ export type DeviceExecAuditPage = {
 export type CliLoginProvider = 'claude-code' | 'codex'
 
 /** One more agent of a provider on a device. `runtimeId` is the catalog's RuntimeInstance.id. */
+/** A Vault item shared with a computer, by its owner's id and its name. */
+export type VaultRef = { owner: string; item: string }
+
+/** Claude Code tokens shared with a computer via Vault (never values); `current` is the agent's. */
+export type VaultTokens = {
+  vaults: string[]
+  tokens: (VaultRef & { ownerName: string })[]
+  current?: VaultRef | null
+}
+
 export type DeviceAgentInstance = {
-  instanceId: string
+  instanceId?: string // None for the computer's own Antigravity: installed, not added.
   provider: LocalAgentProvider
   label: string
   runtimeId: string
@@ -60,7 +70,6 @@ export type AgentCliStatus =
       version?: string
       loggedIn: boolean | null
       account?: string
-      plan?: string
       /** Signed in with an API key, or the host of a custom provider, rather than an account. */
       apiKey?: true
       customProvider?: string
@@ -82,10 +91,6 @@ export type LocalAgentInstance = {
   label: string
   workspace: string | null
 } & LocalAgentState
-
-/** Only for an unpackaged app with no local agent bundle: what `bun run dev` is doing about it. */
-export type DevBundleHint =
-  { state: 'preparing' } | { state: 'failed'; reason: string } | { state: 'missing' }
 
 export type LocalAgentLoginState = {
   state: 'idle' | 'waiting' | 'checking' | 'connected' | 'failed' | 'cancelled'
@@ -113,27 +118,30 @@ export type LocalRuntimeState = {
   userId: string | null
   /** This computer's own connection to Nuphos, while someone is signed in. */
   connection?: 'online' | 'reconnecting' | 'superseded' | 'revoked'
-  customProviders?: Partial<Record<CliLoginProvider, { baseUrl: string; models: string[] }>>
+  customProviders?: Partial<Record<CustomProviderAgent, CustomProviderSaved>>
+  /** Each added OpenCode's own provider, by instance id. */
+  instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string
-  devBundle?: DevBundleHint
+  machineDeviceIds?: string[]
 }
 
-export type LocalRuntimeActivityEntry = {
-  id: string
-  teamId: string
-  sessionId: string
-  conversationTitle: string | null
-  actorUserId: string
-  actorName: string | null
-  firstServedAt: string
-  lastServedAt: string
-  turns: number
-}
+/** The agents a custom provider can stand in for: the CLI sign-ins, and OpenCode per runtime. */
+export type CustomProviderAgent = CliLoginProvider | 'opencode'
+/** `azure`: an Azure OpenAI resource at `https://<resource>.openai.azure.com`; OpenCode only. */
+export type CustomProviderSaved = { baseUrl: string; models: string[]; type?: 'azure' }
+/** What Save and Test connection send; no key keeps the stored one. */
+export type CustomProviderInput = CustomProviderSaved & { apiKey?: string }
 
-export type LocalRuntimeActivityPage = {
-  entries: LocalRuntimeActivityEntry[]
-  nextCursor: string | null
-}
+/** One test request to a custom provider (custom-provider.ts in the main process). */
+export type CustomProviderCheck =
+  | { host: string; reached: false }
+  | {
+      host: string
+      reached: true
+      ms: number
+      failure?: { reason: 'key' | 'api'; request: string }
+      models?: { answered: number; total: number }
+    }
 
 /** `connecting`: the machine runs but its host has not joined yet. */
 export type BoxState = 'creating' | 'connecting' | 'running' | 'paused' | 'error'

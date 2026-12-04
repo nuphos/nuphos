@@ -113,3 +113,22 @@ describe('dashboardPanelTeamApiRoute', () => {
     expect(dashboardPanelTeamApiRoute('GET', '/members')).toBeNull()
   })
 })
+
+test('allows Boards CRUD and the existing team stream for ordinary conversation principals', () => {
+  for (const [method, path] of [
+    ['GET', '/boards'],
+    ['POST', '/boards'],
+    ['GET', '/boards/board/items'],
+    ['POST', '/boards/board/items'],
+    ['PATCH', '/boards/board/items/item'],
+    ['DELETE', '/boards/board/items/item'],
+    ['PATCH', '/boards/board'],
+    ['DELETE', '/boards/board'],
+    ['GET', '/agent-changes'],
+  ] as const) {
+    expect(conversationTeamApiRoute(method, path)).toBe('canonical')
+    expect(dashboardPanelTeamApiRoute(method, path)).toBeNull()
+  }
+  expect(conversationTeamApiRoute('POST', '/boards/board/wake')).toBeNull()
+  expect(conversationTeamApiRoute('GET', '/boards-export')).toBeNull()
+})
