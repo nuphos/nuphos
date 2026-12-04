@@ -48,15 +48,13 @@ enum LaunchCacheTests {
             sessionId: "chat_1", teamId: "team-1", title: "Release", messageCount: 2,
             createdAt: Date(timeIntervalSince1970: 1_700_000_000), lastActiveAt: Date(timeIntervalSince1970: 1_700_000_050)
         )
-        let cached = LaunchCache.Agents(team: team, conversations: [], accountKey: "k", channels: [chat], bots: [], pins: ["chat_1"])
+        let cached = LaunchCache.Agents(team: team, conversations: [], accountKey: "k", channels: [chat], bots: [])
         let decoded = try! JSONDecoder().decode(LaunchCache.Agents.self, from: JSONEncoder().encode(cached))
         precondition(decoded.channels == [chat])
         precondition(decoded.bots == [])
-        precondition(decoded.pins == ["chat_1"], "the pins ride with the list")
         let older = try! JSONDecoder().decode(LaunchCache.Agents.self, from: JSONEncoder().encode(
             LaunchCache.Agents(team: team, conversations: [], accountKey: "k")))
         precondition(older.channels == nil, "a list kept without its chats must not show an empty Chats tab")
-        precondition(older.pins == nil, "a list kept before its pins names none")
     }
 
     /// A chat's read comes back for the account that read it, and only the latest are kept.
