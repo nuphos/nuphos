@@ -8,6 +8,7 @@ import { computersEntryScenarios } from '../computers-entry-scenarios.ts'
 import { customProviderScenarios } from '../custom-provider-scenarios.ts'
 import { dashboardScenarios } from '../dashboard-scenarios.ts'
 import { dashboardUiScenarios } from '../dashboard-ui-scenarios.ts'
+import { deleteTeamStepUpScenario } from '../delete-team-step-up-scenario.ts'
 import { emailDomainScenarios } from '../email-domain-scenarios.ts'
 import { moveMidTurnScenarios } from '../move-mid-turn-scenarios.ts'
 import { opencodeProviderScenarios } from '../opencode-provider-scenarios.ts'
@@ -31,6 +32,8 @@ chain('1b', [
   finishBotSetupScenario,
   // Turns two-factor authentication on for this account, and off again.
   ...stepUpScenarios,
+  // Also turns two-factor authentication on and off, and deletes a team it creates.
+  deleteTeamStepUpScenario,
   ...twoFactorResumeScenarios,
   ...accessScenarios,
   // A second app of its own, signed in with a gmail.com address, which it quits again.
