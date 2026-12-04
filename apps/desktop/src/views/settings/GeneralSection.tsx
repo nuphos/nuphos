@@ -164,7 +164,7 @@ export function GeneralSection({
 
           <AllowedEmailDomainCard team={team} userEmail={userEmail} onTeamUpdated={onTeamUpdated} />
           <BindingShareDefaultCard team={team} onTeamUpdated={onTeamUpdated} />
-          <GoogleOAuthClientCard key={team.id} team={team} />
+          <GoogleOAuthClientCard team={team} />
 
           <DataMigrationCard team={team} />
 
