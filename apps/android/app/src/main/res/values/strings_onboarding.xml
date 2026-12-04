@@ -121,7 +121,7 @@
     <string name="onboarding_try_prompt_linear">Linear is connected. Please list up to three of my open issues.</string>
     <string name="onboarding_try_prompt_jira">Jira is connected. Please list up to three tickets assigned to me.</string>
     <string name="onboarding_try_prompt_asana">Asana is connected. Please list up to three of my open tasks.</string>
-    <string name="onboarding_try_prompt_trello">Trello is connected. Please sum up up to three cards on my boards.</string>
+    <string name="onboarding_try_prompt_trello" tools:ignore="Typos">Trello is connected. Please sum up up to three cards on my boards.</string>
     <string name="onboarding_try_prompt_plaud">Plaud is connected. Please sum up my most recent recording.</string>
     <string name="onboarding_try_prompt_github">GitHub is connected. Please list up to three recent pull requests or issues that need my attention.</string>
     <string name="onboarding_try_prompt_sentry">Sentry is connected. Please list up to three recent unresolved errors.</string>
