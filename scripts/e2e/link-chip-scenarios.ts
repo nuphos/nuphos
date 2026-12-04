@@ -32,6 +32,5 @@ export const linkChipScenarios: Scenario[] = [
       await page.screenshot({ path: `${artifacts}/bot-link-chip.png` })
     },
   },
-  // Registered here, not in run.ts, which is at the 300-line limit.
   ...visualizeScenarios,
 ]

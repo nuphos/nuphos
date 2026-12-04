@@ -1,5 +1,6 @@
-// One ordered list of scenarios as a Playwright Test serial block (#5893): the same steps as
-// run.ts, so the two runners can be compared on one commit before run.ts goes.
+// Each file under chains/ is one ordered list run as a serial block on one stack and one Desktop
+// app (#5893). A scenario picks up where the one before it left the app, so one that needs
+// something made earlier stays after its maker in the same chain.
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -30,8 +31,7 @@ export function chain(name: string, scenarios: Scenario[]) {
       // would reuse: MongoDB reopens a replica set that names the first chain's port.
       const marker = join(artifacts, 'chain')
 
-      if (existsSync(marker))
-        throw new Error(`Run one chain per artifacts dir, as run.ts runs one shard: ${artifacts}`)
+      if (existsSync(marker)) throw new Error(`Run one chain per artifacts dir: ${artifacts}`)
       writeFileSync(marker, name)
       console.log(`Artifacts: ${artifacts}`)
       stack = await startStack()
