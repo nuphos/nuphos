@@ -161,13 +161,34 @@ test('Grok, Cursor and CodeBuddy readings keep the fields their normalizers read
   }
   const parsed = localRuntimeStatusSchema.parse({
     agents: Object.fromEntries(
-      Object.entries(readings).map(([name, usage]) => [
+      Object.entries(readings).map(([name, reading]) => [
         name,
-        { cli: { installed: true, loggedIn: true }, usage },
+        { cli: { installed: true, loggedIn: true }, usage: reading },
       ]),
     ),
   })
 
-  for (const [name, usage] of Object.entries(readings))
-    expect(parsed.agents[name as keyof typeof parsed.agents]?.usage).toEqual(usage)
+  for (const [name, reading] of Object.entries(readings))
+    expect(parsed.agents[name as keyof typeof parsed.agents]?.usage).toEqual(reading)
+})
+
+test('a foreign shape under one provider key keeps the other fields of the reading', () => {
+  const parsed = localRuntimeStatusSchema.parse({
+    agents: {
+      cursor: {
+        cli: { installed: true, loggedIn: true },
+        usage: {
+          billingCycleEnd: '1798761600000',
+          planUsage: { totalPercentUsed: 41.5 },
+          data: 'not an object',
+          config: 7,
+        },
+      },
+    },
+  })
+
+  expect(parsed.agents.cursor?.usage).toEqual({
+    billingCycleEnd: '1798761600000',
+    planUsage: { totalPercentUsed: 41.5 },
+  })
 })

@@ -499,3 +499,28 @@ test('Cursor and CodeBuddy are read on the computer only, never probed in the cl
   })
   expect(calls()).toBe(0)
 })
+
+const packages = (remain: unknown) => ({
+  data: { Packages: [{ CycleTotalCapacity: '100', CycleRemainCapacity: remain }] },
+})
+
+test('a reading that cannot be trusted is unavailable, never a made-up zero', () => {
+  const cursor = { ...claude, id: 'cursor-3', provider: 'cursor', label: 'Cursor' } as RuntimeInstance
+  const codebuddy = { ...cursor, id: 'cb-3', provider: 'codebuddy', label: 'CodeBuddy' }
+
+  for (const remain of [undefined, null, '--', '', '-5'])
+    expect(normalizeCodebuddyUsage(codebuddy, packages(remain), fetchedAt).available).toBe(false)
+  // Rollover: more left than granted reads as nothing used.
+  expect(
+    normalizeCodebuddyUsage(codebuddy, packages('150'), fetchedAt).windows[0]?.usedPercent,
+  ).toBe(0)
+
+  // A cycle end Date cannot hold is no reset, and does not throw.
+  expect(
+    normalizeCursorUsage(
+      cursor,
+      { billingCycleEnd: '99999999999999999', planUsage: { totalPercentUsed: 10 } },
+      fetchedAt,
+    ).windows[0]?.resetsAt,
+  ).toBeNull()
+})
