@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10",
+    "@playwright/test": "1.65.0",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@types/bun": "^1.4.4",
     "eslint": "^10.8.0",
