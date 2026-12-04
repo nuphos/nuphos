@@ -505,8 +505,18 @@ const packages = (remain: unknown) => ({
 })
 
 test('a reading that cannot be trusted is unavailable, never a made-up zero', () => {
-  const cursor = { ...claude, id: 'cursor-3', provider: 'cursor', label: 'Cursor' } as RuntimeInstance
-  const codebuddy = { ...cursor, id: 'cb-3', provider: 'codebuddy', label: 'CodeBuddy' }
+  const cursor = {
+    ...claude,
+    id: 'cursor-3',
+    provider: 'cursor',
+    label: 'Cursor',
+  } as RuntimeInstance
+  const codebuddy = {
+    ...cursor,
+    id: 'cb-3',
+    provider: 'codebuddy',
+    label: 'CodeBuddy',
+  } as RuntimeInstance
 
   for (const remain of [undefined, null, '--', '', '-5'])
     expect(normalizeCodebuddyUsage(codebuddy, packages(remain), fetchedAt).available).toBe(false)
