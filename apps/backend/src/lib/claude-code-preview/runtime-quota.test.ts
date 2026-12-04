@@ -7,12 +7,12 @@ import {
   normalizeCodexUsage,
   normalizePiUsage,
 } from './runtime-quota'
-import { normalizeWindowsUsage } from './runtime-quota-windows'
 import {
   parseQuotaReading,
   RUNTIME_QUOTA_SENTINEL,
   RUNTIME_QUOTA_PROBE,
 } from './runtime-quota-probe'
+import { normalizeHermesUsage, normalizeOpenCodeGoUsage } from './runtime-quota-windows'
 import { RuntimeCapabilityError } from './team-openab-runtime'
 
 import type { RuntimeInstance } from './runtime-instances'
@@ -432,13 +432,14 @@ test('an agent on your own computer keeps its readings in the history like any o
   expect(recorded).toEqual(['local-1@2026-09-15T12:00:00.000Z'])
 })
 
-test('normalizes the windows Hermes and DeepSeek Harness report', () => {
+test('normalizes the windows Hermes reports, one series per provider and label', () => {
   const hermes: RuntimeInstance = { ...claude, id: 'h-1', provider: 'hermes', label: 'Hermes' }
 
   expect(
-    normalizeWindowsUsage(
+    normalizeHermesUsage(
       hermes,
       {
+        provider: 'openai-codex',
         plan: 'Plus',
         windows: [
           { label: 'Session', used_percent: 37, resets_at: '2026-09-15T14:30:00+00:00' },
@@ -451,12 +452,33 @@ test('normalizes the windows Hermes and DeepSeek Harness report', () => {
     available: true,
     plan: 'Plus',
     windows: [
-      { label: 'Session', usedPercent: 37, resetsAt: '2026-09-15T14:30:00+00:00' },
-      { label: 'Weekly', usedPercent: 100, resetsAt: null },
+      { id: 'openai-codex-session', usedPercent: 37, resetsAt: '2026-09-15T14:30:00+00:00' },
+      { id: 'openai-codex-weekly', usedPercent: 100, resetsAt: null },
     ],
   })
-  expect(normalizeWindowsUsage(hermes, { windows: [] }, fetchedAt).available).toBe(false)
-  expect(normalizeWindowsUsage(hermes, 'nope', fetchedAt).available).toBe(false)
+  expect(normalizeHermesUsage(hermes, { windows: [] }, fetchedAt).available).toBe(false)
+  expect(normalizeHermesUsage(hermes, 'nope', fetchedAt).available).toBe(false)
+})
+
+test('normalizes the OpenCode Go windows DeepSeek Harness reports', () => {
+  const dsh: RuntimeInstance = { ...claude, id: 'd-1', provider: 'dsh', label: 'DSH' }
+
+  expect(
+    normalizeOpenCodeGoUsage(
+      dsh,
+      {
+        usage: {
+          rolling: { status: 'ok', percent: 3, resetsAt: '2026-09-16T21:44:55.176Z' },
+          monthly: { status: 'ok', percent: 2, resetsAt: '2026-10-13T02:13:38.176Z' },
+        },
+      },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([
+    { id: 'rolling', label: 'Rolling window', usedPercent: 3 },
+    { id: 'monthly', label: 'Monthly', usedPercent: 2 },
+  ])
+  expect(normalizeOpenCodeGoUsage(dsh, { type: 'error' }, fetchedAt).available).toBe(false)
 })
 
 test('Pi reports the usage of the subscription it is signed in to', () => {

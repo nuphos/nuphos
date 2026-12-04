@@ -12,7 +12,7 @@ import type { LocalAgentProvider } from './providers.ts'
 const USAGE_TIMEOUT_MS = 10_000
 const MAX_USAGE_CHARS = 200_000
 // Hermes starts Python and reads its own credential pool before it asks.
-const HERMES_TIMEOUT_MS = 20_000
+const CLI_TIMEOUT_MS = 20_000
 
 type UsageRequest = { url: string; headers: Record<string, string> }
 
@@ -105,14 +105,14 @@ process.stdout.write(JSON.stringify(await grokBilling(process.env.NUPHOS_AGENT_E
   })
 }
 
-/** Hermes answers `hermes usage --json` for the provider it is set to use: windows with a
- *  percent used and a reset time, or a failure with nothing on stdout. */
-function readHermesUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
+/** A CLI that prints one JSON document for what it is asked; any failure reports nothing.
+ *  Stdin is closed so a signed-out CLI cannot wait for a sign-in code. */
+function readCliJson(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<unknown> {
   return new Promise((resolve) => {
-    execFile(
-      env.NUPHOS_AGENT_EXECUTABLE || 'hermes',
-      ['usage', '--json'],
-      { env, timeout: HERMES_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS, windowsHide: true },
+    const child = execFile(
+      command,
+      args,
+      { env, timeout: CLI_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS, windowsHide: true },
       (error, stdout) => {
         try {
           resolve(error ? undefined : (JSON.parse(stdout) as unknown))
@@ -121,6 +121,8 @@ function readHermesUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
         }
       },
     )
+
+    child.stdin?.end()
   })
 }
 
@@ -128,34 +130,20 @@ function readHermesUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
  *  rolling, weekly and monthly percent used. A DeepSeek key or account is a money balance. */
 async function readDshUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
   const file = path.join(homeOf(env), '.dsh', '.credentials.yaml')
-  const key = /^\s*OPENCODE_API_KEY:\s*["']?([^\s"']+)/mu.exec(
-    await readFile(file, 'utf8').catch(() => ''),
-  )?.[1]
-  const body = (await fetchUsage(
+  const line = (await readFile(file, 'utf8').catch(() => ''))
+    .split('\n')
+    .map((text) => text.trim())
+    .find((text) => text.startsWith('OPENCODE_API_KEY:'))
+  const key = line
+    ?.slice('OPENCODE_API_KEY:'.length)
+    .trim()
+    .replace(/^["']|["']$/gu, '')
+
+  return fetchUsage(
     key
       ? { url: 'https://opencode.ai/zen/go/v1/usage', headers: { authorization: `Bearer ${key}` } }
       : null,
-  )) as
-    { usage?: Record<string, { percent?: unknown; resetsAt?: unknown } | undefined> } | undefined
-  const windows = [
-    ['rolling', 'Rolling window'],
-    ['weekly', 'Weekly'],
-    ['monthly', 'Monthly'],
-  ].flatMap(([id, label]) => {
-    const window = body?.usage?.[id as string]
-
-    return typeof window?.percent === 'number'
-      ? [
-          {
-            label,
-            used_percent: window.percent,
-            resets_at: typeof window.resetsAt === 'string' ? window.resetsAt : null,
-          },
-        ]
-      : []
-  })
-
-  return windows.length ? { windows } : undefined
+  )
 }
 
 /** Pi reads the subscription its default provider is signed in to; a key or any other
@@ -189,7 +177,8 @@ export async function readAgentUsage(
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
   if (provider === 'grok') return readGrokUsage(env)
-  if (provider === 'hermes') return readHermesUsage(env)
+  if (provider === 'hermes')
+    return readCliJson(env.NUPHOS_AGENT_EXECUTABLE || 'hermes', ['usage', '--json'], env)
   if (provider === 'dsh') return readDshUsage(env)
   if (provider === 'pi') return readPiUsage(env)
 

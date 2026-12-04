@@ -231,10 +231,10 @@ test('reads DeepSeek Harness usage on an OpenCode Go key only', async () => {
       'version: 1\nrefs:\n  OPENCODE_API_KEY: "oc-key"\n',
     )
     assert.deepEqual(await readAgentUsage('dsh', { HOME: home }), {
-      windows: [
-        { label: 'Rolling window', used_percent: 40, resets_at: '2026-12-04T18:00:00Z' },
-        { label: 'Weekly', used_percent: 7, resets_at: null },
-      ],
+      usage: {
+        rolling: { percent: 40, resetsAt: '2026-12-04T18:00:00Z' },
+        weekly: { percent: 7 },
+      },
     })
     assert.equal(seen.url, 'https://opencode.ai/zen/go/v1/usage')
     assert.equal(seen.auth, 'Bearer oc-key')
