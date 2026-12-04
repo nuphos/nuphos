@@ -32,7 +32,7 @@ export function ComposerPicker({
           side="top"
           align="start"
           sideOffset={6}
-          className="z-[1000]"
+          className="z-floating"
         >
           <Popover.Popup
             role="listbox"

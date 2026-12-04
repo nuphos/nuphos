@@ -70,7 +70,7 @@ export function AddProjectButton({ teamId }: { teamId: string }) {
           <FolderPlus className="h-3.5 w-3.5" strokeWidth={2} />
         </Tooltip>
         <Popover.Portal>
-          <Popover.Positioner side="bottom" align="end" sideOffset={8} className="z-[1000]">
+          <Popover.Positioner side="bottom" align="end" sideOffset={8} className="z-floating">
             <Popover.Popup
               className={(state) =>
                 clsx(

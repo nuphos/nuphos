@@ -103,7 +103,7 @@ export function PlayMode({ page, startId, onClose }: Props) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[900] flex flex-col bg-[#101013] text-white"
+      className="fixed inset-0 z-screen flex flex-col bg-[#101013] text-white"
       role="dialog"
       aria-label={t('Play')}
     >
