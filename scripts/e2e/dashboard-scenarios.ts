@@ -167,7 +167,7 @@ export const dashboardScenarios: Scenario[] = [
         start: new Date(today.getTime() - 30 * DAY_MS),
         end: new Date(today.getTime() - 1),
       })
-      // The scheduler sweeps once a minute.
+      // The scheduler sweeps every 2 s on the e2e stack (backend-env.ts), once a minute otherwise.
       await until(
         'the scheduled run to roll the window to today',
         async () => {
