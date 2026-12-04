@@ -30,6 +30,11 @@ on:
         description: Run only the macOS jobs of the full suite, as the weekday schedule does
         type: boolean
         default: false
+      # Compares the two runners on one commit before run.ts goes (#5893).
+      playwright:
+        description: Run the main e2e scenarios on Playwright Test (scripts/e2e/chains) instead of run.ts
+        type: boolean
+        default: false
   # The release workflows run the full suite, the same as nightly, on the commit they
   # release, so no release is cut from a commit that fails it.
   workflow_call:
@@ -875,9 +880,15 @@ jobs:
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e
           E2E_SHARD: ${{ matrix.part }}
+          # Only a dispatch that asks for it: pull requests and the merge queue keep run.ts.
+          E2E_PLAYWRIGHT: ${{ github.event_name == 'workflow_dispatch' && inputs.playwright && 'true' || '' }}
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          xvfb-run --auto-servernum bun run e2e
+          if [ -n "$E2E_PLAYWRIGHT" ]; then
+            xvfb-run --auto-servernum ./node_modules/.bin/playwright test -c scripts/e2e/playwright.config.ts "scripts/e2e/chains/$E2E_SHARD.ts"
+          else
+            xvfb-run --auto-servernum bun run e2e
+          fi
       - name: Run Bot onboarding lifecycle scenarios
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
