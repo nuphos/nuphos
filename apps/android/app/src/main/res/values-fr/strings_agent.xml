@@ -46,7 +46,7 @@
         <item quantity="other">Masquer %1$d sous-tâches</item>
     </plurals>
     <string name="agent_unread_reply">Réponse non lue</string>
-    <string name="agent_archived">Archivé</string>
+    <string name="agent_archived">Archives</string>
     <string name="agent_no_project">Aucun projet</string>
     <string name="agent_unlink_task_title">Dissocier la tâche ?</string>
     <string name="agent_unlink_task_body">« %1$s » apparaîtra séparément dans la liste des tâches. Ses messages et ses autorisations de partage resteront inchangés.</string>

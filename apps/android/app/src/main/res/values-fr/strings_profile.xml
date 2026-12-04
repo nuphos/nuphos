@@ -54,10 +54,10 @@
     <string name="profile_workspace_none">Aucune équipe disponible</string>
     <string name="profile_workspace_current">Équipe actuelle</string>
     <string name="profile_workspace_setup">Créer une équipe</string>
-    <string name="profile_two_factor">Authentification à deux facteurs</string>
+    <string name="profile_two_factor">Double authentification</string>
     <string name="profile_two_factor_intro">Demander un code d’une app d’authentification à chaque connexion, pour qu’un mot de passe ou un e-mail volé ne suffise pas.</string>
-    <string name="profile_two_factor_load_failed">Impossible de charger l’authentification à deux facteurs.</string>
-    <string name="profile_two_factor_sign_in_again_title">Reconnectez-vous pour activer l’authentification à deux facteurs.</string>
+    <string name="profile_two_factor_load_failed">Impossible de charger la double authentification.</string>
+    <string name="profile_two_factor_sign_in_again_title">Reconnectez-vous pour activer la double authentification.</string>
     <string name="profile_two_factor_sign_in_again_body">Pour votre sécurité, une connexion datant de moins de 10 minutes est requise.</string>
     <string name="profile_two_factor_on">Activé</string>
     <string name="profile_two_factor_off">Désactivé</string>
@@ -75,7 +75,7 @@
     <string name="profile_two_factor_copy_codes">Copier les codes</string>
     <string name="profile_two_factor_codes_saved">Je les ai enregistrés</string>
     <string name="profile_two_factor_remove_passkey_title">Retirer la clé d’accès</string>
-    <string name="profile_two_factor_turn_off_title">Désactiver l’authentification à deux facteurs</string>
+    <string name="profile_two_factor_turn_off_title">Désactiver la double authentification</string>
     <string name="profile_two_factor_replace_codes_title">Remplacer vos codes de récupération</string>
     <string name="profile_two_factor_turn_off_body">La connexion ne demandera plus de code. Saisissez-en un pour confirmer.</string>
     <string name="profile_two_factor_replace_codes_body">Vos codes de récupération actuels ne fonctionneront plus. Saisissez un code pour confirmer.</string>

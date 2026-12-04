@@ -33,7 +33,7 @@
     <string name="shell_retry_sign_in_options">Recharger les options de connexion</string>
     <string name="shell_or">ou</string>
     <string name="shell_continue_with">Continuer avec %1$s</string>
-    <string name="shell_two_factor_title">Authentification à deux facteurs</string>
+    <string name="shell_two_factor_title">Double authentification</string>
     <string name="shell_two_factor_body">Saisissez le code à 6 chiffres de votre application d’authentification.</string>
     <string name="shell_sign_in_expired">Cette connexion a expiré. Reconnectez-vous.</string>
     <string name="shell_back_to_sign_in">Retour à la connexion</string>
