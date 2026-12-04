@@ -1,11 +1,13 @@
 import { useContext } from 'react'
 
+import { WhyNotOpen } from './ChoiceCard'
 import { ConnectCardContext } from './connectCardContext'
 import { personalConnectStatus } from './connectCardModel'
 import { ConnectHeader, ConnectRow } from './ConnectCardRows'
 import { setPersonalOnly } from './personalIdentity'
 
 import type { ConnectRowStatus } from './connectCardModel'
+import type { CardAnswerState } from './replyTarget'
 import type { PersonalCredentialProvider } from '../../../types'
 
 /**
@@ -18,17 +20,17 @@ export function PersonalConnectCard({
   teamId,
   providers,
   reason,
-  canAct,
+  state,
 }: {
   toolCallId: string
   teamId?: string
   providers: PersonalCredentialProvider[]
   reason: string
-  /** The latest reply and no turn running: only then can the card act. */
-  canAct: boolean
+  /** Whether the viewer may act on this question now, and if not, why. */
+  state: CardAnswerState
 }) {
   const credentials = useContext(ConnectCardContext)?.credentials
-  const interactive = Boolean(credentials && teamId && canAct)
+  const interactive = Boolean(credentials && teamId) && state === 'open'
   const statusOf = (provider: PersonalCredentialProvider): ConnectRowStatus =>
     credentials
       ? personalConnectStatus(provider, credentials.value, credentials.options.personalCredentials)
@@ -58,6 +60,10 @@ export function PersonalConnectCard({
           )
         })}
       </ul>
+      {/* What it connected is its answer, so only a card that connected nothing says why. */}
+      {!providers.some((provider) => statusOf(provider) === 'connected') && (
+        <WhyNotOpen state={state} className="px-4 pb-3" />
+      )}
     </div>
   )
 }

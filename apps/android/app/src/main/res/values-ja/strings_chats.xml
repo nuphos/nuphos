@@ -94,4 +94,14 @@
     <string name="chats_members_remove_failed">削除できませんでした</string>
     <string name="chats_members_load_failed">メンバーを読み込めませんでした</string>
     <string name="chats_members_retry">再試行</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">新しいグループチャット</string>
+    <string name="chats_new_group_name">名前（任意）</string>
+    <string name="chats_new_group_name_note">名前がない場合、チャットは参加者の名前で表示されます。</string>
+    <string name="chats_new_group_search">チームメイトとボットを検索</string>
+    <string name="chats_new_group_alone_title">今のところあなただけです</string>
+    <string name="chats_new_group_alone_body">%1$s には他に誰もおらず、ボットもまだありません。今すぐチャットを作成し、後から「メンバー」で人やボットを追加できます。</string>
+    <string name="chats_new_group_failed_title">グループチャットを作成できませんでした</string>
+    <string name="chats_new_group_failed_body">%1$s 何も作成されていません。名前と選択内容は残っているので、もう一度お試しください。</string>
+    <string name="chats_new_group_partial">一部の人またはボットを追加できませんでした。「メンバー」から追加してください。</string>
 </resources>

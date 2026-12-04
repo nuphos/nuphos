@@ -1,12 +1,12 @@
 ---
 name: triggers
-description: "Manage Nuphos cron and webhook Triggers."
+description: "Manage Nuphos cron, webhook, and email or calendar event Triggers."
 ---
 
 # Nuphos Triggers API
 
 Every trigger belongs to one existing conversation (`targetSessionId`), and
-each cron or webhook fire is delivered into it. There is no team-wide trigger
+each cron, webhook or event fire is delivered into it. There is no team-wide trigger
 list: whoever can read that conversation can see its triggers, and only the
 conversation's owner can change them. Triggers are not one-shot
 reminders. Use the canonical API through the bundled script; do
@@ -93,6 +93,54 @@ belongs to, for good:
 
 A trigger cannot move to another Task: create a new one there and delete the
 old one.
+
+## Email and calendar Triggers
+
+A `composio` Trigger wakes a Bot when its owner's own Gmail or Google Calendar
+has an event, so the Bot need not poll. It is available only when the server
+has email and calendar Triggers set up (otherwise create answers `503
+composio_triggers_unavailable`).
+
+```json
+{
+  "name": "New mail",
+  "triggerType": "composio",
+  "composio": { "event": "gmail.new_message" },
+  "messageTemplate": "A new email arrived: {{payload}}. Open it and decide whether it needs me.",
+  "targetSessionId": "<bot sessionId>"
+}
+```
+
+| `composio.event` | `config` | Payload ids | Extra filter paths |
+|---|---|---|---|
+| `gmail.new_message` | `query` (Gmail search), `labelIds` | `message_id`, `thread_id` | `sender_email` |
+| `google-calendar.event_starting_soon` | `calendarId`, `minutesBeforeStart` (1-1440) | `event_id`, `calendar_id` | `organizer_email` |
+| `google-calendar.event_created` | `calendarId` | `event_id`, `calendar_id` | `organizer_email` |
+| `google-calendar.event_updated` | `calendarId` | `event_id`, `calendar_id` | `change_type` |
+| `google-calendar.event_canceled` | `calendarId` | `event_id` | none |
+
+- Leave `query` out of `gmail.new_message` unless your owner asks for one: with
+  a search set, new mail can go unreported. Let the Bot open each email and
+  decide whether it matters instead.
+- The target must be a Bot you own, and the account must be your own Personal
+  Credential (`gmail` or `google-calendar`) connected in this team. Without
+  one, create answers `400 composio_credential_required`: ask your owner to
+  connect it, then create the Trigger.
+- Leave out `composio.credentialId` to watch your only connected account of
+  that provider. With several connected, create answers `400
+  composio_credential_ambiguous`; ask which account to watch and pass its id.
+- The payload holds the event name and the ids above, never the mail or event
+  itself. Read it with your Gmail or Calendar tools when the turn runs.
+- `payloadFilters` work as for webhooks, but only on `event`, the ids and the
+  extra filter paths, e.g. `{ "path": "sender_email", "notIn":
+  ["noreply@github.com"] }`.
+- Fires are coalesced to at most one turn a minute by default
+  (`minIntervalSeconds`); a burst arrives as `payload.deliveries`.
+- To pause or resume, PATCH `{ "enabled": false }` or `true`. A Trigger whose
+  account was disconnected or expired is paused with the reason shown; after
+  the owner reconnects, create a new Trigger and delete the old one.
+- A Bot made from a template may already have these Triggers, created turned
+  off. List them first and offer to turn them on rather than creating more.
 
 ## Webhook senders
 

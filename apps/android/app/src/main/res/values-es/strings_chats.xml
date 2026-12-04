@@ -95,4 +95,14 @@
     <string name="chats_members_remove_failed">No se pudo quitar</string>
     <string name="chats_members_load_failed">No se pudieron cargar los miembros</string>
     <string name="chats_members_retry">Reintentar</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">Nuevo chat grupal</string>
+    <string name="chats_new_group_name">Nombre (opcional)</string>
+    <string name="chats_new_group_name_note">Sin nombre, el chat se llama según las personas que hay en él.</string>
+    <string name="chats_new_group_search">Buscar compañeros y bots</string>
+    <string name="chats_new_group_alone_title">Por ahora solo estás tú</string>
+    <string name="chats_new_group_alone_body">No hay nadie más en %1$s y aún no tienes bots. Crea el chat ahora y añade personas o bots más tarde desde Miembros.</string>
+    <string name="chats_new_group_failed_title">No se pudo crear el chat grupal</string>
+    <string name="chats_new_group_failed_body">%1$s No se creó nada; tu nombre y tus selecciones se conservan para que puedas intentarlo de nuevo.</string>
+    <string name="chats_new_group_partial">No se pudo añadir a algunas personas o bots. Añádelos desde Miembros.</string>
 </resources>

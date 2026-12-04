@@ -26,6 +26,8 @@ export type RuntimeExecution = {
     id: string
     status?: string
     title?: string
+    /** What the agent said this call is for, where it attached a description. */
+    description?: string
     kind?: string
     terminal?: {
       terminalId: string
@@ -69,26 +71,15 @@ export function runtimeTurnActive(snapshot: RuntimeExecution | undefined): boole
 
 /**
  * The agent is answering this channel: its turn was started or steered by the
- * channel's posts. A turn about anything else, or a snapshot from a backend
- * that does not name channels, shows nothing rather than a reply that never comes.
+ * channel's posts, or it speaks there unprompted. A turn about anything else,
+ * including the chat's own Bot working elsewhere, shows nothing rather than a
+ * reply that never comes. The chat's bubble and its sidebar row both follow this.
  */
 export function runtimeTypingIn(
   snapshot: RuntimeExecution | undefined,
   channelId: string,
 ): boolean {
   return runtimeTurnActive(snapshot) && snapshot?.channelIds?.includes(channelId) === true
-}
-
-/**
- * Whether a chat shows an agent's typing dots: its turn answers this chat, or it
- * is the chat's own Bot at work. The chat's bubble and its sidebar row both follow this.
- */
-export function chatTyping(
-  snapshot: RuntimeExecution | undefined,
-  channelId: string,
-  isChatBot: boolean,
-): boolean {
-  return runtimeTypingIn(snapshot, channelId) || (isChatBot && runtimeTurnActive(snapshot))
 }
 
 /** The turn ended while runtime-owned background tools or tasks keep running. */

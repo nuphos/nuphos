@@ -25,15 +25,9 @@ enum NubieOnboardingImport {
 
     static func run(
         token: String, teamId: String, runtime: RuntimeInstance, title: String, avatar: String, locale: Locale,
-        connectors: [(key: String, title: String)]
+        connectors picks: [String]
     ) async throws -> PushTarget {
-        let connectors = connectors.filter {
-            guard CredentialCatalog.connectKeys[$0.key] != nil, let connector = Connector.named($0.key) else { return false }
-            switch connector.bind {
-            case .oauth, .githubApp: return true
-            case .form, .desktopOnly: return false
-            }
-        }
+        let connectors = OnboardingConnectors.connectable(picks, connectKeys: CredentialCatalog.connectKeys)
         let archive = try makeBundle(locale: locale, connectors: connectors)
         let query = [
             URLQueryItem(name: "teamId", value: teamId),
@@ -108,7 +102,7 @@ enum NubieOnboardingImport {
         var bots: [Bot]
     }
 
-    private static func makeBundle(locale: Locale, connectors: [(key: String, title: String)]) throws -> Data {
+    private static func makeBundle(locale: Locale, connectors: [OnboardingConnectors.Tool]) throws -> Data {
         guard let url = Bundle.main.url(forResource: "NubieOnboarding", withExtension: "json") else {
             throw NuphosAPI.Failure.invalidResponse
         }
@@ -118,41 +112,13 @@ enum NubieOnboardingImport {
         }
 
         let traditionalChinese = locale.identifier == "zh-Hant"
-        let names = connectors.map(\.title).joined(separator: traditionalChinese ? "、" : ", ")
-        let selected = connectors.map { "\($0.title) (\($0.key))" }.joined(separator: ", ")
-        let introduction = traditionalChinese
-            ? "歡迎！這是 Nuphos 送你的第一台 Box，也就是一台雲端電腦。它附有免費 AI 試用額度，讓你先交給我一件小事，看看 Bot 能怎麼幫你。"
-            : "Welcome! This is your first Box, a cloud computer from Nuphos. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do."
-        let invitation: String
-        if connectors.isEmpty {
-            invitation = traditionalChinese ? "想先試哪件小事？" : "What would you like to try first?"
-        } else if connectors.count == 1, connectors.first?.key == "linear" {
-            invitation = traditionalChinese
-                ? "你剛才選了 Linear。點下方的「連接 Linear」，我就能用試用額度幫你看看手上有哪些待辦。"
-                : "You picked Linear. Tap Connect Linear below to try using your trial credit to see what’s on your to-do list."
-        } else if traditionalChinese {
-            invitation = "你剛才選了\(names)。選下方想連接的工具，就能用試用額度跑一個小任務。"
-        } else {
-            invitation = "You picked \(names). Pick a tool below to connect it and try a small task with your trial credit."
-        }
-        let trial = traditionalChinese
-            ? "這台 Box 是暫時給你試用的。等你想繼續使用，我再帶你連接自己的 AI 訂閱或電腦。"
-            : "This Box is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer."
-        manifest.bots[index].greeting = [introduction, trial, invitation].joined(separator: "\n\n")
+        manifest.bots[index].greeting = OnboardingConnectors.greeting(traditionalChinese: traditionalChinese, connectors: connectors)
         let language = traditionalChinese
             ? "使用者在 onboarding 選擇了繁體中文（台灣）。每輪都用繁體中文回覆。即使使用者只說 Hi、Hey、OK，或夾用英文產品名稱，也維持繁體中文。只有使用者明確要求改用其他語言時才切換。"
             : "The user selected \(Locale(identifier: "en").localizedString(forIdentifier: locale.identifier) ?? locale.identifier) during onboarding. Reply in that language every turn. A greeting, short acknowledgement, or product name in another language does not change this preference. Switch only when explicitly asked."
-        manifest.bots[index].instructions = """
-        \(language)
-
-        \(manifest.bots[index].instructions)
-
-        iOS onboarding:
-        The user has a temporary starter Box with free AI trial credit. Do not quote a dollar amount or push them to connect their own subscription or computer before trying it.
-        Connector interests: \(selected.isEmpty ? "none selected" : selected).
-        These are interests only. The iOS onboarding chat offers buttons that start authorization and give this Bot access. If they ask to connect an onboarding connector, point them to its button and wait for confirmation. Never claim access until verified.
-        Once connected and selected, help them try a small read-only task, such as listing a few of their Linear issues. If no connector was selected, offer a small task first. Bring up their own subscription or computer when they want to continue beyond the trial. Use the Bot’s current name.
-        """
+        manifest.bots[index].instructions = [
+            language, manifest.bots[index].instructions, OnboardingConnectors.instructions(connectors: connectors),
+        ].joined(separator: "\n\n")
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

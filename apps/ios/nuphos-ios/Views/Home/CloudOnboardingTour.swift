@@ -813,53 +813,20 @@ private struct ComputerPage: View {
 
 // MARK: - 4 Tools
 
-private struct Tool: Identifiable {
-    let key: String
-    let title: String
-    let logo: String
-    var id: String { key }
-}
+/// The tour's tools come from `OnboardingConnectors.tools`, the same table the first chat's Connect
+/// and Try buttons use. Only the ones a phone can finish connecting are offered (Slack, GitLab and the
+/// like are left for the Connectors page), so every pick gets a Connect button in the first chat.
+private typealias Tool = OnboardingConnectors.Tool
 
 private struct ToolGroup: Identifiable {
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
     let tools: [Tool]
     var id: String { tools.map(\.key).joined() }
 }
 
-/// The connectors bound by signing in to the provider, which a phone can finish by
-/// itself, in Desktop's categories and order (connectorCategories.ts, personal first).
-/// Ones that need keys, a console or a computer are left for the Connectors page.
-private let toolGroups = [
-    ToolGroup(title: "Personal", tools: [
-        Tool(key: "gmail", title: "Gmail", logo: "logo-gmail"),
-        Tool(key: "google-drive", title: "Google Drive", logo: "logo-google-drive"),
-        Tool(key: "google-calendar", title: "Google Calendar", logo: "logo-google-calendar"),
-    ]),
-    ToolGroup(title: "Communication", tools: [
-        Tool(key: "slack", title: "Slack", logo: "logo-slack"),
-        Tool(key: "discord", title: "Discord", logo: "logo-discord"),
-    ]),
-    ToolGroup(title: "Projects & tasks", tools: [
-        Tool(key: "linear", title: "Linear", logo: "logo-linear"),
-        Tool(key: "jira", title: "Jira", logo: "logo-jira"),
-        Tool(key: "asana", title: "Asana", logo: "logo-asana"),
-        Tool(key: "trello", title: "Trello", logo: "logo-trello"),
-    ]),
-    ToolGroup(title: "Docs & knowledge", tools: [
-        Tool(key: "plaud", title: "Plaud", logo: "logo-plaud"),
-    ]),
-    ToolGroup(title: "Code", tools: [
-        Tool(key: "github", title: "GitHub", logo: "logo-github"),
-        Tool(key: "gitlab", title: "GitLab", logo: "logo-gitlab"),
-    ]),
-    ToolGroup(title: "Cloud", tools: [
-        Tool(key: "cloudflare", title: "Cloudflare", logo: "logo-cloudflare"),
-    ]),
-    ToolGroup(title: "Monitoring", tools: [
-        Tool(key: "sentry", title: "Sentry", logo: "logo-sentry"),
-        Tool(key: "posthog", title: "PostHog", logo: "logo-posthog"),
-    ]),
-]
+private let toolGroups = OnboardingConnectors.tourGroups(connectKeys: CredentialCatalog.connectKeys).map {
+    ToolGroup(title: $0.title, tools: $0.tools)
+}
 
 private struct ToolsPage: View {
     let animate: Bool
@@ -1701,7 +1668,7 @@ private struct ClaimFlow: View {
         guard !creating, !created, let teamId, let runtime else { return }
         let avatar = selectedAvatar
         let selected = Set(toolPicks.split(separator: ",").map(String.init))
-        let connectors = toolGroups.flatMap(\.tools).filter { selected.contains($0.key) }
+        let connectors = Array(selected)
         creating = true
         createError = nil
         Task {
@@ -1709,7 +1676,7 @@ private struct ClaimFlow: View {
             do {
                 let target = try await NubieOnboardingImport.run(
                     token: token, teamId: teamId, runtime: runtime, title: title, avatar: avatar, locale: locale,
-                    connectors: connectors.map { ($0.key, $0.title) }
+                    connectors: connectors
                 )
                 try Task.checkCancellation()
                 onOpenBot(target)

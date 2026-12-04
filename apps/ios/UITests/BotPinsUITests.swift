@@ -307,10 +307,7 @@ final class BotPinsUITests: XCTestCase {
             ("pin-bubble-waiting-running", ["desk": ("waiting", "Approve the v2.4 release notes?"), "scout": ("running", "Still checking the pricing pages.")]),
             ("pin-bubble-beside-running", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("running", "Still checking the pricing pages."),
                                            "scout": ("quiet", "")]),
-            ("pin-bubble-adjacent", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans.")]),
             ("pin-bubble-attachment", ["herald": ("unread", "")]),
-            ("pin-bubble-full-row", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans."),
-                                     "scout": ("unread", "Found 3 competitor launches this week."), "herald": ("unread", "")]),
         ]
         for (name, states) in cases {
             let app = try launchPins(states)
@@ -332,6 +329,60 @@ final class BotPinsUITests: XCTestCase {
             shot(name)
             app.terminate()
         }
+    }
+
+    /// A pin whose newest post is the viewer's own never says it back to them,
+    /// whether the Bot waits on them or the chat is unread (#5788).
+    func testAPinNeverBubblesTheViewersOwnPost() throws {
+        let asked = "Use the Tokyo region for the staging deploy."
+        let unread = "Ship the v2.4 notes after lunch."
+        let app = try launchPins(["desk": ("mine", asked), "atlas": ("mine-unread", unread)])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.buttons["PinnedBot-desk"].value as? String, "Needs your input")
+        XCTAssertEqual(app.buttons["PinnedBot-atlas"].value as? String, "Unread posts")
+        shot("pin-own-post")
+        XCTAssertFalse(app.staticTexts[asked].exists, "A waiting pin says the viewer's own post")
+        XCTAssertFalse(app.staticTexts[unread].exists, "An unread pin says the viewer's own post")
+    }
+
+    /// With nothing to say, a pin still marks its face, as Desktop's `PinMark`:
+    /// the attention dot for a question, the unread dot otherwise.
+    func testAPinWithNothingToSayMarksItsFace() throws {
+        let app = try launchPins(["desk": ("mine", "Use the Tokyo region for the staging deploy."),
+                                  "atlas": ("mine-unread", "Ship the v2.4 notes after lunch.")])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        let desk = app.descendants(matching: .any)["PinMark-desk"]
+        XCTAssertTrue(desk.waitForExistence(timeout: 5), "A pin waiting on the viewer shows no mark")
+        XCTAssertEqual(desk.label, "Needs your input")
+        XCTAssertEqual(app.descendants(matching: .any)["PinMark-atlas"].label, "Unread reply")
+    }
+
+    /// A neighbour's bubble never borrows a marked face's column, so the dot stays in view,
+    /// as Desktop's `bubbleSpan` keeps a marked column.
+    func testANeighbourBubbleLeavesTheMarkInView() throws {
+        let desk = "Ready to tag v2.4 when CI is green.", scout = "Found 3 competitor launches this week."
+        let app = try launchPins(["desk": ("unread", desk), "atlas": ("mine-unread", "Ship the v2.4 notes after lunch."),
+                                  "scout": ("unread", scout)])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        let mark = app.descendants(matching: .any)["PinMark-atlas"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "Atlas shows no mark")
+        let before = app.staticTexts[desk].firstMatch, after = app.staticTexts[scout].firstMatch
+        XCTAssertTrue(before.waitForExistence(timeout: 5) && after.exists, "A neighbour lost its bubble")
+        shot("pin-mark-between-bubbles")
+        XCTAssertLessThan(before.frame.maxX, mark.frame.minX, "Release Desk's bubble covers Atlas's mark")
+        XCTAssertGreaterThan(after.frame.minX, mark.frame.maxX, "Scout's bubble covers Atlas's mark")
+    }
+
+    /// Someone else's newest post still bubbles, and its face carries no mark.
+    func testAnotherPostStillBubbles() throws {
+        let asked = "Approve the v2.4 release notes?"
+        let unread = "Prices updated on all three plans."
+        let app = try launchPins(["desk": ("waiting", asked), "atlas": ("unread", unread)])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts[asked].firstMatch.waitForExistence(timeout: 5), "A waiting pin no longer says the Bot's post")
+        XCTAssertTrue(app.staticTexts[unread].firstMatch.exists, "An unread pin no longer says the Bot's post")
+        XCTAssertFalse(app.descendants(matching: .any)["PinMark-desk"].exists, "A bubbled pin also shows a mark")
+        XCTAssertFalse(app.descendants(matching: .any)["PinMark-atlas"].exists, "A bubbled pin also shows a mark")
     }
 
     /// Opening an unread pin and going back leaves it read, as the list's rows are.
@@ -426,7 +477,53 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["Unread posts"].exists, "Something still reads as unread")
     }
 
-    private func launchPins(_ states: [String: (state: String, text: String)]) throws -> XCUIApplication {
+    /// Of two adjacent bubbles, one drops over the lower half of its face, as iMessage
+    /// staggers them: a question waiting on you, else the newest post, stays on top and
+    /// the rest alternate outward. A lone bubble, or bubbles apart, stay on top, and the
+    /// shelf keeps its height either way.
+    func testAdjacentPinBubblesStagger() throws {
+        let desk = "Ready to tag v2.4 when CI is green.", atlas = "Prices updated on all three plans."
+        let scout = "Found 3 competitor launches this week.", herald = "Weekly digest sent to 12 subscribers."
+        let order = ["atlas", "desk", "scout", "herald"]
+        let cases: [(name: String, states: [String: (state: String, text: String)], newest: [String], below: Set<String>)] = [
+            ("pin-stagger-single", ["atlas": ("unread", atlas)], order, []),
+            ("pin-stagger-apart", ["desk": ("unread", desk), "scout": ("unread", scout)], order, []),
+            ("pin-stagger-adjacent", ["desk": ("unread", desk), "atlas": ("unread", atlas)], order, ["desk"]),
+            ("pin-stagger-edges", ["scout": ("unread", scout), "herald": ("unread", herald)], order, ["herald"]),
+            ("pin-stagger-full-row", ["desk": ("unread", desk), "atlas": ("unread", atlas), "scout": ("unread", scout),
+                                      "herald": ("unread", "")], order, ["desk", "scout"]),
+            // Release Desk posted last, but Atlas asks a question; Scout at work lends its column.
+            ("pin-stagger-waiting-running", ["desk": ("unread", desk), "atlas": ("waiting", "Approve the v2.4 release notes?"),
+                                             "scout": ("running", "Still checking the pricing pages.")],
+             ["desk", "atlas", "scout", "herald"], ["desk"]),
+            ("pin-stagger-attachment", ["scout": ("unread", scout), "herald": ("unread", "")], order, ["herald"]),
+        ]
+        var height: CGFloat?
+        for (name, states, newest, below) in cases {
+            let app = try launchPins(states, newest: newest)
+            let shelf = app.scrollViews["PinnedBotsShelf"]
+            XCTAssertTrue(shelf.waitForExistence(timeout: 15))
+            for (id, state) in states where state.state != "running" {
+                // An attachment-only post with room says the word in place of text.
+                let text = app.staticTexts[state.text.isEmpty ? "Attachment" : state.text].firstMatch
+                XCTAssertTrue(text.waitForExistence(timeout: 5), "\(name): \(id) has no bubble")
+                // A top bubble ends above the face's top 21pt; a lower one starts below it.
+                let line = app.buttons["PinnedBot-\(id)"].frame.minY + 43
+                if below.contains(id) {
+                    XCTAssertGreaterThan(text.frame.minY, line, "\(name): \(id) should sit over the lower half of its face")
+                } else {
+                    XCTAssertLessThan(text.frame.maxY, line, "\(name): \(id) should sit above its face")
+                }
+            }
+            height = height ?? shelf.frame.height
+            XCTAssertEqual(shelf.frame.height, height, "\(name): the shelf must not grow")
+            shot(name)
+            app.terminate()
+        }
+    }
+
+    private func launchPins(_ states: [String: (state: String, text: String)],
+                            newest: [String] = ["atlas", "desk", "scout", "herald"]) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/channel-responses.json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -436,15 +533,19 @@ final class BotPinsUITests: XCTestCase {
         let rows: [[String: Any]] = bots.map { id, title, avatar, tint in
             var row: [String: Any] = [
                 "sessionId": id, "teamId": team, "title": title, "avatar": avatar, "avatarBackground": tint,
-                "messageCount": 2, "createdAt": "2026-11-03T08:00:00Z", "lastActiveAt": "2026-11-03T09:40:00Z",
+                "messageCount": 2, "createdAt": "2026-11-03T08:00:00Z",
+                "lastActiveAt": "2026-11-03T09:\(43 - (newest.firstIndex(of: id) ?? 3)):00Z",
                 "isOwner": true, "readOnly": false, "agentRuntime": "claude-code", "activitySeq": 2, "readSeq": 2,
                 "runtimeState": ["schemaVersion": 2, "epoch": "test", "revision": 1, "state": "idle", "phase": "idle"],
             ]
             guard let state = states[id] else { return row }
             // A quiet pin is unread but has no newest post to say.
-            if state.state != "quiet" { row["lastMessage"] = ["text": state.text] }
+            if state.state.hasPrefix("mine") { row["lastMessage"] = ["text": state.text, "mine": true] }
+            else if state.state != "quiet" { row["lastMessage"] = ["text": state.text] }
             switch state.state {
-            case "unread", "quiet": row["readSeq"] = 1
+            case "unread", "quiet", "mine-unread": row["readSeq"] = 1
+            // The viewer answered in words while the Bot's question is still open.
+            case "mine": row["inputRequests"] = [["id": "q-\(id)", "question": "Which region?", "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
             case "waiting": row["inputRequests"] = [["id": "q-\(id)", "question": state.text, "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
             default: row["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "running"]
             }

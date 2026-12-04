@@ -58,6 +58,8 @@ class NuphosApplication : Application() {
             // An unfinished Archive Bot is the account's own business.
             ai.nuphos.android.session.BotArchiveIssues.clearAll()
             incomingShares.identityReset()
+            // The share sheet stops suggesting the last account's Bots (#5751).
+            ai.nuphos.android.session.BotShareShortcuts.forgetAll(this)
             // Downloaded attachments must not outlive the account that could read them.
             cacheDir.listFiles { file -> file.name.startsWith("transfer-") }?.forEach { it.deleteRecursively() }
         }

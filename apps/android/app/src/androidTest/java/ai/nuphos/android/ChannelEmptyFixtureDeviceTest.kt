@@ -159,6 +159,22 @@ class ChannelEmptyFixtureDeviceTest {
         }
     }
 
+    /** #5825: a new group chat that could not add everyone opens anyway, and says so for a moment. */
+    @Test fun aNewGroupChatMissingSomeoneSaysSoForAMoment() {
+        val partial = inst.targetContext.getString(R.string.chats_new_group_partial)
+        inst.runOnMainSync { requireNotNull(store.channelSession("chat-a")).notice = partial }
+        render()
+        compose.waitUntil(5_000) { has(words) }
+        compose.onNodeWithTag("channel-notice").assertIsDisplayed()
+        compose.onNodeWithText(partial).assertIsDisplayed()
+        val dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
+        java.io.File(inst.targetContext.getExternalFilesDir(null)!!, "group-chat-partial${if (dark) "-dark" else ""}.png").outputStream().use {
+            inst.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("channel-notice").fetchSemanticsNodes().isEmpty() }
+        assertNull(store.channelSession("chat-a")?.notice)
+    }
+
     @Test fun theFirstPostReplacesIt() {
         render()
         compose.waitUntil(5_000) { has(words) }

@@ -65,11 +65,31 @@ final class AgentStore {
             token: token, teamId: team.id, limit: 100, search: query, bots: true
         ) else { return }
         guard team.id == selectedTeam?.id, query == search, !Task.isCancelled else { return }
+        let listed = Dictionary(channels.map { ($0.sessionId, $0.messageCount) }, uniquingKeysWith: { a, _ in a })
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
         bots = botPage.conversations
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
+        // A chat the device keeps, which the list now shows has new posts, is read now:
+        // opened, it shows them at once, as its preview already does (#5791).
+        // A read still running is left to finish; a later change is picked up by a later list read.
+        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil
+            && listed[row.sessionId].map({ $0 != row.messageCount }) == true
+            && (openedChannels[row.sessionId] != nil || LaunchCache.chat(row.sessionId, token: token) != nil) {
+            let kept = channel(for: row), id = row.sessionId
+            catchUps[id] = Task {
+                await kept.refresh(force: true)
+                // Only `poll` cancels one, and it has already removed the entry.
+                if !Task.isCancelled { catchUps[id] = nil }
+            }
+        }
     }
+
+    /// Kept chats being read because the list showed them changed, one read at a time per chat;
+    /// the open chat's own poll replaces its read.
+    private var catchUps: [String: Task<Void, Never>] = [:]
+    /// The chat `poll` reads, which needs no read from the list.
+    private var polledChannel: String?
 
     func channel(for conversation: AgentConversation) -> ChannelSession {
         channel(sessionId: conversation.sessionId, title: title(of: conversation), teamId: conversation.teamId)
@@ -96,6 +116,8 @@ final class AgentStore {
     /// Polls `channel` alone, or nothing when no chat is open.
     func poll(_ channel: ChannelSession?) {
         channelPoll?.cancel()
+        polledChannel = channel?.channelId
+        if let id = polledChannel { catchUps.removeValue(forKey: id)?.cancel() }
         channelPoll = channel.map { channel in Task { await channel.poll() } }
     }
 
@@ -170,6 +192,35 @@ final class AgentStore {
     func inTurn(_ row: AgentConversation) -> Bool {
         guard row.isNativeRuntime else { return row.activeRun != nil }
         return observations.value(team: row.teamId ?? selectedTeam?.id ?? "", session: row.sessionId)?.turnActive == true
+    }
+
+    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
+    func pinState(_ row: AgentConversation) -> BotWidgetSnapshot.State {
+        let bot = row.isBot ? row : bot(of: row)
+        let runs = bot.map { [$0] + threads(of: $0) } ?? []
+        if runs.contains(where: \.isWaiting) { return .waiting }
+        if runs.contains(where: inTurn) { return .running }
+        let team = row.teamId ?? selectedTeam?.id ?? ""
+        return unread.contains(team: team, session: row.sessionId) ? .unread : .read
+    }
+
+    /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
+    var widgetBots: [BotWidgetSnapshot.Bot] {
+        guard let team = selectedTeam?.id else { return [] }
+        return botsList.compactMap { row in
+            guard let bot = bot(of: row) else { return nil }
+            return BotWidgetSnapshot.Bot(
+                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
+                avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
+                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) },
+                state: pinState(row))
+        }
+    }
+
+    /// Hands the widgets what the Bots page shows now. The share extension lists Bots too, but never publishes.
+    func publishWidgets(_ bots: [BotWidgetSnapshot.Bot]) {
+        guard !isShareEntry else { return }
+        BotWidgetSnapshot.write(bots: bots)
     }
 
     /// What a Bot dispatched itself: its direct threads, not Bots.

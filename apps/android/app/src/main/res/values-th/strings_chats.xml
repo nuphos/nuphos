@@ -94,4 +94,14 @@
     <string name="chats_members_remove_failed">นำออกไม่ได้</string>
     <string name="chats_members_load_failed">โหลดสมาชิกไม่ได้</string>
     <string name="chats_members_retry">ลองอีกครั้ง</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">แชทกลุ่มใหม่</string>
+    <string name="chats_new_group_name">ชื่อ (ไม่บังคับ)</string>
+    <string name="chats_new_group_name_note">หากไม่มีชื่อ แชทจะแสดงตามชื่อของคนในแชท</string>
+    <string name="chats_new_group_search">ค้นหาเพื่อนร่วมทีมและบอท</string>
+    <string name="chats_new_group_alone_title">ตอนนี้มีแค่คุณ</string>
+    <string name="chats_new_group_alone_body">ยังไม่มีใครอื่นใน %1$s และคุณยังไม่มีบอท สร้างแชทตอนนี้ แล้วเพิ่มคนหรือบอทภายหลังได้จากสมาชิก</string>
+    <string name="chats_new_group_failed_title">ไม่สามารถสร้างแชทกลุ่มได้</string>
+    <string name="chats_new_group_failed_body">%1$s ไม่มีสิ่งใดถูกสร้าง ชื่อและรายการที่เลือกยังคงอยู่ คุณจึงลองอีกครั้งได้</string>
+    <string name="chats_new_group_partial">ไม่สามารถเพิ่มบางคนหรือบางบอทได้ เพิ่มได้จากสมาชิก</string>
 </resources>
