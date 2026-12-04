@@ -85,6 +85,20 @@ describe('resolveConversationAccess', () => {
       ).toBe('reply')
     }
   })
+
+  test('a page with a group chat and a chat on the same computer answers each on its own', async () => {
+    const chat = { ...onMac, generalAccess: 'none' as const }
+    const group = { ...chat, kind: 'channel' }
+
+    expect(await resolveConversationAccessList([group, chat], 'reader', deps)).toEqual([
+      'reply',
+      'view',
+    ])
+    expect(await resolveConversationAccessList([chat, group], 'reader', deps)).toEqual([
+      'view',
+      'reply',
+    ])
+  })
 })
 
 test('a page asks about each computer once per viewer', async () => {
