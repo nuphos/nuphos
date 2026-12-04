@@ -35,6 +35,11 @@
     <string name="chats_archive_bot">封存 Bot</string>
     <string name="chats_more_actions">更多動作</string>
     <string name="chats_is_typing">%1$s 正在輸入</string>
+    <string name="chats_is_thinking">%1$s 正在思考</string>
+    <string name="chats_working_two">%1$s 和 %2$s 正在處理…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s、%2$s 和另外 %3$d 人正在處理…</item>
+    </plurals>
     <string name="chats_unread_posts">有未讀訊息</string>
     <string name="chats_opening">正在開啟</string>
     <string name="chats_untitled_chat">未命名對話</string>

@@ -197,7 +197,7 @@ class ChannelTranscriptFixtureDeviceTest {
         runBlocking { session.refresh(force = true) }
         val agents = androidx.compose.runtime.mutableStateOf(emptyList<ChannelAgent>())
         show { ChannelTranscript(session, ChannelPost.items(session.posts, session.events, agents.value), viewerId = "me", onLink = {}) }
-        val dots = hasContentDescription("Release ops is typing")
+        val dots = hasContentDescription("Release ops is thinking")
         compose.onNodeWithText("Post 30").assertIsDisplayed()
         compose.onNodeWithContentDescription("Scroll to latest").assertDoesNotExist()
         compose.onNode(dots).assertDoesNotExist()

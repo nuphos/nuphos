@@ -35,6 +35,11 @@
     <string name="chats_archive_bot">ボットをアーカイブ</string>
     <string name="chats_more_actions">その他の操作</string>
     <string name="chats_is_typing">%1$s が入力中</string>
+    <string name="chats_is_thinking">%1$s が考え中</string>
+    <string name="chats_working_two">%1$s と %2$s が作業中…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s、%2$s ほか %3$d 名が作業中…</item>
+    </plurals>
     <string name="chats_unread_posts">未読メッセージあり</string>
     <string name="chats_opening">開いています</string>
     <string name="chats_untitled_chat">無題のチャット</string>
