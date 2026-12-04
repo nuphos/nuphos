@@ -63,12 +63,12 @@ export const personalConnectScenarios: Scenario[] = [
         const requestId = (await open())?.id ?? ''
 
         must(Boolean(requestId), 'the Gmail question to be open')
-        // Gmail is not connected yet: the card says so, and offers no words to reply with.
-        await card(page).getByText('Not connected', { exact: true }).waitFor()
+        // Gmail is not connected yet: the card offers to connect it, and no words to reply with (#5895).
+        await card(page).getByRole('button', { name: 'Connect', exact: true }).waitFor()
         must((await card(page).getByRole('button', { name: 'Other…' }).count()) === 0, 'no Other…')
         await shoot(page, 'personal-gmail-task-not-connected')
         await openInInbox(page)
-        await card(page).getByText('Not connected', { exact: true }).waitFor()
+        await card(page).getByRole('button', { name: 'Connect', exact: true }).waitFor()
         must((await page.getByRole('button', { name: 'Reply…' }).count()) === 0, 'no Reply…')
         await shoot(page, 'personal-gmail-inbox-not-connected')
 

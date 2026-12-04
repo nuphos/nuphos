@@ -9,6 +9,13 @@ import type { CardAnswerState } from './replyTarget'
 
 mock.module('../../../hooks/useTeamRole', () => ({ useTeamRole: () => 'ADMINISTRATOR' }))
 mock.module('../../../views/cloud/team-home-bind-flow', () => ({ TeamHomeBindFlow: () => null }))
+const personalCredentials = await import('../../../views/settings/personalCredentials')
+const connectPersonalCredential = mock(async () => {})
+
+mock.module('../../../views/settings/personalCredentials', () => ({
+  ...personalCredentials,
+  connectPersonalCredential,
+}))
 
 const { ConnectCard } = await import('./ConnectCard')
 const { ConnectCardContext } = await import('./connectCardContext')
@@ -111,3 +118,41 @@ for (const personal of [false, true]) {
     assert.ok(!seen.text.includes(CLOSED), seen.text)
   })
 }
+
+// #5895: the member's own Gmail, never connected, is signed in to from the card.
+test('a personal Connect card for a credential never connected offers Connect, which signs in', async () => {
+  const dom = setUpDom()
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const none = {
+    ...credentials,
+    options: { personalCredentials: [] },
+  } as unknown as NonNullable<ConnectCardContextValue['credentials']>
+
+  await act(() =>
+    root.render(
+      createElement(
+        ConnectCardContext.Provider,
+        { value: { send: () => true, credentials: none } },
+        createElement(PersonalConnectCard, {
+          toolCallId: 'call-1',
+          teamId: 'team',
+          reason: 'Connect your Gmail',
+          state: 'open',
+          providers: ['gmail'],
+        }),
+      ),
+    ),
+  )
+  const connect = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Connect',
+  )
+
+  assert.ok(connect, container.textContent)
+  await act(() => (connect as unknown as HTMLElement).click())
+  assert.deepEqual(connectPersonalCredential.mock.calls, [['gmail', 'team']])
+  await act(() => root.unmount())
+})
