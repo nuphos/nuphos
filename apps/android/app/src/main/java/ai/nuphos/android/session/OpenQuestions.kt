@@ -178,18 +178,22 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
      * wakes the agent that asked, which replies where it asked; no message is sent. Hidden at once;
      * if the answer is refused, the card comes back with why.
      */
-    fun answer(question: BotQuestion, text: String, scope: CoroutineScope) =
+    fun answer(question: BotQuestion, text: String, scope: CoroutineScope, inInbox: Boolean = false) =
         answer(question, if (question.request.options.orEmpty().contains(text))
             JsonValue.obj("choices" to JsonValue.Arr(listOf(JsonValue.Str(text))))
-        else JsonValue.obj("text" to JsonValue.Str(text)), scope)
+        else JsonValue.obj("text" to JsonValue.Str(text)), scope, inInbox)
 
-    /** Answers a question with [body] as its form builds it: one question's choices or text, or one per question. */
-    fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope) {
+    /**
+     * Answers a question with [body] as its form builds it: one question's choices or text, or one per question.
+     * [inInbox] tells the server it was given in the Inbox, which the chat's record of it says, as on iOS (#3548).
+     */
+    fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope, inInbox: Boolean = false) {
         answered = answered + question.id
         failures = failures - question.id
+        val sent = if (inInbox && body is JsonValue.Obj) JsonValue.Obj(body.value + ("answeredIn" to JsonValue.Str("inbox"))) else body
         scope.launch {
             try {
-                source.answer(question.sessionId, question.request.id, body)
+                source.answer(question.sessionId, question.request.id, sent)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -59,9 +59,7 @@ permissions:
   contents: read
   pull-requests: read
 
-# Most Linux jobs run on instabox-medium (amd64, outside the hosted-runner concurrency
-# limit). Only this repository's own code runs there; a fork's pull request stays
-# on GitHub's hosts.
+# Linux jobs run on GitHub's hosted runners, the same for a fork as for this repository.
 #
 # Three tiers, each summed up by the `ok` job, the one required check:
 # - pull requests and the merge queue run the fast checks for what changed (PRs also run
@@ -79,7 +77,7 @@ jobs:
   format:
     name: Format (prettier --check)
     if: github.event_name == 'pull_request' || github.event_name == 'push' || (inputs.nightly || inputs.ref)
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,7 +98,7 @@ jobs:
   dco:
     name: DCO
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Skip in the merge queue
         if: github.event_name == 'merge_group'
@@ -126,7 +124,7 @@ jobs:
   changes:
     name: Detect changed apps
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     outputs:
       # A version-only diff (a release PR) skips these; see the step below.
       backend: ${{ steps.filter.outputs.backend == 'true' && steps.bump.outputs.version_only != 'true' }}
@@ -139,6 +137,14 @@ jobs:
       dev_scripts: ${{ steps.filter.outputs.dev_scripts }}
       lint_config: ${{ steps.filter.outputs.lint_config == 'true' && steps.bump.outputs.version_only != 'true' }}
       import_cycles: ${{ steps.filter.outputs.import_cycles }}
+      android: ${{ steps.filter.outputs.android }}
+      deploy: ${{ steps.filter.outputs.deploy }}
+      runtime: ${{ steps.filter.outputs.runtime }}
+      desktop_update: ${{ steps.filter.outputs.desktop_update }}
+      windows_agent_cli: ${{ steps.filter.outputs.windows_agent_cli }}
+      windows_codex_login: ${{ steps.filter.outputs.windows_codex_login }}
+      windows_cua: ${{ steps.filter.outputs.windows_cua }}
+      windows_screen: ${{ steps.filter.outputs.windows_screen }}
       e2e: ${{ steps.filter.outputs.e2e == 'true' && steps.bump.outputs.version_only != 'true' }}
       # Which of the six e2e lanes, 1 to 6, this run waits in; see the e2e job's concurrency.
       e2e_lane: ${{ steps.lane.outputs.lane }}
@@ -236,6 +242,58 @@ jobs:
               - 'scripts/check-import-cycles.test.mjs'
               - 'scripts/import-cycles.baseline.json'
               - '.github/workflows/ci.yml'
+            android:
+              - 'apps/android/**'
+              - '.github/workflows/android-release.yml'
+              - '.github/workflows/ci.yml'
+            # The Compose stack builds the backend image from source.
+            deploy:
+              - 'deploy/compose/**'
+              - 'deploy/railway/**'
+              - 'deploy/helm/**'
+              - 'apps/backend/**'
+              - '.github/workflows/ci.yml'
+            runtime:
+              - 'apps/runtime/**'
+              - '.github/workflows/runtime-*.yml'
+              - '.github/workflows/ci.yml'
+            desktop_update:
+              - 'apps/desktop/electron/main/updater*.ts'
+              - 'apps/desktop/electron/main/auto-update-electron.ts'
+              - 'apps/desktop/electron/main/quit-teardown.ts'
+              - 'apps/desktop/package.json'
+              - 'apps/desktop/pnpm-lock.yaml'
+              - 'scripts/e2e/run-desktop-update.ts'
+              - '.github/workflows/ci.yml'
+            windows_agent_cli:
+              - 'apps/desktop/electron/main/local-runtime/agent-cli-find.ts'
+              - 'apps/desktop/electron/main/local-runtime/agent-cli-apps.ts'
+              - 'apps/desktop/electron/main/local-runtime/agent-cli.ts'
+              - 'apps/desktop/electron/main/local-runtime/agent-cli.test.ts'
+              - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
+              - 'apps/desktop/scripts/windows-npm-opencode-turn.ts'
+              - 'apps/runtime/image/acp-shim.mjs'
+              - '.github/workflows/ci.yml'
+            # Not ci.yml: this check compares the branch with main, so it only means something
+            # for a change to the login link itself.
+            windows_codex_login:
+              - 'apps/desktop/electron/main/local-runtime/owner-file-link.ts'
+              - 'apps/desktop/scripts/windows-codex-login-link.ts'
+            windows_cua:
+              - 'apps/desktop/electron/main/local-runtime/cua-stream.ts'
+              - 'apps/desktop/electron/main/local-runtime/cua-host.ts'
+              - 'apps/desktop/local-runtime/prepare.mjs'
+              - 'apps/desktop/scripts/windows-cua-call.ts'
+              - '.github/workflows/ci.yml'
+            windows_screen:
+              - 'apps/desktop/electron/main/local-runtime/windows-screen.ts'
+              - 'apps/desktop/electron/main/local-runtime/windows-input.ts'
+              - 'apps/desktop/electron/main/local-runtime/mac-screen.ts'
+              - 'apps/desktop/electron/main/local-runtime/vnc-stream.ts'
+              - 'apps/desktop/electron/main/local-runtime/rfb-encode.ts'
+              - 'apps/desktop/electron/main/local-runtime/rfb-input.ts'
+              - 'apps/desktop/scripts/windows-screen-e2e.ts'
+              - '.github/workflows/ci.yml'
             # What `bun run e2e` starts: the backend, the Desktop app and OpenAB.
             e2e:
               - 'apps/desktop/**'
@@ -250,7 +308,7 @@ jobs:
       # runtime's SDK pins. No job here reads a version: Electron and the
       # release workflows do, at run or tag time. So such a diff skips the
       # backend, desktop, iOS and lint-config jobs. The CLI job still runs on
-      # its Cargo bump (its build is `--locked`), and Runtime CI builds the
+      # its Cargo bump (its build is `--locked`), and the runtime image job builds the
       # images for the pins. Anything else in the diff runs everything.
       - name: Detect a version-only diff
         id: bump
@@ -312,7 +370,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.cli == 'true') }}
     # The image ships rustup and a stable toolchain.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -421,7 +479,7 @@ jobs:
     name: openab (clippy + test)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.openab == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -453,7 +511,7 @@ jobs:
     name: Backend (typecheck + test + docker build)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.backend == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     # The runtime-state store's compare-and-set is a Lua script; its suite runs
     # only against a real Redis (TEST_REDIS_URL below).
@@ -617,14 +675,12 @@ jobs:
     # (#5695). Not on main after a merge: the nightly run and the run before each release cover
     # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
-    # Keep real-disk evidence on hosted runners after the Instabox loop-mount failure.
-    # Forks also keep GitHub isolation; other trusted jobs get a fresh Instabox machine.
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && 'ubuntu-24.04' || (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
     # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
     # their own: a queued group must not wait behind pull requests.
     concurrency:
-      group: instabox-e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
+      group: e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
     # The Bot chats take about 15 minutes with openab from the cache, the other shards of the
     # main scenarios about 11 to 13 and the standalone leg about 9. A change to prepare.mjs or the
@@ -837,7 +893,7 @@ jobs:
     name: Desktop (typecheck, tests, build)
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.desktop == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -960,7 +1016,7 @@ jobs:
     needs: changes
     # On push, changes is skipped, so !cancelled() keeps this job from skipping with it.
     if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.nightly || inputs.ref) || needs.changes.outputs.backend == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1010,7 +1066,7 @@ jobs:
     name: Desktop lint
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || (inputs.nightly || inputs.ref) || needs.changes.outputs.desktop == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1057,7 +1113,7 @@ jobs:
     name: Dev scripts
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.dev_scripts == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1104,7 +1160,7 @@ jobs:
     name: Lint config integrity
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.lint_config == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1141,7 +1197,7 @@ jobs:
     name: Import cycles
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.import_cycles == 'true') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1166,6 +1222,482 @@ jobs:
       - name: Check import cycles
         run: bun run check:cycles
 
+  # Android unit tests and lint; the APK and its device tests are built once, in android-device.
+  android:
+    name: Android (tests, lint)
+    needs: changes
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.android == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          # Gradle's dependency and wrapper caches. Only this pull request's later pushes can
+          # read what it saves: nothing runs this job on main.
+          cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      - name: Accept SDK licenses and install platform
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      - name: Test and lint
+        working-directory: apps/android
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+
+  # The emulator run is the longest job here, so the merge queue and releases skip it: a pull
+  # request that changes Android and the nightly run cover it.
+  android-device:
+    name: Android (device tests on an emulator)
+    needs: changes
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name == 'pull_request' && needs.changes.outputs.android == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      # The emulator needs hardware acceleration, which the runner allows once its user can open /dev/kvm.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Accept SDK licenses and install platform
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platform-tools"
+      # Compiled before the emulator boots, so Gradle never competes with it for the runner's CPU.
+      - name: Build the app and its device tests
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      # The fixture tests only. The live smoke test skips itself without its opt-in arguments.
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: apps/android
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
+        if: ${{ !cancelled() }}
+        with:
+          name: android-device-tests
+          # The report, and the screenshots tests write to the build's additional test output.
+          path: |
+            apps/android/app/build/reports/androidTests
+            apps/android/app/build/outputs/connected_android_test_additional_output
+          retention-days: 7
+
+  # The self-hosting templates: the Compose stack started and exercised, the Helm chart
+  # rendered and validated, and the Railway specifications checked, side by side.
+  deploy:
+    name: Self-hosting (Compose, Helm, Railway)
+    needs: changes
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+      - parallel:
+          - name: Start the Compose stack and exercise sign-in, runtime and storage
+            working-directory: deploy/compose
+            run: |
+              ./init-env.sh
+              docker compose -f docker-compose.yml -f docker-compose.dev.yml config --quiet
+              docker compose up -d --build --wait --wait-timeout 600
+              python3 smoke.py
+          - name: Lint and validate the rendered Helm manifests
+            run: |
+              curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" linux-amd64/helm
+              curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" kubeconform
+              "$RUNNER_TEMP/linux-amd64/helm" lint deploy/helm/nuphos -f deploy/helm/ci-values.yaml --strict
+              "$RUNNER_TEMP/linux-amd64/helm" template nuphos deploy/helm/nuphos -f deploy/helm/ci-values.yaml | "$RUNNER_TEMP/kubeconform" -strict -summary
+          - name: Validate the Railway project specifications
+            working-directory: deploy/railway
+            run: |
+              npm ci --ignore-scripts
+              npm run check
+              npm test
+              python3 smoke.py
+      - name: Show container health
+        if: always()
+        working-directory: deploy/compose
+        run: docker compose ps -a
+      - name: Show failed startup logs
+        if: failure()
+        working-directory: deploy/compose
+        run: docker compose logs --no-color --tail 150 backend
+      - name: Remove test containers and volumes
+        if: always()
+        working-directory: deploy/compose
+        run: docker compose down -v --remove-orphans
+
+  runtime-adapters:
+    name: Runtime adapters
+    needs: changes
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/runtime
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Test the image's helpers, defaults and release gate
+        run: npm test
+      - name: Install the pinned Codex ACP adapter
+        run: npm ci --ignore-scripts --prefix image/codex-acp
+      - name: Exercise the patched adapter against a Codex App Server fixture
+        run: node test/codex-acp-smoke.mjs image/codex-acp/node_modules/@agentclientprotocol/codex-acp/dist/index.js
+      - name: End the turn and exit when Codex App Server dies
+        run: node --test test/codex-process-death-smoke.mjs
+      - name: Steer an active turn through the patched adapter
+        run: node --test test/codex-steering.test.mjs test/codex-steering-smoke.mjs
+      - name: Verify environment isolation in a real Codex shell
+        run: node test/codex-shell-env-smoke.mjs image/codex-acp/node_modules/.bin/codex
+      - name: Verify a released Codex thread resumes with the new environment
+        run: node test/codex-resume-env-smoke.mjs image/codex-acp/node_modules/.bin/codex
+      - name: Verify the pinned Claude adapter patch
+        run: |
+          npm ci --ignore-scripts --prefix image/claude-agent-acp
+          node image/claude-agent-acp/patch-adapter.mjs image/claude-agent-acp/node_modules/@agentclientprotocol/claude-agent-acp/dist/acp-agent.js
+          node --check image/claude-agent-acp/node_modules/@agentclientprotocol/claude-agent-acp/dist/acp-agent.js
+          node --test test/claude-turn-completion-smoke.mjs test/claude-session-state-smoke.mjs test/claude-session-home-smoke.mjs test/claude-session-home-reload-smoke.mjs test/claude-project-instructions-smoke.mjs test/claude-process-death-smoke.mjs test/claude-shutdown-smoke.mjs test/claude-mcp-delivery-smoke.mjs
+      - name: Stage the adapters into the Desktop Local runtime
+        working-directory: apps/desktop
+        run: node local-runtime/prepare.mjs --no-openab
+
+  runtime-codex-restore:
+    name: Codex session restore (${{ matrix.os }})
+    # A real codex-acp session, dropped by the pool and restored with
+    # session/load, on the platforms Desktop runs it (#3371).
+    needs: changes
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/runtime
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      # The toolchain the Desktop and CLI releases build openab with (prepare.mjs).
+      - name: Install Rust
+        run: rustup toolchain install 1.99.0 --profile minimal
+      - name: Install and patch the pinned Codex ACP adapter
+        run: |
+          npm ci --ignore-scripts --prefix image/codex-acp
+          cd image/codex-acp && node patch-adapter.mjs node_modules/@agentclientprotocol/codex-acp/dist/index.js
+      - name: Restore a dropped Codex session
+        run: |
+          adapter="$PWD/image/codex-acp/node_modules/@agentclientprotocol/codex-acp/dist/index.js"
+          codex=$(find "$PWD/image/codex-acp/node_modules/@openai" -type f \( -path '*/bin/codex' -o -path '*/bin/codex.exe' \) | head -1)
+          if command -v cygpath >/dev/null; then adapter=$(cygpath -w "$adapter"); codex=$(cygpath -w "$codex"); fi
+          export OPENAB_E2E_CODEX_ACP="$adapter" OPENAB_E2E_CODEX="$codex"
+          cd openab && cargo +1.99.0 test --locked -p openab-core --test codex_restore_e2e -- --nocapture
+      # On Windows this starts PowerShell from a real Codex shell (#3496).
+      - name: Verify environment isolation in a real Codex shell
+        run: |
+          codex=$(find "$PWD/image/codex-acp/node_modules/@openai" -type f \( -path '*/bin/codex' -o -path '*/bin/codex.exe' \) | head -1)
+          if command -v cygpath >/dev/null; then codex=$(cygpath -w "$codex"); fi
+          node test/codex-shell-env-smoke.mjs "$codex"
+
+  runtime-image:
+    name: Runtime image (${{ matrix.provider }})
+    needs: changes
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.runtime == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        provider: [claude-code, codex, grok, antigravity, opencode, hermes, dsh]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      # The gateway base is a Rust build that takes far longer than everything
+      # else here, and the runtime image only copies its `openab` binary, so CI
+      # borrows a published base and build.yml builds the real one. Layers come from
+      # main's ci-cache.yml run; a pull request reads them and writes none.
+      - name: Build the runtime image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: apps/runtime/image
+          file: apps/runtime/image/Dockerfile
+          load: true
+          tags: nuphos-runtime:ci
+          build-args: |
+            BASE_IMAGE=ghcr.io/zeabur/nuphos-runtime:0.0.12-base-codex
+            RUNTIME_PROVIDER=${{ matrix.provider }}
+          cache-from: ${{ !inputs.no_cache && format('type=gha,scope=runtime-{0}', matrix.provider) || '' }}
+      - name: Smoke-test the image, and first-use installs once
+        working-directory: apps/runtime
+        env:
+          TOOLS: ${{ matrix.provider == 'claude-code' && '--tools' || '' }}
+        run: |
+          docker run --rm -v "$PWD/test:/smoke:ro" --entrypoint bash nuphos-runtime:ci \
+            /smoke/image-smoke.sh $TOOLS
+
+  desktop-update:
+    name: Desktop updates from the previous release (Linux)
+    needs: changes
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.desktop_update == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+          no-cache: ${{ inputs.no_cache == true }}
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile
+          (cd apps/desktop && pnpm install --frozen-lockfile)
+      - name: Download the previous release
+        run: |
+          set -euo pipefail
+          base=https://nuphos-releases.s3.amazonaws.com/desktop
+          previous=$(curl -fsSL "$base/latest-linux.yml" | sed -n 's/^version: //p')
+          curl -fsSL -o "$RUNNER_TEMP/previous.AppImage" "$base/Nuphos-$previous-x86_64.AppImage"
+          # Any version above the release, so the old app takes the build as its update.
+          echo "E2E_NEW_VERSION=${previous%.*}.$(( ${previous##*.} + 1 ))" >> "$GITHUB_ENV"
+      - name: Package the build under test
+        working-directory: apps/desktop
+        run: |
+          set -euo pipefail
+          # The app reaches sign-in without its local agents.
+          mkdir -p build/local-runtime/linux-x64
+          pnpm exec vite build
+          pnpm exec electron-builder --linux --x64 --publish never \
+            --config.extraMetadata.version="$E2E_NEW_VERSION"
+          echo "E2E_NEW_APPIMAGE=$PWD/release/Nuphos-$E2E_NEW_VERSION-x86_64.AppImage" >> "$GITHUB_ENV"
+      - name: Update the previous release to the build under test
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/desktop-update
+          E2E_OLD_APPIMAGE: ${{ runner.temp }}/previous.AppImage
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          # Only loopback in this network namespace, so nothing the apps call reaches Nuphos Cloud.
+          sudo --preserve-env env PATH="$PATH" unshare -n sh -c \
+            'ip link set lo up && exec setpriv --reuid="$1" --regid="$2" --init-groups xvfb-run --auto-servernum bun scripts/e2e/run-desktop-update.ts' \
+            sh "$(id -u)" "$(id -g)"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: desktop-update
+          path: |
+            ${{ runner.temp }}/desktop-update/*.log
+            ${{ runner.temp }}/desktop-update/*.png
+          if-no-files-found: ignore
+
+  # The Desktop code that only Windows exercises, on one Windows runner: each check runs
+  # when its own files change, and all of them in full mode.
+  desktop-windows:
+    name: Desktop on Windows (agent CLIs, Codex login, Cua Driver, screen)
+    needs: changes
+    # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && (needs.changes.outputs.windows_agent_cli == 'true' || needs.changes.outputs.windows_codex_login == 'true' || needs.changes.outputs.windows_cua == 'true' || needs.changes.outputs.windows_screen == 'true')) }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      ALL: ${{ (inputs.nightly || inputs.ref) && 'true' || 'false' }}
+      AGENT_CLI: ${{ needs.changes.outputs.windows_agent_cli }}
+      CODEX_LOGIN: ${{ needs.changes.outputs.windows_codex_login }}
+      CUA: ${{ needs.changes.outputs.windows_cua }}
+      SCREEN: ${{ needs.changes.outputs.windows_screen }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          # The Codex login check reads main's copy of a file.
+          fetch-depth: ${{ needs.changes.outputs.windows_codex_login != 'true' && 1 || 0 }}
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        if: env.ALL == 'true' || env.SCREEN == 'true'
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: ${{ !inputs.no_cache && (inputs.nightly || inputs.ref || needs.changes.outputs.windows_screen == 'true') && 'pnpm' || '' }}
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      # A user's npm installs globals into %APPDATA%\npm, which findAgentCli
+      # searches even off PATH; the runner's own prefix is elsewhere. npm 11
+      # skips install scripts unless allowed, and this one places claude.exe.
+      - name: Install Claude Code with npm into %APPDATA%\npm
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
+        run: |
+          npm install -g --prefix "$env:APPDATA\npm" --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code
+          Get-ChildItem "$env:APPDATA\npm"
+      - name: It picks claude.exe, which runs
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop/electron/main/local-runtime
+        run: node ../../../scripts/windows-npm-claude-spawn.ts agent-cli-find.ts exe
+      # Without its postinstall (npm 11 skips unallowed scripts), bin\claude.exe
+      # stays a placeholder script; the user must reinstall, and is told so.
+      - name: An npm install without its postinstall fails to spawn plainly
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
+        working-directory: apps/desktop/electron/main/local-runtime
+        run: |
+          $env:APPDATA = "$env:RUNNER_TEMP\no-postinstall"
+          npm install -g --prefix "$env:APPDATA\npm" --ignore-scripts @anthropic-ai/claude-code
+          node ../../../scripts/windows-npm-claude-spawn.ts agent-cli-find.ts unstartable
+      # opencode-ai's postinstall copies the platform binary to bin\opencode.exe.
+      - name: Install OpenCode with npm into %APPDATA%\npm
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
+        run: |
+          npm install -g --prefix "$env:APPDATA\npm" --allow-scripts=opencode-ai opencode-ai
+          Get-ChildItem "$env:APPDATA\npm"
+      # Through the runtime's ACP shim, as Desktop runs it, on one of OpenCode's
+      # free models, which need no login.
+      - name: It picks opencode.exe, and a first turn finishes
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop/electron/main/local-runtime
+        env:
+          OPENCODE_MODEL: opencode/big-pickle
+        run: node ../../../scripts/windows-npm-opencode-turn.ts agent-cli-find.ts ../../../../runtime/image/acp-shim.mjs
+      # On real cmd.exe, where DeepSeek Harness's "C:\Program Files\...\dsh.cmd"
+      # was split at its spaces and reported as not installed (#5250).
+      - name: Probe a .cmd whose directory has spaces
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
+        working-directory: apps/desktop
+        run: >
+          node --experimental-strip-types --test
+          --test-name-pattern "directory with spaces"
+          electron/main/local-runtime/agent-cli.test.ts
+
+      - name: Install Codex
+        if: env.CODEX_LOGIN == 'true'
+        run: |
+          npm install -g @openai/codex@0.170.0
+          echo "CODEX_BIN=$(npm prefix -g)\\codex.cmd" >> "$GITHUB_ENV"
+          "$(npm prefix -g)/codex.cmd" --version
+      # Real Codex saves each login by renaming a new auth.json over the old one (#2653).
+      # Evidence for the change that moved the login to a hard link, so only when its files change.
+      - name: Before (main) Codex cannot save a login over the hard link
+        if: env.CODEX_LOGIN == 'true'
+        working-directory: apps/desktop/electron/main/local-runtime
+        run: |
+          git show origin/main:apps/desktop/electron/main/local-runtime/agent-home.ts > agent-home.main.ts
+          LINK_MODULE=agent-home.main.ts EXPECT=refused node --test ../../../scripts/windows-codex-login-link.ts
+      - name: After (this branch) the newer login reaches the owner and stays
+        if: env.CODEX_LOGIN == 'true'
+        working-directory: apps/desktop/electron/main/local-runtime
+        run: LINK_MODULE=owner-file-link.ts EXPECT=shared node --test ../../../scripts/windows-codex-login-link.ts
+
+      # The bundle a Windows release ships, without openab, which needs a Rust toolchain.
+      - name: Stage the win32-x64 bundle
+        if: env.ALL == 'true' || env.CUA == 'true' || env.SCREEN == 'true'
+        working-directory: apps/desktop
+        run: node local-runtime/prepare.mjs --targets win32-x64 --no-openab
+      - name: It staged the driver and its notices
+        if: env.ALL == 'true' || env.CUA == 'true'
+        working-directory: apps/desktop
+        run: |
+          set -euo pipefail
+          for file in cua-driver.exe cua-driver-LICENSE cua-driver-THIRD_PARTY_NOTICES.md; do
+            test -s "build/local-runtime/win32-x64/$file"
+          done
+          ls -l build/local-runtime/win32-x64/cua-driver.exe
+      # The same stream a device tunnel serves, on the same bundle path Desktop reads.
+      - name: local_cua reads the driver's guide and lists this computer's apps
+        if: env.ALL == 'true' || env.CUA == 'true'
+        working-directory: apps/desktop
+        run: |
+          node scripts/windows-cua-call.ts build/local-runtime/win32-x64 get_guide
+          node scripts/windows-cua-call.ts build/local-runtime/win32-x64 list_apps
+
+      - name: Install the Desktop dependencies
+        if: env.ALL == 'true' || env.SCREEN == 'true'
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+      # The screen's pixels are Electron's, so the viewer's half runs under Electron too, from the
+      # same sources the app is built from.
+      - name: Build the screen viewer
+        if: env.ALL == 'true' || env.SCREEN == 'true'
+        working-directory: apps/desktop
+        run: pnpm exec vite build --ssr scripts/windows-screen-e2e.ts --outDir build/e2e
+      - name: Watch this computer and reach into it
+        if: env.ALL == 'true' || env.SCREEN == 'true'
+        working-directory: apps/desktop
+        run: |
+          pnpm exec electron build/e2e/windows-screen-e2e.js \
+            build/local-runtime/win32-x64 screen-out
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ always() && (env.ALL == 'true' || env.SCREEN == 'true') }}
+        with:
+          name: windows-screen
+          path: apps/desktop/screen-out
+          if-no-files-found: error
+
   # The one required check. Pull requests and the merge queue need the fast checks that ran
   # to pass (a job skipped because nothing it covers changed counts as passing); full mode,
   # nightly and before a release, needs every job to pass.
@@ -1189,20 +1721,30 @@ jobs:
       - dev-scripts
       - lint-config-integrity
       - import-cycles
+      - android
+      - android-device
+      - deploy
+      - runtime-adapters
+      - runtime-codex-restore
+      - runtime-image
+      - desktop-update
+      - desktop-windows
     if: always()
     # It only reads the results of the jobs it waits for.
     timeout-minutes: 5
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Check the results
         env:
           NEEDS: ${{ toJSON(needs) }}
           FULL: ${{ (inputs.nightly || inputs.ref || inputs.macos || github.event_name == 'schedule') && 'true' || 'false' }}
-          # The checks the main ruleset required one by one before this job replaced them.
+          # The checks the main ruleset required one by one before this job replaced them, and the
+          # ones folded in from their own workflows since.
           REQUIRED: >-
             ["format", "changes", "ios", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
-            "desktop-checks"]
+            "desktop-checks", "android", "android-device", "deploy", "runtime-adapters",
+            "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
           # What a merge group must also pass: the e2e shards it reaches. A shard the group cannot
           # reach skips its steps and passes; a cancelled or failed one fails the group (#5695).
           QUEUE: ${{ github.event_name == 'merge_group' && 'true' || 'false' }}

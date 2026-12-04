@@ -184,7 +184,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
     }
     val tasks = botFace?.let { store.tasks(under = it.id, teamId = session.teamId) }.orEmpty()
     var detailsOpen by remember(session.channelId) { mutableStateOf(false) }
-    // The Bot's own agent list: from its details, or after it could not reply, as on its Task screen.
+    // The Bot's own agent list: from its details, or from the offline strip, as on its Task screen.
     var switching by remember(bot) { mutableStateOf(false) }
     var showMembers by remember(session.channelId) { mutableStateOf(false) }
     val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) } }
@@ -774,6 +774,7 @@ internal fun TypingDots(modifier: Modifier = Modifier) {
 /** The conversation composer, posting to the chat: photos, files, paste and dictation work as there. */
 @Composable
 private fun ChannelComposer(session: ChannelSession) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
     val scope = rememberCoroutineScope()
@@ -800,7 +801,10 @@ private fun ChannelComposer(session: ChannelSession) {
                 auth.generation == generation && auth.user?.id == account && store.workspaceRevision == workspace &&
                     AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed && !session.readOnly
             }
-            session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed)
+            // A post in a Bot's 1:1 chat suggests that Bot in the system share sheet (#5751).
+            val bot = session.botId?.let { id -> store.bots.firstOrNull { it.sessionId == id && it.isBot } }
+            session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed,
+                posted = { bot?.let { ai.nuphos.android.session.BotShareShortcuts.push(context, it, session.teamId, session.channelId, scope, allowed) } })
         },
         canSubmit = auth.aiAllowed && store.selectedTeam?.id == session.teamId,
         // As in a Task: `@` offers the viewer's other Bots and tasks, as their links.
@@ -814,6 +818,8 @@ private fun ChannelComposer(session: ChannelSession) {
         // A post that failed goes back into the composer.
         rejectedSubmission = session.unsent,
         onRejectedRestored = { session.unsent = null },
+        sharedSubmission = session.shared,
+        onSharedTaken = { session.shared = null },
         placeholder = stringResource(R.string.chats_message_placeholder, session.title),
         // Choosing to reply raises the keyboard.
         focusRequest = session.replyRequests,

@@ -7,11 +7,10 @@ final class OfflineComputerPickerUITests: XCTestCase {
 
     func testOfflineComputerIsOneRowAfterTheRest() throws {
         let app = try launch()
-        let create = app.buttons["Create"]
+        let create = app.buttons["New Task"]
         XCTAssertTrue(create.waitForExistence(timeout: 15))
         XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         create.tap()
-        app.buttons["New Task"].tap()
         let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose runtime'")).firstMatch
         XCTAssertTrue(choose.waitForExistence(timeout: 5))
         choose.tap()

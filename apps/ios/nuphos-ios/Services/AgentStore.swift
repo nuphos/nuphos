@@ -65,11 +65,31 @@ final class AgentStore {
             token: token, teamId: team.id, limit: 100, search: query, bots: true
         ) else { return }
         guard team.id == selectedTeam?.id, query == search, !Task.isCancelled else { return }
+        let listed = Dictionary(channels.map { ($0.sessionId, $0.messageCount) }, uniquingKeysWith: { a, _ in a })
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
         bots = botPage.conversations
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
+        // A chat the device keeps, which the list now shows has new posts, is read now:
+        // opened, it shows them at once, as its preview already does (#5791).
+        // A read still running is left to finish; a later change is picked up by a later list read.
+        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil
+            && listed[row.sessionId].map({ $0 != row.messageCount }) == true
+            && (openedChannels[row.sessionId] != nil || LaunchCache.chat(row.sessionId, token: token) != nil) {
+            let kept = channel(for: row), id = row.sessionId
+            catchUps[id] = Task {
+                await kept.refresh(force: true)
+                // Only `poll` cancels one, and it has already removed the entry.
+                if !Task.isCancelled { catchUps[id] = nil }
+            }
+        }
     }
+
+    /// Kept chats being read because the list showed them changed, one read at a time per chat;
+    /// the open chat's own poll replaces its read.
+    private var catchUps: [String: Task<Void, Never>] = [:]
+    /// The chat `poll` reads, which needs no read from the list.
+    private var polledChannel: String?
 
     func channel(for conversation: AgentConversation) -> ChannelSession {
         channel(sessionId: conversation.sessionId, title: title(of: conversation), teamId: conversation.teamId)
@@ -96,6 +116,8 @@ final class AgentStore {
     /// Polls `channel` alone, or nothing when no chat is open.
     func poll(_ channel: ChannelSession?) {
         channelPoll?.cancel()
+        polledChannel = channel?.channelId
+        if let id = polledChannel { catchUps.removeValue(forKey: id)?.cancel() }
         channelPoll = channel.map { channel in Task { await channel.poll() } }
     }
 
@@ -401,6 +423,28 @@ final class AgentStore {
         guard scope == workspaceScope else { return nil }
         await reload(afterChange: true)
         return id
+    }
+
+    /// New Group Chat: the chat, then its people and Bots, as Desktop's dialog adds them.
+    /// Throws only when no chat was made, so the sheet keeps its name and picks. Once
+    /// it exists the chat opens anyway, saying when anyone could not be added.
+    func createGroupChat(title: String, people: [String], bots: [String]) async throws -> ChannelSession? {
+        guard let teamId = selectedTeam?.id else { return nil }
+        let scope = workspaceScope
+        let id = try await AgentChatAPI.createChannel(token: token, teamId: teamId, group: true, title: title)
+        let chat = channel(sessionId: id, title: title, teamId: teamId)
+        var missed = false
+        if !people.isEmpty {
+            struct Invite: Encodable { let userIds: [String]; let grantComputerUse: Bool }
+            do { _ = try await chat.access("POST", body: Invite(userIds: people, grantComputerUse: false)) } catch { missed = true }
+        }
+        for bot in bots {
+            do { try await chat.addAgent(bot) } catch { missed = true }
+        }
+        guard scope == workspaceScope else { return nil }
+        if missed { chat.notice = String(localized: "Some people or Bots couldn’t be added. Add them from Members.") }
+        await loadChannels()
+        return chat
     }
 
     /// "Make this a Bot" or "Turn into a Task". Whether it was saved.

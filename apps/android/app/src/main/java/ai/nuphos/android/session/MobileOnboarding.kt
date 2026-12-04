@@ -118,3 +118,40 @@ object MobileOnboardingSwitch {
         tourPage = tourPage(tourPageExtra, debug)
     }
 }
+
+/**
+ * The tools picked on the cloud tour's tools page, kept as iOS keeps `onboarding.toolPicks`: the
+ * connector keys, sorted and joined with commas, empty when none is picked.
+ */
+object TourToolPicks {
+    fun keys(picks: String): List<String> = picks.split(",").filter { it.isNotEmpty() }
+
+    /** [picks] with [key] added, or taken out when it was already there. */
+    fun toggle(picks: String, key: String): String {
+        val keys = keys(picks).toSortedSet()
+        if (!keys.remove(key)) keys.add(key)
+        return keys.joinToString(",")
+    }
+}
+
+/**
+ * What the tour's notifications page offers, as iOS reads `UNAuthorizationStatus`. Android asks for
+ * POST_NOTIFICATIONS once ([asked], as MainActivity remembers it), so a refusal is final here as on
+ * iOS, and only system settings can turn notifications on afterwards.
+ */
+enum class TourNotificationAccess {
+    /** Allowed: "Notifications are on" and Continue. */
+    On,
+    /** Never asked: Later or Turn On, which shows the system prompt. */
+    Ask,
+    /** Refused, or the prompt was already used: Later or Open Settings. */
+    Off;
+
+    companion object {
+        fun of(granted: Boolean, asked: Boolean): TourNotificationAccess = when {
+            granted -> On
+            asked -> Off
+            else -> Ask
+        }
+    }
+}

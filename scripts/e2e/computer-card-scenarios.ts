@@ -22,11 +22,14 @@ import type { Page } from 'playwright-core'
 
 const LABEL = 'E2E Studio'
 const QUESTION = 'Sign in to the example dashboard'
+const WITHDRAWN_LABEL = 'E2E Den'
+const WITHDRAWN_QUESTION = 'Sign in to the example billing page'
+const WITHDRAWN_NEXT = 'Sign in to the example billing page again'
 const HOST = join(artifacts, 'fake-mac-screen-host-card')
 const HOST_LOG = join(artifacts, 'fake-mac-screen-host-card.log')
 
 /** The desktop's canvas in the card, once it shows the stand-in's colour bars. */
-async function painted(page: Page) {
+async function painted(page: Page, shown = QUESTION) {
   return page.evaluate((question) => {
     // The question is also marked where it is not on screen, so look in every copy.
     const canvas = [
@@ -41,7 +44,7 @@ async function painted(page: Page) {
       colours.add(`${String(pixels[i])},${String(pixels[i + 1])},${String(pixels[i + 2])}`)
 
     return colours.size >= 6
-  }, QUESTION)
+  }, shown)
 }
 
 const pointers = () =>
@@ -71,6 +74,86 @@ async function newTaskOn(page: Page, label: string) {
 }
 
 export const computerCardScenarios: Scenario[] = [
+  {
+    name: 'a computer card its agent withdrew says why it offers nothing to do, and releases its desktop',
+    // The second Task's card may ask before the computer reports the screen it just opened.
+    expected: /\/runtime-desktop\/[^"]+","status":404/u,
+    run: async (page, stack) => {
+      writeFileSync(
+        HOST,
+        `#!/bin/sh\nexec node ${JSON.stringify(resolve(import.meta.dirname, 'fake-mac-screen-host.mjs'))} "$@"\n`,
+        { mode: 0o755 },
+      )
+      const computer = await startSecondComputer(stack, WITHDRAWN_LABEL, {
+        runtimeDir: fixtureBundle(stack, 'computer-card-withdrawn'),
+        env: { NUPHOS_E2E_MAC_SCREEN_HOST: HOST, NUPHOS_E2E_MAC_SCREEN_LOG: HOST_LOG },
+      })
+
+      try {
+        await newTaskOn(page, WITHDRAWN_LABEL)
+        const call = {
+          label: 'Ask',
+          category: 'computer',
+          question: WITHDRAWN_QUESTION,
+          body: 'The site wants a sign-in only you can do.',
+        }
+
+        // Asked and withdrawn in one turn, the call kept as a step as a real runtime keeps it.
+        await send(
+          page,
+          `Ask it E2E_SHOWN E2E_CALL request_user_decision ${JSON.stringify(call)} E2E_RECHECK E2E_DELIVERY:computer-withdrawn`,
+        )
+        await page.getByText('ACK E2E_DELIVERY:computer-withdrawn').waitFor({ timeout: 60_000 })
+        const card = page.locator(`[data-decision-question="${WITHDRAWN_QUESTION}"]:visible`)
+
+        await card.getByText(`Computer · ${WITHDRAWN_LABEL}`).waitFor()
+        await page.evaluate(() => {
+          document.documentElement.classList.remove('dark')
+          document.documentElement.classList.add('light')
+        })
+        await card
+          .getByText('This question is no longer open. It was answered elsewhere or withdrawn.')
+          .waitFor()
+        await card.screenshot({ path: join(artifacts, 'computer-card-withdrawn.png') })
+        await page.screenshot({ path: join(artifacts, 'computer-card-withdrawn-chat.png') })
+        const offered = await card.getByRole('button', { name: /Take over|I.m done|Skip/u }).count()
+
+        if (offered) throw new Error(`A withdrawn computer card offers ${String(offered)} buttons`)
+        const screens = await card.locator('canvas, [role="status"]').count()
+
+        if (screens)
+          throw new Error(`A withdrawn computer card shows ${String(screens)} desktop views`)
+        // Nothing to watch: no screen, and no request for one while the card stays on screen.
+        const asked = await page.waitForRequest(/\/runtime-desktop\//u, { timeout: 5000 }).then(
+          () => true,
+          () => false,
+        )
+
+        if (asked) throw new Error('A withdrawn computer card still asks for the screen')
+
+        // A second Task's open card on the same computer still gets its first frame.
+        const next = { ...call, question: WITHDRAWN_NEXT }
+
+        await newTask(page)
+        await page.getByRole('button', { name: /^Runtime:/ }).click()
+        await pickInRow(page, WITHDRAWN_LABEL, /^Claude Code/)
+        await send(
+          page,
+          `Ask again E2E_CALL request_user_decision ${JSON.stringify(next)} E2E_DELIVERY:computer-next`,
+        )
+        await page.getByText('ACK E2E_DELIVERY:computer-next').waitFor({ timeout: 60_000 })
+        await until('the second Task’s card to show the desktop', () =>
+          painted(page, WITHDRAWN_NEXT),
+        )
+        await page.screenshot({ path: join(artifacts, 'computer-card-withdrawn-next-live.png') })
+
+        await newTask(page)
+        await pickAgent(page, 'E2E fixture agent')
+      } finally {
+        await computer.stop()
+      }
+    },
+  },
   {
     name: 'a computer card shows its desktop live, Take over hands the person its input, and I’m done hands it back and answers',
     // The card's view may ask before the computer reports the screen it just opened.
