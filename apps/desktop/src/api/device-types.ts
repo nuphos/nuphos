@@ -43,8 +43,18 @@ export type DeviceExecAuditPage = {
 export type CliLoginProvider = 'claude-code' | 'codex'
 
 /** One more agent of a provider on a device. `runtimeId` is the catalog's RuntimeInstance.id. */
+/** A Vault item shared with a computer, by its owner's id and its name. */
+export type VaultRef = { owner: string; item: string }
+
+/** Claude Code tokens shared with a computer via Vault (never values); `current` is the agent's. */
+export type VaultTokens = {
+  vaults: string[]
+  tokens: (VaultRef & { ownerName: string })[]
+  current?: VaultRef | null
+}
+
 export type DeviceAgentInstance = {
-  instanceId: string
+  instanceId?: string // None for the computer's own Antigravity: installed, not added.
   provider: LocalAgentProvider
   label: string
   runtimeId: string
@@ -112,6 +122,7 @@ export type LocalRuntimeState = {
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string
+  machineDeviceIds?: string[]
 }
 
 /** The agents a custom provider can stand in for: the CLI sign-ins, and OpenCode per runtime. */

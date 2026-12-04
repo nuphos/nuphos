@@ -317,6 +317,7 @@ final class AuthSession {
         accountError = nil
         sharingLoginID = nil
         SharedShareSession.revoke()
+        BotShareSuggestions.forgetAll()
         PushNotifications.shared.invalidateRouting()
         generation += 1
         unverified = false
@@ -374,6 +375,11 @@ final class AuthSession {
 
     /// A failed lookup keeps what is known: nothing on a fresh sign-in, the
     /// cached answer on a launch that already opened Home.
+    ///
+    /// The backend names the notice it is asking about and whether this account
+    /// has accepted it, so both are taken as given. A backend older than this
+    /// build answers with the previous notice, and comparing that answer against
+    /// the notice this build ships would leave the account with no way to agree.
     func loadAIConsent() async {
         aiConsentError = nil
         guard let token else { return }
@@ -382,14 +388,15 @@ final class AuthSession {
             let result: AccountAPI.Consent = try await AccountAPI.request("ai-consent", token: token)
             guard generation == expected, self.token == token else { return }
             aiConsentVersion = result.version
-            aiConsentAccepted = result.accepted && result.version == AccountAPI.aiConsentVersion
+            aiConsentAccepted = result.accepted
         } catch { if generation == expected, !Task.isCancelled { aiConsentError = error.localizedDescription } }
     }
 
+    /// Answers for the notice the backend asked about, or, before it has
+    /// answered at all, the one this build shows.
     func setAIConsent(accepted: Bool) async throws {
-        guard let token, let version = aiConsentVersion, version == AccountAPI.aiConsentVersion else {
-            throw NuphosAPI.Failure.http(409, message: String(localized: "Please update Nuphos to read the latest AI notice."))
-        }
+        guard let token else { throw NuphosAPI.Failure.unauthorized }
+        let version = aiConsentVersion ?? AccountAPI.aiConsentVersion
         let expected = generation
         let result: AccountAPI.Consent = try await AccountAPI.request("ai-consent", method: "PUT", token: token, body: ["version": version, "accepted": accepted])
         guard generation == expected, self.token == token else { return }
@@ -523,6 +530,7 @@ final class AuthSession {
     private func clearToken() {
         sharingLoginID = nil
         SharedShareSession.revoke()
+        BotShareSuggestions.forgetAll()
         clearLegacyToken()
         LaunchCache.clear()
         TransferFiles.clear()

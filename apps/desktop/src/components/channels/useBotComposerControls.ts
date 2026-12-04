@@ -1,3 +1,6 @@
+import { currentModel } from '../agent/panel/creditNotice'
+import { useSessionConfig } from '../agent/panel/useSessionConfig'
+
 import { offlineMember } from './botPresenceRuntime'
 import { useBotRuntimeControl } from './useBotRuntimeControl'
 
@@ -8,13 +11,34 @@ import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
  * agent: offline, signed out or gone. A Bot's runtime and model are changed in its details.
  */
 export function useBotComposerControls(...args: Parameters<typeof useBotRuntimeControl>) {
-  const [, bot, , , , chat] = args
+  const [teamId, bot, , , , chat] = args
   const runtime = useBotRuntimeControl(...args)
   const offlineAgent = bot ? undefined : offlineMember(chat?.agents ?? [])
+  const model = useBoxModel(teamId, bot, runtime)
   let runtimeControl: RuntimeControl | undefined
 
-  if (runtime) runtimeControl = { ...runtime, statusOnly: true }
+  if (runtime) runtimeControl = { ...runtime, statusOnly: true, ...(model ? { model } : {}) }
   else if (offlineAgent) runtimeControl = { value: null, offlineAgent, statusOnly: true }
 
   return { runtime, runtimeControl }
+}
+
+/**
+ * The model a Bot on a Box's OpenCode answers with, so its chat can warn about the free credit
+ * that model spends. A Bot's chat has no model picker, so this reads the Bot's own conversation,
+ * and only there: no other agent has free credit to warn about.
+ */
+function useBoxModel(
+  teamId: string,
+  bot: string | undefined,
+  runtime: RuntimeControl | undefined,
+): string | undefined {
+  const selected = runtime?.options?.find((instance) => instance.id === runtime.value?.id)
+  const onBox = selected?.provider === 'opencode' && Boolean(selected.local?.box)
+  const config = useSessionConfig(
+    bot && onBox ? { sessionId: bot, teamId, runtimeId: selected.id } : undefined,
+    false,
+  )
+
+  return onBox ? currentModel(config.data) : undefined
 }

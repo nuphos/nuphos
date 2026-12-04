@@ -7,7 +7,7 @@ import { act, createElement } from 'react'
 
 import type { AgentConversation } from '../../api'
 import type { UserInfo } from '../../types'
-import type { RuntimeQuota } from '../../types/runtime'
+import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 import type { Composer } from '../agent/panel/Composer'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 import type { ComponentProps } from 'react'
@@ -36,6 +36,8 @@ const bypassQueries: unknown[] = []
 const renames: unknown[][] = []
 // Conversations a test lets load; every other one stays pending.
 const conversations = new Map<string, unknown>()
+// Model settings a test lets load, by conversation; every other one stays pending.
+const sessionConfigs = new Map<string, unknown>()
 const pending = new Proxy(
   {},
   {
@@ -54,6 +56,8 @@ const pending = new Proxy(
         }
         if (key === 'agentGetConversation' && conversations.has(args[0] as string))
           return Promise.resolve(conversations.get(args[0] as string))
+        if (key === 'agentGetSessionConfig' && sessionConfigs.has(args[0] as string))
+          return Promise.resolve(sessionConfigs.get(args[0] as string))
         if (key === 'agentGetAutoModeBypass') {
           bypassQueries.push(args[0])
 
@@ -96,7 +100,7 @@ const sectionRows = (panel: Element, title = 'Access') => {
 
   assert.ok(section, `Bot details has a ${title} section`)
 
-  return [...section.querySelectorAll('.pt-2 > *')].map((node) => ({
+  return [...section.querySelectorAll('.flex-col.pt-2 > *')].map((node) => ({
     text: node.textContent,
     opens: node.tagName === 'BUTTON',
   }))
@@ -159,7 +163,7 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
           channelId: 'chat',
           user: { id: 'me', name: 'Me' } as UserInfo,
           dockOpen: false,
-          fixes: { onOpenAgentSettings: () => settingsOpened++ },
+          onOpenAgentSettings: () => settingsOpened++,
           onOpenSession: () => {},
         }),
       ),
@@ -256,6 +260,91 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
   }
   await act(() => root.unmount())
   queryClient.clear()
+})
+
+// Computer 1's OpenCode, on a Box or on a computer of the user's own.
+const boxAgent = (id: string, box: boolean): RuntimeInstance => ({
+  id,
+  provider: 'opencode',
+  label: 'OpenCode in Computer 1',
+  status: 'active',
+  kind: 'local',
+  local: {
+    ownerUserId: 'me',
+    deviceId: id,
+    deviceLabel: 'Computer 1',
+    online: true,
+    signedIn: true,
+    ...(box ? { box: { provider: 'instabox' as const } } : {}),
+  },
+  createdAt: '2026-01-01T00:00:00.000Z',
+})
+
+test("#5562: a Bot on a Box's OpenCode hands its chat the model, for the free credit notice", async () => {
+  const GIFT = 'openrouter/deepseek/deepseek-v4.1-flash'
+
+  for (const box of [true, false]) {
+    frames.length = 0
+    sessionConfigs.set('bot', {
+      status: 'ready',
+      options: [
+        {
+          id: 'model',
+          name: 'Model',
+          kind: 'model',
+          currentValue: GIFT,
+          options: [{ value: GIFT, name: 'DeepSeek V4.1 Flash' }],
+        },
+      ],
+    })
+    queryClient.setQueryData(queryKeys.runtimeInstances('team'), [boxAgent('oc', box)])
+    queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [
+      row({
+        sessionId: 'chat',
+        kind: 'channel',
+        title: 'Newton',
+        faces: [{ id: 'bot', name: 'Newton', agent: {} }],
+      }),
+      row({
+        sessionId: 'bot',
+        title: 'Newton',
+        isOwner: true,
+        agentRuntime: 'opencode',
+        runtimeId: 'oc',
+        runtimeLabel: 'OpenCode in Computer 1',
+      }),
+    ])
+    const container = dom.document.createElement('div')
+
+    dom.document.body.append(container)
+    const root = createRoot(container as unknown as HTMLElement)
+
+    await act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(ChannelPane, {
+            teamId: 'team',
+            channelId: 'chat',
+            user: { id: 'me', name: 'Me' } as UserInfo,
+            dockOpen: false,
+            onOpenSession: () => {},
+          }),
+        ),
+      ),
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    const control = frames.at(-1)?.runtimeControl
+
+    assert.equal(control?.statusOnly, true)
+    // Only a Box's agent spends free credit, so only it names the model it spends it on.
+    assert.equal(control?.model, box ? GIFT : undefined)
+    await act(() => root.unmount())
+    container.remove()
+    sessionConfigs.clear()
+    queryClient.clear()
+  }
 })
 
 test("a teammate's Bot chat shows its runtime and access read-only", async () => {
@@ -535,6 +624,19 @@ for (const botOnboarding of [undefined, 'active'] as const)
     assert.ok(
       container.textContent.includes('Release notes'),
       'a card shown after the post appears too',
+    )
+    // #5660: its owner can open the Bot's Task while it is getting started too.
+    const toggle = buttonNamed(container, 'Bot details')
+
+    assert.ok(toggle)
+    if (toggle.getAttribute('aria-expanded') === 'false') await act(() => toggle.click())
+    const panel = dom.document.body.querySelector('aside[aria-label="Bot details"]')
+
+    assert.ok(
+      [...(panel?.querySelectorAll('button') ?? [])].some(
+        (button) => button.getAttribute('title') === 'Open session',
+      ),
+      "Bot details offer the Bot's Task",
     )
     await act(() => root.unmount())
     container.remove()

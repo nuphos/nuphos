@@ -106,6 +106,7 @@ function AgentUsageTable({
           {instances.map((instance) => (
             <AgentUsageRow
               key={instance.id}
+              teamId={teamId}
               instance={instance}
               quota={quotas.get(instance.id)}
               peak={history ? (peaks.get(instance.id) ?? []) : undefined}

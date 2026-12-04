@@ -65,6 +65,8 @@ export async function startBotOnboarding(
         targetSessionId: botId,
         messageId: `bot-onboarding:${botId}`,
         locale: bot.metadata?.locale ?? 'en',
+        // No post woke it: naming the chat it speaks in is what shows it typing there.
+        speaksIn: channelId,
       },
       bot,
       `The person just created you and opened your private Bot chat (channelId ${channelId}). ` +
@@ -131,6 +133,8 @@ export async function greetFromTask(
         targetSessionId: botId,
         messageId: `bot-greeting:${botId}`,
         locale: bot.metadata?.locale ?? 'en',
+        // No post woke it: naming the chat it speaks in is what shows it typing there.
+        speaksIn: channelId,
       },
       bot,
       `You were a Task until the person made you a Bot, and they just opened your Bot chat (channelId ${channelId}), which is empty. ` +

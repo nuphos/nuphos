@@ -27,8 +27,25 @@ const MASTER_KEY = {
 
 let store = portabilityDb()
 let docs = store.rows('claude_code_runtimes') as ClaudeCodeRuntimeDoc[]
+let runtimeFinds = 0
 
-useDb({ db: () => ({ collection: (name: string) => store.collection(name) }) })
+useDb({
+  db: () => ({
+    collection: (name: string) => {
+      const collection = store.collection(name)
+
+      if (name !== 'claude_code_runtimes') return collection
+
+      return new Proxy(collection, {
+        get: (target, key, receiver) => {
+          if (key === 'find') runtimeFinds += 1
+
+          return Reflect.get(target, key, receiver)
+        },
+      })
+    },
+  }),
+})
 
 const {
   listTeamRuntimes,
@@ -38,10 +55,12 @@ const {
   setTeamRuntimeStatus,
 } = await import('./runtime-registry')
 const { rotateRuntimeKeys } = await import('./runtime-registry-credentials')
+const { listRuntimeInstances, withRuntimeReadiness } = await import('./runtime-catalog')
 
 beforeEach(() => {
   store = portabilityDb()
   docs = store.rows('claude_code_runtimes') as ClaudeCodeRuntimeDoc[]
+  runtimeFinds = 0
 })
 
 describe('runtime registry', () => {
@@ -417,4 +436,38 @@ describe('a self-hosted runtime owns its login', () => {
     expect(JSON.stringify(endpoint)).not.toContain(token)
     expect((await listTeamRuntimes('team-1'))[0]).not.toHaveProperty('requiresLogin')
   })
+})
+
+test('the runtime picker reads the team runtimes once per lookup, not once per provider', async () => {
+  const teamId = 'team-picker'
+
+  await registerTeamRuntime({
+    teamId,
+    userId: 'admin',
+    url: 'wss://claude.example/acp',
+    authKey: 'claude-key',
+  })
+  await registerTeamRuntime({
+    teamId,
+    userId: 'admin',
+    url: 'wss://codex.example/acp',
+    authKey: 'codex-key',
+    provider: 'codex',
+  })
+  runtimeFinds = 0
+
+  const instances = await withRuntimeReadiness(teamId, await listRuntimeInstances(teamId))
+
+  expect(runtimeFinds).toBe(2)
+  expect(
+    instances
+      .filter((instance) => instance.kind === 'external')
+      .map(({ provider, notReady }) => ({ provider, notReady })),
+  ).toEqual([
+    { provider: 'claude-code', notReady: undefined },
+    { provider: 'codex', notReady: undefined },
+  ])
+  expect(
+    (await resolveTeamRuntimeEndpoints(teamId, 'all')).map(({ provider }) => provider),
+  ).toEqual([undefined, 'codex'])
 })

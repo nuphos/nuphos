@@ -34,6 +34,19 @@ jobs:
       contents: read
       actions: read
 
+  # The full CI suite, the same as nightly, on the commit being released: nothing is
+  # built or published from a commit that fails it.
+  ci:
+    needs: provenance
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.provenance.outputs.sha }}
+      no_cache: true
+    permissions:
+      contents: read
+      pull-requests: read
+      attestations: read
+
   validate:
     needs: provenance
     runs-on: ubuntu-latest
@@ -57,7 +70,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   testflight:
-    needs: [provenance, validate]
+    needs: [provenance, validate, ci]
     environment: ios-release
     # iPhone Duo shows apps built with an SDK older than iOS 27.1 in a
     # centered window on its inner display.

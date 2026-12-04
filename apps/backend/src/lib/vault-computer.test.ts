@@ -126,6 +126,19 @@ describe('addComputerToVault', () => {
       expect(calls.added).toEqual([])
     }
   })
+  test('a computer whose Nuphos CLI cannot make a key is told about that CLI', async () => {
+    const { value } = deps({
+      run: async () => ({
+        status: 'ok' as const,
+        result: { stdout: '', stderr: "unrecognized subcommand 'vault'", exitCode: 2 },
+      }),
+    })
+
+    // Its Nuphos Desktop may be up to date: the message names the CLI that made no key.
+    expect(await addComputerToVault(actor, 't1', 'box-1', value).catch((e) => e.message)).toBe(
+      'The computer could not make a vault key with `nuphos vault keygen`. Install or update the Nuphos CLI on it, then retry.',
+    )
+  })
 })
 
 describe('offerComputerKey', () => {

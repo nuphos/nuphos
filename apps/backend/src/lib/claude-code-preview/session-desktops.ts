@@ -1,6 +1,6 @@
-// A conversation on a Box may hold a desktop there (one X display per session,
-// see the host's desktop-session.mjs). The host reports them in its tunnel
-// status; this folds the conversation's own into its runtime snapshot as a
+// A conversation on a Box may use the Box's one desktop (see the host's
+// desktop-session.mjs). The host reports each session using it in its tunnel
+// status; this folds the conversation's into its runtime snapshot as a
 // tool entry, so clients show it the way they show a running shell. Nothing is
 // stored: when the desktop goes, so does the entry.
 

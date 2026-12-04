@@ -32,10 +32,14 @@ export type AgentCredentialSelection = {
   grafanaInstanceIds: string[]
   sonarqubeIntegrationIds: string[]
   notionIntegrationIds: string[]
+  figmaIntegrationIds: string[]
+  supabaseIntegrationIds: string[]
+  vercelIntegrationIds: string[]
   upstashAccountIds: string[]
   cloudflareAccountIds: string[]
   instaboxAccountIds: string[]
   deviceIds: string[]
+  mcpServerIds: string[]
   /** Providers this conversation acts as the team on, despite the member's Personal Credential. */
   teamIdentity?: PersonalCredentialProvider[]
   /** The member's own Personal Credentials this conversation may use, binding or not. */
@@ -100,6 +104,11 @@ export type AgentCredentialOptions = {
     clusterId: string
     label: string
     contextName: string
+  }[]
+  mcpServers: {
+    id: string
+    name: string
+    url?: string
   }[]
   betterStackIntegrations: {
     integrationId: string
@@ -194,6 +203,9 @@ export type AgentCredentialOptions = {
     label: string
     workspaceName: string | null
   }[]
+  figmaIntegrations: { integrationId: string; label: string; handle: string }[]
+  supabaseIntegrations: { integrationId: string; label: string; handle: string }[]
+  vercelIntegrations: { integrationId: string; label: string; handle: string }[]
   upstashAccounts: {
     accountId: string
     label: string

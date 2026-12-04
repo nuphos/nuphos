@@ -6,11 +6,11 @@ object RuntimeIdentity {
     fun logo(provider: String?): String? = when (provider) {
         "codex" -> "openai"; "claude-code" -> "claude"; "grok" -> "grok"
         "opencode" -> "opencode"; "antigravity" -> "antigravity"; "dsh" -> "deepseek"
-        "hermes" -> "hermes"; "pi" -> "pi"; "cursor" -> "cursor"; else -> null
+        "hermes" -> "hermes"; "pi" -> "pi"; "cursor" -> "cursor"; "codebuddy" -> "codebuddy"; else -> null
     }
     fun name(provider: String?): String = when (provider) {
         "codex" -> "Codex"; "claude-code" -> "Claude Code"; "grok" -> "Grok Build"
-        "opencode" -> "OpenCode"; "antigravity" -> "Antigravity"; "hermes" -> "Hermes Agent"; "dsh" -> "DeepSeek Harness"; "pi" -> "Pi"; "cursor" -> "Cursor"; "nuphos" -> "Nuphos"
+        "opencode" -> "OpenCode"; "antigravity" -> "Antigravity"; "hermes" -> "Hermes Agent"; "dsh" -> "DeepSeek Harness"; "pi" -> "Pi"; "cursor" -> "Cursor"; "codebuddy" -> "CodeBuddy"; "nuphos" -> "Nuphos"
         null, "" -> Words(R.string.agent_runtime); else -> Words(R.string.storetext_runtime_unknown)
     }
     fun detail(provider: String?, instance: String?): String =

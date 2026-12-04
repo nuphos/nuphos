@@ -37,6 +37,8 @@ final class ChannelMembersUITests: XCTestCase {
         XCTAssertFalse(app.buttons["channel.addBot.scribe"].exists, "A Bot already in the chat was offered")
         shot("channel-members-ios-add-bot")
         add.tap()
+        // The server lists the Bot once it is added, and every refresh reads who is here.
+        set("GET /agent/conversations/\(chat)/agents", ["agents": [scribe, critic, atlas]])
         XCTAssertTrue(waitUntil { !add.exists }, "Atlas stayed offered after it was added")
         XCTAssertEqual(try sentBody("POST /agent/conversations/\(chat)/agents")?["sessionId"] as? String, "atlas")
         app.navigationBars.buttons.firstMatch.tap()

@@ -12,10 +12,13 @@ import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.data.SavedAccount
 import ai.nuphos.android.data.TokenStore
+import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.model.Team
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.LaunchConsent
+import ai.nuphos.android.session.LaunchLists
 import ai.nuphos.android.ui.NuphosRoot
 import ai.nuphos.android.ui.theme.NuphosTheme
 import java.io.File
@@ -47,10 +50,12 @@ class LaunchWithoutNetworkDeviceTest {
     private val originals = mutableMapOf<String, OkHttpClient>()
     private val requests = CopyOnWriteArrayList<String>()
     private val token = "synthetic-launch-token"
+    private val otherToken = "synthetic-other-token"
     private val ada = NuphosUser("synthetic-ada", "ada@example.invalid", "Ada Lovelace", "ada")
     private val team = "aaaaaaaaaaaaaaaaaaaaaaaa"
     private lateinit var tokens: TokenStore
     private lateinit var consent: LaunchConsent
+    private val lists by lazy { LaunchLists.preferences(app) }
     private var consentBefore: String? = null
     private var accessBefore: Any? = null
     private lateinit var revokedBefore: () -> Unit
@@ -63,11 +68,15 @@ class LaunchWithoutNetworkDeviceTest {
     @Volatile private var aiConsent = "accepted"
     private val meHeld = CountDownLatch(1)
     @Volatile private var meRelease: CountDownLatch? = null
+    /** Holds the Tasks listing until released, so a launch can be seen before the server answers it. */
+    @Volatile private var tasksRelease: CountDownLatch? = null
 
     private fun ago(seconds: Long) = java.time.Instant.now().minusSeconds(seconds).toString()
     @Suppress("UNCHECKED_CAST")
     private fun accessState() = AiAccess::class.java.getDeclaredField("state").also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
     private val consentPrefs get() = app.getSharedPreferences("nuphos.launch-consent", Context.MODE_PRIVATE)
+    private val homePrefs get() = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE)
+    private var hadChatsBefore: Boolean? = null
 
     @Before fun setUp() {
         inst.uiAutomation.grantRuntimePermission(app.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -76,6 +85,9 @@ class LaunchWithoutNetworkDeviceTest {
         AiAccess.onRevoked = {}
         inst.runOnMainSync { AiAccess.revoke() }
         consentBefore = consentPrefs.getString("accepted", null)
+        // Each launch starts on the Tasks page, whatever an earlier test's chats left behind.
+        hadChatsBefore = homePrefs.takeIf { it.contains(HAS_CHATS) }?.getBoolean(HAS_CHATS, false)
+        homePrefs.edit().remove(HAS_CHATS).commit()
         consent = LaunchConsent.preferences(app)
         val context = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
@@ -101,6 +113,8 @@ class LaunchWithoutNetworkDeviceTest {
                 }
             }
             if (me == "offline") throw IOException("Synthetic offline")
+            if (path == "/agent/conversations" && request.url.queryParameter("kind") == null && request.url.queryParameter("bots") == null)
+                tasksRelease?.let { check(it.await(15, TimeUnit.SECONDS)) { "Held tasks not released" } }
             when {
                 path == "/auth/ai-consent" && request.method == "GET" -> when (aiConsent) {
                     "offline" -> throw IOException("Synthetic offline")
@@ -110,6 +124,9 @@ class LaunchWithoutNetworkDeviceTest {
                 }
                 path == "/auth/sessions/current" -> reply(204, "")
                 path == "/teams" -> reply(200, """{"teams":[{"id":"$team","name":"Example Labs"}]}""")
+                path == "/agent/conversations" && request.url.queryParameter("kind") == "channel" -> reply(200, """{"conversations":[
+                    {"sessionId":"chat-one","teamId":"$team","title":"Weekly planning","kind":"channel","isOwner":true,"createdAt":"${ago(7_200)}","lastActiveAt":"${ago(600)}"}]}""")
+                path == "/agent/conversations" && request.url.queryParameter("bots") == "true" -> reply(200, """{"conversations":[]}""")
                 path == "/agent/conversations" -> reply(200, """{"conversations":[
                     {"sessionId":"launch-one","teamId":"$team","title":"Draft the release notes","isOwner":true,"createdAt":"${ago(7_200)}","lastActiveAt":"${ago(300)}"},
                     {"sessionId":"launch-two","teamId":"$team","title":"Check the staging deploy","isOwner":true,"createdAt":"${ago(86_400)}","lastActiveAt":"${ago(3_600)}"}]}""")
@@ -132,6 +149,7 @@ class LaunchWithoutNetworkDeviceTest {
 
     @After fun tearDown() {
         meRelease?.countDown()
+        tasksRelease?.countDown()
         auth?.let { session ->
             val scope = AuthSession::class.java.getDeclaredField("scope").also { it.isAccessible = true }.get(session) as CoroutineScope
             runBlocking { scope.coroutineContext[Job]!!.children.toList().forEach { it.cancelAndJoin() } }
@@ -140,6 +158,7 @@ class LaunchWithoutNetworkDeviceTest {
         tokens.accounts = emptyList()
         tokens.clear()
         consentPrefs.edit().apply { consentBefore?.let { putString("accepted", it) } ?: remove("accepted") }.commit()
+        homePrefs.edit().apply { hadChatsBefore?.let { putBoolean(HAS_CHATS, it) } ?: remove(HAS_CHATS) }.commit()
         AiAccess.onRevoked = revokedBefore
         inst.runOnMainSync { accessState().value = accessBefore }
     }
@@ -156,6 +175,14 @@ class LaunchWithoutNetworkDeviceTest {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /** Opens a Home page by hand, so the launch's own pick of a page never moves it. */
+    private fun showPage(route: String) {
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("home-tab-$route").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-tab-$route").performClick()
+    }
+
+    private fun showTasks() { showPage("chats"); showPage("agent") }
+
     @Test fun savedAccountOpensHomeBeforeTheServerAnswers() {
         consent.remember(token, ada.id, AccountApi.AI_CONSENT_VERSION)
         meRelease = CountDownLatch(1)
@@ -163,6 +190,7 @@ class LaunchWithoutNetworkDeviceTest {
         assertTrue(meHeld.await(10, TimeUnit.SECONDS))
         compose.waitUntil(10_000) { auth.aiAllowed }
         assertEquals(AuthSession.State.SignedIn(ada), auth.state)
+        showTasks()
         awaitText("Draft the release notes")
         capture("launch-1-home-before-auth-me")
         meRelease!!.countDown()
@@ -196,6 +224,7 @@ class LaunchWithoutNetworkDeviceTest {
         val auth = launch()
         compose.waitUntil(10_000) { auth.aiAllowed }
         // Teams failed with the rest: the list has no team to read until they are read again.
+        showTasks()
         awaitText("Couldn't load tasks")
         me = "ok"
         compose.onNodeWithText("Try again").performClick()
@@ -217,6 +246,7 @@ class LaunchWithoutNetworkDeviceTest {
 
     @Test fun rejectedTokenSignsOut() {
         consent.remember(token, ada.id, AccountApi.AI_CONSENT_VERSION)
+        rememberLists(token)
         me = "rejected"
         val auth = launch()
         compose.waitUntil(10_000) { auth.state is AuthSession.State.SignedOut }
@@ -225,6 +255,7 @@ class LaunchWithoutNetworkDeviceTest {
         assertNull(tokens.read())
         assertEquals(listOf(SavedAccount(BackendOrigin.current, ada, null)), tokens.accounts)
         assertFalse(consent.accepted(token, ada.id))
+        assertNull("a rejected login forgets its lists", lists.read(token))
         awaitText("This account’s session expired. Sign in again.")
         capture("launch-3-rejected-signs-out")
     }
@@ -270,6 +301,76 @@ class LaunchWithoutNetworkDeviceTest {
         assertFalse(auth.aiAllowed)
         awaitText("Couldn’t verify your AI sharing choice")
         assertFalse(consent.accepted(token, ada.id))
+    }
+
+    private fun row(id: String, title: String, kind: String? = null, secondsAgo: Long = 900) = AgentConversation(
+        sessionId = id, teamId = team, title = title, kind = kind, isOwner = true,
+        lastActiveAt = java.time.Instant.now().minusSeconds(secondsAgo),
+    )
+
+    /** What an earlier launch of [login] showed: one task, and one chat. */
+    private fun rememberLists(login: String) = lists.remember(login, LaunchLists.Lists(
+        Team(team, "Example Labs"),
+        conversations = listOf(row("cached-task", "Plan the launch")),
+        channels = listOf(row("cached-chat", "Design review", kind = "channel")),
+        bots = emptyList(),
+    ))
+
+    @Test fun offlineLaunchShowsTheListsSeenLast() {
+        consent.remember(token, ada.id, AccountApi.AI_CONSENT_VERSION)
+        rememberLists(token)
+        me = "offline"
+        val auth = launch()
+        compose.waitUntil(10_000) { auth.aiAllowed }
+        showTasks()
+        awaitText("Plan the launch")
+        compose.onNodeWithText("Couldn't load tasks").assertDoesNotExist()
+        capture("lists-1-offline-tasks")
+        showPage("chats")
+        awaitText("Design review")
+        capture("lists-2-offline-chats")
+    }
+
+    @Test fun theListsSeenLastShowWhileTheServerAnswers() {
+        consent.remember(token, ada.id, AccountApi.AI_CONSENT_VERSION)
+        rememberLists(token)
+        tasksRelease = CountDownLatch(1)
+        launch()
+        showTasks()
+        awaitText("Plan the launch")
+        tasksRelease!!.countDown()
+        awaitText("Draft the release notes")
+        compose.onNodeWithText("Plan the launch").assertDoesNotExist()
+        compose.waitUntil(10_000) { lists.read(token)?.conversations?.firstOrNull()?.title == "Draft the release notes" }
+        compose.waitUntil(10_000) { lists.read(token)?.channels?.map { it.title } == listOf("Weekly planning") }
+    }
+
+    @Test fun anotherLoginsListsNeverOpen() {
+        consent.remember(token, ada.id, AccountApi.AI_CONSENT_VERSION)
+        rememberLists(otherToken)
+        me = "offline"
+        val auth = launch()
+        compose.waitUntil(10_000) { auth.aiAllowed }
+        showTasks()
+        awaitText("Couldn't load tasks")
+        compose.onNodeWithText("Plan the launch").assertDoesNotExist()
+        assertNotNull("another login keeps its own lists", lists.read(otherToken))
+    }
+
+    @Test fun signingOutForgetsTheLists() {
+        consent.remember(token, ada.id, AccountApi.AI_CONSENT_VERSION)
+        val auth = launch()
+        showTasks()
+        awaitText("Draft the release notes")
+        compose.waitUntil(10_000) { lists.read(token) != null }
+        compose.runOnIdle { auth.signOut() }
+        compose.waitUntil(10_000) { auth.state is AuthSession.State.SignedOut }
+        compose.waitForIdle()
+        assertNull(lists.read(token))
+    }
+
+    private companion object {
+        const val HAS_CHATS = "nuphos.home.hasChats"
     }
 
     private fun capture(name: String) {

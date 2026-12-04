@@ -36,8 +36,6 @@ export type ChannelFields = {
   agentRemindedIndex?: Record<string, number>
   /** Each other member's read marker, by user id, like the owner's `readSeq`. */
   memberReadSeq?: Record<string, number>
-  /** Turns agents have woken each other for since the last person spoke. */
-  agentTurns?: number
   /** On an agent: the channels it posted in this turn, woken once when the turn ends. */
   channelWakes?: string[]
   /** People @mentioned here, or invited `by` someone, who have not posted since: their entry. */
@@ -121,7 +119,7 @@ function channelUploadIds(parts: readonly unknown[] | undefined): string[] {
 }
 
 // A turn's worth of reading. An agent new to the channel starts at its latest page.
-const READ_PAGE = 50
+export const READ_PAGE = 50
 
 /**
  * What the agent has not read yet, oldest first, and moves its cursor past it.

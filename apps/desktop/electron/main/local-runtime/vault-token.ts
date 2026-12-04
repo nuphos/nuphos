@@ -1,19 +1,20 @@
 import { execFile } from 'node:child_process'
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import type { AgentInstanceRecord } from './agent-instances.ts'
+import { userDir } from './controller-types.ts'
 
-/** The vault item a computer's Claude Code signs in with (nuphos/nuphos#5187). */
-export const CLAUDE_TOKEN_ITEM = 'claude-code-oauth-token'
+import type { AgentInstanceRecord } from './agent-instances.ts'
+import type { LocalRuntimeControllerDeps } from './controller-types.ts'
+import type { LocalAgentProvider } from './agent-cli.ts'
 
 /**
- * Hands the Claude Code adapter the setup token an owner shared with this computer, read
- * afresh for each session, so unsharing it stops new ones. The vault key stays with this
+ * Hands the Claude Code adapter the setup token chosen for it from what is shared with this
+ * computer, read afresh for each session, so unsharing it stops new ones. The vault key stays with this
  * host; the adapter reaches this one item only, over a socket in a 0700 directory (on
  * Windows a pipe with a random name), and only with the key in its environment.
  */
@@ -49,60 +50,169 @@ export function serveVaultToken(read: () => Promise<string | null>): Record<stri
   return { NUPHOS_VAULT_SOCKET: pipe, NUPHOS_VAULT_KEY: key }
 }
 
-/** One owner's Claude Code token shared with this computer: who they are, and how to read it now. */
-export type VaultToken = { owner: string; name: string; read: () => Promise<string | null> }
+/** A Vault item shared with this computer, by its owner's id and its name. */
+export type VaultRef = { owner: string; item: string }
 
-/** The added agent a shared token backs: one per owner, with the same id on every start. */
-export function vaultInstance({ owner, name }: VaultToken): AgentInstanceRecord {
-  const hex = createHash('sha256').update(`${CLAUDE_TOKEN_ITEM}:${owner}`).digest('hex')
-  const instanceId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`
+/** Where an agent keeps the Vault item it signs in with, in the user's directory of its data. */
+const refFile = (dir: string) => path.join(dir, 'vault-token.json')
 
-  return {
-    instanceId,
-    provider: 'claude-code',
-    label: name ? `Claude Code (${name.slice(0, 64)}'s token)` : 'Claude Code (Vault token)',
-    state: 'ready',
+/** The Vault item the agent whose user directory is `dir` signs in with, if any. */
+export function readVaultRef(dir: string): VaultRef | undefined {
+  try {
+    const { owner, item } = JSON.parse(readFileSync(refFile(dir), 'utf8')) as Partial<VaultRef>
+
+    return typeof owner === 'string' && typeof item === 'string' ? { owner, item } : undefined
+  } catch {
+    return undefined
   }
 }
 
-/** A computer `nuphos agent` runs opens an owner's item with the key it keeps for them. */
-export const cliVaultToken = (cli: string, owner: string) => async () =>
-  (
-    await promisify(execFile)(
-      cli,
-      ['vault', 'get', CLAUDE_TOKEN_ITEM, '--computer', '--user', owner],
-      { encoding: 'utf8', timeout: 5000 },
-    )
-  ).stdout.trim() || null
+/** Keeps which item the agent signs in with, never its value; null lets it use its own login. */
+export function writeVaultRef(dir: string, ref: VaultRef | null): void {
+  if (!ref) {
+    rmSync(refFile(dir), { force: true })
 
-/** `nuphos agent`'s deps for its agents: its own environment, and the tokens shared with it. */
+    return
+  }
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  writeFileSync(refFile(dir), JSON.stringify(ref), { mode: 0o600 })
+}
+
+/**
+ * Desktop 0.147–0.151 kept an added agent's Vault item in its record: it moves to the agent's
+ * own directory, where the computer's own agent keeps one too.
+ */
+export function movedVaultRef(
+  { vault, ...record }: AgentInstanceRecord,
+  instanceDir: (id: string) => string,
+  userId: string,
+): AgentInstanceRecord {
+  if (vault) writeVaultRef(userDir(instanceDir(record.instanceId), userId), vault)
+
+  return record
+}
+
+/**
+ * An agent's deps when its Claude Code signs in with a Vault item: the computer's own agent and
+ * an added one alike, each by the item named in its own directory, read again at every start.
+ */
+export function withVaultToken(
+  deps: LocalRuntimeControllerDeps,
+  user: () => string | null,
+): LocalRuntimeControllerDeps {
+  const { vault } = deps
+
+  if (!vault) return deps
+  const ref = () => {
+    const userId = user()
+
+    return userId ? readVaultRef(userDir(deps.dataDir(), userId)) : undefined
+  }
+  const read = () => {
+    const chosen = ref()
+
+    return chosen ? readClaudeToken(vault, chosen) : Promise.resolve(null)
+  }
+  let socket: Record<string, string> | undefined
+  // Only Claude Code with a token is told of one: a socket in its environment means a token, and
+  // the computer's other agents never see it.
+  const withToken = (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => {
+    if (provider !== 'claude-code' || !ref()) return env
+    socket ??= serveVaultToken(read)
+
+    return { ...env, ...socket }
+  }
+
+  return {
+    ...deps,
+    // Signed in while the chosen token is shared with this computer; the adapter reads it too.
+    probeCli: async (provider, env, home) => {
+      const cli = await deps.probeCli(provider, withToken(provider, env), home)
+
+      return provider === 'claude-code' && cli.installed && ref()
+        ? { ...cli, loggedIn: (await read()) !== null }
+        : cli
+    },
+    createProcess: () => {
+      const process = deps.createProcess()
+
+      return {
+        ...process,
+        start: (options) =>
+          process.start({ ...options, env: withToken(options.provider, options.env) }),
+        stop: () => process.stop(),
+        onExit: (listener) => process.onExit(listener),
+      }
+    },
+  }
+}
+
+/**
+ * What people share with this computer through the Vault: `vaults`, whose vaults it is in;
+ * `items`, every item they share with it. `read` opens one item with this computer's key.
+ */
+export type ComputerVault = {
+  list: () => Promise<{ vaults: string[]; items: { userId: string; name: string; item: string }[] }>
+  read: (ref: VaultRef) => Promise<string>
+}
+
+/** How Claude Code's OAuth token, the one `claude setup-token` prints, begins. */
+const CLAUDE_TOKEN_PREFIX = 'sk-ant-oat01-'
+
+/** `ref`'s value while it is shared with this computer and a Claude Code token; null otherwise. */
+export const readClaudeToken = (vault: ComputerVault, ref: VaultRef) =>
+  vault
+    .read(ref)
+    .then((value) => (value.trim().startsWith(CLAUDE_TOKEN_PREFIX) ? value.trim() : null))
+    .catch(() => null)
+
+/**
+ * The Claude Code tokens shared with this computer, never their values: each item is opened
+ * here, since only its value tells whether it is one.
+ */
+export async function claudeTokens(vault: ComputerVault) {
+  const { vaults, items } = await vault.list()
+  const tokens = await Promise.all(
+    items.map(async ({ userId, name, item }) =>
+      (await readClaudeToken(vault, { owner: userId, item }))
+        ? [{ owner: userId, ownerName: name, item }]
+        : [],
+    ),
+  )
+
+  return { vaults, tokens: tokens.flat() }
+}
+
+/** `nuphos agent`'s deps for its agents: its own environment, and what is shared with it. */
 export function agentHostDeps(computer: { apiUrl: string; credential: string } | null) {
   const cli = process.env.NUPHOS_CLI_EXE ?? 'nuphos'
 
   return {
     userEnv: () => Promise.resolve(process.env),
-    vaultTokens: computer ? computerVaultTokens(computer, cli) : undefined,
+    vault: computer ? cliVault(computer, cli) : undefined,
   }
 }
 
-/** Everyone who shares the token with this computer; null when the backend could not say. */
-export const computerVaultTokens =
-  (computer: { apiUrl: string; credential: string }, cli: string) =>
-  async (): Promise<VaultToken[] | null> => {
-    const response = await fetch(
-      `${computer.apiUrl}/vault/computer/items?name=${CLAUDE_TOKEN_ITEM}`,
-      {
-        headers: { authorization: `Bearer ${computer.credential}` },
-        signal: AbortSignal.timeout(10_000),
-      },
-    ).catch(() => null)
+/** A computer `nuphos agent` runs lists with its credential, and opens items with the CLI. */
+export const cliVault = (
+  computer: { apiUrl: string; credential: string },
+  cli: string,
+): ComputerVault => ({
+  list: async () => {
+    const response = await fetch(`${computer.apiUrl}/vault/computer/items`, {
+      headers: { authorization: `Bearer ${computer.credential}` },
+      signal: AbortSignal.timeout(10_000),
+    })
 
-    if (!response?.ok) return null
-    const { owners } = (await response.json()) as { owners: { userId: string; name: string }[] }
+    if (!response.ok) throw new Error(`The Vault did not answer (${response.status})`)
 
-    return owners.map(({ userId, name }) => ({
-      owner: userId,
-      name,
-      read: cliVaultToken(cli, userId),
-    }))
-  }
+    return (await response.json()) as Awaited<ReturnType<ComputerVault['list']>>
+  },
+  read: async ({ owner, item }) =>
+    (
+      await promisify(execFile)(cli, ['vault', 'get', item, '--computer', '--user', owner], {
+        encoding: 'utf8',
+        timeout: 5000,
+      })
+    ).stdout.trim(),
+})

@@ -2,10 +2,12 @@
 import { randomUUID } from 'node:crypto'
 
 import {
+  agentConversations,
   appendConversationMessages,
   bumpConversationActivity,
   getConversationBySessionId,
 } from './db'
+import { conversationParticipantIds } from './db/participants'
 
 import type { AgentConversation } from './db'
 import type { InputRequest } from './db/pending-decision'
@@ -18,6 +20,30 @@ export type DecisionAnswer = {
   questions?: { choices?: string[]; text?: string }[]
   /** Given in the Inbox, not on the card where it was asked. */
   answeredIn?: 'inbox'
+}
+
+/**
+ * The owner's one open 1:1 chat with this Bot, the only channel its questions are asked and
+ * answered in: a private channel whose only members are the two.
+ */
+export async function ownerBotChat(botId: string, owner: string): Promise<string | undefined> {
+  const chats = (
+    await agentConversations()
+      .find(
+        {
+          userId: owner,
+          kind: 'channel',
+          agentSessionIds: [botId],
+          generalAccess: 'none',
+          external: { $exists: false },
+          archivedAt: { $exists: false },
+        },
+        { projection: { sessionId: 1, userId: 1, participantIds: 1 } },
+      )
+      .toArray()
+  ).filter((chat) => conversationParticipantIds(chat).length === 1)
+
+  return chats.length === 1 ? chats[0]!.sessionId : undefined
 }
 
 /** The person answering, as their posts name them. */

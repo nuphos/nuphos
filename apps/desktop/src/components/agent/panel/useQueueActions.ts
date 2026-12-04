@@ -6,7 +6,7 @@ import { t } from '../../../i18n/index.ts'
 import { runtimeAllows } from '../../../lib/runtimeExecution'
 import { toast } from '../../ui/toast'
 
-import { showQueued, withoutQueued } from './queuedAutoSend'
+import { forgetTakenBack, rememberTakenBack, showQueued, withoutQueued } from './queuedAutoSend'
 
 import type { PanelCtx } from './ctx'
 
@@ -44,14 +44,18 @@ export function useQueueActions({
       if (!tab) return
       const item = tab.queued?.find((candidate) => candidate.id === queuedId)
 
+      rememberTakenBack(queuedId)
       setTabs((previous) =>
         previous.map((candidate) =>
           candidate.id === tabId ? withoutQueued(candidate, queuedId) : candidate,
         ),
       )
       await api.agentUnqueueMessage(tab.sessionId, queuedId, teamId).catch((error: unknown) => {
-        // A 404 means its turn started or it is gone; anything else, it still waits.
-        if (parseAtlasError(error).code === 'not_found' || !item) return
+        // A 404 means its turn started or it is gone; anything else, it still waits,
+        // and later reads show it again even when this tab no longer holds it.
+        if (parseAtlasError(error).code === 'not_found') return
+        forgetTakenBack(queuedId)
+        if (!item) return
         setTabs((previous) =>
           previous.map((candidate) =>
             candidate.id === tabId ? showQueued(candidate, item) : candidate,

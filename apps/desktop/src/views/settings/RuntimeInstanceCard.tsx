@@ -8,22 +8,21 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InlineRename } from '../../components/ui/inline-rename'
 import { toast } from '../../components/ui/toast'
 import { RUNTIME_INSTANCES_CHANGED } from '../../hooks/useRuntimeInstances'
-import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 import { queryKeys } from '../../lib/query/keys'
 import { useRuntimeStatusQuery } from '../../lib/query/runtime'
 import { agentProvider } from '../../types/runtime'
 
 import { AgentAddedBy, AgentSignedInBy } from './AgentAddedBy'
+import { agentName, managesRuntime, ownSignedInCli } from './agentPresentation'
 import { CustomProviderSettings } from './CustomProviderSettings'
-import { agentName, localSignIn, managesRuntime, ownSignedInCli } from './agentPresentation'
 import { LocalAgentSignInRow } from './LocalAgentSignInRow'
+import { PreviewTag } from './PreviewTag'
 import { RuntimeActionsMenu } from './RuntimeActionsMenu'
 import { editsRuntime } from './runtimeFallback'
 import { RuntimeFallbackPicker } from './RuntimeFallbackPicker'
 import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { RuntimeMetricsCharts } from './RuntimeMetricsCharts'
-import { PreviewTag } from './PreviewTag'
 import { RuntimeOverview, RuntimeUsageSection } from './RuntimeOverview'
 import { STATUS_DOT, runtimeRemovalDescription, runtimeStatusView } from './runtimePresentation'
 import { removeRuntime } from './runtimeRemoval'
@@ -33,6 +32,8 @@ import { RuntimeUpdateNotice } from './RuntimeUpdateNotice'
 import { runtimeUpdatePresentation } from './runtimeUpdatePresentation'
 import { RuntimeUsageBar } from './RuntimeUsageBar'
 import { useAgentDevices } from './useAgentDevices'
+import { useVaultCard } from './vaultTokens'
+import { VaultTokenSection } from './VaultTokenSection'
 
 import type { PolledRuntimeStatus } from '../../lib/query/runtime'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
@@ -51,13 +52,12 @@ export function RuntimeInstanceCard({
 }) {
   const [signingIn, setSigningIn] = useState(false)
   const [cliSigningIn, setCliSigningIn] = useState(false)
-  const thisComputer = useThisComputer()
   const computer = useAgentDevices(() => 0, teamId, {
     teamId,
     enabled: instance.local !== undefined,
   }).list?.devices.find((device) => device.deviceId === instance.local?.deviceId)
   const manages = managesRuntime(instance, computer, isAdmin)
-  const signIn = manages ? localSignIn(instance, thisComputer) : undefined
+  const { signIn, usage } = useVaultCard(teamId, instance, manages, quota)
   const [editing, setEditing] = useState(false)
   const [confirmRemoval, setConfirmRemoval] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -221,6 +221,7 @@ export function RuntimeInstanceCard({
         ) : (
           <>
             <CustomProviderSettings instance={instance} />
+            <VaultTokenSection teamId={teamId} instance={instance} edit={canEdit && setSigningIn} />
             {runtime?.credentialRevoked ? (
               <p className="px-4 py-4 text-xs leading-relaxed text-secondary">
                 {t(
@@ -249,7 +250,7 @@ export function RuntimeInstanceCard({
               )
             )}
             <div className="px-5 py-6">
-              <RuntimeUsageSection quota={quota} />
+              <RuntimeUsageSection quota={usage} />
             </div>
             <div className="px-5 py-6">
               <RuntimeFallbackPicker teamId={teamId} instance={instance} canEdit={canEdit} />

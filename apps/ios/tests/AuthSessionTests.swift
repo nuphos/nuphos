@@ -7,6 +7,7 @@ import Foundation
         await aCachedHomeReceivesVerifiedSharingOwner()
         await newIdentityWaitsForPushCleanup()
         await aLateConsentCannotGrantAnotherAccount()
+        await anOlderNoticeFromTheBackendStillLetsTheUserAgree()
         await aLateRefreshCannotOverwriteAnotherAccount()
         await expiredSelectionKeepsOtherAccounts()
         await addingAndCancelingPreservesTheOriginalSession()
@@ -76,6 +77,28 @@ import Foundation
         precondition(!session.aiConsentAccepted)
         precondition(session.user?.id == "u-bob")
         AccountAPI.consentReply = nil
+    }
+
+    /// A backend older than this build asks about the notice it knows. Answering
+    /// about that notice is the only way through, so the app must send it back
+    /// rather than hold out for the one it ships (#4853).
+    private static func anOlderNoticeFromTheBackendStillLetsTheUserAgree() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        let session = AuthSession()
+        await signIn(session, as: "alice")
+        let older = "2026-09-28"
+        precondition(older != AccountAPI.aiConsentVersion)
+        AccountAPI.consentReply = { _ in .init(version: older, accepted: false) }
+        await session.loadAIConsent()
+        precondition(session.aiConsentVersion == older)
+        precondition(!session.aiConsentAccepted)
+        AccountAPI.consentReply = { _ in .init(version: older, accepted: true) }
+        try! await session.setAIConsent(accepted: true)
+        precondition(AccountAPI.sentConsent?["version"] as? String == older)
+        precondition(session.aiConsentAccepted)
+        AccountAPI.consentReply = nil
+        AccountAPI.sentConsent = nil
     }
 
     private static func aSignInWithTwoFactorWaitsForTheCode() async {
@@ -174,8 +197,10 @@ import Foundation
         precondition(session.token == "alice")
         precondition(session.user?.id == "u-alice")
         precondition(SharedShareSession.publishedToken == "alice", "switching accounts must publish the verified share identity")
+        let forgets = BotShareSuggestions.forgets
         session.signOut()
         precondition(SharedShareSession.publishedToken == nil)
+        precondition(BotShareSuggestions.forgets > forgets, "signing out must drop the share sheet's Bot suggestions")
     }
 
     private static let cached = NuphosUser(id: "u-old", email: "", name: "Old", username: "", avatarURL: "")

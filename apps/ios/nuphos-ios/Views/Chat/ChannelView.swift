@@ -10,6 +10,7 @@ struct ChannelView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Opens a Task over this chat by its id and title: the Bot's own, or one it dispatched.
+    var onboardingTarget: PushTarget? = nil
     var openTask: (String, String) -> Void = { _, _ in }
     /// After the viewer leaves the chat from its members.
     var onLeft: () -> Void = {}
@@ -27,10 +28,23 @@ struct ChannelView: View {
     @State private var flashed: String?
     /// The Bot's desktop, opened from the header as its Task page opens it.
     @State private var desktop: DesktopSession?
-    /// The Bot whose agent is being switched, after it could not reply.
+    /// The Bot whose agent is being switched, from the offline strip.
     @State private var switchingBot: ChatSession?
     @State private var openCard: ToolCard?
     @State private var switchError: String?
+    private var botPresenceState: String? {
+        channel.agents.first { $0.sessionId == channel.botId }?.presence?.state
+    }
+
+    private var pausedBox: AgentDevice? {
+        guard botPresenceState != "online", botPresenceState != "busy" else { return nil }
+        guard owns(channel.botId), store.selectedTeam?.id == channel.teamId,
+              let runtimeId = botSession?.runtimeId,
+              let deviceId = store.runtimes.first(where: { $0.id == runtimeId })?.local?.deviceId else { return nil }
+        return store.agentDevices.first {
+            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "", access: $0.access)
+        }
+    }
 
     /// Only an agent's owner can move it to another agent.
     private func owns(_ agentId: String?) -> Bool {
@@ -50,6 +64,8 @@ struct ChannelView: View {
     /// An offline Bot says so first: nothing it runs moves until it is back.
     private var state: (text: String, waiting: Bool)? {
         guard let bot = channel.botId else { return nil }
+        if channel.wakingPostId != nil { return (String(localized: "Starting computer…"), true) }
+        if pausedBox != nil { return (String(localized: "Paused"), true) }
         if let presence = channel.agents.first(where: { $0.sessionId == bot })?.presence, presence.state == "offline" {
             return (presence.tag.word, true)
         }
@@ -73,7 +89,7 @@ struct ChannelView: View {
                     catch { switchError = error.localizedDescription }
                 }
             }
-            BotInstructionsCard(botId: bot.sessionId)
+            BotInstructionsCard(botId: bot.sessionId) { url in detailsOpen = false; open(link: url) }
         }
         return AgentSummaryPanel(session: bot, close: { detailsOpen = false }, archive: {}, lead: AnyView(lead)) { task in
             open(task.sessionId, title: task.displayTitle)
@@ -172,6 +188,11 @@ struct ChannelView: View {
                     canOpenTask = detail != nil
                 }
             }
+            .task(id: botPresenceState) {
+                guard channel.botId != nil, botPresenceState != nil else { return }
+                await store.loadRuntimes()
+                await store.loadAgentDevices(metrics: false)
+            }
             .desktop($desktop)
             .sheet(isPresented: $membersOpen) {
                 // Tall enough for every row, with the chat still showing above it.
@@ -216,6 +237,19 @@ struct ChannelView: View {
             } message: {
                 Text(channel.sendError ?? "")
             }
+            .overlay(alignment: .top) {
+                if let notice = channel.notice {
+                    Text(notice)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.heading)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .glass(in: Capsule())
+                        .padding(.horizontal, 16).padding(.top, 8)
+                        .accessibilityIdentifier("channel.notice")
+                        .task { try? await Task.sleep(for: .seconds(5)); channel.notice = nil }
+                }
+            }
             #if DEBUG
             // `-channel-send "<text>"`: a post a few seconds after opening, to see it arrive.
             .task {
@@ -227,12 +261,16 @@ struct ChannelView: View {
             #endif
     }
 
+    private var headerFaces: [ChatFace] {
+        store.channels.first(where: { $0.sessionId == channel.channelId })?.faces ?? channel.faces
+    }
+
     /// The chat's face and name on a floating capsule: a Bot's opens its
     /// details, a group chat's lists its Bots.
     private var header: some View {
         Button(action: openDetails) {
             HStack(spacing: 8) {
-                ChatIcon(faces: channel.faces, title: channel.title, size: 32)
+                ChatIcon(faces: headerFaces, title: channel.title, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(channel.title)
                         .font(Theme.Text.label.weight(.semibold))
@@ -249,7 +287,7 @@ struct ChannelView: View {
             .padding(.leading, 6)
             .padding(.trailing, 16)
             .frame(height: 44)
-            .glass(interactive: true, in: Capsule())
+            .background { Color.clear.glass(interactive: true, in: Capsule()) }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -306,14 +344,17 @@ struct ChannelView: View {
 
     private var composer: some View {
         VStack(spacing: 6) {
-            if let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
-                HintRow(text: away, isError: true,
+            if pausedBox == nil, channel.wakingPostId == nil, !channel.wakeFailed,
+               channel.botId == nil || !owns(channel.botId) || store.agentDevicesLoaded || store.agentDevicesError,
+               let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
+                HintRow(text: away,
                         onSwitchRuntime: owns(channel.botId) && botSession != nil ? { switchingBot = botSession } : nil)
+                    .padding(.horizontal, 16)
             }
             if let reply = channel.replying { ReplyChip(reply: reply) { channel.replying = nil } }
             ChatComposerBar(
                 text: $draft,
-                canSend: channel.loaded && !channel.readOnly,
+                canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
                 editRequest: $channel.unsent,
                 // As in a Task: `@` offers the viewer's other Bots and tasks, as their links.
                 mentions: MentionSource(
@@ -324,7 +365,10 @@ struct ChannelView: View {
                 voiceTeamId: channel.teamId,
                 recipient: channel.title,
                 focusRequest: replyFocus,
-                onSend: { channel.send($0) },
+                onSend: { submission in
+                    let box = pausedBox != nil ? botSession?.runtimeId.map { ChannelSession.BoxWake(runtimeId: $0) } : nil
+                    channel.send(submission, waking: box)
+                },
                 controls: { EmptyView() }
             )
         }
@@ -362,8 +406,8 @@ struct ChannelView: View {
         #if os(iOS)
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
-                       composer: AnyView(composer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       animatesArrivals: true, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
+                       composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
+                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
                 .padding(.bottom, channel.botId == nil ? 12 : 16)
@@ -380,6 +424,17 @@ struct ChannelView: View {
         #endif
     }
 
+    #if os(iOS)
+    private var onboardingComposer: some View {
+        VStack(spacing: 0) {
+            if let target = onboardingTarget, !target.onboardingConnectorKeys.isEmpty, channel.loaded, channel.loadError == nil {
+                OnboardingConnectorActions(target: target, channel: channel)
+            }
+            composer
+        }
+    }
+    #endif
+
     /// Swiping a post right replies to it, where the viewer can post.
     private func replyAction(_ row: ChatRow) -> (() -> Void)? {
         guard case .channel(_, .post(let post, _)) = row, !channel.readOnly, !post.sending else { return nil }
@@ -393,13 +448,29 @@ struct ChannelView: View {
             case .time(let date):
                 TimestampLabel(date: date)
             case .post(let post, let first):
-                // A Bot's 1:1 chat names nobody: the header already says who answers.
-                ChannelPostRow(post: post, first: first && post.senderId != channel.botId, mine: post.isMine(viewerId: channel.viewerId),
-                               upload: channel.sendingUploads[post.id], channel: channel,
-                               onLink: open(link:),
-                               flashed: flashed == post.id,
-                               onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
-                               onQuote: show)
+                VStack(spacing: 6) {
+                    if channel.wakingPostId == post.id || (channel.wakeFailed && channel.lastSubmittedRowID == "post.\(post.id)") {
+                        HStack(spacing: 8) {
+                            if channel.wakeFailed {
+                                Text("Couldn’t wake the computer.")
+                                Button("Retry") { channel.retryBoxWake() }
+                            } else {
+                                ProgressView().controlSize(.small)
+                                Text("Starting computer…")
+                            }
+                        }
+                        .font(Theme.Text.caption)
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    // A Bot's 1:1 chat names nobody: the header already says who answers.
+                    ChannelPostRow(post: post, first: first && post.senderId != channel.botId, mine: post.isMine(viewerId: channel.viewerId),
+                                   upload: channel.sendingUploads[post.id], channel: channel,
+                                   onLink: open(link:),
+                                   flashed: flashed == post.id,
+                                   onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
+                                   onQuote: show)
+                }
             case .paused(let text):
                 PausedLine(text: text)
             case .answeredInInbox(let post):
@@ -423,14 +494,6 @@ struct ChannelView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .accessibilityIdentifier("channel.decisionRecord")
-            case .replyFailed(let event, let actionable):
-                ReplyFailedLine(
-                    event: event,
-                    onVerify: actionable && owns(event.agentId) ? event.verifyUrl.map { url in { openURL(url) } } : nil,
-                    onSwitch: actionable && owns(event.agentId) && ["usage_limit", "auth", "offline"].contains(event.cause ?? "")
-                        ? { if let id = event.agentId { switchingBot = store.session(sessionId: id, title: channel.title, teamId: channel.teamId) } }
-                        : nil,
-                    onRetry: actionable ? event.agentId.map { id in { channel.wake(agent: id) } } : nil)
             case .typing(let agents):
                 TypingRow(agents: agents)
             case .card(let card):
@@ -513,8 +576,14 @@ struct ChatIcon: View {
 
     @ViewBuilder
     private func face(_ face: ChatFace, size: CGFloat, showBadge: Bool = true) -> some View {
-        if face.agent != nil {
-            AgentAvatar(agentId: face.id, runtime: face.agent?.provider, size: size, showBadge: showBadge)
+        if let agent = face.agent {
+            AgentAvatar(
+                agentId: face.id,
+                runtime: agent.provider,
+                size: size,
+                showBadge: showBadge,
+                avatarBackground: agent.avatarBackground
+            )
         } else {
             person(id: face.id, name: face.name, avatarURL: face.avatarURL, size: size)
         }
@@ -682,54 +751,6 @@ private struct PausedLine: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .overlay(Capsule().strokeBorder(Theme.hairline))
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// An agent could not reply: what happened and why, when its usage returns, and the fixes: Verify, Switch runtime, Retry.
-private struct ReplyFailedLine: View {
-    let event: AgentConversationDetail.TimelineEvent
-    var onVerify: (() -> Void)?
-    var onSwitch: (() -> Void)?
-    var onRetry: (() -> Void)?
-
-    private var resets: String? {
-        guard event.cause == "usage_limit", let resets = RuntimeQuota.resetsIn(event.resetsAt) else { return nil }
-        return String(localized: "Usage \(resets).")
-    }
-
-    @ViewBuilder private var fixes: some View {
-        if let onVerify {
-            Button("Verify with Anthropic", action: onVerify).buttonStyle(.bordered).accessibilityIdentifier("chat.verifyAccount")
-        }
-        if let onSwitch {
-            Button("Switch runtime", action: onSwitch).buttonStyle(.bordered).accessibilityIdentifier("chat.switchAgent")
-        }
-        if let onRetry {
-            Button("Retry", action: onRetry).buttonStyle(.borderless).accessibilityIdentifier("chat.retryReply")
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                LucideIcon("circle-alert").font(.system(size: 11)).foregroundStyle(Theme.warning)
-                Text([event.text, resets].compactMap(\.self).joined(separator: " "))
-                    .font(Theme.Text.caption).foregroundStyle(Theme.body)
-            }
-            if onVerify != nil || onSwitch != nil || onRetry != nil {
-                // In one line when they fit, else one under another.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { fixes }
-                    VStack(alignment: .leading, spacing: 8) { fixes }
-                }
-                .font(Theme.Text.caption)
-                .padding(.leading, 17)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
         .frame(maxWidth: .infinity)
     }
 }

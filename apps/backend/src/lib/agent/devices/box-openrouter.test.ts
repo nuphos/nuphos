@@ -11,6 +11,7 @@ import {
   OPENCODE_CONFIG_COMMAND,
   giftOpenRouterKey,
   openCodeConfig,
+  readOpenRouterKey,
   revokeOpenRouterKey,
 } from './box-openrouter'
 
@@ -96,4 +97,36 @@ test('a revoke deletes the key by its hash, and one already gone is no error', a
   expect(asked.map(({ url, init }) => `${String(init?.method)} ${url}`)).toEqual([
     'DELETE https://openrouter.ai/api/v1/keys/h1',
   ])
+})
+
+// GET /api/v1/keys/{hash} answers { data: { usage, limit, limit_remaining, … } }, all in USD.
+test('a key’s spending is read by its hash with the management key', async () => {
+  config.box.openRouterManagementKey = 'mgmt'
+  const asked = openRouter(() =>
+    Response.json({ data: { hash: 'h1', usage: 0.82, limit: 1, limit_remaining: 0.18 } }),
+  )
+
+  expect(await readOpenRouterKey('h/1')).toEqual({ usage: 0.82, limit: 1, remaining: 0.18 })
+  expect(asked.map(({ url, init }) => `${String(init?.method)} ${url}`)).toEqual([
+    'undefined https://openrouter.ai/api/v1/keys/h%2F1',
+  ])
+  expect(new Headers(asked[0]?.init?.headers).get('authorization')).toBe('Bearer mgmt')
+})
+
+test('without a remainder the limit less the usage is left, never below nothing', async () => {
+  config.box.openRouterManagementKey = 'mgmt'
+  openRouter(() => Response.json({ data: { usage: 1.04, limit: 1, limit_remaining: null } }))
+
+  expect(await readOpenRouterKey('h1')).toEqual({ usage: 1.04, limit: 1, remaining: 0 })
+})
+
+test('a key with no limit has nothing to measure, and a refusal or odd answer throws', async () => {
+  expect(await readOpenRouterKey('h1')).toBeUndefined()
+  config.box.openRouterManagementKey = 'mgmt'
+  openRouter(() => Response.json({ data: { usage: 0.3, limit: null } }))
+  expect(await readOpenRouterKey('h1')).toBeUndefined()
+  openRouter(() => new Response('gone', { status: 404 }))
+  await expect(readOpenRouterKey('h1')).rejects.toThrow('404')
+  openRouter(() => Response.json({ data: {} }))
+  await expect(readOpenRouterKey('h1')).rejects.toThrow('no usage')
 })

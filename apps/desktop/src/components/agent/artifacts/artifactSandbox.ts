@@ -27,7 +27,8 @@ export type ArtifactClick = {
   declared: boolean
 }
 
-function bootstrap(channel: string): string {
+/** Error, key and click reporting every sandboxed page runs first; ends with `<base target="_blank">`. */
+export function artifactBootstrap(channel: string): string {
   // Kept ES5 and self-contained: it runs before any of the artifact's own code.
   const script = `(function(){
 var channel=${JSON.stringify(channel)};
@@ -102,7 +103,7 @@ export function withArtifactHead(html: string, head: string): string {
 
 /** The artifact's markup with the bootstrap ahead of everything it loads. */
 export function artifactSrcDoc(html: string, channel: string): string {
-  return withArtifactHead(html, bootstrap(channel))
+  return withArtifactHead(html, artifactBootstrap(channel))
 }
 
 export function readArtifactFrameMessage(

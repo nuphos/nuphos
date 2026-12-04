@@ -154,22 +154,15 @@
     <string name="shell_voice_reset_prompt">รีเซ็ตพรอมต์</string>
     <string name="shell_desktop">เดสก์ท็อป</string>
     <string name="shell_desktop_decode_failed">ถอดรหัสเดสก์ท็อปนี้ไม่ได้ ลองอีกครั้งเพื่อเริ่มการเชื่อมต่อใหม่</string>
-    <string name="shell_desktop_connecting">กำลังเชื่อมต่อ…</string>
-    <string name="shell_desktop_mac_shared">คุณควบคุมหน้าจอของคอมพิวเตอร์เครื่องนี้อยู่ เอเจนต์ยังใช้ได้เช่นกัน</string>
-    <string name="shell_desktop_in_control">คุณควบคุมอยู่ ส่งคืนเพื่อให้เอเจนต์ใช้เดสก์ท็อปนี้ได้</string>
-    <string name="shell_desktop_watching">กำลังดูอยู่ เข้าควบคุมเพื่อใช้ตัวชี้และแป้นพิมพ์</string>
     <string name="shell_desktop_failed">การเชื่อมต่อเดสก์ท็อปล้มเหลว</string>
     <string name="shell_desktop_closed">ปิดเดสก์ท็อปแล้ว</string>
     <string name="shell_desktop_hand_back">ส่งคืน</string>
     <string name="shell_desktop_take_over">เข้าควบคุม</string>
     <string name="shell_desktop_picture">ภาพเดสก์ท็อประยะไกล</string>
     <string name="shell_desktop_frame">เฟรมเดสก์ท็อประยะไกล</string>
-    <string name="shell_desktop_keyboard_help">แตะเพื่อคลิก กดค้างเพื่อคลิกขวา หรือลากภาพ พิมพ์ข้อความด้านล่าง แล้วแตะ「พิมพ์」เพื่อส่งไปยังเดสก์ท็อปนี้</string>
-    <string name="shell_desktop_scroll_up">เลื่อนขึ้น</string>
-    <string name="shell_desktop_scroll_down">เลื่อนลง</string>
     <string name="shell_desktop_type_on">พิมพ์บนเดสก์ท็อป</string>
-    <string name="shell_desktop_typing">กำลังพิมพ์…</string>
-    <string name="shell_desktop_type">พิมพ์</string>
     <string name="shell_inbox_snoozed">เลื่อนไว้</string>
     <string name="shell_inbox_unsnooze">ยกเลิกการเลื่อน</string>
+    <string name="desktop_fit_window">พอดีกับหน้าต่างด้านหน้า</string>
+    <string name="desktop_show_whole">แสดงเดสก์ท็อปทั้งหมด</string>
 </resources>

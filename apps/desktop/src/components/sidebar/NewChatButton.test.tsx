@@ -57,6 +57,7 @@ mock.module('../channels/botChannel', () => ({
   createBotChannel: () => Promise.resolve('made-chat'),
 }))
 mock.module('../channels/BotImportDialog', () => ({ BotImportDialog: () => null }))
+mock.module('../channels/BotTemplateDialog', () => ({ BotTemplateDialog: () => null }))
 mock.module('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me' }) }))
 mock.module('../agent/TeammatePicker', () => ({ TeammatePicker: () => null }))
 mock.module('../Modal', () => ({

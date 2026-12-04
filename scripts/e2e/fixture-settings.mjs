@@ -82,6 +82,23 @@ const newSettings = (sessionId) => {
 export const currentModel = (sessionId) =>
   settings.get(sessionId)?.find((option) => option.id === 'model')?.currentValue
 
+/** Reports the model a `behind` file named after the session opened, once the session moves to
+ *  it by itself, as an agent switching models mid-turn does (#5407). */
+export function reportDrift(send, sessionId) {
+  const configOptions = settings.get(sessionId)
+  const model = configOptions?.find((option) => option.id === 'model')
+  const unlisted = unlistedFor(sessionId)
+
+  if (!model || !unlisted || model.currentValue === unlisted) return
+  if (!model.options.some((candidate) => candidate.value === unlisted))
+    model.options.push(choice(unlisted))
+  model.currentValue = unlisted
+  send({
+    method: 'session/update',
+    params: { sessionId, update: { sessionUpdate: 'config_option_update', configOptions } },
+  })
+}
+
 /** A session's settings, after setting `id` to `value` when that is on offer; `log` records the request. */
 export function applySetting(sessionId, id, value, log) {
   log?.({ sessionId, event: 'setting', detail: `${id}=${value}` })
@@ -109,8 +126,13 @@ export function turnFacts(text) {
       }
     : undefined
 
-  // The Pending line a turn carries while its Task has open Inbox questions or to-dos.
-  return { language: promptLanguage(text), history, pending: /^Pending: .*$/m.exec(text)?.[0] }
+  // The Pending block a turn carries while its Task has open Inbox questions or notes:
+  // the header line, then one line per listed note.
+  return {
+    language: promptLanguage(text),
+    history,
+    pending: /^Pending: .*(?:\n(?:- |… ).*)*/m.exec(text)?.[0],
+  }
 }
 
 /** The Claude Code settings a session was opened with that only a Bot's carry (#3970). */

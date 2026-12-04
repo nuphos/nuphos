@@ -5,7 +5,6 @@ import {
   listOwnLocalRuntimes,
   resolveLocalRuntimeEndpoint,
 } from '@/lib/claude-code-preview/local-runtime-catalog'
-import { OPENAB_PROVIDERS } from '@/lib/claude-code-preview/runtime-provider'
 import { resolveTeamRuntimeEndpoints } from '@/lib/claude-code-preview/runtime-registry'
 import { RuntimeCapabilityError } from '@/lib/claude-code-preview/team-openab-runtime'
 import { logEvent } from '@/lib/observability'
@@ -77,9 +76,7 @@ const defaultDeps: PanelRuntimeDeps = {
   listEndpoints: async (teamId, userId) =>
     (
       await Promise.all([
-        ...OPENAB_PROVIDERS.map((provider) =>
-          resolveTeamRuntimeEndpoints(teamId, provider, 'control'),
-        ),
+        resolveTeamRuntimeEndpoints(teamId, 'all', 'control'),
         boxEndpoints(teamId, userId),
       ])
     ).flat(),

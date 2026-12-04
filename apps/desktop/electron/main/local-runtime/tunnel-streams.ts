@@ -1,4 +1,5 @@
 import type { LocalAgentProvider } from './agent-cli.ts'
+import type { RuntimeTaskActivity } from './sleep-prevention.ts'
 import type { LocalRuntimeTunnelStatus, StreamPurpose, TunnelPurpose } from './tunnel-protocol.ts'
 import type { DeviceMetrics } from '../../../src/api/device-types.ts'
 
@@ -32,12 +33,7 @@ export type TunnelClientDeps = {
   /** A phone watching one of a conversation's dock browser tabs (`browser-view.ts`). */
   connectBrowserView?: () => SocketLike
   connectVnc?: () => SocketLike
-  activity?: {
-    open(id: string, purpose: string): void
-    data(id: string, raw: string, incoming: boolean): void
-    close(id: string): void
-    clear(): void
-  }
+  activity?: RuntimeTaskActivity
   sampleMetrics?: () => Promise<DeviceMetrics | null>
   status: () => LocalRuntimeTunnelStatus
   /**

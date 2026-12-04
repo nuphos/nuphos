@@ -10,6 +10,7 @@ import { FakeCoordinationStore } from '@/lib/test/fake-coordination-store'
 const USER = { id: '507f1f77bcf86cd799439011', email: 'ada@example.com', name: 'Ada' }
 const BOT = 'nup_bot-token'
 const PERSONAL = 'nup_personal-token'
+const BOUND = 'nup_bound-token'
 const store = new FakeCoordinationStore()
 
 useDb({ db: () => ({ collection: store.collection }) })
@@ -59,6 +60,16 @@ beforeEach(() => {
       },
       {
         _id: new ObjectId(),
+        secretHash: hashToken(BOUND),
+        kind: 'agent',
+        userId: USER.id,
+        teamId: 't1',
+        botSessionId: 'bot-a',
+        name: 'Script',
+        createdAt: new Date(),
+      },
+      {
+        _id: new ObjectId(),
         secretHash: hashToken(PERSONAL),
         kind: 'personal',
         userId: USER.id,
@@ -75,6 +86,13 @@ test("a Bot's agent token signs in to /mcp and reaches its own team only", async
 
   expect(response.status).toBe(200)
   expect(await teamIds(response)).toEqual(['t1'])
+})
+
+test("a token bound to one Bot cannot use /mcp, only its Bot's channels", async () => {
+  const response = await listTeams(BOUND)
+
+  expect(response.status).toBe(403)
+  expect(((await response.json()) as { error: string }).error).toBe('insufficient_scope')
 })
 
 test('a personal CLI token acts as its person', async () => {

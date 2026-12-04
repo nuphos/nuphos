@@ -154,22 +154,15 @@
     <string name="shell_voice_reset_prompt">프롬프트 초기화</string>
     <string name="shell_desktop">데스크톱</string>
     <string name="shell_desktop_decode_failed">이 데스크톱을 디코딩할 수 없습니다. 다시 시도하여 새로 연결하세요.</string>
-    <string name="shell_desktop_connecting">연결 중…</string>
-    <string name="shell_desktop_mac_shared">이 컴퓨터의 화면을 제어 중이며 에이전트도 계속 사용할 수 있습니다.</string>
-    <string name="shell_desktop_in_control">제어권이 있습니다. 반환하면 에이전트가 이 데스크톱을 사용할 수 있습니다.</string>
-    <string name="shell_desktop_watching">보는 중입니다. 인수하면 포인터와 키보드를 사용할 수 있습니다.</string>
     <string name="shell_desktop_failed">데스크톱 연결에 실패했습니다.</string>
     <string name="shell_desktop_closed">데스크톱이 닫혔습니다.</string>
     <string name="shell_desktop_hand_back">반환</string>
     <string name="shell_desktop_take_over">인수</string>
     <string name="shell_desktop_picture">원격 데스크톱 화면</string>
     <string name="shell_desktop_frame">원격 데스크톱 프레임</string>
-    <string name="shell_desktop_keyboard_help">탭하면 클릭, 길게 누르면 오른쪽 클릭, 드래그로 화면을 조작합니다. 아래에 텍스트를 작성한 후 「입력」을 탭하여 이 데스크톱으로 보내세요.</string>
-    <string name="shell_desktop_scroll_up">위로 스크롤</string>
-    <string name="shell_desktop_scroll_down">아래로 스크롤</string>
     <string name="shell_desktop_type_on">데스크톱에 입력</string>
-    <string name="shell_desktop_typing">입력 중…</string>
-    <string name="shell_desktop_type">입력</string>
     <string name="shell_inbox_snoozed">다시 알림 예약됨</string>
     <string name="shell_inbox_unsnooze">다시 알림 취소</string>
+    <string name="desktop_fit_window">맨 앞 창에 맞추기</string>
+    <string name="desktop_show_whole">전체 데스크톱 보기</string>
 </resources>

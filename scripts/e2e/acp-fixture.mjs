@@ -31,6 +31,7 @@ import {
   currentModel,
   heldDefaults,
   longReply,
+  reportDrift,
   turnFacts,
 } from './fixture-settings.mjs'
 import { discoveryFails, initialize, opening, updatedRule } from './fixture-session.mjs'
@@ -38,6 +39,7 @@ import { reportWorking, steer } from './fixture-steering.mjs'
 import { retune } from './fixture-retune.mjs'
 import { refuse } from './fixture-turn-refusals.mjs'
 import { CLAUDE_TURN_QUOTA, CLAUDE_TURN_USAGE } from './fixture-usage.mjs'
+import { visualize } from './fixture-visualize.mjs'
 
 const send = (message) =>
   process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
@@ -168,19 +170,27 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   if (text.includes('E2E_PERMISSION')) await permission(sessionId, marker)
   scriptedUpdates({ send, sessionId, text })
   fileLink({ send, sessionId, text })
+  visualize({ send, sessionId, text })
   scriptedPlan({ send, sessionId, text })
-  if (text.includes('E2E_CALL')) await callNamed({ log, sessionId, text })
+  if (text.includes('E2E_CALL')) await callNamed({ log, send, sessionId, text })
   if (text.includes('E2E_ACK_WORK')) await confirmWork({ log, sessionId, marker, text })
   if (text.includes('E2E_PERSONAL_TOKEN')) await personalToken({ log, sessionId, marker, text })
   if (text.includes('E2E_REPORT_BACK')) await reportBack({ log, sessionId, marker })
   if (text.includes('E2E_INSTRUCTION')) await instruction({ log, sessionId, marker })
   // Answers only once the scenario writes E2E_RELEASE (else `release` beside the ACP log, in
-  // the artifacts), so a turn can span what it does meanwhile.
+  // the artifacts), so a turn can span what it does meanwhile. Meanwhile the session moves to
+  // a model a `behind` file names, and reports that, as a runtime does.
   if (text.includes('E2E_WAIT_RELEASE')) {
     const release = process.env.E2E_RELEASE ?? join(dirname(process.env.E2E_ACP_LOG), 'release')
 
-    while (!existsSync(release)) await new Promise((resolve) => setTimeout(resolve, 100))
+    while (!existsSync(release)) {
+      reportDrift(send, sessionId)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
   }
+  // After the wait, so the write lands in whatever the turn has become meanwhile.
+  if (text.includes('E2E_LATE_INSTRUCTION'))
+    await instruction({ log, send, sessionId, marker, late: true })
   if (text.includes('E2E_RECHECK')) await recheck({ log, sessionId })
   if (text.includes('E2E_HOLD')) {
     reportWorking(send, sessionId)

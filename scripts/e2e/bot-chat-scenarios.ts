@@ -6,6 +6,7 @@ import { channelAwayScenarios } from './channel-away-scenarios.ts'
 import { channelRestartScenarios } from './channel-restart-scenarios.ts'
 import { channelScenarios } from './channel-scenarios.ts'
 import { checkDecisionOutline, checkOutgoingChip } from './chat-presentation.ts'
+import { checkDropFrame } from './drop-overlay-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { replyDiskScenario } from './reply-disk-scenario.ts'
 import { send, transcriptPost } from './ui.ts'
@@ -27,6 +28,7 @@ export const createBotScenario: Scenario = {
       agentEvents(stack).includes('finish E2E_DELIVERY:missing'),
     )
     await page.screenshot({ path: `${artifacts}/bot-first-reply.png` })
+    await checkDropFrame(page, 'the Bot chat')
     await send(
       page,
       'Review https://github.com/nuphos/nuphos/issues/1 E2E_ASK_CREDENTIAL E2E_DELIVERY:bot',

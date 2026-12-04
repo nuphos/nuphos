@@ -2,7 +2,7 @@ import { t } from '../../i18n/index.ts'
 import { isThisComputer } from '../../lib/agentName.ts'
 import { agentProvider } from '../../types/runtime.ts'
 
-import type { AgentDevice, LocalAgentProvider } from '../../api/device-types'
+import type { AgentDevice, DeviceAgentInstance, LocalAgentProvider } from '../../api/device-types'
 import type { ThisComputer } from '../../lib/agentName.ts'
 import type { LocalRuntimeSummary, RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 
@@ -152,22 +152,23 @@ export function managesRuntime(
 
 /**
  * How an agent signs in while it is not signed in, for those who manage its computer
- * (managesRuntime). This computer's default Claude Code or Codex agent signs in through its CLI.
- * Any other agent, added or on another computer, signs in through the runtime sign-in, which
- * reaches exactly that agent (the CLI's login is only this computer's default agent's).
+ * (managesRuntime). This computer's default Codex agent signs in through its CLI, which logs
+ * Codex in for the terminal too. Every other agent, Claude Code included, signs in through the
+ * runtime sign-in, which reaches exactly that agent wherever it runs.
  */
 export function localSignIn(
   instance: RuntimeInstance,
   thisComputer: ThisComputer,
-): 'claude-code' | 'codex' | 'runtime' | undefined {
+): 'codex' | 'runtime' | undefined {
   const local = instance.local
 
   if (!local || local.signedIn === true) return undefined
-  if (instance.provider !== 'claude-code' && instance.provider !== 'codex') return 'runtime'
 
   // An ended sign-in too: the CLI's login here tells the backend it runs as this person now.
-  return !local.instanceId && isThisComputer(thisComputer, computerOf(local))
-    ? instance.provider
+  return instance.provider === 'codex' &&
+    !local.instanceId &&
+    isThisComputer(thisComputer, computerOf(local))
+    ? 'codex'
     : 'runtime'
 }
 
@@ -193,8 +194,9 @@ export function ownCliProvider(
 
 /**
  * What New Agent does for a provider: sign in the machine's signed-out one first, so a lapsed
- * sign-in never turns into a second agent; else add an agent. An older host is the backend's to
- * refuse: the agents a computer lists say nothing about what its host can do.
+ * sign-in never turns into a second agent; else add an agent, which for Antigravity has the
+ * computer install its own. An older host is the backend's to refuse: the agents a computer lists
+ * say nothing about what its host can do. Nothing for a signed-in Antigravity.
  */
 export function newAgentAction(
   agents: RuntimeInstance[],
@@ -205,10 +207,31 @@ export function newAgentAction(
   if (idle) return { signIn: idle.id }
 
   // Native keyring sign-in is shared; another home does not create another account.
-  return provider === 'antigravity' ? null : { create: true }
+  return provider === 'antigravity' && agents.some((agent) => agent.provider === provider)
+    ? null
+    : { create: true }
 }
 
 /** Whose account a computer's agent runs as: whoever signed it in through Nuphos. */
 export function signedInAs(name: string, signerId: string, viewerId: string | undefined): string {
   return signerId === viewerId ? t('Signed in as you') : t('Signed in as {name}', { name })
+}
+
+/** The agent just made, as the sign-in knows an agent; the catalog lists it once signed in. */
+export function pendingInstance(agent: DeviceAgentInstance, device: AgentDevice): RuntimeInstance {
+  return {
+    id: agent.runtimeId,
+    provider: agent.provider,
+    label: t('{runtime} on {computer}', { runtime: agent.label, computer: device.label }),
+    status: 'active',
+    kind: 'local',
+    createdAt: '',
+    local: {
+      ownerUserId: '',
+      deviceId: device.deviceId,
+      deviceLabel: device.label,
+      instanceId: agent.instanceId,
+      signedIn: false,
+    },
+  }
 }

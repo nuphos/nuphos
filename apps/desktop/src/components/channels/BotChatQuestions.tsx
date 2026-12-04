@@ -91,13 +91,7 @@ export function BotChatQuestion({
         }}
       >
         <CardConversationContext.Provider value={conversation}>
-          <DecisionToolPart
-            part={part}
-            now={0}
-            teamId={teamId}
-            canAct={answerable}
-            canReply={answerable}
-          />
+          <DecisionToolPart part={part} now={0} teamId={teamId} canReply={answerable} />
         </CardConversationContext.Provider>
       </ConnectCardContext.Provider>
       {failure && <AnswerFailure message={failure} />}

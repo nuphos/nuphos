@@ -552,4 +552,25 @@ class BotQuestionsTest {
         assertEquals(listOf(body), transport.bodies)
         assertTrue(inbox.failures.isEmpty())
     }
+
+    @Test fun anInboxAnswerSaysItWasGivenInTheInbox() = runTest {
+        val transport = FakeTransport().apply {
+            pending = listOf(
+                row("deploy", null, true, "q-1" to "2026-11-09T03:01:00Z"),
+                AgentConversation(sessionId = "s", title = "Support", isOwner = true, inputRequests = listOf(twoQuestions)),
+            )
+        }
+        val inbox = OpenQuestions(transport)
+        inbox.refresh()
+        val (card, form) = inbox.list.partition { it.request.id == "q-1" }.let { it.first.single() to it.second.single() }
+        inbox.answer(card, "Yes", this, inInbox = true)
+        val body = BotQuestion.formAnswer(listOf(FormEntry(listOf("Hold")), FormEntry(listOf("us"))))
+        inbox.answer(form, body, this, inInbox = true)
+        testScheduler.advanceUntilIdle()
+        assertEquals(
+            listOf("""{"choices":["Yes"],"answeredIn":"inbox"}""",
+                """{"questions":[{"choices":["Hold"]},{"choices":["us"]}],"answeredIn":"inbox"}"""),
+            transport.bodies.map { it.compact },
+        )
+    }
 }

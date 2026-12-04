@@ -11,7 +11,7 @@ import { inputClasses } from './styles'
 
 import type { ApiKeyProvider } from './apiKeyProviders'
 
-export type SignInMethod = 'account' | 'key'
+export type SignInMethod = 'account' | 'key' | 'vault'
 
 /** Picks between the provider's account sign-in and an API key. */
 export function MethodSwitch({

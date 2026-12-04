@@ -23,6 +23,7 @@
     <string name="agent_no_search_matches">ไม่มีงานที่ตรงกับการค้นหา</string>
     <string name="agent_start_task_beside">เริ่มงานในแผงข้างรายการนี้</string>
     <string name="agent_load_more_tasks">โหลดงานเพิ่มเติม</string>
+    <string name="agent_load_more">โหลดเพิ่มเติม</string>
     <string name="agent_sub_agent_level">เอเจนต์ย่อยระดับ %1$d</string>
     <string name="agent_rename">เปลี่ยนชื่อ</string>
     <string name="agent_watch">ติดตาม</string>

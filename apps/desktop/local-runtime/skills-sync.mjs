@@ -22,8 +22,7 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
   if (!/^https?:\/\//u.test(url) || /[\u0000-\u001f"\\]/u.test(url + token)) return none
   const fs = await import('node:fs/promises')
   const path = await import('node:path')
-  const { createHash, randomUUID } = await import('node:crypto')
-  const os = await import('node:os')
+  const { randomUUID } = await import('node:crypto')
   // The owner's personal skills go to this conversation's own home and are offered to
   // Claude Code as an additional directory, so no other conversation loads them.
   const claudeOptions = params?._meta?.claudeCode?.options
@@ -189,39 +188,6 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
 
     return { synced: Promise.resolve(await syncTeam()) }
   }
-  // Whether a tree holds exactly the files of the revision recorded beside it. The
-  // revision is the backend's hash of the bundle's files (`revisionOf`), so a skill
-  // anyone added or changed after the sync, in a directory the agent can write to,
-  // fails it. A skill can carry hooks and allowed tools, so only such a tree is offered.
-  const intact = async (claudeDir) => {
-    const skillsDir = path.join(claudeDir, 'skills')
-    const files = []
-    const walk = async (dir, prefix) => {
-      for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-        const relative = prefix + entry.name
-
-        if (entry.isDirectory()) await walk(path.join(dir, entry.name), `${relative}/`)
-        else if (entry.isFile()) files.push(relative)
-        else throw new Error(`Not a file: ${relative}`)
-      }
-    }
-
-    try {
-      await walk(skillsDir, '')
-      if (!files.length) return true
-      const revision = await fs.readFile(path.join(claudeDir, '.skills-revision'), 'utf8')
-      const hash = createHash('sha256')
-
-      for (const relative of files.sort()) {
-        hash.update(`${relative}\0`)
-        hash.update(`${(await fs.readFile(path.join(skillsDir, relative))).toString('base64')}\0`)
-      }
-
-      return hash.digest('hex') === revision.trim()
-    } catch (error) {
-      return error?.code === 'ENOENT' && !files.length
-    }
-  }
   const personalClaude = path.join(personal, '.claude')
   const personalSkills = path.join(personalClaude, 'skills')
   // Whose personal skills, if anyone's, can change between the turns of a live session.
@@ -276,14 +242,24 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
   // and resuming it, and a new conversation's first turn has nothing saved to resume:
   // the turn failed with -32002 and every later one with "Session not found". The
   // runtime image dropped the same rebuild in #2618.
-  globalThis.nuphosRefreshSkills = () =>
-    Promise.all([syncTeam(5_000), syncPersonal(5_000, true)]).catch(() => {})
+  // A team skill that changed reaches the session too (nuphosReloadSkillPlugins).
+  let plugin
+  globalThis.nuphosRefreshSkills = (agent, params, afterTurn) =>
+    Promise.all([syncTeam(5_000), syncPersonal(5_000, true)])
+      .then(([team]) =>
+        team
+          ? nuphosReloadSkillPlugins(agent, params?.sessionId, plugin, {
+              attempts: afterTurn ? 5 : 1,
+            })
+          : false,
+      )
+      .catch(() => {})
   // A session reads its skills when it starts, and the fetch runs behind it. So skills
   // left here for anyone but the member opening it are cleared first; that is local.
   const opener = holder(await credentialFor(false))
 
   if (!opener || opener !== (await owner())) await empty()
-  const checked = await intact(teamClaude)
+  const checked = await nuphosSkillsTreeIntact(teamClaude)
 
   // A tree that fails the check is fetched in full, not confirmed by its revision.
   if (!checked) await fs.rm(path.join(teamClaude, '.skills-revision'), { force: true })
@@ -295,66 +271,13 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
     ...(claudeOptions.additionalDirectories ?? []).filter((dir) => dir !== personal),
     personal,
   ]
-  // Claude Code runs on user settings only, and then registers no skill from the
-  // working directory or from an additional one. A plugin loads whatever the setting
-  // sources are, so the team's tree is offered as one, which names its skills
-  // `team:<skill>`. A plugin can also carry hooks and MCP servers, so the wrapper holds
-  // nothing but a manifest and a link to the skills, and each session gets a new one
-  // outside the workspace and the conversation's home. Claude Code reads plugin skills
-  // once, when the session starts, so a tree checked or fetched just now is what the
-  // session gets, and one that is neither is left out.
-  //
-  // Personal skills are not offered this way. Claude Code keeps a plugin skill's
-  // content from the start of the session, so in a shared conversation a teammate's
-  // turn could still invoke the opener's personal skills after the refresh above
-  // removed them from disk. They stay files in the additional directory, which the
-  // refresh does keep to the turn's own member.
-  // OpenAB runs one agent process per session, so a wrapper goes when its process
-  // exits, and one whose process is gone without that (killed, crashed) is swept by
-  // the next session to start.
-  const hidden = new Set(String(env.NUPHOS_HIDDEN_SKILLS ?? '').split(','))
-  const prefix = 'nuphos-skill-plugins-'
-
-  for (const entry of await fs.readdir(os.tmpdir()).catch(() => [])) {
-    const owner = Number(/^nuphos-skill-plugins-(\d+)-/u.exec(entry)?.[1])
-
-    if (!owner || owner === process.pid) continue
-    try {
-      process.kill(owner, 0)
-    } catch (error) {
-      if (error?.code === 'ESRCH')
-        await fs.rm(path.join(os.tmpdir(), entry), { recursive: true, force: true }).catch(() => {})
-    }
-  }
-  const plugins = await fs.mkdtemp(path.join(os.tmpdir(), `${prefix}${process.pid}-`))
-  const { rmSync } = await import('node:fs')
-
-  process.once('exit', () => rmSync(plugins, { recursive: true, force: true }))
-  const offered = checked || synced ? [['team', path.join(teamClaude, 'skills')]] : []
-
-  for (const [name, skills] of offered) {
-    await fs.mkdir(path.join(plugins, name, '.claude-plugin'), { recursive: true })
-    await fs.writeFile(
-      path.join(plugins, name, '.claude-plugin', 'plugin.json'),
-      JSON.stringify({ name }),
-    )
-    // One link per skill, leaving out the provider skills the backend names as
-    // unselected for this conversation (NUPHOS_HIDDEN_SKILLS).
-    await fs.mkdir(path.join(plugins, name, 'skills'))
-    for (const entry of await fs.readdir(skills, { withFileTypes: true }).catch(() => []))
-      if (entry.isDirectory() && !hidden.has(entry.name))
-        await fs.symlink(
-          path.join(skills, entry.name),
-          path.join(plugins, name, 'skills', entry.name),
-          'junction',
-        )
-  }
-  claudeOptions.plugins = [
-    ...(claudeOptions.plugins ?? []).filter(
-      (plugin) => !path.basename(path.dirname(plugin?.path ?? '')).startsWith(prefix),
-    ),
-    ...offered.map(([name]) => ({ type: 'local', path: path.join(plugins, name) })),
-  ]
+  // The team's skills, as a plugin of this session's own (skills-plugin.mjs).
+  plugin = await nuphosOfferTeamSkills(
+    claudeOptions,
+    teamClaude,
+    checked || synced,
+    env.NUPHOS_HIDDEN_SKILLS,
+  )
 
   return { synced: Promise.resolve(synced) }
 }

@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">源代码管理</string>
     <string name="connectors_category_project_management">项目管理</string>
     <string name="connectors_category_document">文档</string>
+    <string name="connectors_category_design">设计</string>
     <string name="connectors_category_email">邮件</string>
     <string name="connectors_category_messaging">即时通讯</string>
     <string name="connectors_category_other">其他</string>

@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto'
 import { Binary, ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import { upsertCachedTeam, upsertCachedUser } from '@/lib/agent/directory'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 
@@ -93,13 +92,10 @@ export async function uploadAvatar(userId: string, input: Uint8Array) {
 
 /** Unpublishes `avatarURL` if it is still current, then deletes every stored photo. */
 async function withdrawAvatar(_id: ObjectId, avatarURL: string) {
-  const user = await users().findOneAndUpdate(
+  await users().findOneAndUpdate(
     { _id, avatarURL },
     { $set: { avatarURL: '', updatedAt: new Date() } },
-    { returnDocument: 'after' },
   )
-
-  if (user) upsertCachedUser(mapUser(user))
   await deleteUserAvatars(_id.toHexString())
 }
 
@@ -125,11 +121,8 @@ export async function setTeamAvatar(teamId: string, input: Uint8Array | null) {
 
   if (!team) throw new AppError(404, 'team_not_found', 'Team not found')
   await pruneAvatars(teamId)
-  const result = mapTeam(team)
 
-  upsertCachedTeam(result)
-
-  return result
+  return mapTeam(team)
 }
 
 async function setAvatarURL(_id: ObjectId, avatarURL: string) {
@@ -140,11 +133,8 @@ async function setAvatarURL(_id: ObjectId, avatarURL: string) {
   )
 
   if (!user) throw new AppError(404, 'user_not_found', 'Your account no longer exists')
-  const result = mapUser(user)
 
-  upsertCachedUser(result)
-
-  return result
+  return mapUser(user)
 }
 
 async function deletionPending(userId: string): Promise<boolean> {

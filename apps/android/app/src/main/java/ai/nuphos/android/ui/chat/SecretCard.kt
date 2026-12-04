@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 internal fun AskedSecretCard(question: BotQuestion, part: ChatPart.Tool) {
     val store = LocalAgentStore.current
     val session = remember(question.sessionId) { store.session(question.sessionId, question.title) }
-    LaunchedEffect(session) { if (!session.loaded) session.load() }
+    LaunchedEffect(session) { if (session.needsLoad) session.load() }
     val error = session.loadError
     when {
         error != null -> Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)

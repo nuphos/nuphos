@@ -3,6 +3,8 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
+import { claudeDesktopParents } from './claude-desktop-sessions.ts'
+
 export type LocalSessionSource = 'claude-code' | 'codex'
 
 export type LocalAgentSessionInfo = {
@@ -12,6 +14,8 @@ export type LocalAgentSessionInfo = {
   title: string
   subtitle: string
   updatedAt: string
+  /** Ids of listed sessions Claude Desktop started from this one as side sessions. */
+  children?: string[]
 }
 
 export function validateLocalSessionSource(source: string): LocalSessionSource {
@@ -107,9 +111,19 @@ export function conversationPrompt(value: string | null): string | null {
 
 // Harness tags are snake_case or kebab-case; plain HTML a person pastes is not.
 const LEADING_TAG_BLOCK = /^<([a-z]+[_-][\w-]*)>[\s\S]*?<\/\1>/u
+// Claude Desktop opens a side session with the parent's context ahead of its
+// task, under either header or both.
+const SIDE_SESSION_HEADER =
+  /^(?:Task \(from the session that started this one\):\n)?(?:Background \(from the session that started this one\):\n[\s\S]*?\n\nTask:\n)?/u
 
-export function cleanSessionTitle(value: string | null, fallback: string): string {
-  const cleaned = value?.replace(/\s+/g, ' ').trim()
+export function sessionTitle(
+  aiTitle: string | null,
+  firstUser: string | null,
+  fallback: string,
+): string {
+  const cleaned = (aiTitle ?? firstUser?.replace(SIDE_SESSION_HEADER, ''))
+    ?.replace(/\s+/g, ' ')
+    .trim()
 
   if (!cleaned) return fallback
 
@@ -202,7 +216,7 @@ async function readSessionPreview(
       }
     }
 
-    const title = (aiTitle ?? firstUser)?.trim()
+    const title = sessionTitle(aiTitle, firstUser, '')
 
     return title ? { title, subtitle: cwd } : null
   } finally {
@@ -220,27 +234,34 @@ export async function listLocalAgentSessions(
   )
     .flat()
     .sort((a, b) => b.mtimeMs - a.mtimeMs)
-    // Headroom for the sessions the preview drops.
-    .slice(0, 24)
+  const sessions: LocalAgentSessionInfo[] = []
 
-  const sessions = await Promise.allSettled(
-    files.map(async (file) => {
-      const preview = await readSessionPreview(file.path)
+  // One at a time: each preview buffers up to 512 KB.
+  for (const file of files) {
+    const preview = await readSessionPreview(file.path).catch(() => null)
 
-      if (!preview) return null
-
-      return {
-        id: file.path,
-        source,
-        path: file.path,
-        title: cleanSessionTitle(preview.title, ''),
-        subtitle: preview.subtitle ?? compactSessionPath(path.dirname(file.path)),
-        updatedAt: new Date(file.mtimeMs).toISOString(),
-      }
-    }),
+    if (!preview) continue
+    sessions.push({
+      id: file.path,
+      source,
+      path: file.path,
+      title: preview.title,
+      subtitle: preview.subtitle ?? compactSessionPath(path.dirname(file.path)),
+      updatedAt: new Date(file.mtimeMs).toISOString(),
+    })
+  }
+  if (source !== 'claude-code') return sessions
+  const parents = await claudeDesktopParents()
+  const byCliId = new Map(
+    sessions.map((session) => [path.basename(session.path, '.jsonl'), session]),
   )
 
+  for (const session of sessions) {
+    const parentCli = parents.get(path.basename(session.path, '.jsonl'))
+    const parent = parentCli ? byCliId.get(parentCli) : undefined
+
+    if (parent) parent.children = [...(parent.children ?? []), session.id]
+  }
+
   return sessions
-    .flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []))
-    .slice(0, 8)
 }

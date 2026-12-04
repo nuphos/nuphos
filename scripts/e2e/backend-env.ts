@@ -16,6 +16,11 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     ATLAS_REDIS_ENABLED: 'false',
     NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
     NUPHOS_LOCAL_STACK: 'true',
+    // An agent host that went away: a turn waits 20 s for it instead of a minute, and its sessions'
+    // reattach back-off sums to 33 s instead of 108 s. The order holds: 20 < 33 < 40. The longest
+    // planned outage outside channel-away is about 8 s (question-scenarios).
+    NUPHOS_TURN_OFFLINE_GRACE_MS: '20000',
+    NUPHOS_SESSION_REATTACH_DELAYS_MS: '0,1000,2000,5000,10000,15000',
     // Cloudflare is never reached: a scenario answers for it on this redirect.
     CLOUDFLARE_OAUTH_CLIENT_ID: 'e2e-cloudflare-client',
     CLOUDFLARE_OAUTH_CLIENT_SECRET: 'e2e-cloudflare-secret-not-a-production-credential',

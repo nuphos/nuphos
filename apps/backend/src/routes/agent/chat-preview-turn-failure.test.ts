@@ -252,6 +252,37 @@ test('a queued turn whose agent is out of usage records nothing, so it waits in 
   expect(persisted).toHaveLength(before)
 })
 
+// Claude Code reports a 429 after its own retries on any model call in the turn, so one arrives
+// here, where the agent has already written a file. Sending that message again would write it twice.
+test('a provider 429 once the turn has run a tool is recorded, and its queued message stays drained', async () => {
+  const { drainPendingUserMessages } = await import('@/lib/agent/pending-messages')
+
+  cause = new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: API Error: 429 {"type":"error"}',
+    -32603,
+  )
+  carried = [
+    {
+      id: 'queued-429',
+      renderedText: 'also this',
+      source: 'app',
+      receivedAt: '2026-11-30T00:00:00Z',
+    },
+  ]
+  const before = persisted.length
+  const run = createAgentRun('user-failure', 'session-failure', 'run-rate-limited')
+
+  await expect(
+    runClaudeCodePreviewChatTurn({ ...turnArgs(run), clientResendsRefusal: true }),
+  ).rejects.toThrow('429')
+  carried = []
+  expect(persisted).toHaveLength(before + 1)
+  expect(persisted.at(-1)!.messages.at(-1)!.parts).toContainEqual(
+    expect.objectContaining({ type: 'turn-interrupted' }),
+  )
+  expect(await drainPendingUserMessages('user-failure', 'session-failure')).toEqual([])
+})
+
 test('a refused turn is still recorded when nobody resends it', async () => {
   const { AppError } = await import('@/lib/errors')
 
@@ -295,11 +326,15 @@ const waiting = (id: string, text: string): PendingUserMessage => ({
 
 test('Stop before the agent receives a queued message puts it back instead of recording it', async () => {
   const { drainPendingUserMessages } = await import('@/lib/agent/pending-messages')
+  const { enqueuePendingUserMessage } = await import('@/lib/agent/pending-messages')
   const queued = waiting('user-message', 'fix it')
 
   carried = [waiting('queued-behind', 'also this')]
   const before = persisted.length
   const run = createAgentRun('user-failure', 'session-failure', 'run-stopped-unsent')
+
+  // Launched from the queue, it waits there until its agent answers.
+  await enqueuePendingUserMessage('user-failure', 'session-failure', queued)
 
   stopBeforeSend = run
   try {
@@ -325,21 +360,45 @@ const outOfUsage = () =>
   )
 
 test("a person's queued message whose agent is out of usage goes back to the queue, unrecorded", async () => {
-  const { drainPendingUserMessages } = await import('@/lib/agent/pending-messages')
+  const { drainPendingUserMessages, enqueuePendingUserMessage } =
+    await import('@/lib/agent/pending-messages')
+  const queued = waiting('user-message', 'fix it')
 
   cause = outOfUsage()
   const before = persisted.length
   const run = createAgentRun('user-failure', 'session-failure', 'run-usage-queued')
 
-  await expect(
-    runClaudeCodePreviewChatTurn({ ...turnArgs(run), queued: waiting('user-message', 'fix it') }),
-  ).rejects.toMatchObject({ code: 'message_queued' })
+  await enqueuePendingUserMessage('user-failure', 'session-failure', queued)
+  await expect(runClaudeCodePreviewChatTurn({ ...turnArgs(run), queued })).rejects.toMatchObject({
+    code: 'message_queued',
+  })
   expect(persisted).toHaveLength(before)
   // #4816: the copy stored before the refusal leaves the transcript; it shows only as waiting.
   expect(unstored.at(-1)).toEqual(['user-message'])
   expect(await drainPendingUserMessages('user-failure', 'session-failure')).toEqual([
     expect.objectContaining({ id: 'user-message', attempts: 1, usageHold: expect.any(Object) }),
   ])
+})
+
+test('a queued message its agent starts on leaves the queue; taken back before that, the turn stops', async () => {
+  const { enqueuePendingUserMessage, hasPendingUserMessages } =
+    await import('@/lib/agent/pending-messages')
+  const queued = waiting('user-message', 'fix it')
+
+  cause = 'ENOSPC: no space left on device'
+  await enqueuePendingUserMessage('user-failure', 'session-failure', queued)
+  const ran = createAgentRun('user-failure', 'session-failure', 'run-handed-off')
+
+  await expect(runClaudeCodePreviewChatTurn({ ...turnArgs(ran), queued })).rejects.toThrow()
+  expect(ran.abortController.signal.aborted).toBe(false)
+  expect(await hasPendingUserMessages('user-failure', 'session-failure')).toBe(false)
+
+  // Not in the queue when the agent answers: its sender took it back.
+  const takenBack = createAgentRun('user-failure', 'session-failure', 'run-taken-back')
+
+  await runClaudeCodePreviewChatTurn({ ...turnArgs(takenBack), queued }).catch(() => {})
+  expect(takenBack.abortController.signal.aborted).toBe(true)
+  expect(await hasPendingUserMessages('user-failure', 'session-failure')).toBe(false)
 })
 
 test('a direct send whose agent is out of usage is still recorded with the reason', async () => {

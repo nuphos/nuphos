@@ -1,9 +1,27 @@
 import type { AgentCredentialAccess } from './db'
+import type { ComposioTriggerConfig, ComposioTriggerEvent } from '@/lib/composio-triggers'
 import type { TriggerCredentialMode } from './trigger-credential-access'
 import type { PayloadFilter } from './trigger-payload-filter'
 import type { ObjectId } from 'mongodb'
 
-export type TriggerType = 'cron' | 'webhook'
+export const TRIGGER_TYPES = ['cron', 'webhook', 'composio'] as const
+
+export type TriggerType = (typeof TRIGGER_TYPES)[number]
+
+/**
+ * A Trigger woken by a Composio event on its owner's own Gmail or Google
+ * Calendar. Routed by `triggerInstanceId`, and only while the event's
+ * connected account is still `connectedAccountId`, the account of the owner's
+ * Personal Credential `credentialId`.
+ */
+export type ComposioTriggerBinding = {
+  event: ComposioTriggerEvent
+  credentialId: string
+  connectedAccountId: string
+  config: ComposioTriggerConfig
+  /** Composio's id for the instance; absent until it is first created. */
+  triggerInstanceId?: string
+}
 
 /**
  * Who created the trigger. 'user' = the desktop/web UI (and legacy rows with
@@ -46,6 +64,7 @@ export type AgentTrigger = {
   cronExpression?: string
   timeZone?: string
   webhookSecret?: string
+  composio?: ComposioTriggerBinding
   /**
    * The existing conversation every fire is delivered into. It must belong to
    * the execution principal in the same team. Required on every new Trigger;
@@ -67,7 +86,7 @@ export type AgentTrigger = {
    * are user-initiated, so only webhook deliveries consult this.
    */
   minIntervalSeconds?: number
-  /** Webhook only: a delivery that fails these rules is answered and starts no turn. */
+  /** Webhook and Composio only: a delivery that fails these rules is answered and starts no turn. */
   payloadFilters?: PayloadFilter[]
   /**
    * Optimistic fence for execution-affecting edits. Legacy rows without this

@@ -12,6 +12,7 @@ import {
   cuaDriverConfig,
   cuaServerConfig,
   fitFrame,
+  localToolStreams,
 } from './cua-stream.ts'
 
 import type { CuaElicitation } from './cua-host.ts'
@@ -322,16 +323,57 @@ test('without the Codex App a tool call runs on the bundled Cua Driver', async (
 test('Desktop runs the Cua Driver embedded in its own grants; the CLI does not', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'bundle-'))
 
-  assert.equal(cuaDriverConfig(dir, true), null)
+  assert.equal(cuaDriverConfig(dir, true, 'darwin'), null)
   writeFileSync(path.join(dir, 'cua-driver'), '')
-  const desktop = cuaDriverConfig(dir, true)
-  const cli = cuaDriverConfig(dir, false)
+  const desktop = cuaDriverConfig(dir, true, 'darwin')
+  const cli = cuaDriverConfig(dir, false, 'darwin')
 
   assert.deepEqual(desktop?.args, ['mcp', '--direct', '--embedded'])
   assert.equal(desktop?.env.CUA_DRIVER_EMBEDDED, '1')
   assert.deepEqual(cli?.args, ['mcp', '--direct'])
   assert.equal(cli?.env.CUA_DRIVER_EMBEDDED, undefined)
   assert.equal(cli?.env.CUA_DRIVER_RS_TELEMETRY_ENABLED, '0')
+})
+
+test('a Windows computer runs the bundle’s cua-driver.exe, never embedded', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'bundle-'))
+
+  writeFileSync(path.join(dir, 'cua-driver'), '')
+  // The Mac's binary is not this computer's.
+  assert.equal(cuaDriverConfig(dir, false, 'win32'), null)
+  writeFileSync(path.join(dir, 'cua-driver.exe'), '')
+  const windows = cuaDriverConfig(dir, false, 'win32')
+
+  assert.equal(windows?.command, path.join(dir, 'cua-driver.exe'))
+  assert.deepEqual(windows?.args, ['mcp', '--direct'])
+  assert.equal(windows?.env.CUA_DRIVER_EMBEDDED, undefined)
+  assert.equal(windows?.env.CUA_DRIVER_RS_UPDATE_CHECK, '0')
+})
+
+test('Computer Use is served where the bundle ships a driver: a Mac and a Windows computer', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'bundle-'))
+  const asked: string[] = []
+  const ask = () => asked.push('asked')
+
+  assert.ok(localToolStreams(dir, ask, 'darwin').connectCua)
+  assert.ok(localToolStreams(dir, undefined, 'win32').connectCua)
+  assert.equal(localToolStreams(dir, ask, 'linux').connectCua, undefined)
+  // Windows grants nothing to ask for, so a tool call there raises no macOS prompt.
+  const stream = localToolStreams(dir, ask, 'win32').connectCua?.()
+
+  assert.ok(stream)
+  const result = new Promise<{ result: { isError?: boolean; content: { text: string }[] } }>(
+    (resolve) =>
+      stream.addEventListener('message', (event) => resolve(JSON.parse(String(event.data)))),
+  )
+
+  await tick()
+  stream.send(JSON.stringify({ t: 'call', session: 'win', turn: 't', tool: 'get_guide' }))
+  const { result: failure } = await result
+
+  assert.equal(failure.isError, true)
+  assert.match(failure.content[0]?.text ?? '', /Update Nuphos on this computer/u)
+  assert.deepEqual(asked, [])
 })
 
 test('a result too large for one tunnel frame keeps its text and drops the image', () => {

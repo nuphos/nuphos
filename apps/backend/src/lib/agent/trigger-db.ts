@@ -3,16 +3,20 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { db } from '@/lib/db'
 import { logError } from '@/lib/observability'
 
+import { TRIGGER_TYPES } from './trigger-db-types'
+
 import type { AgentTrigger } from './trigger-db-types'
 import type { Collection } from 'mongodb'
 
 export type {
   AgentTrigger,
+  ComposioTriggerBinding,
   TriggerExecutionAuthorizationStatus,
   TriggerSource,
   TriggerSourceContext,
   TriggerType,
 } from './trigger-db-types'
+export { TRIGGER_TYPES } from './trigger-db-types'
 
 const COLLECTION = 'agent_triggers'
 
@@ -21,15 +25,12 @@ export const agentTriggers = (): Collection<AgentTrigger> =>
 
 /** Excludes rows left by the removed database-alert feature, which must never be listed or run. */
 export const liveTriggerShapeFilter = {
-  triggerType: { $in: ['cron', 'webhook'] as AgentTrigger['triggerType'][] },
+  triggerType: { $in: [...TRIGGER_TYPES] },
   databaseAlert: { $exists: false },
 }
 
 export function isRetiredTriggerShape(trigger: AgentTrigger): boolean {
-  return (
-    (trigger.triggerType !== 'cron' && trigger.triggerType !== 'webhook') ||
-    'databaseAlert' in trigger
-  )
+  return !TRIGGER_TYPES.includes(trigger.triggerType) || 'databaseAlert' in trigger
 }
 
 /** Mongo selector that treats legacy triggers without a revision as zero. */
@@ -68,6 +69,24 @@ export async function setupTriggerIndexes(): Promise<void> {
         partialFilterExpression: { dedupeKey: { $exists: true } },
         background: true,
         name: 'trigger_dedupe_key_unique',
+      },
+    )
+    // Composio deliveries are routed by the instance id Composio gave the Trigger.
+    await c.createIndex(
+      { 'composio.triggerInstanceId': 1 },
+      {
+        partialFilterExpression: { 'composio.triggerInstanceId': { $exists: true } },
+        background: true,
+        name: 'trigger_composio_instance',
+      },
+    )
+    // A disconnected or expired connection pauses the Triggers that watch it.
+    await c.createIndex(
+      { 'composio.connectedAccountId': 1 },
+      {
+        partialFilterExpression: { 'composio.connectedAccountId': { $exists: true } },
+        background: true,
+        name: 'trigger_composio_account',
       },
     )
     // Expiry sweep scans enabled triggers whose expiresAt has passed.

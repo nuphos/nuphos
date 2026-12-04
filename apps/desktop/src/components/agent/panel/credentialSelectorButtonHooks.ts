@@ -34,9 +34,13 @@ import {
 import {
   buildCloudflareCredentialSections,
   buildInstaboxCredentialSections,
+  buildMcpServerCredentialSections,
   buildGithubCredentialSections,
   buildGitlabCredentialSections,
   buildGrafanaCredentialSections,
+  buildFigmaCredentialSections,
+  buildSupabaseCredentialSections,
+  buildVercelCredentialSections,
   buildNotionCredentialSections,
   buildSonarqubeCredentialSections,
   buildUpstashCredentialSections,
@@ -192,6 +196,18 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     () => buildNotionCredentialSections(options.notionIntegrations),
     [options.notionIntegrations],
   )
+  const figmaSections = useMemo(
+    () => buildFigmaCredentialSections(options.figmaIntegrations),
+    [options.figmaIntegrations],
+  )
+  const supabaseSections = useMemo(
+    () => buildSupabaseCredentialSections(options.supabaseIntegrations),
+    [options.supabaseIntegrations],
+  )
+  const vercelSections = useMemo(
+    () => buildVercelCredentialSections(options.vercelIntegrations),
+    [options.vercelIntegrations],
+  )
   const upstashSections = useMemo(
     () => buildUpstashCredentialSections(options.upstashAccounts),
     [options.upstashAccounts],
@@ -203,6 +219,10 @@ export function useCredentialSections(options: CredentialSelectorControl['option
   const instaboxSections = useMemo(
     () => buildInstaboxCredentialSections(options.instaboxAccounts),
     [options.instaboxAccounts],
+  )
+  const mcpServerSections = useMemo(
+    () => buildMcpServerCredentialSections(options.mcpServers),
+    [options.mcpServers],
   )
 
   return {
@@ -235,8 +255,12 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     grafanaSections,
     sonarqubeSections,
     notionSections,
+    figmaSections,
+    supabaseSections,
+    vercelSections,
     upstashSections,
     cloudflareSections,
     instaboxSections,
+    mcpServerSections,
   }
 }

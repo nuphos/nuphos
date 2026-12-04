@@ -2,10 +2,9 @@
 // so, and its custom provider is tested before it is saved, with each answer in the form.
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { artifacts, until } from './processes.ts'
+import { artifacts, home, until } from './processes.ts'
 import { openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -41,7 +40,7 @@ const shot = (page: Page, name: string) =>
 
 /** The app's own folder for this account, where it keeps the saved custom providers. */
 function userDir(userId: string): string {
-  const config = join(homedir(), '.config')
+  const config = join(home, '.config')
   const found = readdirSync(config)
     .map((name) => join(config, name, 'local-runtime', 'users', userId))
     .find((dir) => existsSync(dir))
@@ -72,7 +71,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
       const silent = `http://127.0.0.1:${String((closed.address() as AddressInfo).port)}/v1`
 
       closed.close()
-      const bin = join(homedir(), '.local', 'bin')
+      const bin = join(home, '.local', 'bin')
       const codex = join(bin, 'codex')
       let saved: string | undefined
 

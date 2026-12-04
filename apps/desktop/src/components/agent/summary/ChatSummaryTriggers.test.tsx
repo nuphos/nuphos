@@ -21,12 +21,13 @@ const trigger: AgentTrigger = {
   createdAt: '2026-11-01T00:00:00Z',
   updatedAt: '2026-11-01T00:00:00Z',
 }
+let listed: AgentTrigger[] = [trigger]
 const updates: { id: string; patch: unknown }[] = []
 const edits: string[] = []
 
 mock.module('../../../api', () => ({
   api: {
-    agentListTriggers: async () => [trigger],
+    agentListTriggers: async () => listed,
     agentUpdateTrigger: async (id: string, patch: { enabled: boolean }) => {
       updates.push({ id, patch })
 
@@ -49,7 +50,17 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
+const scrolled: Element[] = []
+
+Object.defineProperty(dom.HTMLElement.prototype, 'scrollIntoView', {
+  configurable: true,
+  value(this: Element) {
+    scrolled.push(this)
+  },
+})
+
 const { createRoot } = await import('react-dom/client')
+const { showBotTrigger } = await import('../../../lib/botDetailsPanel')
 const { ChatSummaryTriggers } = await import('./ChatSummaryTriggers')
 const { AdvancedPage } = await import('../EditBotPages')
 
@@ -65,11 +76,15 @@ const editBot = () =>
   })
 const summary = () => createElement(ChatSummaryTriggers, { teamId: 'team', sessionId: 'bot' })
 
+const roots: { unmount: () => void }[] = []
+
 async function mount(element = summary()) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
+
+  roots.push(root)
 
   await act(async () => {
     root.render(element)
@@ -119,6 +134,46 @@ test('a Task summary row asks here to change it, with no Edit', async () => {
   assert.ok(![...container.querySelectorAll('button')].some((b) => b.textContent === 'Edit'))
 })
 
+/** Lets the row's scroll, queued for the next frame, run. */
+const nextFrame = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+test('a chat line naming a Trigger opens and scrolls to its row, before or after it loads', async () => {
+  // Earlier lists are still drawn and would take the ask; only this one may.
+  await act(async () => roots.splice(0).forEach((root) => root.unmount()))
+  dom.document.body.replaceChildren()
+  scrolled.length = 0
+  // Asked before the list is drawn: the row opens once the Triggers load.
+  showBotTrigger('bot', 'trg-1')
+  const early = await mount()
+
+  await nextFrame()
+  const row = early.querySelector('#trigger-row-trg-1')
+
+  assert.ok(row, 'the Task summary row carries the id the chat line scrolls to')
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(scrolled, [row])
+
+  // Asked while the list is drawn: the closed row opens and scrolls into view again.
+  await act(async () => row.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click())
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'false')
+  await act(async () => showBotTrigger('bot', 'trg-1'))
+  await nextFrame()
+  assert.equal(row.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(scrolled, [row, row])
+
+  // A Trigger this chat does not have opens nothing.
+  await act(async () => showBotTrigger('bot', 'trg-other'))
+  await nextFrame()
+  assert.deepEqual(scrolled, [row, row])
+})
+
+test('Edit Bot draws the same row without the id', async () => {
+  const container = await mount(editBot())
+
+  assert.ok(container.querySelector('button[aria-expanded]'))
+  assert.equal(container.querySelector('#trigger-row-trg-1'), null)
+})
+
 test('a zoned schedule stays on one short line, and a paused row says nothing the switch does not', async () => {
   trigger.cronExpression = '0 9 * * 1'
   trigger.timeZone = 'Asia/Taipei'
@@ -128,4 +183,67 @@ test('a zoned schedule stays on one short line, and a paused row says nothing th
   assert.ok(container.textContent?.includes('Mon at 09:00 UTC+8'))
   assert.ok(!container.textContent?.includes('Runs on schedule'))
   assert.ok(!container.textContent?.includes('Turn it on to resume'))
+})
+
+test('an email or calendar Trigger shows its mark and what narrows it, with no next run', async () => {
+  const base = { ...trigger, cronExpression: undefined, nextRunAt: null, enabled: true }
+
+  listed = [
+    {
+      ...base,
+      id: 'trg-mail',
+      name: 'Invoices',
+      triggerType: 'composio',
+      composio: {
+        event: 'gmail.new_message',
+        credentialId: 'c',
+        config: { query: 'subject:invoice' },
+      },
+      payloadFilters: [{ path: 'sender_email', in: ['billing@x.com'], notIn: ['noreply@x.com'] }],
+    },
+    {
+      ...base,
+      id: 'trg-cal',
+      name: 'Standup prep',
+      triggerType: 'composio',
+      composio: {
+        event: 'google-calendar.event_starting_soon',
+        credentialId: 'c',
+        config: { minutesBeforeStart: 10, calendarId: 'team@x.com' },
+      },
+      payloadFilters: [{ path: 'organizer_email', in: ['lead@x.com'] }],
+    },
+  ]
+  const container = await mount()
+  const rows = [...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+
+  assert.equal(rows.length, 2)
+  assert.ok(rows[0]?.querySelector('svg.lucide-mail'), 'an email Trigger shows a letter')
+  assert.ok(
+    rows[1]?.querySelector('svg.lucide-calendar-days'),
+    'a calendar Trigger shows a calendar',
+  )
+  assert.ok(container.textContent?.includes('Runs when a new email arrives'))
+  assert.ok(container.textContent?.includes('Runs 10 min before a calendar event starts'))
+  assert.ok(!container.textContent?.includes('No upcoming runs'))
+  assert.ok(!container.textContent?.includes('Waiting for webhook'))
+  // Closed rows keep their conditions to themselves.
+  assert.ok(!container.textContent?.includes('Only from'))
+
+  // One row opens at a time.
+  const opened = async (row: HTMLButtonElement | undefined, lines: string[]) => {
+    await act(async () => row?.click())
+    for (const line of lines) assert.ok(container.textContent?.includes(line), line)
+  }
+
+  await opened(rows[0], [
+    'Only mail matching subject:invoice',
+    'Only from billing@x.com',
+    'Not from noreply@x.com',
+  ])
+  await opened(rows[1], [
+    'Only events on calendar team@x.com',
+    'Only events organized by lead@x.com',
+  ])
+  listed = [trigger]
 })
