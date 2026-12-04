@@ -46,6 +46,7 @@ jobs:
       actions: read
     outputs:
       run: ${{ steps.files.outputs.run }}
+      lane: ${{ steps.files.outputs.lane }}
     steps:
       # Where #3343, #2708 and #3004 changed navigation, lists, selection and the toolbar.
       # A head that already passed the full suite is skipped here, off the macOS runner (#4743).
@@ -56,7 +57,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          # At most this many hosted Macs run the suite at once. The organization's macOS
+          # concurrency limit is 15; the rest stay free for ci.yml runs and releases.
+          LANES: 6
         run: |
+          echo "lane=$(( ${PR:-$GITHUB_RUN_NUMBER} % LANES ))" >> "$GITHUB_OUTPUT"
           if [ -z "$PR" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
           for run in $(gh run list --workflow ios-ui.yml --commit "$SHA" --status success --json databaseId --jq '.[].databaseId'); do
             if gh api "repos/$GH_REPO/actions/runs/$run/artifacts" --jq '.artifacts[].name' | grep -qx ios-ui-results; then
@@ -76,9 +81,10 @@ jobs:
     name: iOS UI tests (simulator)
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    # One hosted Mac at a time: they are scarce and shared with the other macOS jobs.
+    # Standard hosted Macs cost nothing on a public repository, but macOS jobs have a
+    # concurrency limit, so the suite takes one of `LANES` lanes (see `scope`).
     concurrency:
-      group: ios-ui-shared
+      group: ios-ui-shared-${{ needs.scope.outputs.lane }}
       queue: max
     runs-on: xcode-27
     timeout-minutes: 200

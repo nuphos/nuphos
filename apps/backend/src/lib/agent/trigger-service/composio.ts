@@ -23,6 +23,8 @@ import { withComposioInstanceLock } from './composio-instance'
 
 import type { ComposioTriggerBinding } from '../trigger-db'
 
+type ComposioEventSpec = ReturnType<typeof composioEventSpec>
+
 type ComposioTriggerInput = { event?: unknown; credentialId?: unknown; config?: unknown }
 
 /**
@@ -58,17 +60,15 @@ export async function resolveComposioBinding(
       'An email or calendar Trigger can only wake a Bot of your own',
     )
   }
-  if (typeof raw.credentialId !== 'string' || !ObjectId.isValid(raw.credentialId)) {
-    throw new AppError(400, 'invalid_request', 'composio.credentialId is required')
+  if (
+    raw.credentialId !== undefined &&
+    (typeof raw.credentialId !== 'string' || !ObjectId.isValid(raw.credentialId))
+  ) {
+    throw new AppError(400, 'invalid_request', 'composio.credentialId is not a credential id')
   }
   const { provider } = composioEventSpec(event)
   const credential = owner.teamId
-    ? await personalCredentials().findOne({
-        _id: new ObjectId(raw.credentialId),
-        userId: owner.userId,
-        teamId: owner.teamId,
-        provider,
-      })
+    ? await ownerCredential(owner.userId, owner.teamId, provider, raw.credentialId)
     : null
 
   if (!credential?.composioAccountId) {
@@ -85,6 +85,39 @@ export async function resolveComposioBinding(
     connectedAccountId: credential.composioAccountId,
     config: parseComposioTriggerConfig(event, raw.config),
   }
+}
+
+/**
+ * The owner's credential the Trigger watches: the one named, or else their only Composio
+ * connection of the provider in the team, so a Bot or a template need not know its id. With
+ * several connected accounts nobody can guess which one was meant, so the id is required.
+ */
+async function ownerCredential(
+  userId: string,
+  teamId: string,
+  provider: ComposioEventSpec['provider'],
+  credentialId: string | undefined,
+) {
+  if (credentialId)
+    return personalCredentials().findOne({
+      _id: new ObjectId(credentialId),
+      userId,
+      teamId,
+      provider,
+    })
+  const connected = await personalCredentials()
+    .find({ userId, teamId, provider, composioAccountId: { $exists: true } })
+    .limit(2)
+    .toArray()
+
+  if (connected.length > 1)
+    throw new AppError(
+      400,
+      'composio_credential_ambiguous',
+      'Several accounts are connected; name the one to watch in composio.credentialId',
+    )
+
+  return connected[0] ?? null
 }
 
 /**

@@ -73,7 +73,13 @@ test('a Task held on a tool approval asks for attention instead of showing it ru
   assert.equal(shown.dot, 'waiting')
 })
 
-const working = { state: 'active' as const, schemaVersion: 2, phase: 'running' }
+// Answering the chat these rows have: a turn about anything else is not its typing.
+const working = {
+  state: 'active' as const,
+  schemaVersion: 2,
+  phase: 'running',
+  channelIds: ['typing-chat'],
+}
 const row = (sessionId: string, fields: Partial<AgentConversation> = {}): AgentConversation => ({
   sessionId,
   teamId: 'one-indicator',
@@ -322,7 +328,7 @@ test('finishing Bot work restores the latest chat post, never its older Task pre
       ...conversation,
       lastMessage: { text: 'An old Task response from yesterday', role: 'assistant' as const },
     },
-    runtimeState: { state: 'active' as const, phase: 'running' },
+    runtimeState: { state: 'active' as const, phase: 'running', channelIds: ['chat'] },
   }
   const make = (state: 'active' | 'idle') =>
     botChatRows({
@@ -361,7 +367,7 @@ test("a busy Bot's chat row never previews the Bot's own transcript, only the ch
   })
   const bot = {
     conversation: { ...conversation, lastMessage: { text: 'Narration for the owner only' } },
-    runtimeState: { state: 'active' as const, phase: 'running' },
+    runtimeState: { state: 'active' as const, phase: 'running', channelIds: ['chat'] },
   }
   const row = (state: 'active' | 'idle') =>
     botChatRows({

@@ -20,6 +20,10 @@ enum Theme {
     static let link = adaptive(light: 0x2F4F7F, dark: 0x7C9CCB)
     static let success = adaptive(light: 0x2B7346, dark: 0x5FB57E)
     static let attention = adaptive(light: 0xB83A0A, dark: 0xF47A3F)
+    /// The Bot widget's card: `sunken`, a step lighter in the dark so it stands off the Home Screen.
+    static let widgetCard = adaptive(light: 0xEEECE8, dark: 0x2A2927)
+    /// A Bot widget's speech bubble: always a step lighter than the card under it.
+    static let widgetBubble = adaptive(light: 0xFFFFFF, dark: 0x383633)
     static let warning = attention
     static let unread = heading
     static let badge = attention
@@ -230,5 +234,41 @@ struct SetupEmptyState: View {
             Button(actionTitle, action: action).prominentButton().padding(.top, 4)
         }
         .padding(24).frame(maxWidth: 400).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// An empty Bots, Tasks or Inbox page: the tab's icon, a title and a line on what shows up here,
+/// on the page's canvas, so the three tabs read the same when there is nothing in them.
+struct PageEmptyState<Actions: View>: View {
+    /// An asset name, such as the tab's own icon.
+    let image: String
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    var identifier = "page.empty"
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(image)
+                .resizable().scaledToFit().frame(width: 32, height: 32)
+                .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(.callout).foregroundStyle(Theme.body).multilineTextAlignment(.center)
+            actions()
+        }
+        .padding(24).frame(maxWidth: 400)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+extension PageEmptyState where Actions == EmptyView {
+    init(image: String, title: LocalizedStringKey, message: LocalizedStringKey, identifier: String = "page.empty") {
+        self.init(image: image, title: title, message: message, identifier: identifier) { EmptyView() }
     }
 }

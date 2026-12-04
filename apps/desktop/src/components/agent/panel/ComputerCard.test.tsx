@@ -6,6 +6,7 @@ import { act, createElement, useRef, useState } from 'react'
 
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionAnswer as RecordedAnswer } from './decisionAnswers'
+import type { CardAnswerState } from './replyTarget'
 import type { DecisionAnswer } from '../../../api/agent-chat-types'
 import type { DesktopPhase } from '../../../lib/desktopConnection'
 import type { ReactNode } from 'react'
@@ -70,7 +71,11 @@ function setUpDom() {
 
 const desktop = { deviceId: 'box-1', display: 2, title: 'Studio Box' }
 
-async function renderCard(recorded?: RecordedAnswer, canAct = true, shown = desktop) {
+async function renderCard(
+  recorded?: RecordedAnswer,
+  state: CardAnswerState = 'open',
+  shown = desktop,
+) {
   const dom = setUpDom()
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
@@ -103,7 +108,7 @@ async function renderCard(recorded?: RecordedAnswer, canAct = true, shown = desk
               question: 'Sign in to the staging dashboard',
               body: 'Use your own account; I will continue from there.',
               desktop: shown,
-              canAct,
+              state,
             }),
           ),
         ),
@@ -159,6 +164,8 @@ test('the card shows the desktop live, takes it over full screen, and hands it b
   })
   assert.deepEqual(holds, [true, false])
   assert.deepEqual(card.answers, [{ choices: ["I'm done"] }])
+  // Handed back here: the live view stays.
+  assert.match(streams.at(-1)?.id ?? '', /^computer:call-1:/)
   assert.equal(card.container.querySelector('.fixed'), null)
   assert.equal(card.button('Take over'), undefined)
   await card.unmount()
@@ -175,12 +182,16 @@ test('Skip answers the card without taking the desktop over', async () => {
   await card.unmount()
 })
 
-test('once handed back, the live view stays, with who handed it back and after how long over it', async () => {
+test('a card answered elsewhere says who handed it back and after how long, and watches no desktop', async () => {
   streams.length = 0
   phase = { kind: 'connected' }
-  const card = await renderCard({ option: "I'm done (handed back after 3m 5s)", by: 'Sam Rivera' })
+  const card = await renderCard(
+    { option: "I'm done (handed back after 3m 5s)", by: 'Sam Rivera' },
+    'closed',
+  )
 
-  assert.equal(streams.at(-1)?.sessionId, 'chat')
+  // Its computer may be stopped by now: nothing here asks it for its screen.
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
   assert.match(card.container.textContent ?? '', /Handed back by Sam Rivera after 3m 5s/)
   assert.equal(card.button('Take over'), undefined)
   assert.equal(card.button('Skip'), undefined)
@@ -191,6 +202,34 @@ test('once handed back, the live view stays, with who handed it back and after h
 
   assert.match(skipped.container.textContent ?? '', /Skipped\./)
   await skipped.unmount()
+})
+
+test('a card that can’t be acted on says why, offers nothing to do, and watches no desktop', async () => {
+  // A stream that never opens: a screen would wait on it for good.
+  phase = { kind: 'connecting' }
+
+  for (const [state, why] of [
+    ['closed', /This question is no longer open\. It was answered elsewhere or withdrawn\./],
+    ['offline', /You can read this question here but not answer it\./],
+  ] as const) {
+    streams.length = 0
+    const card = await renderCard(undefined, state)
+
+    assert.match(card.container.textContent ?? '', why)
+    // Nothing to watch: no stream to the computer, and no screen waiting for one.
+    assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined), state)
+    assert.equal(card.container.querySelector('[role="status"]'), null, state)
+    assert.equal(card.button('Take over'), undefined)
+    assert.equal(card.button('Skip'), undefined)
+    await card.unmount()
+  }
+
+  streams.length = 0
+  const loading = await renderCard(undefined, 'loading')
+
+  assert.doesNotMatch(loading.container.textContent ?? '', /no longer open|not answer it/)
+  assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
+  await loading.unmount()
 })
 
 test('a Box that is offline shows the desktop’s own offline state, and nothing can be taken over', async () => {
@@ -259,7 +298,11 @@ test('a card for the screen this window is on streams nothing, and asks for the 
   holds.length = 0
   phase = { kind: 'connected' }
   here = ['mac-1']
-  const card = await renderCard(undefined, true, { deviceId: 'mac-1', display: 0, title: 'My Mac' })
+  const card = await renderCard(undefined, 'open', {
+    deviceId: 'mac-1',
+    display: 0,
+    title: 'My Mac',
+  })
 
   // Streaming it would draw this window inside itself without end.
   assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
@@ -272,9 +315,23 @@ test('a card for the screen this window is on streams nothing, and asks for the 
   assert.deepEqual(holds, [])
   await card.unmount()
 
+  // Once it can't be acted on, there is nothing left to do there.
+  const closed = await renderCard(undefined, 'closed', {
+    deviceId: 'mac-1',
+    display: 0,
+    title: 'My Mac',
+  })
+
+  assert.doesNotMatch(closed.container.textContent ?? '', /This step is on this computer’s screen/)
+  await closed.unmount()
+
   // Another display on this machine, or the same display elsewhere, is still shown live.
   streams.length = 0
-  const box = await renderCard(undefined, true, { deviceId: 'mac-1', display: 2, title: 'My Mac' })
+  const box = await renderCard(undefined, 'open', {
+    deviceId: 'mac-1',
+    display: 2,
+    title: 'My Mac',
+  })
 
   assert.match(streams.at(-1)?.id ?? '', /^computer:call-1:/)
   assert.ok(box.button('Take over'))
@@ -288,7 +345,7 @@ test('the screen of the CLI running on this machine is this window’s own too',
   streams.length = 0
   phase = { kind: 'connected' }
   here = ['mac-1', cli]
-  const card = await renderCard(undefined, true, { deviceId: cli, display: 0, title: 'My Mac' })
+  const card = await renderCard(undefined, 'open', { deviceId: cli, display: 0, title: 'My Mac' })
 
   assert.ok(streams.length > 0 && streams.every((stream) => stream.id === undefined))
   assert.match(card.container.textContent ?? '', /This step is on this computer’s screen/)

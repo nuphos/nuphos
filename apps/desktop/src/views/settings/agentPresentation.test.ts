@@ -262,14 +262,16 @@ test("a computer's agent goes by the name given to it, else its provider's", () 
   assert.equal(agentName({ ...agent, local: { ...agent.local!, agentLabel: 'Review' } }), 'Review')
 })
 
-test('every signed-out agent can sign in, by its own CLI or the runtime sign-in', () => {
+test('every signed-out agent can sign in, by the runtime sign-in or Codex’s own CLI', () => {
   const here = { userId: 'owner', deviceId: 'mac' }
   const codex = local('a', 'mac', false)
   const added = { ...codex, local: { ...codex.local!, instanceId: 'x' } }
 
-  // This computer's default Claude Code or Codex agent: its own CLI.
+  // This computer's default Codex agent: its own CLI. Its Claude Code: the runtime sign-in, as on
+  // any other computer, which offers a token from Vault too.
   assert.equal(localSignIn(codex, here), 'codex')
   assert.equal(localSignIn(local('a', 'mac', null), here), 'codex')
+  assert.equal(localSignIn({ ...codex, provider: 'claude-code' }, here), 'runtime')
   // An added agent, or any agent on another computer, has a login of its own that only the
   // runtime sign-in reaches.
   assert.equal(localSignIn(added, here), 'runtime')

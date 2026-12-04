@@ -28,7 +28,7 @@ struct ChannelView: View {
     @State private var flashed: String?
     /// The Bot's desktop, opened from the header as its Task page opens it.
     @State private var desktop: DesktopSession?
-    /// The Bot whose agent is being switched, after it could not reply.
+    /// The Bot whose agent is being switched, from the offline strip.
     @State private var switchingBot: ChatSession?
     @State private var openCard: ToolCard?
     @State private var switchError: String?
@@ -318,7 +318,8 @@ struct ChannelView: View {
             ProgressView().tint(Theme.muted)
         } else if let error = channel.loadError {
             ContentUnavailableView("Couldn't load this chat", image: "lucide-message-circle-warning", description: Text(error))
-        } else if channel.posts.isEmpty {
+        } else if rows.isEmpty {
+            // Only a truly empty chat: a Bot already typing, an event or a question has started it.
             VStack(alignment: .leading, spacing: 12) {
                 ChatIcon(faces: channel.faces, title: channel.title, size: 44)
                 Text(channel.title).font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
@@ -407,7 +408,7 @@ struct ChannelView: View {
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
                        composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       animatesArrivals: true, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
+                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
                 .padding(.bottom, channel.botId == nil ? 12 : 16)

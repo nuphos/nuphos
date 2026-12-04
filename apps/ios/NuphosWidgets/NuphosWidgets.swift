@@ -6,6 +6,8 @@ import WidgetKit
 struct NuphosWidgets: WidgetBundle {
     var body: some Widget {
         TurnActivityWidget()
+        BotWidget()
+        BotsWidget()
     }
 }
 

@@ -4,7 +4,7 @@ import { t } from '../../i18n'
 
 import { visibleAgent } from './agentPresentation'
 import { deskReadings } from './boxMetricsPresentation'
-import { AgentTile, NewAgentMenu } from './BoxParts'
+import { AgentTile, MoreAgentsMenu, NewAgentMenu } from './BoxParts'
 
 import './BoxDeskInfo.css'
 
@@ -67,6 +67,9 @@ export function DeskReadings({
   )
 }
 
+/** Two rows of three: what the card's panel holds without rising out of the art. */
+const DESK_SLOTS = 6
+
 /** The machine's agents, or one short line about why there are none yet. Never empty slots. */
 export function DeskAgents({
   device,
@@ -100,13 +103,23 @@ export function DeskAgents({
   const visible = agents.filter(visibleAgent)
 
   if (visible.length === 0 && (dim || (!canAdd && !ask))) return null
+  const plus = !dim && canAdd
+  const room = DESK_SLOTS - (plus ? 1 : 0)
+  // Past two rows, the last tile that fits says how many more there are.
+  const shown = visible.length > room ? visible.slice(0, room - 1) : visible
+  const hidden = visible.slice(shown.length)
 
   return (
     <ul className={clsx('desk-agents', dim && 'opacity-50')}>
-      {visible.map((agent) => (
+      {shown.map((agent) => (
         <AgentTile key={agent.id} agent={agent} onSelect={() => onSelect(agent.id)} />
       ))}
-      {!dim && canAdd && (
+      {hidden.length > 0 && (
+        <li className="shrink-0">
+          <MoreAgentsMenu agents={hidden} onSelect={onSelect} />
+        </li>
+      )}
+      {plus && (
         <li className="shrink-0">
           <NewAgentMenu device={device} agents={agents} busy={busy} onAdd={onAdd} />
         </li>

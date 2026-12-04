@@ -1,4 +1,4 @@
-import { chatTyping } from '../../lib/runtimeExecution'
+import { runtimeTypingIn } from '../../lib/runtimeExecution'
 import { ChatIcon } from '../channels/channelParts'
 
 import { activityOf } from './bot-activity'
@@ -58,7 +58,7 @@ export function botChatRows({
   const busy = activity.kind === 'working' || activity.kind === 'background'
   const typing =
     Boolean(chat.channel) &&
-    chatTyping(bot?.runtimeState, chat.key.replace('agent-session:', ''), true)
+    runtimeTypingIn(bot?.runtimeState, chat.key.replace('agent-session:', ''))
   // A question is the Inbox's and a failure the alert mark's: the preview stays the chat's newest post.
   const status = activity.kind === 'onboarding' ? <BotStatusLine activity={activity} /> : undefined
   const previewNode = status ?? (typing ? <TypingPreview /> : undefined)

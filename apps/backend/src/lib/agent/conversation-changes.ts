@@ -119,11 +119,14 @@ export const onConversationChange = teamChangeWatcher<AgentConversation, Changed
   },
 )
 
+type SubscribeIds = (teamId: string, listener: (id: string) => void) => () => void
+
 type StreamDeps = {
   teamId: string
   viewerId: string
   subscribe?: (teamId: string, listener: Listener) => () => void
-  subscribeBoards?: (teamId: string, listener: (boardId: string) => void) => () => void
+  subscribeBoards?: SubscribeIds
+  subscribeBoardFolders?: SubscribeIds
   isMember: () => Promise<boolean>
   heartbeatMs: number
   now?: () => number
@@ -138,6 +141,7 @@ export function conversationChangesBody({
   viewerId,
   subscribe,
   subscribeBoards,
+  subscribeBoardFolders,
   isMember,
   heartbeatMs,
   now = Date.now,
@@ -145,6 +149,7 @@ export function conversationChangesBody({
   const encoder = new TextEncoder()
   let unsubscribe: (() => void) | undefined
   let unsubscribeBoards: (() => void) | undefined
+  let unsubscribeBoardFolders: (() => void) | undefined
   let pendingMembership: Promise<boolean> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let closed = false
@@ -154,6 +159,7 @@ export function conversationChangesBody({
     closed = true
     unsubscribe?.()
     unsubscribeBoards?.()
+    unsubscribeBoardFolders?.()
     clearInterval(timer)
   }
 
@@ -203,6 +209,11 @@ export function conversationChangesBody({
       unsubscribeBoards = subscribeBoards?.(teamId, (boardId) => {
         void stillMember().then((member) => {
           if (member) send(`event: board-change\ndata: ${JSON.stringify({ boardId })}\n\n`)
+        })
+      })
+      unsubscribeBoardFolders = subscribeBoardFolders?.(teamId, (folderId) => {
+        void stillMember().then((member) => {
+          if (member) send(`event: board-folder-change\ndata: ${JSON.stringify({ folderId })}\n\n`)
         })
       })
       send(': ready\n\n')

@@ -20,6 +20,7 @@
     "e2e:replica-handoff": "bun scripts/e2e/run-replica-handoff.ts",
     "e2e:ci-wake": "bun scripts/e2e/run-ci-wake.ts",
     "e2e:answer-restart": "bun scripts/e2e/run-answer-restart.ts",
+    "e2e:instruction-handoff": "bun scripts/e2e/run-instruction-handoff.ts",
     "e2e:printed-key": "bun scripts/e2e/run-printed-key.ts",
     "e2e:slack-silent": "bun scripts/e2e/run-slack-silent.ts",
     "e2e:vault": "bun scripts/e2e/run-vault.ts",

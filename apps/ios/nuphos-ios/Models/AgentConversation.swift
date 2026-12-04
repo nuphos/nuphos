@@ -55,10 +55,12 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         let startedAt: String?
     }
 
-    /// A chat's newest post, as its row previews it. `from` names the sender.
+    /// A chat's newest post, as its row previews it. `from` names the sender;
+    /// `mine` says the viewer sent it.
     struct LastMessage: Codable, Equatable, Hashable, Sendable {
         let text: String
         let from: String?
+        var mine: Bool? = nil
     }
 
     /// A `request_user_decision` still waiting on the owner. List rows carry

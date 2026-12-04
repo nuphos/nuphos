@@ -117,6 +117,13 @@ export const personalConnectScenarios: Scenario[] = [
         await card(page).getByText('Connected', { exact: true }).waitFor()
         await page.getByText(`ACK ${finished()!.marker}`).filter({ visible: true }).last().waitFor()
         await shoot(page, 'personal-gmail-task-answered')
+        // Connecting answered it: the card says so, not that it was answered elsewhere or withdrawn.
+        must(
+          (await card(page)
+            .getByText('This question is no longer open.', { exact: false })
+            .count()) === 0,
+          'a card answered by connecting to say only Connected',
+        )
       } finally {
         inDatabase(
           stack,

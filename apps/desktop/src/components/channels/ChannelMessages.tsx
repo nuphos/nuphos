@@ -80,7 +80,6 @@ function useRecentPosts(messages: AgentPersistedMessage[], channelId: string) {
 }
 
 export function ChannelMessages({
-  botId,
   messages,
   events,
   agents,
@@ -92,7 +91,6 @@ export function ChannelMessages({
   onReply,
   extraRows = [],
 }: {
-  botId?: string
   messages: AgentPersistedMessage[]
   events: AgentTimelineEvent[]
   agents: ChannelAgent[]
@@ -207,7 +205,7 @@ export function ChannelMessages({
       {rows.map((row) => (
         <Fragment key={row.key}>{row.node}</Fragment>
       ))}
-      <Typing agents={agents} channelId={channelId} botId={botId} />
+      <Typing agents={agents} channelId={channelId} />
       {menu && onReply && (
         <ContextMenu
           x={menu.x}

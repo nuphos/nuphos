@@ -30,18 +30,9 @@ struct InboxPage: View {
             SetupEmptyState(title: "No team yet", message: "Your Inbox will show requests from your team once you join one.", actionTitle: "Set up a team") { showWorkspaceSetup = true }
         } else if let inbox, inbox.loaded {
             if inbox.list.isEmpty {
-                VStack(spacing: 16) {
-                    LucideIcon("inbox", size: 32)
-                        .foregroundStyle(Theme.muted)
-                        .accessibilityHidden(true)
-                    Text("You're all caught up")
-                        .font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
-                    Text("When a Bot or task needs you to decide something, it shows up here. Answer it and it leaves the Inbox.")
-                        .font(.callout).foregroundStyle(Theme.body).multilineTextAlignment(.center)
-                }
-                .padding(24).frame(maxWidth: 400)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
+                PageEmptyState(image: "lucide-inbox", title: "You're all caught up",
+                               message: "When a Bot or task needs you to decide something, it shows up here. Answer it and it leaves the Inbox.",
+                               identifier: "inbox.empty")
             } else {
                 // On iPhone the list's selection pushes the question. Wide, a tap opens it beside the
                 // list, and its fill marks it: the system's selection would ring it on iPad.
