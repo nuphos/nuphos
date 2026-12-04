@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { botWorkOf, runStartedAt, stepOf, workSince } from './botWork.ts'
+import { botWorkOf, heldWords, runStartedAt, stepOf, workSince } from './botWork.ts'
 
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 import type { Run } from '../sidebar/bot-activity.ts'
@@ -35,23 +35,19 @@ test('a resting Bot and a failed one show nothing', () => {
   assert.equal(botWorkOf(undefined, [], 'c'), null)
 })
 
-test("a turn this chat started is the chat's; one from a sub-agent's report says so", () => {
-  const kid = run('Preview', idle)
-  const chat = botWorkOf(run('bot', turn({ channelIds: ['c'] })), [kid], 'c')
+test('the pill speaks for a turn this chat woke, and of none that it did not', () => {
+  const chat = botWorkOf(run('bot', turn({ channelIds: ['c'] })), [], 'c')
 
   assert.equal(chat?.kind, 'turn')
-  assert.equal(chat?.kind === 'turn' && chat.reason, 'chat')
-  const report = botWorkOf(
-    run('bot', turn(), { lastMessage: { text: 'done', from: 'Preview' } }),
-    [kid],
-    'c',
-  )
+  // A Trigger, another chat or a sub-agent's report woke this one: the Bot's
+  // face says it works, and this chat is told nothing it cannot act on.
+  assert.equal(botWorkOf(run('bot', turn()), [], 'c'), null)
+  assert.equal(botWorkOf(run('bot', turn({ channelIds: ['elsewhere'] })), [], 'c'), null)
+  // What waits for someone here is still said, whichever chat woke the turn.
+  const kid = run('Preview', turn())
+  const waiting = botWorkOf(run('bot', turn({ channelIds: ['elsewhere'] })), [kid], 'c')
 
-  assert.equal(report?.kind === 'turn' && report.reason, 'report')
-  // Woken by anything else, a schedule say, or a turn about another chat.
-  const other = botWorkOf(run('bot', turn({ channelIds: ['elsewhere'] })), [kid], 'c')
-
-  assert.equal(other?.kind === 'turn' && other.reason, 'other')
+  assert.equal(waiting?.kind, 'waiting')
 })
 
 test('a running shell command outranks a tool, which outranks thinking', () => {
@@ -175,9 +171,57 @@ test('a question and background work show no time', () => {
 
 test('an active plan is shown as a step without inventing a tool', () => {
   assert.deepEqual(stepOf(turn({ phase: 'plan', label: 'Inspect fictional project', tools: [] })), {
-    kind: 'plan',
-    title: 'Inspect fictional project',
+    kind: 'words',
+    text: 'Inspect fictional project',
   })
+})
+
+test("the agent's own words for a call outrank the command and the tool's name", () => {
+  const running = {
+    id: 'call-1',
+    status: 'in_progress',
+    title: 'mcp__nuphos-tools__channel_post',
+    description: 'Checking how the\n  Bot list is filtered',
+    terminal: { terminalId: 't1', command: 'rg --files', status: 'running' as const },
+  }
+
+  assert.deepEqual(stepOf(turn({ tools: [running] })), {
+    kind: 'words',
+    text: 'Checking how the Bot list is filtered',
+  })
+  // A call that is over does not describe live work; the running shell does.
+  assert.deepEqual(stepOf(turn({ tools: [{ ...running, status: 'completed' }] })), {
+    kind: 'command',
+    command: 'rg --files',
+  })
+  // Without words, the raw title stands as it did before.
+  assert.deepEqual(
+    stepOf(turn({ tools: [{ id: 'c', status: 'in_progress', title: 'Terminal' }] })),
+    { kind: 'tool', title: 'Terminal' },
+  )
+})
+
+test("the chat's line keeps the last words until the agent says new ones", () => {
+  const words = "Reading this week's posts"
+  const said = turn({
+    tools: [
+      {
+        id: 'c',
+        status: 'in_progress',
+        title: 'mcp__nuphos-tools__channel_read',
+        description: words,
+      },
+    ],
+  })
+  const plain = turn({ tools: [{ id: 'c', status: 'in_progress', title: 'Edit' }] })
+
+  assert.equal(heldWords('', said, true), words)
+  // A call that describes nothing leaves the words standing, rather than
+  // dropping the line back to "Thinking…" for the seconds it runs.
+  assert.equal(heldWords(words, plain, true), words)
+  assert.equal(heldWords('', plain, true), '')
+  // A closed line forgets: the next turn opens on its own words.
+  assert.equal(heldWords(words, said, false), '')
 })
 
 test("a tool call the Bot's turn waits on asks its owner, by the tool's title", () => {

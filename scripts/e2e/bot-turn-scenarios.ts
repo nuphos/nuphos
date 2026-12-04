@@ -84,7 +84,8 @@ export const botTurnScenarios: Scenario[] = [
     name: "a Bot chat's header stops saying Thinking within 1.5 s of the turn",
     run: async (page, stack) => {
       const marker = 'E2E_DELIVERY:pill-clears'
-      const thinking = page.locator('.workspace-agent-titlebar').getByText('Thinking…')
+      // A turn's pill says nothing in the bar: the step is its name, and its hover.
+      const thinking = page.locator('.workspace-agent-titlebar').getByLabel('Thinking…')
       const introductions = agentEvents(stack).filter(
         (event) => event === 'finish E2E_DELIVERY:missing',
       ).length
