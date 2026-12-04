@@ -1,4 +1,4 @@
-import { bool, boundedInt } from './env'
+import { bool, boundedInt, optional } from './env'
 
 const EXEC_TIMEOUT_BOUNDS = { min: 5_000, max: 300_000 }
 const MAX_OUTPUT_BOUNDS = { min: 4_096, max: 8 * 1024 * 1024 }
@@ -15,7 +15,7 @@ const SCHEDULE_SWEEP_BOUNDS = { min: 1_000, max: SCHEDULE_SWEEP_MS }
 // read only when the new one is unset.
 export function dashboardsConfig() {
   // Set by deploy/compose, `bun run dev` and the e2e stack. Never applies to production backends.
-  const localStack = process.env.NODE_ENV !== 'production' && bool('NUPHOS_LOCAL_STACK', false)
+  const localStack = optional('NODE_ENV') !== 'production' && bool('NUPHOS_LOCAL_STACK', false)
 
   return {
     // How often the refresh scheduler looks for dashboards whose slot is due: once a minute.
