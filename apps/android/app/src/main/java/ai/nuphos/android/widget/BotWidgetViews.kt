@@ -220,8 +220,13 @@ private fun Small(shown: Shown) {
                 .semantics { contentDescription = WidgetText.label(context, bot) },
                 contentAlignment = Alignment.BottomCenter) {
                 shown.faces[bot.id]?.let { Image(ImageProvider(it), null, GlanceModifier.width(120.dp).height(80.dp), ContentScale.FillBounds) }
-                Box(GlanceModifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 12.dp), contentAlignment = Alignment.TopCenter) {
+                // Centered above the face when there is room. A short widget keeps the whole post
+                // at the top over the face, as the bubble is measured before the spacers.
+                Column(GlanceModifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 12.dp)) {
+                    Spacer(GlanceModifier.defaultWeight())
                     Bubble(context, bot, lines = 4)
+                    Spacer(GlanceModifier.defaultWeight())
+                    Spacer(GlanceModifier.height(74.dp))
                 }
             }
         }
@@ -258,7 +263,7 @@ private fun Medium(shown: Shown) {
                 Box(GlanceModifier.defaultWeight().fillMaxHeight().let { modifier ->
                     if (bot == null) modifier else modifier.clickable(openChat(context, bot))
                         .semantics { contentDescription = WidgetText.label(context, bot) }
-                }, contentAlignment = Alignment.BottomCenter) {
+                }, contentAlignment = Alignment.Center) {
                     if (bot != null) BotColumn(context, bot, shown.faces[bot.id])
                 }
             }
@@ -271,21 +276,25 @@ private fun Medium(shown: Shown) {
 /** Medium: one Bot per column, its post over its face, its name below. */
 @Composable
 private fun BotColumn(context: Context, bot: BotWidgetSnapshot.Bot, face: Bitmap?) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(GlanceModifier.size(56.dp), contentAlignment = Alignment.BottomEnd) {
-            face?.let { Image(ImageProvider(it), null, GlanceModifier.size(56.dp)) }
-            when (bot.state) {
-                BotWidgetSnapshot.State.Waiting -> Image(ImageProvider(R.drawable.widget_dot_attention), null, GlanceModifier.size(10.dp))
-                BotWidgetSnapshot.State.Unread -> Image(ImageProvider(R.drawable.widget_dot_unread), null, GlanceModifier.size(10.dp))
-                else -> Unit
+    // One height for every column's bubble, face and name, so the centered faces share a row
+    // whatever each post's length: room for a 3-line bubble over the face it overlaps.
+    Box(GlanceModifier.fillMaxWidth().height(132.dp), contentAlignment = Alignment.BottomCenter) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(GlanceModifier.size(56.dp), contentAlignment = Alignment.BottomEnd) {
+                face?.let { Image(ImageProvider(it), null, GlanceModifier.size(56.dp)) }
+                when (bot.state) {
+                    BotWidgetSnapshot.State.Waiting -> Image(ImageProvider(R.drawable.widget_dot_attention), null, GlanceModifier.size(10.dp))
+                    BotWidgetSnapshot.State.Unread -> Image(ImageProvider(R.drawable.widget_dot_unread), null, GlanceModifier.size(10.dp))
+                    else -> Unit
+                }
             }
+            Spacer(GlanceModifier.height(4.dp))
+            Text(bot.name, style = TextStyle(color = Heading, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1)
         }
-        Spacer(GlanceModifier.height(4.dp))
-        Text(bot.name, style = TextStyle(color = Heading, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-    }
-    // The bubble overlaps the face's top by 10dp, above the 56dp face, the gap and the name.
-    Box(GlanceModifier.fillMaxWidth().padding(bottom = 70.dp), contentAlignment = Alignment.BottomCenter) {
-        Bubble(context, bot, lines = 3)
+        // The bubble overlaps the face's top by 10dp, above the 56dp face, the gap and the name.
+        Box(GlanceModifier.fillMaxWidth().padding(bottom = 70.dp), contentAlignment = Alignment.BottomCenter) {
+            Bubble(context, bot, lines = 3)
+        }
     }
 }
 
