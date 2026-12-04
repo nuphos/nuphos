@@ -70,9 +70,10 @@ private fun readAccess(context: Context, activity: MainActivity?): TourNotificat
 
 /**
  * A lock screen that fills with two notifications as Android shows the app's own, the newest
- * expanded with its reply field, then a way to turn notifications on. As iOS `NotificationsPage`: Turn On shows the system prompt, which Android, as
- * iOS, shows only once ([MainActivity.requestNotificationPermission]); allowing goes on, refusing
- * leaves Later and Open Settings. Coming back from settings shows what changed there.
+ * expanded with its reply field, then a way to turn notifications on. As iOS `NotificationsPage`:
+ * Turn On shows the system prompt, which Android, as iOS, shows only once
+ * ([MainActivity.requestNotificationPermission]); allowing goes on, refusing leaves Later and Open
+ * Settings. Coming back from settings shows what changed there.
  */
 @Composable
 internal fun NotificationsPage(animate: Boolean, next: () -> Unit) {
