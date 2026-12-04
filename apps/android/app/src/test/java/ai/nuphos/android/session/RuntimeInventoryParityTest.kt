@@ -12,8 +12,9 @@ class RuntimeInventoryParityTest {
     @Test fun destinationsRespectExplicitBoxAccessAndWorkspaceRole() {
         assertEquals(InventoryDestination.CloudDetails, inventoryDestination(cloud,true,emptyList()))
         assertEquals(InventoryDestination.AdministratorInstructions, inventoryDestination(cloud,false,emptyList()))
-        assertEquals(InventoryDestination.ProviderSignIn, inventoryDestination(local,false,listOf(host)))
-        for (h in listOf(host.copy(access="use"),host.copy(access=null),host.copy(box=null),host.copy(online=false),host.copy(box=RuntimeDevice.Box("paused"))))
+        for (h in listOf(host,host.copy(box=null),host.copy(box=null,access="owner")))
+            assertEquals(InventoryDestination.ProviderSignIn, inventoryDestination(local,false,listOf(h)))
+        for (h in listOf(host.copy(access="use"),host.copy(access=null),host.copy(box=null,access="use"),host.copy(online=false),host.copy(box=null,online=false),host.copy(box=RuntimeDevice.Box("paused"))))
             assertEquals(InventoryDestination.HostInstructions,inventoryDestination(local,true,listOf(h)))
         assertEquals(InventoryDestination.CloudDetails,inventoryDestination(cloud.copy(deleting=true),true,emptyList()))
     }
