@@ -2,18 +2,18 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { affectedShards, closure, shardRoots, standaloneEntries } from './affected.ts'
+import { affectedShards, chainNames, closure, standaloneEntries } from './affected.ts'
 
 const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
-const all = [...shardRoots().keys(), 'standalone']
+const all = [...chainNames(), 'standalone']
 
-test("the e2e job runs every shard in shards.ts, and the standalone leg's suites", () => {
+test("the e2e job runs every chain, and the standalone leg's suites", () => {
   const parts = /^ {8}part: \[(.+)\]$/mu
     .exec(ci)?.[1]
     .split(', ')
     .map((p) => p.replace(/'/gu, ''))
 
-  assert.deepEqual(parts, all)
+  assert.deepEqual(parts?.toSorted(), all.toSorted())
   for (const entry of standaloneEntries)
     assert.match(ci, new RegExp(`scripts/e2e/${entry}|e2e:${entry.slice(4, -3)}\\b`, 'u'), entry)
 })
@@ -29,10 +29,13 @@ test('every suite the e2e job runs on its own is a standalone entry', () => {
   for (const suite of suites) assert.ok(standaloneEntries.includes(suite), suite)
 })
 
-test('every shard has scenarios from files that exist', () => {
-  for (const [shard, files] of shardRoots()) {
-    assert.ok(files.length > 0, shard)
-    assert.equal(closure(files).size >= files.length, true, shard)
+test('every chain loads chain.ts and scenarios from files that exist', () => {
+  assert.ok(chainNames().length > 0)
+  for (const name of chainNames()) {
+    const reach = closure([`chains/${name}.ts`])
+
+    assert.ok(reach.has('chain.ts'), name)
+    assert.ok(reach.size > 2, name)
   }
 })
 
@@ -41,11 +44,14 @@ test('a change outside scripts/e2e runs every shard', () => {
   assert.deepEqual(affectedShards(['scripts/e2e/step-up-scenarios.ts', 'bun.lock']), all)
 })
 
-test('run.ts, shards.ts, this script and a file no scenario loads run every shard', () => {
-  assert.deepEqual(affectedShards(['scripts/e2e/run.ts']), all)
-  assert.deepEqual(affectedShards(['scripts/e2e/shards.ts']), all)
+test('the config, this script and a file no scenario loads run every shard', () => {
+  assert.deepEqual(affectedShards(['scripts/e2e/playwright.config.ts']), all)
   assert.deepEqual(affectedShards(['scripts/e2e/affected.ts']), all)
   assert.deepEqual(affectedShards(['scripts/e2e/no-such-file.ts']), all)
+})
+
+test('chain.ts runs every chain and not the standalone leg', () => {
+  assert.deepEqual(affectedShards(['scripts/e2e/chain.ts']), chainNames())
 })
 
 test('a scenario file runs only the shards that load it', () => {
@@ -56,17 +62,16 @@ test('a scenario file runs only the shards that load it', () => {
   assert.deepEqual(affectedShards(['scripts/e2e/run-host-cli.ts']), ['standalone'])
 })
 
-// Shard 1 calls connectorSharingFlow inside a scenario it writes inline.
+// Chain 1 calls connectorSharingFlow inside a scenario it writes inline.
 test('a scenario a shard writes inline runs that shard', () => {
   assert.deepEqual(affectedShards(['scripts/e2e/connector-sharing-scenarios.ts']), ['1'])
 })
 
-// run-entry-points.ts names run.ts in a comment; that must not pull every scenario into the leg.
-test('the standalone leg does not reach the scenarios through run.ts', () => {
+test('the standalone leg does not reach the chains', () => {
   const reach = closure(standaloneEntries)
 
-  assert.ok(!reach.has('run.ts'))
-  assert.ok(!reach.has('shards.ts'))
+  assert.ok(!reach.has('chain.ts'))
+  assert.ok([...reach].every((file) => !file.startsWith('chains/')))
   assert.ok(!reach.has('connector-sharing-scenarios.ts'))
 })
 

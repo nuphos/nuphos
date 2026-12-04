@@ -1,6 +1,6 @@
-// The main e2e scenarios on Playwright Test (#5893): one file per chain under chains/, each a
-// serial block on one stack and one Desktop app, as run.ts runs a shard. Run one with
-// `playwright test -c scripts/e2e/playwright.config.ts scripts/e2e/chains/1.ts`.
+// The main e2e scenarios (#5893): one file per chain under chains/, each a serial block on one
+// stack and one Desktop app. `bun run e2e scripts/e2e/chains/1.ts` runs one; a run takes one
+// chain, since each chain's stack keeps its state in the artifacts dir.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,7 +21,7 @@ export default defineConfig({
   fullyParallel: false,
   // Flaky scenarios are fixed at the root (#5708).
   retries: 0,
-  // run.ts has no limit per scenario; the slowest take a few minutes.
+  // The slowest scenarios take a few minutes.
   timeout: 10 * 60_000,
   outputDir: `${artifacts}/playwright`,
   reporter: [['list'], ['json', { outputFile: `${artifacts}/playwright.json` }]],
