@@ -9,7 +9,6 @@
     <string name="done">Listo</string>
     <string name="cancel">Cancelar</string>
     <string name="try_again">Volver a intentar</string>
-    <string name="search_chats">Buscar tareas</string>
     <string name="search_plans">Buscar planes</string>
     <string name="filter_chats">Filtrar tareas</string>
     <string name="filter_plans">Filtrar planes</string>
@@ -23,7 +22,6 @@
     <string name="coming_soon">Próximamente en la app de Nuphos.</string>
     <string name="no_chats">Todavía no hay tareas</string>
     <string name="no_chats_body">Empieza una tarea desde la barra de abajo.</string>
-    <string name="no_matches">Sin coincidencias</string>
     <string name="couldnt_load_chats">No se pudieron cargar las tareas</string>
     <string name="couldnt_load_plans">No se pudieron cargar los planes</string>
     <string name="couldnt_load_teams">No se pudieron cargar los equipos</string>

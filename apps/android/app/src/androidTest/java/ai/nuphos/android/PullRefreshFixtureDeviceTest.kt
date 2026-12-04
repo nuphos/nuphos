@@ -277,23 +277,21 @@ class PullRefreshFixtureDeviceTest {
         shot("resume-inflight-light")
     }
 
-    @Test fun returningFromDetailRefreshesCurrentSearchWithFixedSelectors() {
+    @Test fun returningFromDetailRefreshesWithFixedSelectors() {
         render()
-        compose.runOnIdle { store.updateSearch("needle") }
-        Thread.sleep(350); settled()
         compose.runOnIdle { navController.navigate("fixture-detail") }
         waitText("Synthetic detail")
         val reads = historyReads()
-        historyTitle = "Remote search result"
+        historyTitle = "Remote result"
         compose.runOnIdle { navController.popBackStack() }
-        waitText("Remote search result"); settled()
+        waitText("Remote result"); settled()
         assertEquals(reads + 1, historyReads())
         val last = requests.last(::isHistory)
         assertEquals("activity", last.url.queryParameter("sort"))
-        assertEquals("needle", last.url.queryParameter("search"))
+        assertNull(last.url.queryParameter("search"))
         assertEquals("mine", last.url.queryParameter("scope"))
         assertEquals("exclude", last.url.queryParameter("archived"))
-        shot("return-search-light")
+        shot("return-light")
     }
 
     @Test fun actualGestureRefreshesHistoryAndFailureCanRetry() {

@@ -19,12 +19,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.ui.semantics.selected
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
@@ -358,7 +355,7 @@ fun HomeScreen(
     // The Bots without a chat come from the history, so wait for both before choosing.
     val historySettled = store.phase == AgentStore.Phase.Loaded || store.phase == AgentStore.Phase.Failed
     LaunchedEffect(store.channelsLoaded, historySettled, store.botsList.isEmpty(), store.workspaceRevision) {
-        if (!store.channelsLoaded || !historySettled || pagePicked || selectedSessionId != null || store.search.isNotEmpty()) return@LaunchedEffect
+        if (!store.channelsLoaded || !historySettled || pagePicked || selectedSessionId != null) return@LaunchedEffect
         val current = HomePage.fromRoute(page)
         if (current == HomePage.Chats || current == HomePage.Agent) page = HomePage.launch(store.botsList.isNotEmpty()).route
         pagePicked = true
@@ -589,8 +586,6 @@ fun HomeScreen(
                             AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
                         })
                     }
-                    HomePage.Runtimes -> ai.nuphos.android.ui.agent.RuntimesPage()
-                    HomePage.Connectors -> ConnectorsPage()
 
                 }
             }
@@ -659,16 +654,12 @@ internal val HomePage.label: Int get() = when (this) {
     HomePage.Chats -> R.string.shell_page_bots
     HomePage.Agent -> R.string.page_agent
     HomePage.Inbox -> R.string.shell_page_inbox
-    HomePage.Runtimes -> R.string.shell_page_runtimes
-    HomePage.Connectors -> R.string.shell_page_connectors
 }
 
 private fun HomePage.icon(selected: Boolean): ImageVector = when (this) {
     HomePage.Chats -> if (selected) Icons.Rounded.Forum else Icons.Outlined.Forum
     HomePage.Agent -> if (selected) Icons.Rounded.AutoAwesome else Icons.Outlined.AutoAwesome
     HomePage.Inbox -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
-    HomePage.Runtimes -> Icons.Outlined.Computer
-    HomePage.Connectors -> if (selected) Icons.Rounded.Link else Icons.Outlined.Link
 }
 
 @Composable

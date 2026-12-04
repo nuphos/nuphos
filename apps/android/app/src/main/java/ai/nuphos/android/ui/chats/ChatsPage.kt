@@ -128,12 +128,12 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     else if (!store.channelsLoaded && store.botsList.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
     // Without the list's "+", an empty workspace says what a Bot is and offers the first one, as Desktop does.
-    } else if (!showCreateButton && rows.isEmpty() && store.search.isEmpty() && store.pins.isEmpty()) ai.nuphos.android.ui.agent.EmptyState(
+    } else if (!showCreateButton && rows.isEmpty() && store.pins.isEmpty()) ai.nuphos.android.ui.agent.EmptyState(
         Icons.Outlined.SmartToy, stringResource(R.string.chats_first_bot_title), stringResource(R.string.chats_first_bot_body),
         stringResource(R.string.chats_new_bot), onNewBot)
     // With the "+", Bots always lists, so it can make the first one.
     else LazyColumn(Modifier.fillMaxSize().testTag("chats-list")) {
-        if (store.search.isEmpty() && store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
+        if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
             PinShelf(store.pins, status = { pinStatus(it, store.bots + store.conversations) }, enabled = !store.savingPins,
                 onOpen = { row ->
                     if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }

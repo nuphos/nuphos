@@ -163,13 +163,7 @@ class BotPinsFixtureDeviceTest {
         assertEquals(listOf("Legacy Task", "Docs", "Newer"), entries.arrayValue!!.map { it["label"]?.stringValue })
     }
 
-    @Test fun searchHidesShelfAndTileOpensItsOwnChat() {
-        compose.runOnIdle { store.updateSearch("Newer") }
-        compose.onNodeWithTag("pinned-bots-shelf").assertDoesNotExist()
-        // Without the shelf, the results list every matching chat, pinned ones too.
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-row:older").fetchSemanticsNodes().isNotEmpty() }
-        shot("05-search")
-        compose.runOnIdle { store.updateSearch("") }
+    @Test fun tileOpensItsOwnChat() {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("pinned-bot:older").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("pinned-bot:older").performClick()
         compose.onNodeWithText("Opened older").assertExists()

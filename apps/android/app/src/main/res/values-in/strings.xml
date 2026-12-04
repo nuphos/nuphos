@@ -9,7 +9,6 @@
     <string name="done">Selesai</string>
     <string name="cancel">Batal</string>
     <string name="try_again">Coba lagi</string>
-    <string name="search_chats">Cari tugas</string>
     <string name="search_plans">Cari rencana</string>
     <string name="filter_chats">Filter tugas</string>
     <string name="filter_plans">Filter rencana</string>
@@ -23,7 +22,6 @@
     <string name="coming_soon">Segera hadir di aplikasi Nuphos.</string>
     <string name="no_chats">Belum ada tugas</string>
     <string name="no_chats_body">Mulai tugas dari bilah di bawah.</string>
-    <string name="no_matches">Tidak ada yang cocok</string>
     <string name="couldnt_load_chats">Tidak dapat memuat tugas</string>
     <string name="couldnt_load_plans">Tidak dapat memuat rencana</string>
     <string name="couldnt_load_teams">Tidak dapat memuat tim</string>

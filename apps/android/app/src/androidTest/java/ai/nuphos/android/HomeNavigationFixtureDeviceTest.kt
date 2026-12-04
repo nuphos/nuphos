@@ -717,6 +717,14 @@ class HomeNavigationFixtureDeviceTest {
         assertFixedListSelectors(); noWrites()
     }
 
+    @Test fun teamSwitchKeepsTheFixedListSelectors() {
+        render(); waitText("Synthetic active conversation")
+        compose.onNodeWithTag("home-workspace-picker").performClick()
+        compose.onNodeWithText(b.name).performScrollTo().performClick()
+        compose.waitUntil(8_000) { requests.any { it.url.encodedPath == "/agent/conversations" && it.url.queryParameter("teamId") == b.id } }
+        assertFixedListSelectors(); noWrites()
+    }
+
     @Test fun taskFamiliesWaitingOnAQuestionAppearFirst() {
         historyFamilies = true
         render()

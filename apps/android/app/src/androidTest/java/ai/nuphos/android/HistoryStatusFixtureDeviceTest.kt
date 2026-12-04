@@ -224,14 +224,6 @@ class HistoryStatusFixtureDeviceTest {
         compose.onNodeWithText("Retry history").assertDoesNotExist()
         assertKnownRequests()
     }
-    @Test fun queryTransitionsDropUnrelatedRetainedRows() {
-        render(); failList = true
-        compose.runOnIdle { store.updateSearch("different"); assertTrue(store.conversations.isEmpty()) }
-        waitText("Couldn't load tasks")
-        compose.onNodeWithText("History fixture").assertDoesNotExist()
-        compose.onNodeWithText("Retry history").assertDoesNotExist()
-        assertKnownRequests()
-    }
     private fun delayedListAfterRead(newer: Boolean) {
         render(); holdNextList = true
         val job = refresh()

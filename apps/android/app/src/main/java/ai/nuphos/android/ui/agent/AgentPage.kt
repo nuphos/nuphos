@@ -122,7 +122,7 @@ fun AgentPage(
     val authGeneration = auth.generation
     val rowInteractions = remember(store, revision, consentRevision, authGeneration, team?.id) { ConversationRowInteractions() }
     val rowOrder = store.conversations.map { it.sessionId to it.parentSessionId }
-    LaunchedEffect(rowOrder, store.search) { rowInteractions.dismiss() }
+    LaunchedEffect(rowOrder) { rowInteractions.dismiss() }
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) rowInteractions.dismiss() }
     var archiveTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
     var renameTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
@@ -242,18 +242,15 @@ fun AgentPage(
                     ) }
                 }
                 // With any task, the list stays, as on iOS.
-                store.hasRuntimes == false && store.conversations.isEmpty() && store.search.isEmpty() -> {
+                store.hasRuntimes == false && store.conversations.isEmpty() -> {
                     RefreshableHistoryState { FirstRuntimePrompt() }
                 }
                 store.conversations.isEmpty() -> {
                     RefreshableHistoryState { EmptyState(
                         icon = Icons.Outlined.ChatBubbleOutline,
-                        title = stringResource(if (store.search.isNotEmpty()) R.string.no_matches else R.string.no_chats),
-                        body = stringResource(if (store.search.isNotEmpty()) R.string.agent_no_search_matches
-                            else if (showComposer) R.string.no_chats_body
-                            else R.string.agent_start_task_beside),
-                        // A search has no archived rows to offer, as on iOS.
-                        footer = if (store.search.isEmpty() && showsArchived) {
+                        title = stringResource(R.string.no_chats),
+                        body = stringResource(if (showComposer) R.string.no_chats_body else R.string.agent_start_task_beside),
+                        footer = if (showsArchived) {
                             { ArchivedRow(openArchived, Modifier.padding(top = 16.dp), centered = true) }
                         } else null,
                     ) }
