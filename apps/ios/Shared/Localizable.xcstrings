@@ -5025,7 +5025,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Répondre à %lld de plus"
+            "value" : "Encore %lld à répondre"
           }
         },
         "id" : {
@@ -5754,7 +5754,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archivé"
+            "value" : "Archives"
           }
         },
         "id" : {
@@ -7699,7 +7699,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réunissez vos abonnements IA autour d’une même table\net travaillez avec vos Bots."
+            "value" : "Réunissez vos abonnements IA\nautour d’une même table et travaillez avec vos Bots."
           }
         },
         "id" : {
@@ -15734,7 +15734,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de charger l’authentification à deux facteurs. %@"
+            "value" : "Impossible de charger la double authentification. %@"
           }
         },
         "id" : {
@@ -39829,7 +39829,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reconnectez-vous pour activer l’authentification à deux facteurs."
+            "value" : "Reconnectez-vous pour activer la double authentification."
           }
         },
         "id" : {
@@ -47526,7 +47526,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactiver l’authentification à deux facteurs"
+            "value" : "Désactiver la double authentification"
           }
         },
         "id" : {
@@ -47682,7 +47682,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Authentification à deux facteurs"
+            "value" : "Double authentification"
           }
         },
         "id" : {
