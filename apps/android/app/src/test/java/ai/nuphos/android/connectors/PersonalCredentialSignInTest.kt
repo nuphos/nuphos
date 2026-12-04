@@ -132,8 +132,15 @@ class PersonalCredentialSignInTest {
         assertFalse(calls.any { it.contains("/complete") })
     }
 
-    @Test fun theProvidersRefusalIsShown() = runTest {
-        assertEquals(PersonalSignIn.Failed("access_denied"), signIn("nuphos://personal-credential?provider=gmail&error=access_denied"))
+    @Test fun theProvidersRefusalReadsAsCancelled() = runTest {
+        assertEquals(PersonalSignIn.Failed("Authorization canceled. Refreshed connectors show the current saved state."),
+            signIn("nuphos://personal-credential?provider=gmail&error=access_denied&error_description=Shown+by+anyone"))
+        assertFalse(calls.any { it.contains("/complete") })
+    }
+
+    @Test fun anotherErrorCodeReadsAsUnconfirmedNotAsItsText() = runTest {
+        assertEquals(PersonalSignIn.Failed("Could not confirm authorization. Refresh and review connectors before starting again."),
+            signIn("nuphos://personal-credential?provider=gmail&error=exchange_failed&error_description=Shown+by+anyone"))
         assertFalse(calls.any { it.contains("/complete") })
     }
 

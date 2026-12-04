@@ -25,6 +25,9 @@ interface PersonalPendingStorage {
 }
 /** How the member's own sign-in for [provider] from [teamId] ended, until the onboarding chat takes it. */
 data class PersonalOutcome(val teamId: String, val provider: String, val result: PersonalSignIn)
+/** A refused sign-in reads as cancelled; any other error code as unconfirmed. */
+private fun personalErrorText(error: String) =
+    if (error == "access_denied") R.string.storetext_connectors_auth_canceled else R.string.storetext_connectors_auth_unconfirmed
 class ConnectorsStore(
     private val transport: ConnectorTransport,
     private val storage: ConnectorPendingStorage? = null,
@@ -235,8 +238,9 @@ class ConnectorsStore(
         val value = clearPersonal() ?: return
         fun end(result: PersonalSignIn) { personalOutcome = PersonalOutcome(value.teamId, value.provider, result) }
         if (query == null) return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch)))
-        // The provider's own refusal, as iOS `ConnectorOAuth` reports it.
-        (query["error_description"] ?: query["error"])?.let { return end(PersonalSignIn.Failed(it)) }
+        // The provider's refusal, or the callback's own error code, in the app's words: the return
+        // carries no state, so its text is not the app's to show.
+        query["error"]?.let { return end(PersonalSignIn.Failed(Words(personalErrorText(it)))) }
         if (query["provider"] != value.provider || query["state"] != value.state) {
             return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch)))
         }
