@@ -18,7 +18,7 @@ The Simulator build uses the existing developer-team prefix to exercise the shar
 
 For synthetic end-to-end testing without loading existing conversations, launch the DEBUG Simulator main app with `-share-verification`. It uses the real login/consent/workspace/share-sheet flows but does not fetch conversation history or favorites. The person signs in and explicitly selects the test workspace. Do not send until that test scope is confirmed. Only posts containing synthetic text/files to a test Bot are in scope; no existing private chats or command execution is required.
 
-The PR remains draft until real authentication, delivery, response, failure and duplicate-admission verification has been recorded. No merge, release, physical-device authorization or developer-account mutation is implied by this implementation.
+No merge, release, physical-device authorization or developer-account mutation is implied by this implementation.
 
 ### Additional isolated integration checks
 
