@@ -4,6 +4,8 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { config } from '@/config'
+import { getConversationBySessionId } from '@/lib/agent/db'
+import { isLiveBotOf } from '@/lib/agent/db/read-state'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { trustedAvatarURL } from '@/lib/identity/avatar-url'
@@ -20,7 +22,6 @@ import {
   startDeviceLogin,
 } from '@/lib/identity/device-login'
 import { deviceGuessQuota, redisQuota } from '@/lib/identity/device-login-quota'
-import { oidcConfigured } from '@/lib/identity/social'
 import { clientIp } from '@/lib/request-origin'
 import { zv } from '@/lib/validate'
 import { requireAuth } from '@/middleware/auth'
@@ -31,12 +32,13 @@ import type { Quota } from '@/lib/identity/device-login-quota'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
-const HOSTED_VERIFICATION_URI = 'https://nuphos.ai/device'
+function verificationUri(): string {
+  const origin = new URL(config.auth.publicBaseUrl).origin
 
-// nuphos.ai/device approves only for Nuphos Cloud, so a server with its own OIDC provider sends
-// people to its own page instead.
-const verificationUri = () =>
-  oidcConfigured() ? `${config.auth.publicBaseUrl}${DEVICE_PAGE_PATH}` : HOSTED_VERIFICATION_URI
+  return ['https://api.nuphos.ai', 'https://nuphos.ai'].includes(origin)
+    ? 'https://nuphos.ai/device'
+    : `${config.auth.publicBaseUrl}${DEVICE_PAGE_PATH}`
+}
 
 const agentFields = {
   name: z.string().trim().min(1).max(64),
@@ -78,7 +80,10 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     const body = (await c.req.json().catch(() => ({}))) as { clientName?: unknown }
     const started = await startDeviceLogin({ clientName: body.clientName, requesterIp: ip })
 
-    return c.json({ ...started, verificationUri: verificationUri() })
+    return c.json({
+      ...started,
+      verificationUri: verificationUri(),
+    })
   })
 
   routes.post('/device/token', async (c) => {
@@ -122,16 +127,29 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
     c.json({ tokens: await listCliTokens(c.get('userId')) }),
   )
 
-  routes.post('/cli-tokens', requireAuth, zv('json', z.object(agentFields)), async (c) => {
+  const mintFields = z.object({
+    ...agentFields,
+    // A Bot of the caller's in that team: the token then speaks as it, in its channels only.
+    botSessionId: z.string().min(1).max(100).optional(),
+  })
+
+  routes.post('/cli-tokens', requireAuth, zv('json', mintFields), async (c) => {
     const input = c.req.valid('json')
 
     if (!(await getTeamMembership(c.get('userId'), input.teamId))) {
       throw new AppError(403, 'forbidden', 'You are not a member of this team')
     }
+    if (input.botSessionId) {
+      const bot = await getConversationBySessionId(input.botSessionId)
+
+      if (!isLiveBotOf(bot, c.get('userId'), input.teamId))
+        throw new AppError(404, 'not_found', 'No such Bot of yours in this team')
+    }
     const { token, principal } = await mintCliToken({
       kind: 'agent',
       userId: c.get('userId'),
       teamId: input.teamId,
+      ...(input.botSessionId ? { botSessionId: input.botSessionId } : {}),
       name: input.name,
       ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
       createdIp: ipOf(c),

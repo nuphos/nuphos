@@ -1,8 +1,10 @@
 import { t } from '../../i18n/index.ts'
-import { AGENT_PROVIDER } from '../../types/runtime.ts'
+import { isThisComputer } from '../../lib/agentName.ts'
+import { agentProvider } from '../../types/runtime.ts'
 
-import type { AgentDevice, LocalAgentProvider } from '../../api/device-types'
-import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
+import type { AgentDevice, DeviceAgentInstance, LocalAgentProvider } from '../../api/device-types'
+import type { ThisComputer } from '../../lib/agentName.ts'
+import type { LocalRuntimeSummary, RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 
 /**
  * A person's own computer's default agent whose CLI is signed in. That computer's report
@@ -54,7 +56,7 @@ const RUNS_ON: Record<RuntimeInstance['kind'], string> = {
  */
 export function agentName(instance: RuntimeInstance): string {
   return instance.kind === 'local'
-    ? (instance.local?.agentLabel ?? AGENT_PROVIDER[instance.provider].label)
+    ? (instance.local?.agentLabel ?? agentProvider(instance.provider).label)
     : instance.label
 }
 
@@ -70,7 +72,7 @@ function agentNameOfPerson(agent: Pick<RuntimeInstance, 'provider' | 'local'>): 
   const label = agent.local?.agentLabel
 
   if (!label) return undefined
-  const base = AGENT_PROVIDER[agent.provider].label
+  const base = agentProvider(agent.provider).label
 
   if (label === base) return undefined
   if (label.startsWith(`${base} `) && NUMBERED_DEFAULT.test(label.slice(base.length + 1)))
@@ -96,7 +98,7 @@ export function agentDisplayName(
     agentNameOfPerson(instance) ??
     local.accountLabel ??
     local.agentLabel ??
-    AGENT_PROVIDER[instance.provider].label
+    agentProvider(instance.provider).label
   )
 }
 
@@ -108,9 +110,13 @@ export function agentOffline(instance: RuntimeInstance, quota?: RuntimeQuota): b
   return instance.local?.online === false || quota?.offline === true
 }
 
+/** The computer a local agent runs on: its owner's, as one machine can hold several accounts. */
+const computerOf = (local?: LocalRuntimeSummary) =>
+  local && { userId: local.ownerUserId, deviceId: local.deviceId }
+
 export function agentRunsOn(
   instance: RuntimeInstance,
-  currentDeviceId?: string,
+  here?: ThisComputer,
   quota?: RuntimeQuota,
 ): string {
   const local = instance.local
@@ -118,7 +124,7 @@ export function agentRunsOn(
 
   if (instance.kind === 'local') {
     where = local?.deviceLabel.trim() ? local.deviceLabel : t('Computer')
-    if (currentDeviceId && local?.deviceId === currentDeviceId) where = t('This computer')
+    if (isThisComputer(here ?? null, computerOf(local))) where = t('This computer')
   }
 
   if (instance.status !== 'active') return t('{where} · Disabled', { where })
@@ -146,28 +152,51 @@ export function managesRuntime(
 
 /**
  * How an agent signs in while it is not signed in, for those who manage its computer
- * (managesRuntime). This computer's default Claude Code or Codex agent signs in through its CLI.
- * Any other agent, added or on another computer, signs in through the runtime sign-in, which
- * reaches exactly that agent (the CLI's login is only this computer's default agent's).
+ * (managesRuntime). This computer's default Codex agent signs in through its CLI, which logs
+ * Codex in for the terminal too. Every other agent, Claude Code included, signs in through the
+ * runtime sign-in, which reaches exactly that agent wherever it runs.
  */
 export function localSignIn(
   instance: RuntimeInstance,
-  thisComputer: { deviceId: string } | null,
-): 'claude-code' | 'codex' | 'runtime' | undefined {
+  thisComputer: ThisComputer,
+): 'codex' | 'runtime' | undefined {
   const local = instance.local
 
   if (!local || local.signedIn === true) return undefined
-  if (instance.provider !== 'claude-code' && instance.provider !== 'codex') return 'runtime'
 
-  return !local.instanceId && local.deviceId === thisComputer?.deviceId
-    ? instance.provider
+  // An ended sign-in too: the CLI's login here tells the backend it runs as this person now.
+  return instance.provider === 'codex' &&
+    !local.instanceId &&
+    isThisComputer(thisComputer, computerOf(local))
+    ? 'codex'
     : 'runtime'
+}
+
+/** The agents a custom provider can stand in for the sign-in of. */
+export const isCustomProviderAgent = (
+  provider: string,
+): provider is 'claude-code' | 'codex' | 'opencode' =>
+  provider === 'claude-code' || provider === 'codex' || provider === 'opencode'
+
+/**
+ * This Desktop's own Claude Code, Codex or OpenCode, an added one too: settings saved on this
+ * computer for that runtime, such as its custom provider.
+ */
+export function ownCliProvider(
+  instance: RuntimeInstance,
+  thisComputer: ThisComputer,
+): 'claude-code' | 'codex' | 'opencode' | undefined {
+  const local = instance.local
+
+  if (!local || !isThisComputer(thisComputer, computerOf(local))) return
+  if (isCustomProviderAgent(instance.provider)) return instance.provider
 }
 
 /**
  * What New Agent does for a provider: sign in the machine's signed-out one first, so a lapsed
- * sign-in never turns into a second agent; else add an agent. An older host is the backend's to
- * refuse: the agents a computer lists say nothing about what its host can do.
+ * sign-in never turns into a second agent; else add an agent, which for Antigravity has the
+ * computer install its own. An older host is the backend's to refuse: the agents a computer lists
+ * say nothing about what its host can do. Nothing for a signed-in Antigravity.
  */
 export function newAgentAction(
   agents: RuntimeInstance[],
@@ -178,5 +207,31 @@ export function newAgentAction(
   if (idle) return { signIn: idle.id }
 
   // Native keyring sign-in is shared; another home does not create another account.
-  return provider === 'antigravity' ? null : { create: true }
+  return provider === 'antigravity' && agents.some((agent) => agent.provider === provider)
+    ? null
+    : { create: true }
+}
+
+/** Whose account a computer's agent runs as: whoever signed it in through Nuphos. */
+export function signedInAs(name: string, signerId: string, viewerId: string | undefined): string {
+  return signerId === viewerId ? t('Signed in as you') : t('Signed in as {name}', { name })
+}
+
+/** The agent just made, as the sign-in knows an agent; the catalog lists it once signed in. */
+export function pendingInstance(agent: DeviceAgentInstance, device: AgentDevice): RuntimeInstance {
+  return {
+    id: agent.runtimeId,
+    provider: agent.provider,
+    label: t('{runtime} on {computer}', { runtime: agent.label, computer: device.label }),
+    status: 'active',
+    kind: 'local',
+    createdAt: '',
+    local: {
+      ownerUserId: '',
+      deviceId: device.deviceId,
+      deviceLabel: device.label,
+      instanceId: agent.instanceId,
+      signedIn: false,
+    },
+  }
 }

@@ -10,10 +10,10 @@ import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
 import {
   openRuntimeDesktop,
-  runtimeDesktopEvents,
   runtimeDesktopSessionId,
   runtimeDesktopTarget,
 } from './runtime-desktop'
+import { runtimeDesktopEvents } from './runtime-desktop-stream'
 import { ownComputer } from './session-desktops'
 
 import type { HolderMessage, LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
@@ -24,12 +24,14 @@ import type { WSContext, WSEvents } from 'hono/ws'
 const runtimeId = localRuntimeId({ userId: 'owner', deviceId: 'box', provider: 'claude-code' })
 let conversation: Record<string, unknown> | null
 // The owner's registered computers: `box` and `mac`, which has no agent.
-let box: { teamId: string } | undefined
+let box: { teamId: string; createdBy?: string } | undefined
+// The computer's grants in a team: who uses it, and who manages it.
+let access: { teamId: string; everyone: boolean; userIds: string[]; managerIds: string[] }[] = []
 
 useAgentDeviceStore({
   getAgentDevice: (async (userId: string, deviceId: string) =>
     userId === 'owner' && (deviceId === 'box' || deviceId === 'mac')
-      ? { userId, deviceId, ...(box ? { box } : {}) }
+      ? { userId, deviceId, access, ...(box ? { box } : {}) }
       : null) as never,
 })
 
@@ -63,11 +65,12 @@ const status = {
 beforeEach(async () => {
   conversation = { userId: 'owner', teamId: 'team', runtimeId }
   box = undefined
+  access = []
   await presence.claim('owner', 'box', 'conn')
   await presence.put('owner', 'box', { conn: 'conn', status, seenAt: Date.now() })
 })
 
-test('only the owner reaches a display the Box reports as this conversation’s', async () => {
+test('the owner reaches a display the Box reports as this conversation’s; a teammate who may not reply does not', async () => {
   expect(await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence)).toEqual({
     userId: 'owner',
     deviceId: 'box',
@@ -136,6 +139,52 @@ test('opening by hand always asks the Box, which answers the display it holds or
   await expect(openRuntimeDesktop('team', 'owner', 'chat', { presence, open })).rejects.toThrow(
     'not found',
   )
+  expect(opened).toHaveLength(2)
+})
+
+test('connecting opens a desktop the host dropped while nobody watched, as opening by hand does', async () => {
+  const opened: unknown[] = []
+  const open = async (target: unknown, sessionId: string) => {
+    opened.push([target, sessionId])
+
+    return 2
+  }
+  const refuse = async () => {
+    throw new Error('refused')
+  }
+
+  // A Mac drops a screen's lock three minutes after its last viewer, so a card shown later finds it gone.
+  await presence.put('owner', 'box', {
+    conn: 'conn',
+    status: { ...status, desktops: [] },
+    seenAt: Date.now(),
+  })
+  expect(
+    await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, open),
+  ).toMatchObject({ sessionId: 'chat', display: 2 })
+  expect(opened).toEqual([
+    [{ userId: 'owner', actorId: 'owner', deviceId: 'box', teamId: 'team' }, 'chat'],
+  ])
+  // An open stream's invitation recheck passes no `open`: it only looks, every two seconds.
+  await expect(runtimeDesktopTarget('team', 'owner', 'chat', '2', presence)).rejects.toThrow(
+    'not found',
+  )
+  // Another display than the one asked for, or a refusal, is not it.
+  await expect(
+    runtimeDesktopTarget('team', 'owner', 'chat', '3', presence, undefined, open),
+  ).rejects.toThrow('not found')
+  await expect(
+    runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, refuse),
+  ).rejects.toThrow('not found')
+  // A host that cannot open on request is not asked.
+  await presence.put('owner', 'box', {
+    conn: 'conn',
+    status: { ...status, desktops: [], desktopOpen: undefined },
+    seenAt: Date.now(),
+  })
+  await expect(
+    runtimeDesktopTarget('team', 'owner', 'chat', '2', presence, undefined, open),
+  ).rejects.toThrow('not found')
   expect(opened).toHaveLength(2)
 })
 
@@ -255,13 +304,59 @@ test('a computer with no agent still opens its own desktop, for its owner in its
     seenAt: Date.now(),
   })
   await refused('owner', { runtimeId: 'local_owner_gone' })
-  // A Box gets no address in the device list, and opens by its runtime only inside its own team.
+  // A Box's owner opens it by its runtime like any computer of theirs, only inside its own team.
   box = { teamId: 'team' }
-  expect(await ownComputer({ ...mac, box }, 'owner', presence)).toEqual({ outdated: 'desktop' })
+  const boxed = { ...mac, box }
+
+  expect(await ownComputer(boxed, 'owner', presence)).toEqual({
+    desktopRuntimeId: own.runtimeId,
+    app,
+    outdated: 'desktop',
+  })
   expect(await openRuntimeDesktop('team', 'owner', own, { presence, open })).toEqual({ display: 0 })
   box = { teamId: 'other' }
   await refused('owner')
   expect(opened).toEqual(['owner', 'owner'])
+})
+
+test("a team Box's own desktop opens for whoever manages it there; anyone's own computer only for them", async () => {
+  const mac = { runtimeId: 'local_owner_mac' }
+  const opened: string[] = []
+  const open = async (target: { actorId: string }) => {
+    opened.push(target.actorId)
+
+    return 2
+  }
+  const refused = async (user: string, team = 'team') => {
+    await expect(openRuntimeDesktop(team, user, mac, { presence, open })).rejects.toThrow(
+      'not found',
+    )
+  }
+
+  await presence.claim('owner', 'mac', 'conn')
+  await presence.put('owner', 'mac', {
+    conn: 'conn',
+    status: { agents: {}, desktopOpen: true } as unknown as LocalRuntimeStatus,
+    seenAt: Date.now(),
+  })
+  access = [{ teamId: 'team', everyone: false, userIds: ['member'], managerIds: ['boss'] }]
+  // Someone's own computer: only them, not whoever manages or uses its share.
+  await refused('boss')
+  await refused('member')
+  expect(await openRuntimeDesktop('team', 'owner', mac, { presence, open })).toEqual({ display: 2 })
+  // A team Box: also whoever manages it, never someone who only uses it, nor in another team.
+  box = { teamId: 'team', createdBy: 'owner' }
+  expect(await openRuntimeDesktop('team', 'boss', mac, { presence, open })).toEqual({ display: 2 })
+  await refused('member')
+  await refused('boss', 'other')
+  expect(opened).toEqual(['owner', 'boss'])
+  // The device list offers its runtime id to whoever it opens for.
+  const device = { userId: 'owner', deviceId: 'mac', box }
+
+  expect(
+    (await ownComputer({ ...device, managesBox: true }, 'boss', presence)).desktopRuntimeId,
+  ).toBe(mac.runtimeId)
+  expect((await ownComputer(device, 'member', presence)).desktopRuntimeId).toBeUndefined()
 })
 
 const b64 = (bytes: number[] | Buffer) => Buffer.from(bytes).toString('base64')

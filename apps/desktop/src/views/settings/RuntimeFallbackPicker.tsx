@@ -1,7 +1,7 @@
 import { RuntimeSelector } from '../../components/agent/panel/RuntimeSelector'
 import { useRuntimeInstances } from '../../hooks/useRuntimeInstances'
+import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
 import { t } from '../../i18n'
-import { useRuntimeQuotasQuery } from '../../lib/query/runtime'
 
 import { fallbackCandidates } from './runtimeFallback'
 import { PanelHeading } from './RuntimePanel'
@@ -23,7 +23,7 @@ export function RuntimeFallbackPicker({
   const { fallbacks, save, isPending } = useRuntimeFallback(teamId, instance.id)
   // Its own toast says why a save failed.
   const mutate = (next: string | null) => void save(next).catch(() => {})
-  const { data: quotas } = useRuntimeQuotasQuery(teamId)
+  const quotas = useRuntimeQuotas(teamId)
   const current = fallbacks?.[instance.id]
   const target = instances.find((other) => other.id === current)
   const editable = canEdit && Boolean(fallbacks)
@@ -33,7 +33,7 @@ export function RuntimeFallbackPicker({
       <PanelHeading
         title={t('Fallback')}
         hint={t(
-          'When this agent is low on usage, offline, or fails a turn, its conversations move to the agent chosen here, then on to that agent’s fallback. The conversation history always moves; files in this agent’s working directory may stay behind.',
+          'When this runtime is low on usage, offline, or fails a turn, its conversations move to the runtime chosen here, then on to that runtime’s fallback. The conversation history always moves; files in this runtime’s working directory may stay behind.',
         )}
       />
       <RuntimeSelector

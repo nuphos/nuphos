@@ -143,6 +143,35 @@ test('an agent opens a channel as its owner and invites teammates', async () => 
   })
 })
 
+// channel_read leaves out the reader's own posts, so the result is the only place
+// an agent learns its opening words went out; without it, it posted them again.
+test('an agent that opens a channel with words is told they were posted', async () => {
+  const withWords = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'Refunds',
+    people: ['alice'],
+    message: 'The refund account is empty.',
+  })
+  const { channelId, posted } = (
+    withWords as { structuredContent: { channelId: string; posted: boolean } }
+  ).structuredContent
+
+  expect(posted).toBe(true)
+  expect(appended).toHaveLength(1)
+  // Its own opening words are not news to it, so reading shows nothing.
+  await agentConversations().updateOne({ sessionId: channelId }, { $set: { messageCount: 1 } })
+  await agentMessages().insertOne({
+    sessionId: channelId,
+    userId: 'owner',
+    index: 0,
+    parts: [{ type: 'text', text: 'The refund account is empty.' }],
+    metadata: { sender: { type: 'agent', id: 'agent-a', displayName: 'A' } },
+  } as never)
+  expect(await tools('agent-a').channel_read?.({ label: 'x', channelId })).toMatchObject({
+    structuredContent: { messages: [] },
+  })
+})
+
 // A named chat with the Bot alone would be its 1:1 chat, which is called by the Bot.
 test('a chat an agent opens and names is a group, even with no one else in it', async () => {
   const result = await tools('agent-a').channel_create?.({
@@ -152,6 +181,7 @@ test('a chat an agent opens and names is a group, even with no one else in it', 
   })
   const { channelId } = (result as { structuredContent: { channelId: string } }).structuredContent
 
+  expect(result).toMatchObject({ structuredContent: { posted: false } })
   expect(await agentConversations().findOne({ sessionId: channelId })).toMatchObject({
     title: 'Launch',
     group: true,
@@ -335,4 +365,62 @@ test('a member posts a follow-up into its channel, with only its own finished fi
   } finally {
     get.mockRestore()
   }
+})
+
+test('a member answers one post by its index, and the reply quotes it', async () => {
+  const team = '69e989027ab63e8d6a0ffcb6'
+  const chat = '00000000-0000-4000-8000-000000000011'
+
+  await seed(chat, { kind: 'channel', agentSessionIds: ['agent-r'], teamId: team })
+  await seed('agent-r', { teamId: team, avatar: '07-ada' })
+  await agentMessages().insertOne({
+    sessionId: chat,
+    userId: 'owner',
+    messageId: 'm-question',
+    index: 4,
+    role: 'user',
+    parts: [{ type: 'text', text: 'Which regions are down?' }],
+    metadata: {
+      version: 1,
+      sender: { type: 'user', id: 'alice', displayName: 'Alice' },
+      source: 'nuphos',
+      sentAt: new Date().toISOString(),
+    },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  // A later post, so the answer is not right under the question it quotes.
+  await agentMessages().insertOne({
+    sessionId: chat,
+    userId: 'owner',
+    messageId: 'm-later',
+    index: 5,
+    role: 'user',
+    parts: [{ type: 'text', text: 'Anything else?' }],
+    metadata: {
+      version: 1,
+      sender: { type: 'user', id: 'alice', displayName: 'Alice' },
+      source: 'nuphos',
+      sentAt: new Date().toISOString(),
+    },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  const post = channelToolModule().handlers({
+    userId: 'teammate',
+    teamId: team,
+    sessionId: 'agent-r',
+    locale: 'en',
+  } as PreviewToolContext).channel_post
+
+  expect(
+    await post?.({ label: 'x', channelId: chat, text: 'Only us-east.', replyTo: 4 }),
+  ).toMatchObject({ structuredContent: { posted: true } })
+  expect(appended[0]?.messages[0]?.metadata).toMatchObject({
+    replyTo: { id: 'm-question', authorName: 'Alice', text: 'Which regions are down?' },
+  })
+  // An index the chat lacks is no reply: the post still goes out on its own.
+  await post?.({ label: 'x', channelId: chat, text: 'Nothing else is down.', replyTo: 99 })
+  expect(appended).toHaveLength(2)
+  expect(appended[1]?.messages[0]?.metadata?.replyTo).toBeUndefined()
 })

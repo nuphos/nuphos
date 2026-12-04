@@ -10,7 +10,10 @@ import type { CliInstall } from './instance-deps.ts'
 const missing = { installed: false } as AgentCliStatus
 const present = { installed: true, loggedIn: false, path: '/bin/claude' } as AgentCliStatus
 
-function added(installCli: NonNullable<LocalRuntimeControllerDeps['installCli']>) {
+function added(
+  installCli: NonNullable<LocalRuntimeControllerDeps['installCli']>,
+  provider: LocalAgentProvider = 'claude-code',
+) {
   let installed = false
   const seen: CliInstall[] = []
   const install: CliInstall = {}
@@ -29,7 +32,7 @@ function added(installCli: NonNullable<LocalRuntimeControllerDeps['installCli']>
     install,
   )
 
-  return { probe: () => deps.probeCli('claude-code', {}, undefined), install, seen }
+  return { probe: () => deps.probeCli(provider, {}, undefined), install, seen }
 }
 
 test('an added agent whose CLI is missing installs it, says so meanwhile, and runs it', async () => {
@@ -43,6 +46,24 @@ test('an added agent whose CLI is missing installs it, says so meanwhile, and ru
   assert.deepEqual(await probe(), present)
   assert.equal(calls, 1)
   assert.deepEqual(seen, [{ tried: true, installing: true }, { tried: true }])
+})
+
+test('an added agent of any kind but Antigravity installs its missing CLI', async () => {
+  for (const kind of ['codex', 'pi', 'grok', 'hermes', 'opencode', 'dsh'] as const) {
+    const asked: LocalAgentProvider[] = []
+    const { probe } = added((provider) => {
+      asked.push(provider)
+
+      return Promise.resolve()
+    }, kind)
+
+    assert.deepEqual(await probe(), present)
+    assert.deepEqual(asked, [kind])
+  }
+  // Antigravity comes only as a desktop app, so there is nothing to run.
+  const { probe } = added(() => assert.fail('Antigravity has no installer'), 'antigravity')
+
+  assert.deepEqual(await probe(), missing)
 })
 
 test('an install that fails twice is reported and not tried again', async () => {

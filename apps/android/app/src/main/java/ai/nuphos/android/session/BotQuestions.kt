@@ -7,17 +7,28 @@ import ai.nuphos.android.model.DecisionQuestion
 import ai.nuphos.android.model.InputRequest
 
 /** An open question a Bot's chat shows: one request and the conversation that asked it. */
-data class BotQuestion(val sessionId: String, val title: String, val request: InputRequest) {
+data class BotQuestion(
+    val sessionId: String,
+    val title: String,
+    val request: InputRequest,
+    val sourceBot: AgentConversation? = null,
+    /** The asking session's runtime, for the mark a Task shows in place of a face. */
+    val runtime: String? = null,
+) {
+    val sourceId: String get() = sourceBot?.sessionId ?: sessionId
+    val sourceTitle: String get() = sourceBot?.displayTitle ?: title
     val id: String get() = "$sessionId:${request.id}"
 
     /** The conversation that asked, opened in the app like any Nuphos link. */
     fun link(teamId: String): String = "${ai.nuphos.android.data.NuphosWeb.SITE_URL}/teams/$teamId/agent/$sessionId"
 
     /**
-     * Answered in words, "Other…": never a plan, approved or rejected, nor a credential or connection.
+     * Answered in words, "Other…": never a plan, approved or rejected, nor a connection.
      * An integration question naming nothing to select, e.g. a service Nuphos cannot connect, takes words.
+     * A credential takes words only beside its options, never as its value (#4029).
      */
-    val typed: Boolean get() = request.category != "credential" && !connectable && request.planId == null
+    val typed: Boolean get() = request.planId == null && !connectable &&
+        (request.category != "credential" || (request.secretName == null && !request.options.isNullOrEmpty()))
 
     /**
      * The member's own credentials an integration question names, answered only by adding them to
@@ -91,19 +102,41 @@ data class BotQuestion(val sessionId: String, val title: String, val request: In
             return "\n\n---\n\n" + list.joinToString("\n\n")
         }
 
-        /** One question's answer as it reads: what was typed, else the picked options. */
-        fun answerText(picked: List<String>, typed: String): String =
-            typed.trim().ifEmpty { picked.joinToString(", ") }
+        /** Desktop's `formAnswer`: one question's answer alone, or one entry per question. */
+        fun formAnswer(entries: List<FormEntry>): JsonValue =
+            if (entries.size == 1) entries[0].answer else JsonValue.obj("questions" to JsonValue.Arr(entries.map { it.answer }))
 
-        /** Desktop's `formAnswer`: one question's picks or typed text, or one entry per question. */
-        fun formAnswer(questions: List<DecisionQuestion>, picked: List<List<String>>, typed: List<String>): JsonValue {
-            fun one(index: Int): JsonValue {
-                val words = typed[index].trim()
-                return if (words.isEmpty()) JsonValue.obj("choices" to JsonValue.Arr(picked[index].map { JsonValue.Str(it) }))
-                else JsonValue.obj("text" to JsonValue.Str(words))
-            }
-            return if (questions.size == 1) one(0) else JsonValue.obj("questions" to JsonValue.Arr(questions.indices.map(::one)))
-        }
+        /** The questions not yet answered, as "Answer N more" counts them. */
+        fun unanswered(entries: List<FormEntry>): Int = entries.count { !it.answered }
+    }
+}
+
+/**
+ * One form question as it is being answered (#5257): its picked options, whether "Other" is picked,
+ * and the words typed for it. Other is exclusive with the options, multi-select too; its words are
+ * kept while it is unpicked.
+ */
+data class FormEntry(val picked: List<String> = emptyList(), val other: Boolean = false, val words: String = "") {
+    val answered: Boolean get() = if (other) words.isNotBlank() else picked.isNotEmpty()
+
+    /** Never both: the backend rejects an answer with choices and text. */
+    val answer: JsonValue get() = if (other) JsonValue.obj("text" to JsonValue.Str(words.trim()))
+        else JsonValue.obj("choices" to JsonValue.Arr(picked.map { JsonValue.Str(it) }))
+
+    /** A tap on [option]: picks it, unpicking Other, or a single choice's other option; unpicks it if picked. */
+    fun toggle(option: String, multiSelect: Boolean): FormEntry = copy(other = false, picked = when {
+        other -> listOf(option)
+        option in picked -> picked - option
+        multiSelect -> picked + option
+        else -> listOf(option)
+    })
+
+    /** A tap on Other: picks it, unpicking the options, or unpicks it. */
+    fun toggleOther(): FormEntry = if (other) copy(other = false) else copy(other = true, picked = emptyList())
+
+    companion object {
+        /** A question without options starts with its field open, the "Reply…" case; a form is always typeable. */
+        fun start(question: DecisionQuestion): FormEntry = FormEntry(other = question.options.isNullOrEmpty())
     }
 }
 
@@ -132,9 +165,34 @@ object BotQuestions {
     fun open(rows: List<AgentConversation>): List<BotQuestion> = open(rows, includeOnboarding = false)
 
     private fun open(rows: List<AgentConversation>, includeOnboarding: Boolean): List<BotQuestion> {
-        return rows.distinctBy { it.sessionId }
+        val conversations = rows.distinctBy { it.sessionId }.associateBy { it.sessionId }
+        fun sourceBot(row: AgentConversation): AgentConversation? {
+            val visited = mutableSetOf<String>()
+            var current: AgentConversation? = row
+            while (current != null && visited.add(current.sessionId)) {
+                if (current.isBot) return current
+                current = current.parentSessionId?.let(conversations::get)
+                    ?.takeIf { it.teamId == row.teamId }
+            }
+            return null
+        }
+
+        return conversations.values
             .filter { it.isOwner == true }
-            .flatMap { row -> row.inputRequests.orEmpty().filter { includeOnboarding || row.botOnboarding !in setOf("pending", "active") || it.category != "preference" }.map { BotQuestion(row.sessionId, row.displayTitle, it) } }
+            .flatMap { row ->
+                val requests = row.inputRequests.orEmpty().filter {
+                    includeOnboarding || row.botOnboarding !in setOf("pending", "active") || it.category != "preference"
+                }
+                val bot = if (requests.isEmpty()) null else sourceBot(row)
+                requests.map { BotQuestion(row.sessionId, row.displayTitle, it, bot, row.agentRuntime) }
+            }
             .sortedWith(compareBy({ it.request.askedAt.orEmpty() }, { it.id }))
     }
+
+    /** Newest groups first, oldest question first within each group. */
+    fun grouped(questions: List<BotQuestion>): List<List<BotQuestion>> =
+        questions.groupBy { it.sourceId }.values.sortedWith(
+            compareByDescending<List<BotQuestion>> { it.last().request.askedAt.orEmpty() }
+                .thenByDescending { it.first().sourceId },
+        )
 }

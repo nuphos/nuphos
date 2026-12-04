@@ -1,3 +1,4 @@
+import { expandAllCredentialAccess } from './credential-access'
 import { getAgentCredentialOptions } from './credential-options'
 import { resolveConnectorCredentialAccess } from './credential-resolve-connectors'
 import { includeBoundOnpremCluster } from './credential-resolve-onprem'
@@ -67,6 +68,21 @@ export function availableCredentialAccess(
     kubeContext,
   )
 
+  return expandAllCredentialAccess(
+    {
+      ...selectedCredentialAccess(selection, options, onpremClusterIds),
+      ...(selection.allCredentials ? { allCredentials: true } : {}),
+      ...(selection.allDevices ? { allDevices: true } : {}),
+    },
+    options,
+  )
+}
+
+function selectedCredentialAccess(
+  selection: AgentCredentialSelection,
+  options: AgentCredentialOptions,
+  onpremClusterIds: string[],
+) {
   return {
     awsRoleIds: keep(selection.awsRoleIds, options.awsRoles, (role) => role.roleId),
     gcpServiceAccountIds: keep(
@@ -125,6 +141,21 @@ export function availableCredentialAccess(
       options.trelloIntegrations ?? [],
       byIntegrationId,
     ),
+    figmaIntegrationIds: keep(
+      selection.figmaIntegrationIds,
+      options.figmaIntegrations ?? [],
+      byIntegrationId,
+    ),
+    supabaseIntegrationIds: keep(
+      selection.supabaseIntegrationIds,
+      options.supabaseIntegrations ?? [],
+      byIntegrationId,
+    ),
+    vercelIntegrationIds: keep(
+      selection.vercelIntegrationIds,
+      options.vercelIntegrations ?? [],
+      byIntegrationId,
+    ),
     resendIntegrationIds: keep(
       selection.resendIntegrationIds,
       options.resendIntegrations,
@@ -140,15 +171,16 @@ export function availableCredentialAccess(
       options.plaudAccounts,
       (account) => account.bindingId,
     ),
-    // Only the saver's own Personal Credentials can be selected.
-    personalCredentialIds: keep(
-      selection.personalCredentialIds,
-      options.personalCredentials,
-      (credential) => credential.provider,
-    ) as ('github' | 'linear')[],
     // Any of the user's own devices, online or not; whether one is usable is
     // checked each time a tool uses it.
     deviceIds: keep(selection.deviceIds, options.devices, (device) => device.deviceId),
+    // Validated against the caller's authorized team MCP server catalog (admin-only):
+    // ids from another team or requested by a non-admin are dropped here.
+    mcpServerIds: keep(
+      selection.mcpServerIds?.map((id) => id.toLowerCase()),
+      options.mcpServers ?? [],
+      (server) => server.id.toLowerCase(),
+    ),
     ...(selection.teamIdentity ? { teamIdentity: selection.teamIdentity } : {}),
     ...resolveConnectorCredentialAccess(selection, options),
   }

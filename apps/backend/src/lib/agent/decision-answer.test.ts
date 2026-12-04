@@ -9,8 +9,13 @@ import type * as dbActual from '@/lib/db'
 
 // Whether the open question is still open when the answer resolves it.
 let matchedCount = 1
-const turns: { text: string; sender: string; session: string }[] = []
-const channelRecords: { sessionId: string; texts: string[]; sender: string }[] = []
+const turns: {
+  text: string
+  sender: string
+  session: string
+  answers?: Record<string, unknown>
+}[] = []
+const channelRecords: { sessionId: string; messages: Record<string, unknown>[] }[] = []
 
 // The conversations a question can be about, besides the asker's own.
 const others: Record<string, Record<string, unknown>> = {
@@ -21,6 +26,8 @@ const others: Record<string, Record<string, unknown>> = {
 // The conversations whose turn cannot start.
 const unreachable = new Set<string>()
 let reopened = 0
+// The owner's private chats with the Bot, as find returns them.
+let ownerChats: Record<string, unknown>[] = [{ sessionId: 'chan-1', userId: 'owner' }]
 
 useDb({
   db: (() => ({
@@ -30,6 +37,7 @@ useDb({
 
         return { matchedCount }
       },
+      find: () => ({ toArray: async () => ownerChats }),
     }),
   })) as unknown as typeof dbActual.db,
 })
@@ -38,23 +46,21 @@ useAgentDb({
   getConversationBySessionId: async (sessionId) =>
     ({ sessionId, userId: 'owner', teamId: 't1', ...others[sessionId] }) as never,
   appendConversationMessages: async ({ sessionId, messages }) => {
-    const [message] = messages as {
-      parts: { text: string }[]
-      metadata: { sender: { id: string } }
-    }[]
+    channelRecords.push({ sessionId, messages: messages as Record<string, unknown>[] })
 
-    channelRecords.push({
-      sessionId,
-      texts: message!.parts.map((part) => part.text),
-      sender: message!.metadata.sender.id,
-    })
+    return true
   },
   bumpConversationActivity: async () => {},
 })
 useConversationTurn({
   startConversationTurn: async (data, _target, text, _source, metadata) => {
     if (unreachable.has(data.targetSessionId)) throw new Error('runtime offline')
-    turns.push({ text, sender: metadata?.sender.id ?? '', session: data.targetSessionId })
+    turns.push({
+      text,
+      sender: metadata?.sender.id ?? '',
+      session: data.targetSessionId,
+      answers: data.answers as Record<string, unknown> | undefined,
+    })
 
     return { status: 'started' as const, run: Promise.resolve(undefined) }
   },
@@ -64,6 +70,7 @@ const { answerDecision, dismissDecision } = await import('./decision-answer')
 
 const ask = (extra: Record<string, unknown> = {}, conversation: Record<string, unknown> = {}) =>
   ({
+    title: 'Scribe',
     ...conversation,
     sessionId: 'bot',
     userId: 'owner',
@@ -89,6 +96,7 @@ beforeEach(() => {
   channelRecords.length = 0
   unreachable.clear()
   reopened = 0
+  ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
 })
 
 test('an answer wakes the asking agent with the card and the answer, and sends no message', async () => {
@@ -112,31 +120,123 @@ test('an answer wakes the asking agent with the card and the answer, and sends n
   expect(channelRecords).toEqual([])
 })
 
-test('a question asked in a channel is recorded there without waking it, and the agent replies there', async () => {
+test("a question that names a channel other than the owner's chat with the Bot records nothing there", async () => {
+  // Asked before questions went only to the owner's chat: the channel others read is not told.
+  await answerDecision({
+    conversation: ask({ channelId: 'team-room' }),
+    requestId: 'q1',
+    answer: { choices: ['us-east'], answeredIn: 'inbox' },
+    actor,
+    teamId: 't1',
+  })
+  expect(channelRecords).toEqual([])
+  expect(turns).toHaveLength(1)
+  expect(turns[0]!.session).toBe('bot')
+  // Nor does the Bot speak or get reminded there.
+  expect(turns[0]!.answers).toMatchObject({ id: 'q1' })
+  expect(turns[0]!.answers).not.toHaveProperty('channelId')
+
+  // A dismissed one alike.
+  await dismissDecision({
+    conversation: ask({ channelId: 'team-room' }),
+    requestId: 'q1',
+    actor,
+    teamId: 't1',
+  })
+  expect(turns[1]!.answers).not.toHaveProperty('channelId')
+
+  // Nor when that chat has since been opened to the team.
+  ownerChats = []
+  await answerDecision({
+    conversation: ask({ channelId: 'chan-1' }),
+    requestId: 'q1',
+    answer: { choices: ['us-east'], answeredIn: 'inbox' },
+    actor,
+    teamId: 't1',
+  })
+  expect(channelRecords).toEqual([])
+})
+
+test("a question asked in a channel gets the answerer's replies there, one per question, waking no one", async () => {
   await answerDecision({
     conversation: ask({
       channelId: 'chan-1',
       questions: [{ question: 'Which regions?' }, { question: 'Keep the old cluster?' }],
     }),
     requestId: 'q1',
-    answer: { questions: [{ choices: ['us-east'] }, { text: 'Keep it a week' }] },
-    actor,
+    answer: {
+      questions: [{ choices: ['us-east'] }, { text: 'Keep it a week' }],
+      answeredIn: 'inbox',
+    },
+    actor: { ...actor, avatarURL: 'https://avatars.githubusercontent.com/u/1' },
     teamId: 't1',
   })
 
-  expect(channelRecords).toEqual([
-    {
-      sessionId: 'chan-1',
-      texts: [
-        'Yuanlin answered: Which regions? → us-east',
-        'Yuanlin answered: Keep the old cluster? → Keep it a week',
-      ],
-      sender: 'nuphos:decision',
-    },
-  ])
-  // One wake, the asking agent's: the record itself wakes no one.
+  expect(channelRecords).toHaveLength(1)
+  const [record] = channelRecords
+
+  expect(record!.sessionId).toBe('chan-1')
+  expect(record!.messages).toHaveLength(2)
+  record!.messages.forEach((message, index) => {
+    const metadata = message.metadata as Record<string, unknown>
+
+    expect(message).toMatchObject({
+      role: 'user',
+      parts: [{ type: 'text', text: ['us-east', 'Keep it a week'][index] }],
+    })
+    expect(metadata).toMatchObject({
+      version: 1,
+      source: 'nuphos',
+      sender: {
+        type: 'user',
+        id: 'owner',
+        displayName: 'Yuanlin',
+        avatarURL: 'https://avatars.githubusercontent.com/u/1',
+      },
+      replyTo: {
+        authorName: 'Scribe',
+        text: ['Which regions?', 'Keep the old cluster?'][index],
+      },
+      answeredIn: 'inbox',
+      requestId: 'q1',
+    })
+    expect((metadata.replyTo as Record<string, unknown>).id).toBeUndefined()
+  })
+  // The answerer's own posts, kept as they were written.
+  const { parseMessageMetadata } = await import('./message-metadata')
+
+  expect(parseMessageMetadata(record!.messages[0]!.metadata)).toMatchObject({
+    answeredIn: 'inbox',
+    requestId: 'q1',
+  })
+  // One wake, the asking agent's: the posts themselves wake no one.
   expect(turns).toHaveLength(1)
-  expect(turns[0]!.text).toContain('reply there with channel_post')
+  // The notice names no place to post: a channel can be external, its members customers.
+  expect(turns[0]!.text).not.toContain('channel_post')
+  expect(turns[0]!.text).toContain('Continue the task with this answer.')
+})
+
+test('an answer given on its card in the chat is a reply that names no Inbox', async () => {
+  await answerDecision({
+    conversation: ask({ channelId: 'chan-1' }),
+    requestId: 'q1',
+    answer: { choices: ['us-east', 'eu-west'] },
+    actor: teammate,
+    teamId: 't1',
+  })
+
+  expect(channelRecords[0]!.messages).toHaveLength(1)
+  expect(channelRecords[0]!.messages[0]).toMatchObject({
+    parts: [{ type: 'text', text: 'us-east, eu-west' }],
+    metadata: {
+      sender: { type: 'user', id: 'u2', displayName: 'Sam' },
+      replyTo: { authorName: 'Scribe', text: 'Which regions?' },
+    },
+  })
+  const metadata = channelRecords[0]!.messages[0]!.metadata as Record<string, unknown>
+
+  expect(metadata.requestId).toBe('q1')
+  expect(metadata).not.toHaveProperty('answeredIn')
 })
 
 test("a teammate's answer is told apart from the owner's", async () => {
@@ -154,7 +254,13 @@ test("a teammate's answer is told apart from the owner's", async () => {
 })
 
 test('a secret or a connection is never answered with text here', async () => {
-  for (const asked of [{ category: 'credential' }, { category: 'integration', providers: ['gcp'] }])
+  for (const asked of [
+    // With no options a credential question asks for the value itself.
+    { category: 'credential', options: undefined },
+    { category: 'credential', secretName: 'API_KEY', options: undefined },
+    { category: 'credential', secretName: 'API_KEY' },
+    { category: 'integration', providers: ['gcp'] },
+  ])
     await expect(
       answerDecision({
         conversation: ask(asked),
@@ -308,6 +414,18 @@ test('credential-category status choices can be answered without entering a secr
   expect(turns).toHaveLength(1)
 })
 
+test('a credential question with options is answered in words too, as with Other…', async () => {
+  await answerDecision({
+    conversation: ask({ category: 'credential', options: ['Signed in', 'Later'] }),
+    requestId: 'q1',
+    answer: { text: 'Use the other Codex for now' },
+    actor,
+    teamId: 't1',
+  })
+  expect(turns).toHaveLength(1)
+  expect(turns[0]!.text).toContain('Use the other Codex for now')
+})
+
 test('credential status choices cannot smuggle typed text or an unknown choice', async () => {
   for (const answer of [
     { choices: ['not an option'] },
@@ -337,4 +455,44 @@ test('a masked secret card cannot be answered by selecting a status option', asy
     }),
   ).rejects.toThrow('its own card')
   expect(turns).toHaveLength(0)
+})
+
+test("a computer card's I'm done says how long the desktop was held", async () => {
+  const takenOverAt = new Date(Date.now() - 185_000)
+
+  await answerDecision({
+    conversation: ask({ category: 'computer', options: ["I'm done", 'Skip'], takenOverAt }),
+    requestId: 'q1',
+    answer: { choices: ["I'm done"] },
+    actor,
+    teamId: 't1',
+  })
+
+  expect(turns[0]!.text).toContain("- Which regions? → I'm done (handed back after 3m 5s)")
+})
+
+test('a skipped computer card, or one nobody took over, is told as answered', async () => {
+  const { withHandBack } = await import('./decision-answer')
+  const request = { category: 'computer', takenOverAt: new Date(0) } as never
+
+  expect(withHandBack(request, { choices: ['Skip'] }, new Date(5_000))).toEqual({
+    choices: ['Skip'],
+  })
+  expect(
+    withHandBack({ category: 'computer' } as never, { choices: ["I'm done"] }, new Date(5_000)),
+  ).toEqual({ choices: ["I'm done"] })
+  expect(
+    withHandBack({ category: 'approval', takenOverAt: new Date(0) } as never, {
+      choices: ["I'm done"],
+    }),
+  ).toEqual({ choices: ["I'm done"] })
+})
+
+test('a hold reads in seconds, minutes or hours', async () => {
+  const { heldFor } = await import('./decision-answer')
+
+  expect(heldFor(45_400)).toBe('45s')
+  expect(heldFor(185_000)).toBe('3m 5s')
+  expect(heldFor(3_725_000)).toBe('1h 2m')
+  expect(heldFor(-10)).toBe('0s')
 })

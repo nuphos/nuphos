@@ -3,14 +3,14 @@ import { useState } from 'react'
 
 import { runtimeAllows } from '../../../lib/runtimeExecution'
 
-import { clearAgentMenuRequest, useAgentMenuRequested } from './agentMenuRequest'
 import { AttachmentChips } from './composerAttachments'
 import { ComposerEditor, ComposerSendControls, ComposerTools } from './composerControls'
+import { ComposerOverlays } from './ComposerOverlays'
 import { BypassControlMenu, ComposerAttachmentMenu } from './composerMenus'
 import { CredentialSelectorButton } from './CredentialSelectorButton'
 import { ModelSelector } from './ModelSelector'
 import { runtimeSendRefusal } from './queuedAutoSend'
-import { AgentStatusBanner, ReadOnlyConversationNotice } from './ReadOnlyNotice'
+import { ReadOnlyConversationNotice } from './ReadOnlyNotice'
 import { runtimeControlSendBlock, shouldSwitchAgent } from './runtimeControlSignOut'
 import { RuntimeSelector } from './RuntimeSelector'
 import { useComposerActions } from './useComposerActions'
@@ -60,6 +60,8 @@ export function Composer({
   promptSuggestion,
   recall,
   agentMenu,
+  queued,
+  aboveStatus,
 }: {
   variant?: 'compact' | 'hero'
   newChat?: boolean // a new chat fixes an unusable agent by picking another
@@ -79,24 +81,22 @@ export function Composer({
   modelSession?: ModelSession
   /** Model settings for a conversation that does not exist yet. */
   newConversationModelControl?: ReactNode
-  /** Authorization-mode picker for this conversation (Auto Mode ↔ Bypass
-   *  Permissions) — absent when the conversation has no session yet. */
-  bypassControl?: { active: boolean; onSelect: (bypass: boolean) => void }
+  /** Auto Mode ↔ Bypass Permissions picker; absent while the conversation has no session. */
+  bypassControl?: { active: boolean | undefined; onSelect: (bypass: boolean) => void }
   pendingSeed?: AgentPromptSeed | null
   onSeedConsumed?: () => void
   autoFocus?: boolean
   /** Docked sidebar variant: matches the left content card's larger radius. */
   sidebar?: boolean
-  // Panel-level drag-and-drop: the whole chat panel is the drop zone.
-  // The composer publishes an "attach these dropped files" handler here so the
-  // panel can route a drop to whichever composer is currently visible.
+  // Panel-level drag-and-drop: the whole chat panel is the drop zone, and the composer publishes
+  // its attach handler here so the panel routes a drop to whichever composer is visible.
   dropRegisterRef?: { current: ((dt: DataTransfer) => void) | null }
   /** Where this composer's unsent text is kept; see composerDraftKey. */
   draftKey?: string
   /** Continue a local Claude Code / Codex session on the selected agent. Only
    *  the new-conversation composer has one; elsewhere the session list keeps
    *  attaching the log as a file. */
-  onImportSession?: (session: LocalAgentSessionInfo) => void
+  onImportSession?: (session: LocalAgentSessionInfo, withChildren?: boolean) => void
   /** Turns on @teammate mentions; with a session, mentioned outsiders get an
    *  invite prompt after sending. */
   mentionScope?: Parameters<typeof useComposerMentions>[2]
@@ -104,7 +104,8 @@ export function Composer({
   promptSuggestion?: string | null
   recall?: ComposerRecall
   agentMenu?: [boolean, (open: boolean) => void] // the panel's, for a failed turn's Switch runtime
-}) {
+  queued?: ReactNode // what waits to send: under the banners above the composer, not behind them
+} & Pick<Parameters<typeof ComposerOverlays>[0], 'aboveStatus'>) {
   // A transport never authorizes execution or a client-owned follow-up queue.
   const streaming = false
   // Queued and sent later, not refused, unless it never will be (an outdated runtime): say why.
@@ -113,14 +114,16 @@ export function Composer({
   const modelControl = useSessionConfig(
     modelSession,
     runtimeState ? !runtimeAllows(runtimeState, 'send') : streaming,
+    true,
   )
   const hero = variant === 'hero'
   const agentSendBlock = runtimeControlSendBlock(runtimeControl)
   const ownAgentMenu = useState(false) // the banner can open it
   const [agentMenuOpen, setAgentMenuOpen] = agentMenu ?? ownAgentMenu
-  const agentMenuRequested = useAgentMenuRequested(runtimeControl?.sessionId)
   const switchAgent =
-    newChat || shouldSwitchAgent(runtimeControl) ? () => setAgentMenuOpen(true) : undefined
+    newChat || (!runtimeControl?.statusOnly && shouldSwitchAgent(runtimeControl))
+      ? () => setAgentMenuOpen(true)
+      : undefined
   const sendBlocked = Boolean(runtimeSendBlock ?? agentSendBlock) || modelControl.saving
   const state = useComposerState({
     hero,
@@ -138,7 +141,7 @@ export function Composer({
     state.ref,
     state.composingRef,
     state.syncEmpty,
-    modelSession && !modelSession.lockedHint && modelControl.data?.status !== 'unsupported'
+    modelSession && modelControl.data?.status !== 'unsupported'
       ? () => modelControl.setOpen(true)
       : undefined,
     { commands: runtimeState?.commands, runtimeId: runtimeControl?.value?.id },
@@ -169,9 +172,10 @@ export function Composer({
       )}
     >
       <div className="relative w-full">
-        {!readOnly && runtimeControl && (
-          <AgentStatusBanner control={runtimeControl} hero={hero} onSwitchAgent={switchAgent} />
-        )}
+        <ComposerOverlays
+          {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}
+        />
+        {queued}
         <div
           className={clsx(
             'relative',
@@ -252,25 +256,17 @@ export function Composer({
                 <CredentialSelectorButton {...credentialSelector} hero={hero} personalIdentity />
               )}
               {bypassControl && <BypassControlMenu bypassControl={bypassControl} hero={hero} />}
-              {runtimeControl && (
+              {runtimeControl && !runtimeControl.statusOnly && (
                 <RuntimeSelector
                   {...runtimeControl}
-                  menuOpen={agentMenuOpen || agentMenuRequested}
-                  onMenuOpenChange={(open) => {
-                    setAgentMenuOpen(open)
-                    if (!open) clearAgentMenuRequest()
-                  }}
+                  menuOpen={agentMenuOpen}
+                  onMenuOpenChange={setAgentMenuOpen}
                   hero={hero}
                 />
               )}
             </ComposerTools>
             {modelSession ? (
-              <ModelSelector
-                control={modelControl}
-                disabled={readOnly || Boolean(modelSession.lockedHint)}
-                disabledHint={modelSession.lockedHint}
-                hero={hero}
-              />
+              <ModelSelector control={modelControl} disabled={readOnly} hero={hero} />
             ) : (
               newConversationModelControl
             )}

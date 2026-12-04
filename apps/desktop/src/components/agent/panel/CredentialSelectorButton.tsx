@@ -1,10 +1,13 @@
 import clsx from 'clsx'
-import { Laptop, Loader2, Shield, X } from 'lucide-react'
+import { ChevronRight, Laptop, Loader2, Shield, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { t } from '../../../i18n'
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from '../../ui/menu'
+import { Switch } from '../../ui/Switch'
+import { SummaryMenuRow } from '../summary/ChatSummaryRows'
 
+import { expandAll, setAll, withoutAll } from './allSelection'
 import { allCredentialAccess, emptyCredentialAccess } from './credentialAccess'
 import { buildDeviceCredentialSections, selectAllDevices, shownDevices } from './credentialSections'
 import { countSelectedCredentials, countTotalCredentials } from './credentialSelectorButtonCounts'
@@ -19,6 +22,8 @@ type SelectorProps = CredentialSelectorControl & {
   positionerClassName?: string
   /** Offer the member's Personal Credentials as an identity per provider (composer only). */
   personalIdentity?: boolean
+  /** Two rows of a details panel, each opening its picker under it, instead of composer chips. */
+  asRow?: boolean
 }
 
 export function CredentialSelectorButton(props: SelectorProps) {
@@ -32,17 +37,22 @@ export function CredentialSelectorButton(props: SelectorProps) {
 
 function SelectionButton({
   options,
-  value,
+  value: stored,
   saving,
   unseen,
   onOpen,
-  onChange,
+  onChange: save,
   hero,
   positionerClassName,
   personalIdentity,
+  asRow,
   devices,
 }: SelectorProps & { devices: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const flag = devices ? 'allDevices' : 'allCredentials'
+  const all = Boolean(stored[flag])
+  const value = expandAll(stored, options)
+  const onChange = (next: typeof value) => save(withoutAll(next, flag))
   const personal = usePersonalCredentials(Boolean(personalIdentity) && !devices && menuOpen)
   const listedDevices = shownDevices(options.devices, value.deviceIds)
   // The member's own GitHub / Linear rows count like the credentials beside them.
@@ -52,14 +62,28 @@ function SelectionButton({
     : countSelectedCredentials(value, options) + rows.filter((row) => row.checked).length
   const totalCount = devices ? listedDevices.length : countTotalCredentials(options) + rows.length
   const sections = useCredentialSections(options)
+  // Under "All" a new option is already in.
   const hasNew =
+    !all &&
     unseen !== undefined &&
     (devices
       ? listedDevices.some((device) => unseen.deviceIds.includes(device.deviceId))
       : countSelectedCredentials(unseen) > 0)
   const title = devices ? t('Computers') : t('Credentials')
+  const shownCount = all ? t('All') : selectedCount
   const Icon = devices ? Laptop : Shield
   const iconSize = devices ? 'h-4 w-4' : 'h-3.5 w-3.5'
+  const hint = hasNew
+    ? t('{title} ({selected}/{total} selected) · new options available', {
+        title,
+        selected: selectedCount,
+        total: totalCount,
+      })
+    : t('{title} ({selected}/{total} selected)', {
+        title,
+        selected: selectedCount,
+        total: totalCount,
+      })
   const changeAll = (select: boolean) => {
     const next = select ? allCredentialAccess(options) : emptyCredentialAccess()
 
@@ -69,6 +93,9 @@ function SelectionButton({
         : {
             ...next,
             deviceIds: value.deviceIds,
+            // Custom remote MCP servers stay opt-in: Select all never enables unselected
+            // servers (keeping any already opted in), while Clear all clears them.
+            mcpServerIds: select ? value.mcpServerIds : [],
             // Where own rows show, they follow Select all / Clear all like every other row.
             ...(personalIdentity
               ? setAllPersonal(value, rows, select)
@@ -88,42 +115,44 @@ function SelectionButton({
         if (open) onOpen()
       }}
     >
-      <MenuTrigger
-        className={clsx(
-          'relative flex flex-shrink-0 items-center justify-center gap-1.5 transition-colors text-secondary hover:text-main hover:bg-state-hover data-[popup-open]:bg-state-selected data-[popup-open]:text-main',
-          hero ? 'h-8 min-w-8 rounded-full px-2' : 'h-7 min-w-7 rounded-md px-1.5',
-        )}
-        title={
-          hasNew
-            ? t('{title} ({selected}/{total} selected) · new options available', {
-                title,
-                selected: selectedCount,
-                total: totalCount,
-              })
-            : t('{title} ({selected}/{total} selected)', {
-                title,
-                selected: selectedCount,
-                total: totalCount,
-              })
-        }
-        aria-label={title}
-      >
-        <Icon className={iconSize} strokeWidth={devices ? 1.75 : 2} />
-        {/* A plain count, not a badge: nothing here waits on the person.
-            Nothing to pick yet: a "0" reads as a warning, not a count. */}
-        {totalCount > 0 && (
-          <span className="text-[11.5px] leading-none tabular-nums">{selectedCount}</span>
-        )}
-        {hasNew && (
-          <span
-            aria-hidden
-            className="absolute -left-0.5 -top-0.5 h-2 w-2 rounded-full bg-action-primary"
-          />
-        )}
-      </MenuTrigger>
+      {asRow ? (
+        <SummaryMenuRow
+          title={hint}
+          icon={<Icon className="size-3.5" strokeWidth={1.8} />}
+          label={title}
+          note={
+            <span className="flex items-center gap-0.5 tabular-nums">
+              {shownCount}
+              <ChevronRight className="size-3.5" strokeWidth={1.8} />
+            </span>
+          }
+        />
+      ) : (
+        <MenuTrigger
+          className={clsx(
+            'relative flex flex-shrink-0 items-center justify-center gap-1.5 transition-colors text-secondary hover:text-main hover:bg-state-hover data-[popup-open]:bg-state-selected data-[popup-open]:text-main',
+            hero ? 'h-8 min-w-8 rounded-full px-2' : 'h-7 min-w-7 rounded-md px-1.5',
+          )}
+          title={hint}
+          aria-label={title}
+        >
+          <Icon className={iconSize} strokeWidth={devices ? 1.75 : 2} />
+          {/* A plain count, not a badge: nothing here waits on the person.
+              Nothing to pick yet: a "0" reads as a warning, not a count. */}
+          {totalCount > 0 && (
+            <span className="text-[11.5px] leading-none tabular-nums">{shownCount}</span>
+          )}
+          {hasNew && (
+            <span
+              aria-hidden
+              className="absolute -left-0.5 -top-0.5 h-2 w-2 rounded-full bg-action-primary"
+            />
+          )}
+        </MenuTrigger>
+      )}
       <MenuContent
-        side="top"
-        align="start"
+        side={asRow ? 'bottom' : 'top'}
+        align={asRow ? 'end' : 'start'}
         className="w-[340px]"
         positionerClassName={positionerClassName}
       >
@@ -131,9 +160,12 @@ function SelectionButton({
           <Icon className={clsx(iconSize, 'text-tertiary')} strokeWidth={devices ? 1.575 : 1.8} />
           <div className="min-w-0 flex-1">
             <div className="text-[12.5px] text-main">{title}</div>
-            <div className="text-[11.5px] text-tertiary">
-              {t('{selected}/{total} selected', { selected: selectedCount, total: totalCount })}
-            </div>
+            {/* Under All the switch below already says so. */}
+            {!all && (
+              <div className="text-[11.5px] text-tertiary">
+                {t('{picked} of {total} selected', { picked: selectedCount, total: totalCount })}
+              </div>
+            )}
           </div>
           {saving && (
             <Loader2
@@ -158,6 +190,20 @@ function SelectionButton({
           </div>
         )}
         {totalCount > 0 && (
+          <label className="px-2 pb-1.5 flex items-center gap-2 text-[12px] text-main">
+            <span className="min-w-0 flex-1">
+              <span className="block">{devices ? t('All computers') : t('All credentials')}</span>
+              <span className="block text-[11.5px] text-tertiary">
+                {devices
+                  ? t('Includes computers added later.')
+                  : t('Includes credentials added later.')}
+              </span>
+            </span>
+            <Switch checked={all} onChange={(on) => save(setAll(stored, options, flag, on))} />
+          </label>
+        )}
+        {/* All has nothing to pick: the list shows once the switch is off. */}
+        {totalCount > 0 && !all && (
           <div className="px-2 pb-1.5 mb-1 flex items-center gap-2 border-b border-line-control/60">
             <button
               type="button"
@@ -178,9 +224,10 @@ function SelectionButton({
             </button>
           </div>
         )}
-        {devices ? (
+        {devices && !all && (
           <DeviceOptions options={options} value={value} unseen={unseen} onChange={onChange} />
-        ) : (
+        )}
+        {!devices && !all && (
           <CredentialSelectorSectionList
             sections={sections}
             value={value}

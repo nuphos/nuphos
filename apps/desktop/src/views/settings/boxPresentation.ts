@@ -1,5 +1,5 @@
 import { t } from '../../i18n/index.ts'
-import { AGENT_PROVIDER } from '../../types/runtime.ts'
+import { agentProvider } from '../../types/runtime.ts'
 
 import { agentName, canManage } from './agentPresentation.ts'
 
@@ -50,43 +50,9 @@ export function providerPause(device: AgentDevice): string | undefined {
     : undefined
 }
 
-/** Shown when the backend gives no reason, e.g. an older backend without the route. */
-const REMOVE_FALLBACK = t('Could not remove it. Update Nuphos and try again.')
-
 /** Only the owner removes a machine; a list without the access field is the viewer's own. */
 export function isOwner(device: Pick<AgentDevice, 'access'>): boolean {
   return device.access === undefined || device.access === 'owner'
-}
-
-/**
- * How its owner removes a machine: a Box is deleted, any time; a computer is only forgotten once
- * offline, since online it would register again.
- */
-export function removal(device: AgentDevice) {
-  if (device.box)
-    return {
-      allowed: isOwner(device),
-      title: t('Delete {name}?', { name: device.label }),
-      action: t('Delete'),
-      confirm: t('Delete computer'),
-      error: t('Could not delete computer'),
-      fallback: REMOVE_FALLBACK,
-      description: t(
-        "This permanently deletes the computer, its files and its runtimes' sign-ins, and stops agents running on it. Your agent history stays in Nuphos.",
-      ),
-    }
-
-  return {
-    allowed: isOwner(device) && !device.online,
-    title: t('Remove {name}?', { name: device.label }),
-    action: t('Remove computer'),
-    confirm: t('Remove computer'),
-    error: t('Could not remove computer'),
-    fallback: REMOVE_FALLBACK,
-    description: t(
-      'This removes the computer and its runtimes from Nuphos. Opening Nuphos on it registers it again. Your agent history stays in Nuphos.',
-    ),
-  }
 }
 
 /** What a Box's state allows besides Delete, which is always there. */
@@ -165,12 +131,35 @@ export function accessHint(device: AgentDevice): string | null {
   return t('Shared with {n}', { n: access.userIds.length })
 }
 
-/** Boxes that were creating and are gone: #355 drops a Box whose machine could not be made. */
-export function vanishedBoxes(previous: AgentDevice[], next: AgentDevice[]): BoxDevice[] {
+/** What a Box that could not be made says: nothing is left behind, so creating it again works. */
+export function boxSetupFailed(label: string): { title: string; description: string } {
+  return {
+    title: t('Computer setup failed'),
+    description: t('{name} could not start and was removed. Try creating it again.', {
+      name: label,
+    }),
+  }
+}
+
+/** Boxes this window asked to delete: their leaving the list is no failure. */
+export const deletedBoxIds = new Set<string>()
+
+/**
+ * Boxes that were being set up and are gone: #355 drops a Box whose machine could not be
+ * made, or whose host never joined.
+ */
+export function vanishedBoxes(
+  previous: AgentDevice[],
+  next: AgentDevice[],
+  deleted: ReadonlySet<string> = deletedBoxIds,
+): BoxDevice[] {
   const ids = new Set(next.map((device) => device.deviceId))
 
   return boxes(previous).filter(
-    (device) => device.box.state === 'creating' && !ids.has(device.deviceId),
+    (device) =>
+      setupStates.has(device.box.state) &&
+      !ids.has(device.deviceId) &&
+      !deleted.has(device.deviceId),
   )
 }
 
@@ -190,7 +179,7 @@ export function agentNameTaken(agents: RuntimeInstance[], name: string): boolean
 
 /** A new agent's name: its provider's, numbered past the ones this machine already has. */
 export function defaultAgentName(agents: RuntimeInstance[], provider: LocalAgentProvider): string {
-  const base = AGENT_PROVIDER[provider].label
+  const base = agentProvider(provider).label
   const named = (n: number) => (n === 1 ? base : `${base} ${String(n)}`)
   let n = 1
 
@@ -239,7 +228,7 @@ export const BOX_PLANS = [
     usdPerMonth: 20,
     example: t('e.g. one 4 vCPU computer'),
     perks: [
-      t('Your agents keep working while your laptop sleeps'),
+      t('Your Bots and tasks keep working while your laptop sleeps'),
       t('A full desktop in every computer'),
     ],
   },
@@ -259,14 +248,15 @@ export const BOX_PLANS = [
     vcpus: 24,
     usdPerMonth: 100,
     example: t('e.g. three 8 vCPU build computers at once'),
-    perks: [t('Many agents working in parallel'), t('Computers for the whole team at once')],
+    perks: [t('Many tasks working in parallel'), t('Computers for the whole team at once')],
   },
 ]
 
 /**
  * Sessions a Box of `memMiB` runs at once: 2 GiB for the system, the host and the Box's
- * own desktop, then 1.75 GiB a session (an agent of ~180–300 MB plus the desktop
- * it may start: Xvnc, XFCE and Chromium). 8 GiB → 3, 16 GiB → 8.
+ * one desktop (Xvnc, XFCE and Chromium), which every session shares, then 1.75 GiB a
+ * session: an agent of ~180–300 MB, plus the room a desktop of its own took before
+ * sessions shared one (#5547), so the count errs low. 8 GiB → 3, 16 GiB → 8.
  */
 export function boxSessions(memMiB: number): number {
   return Math.max(1, Math.floor((memMiB - 2048) / 1792))
@@ -276,21 +266,20 @@ export function boxSessions(memMiB: number): number {
 const SIZE_TIERS = [
   { upTo: 2, name: t('Small'), use: t('Light tasks') },
   { upTo: 6, name: t('Medium'), use: t('Everyday work') },
-  { upTo: Infinity, name: t('Large'), use: t('Heavy builds') },
+  { upTo: 8, name: t('Large'), use: t('Heavy builds') },
+  { upTo: Infinity, name: t('Extra large'), use: t('Parallel builds') },
 ]
 
 const sessionCount = (n: number) =>
-  n === 1 ? t('Up to 1 agent at once') : t('Up to {n} agents at once', { n })
+  n === 1 ? t('Up to 1 task at once') : t('Up to {n} tasks at once', { n })
 
-/** The sizes instabox offers, named by vCPU: up to 2 Small, up to 6 Medium, more Large. */
+/** The sizes instabox offers, named by vCPU: up to 2 Small, up to 6 Medium, up to 8 Large, more Extra large. */
 export function boxSizeChoices(sizes: { vcpus: number; memMiB: number }[]) {
   return sizes.map(({ vcpus, memMiB }) => {
-    // 0 Small, 1 Medium, 2 Large; also how many slabs its glyph fills, less one.
     const tier = SIZE_TIERS.findIndex((size) => vcpus <= size.upTo)
 
     return {
       vcpus,
-      tier,
       name: SIZE_TIERS[tier].name,
       spec: `${String(vcpus)} vCPU · ${String(memMiB / 1024)} GiB`,
       use: SIZE_TIERS[tier].use,

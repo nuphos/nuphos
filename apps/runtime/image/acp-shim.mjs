@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Nuphos layer for agents that ship their own ACP server (Grok Build, Google
-// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness), and for Pi behind the pi-acp
+// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy), and for Pi behind the pi-acp
 // adapter. Claude Code and Codex get this layer by patching their Node adapters;
 // a native binary cannot be patched, so this process sits in front of it instead and
 // passes every frame through, except where a Nuphos session needs something:
@@ -8,23 +8,31 @@
 // - The conversation's environment. OpenAB starts one agent process per session, so
 //   the agent is respawned once with the session's env and CLI home before its first
 //   session/new, load or resume. The agent's own login stays in the runtime home.
+//   A Cursor agent OpenAB keeps warm for the next session takes the env in place instead.
 // - The team's skills, the runtime defaults and the MCP credential bridge, exactly as
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { lstatSync, mkdirSync, symlinkSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
+import { openCodeEndpoint, openCodeRefusal } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
+import { nuphosProcessDeathMessage } from './process-death.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
 import { nuphosSessionHomeEnv } from './session-home.mjs'
 
 export const SESSION_META = 'ai.nuphos/session'
+// The env OpenAB gives a session's process at spawn, sent here when it hands the session a
+// process it started earlier (`[pool] prewarm`).
+export const SPAWN_ENV_META = 'ai.nuphos/spawnEnv'
+const ADOPT_PRELOAD = new URL('./agent-adopt.mjs', import.meta.url).href
 
 // Same principal-scoped keys the Codex adapter forwards; nothing else in the
 // session's env reaches the agent.
@@ -35,6 +43,7 @@ const SESSION_ENV = new Set([
   'TEAM',
   'NUPHOS_SESSION_ID',
   'NUPHOS_SESSION_ACTOR',
+  'NUPHOS_SESSION_HOME_EPOCH',
   'NUPHOS_PLAN_API_BASE',
   'NUPHOS_PLAN_API_TOKEN',
   // The backend clears these for a selected connector, so the runtime's own do
@@ -49,6 +58,7 @@ const SESSION_ENV = new Set([
 
 export const PROVIDERS = {
   grok: {
+    name: 'Grok Build',
     // --no-leader keeps tools in this process, so they run with this session's env
     // rather than in a leader shared by every conversation.
     command: ['grok', 'agent', '--no-leader', 'stdio'],
@@ -60,6 +70,7 @@ export const PROVIDERS = {
     instruct: (meta, text) => ({ ...meta, rules: text }),
   },
   antigravity: {
+    name: 'Antigravity',
     command: (env) => [
       'agy',
       'acp',
@@ -74,6 +85,7 @@ export const PROVIDERS = {
     serialPrompts: true,
   },
   opencode: {
+    name: 'OpenCode',
     command: ['opencode', 'acp'],
     home: () => ({ OPENCODE_DISABLE_AUTOUPDATE: '1' }),
     // OpenCode keeps its login (auth.json) and its sessions in XDG_DATA_HOME/opencode,
@@ -85,8 +97,11 @@ export const PROVIDERS = {
     instruct: null,
     // A prompt sent while a turn runs joins that turn instead of starting its own.
     serialPrompts: true,
+    // A refused turn never ends on its own: see opencode-session.mjs.
+    refusal: true,
   },
   hermes: {
+    name: 'Hermes Agent',
     command: ['hermes', 'acp'],
     // A profile, and so a background daemon, of the session home's own: see hermes-session.mjs.
     home: (runtimeHome, sessionHome) => ({
@@ -97,6 +112,7 @@ export const PROVIDERS = {
     serialPrompts: true,
   },
   dsh: {
+    name: 'DeepSeek Harness',
     command: ['dsh', '--profile', 'acp'],
     // Its login (.credentials.yaml), profiles and sessions, in the runtime home.
     home: (runtimeHome) => ({ DSH_HOME: join(runtimeHome, '.dsh') }),
@@ -106,7 +122,40 @@ export const PROVIDERS = {
     // loads, so a load is sent as a resume.
     loadAsResume: true,
   },
+  cursor: {
+    name: 'Cursor',
+    // `cursor-agent`, not its shorter name `agent`, which other CLIs also install.
+    command: ['cursor-agent', 'acp'],
+    // Its login as a file (cursor-login.mjs), not in a keychain every home shares.
+    home: () => ({ AGENT_CLI_CREDENTIAL_STORE: 'file' }),
+    // The login and settings: ~/.cursor on macOS, ~/.config/cursor elsewhere.
+    shared: ['.cursor', join('.config', 'cursor')],
+    instruct: null,
+    serialPrompts: true,
+    // Its first session/new in a process waits seconds on Cursor's backend, the next ones do not.
+    warm: true,
+  },
+  codebuddy: {
+    name: 'CodeBuddy',
+    command: ['codebuddy', '--acp'],
+    home: () => ({}),
+    // Its login file (codebuddy-login.mjs), always under the OS home, never XDG's directories.
+    shared: [
+      join(
+        process.platform === 'darwin'
+          ? join('Library', 'Application Support')
+          : join('.local', 'share'),
+        'CodeBuddyExtension',
+        'Data',
+        'Public',
+        'auth',
+      ),
+    ],
+    instruct: null,
+    serialPrompts: true,
+  },
   pi: {
+    name: 'Pi',
     // Pi speaks its own RPC, not ACP: pi-acp, installed beside this file, runs the CLI.
     adapter: true,
     command: [
@@ -196,6 +245,15 @@ export function sessionState(sessionId, state) {
   }
 }
 
+// ACP lets a select group its choices (DeepSeek Harness groups models by provider), but
+// OpenAB and Nuphos read one list, so the groups' choices are lifted into it.
+function ungroup(configOptions) {
+  if (!Array.isArray(configOptions)) return
+  for (const option of configOptions)
+    if (Array.isArray(option?.options))
+      option.options = option.options.flatMap((choice) => choice?.options ?? [choice])
+}
+
 function toolUpdate(sessionId, toolCallId, status, meta) {
   return {
     jsonrpc: '2.0',
@@ -207,6 +265,31 @@ function toolUpdate(sessionId, toolCallId, status, meta) {
   }
 }
 
+// The agent and every process under it, by name and age only: never their arguments.
+export function processTree(
+  root,
+  list = () => execFileSync('ps', ['-A', '-o', 'pid=,ppid=,etime=,comm='], { encoding: 'utf8' }),
+) {
+  let rows
+  try {
+    rows = list()
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/))
+      .filter((fields) => fields.length >= 4)
+      .map(([pid, ppid, age, ...name]) => ({
+        pid: Number(pid),
+        ppid: Number(ppid),
+        age,
+        name: basename(name.join(' ')),
+      }))
+  } catch {
+    return undefined
+  }
+  const tree = rows.filter((row) => row.pid === root)
+  for (let i = 0; i < tree.length; i++) tree.push(...rows.filter((row) => row.ppid === tree[i].pid))
+  return tree
+}
+
 export function instructionsBlock(text) {
   return { type: 'text', text: `<nuphos-instructions>\n${text}\n</nuphos-instructions>` }
 }
@@ -216,16 +299,31 @@ export function runShim({
   input = process.stdin,
   output = process.stdout,
   runtimeEnv = process.env,
-  spawnAgent = (command, env) =>
-    spawn(command[0], command.slice(1), {
+  spawnAgent = (command, env, handoff) => {
+    const launch = cmdShell(command[0], command.slice(1))
+
+    return spawn(launch.file, launch.args, {
       env,
-      stdio: ['pipe', 'pipe', 'inherit'],
+      stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
+      shell: launch.shell,
       windowsHide: true,
-    }),
+    })
+  },
+  platform = process.platform,
   onExit = (code) => process.exit(code),
   // How long a prompt's answer gets to close its turn upstream before the
   // turn the agent started next is released.
   settleMs = 1000,
+  // How often an open turn checks whether its provider refused it (spec.refusal), once
+  // the agent has sent nothing for the session for `refusalQuietMs`.
+  refusalPollMs = 1500,
+  refusalQuietMs = 15_000,
+  readOpenCodeRefusal = openCodeRefusal,
+  // Where a turn the agent has gone quiet in is described, and after how long (#4521).
+  log = (line) => process.stderr.write(`acp-shim: ${line}\n`),
+  stallLogMs = 300_000,
+  stallCheckMs = 60_000,
+  listProcesses,
 }) {
   const spec = PROVIDERS[provider]
   if (!spec) throw new Error(`Unknown ACP provider: ${String(provider)}`)
@@ -246,25 +344,103 @@ export function runShim({
   const tasks = new Map()
   const internal = new Map()
   const transforms = new Map()
+  // Why each prompt's provider refused it; the agent's answer to the cancel closes them.
+  const refused = new Map()
+  // When the agent last sent anything for each session.
+  const heard = new Map()
+  const activityVersion = new Map()
+  const sessionDirectories = new Map()
+  // The last frames each way and the open tool calls, structure only, for a turn that stalls.
+  const frames = []
+  const tools = new Map()
+  const stalled = new Set()
+  const trace = (from, message) => {
+    const update = message.params?.update
+    frames.push({
+      at: Date.now(),
+      from,
+      method: message.method ?? 'response',
+      kind: update?.sessionUpdate,
+      toolCallId: update?.toolCallId,
+      status: update?.status,
+    })
+    if (frames.length > 20) frames.shift()
+  }
   let initialize
   let agent
   let agentEnvironment
+  let agentEndpoint
+  let pendingInitialize
+  let restarting
   // The session home the agent was last started in; null until a session binds it.
   let boundHome = null
   let nextId = 0
+  // A warm agent's channel for the session's env (agent-adopt.mjs), until a session takes it.
+  let handoff
+  // The throwaway session that warms it: true until the agent names it. Its updates are dropped.
+  let warmSession
+  let warming
 
-  const start = (env) => {
-    agent?.kill('SIGTERM')
+  const start = async (env, withoutStatus = false) => {
+    const previous = agent
+
+    agent = undefined
+    previous?.kill('SIGTERM')
+    let endpoint
+    if (provider === 'opencode' && !withoutStatus) {
+      try {
+        endpoint = await openCodeEndpoint()
+      } catch {
+        // A missing status endpoint must not prevent an otherwise normal turn.
+      }
+    }
+    const originalEnv = env
+
+    if (endpoint) env = { ...env, OPENCODE_SERVER_PASSWORD: endpoint.password }
     // A computer running the agent locally names its own CLI, which may be off PATH.
     const [command, ...args] = typeof spec.command === 'function' ? spec.command(env) : spec.command
     // An adapter runs the CLI itself, named to it in its home's environment.
     const executable = spec.adapter ? command : env.NUPHOS_AGENT_EXECUTABLE || command
-    const child = spawnAgent([executable, ...args], env)
+    // Only the agent OpenAB starts ahead of a session, before anyone initialized it.
+    const warm =
+      spec.warm && !initialize && runtimeEnv.NUPHOS_PREWARM === '1' && platform !== 'win32'
+    const child = spawnAgent(
+      endpoint
+        ? [executable, ...args, '--hostname', '127.0.0.1', '--port', String(endpoint.port)]
+        : [executable, ...args],
+      warm
+        ? {
+            ...env,
+            NODE_OPTIONS: [env.NODE_OPTIONS, `--import ${ADOPT_PRELOAD}`].filter(Boolean).join(' '),
+            NUPHOS_ADOPT_FD: '3',
+          }
+        : env,
+      warm,
+    )
+    handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
+    agentEndpoint = endpoint
     // The agent is the session: when it ends, so does this process.
-    child.on('exit', (code) => {
-      if (agent === child) onExit(code ?? 1)
+    let initialized = false
+    child.on('exit', (code, signal) => {
+      if (agent !== child) return
+      if (endpoint && !initialized) {
+        const retry = pendingInitialize
+
+        restarting = start(originalEnv, true).then(() => {
+          if (retry && pendingInitialize === retry) send(retry)
+        })
+        void restarting.catch(() => onExit(code ?? 1))
+        return
+      }
+      if (!signal) return onExit(code ?? 1)
+      // Killed (the memory limit, most often): the turns in flight fail with the reason,
+      // as Claude Code's and Codex's do, before the output closes.
+      const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
+      for (const id of prompts.keys())
+        write({ jsonrpc: '2.0', id, error: { code: -32603, message: `Internal error: ${reason}` } })
+      output.write('', () => onExit(1))
     })
     createInterface({ input: child.stdout }).on('line', (line) => {
       if (agent !== child) return
@@ -273,6 +449,12 @@ export function runShim({
         message = JSON.parse(line)
       } catch {
         return output.write(`${line}\n`)
+      }
+      ungroup(message.result?.configOptions)
+      ungroup(message.params?.update?.configOptions)
+      if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
+        initialized = true
+        pendingInitialize = undefined
       }
       fromAgent(message)
     })
@@ -300,25 +482,37 @@ export function runShim({
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
   const fromAgent = (message) => {
     const sessionId = message.params?.sessionId
+    if (sessionId && (warmSession === true || sessionId === warmSession)) return
+    if (sessionId) {
+      heard.set(sessionId, Date.now())
+      activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
+    }
     const kind = message.params?.update?.sessionUpdate
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
+    trace('agent', message)
+    stalled.delete(sessionId)
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
       prompts.delete(message.id)
-      const failure = message.result && spec.turnError?.(agentEnvironment, promptSession)
-      if (failure)
-        write({
-          jsonrpc: '2.0',
-          method: 'session/update',
-          params: {
-            sessionId: promptSession,
-            update: {
-              sessionUpdate: 'agent_message_chunk',
-              content: { type: 'text', text: `The model provider refused the request: ${failure}` },
-            },
-          },
-        })
-      forward(message)
+      // Cancelled by this process for its provider's refusal, or a refusal the agent ended as
+      // if it had replied.
+      const failure =
+        refused.get(message.id) ??
+        (message.result && spec.turnError?.(agentEnvironment, promptSession))
+      refused.delete(message.id)
+      // A failed turn answers as Claude Code's does, so every client shows why it failed.
+      forward(
+        failure
+          ? {
+              jsonrpc: '2.0',
+              id: message.id,
+              error: {
+                code: -32603,
+                message: `Internal error: The model provider refused the request: ${failure}`,
+              },
+            }
+          : message,
+      )
       const next = queued.get(promptSession)?.shift()
       if (next) sendPrompt(next)
       else queued.delete(promptSession)
@@ -364,6 +558,16 @@ export function runShim({
         ...message,
         params: { ...message.params, update: { ...message.params.update, status: 'in_progress' } },
       }
+    const status = message.params?.update?.status
+    if (kind === 'tool_call')
+      tools.set(toolCallId, { kind: message.params.update.kind, started: Date.now() })
+    if ((status === 'completed' || status === 'failed') && tools.has(toolCallId)) {
+      const tool = tools.get(toolCallId)
+      tools.delete(toolCallId)
+      log(
+        `tool_call ${String(toolCallId)} kind=${String(tool.kind)} ${status} after ${String(Date.now() - tool.started)}ms`,
+      )
+    }
     if (kind === 'turn_completed' && autonomous.delete(sessionId)) {
       write(message)
       return write(sessionState(sessionId, 'idle'))
@@ -383,7 +587,43 @@ export function runShim({
     }
     forward(message)
   }
-  const send = (message) => agent.stdin.write(`${JSON.stringify(message)}\n`)
+  const send = (message) => {
+    if (message.method === 'initialize') pendingInitialize = message
+    agent.stdin.write(`${JSON.stringify(message)}\n`)
+  }
+  const watchRefusal = (id, sessionId) => {
+    heard.set(sessionId, Date.now())
+    let checking = false
+    const timer = setInterval(async () => {
+      if (prompts.get(id) !== sessionId) return clearInterval(timer)
+      // A turn the agent is still answering is not refused.
+      if (checking || Date.now() - heard.get(sessionId) < refusalQuietMs) return
+      checking = true
+      const lastHeard = heard.get(sessionId)
+      const lastActivity = activityVersion.get(sessionId)
+      const checkedAgent = agent
+      let why
+      try {
+        why = await readOpenCodeRefusal(agentEndpoint, sessionId, sessionDirectories.get(sessionId))
+      } catch {
+        // Whatever cannot be read leaves the turn as it is.
+      } finally {
+        checking = false
+      }
+      if (
+        !why ||
+        prompts.get(id) !== sessionId ||
+        agent !== checkedAgent ||
+        heard.get(sessionId) !== lastHeard ||
+        activityVersion.get(sessionId) !== lastActivity
+      )
+        return
+      clearInterval(timer)
+      refused.set(id, why)
+      send({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } })
+    }, refusalPollMs)
+    timer.unref?.()
+  }
   const request = (method, params) =>
     new Promise((resolve, reject) => {
       const id = `nuphos-shim-${String(++nextId)}`
@@ -393,19 +633,45 @@ export function runShim({
       send({ jsonrpc: '2.0', id, method, params })
     })
 
+  // Gives the warm agent the session's env and cwd; false when it cannot take them.
+  const adopt = async (env, cwd) => {
+    const channel = handoff
+    handoff = undefined
+    if (!channel) return false
+    await warming
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 5000)
+      channel.once('data', () => {
+        clearTimeout(timer)
+        agentEnvironment = env
+        resolve(true)
+      })
+      channel.on('error', () => {})
+      channel.once('close', () => resolve(false))
+      channel.write(`${JSON.stringify({ env, cwd })}\n`)
+    })
+  }
+
   const openSession = async (message) => {
     const context = sessionContext(message.params)
-    const env = context?.env ? agentEnv(provider, context, runtimeEnv) : undefined
-    if (env && (env.NUPHOS_SESSION_HOME ?? '') !== boundHome) {
-      // The agent runs under the runtime's own env, or the previous actor's when
-      // a teammate now acts in the conversation; restart it under this one's
-      // before it opens the session. The client already holds the initialize answer.
+    const { [SPAWN_ENV_META]: spawnEnv, ...openMeta } = message.params?._meta ?? {}
+    // This process's own, which its credential bridge and skill sync read.
+    if (spawnEnv) Object.assign(runtimeEnv, spawnEnv)
+    const env = context?.env || spawnEnv ? agentEnv(provider, context, runtimeEnv) : undefined
+    if (env && (spawnEnv || (env.NUPHOS_SESSION_HOME ?? '') !== boundHome)) {
+      // The agent runs under the runtime's own env (a warmed one under the pool's), or
+      // the previous actor's when a teammate now acts in the conversation; restart it
+      // under this one's before it opens the session. The client already holds the
+      // initialize answer.
       boundHome = env.NUPHOS_SESSION_HOME ?? ''
-      start(env)
-      if (initialize) await request('initialize', initialize.params)
+      if (!(await adopt(env, message.params?.cwd))) {
+        await start(env)
+        if (restarting) await restarting
+        if (initialize) await request('initialize', initialize.params)
+      }
     }
     await nuphosSyncRuntimeSkills(message.params)
-    let meta = message.params?._meta ?? {}
+    let meta = openMeta
     const text = typeof context?.systemPrompt === 'string' ? context.systemPrompt : ''
     if (text && spec.instruct) meta = spec.instruct(meta, text)
     const params = {
@@ -420,24 +686,22 @@ export function runShim({
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
+      if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
       if (text && !spec.instruct) pendingInstructions.set(sessionId, text)
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),
       }
       return {
         ...reply,
-        result: await nuphosApplyRuntimeDefaults(
-          agentApi,
-          { ...params, sessionId },
-          reply.result,
-          message.method !== 'session/new',
-        ),
+        result: await nuphosApplyRuntimeDefaults(agentApi, { ...params, sessionId }, reply.result),
       }
     })
     send({ ...message, params })
   }
 
   const handle = async (message) => {
+    trace('client', message)
+    if (restarting) await restarting
     if (message.method === 'initialize') {
       // OpenAB offers to run terminals itself, in the gateway's environment rather
       // than this session's. The agent runs its own commands, as Claude and Codex do.
@@ -450,6 +714,17 @@ export function runShim({
         },
       }
       initialize = message
+      // The warm agent opens its throwaway session as soon as it is initialized.
+      if (handoff)
+        transforms.set(message.id, async (reply) => {
+          if (reply.error) return reply
+          warmSession = true
+          warming = request('session/new', { cwd: process.cwd(), mcpServers: [] }).then(
+            (result) => (warmSession = result?.sessionId),
+            () => (warmSession = undefined),
+          )
+          return reply
+        })
       if (spec.loadAsResume)
         transforms.set(message.id, async (reply) => {
           const capabilities = reply.result?.agentCapabilities
@@ -484,6 +759,8 @@ export function runShim({
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
     prompts.set(message.id, sessionId)
+    heard.set(sessionId, Date.now())
+    if (spec.refusal) watchRefusal(message.id, sessionId)
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
@@ -500,9 +777,28 @@ export function runShim({
     )
   }
 
-  start(agentEnv(provider, undefined, runtimeEnv))
+  // A prompt the agent has said nothing about for `stallLogMs`: what it was last doing.
+  setInterval(() => {
+    const now = Date.now()
+    for (const sessionId of new Set(prompts.values())) {
+      if (stalled.has(sessionId) || now - heard.get(sessionId) < stallLogMs) continue
+      stalled.add(sessionId)
+      const quiet = {
+        quietMs: now - heard.get(sessionId),
+        openToolCalls: [...tools].map(([id, tool]) => ({
+          id,
+          kind: tool.kind,
+          ms: now - tool.started,
+        })),
+        lastFrames: frames.map(({ at, ...frame }) => ({ ...frame, ago: now - at })),
+        processes: agent && processTree(agent.pid, listProcesses),
+      }
+      log(`turn quiet: ${JSON.stringify(quiet)}`)
+    }
+  }, stallCheckMs).unref?.()
+
   // Frames are handled in order: a prompt must not overtake the session it belongs to.
-  let queue = Promise.resolve()
+  let queue = start(agentEnv(provider, undefined, runtimeEnv))
   createInterface({ input }).on('line', (line) => {
     let message
     try {

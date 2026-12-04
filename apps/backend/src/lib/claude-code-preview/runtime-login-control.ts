@@ -6,7 +6,7 @@ import { controlRegistry } from './agent-chat-registry'
 import { reportedLocalAgent, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { OpenAbRpcError } from './openab-acp-errors'
 import { requireRuntimeInstance } from './runtime-catalog'
-import { loginFrameReader } from './runtime-login-exec'
+import { loginFrameReader } from './runtime-login-frames'
 import { runtimeLabel, runtimeProvider } from './runtime-provider'
 import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
@@ -15,7 +15,6 @@ import type { RuntimeLoginDoc } from './runtime-login-store'
 import type { OpenAbProvider } from './runtime-provider'
 import type { TeamPreviewClient } from './team-openab-runtime'
 import type { LocalRuntimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import type { LocalAgentProvider } from '@/lib/agent/devices/local-runtime/protocol'
 
 const CODEX_LOGIN_FAILED =
   'Sign-in did not complete. Retry and check device-code login in ChatGPT security settings.'
@@ -31,6 +30,8 @@ const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   hermes: 'Sign-in did not complete. Start again and check the details you entered.',
   dsh: 'Sign-in did not complete. Start again and paste the full address the browser ends on.',
   pi: 'Sign-in did not complete. Start again and check the API key you entered.',
+  cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
+  codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
 }
 
 async function controlEndpoint(teamId: string, runtimeId: string, userId?: string) {
@@ -39,7 +40,7 @@ async function controlEndpoint(teamId: string, runtimeId: string, userId?: strin
   if (parseLocalRuntimeId(runtimeId) && userId)
     return resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'login')
   const { provider } = await requireRuntimeInstance(teamId, runtimeId, userId)
-  const endpoint = (await resolveTeamRuntimeEndpoints(teamId, undefined, provider, 'control')).find(
+  const endpoint = (await resolveTeamRuntimeEndpoints(teamId, provider, 'control')).find(
     (candidate) => candidate.runtimeId === runtimeId,
   )
 
@@ -84,10 +85,10 @@ function runtimeLoginError(error: unknown): AppError {
  * Drive the runtime's own device sign-in over the operator channel.
  *
  * The runtime installs the credential itself and reports only that it did, so the
- * frames carry a device code and nothing else. `loginFrameReader` is fed the same
- * NDJSON it parses on the exec path, so the framing, the size cap and the fixed error
- * string are the ones already proven there. The sign-in ends with the runtime's
- * `exited` frame, or when `signal` aborts it.
+ * frames carry a device code and nothing else. Each frame goes through
+ * `loginFrameReader` as one NDJSON line, so its framing, size cap and fixed error
+ * strings apply. The sign-in ends with the runtime's `exited` frame, or when `signal`
+ * aborts it.
  */
 export async function driveControlRuntimeLogin(
   client: Pick<TeamPreviewClient, 'runtimeLogin' | 'cancelRuntimeLogin' | 'onRuntimeLoginFrame'>,
@@ -146,8 +147,8 @@ export async function driveControlRuntimeLogin(
 
 export type ControlLoginTarget = Awaited<ReturnType<typeof controlEndpoint>>
 
-/** An agent added a moment ago is still starting: its sign-in waits for it, briefly, and for
- *  as long as its computer is installing its CLI. */
+/** An agent added a moment ago is still starting: its sign-in waits for it, briefly, and any
+ *  agent on a computer waits for as long as that computer is installing its CLI. */
 export async function acquireStarting(
   teamId: string,
   endpoint: ControlLoginTarget,
@@ -160,14 +161,14 @@ export async function acquireStarting(
   installing: () => Promise<boolean> = () => localAgentInstalling(endpoint.runtimeId),
   onInstalling?: () => void,
 ) {
-  const added = parseLocalRuntimeId(endpoint.runtimeId ?? '')?.instanceId !== undefined
-  let deadline = Date.now() + (added ? waitMs : 0)
+  const local = parseLocalRuntimeId(endpoint.runtimeId ?? '')
+  let deadline = Date.now() + (local?.instanceId !== undefined ? waitMs : 0)
 
   for (;;) {
     try {
       return await acquire(teamId, endpoint)
     } catch (error) {
-      if (signal.aborted || !added) throw error
+      if (signal.aborted || !local) throw error
       if (await installing().catch(() => false)) {
         onInstalling?.()
         deadline = Date.now() + waitMs
@@ -177,7 +178,7 @@ export async function acquireStarting(
   }
 }
 
-/** The computer is installing the added agent's CLI right now. */
+/** The computer is installing the agent's CLI right now. */
 async function localAgentInstalling(
   runtimeId: string | undefined,
   presence: Pick<LocalRuntimePresenceStore, 'get'> = runtimePresenceStore(),
@@ -189,18 +190,6 @@ async function localAgentInstalling(
     reportedLocalAgent((await presence.get(ref.userId, ref.deviceId))?.status, ref)?.cli
       .installing === true
   )
-}
-
-/** How each agent's vendor installs its CLI on macOS and Linux, as their own docs give it. */
-const INSTALL_HOW: Record<LocalAgentProvider, string> = {
-  'claude-code': 'with `curl -fsSL https://claude.ai/install.sh | bash`',
-  codex: 'with `npm install -g @openai/codex`',
-  grok: 'with `curl -fsSL https://x.ai/cli/install.sh | bash`',
-  antigravity: 'from https://antigravity.google',
-  opencode: 'as https://opencode.ai/docs describes',
-  dsh: 'with `npm install -g @deepseek-ai/dsh`',
-  hermes: 'with `curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash`',
-  pi: 'with `npm install -g @earendil-works/pi-coding-agent`',
 }
 
 /**
@@ -216,17 +205,20 @@ export async function localAgentNotInstalled(
     ref && reportedLocalAgent((await presence.get(ref.userId, ref.deviceId))?.status, ref)
 
   if (!ref || agent?.cli.installed !== false) return undefined
+  if (agent.cli.probeError) return new AppError(409, 'runtime_not_installed', agent.cli.probeError)
   if (agent.cli.installError)
     return new AppError(
       409,
       'runtime_install_failed',
-      `Could not install ${runtimeLabel(ref.provider)} on the computer running this agent: ${agent.cli.installError}`,
+      `Couldn't install ${runtimeLabel(ref.provider)} on this runtime's computer: ${agent.cli.installError}`,
     )
+
+  const name = runtimeLabel(ref.provider)
 
   return new AppError(
     409,
     'runtime_not_installed',
-    `${runtimeLabel(ref.provider)} is not installed on the computer running this agent. Install it there ${INSTALL_HOW[ref.provider]}, then try again.`,
+    `${name} isn't installed on this runtime's computer. Update Nuphos there so it can install ${name}, then try again.`,
   )
 }
 
@@ -260,7 +252,7 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    provider === 'opencode' || provider === 'hermes' || provider === 'dsh' || provider === 'pi',
+    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy'].includes(provider),
   )
 }
 

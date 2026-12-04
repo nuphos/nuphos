@@ -100,6 +100,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -123,6 +124,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.model.ComposerAttachment
 import ai.nuphos.android.model.ComposerSubmission
@@ -148,6 +150,12 @@ import java.io.FilterInputStream
 import kotlin.math.abs
 
 /**
+ * A send [ChatComposer] runs once per request, to [send] instead of its own `onSend` (#5751).
+ * Every outcome other than [send] accepting it ends in [refused], so the requester can try again.
+ */
+class SendRequest(val refused: () -> Unit = {}, val send: (ComposerSubmission) -> Boolean)
+
+/**
  * Collapsed this is a single-line capsule; once focused (or holding
  * text/attachments) it opens into runtime controls, the input on its own line,
  * attachment tiles, then Photos/Files/Paste and send/stop.
@@ -168,6 +176,9 @@ fun ChatComposer(
     rejectedSubmission: ComposerSubmission? = null,
     promptSuggestion: () -> String? = { null },
     onRejectedRestored: () -> Unit = {},
+    /** A share sent here: taken in once, above any draft, as iOS does. */
+    sharedSubmission: ComposerSubmission? = null,
+    onSharedTaken: () -> Unit = {},
     onStop: (() -> Unit)? = null,
     /** A native runtime's turn isn't a stream here, but [onStop] still ends it. */
     stopsRuntimeTurn: Boolean = false,
@@ -187,8 +198,15 @@ fun ChatComposer(
     modifier: Modifier = Modifier,
     /** Who the message goes to, e.g. "Message #release-planning" in a chat. */
     placeholder: String? = null,
+    bottomPadding: Dp = 8.dp,
     /** Each change raises the keyboard, as choosing to reply does. */
     focusRequest: Int = 0,
+    autoFocus: Boolean = false,
+    /**
+     * Each new request hands what is in the composer to its own handler, through the same
+     * checks as the send button, without needing [canSubmit]: a share moving to a Bot's chat (#5751).
+     */
+    sendRequest: SendRequest? = null,
 ) {
     val store = LocalAgentStore.current
     val context = LocalContext.current
@@ -204,6 +222,7 @@ fun ChatComposer(
     val offersQueue = effectiveDraftingEnabled && (isStreaming || sendQueues)
     var savingSend by remember { mutableStateOf(false) }
     val latestSendAllowed by rememberUpdatedState(effectiveDraftingEnabled && canSubmit)
+    val latestDraftingEnabled by rememberUpdatedState(effectiveDraftingEnabled)
     val latestSendKey by rememberUpdatedState(draft?.key)
     val latestOnSend by rememberUpdatedState(onSend)
     var showComputers by remember(draft, store?.workspaceRevision) { mutableStateOf(false) }
@@ -243,51 +262,41 @@ fun ChatComposer(
     val mentionLinks = remember(draft, mentions?.teamId) { mutableStateMapOf<String, String>() }
     val mentionQuery = if (effectiveDraftingEnabled && focused && mentions != null) SessionMention.query(fieldValue) else null
     val activeMention = mentionQuery?.takeUnless { text.lastIndexOf('@') == dismissedAt }
-    var mentionRows by remember(activeMention, draft, mentions) { mutableStateOf<List<ai.nuphos.android.model.AgentConversation>>(emptyList()) }
-    var mentionLoading by remember(activeMention, draft, mentions) { mutableStateOf(activeMention != null) }
-    var mentionFailed by remember(activeMention, draft, mentions) { mutableStateOf(false) }
-    LaunchedEffect(activeMention, mentions, draft) {
-        mentionRows = emptyList()
-        mentionFailed = false
-        mentionLoading = activeMention != null
-        val source = mentions
-        if (activeMention == null || source == null) return@LaunchedEffect
+    // What `@` offers is listed whenever the composer is focused, so every
+    // `@` opens on it at once and typing only filters it (#3739).
+    var listedSessions by remember(mentions) { mutableStateOf<List<ai.nuphos.android.model.AgentConversation>?>(null) }
+    var mentionFailed by remember(mentions) { mutableStateOf(false) }
+    LaunchedEffect(mentions, focused) {
+        val source = mentions?.takeIf { focused } ?: return@LaunchedEffect
         try {
-            kotlinx.coroutines.delay(150)
-            val found = source.search(activeMention)
-            currentCoroutineContext().ensureActive()
-            mentionRows = SessionMention.results(found, source)
+            listedSessions = source.list()
+            mentionFailed = false
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            mentionFailed = true
-        } finally {
-            // A canceled older search must not clear a newer search's spinner.
-            if (currentCoroutineContext().isActive) mentionLoading = false
+            // A failed refresh keeps what was listed.
+            mentionFailed = listedSessions == null
         }
     }
-    var deviceRows by remember(activeMention, draft, devices) { mutableStateOf<List<ai.nuphos.android.model.CredentialCatalog.Item>>(emptyList()) }
-    var devicesLoading by remember(activeMention, draft, devices) { mutableStateOf(false) }
-    var devicesFailed by remember(activeMention, draft, devices) { mutableStateOf(false) }
+    val mentionLoading = listedSessions == null && !mentionFailed
+    val mentionRows = if (activeMention == null || mentions == null) emptyList()
+    else SessionMention.results(listedSessions.orEmpty(), mentions, activeMention)
+    var listedDevices by remember(devices, mentions?.teamId) { mutableStateOf<List<ai.nuphos.android.model.CredentialCatalog.Item>?>(null) }
+    var devicesFailed by remember(devices, mentions?.teamId) { mutableStateOf(false) }
     var devicePickFailed by remember(activeMention, draft, devices) { mutableStateOf(false) }
-    LaunchedEffect(activeMention, devices, draft) {
-        deviceRows = emptyList()
-        devicesFailed = false
-        devicesLoading = activeMention != null && devices != null
-        if (activeMention == null || devices == null || devices.teamId != mentions?.teamId) return@LaunchedEffect
+    LaunchedEffect(devices, mentions?.teamId, focused) {
+        if (!focused || devices == null || devices.teamId != mentions?.teamId) return@LaunchedEffect
         try {
-            kotlinx.coroutines.delay(150)
-            val found = devices.load()
-            currentCoroutineContext().ensureActive()
-            deviceRows = found
+            listedDevices = devices.load()
+            devicesFailed = false
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            devicesFailed = true
-        } finally {
-            if (currentCoroutineContext().isActive) devicesLoading = false
+            devicesFailed = listedDevices == null
         }
     }
+    val devicesLoading = listedDevices == null && !devicesFailed
+    val deviceRows = listedDevices.orEmpty()
     val attachments = remember(draft, effectiveDraftingEnabled) {
         mutableStateListOf<ComposerAttachment>().apply { if (effectiveDraftingEnabled) draft?.key?.let { addAll(incomingShares.attachments(it)) } }
     }
@@ -311,6 +320,14 @@ fun ChatComposer(
     val fieldFocus = remember { FocusRequester() }
     // Only a new request focuses: a chat reopened after a reply starts with a nonzero one.
     val firstFocusRequest = remember { focusRequest }
+    var initiallyFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(autoFocus, effectiveDraftingEnabled) {
+        if (autoFocus && effectiveDraftingEnabled && !initiallyFocused) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { fieldFocus.requestFocus() }
+            initiallyFocused = true
+        }
+    }
     // Not attached while dictating; then there is nothing to focus.
     LaunchedEffect(focusRequest) { if (focusRequest != firstFocusRequest) runCatching { fieldFocus.requestFocus() } }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -400,6 +417,17 @@ fun ChatComposer(
             attachments.addAll(rejectedSubmission.attachments)
             onRejectedRestored()
         }
+    }
+
+    LaunchedEffect(sharedSubmission, effectiveDraftingEnabled, savingSend) {
+        val shared = sharedSubmission ?: return@LaunchedEffect
+        if (savingSend || !effectiveDraftingEnabled) return@LaunchedEffect
+        val merged = listOf(shared.text, text).filter { it.isNotEmpty() }.joinToString("\n\n")
+        updateText(merged)
+        // A draft that could not be saved keeps the share where it is.
+        if (fieldState.text.toString() != merged) return@LaunchedEffect
+        attachments.addAll(0, shared.attachments)
+        onSharedTaken()
     }
 
     LaunchedEffect(recalledFiles, effectiveDraftingEnabled, savingSend, attachments.size) {
@@ -527,8 +555,11 @@ fun ChatComposer(
     val resolvedSelection = selection ?: store.credentialSelection
     val resolvedMode = mode ?: store.permissionMode
 
-    fun send() {
-        if (!hasPayload || !canSubmit || !effectiveDraftingEnabled || picking || savingSend || incomingShare != null || voice.active) return
+    fun send(request: SendRequest? = null) {
+        if (!hasPayload || (request == null && !canSubmit) || !effectiveDraftingEnabled || picking || savingSend || incomingShare != null || voice.active) {
+            request?.refused()
+            return
+        }
         val key = draft?.key
         val submittedText = text
         val submittedFiles = attachments.toList()
@@ -537,10 +568,11 @@ fun ChatComposer(
             var accepted = false
             try {
                 key?.let { incomingShares.checkWritable(it) }
-                if (!latestSendAllowed || latestSendKey != key || incomingShares.state.value != null ||
+                if (!(if (request == null) latestSendAllowed else latestDraftingEnabled) || latestSendKey != key || incomingShares.state.value != null ||
                     (key != null && (!incomingShares.isBound(key.accountId) || store.selectedTeam?.id != key.teamId)) ||
                     fieldState.text.toString() != submittedText || attachments.map { it.id } != submittedFiles.map { it.id }) return@launch
-                accepted = latestOnSend(ComposerSubmission(SessionMention.expand(submittedText, mentionLinks).trim(), submittedFiles))
+                val submission = ComposerSubmission(SessionMention.expand(submittedText, mentionLinks).trim(), submittedFiles)
+                accepted = request?.send?.invoke(submission) ?: latestOnSend(submission)
                 if (accepted) {
                     if (key != null) incomingShares.sent(key, submittedFiles) else incomingShares.handoff(submittedFiles)
                 }
@@ -554,7 +586,7 @@ fun ChatComposer(
                     mentionLinks.clear()
                     if (fieldState.text.toString() == submittedText) fieldState.edit { replace(0, length, "") }
                     attachments.removeAll { file -> submittedFiles.any { it.id == file.id } }
-                }
+                } else request?.refused()
                 savingSend = false
             }
         }
@@ -565,6 +597,16 @@ fun ChatComposer(
             voiceSendRequested = false
             send() // Read the recomposed transcript and recheck the normal send guards.
         }
+    }
+
+    // Once a share has landed and nothing else is in progress; a request is handled once.
+    var handledRequest by remember { mutableStateOf<SendRequest?>(null) }
+    LaunchedEffect(sendRequest, incomingShare, savingSend, picking, voice.active, effectiveDraftingEnabled) {
+        val request = sendRequest ?: return@LaunchedEffect
+        if (request === handledRequest || incomingShare != null || savingSend || picking || voice.active || !effectiveDraftingEnabled) return@LaunchedEffect
+        handledRequest = request
+        // Nothing to hand over: the destination opens with an empty composer.
+        if (hasPayload) send(request) else if (!request.send(ComposerSubmission("", emptyList()))) request.refused()
     }
 
     fun collapse() {
@@ -605,7 +647,7 @@ fun ChatComposer(
     }
     val suggestedNextLabel = stringResource(R.string.composer_suggested_next)
     val fieldLabel = if (offersQueue) stringResource(R.string.composer_queue_a_message) else placeholder ?: stringResource(R.string.composer_ask_nuphos)
-    Column(modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
+    Column(modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (suggestion != null) {
         Surface(onClick = {
@@ -625,7 +667,7 @@ fun ChatComposer(
         }
     }
     Surface(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().testTag("chat-composer-surface")
             .graphicsLayer { translationY = handleDrag },
         shape = RoundedCornerShape(24.dp),
         color = colors.surfaceContainerHigh,

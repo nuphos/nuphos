@@ -21,12 +21,14 @@ struct DesktopScreen: View {
         self.close = close
     }
 
+    private var upright: Bool { desktop.browserTab == nil && size.height > size.width }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             if desktop.browserTab != nil {
                 tabLayout
-            } else if size.height > size.width {
+            } else if upright {
                 // The keyboard covers the trackpad rather than squeezing the picture.
                 uprightLayout(width: size.width).ignoresSafeArea(.keyboard)
             } else {
@@ -36,7 +38,8 @@ struct DesktopScreen: View {
                 .frame(width: 1, height: 1)
                 .opacity(0.01)
                 .allowsHitTesting(false)
-            status
+            // Upright, it shows in the trackpad's place, clear of the controls and keys above.
+            if !upright { status }
         }
         .background {
             GeometryReader { geometry in
@@ -65,6 +68,7 @@ struct DesktopScreen: View {
         // picture takes everything above the fold and the controls start below it.
         let band = fold.flatMap { $0.width >= $0.height ? $0 : nil }
         return VStack(spacing: 8) {
+            handOffStatus
             canvas
                 .frame(height: band.map { max($0.minY - 8, 120) } ?? ((width - 16) / 1.6).rounded())
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -77,7 +81,9 @@ struct DesktopScreen: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color.white.opacity(0.06))
-                if desktop.controlling {
+                if showsStatus {
+                    status
+                } else if desktop.controlling {
                     Text("Drag to move the pointer. Tap to click, two fingers to scroll.")
                         .font(Theme.Text.caption)
                         .foregroundStyle(.white.opacity(0.35))
@@ -115,6 +121,7 @@ struct DesktopScreen: View {
             canvas
             HStack(spacing: 8) {
                 closeButton
+                handOffStatus
                 Spacer()
                 if desktop.canFitWindow && desktop.controlling { windowButton }
                 if desktop.controlling { keyboardButton }
@@ -182,7 +189,41 @@ struct DesktopScreen: View {
         .accessibilityLabel(keyboard ? "Hide keyboard" : "Show keyboard")
     }
 
-    private var controlButton: some View {
+    /// A `computer` question's desktop, while held: which computer, and that the person holds it.
+    @ViewBuilder private var handOffStatus: some View {
+        if let handOff = desktop.handOff, desktop.controlling {
+            HStack(spacing: 6) {
+                Text(handOff.computer).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                Text(verbatim: "·").foregroundStyle(.white.opacity(0.4))
+                Circle().fill(Theme.success).frame(width: 6, height: 6)
+                Text("You’re in control").foregroundStyle(Theme.success)
+            }
+            .font(Theme.Text.caption.weight(.medium))
+            .frame(minHeight: 28)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("desktop.handOffStatus")
+        }
+    }
+
+    /// Take over and Hand back; a `computer` question's desktop, while held, offers I'm done instead,
+    /// which answers the question and closes it.
+    @ViewBuilder private var controlButton: some View {
+        if let handOff = desktop.handOff, desktop.controlling {
+            Button { handOff.done(); close() } label: {
+                DesignLabel("I’m done", systemImage: "checkmark")
+                    .font(Theme.Text.label.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .frame(height: 36)
+                    .background(Capsule().fill(Color.white))
+            }
+            .foregroundStyle(Color.black)
+            .accessibilityIdentifier("desktop.done")
+        } else {
+            toggleButton
+        }
+    }
+
+    private var toggleButton: some View {
         Button { desktop.setControlling(!desktop.controlling) } label: {
             DesignLabel(desktop.controlling ? "Hand back" : "Take over", systemImage: desktop.controlling ? "hand.raised.slash" : "hand.point.up.left")
                 .font(Theme.Text.label.weight(.semibold))
@@ -190,7 +231,8 @@ struct DesktopScreen: View {
                 .frame(height: 36)
                 .background(Capsule().fill(desktop.controlling ? Color.white.opacity(0.12) : Theme.brand))
         }
-        .foregroundStyle(.white)
+        // The brand is ink, near-white here: its label takes the surface, as a primary button's does.
+        .foregroundStyle(desktop.controlling ? Color.white : Theme.surface)
         .disabled(desktop.phase != .live)
     }
 
@@ -199,8 +241,8 @@ struct DesktopScreen: View {
             LucideIcon("mouse-pointer-2")
                 .font(.system(size: 28, weight: .light))
             Text(desktop.isMacScreen
-                 ? "Take over to click, type and scroll on the Mac from here."
-                 : "Take over to click, type and scroll here. The agent waits until you hand the desktop back.")
+                 ? "Take over to click, type and scroll on this computer from here."
+                 : "Take over to click, type and scroll here. Work pauses until you hand the desktop back.")
                 .font(Theme.Text.caption)
                 .multilineTextAlignment(.center)
         }
@@ -226,6 +268,14 @@ struct DesktopScreen: View {
         .opacity(desktop.controlling ? 1 : 0.4)
     }
 
+    /// Whether `status` has something to show: still connecting, or failed.
+    private var showsStatus: Bool {
+        switch desktop.phase {
+        case .connecting where desktop.screenSize == .zero, .failed: true
+        default: false
+        }
+    }
+
     @ViewBuilder
     private var status: some View {
         switch desktop.phase {
@@ -243,7 +293,8 @@ struct DesktopScreen: View {
                 HStack(spacing: 12) {
                     Button("Close", action: close)
                         .buttonStyle(.bordered)
-                    Button("Try again") { desktop.retry() }
+                    // Close's shape and size; Take over's ink fill and surface label.
+                    Button { desktop.retry() } label: { Text("Try again").foregroundStyle(Theme.surface) }
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.brand)
                 }
@@ -252,6 +303,8 @@ struct DesktopScreen: View {
             .padding(28)
             .frame(maxWidth: 360)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.12)))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("desktop.error")
             .padding(24)
         default:
             EmptyView()
@@ -278,7 +331,7 @@ private struct DesktopKeyCap: View {
                 .frame(height: 40)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(latched ? Theme.brand : Color.white.opacity(0.12)))
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(latched ? Theme.surface : Color.white)
         .buttonStyle(.plain)
     }
 }

@@ -17,6 +17,8 @@ export type PreviewToolContext = {
   /** Who started the active turn: a live user, or a trigger/automation/alert. */
   turnOrigin?: AgentSessionOrigin
   locale: string
+  /** The agent the conversation runs on (`antigravity`, `codex`, …), when pinned. */
+  agentRuntime?: string
   /** Whether the client driving this turn can run tools on the user's machine. */
   localTools?: boolean
   /** Whether that client draws the secure input card, as the phone apps do without local tools. */
@@ -31,6 +33,23 @@ export type PreviewToolContext = {
 export type PreviewToolModule = {
   definitions: readonly unknown[]
   handlers: (ctx: PreviewToolContext) => Record<string, ToolHandler>
+}
+
+/** Every module's handlers by tool name. Two modules may not claim the same name. */
+export function mergeToolHandlers(
+  modules: readonly PreviewToolModule[],
+  ctx: PreviewToolContext,
+): Record<string, ToolHandler> {
+  const merged: Record<string, ToolHandler> = {}
+
+  for (const module of modules) {
+    for (const [name, handler] of Object.entries(module.handlers(ctx))) {
+      if (name in merged) throw new Error(`Duplicate preview tool name: ${name}`)
+      merged[name] = handler
+    }
+  }
+
+  return merged
 }
 
 /**

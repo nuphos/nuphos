@@ -6,7 +6,9 @@ import {
   findEmbeddedSecret,
   findSecrets,
   redactSecrets,
+  redactSecretsSync,
   redactTokenShapes,
+  redactTokenShapesSync,
   shannonEntropy,
 } from './scan'
 
@@ -216,6 +218,43 @@ describe('redactTokenShapes', () => {
 
     expect(await redactTokenShapes(text)).toBe(text)
   })
+
+  test('AWS secret keys and session tokens under the names AWS prints them with', async () => {
+    const secret = randomAlnum(40)
+    const session = `IQoJb3JpZ2luX2Vj${randomAlnum(200)}`
+    const inputs = [
+      `aws_secret_access_key = ${secret}`,
+      `export AWS_SESSION_TOKEN=${secret}`,
+      JSON.stringify({ Credentials: { SecretAccessKey: secret, SessionToken: session } }),
+      JSON.stringify(JSON.stringify({ SecretAccessKey: secret })),
+      `printed alone ${session}`,
+    ]
+
+    for (const input of inputs) {
+      const out = await redactTokenShapes(input)
+
+      expect(out).toContain('[REDACTED:aws')
+      expect(out).not.toContain(secret)
+      expect(out).not.toContain(session.slice(0, 40))
+    }
+  })
+
+  test('PostHog personal API keys, not public project keys', async () => {
+    const key = `phx_${randomAlnum(43)}`
+    const project = `phc_${randomAlnum(43)}`
+
+    expect(await redactTokenShapes(`key ${key} project ${project}`)).toBe(
+      `key [REDACTED:posthog-key] project ${project}`,
+    )
+  })
+
+  test('the sync variant, without the secretlint preset, covers the same shapes', () => {
+    const secret = randomAlnum(40)
+
+    expect(
+      redactTokenShapesSync(`x aws_secret_access_key=${secret} ghp_abcdefghijklmnopqrstuvwxyz0123`),
+    ).toBe('x aws_secret_access_key=[REDACTED:aws-secret] [REDACTED:github-token]')
+  })
 })
 
 // Keys are generated per run so no real-looking credential sits in the repo.
@@ -412,5 +451,58 @@ describe('nuphosSecretRule', () => {
     expect(result.messages.map((m) => [m.ruleId, m.range, m.data])).toEqual([
       [NUPHOS_RULE_ID, [2, 2 + token.length], { kind: 'nuphos-token' }],
     ])
+  })
+})
+
+// A key named in prose has no `=`/`:`, and a short one sits under the entropy
+// sweep's 32-char floor, so only the secret-phrase rule catches it.
+describe('redactSecretsSync', () => {
+  // Synthetic fixture, not a real credential.
+  const FAKE_KEY = 'tkey_0synthetic0fixture0only1'
+
+  test('a key named in prose after "API key" / "token"', () => {
+    expect(redactSecretsSync(`API key ${FAKE_KEY} expired; create a new one`)).toBe(
+      'API key [REDACTED:secret-phrase] expired; create a new one',
+    )
+    expect(redactSecretsSync(`invalid token ${FAKE_KEY}`)).not.toContain(FAKE_KEY)
+  })
+
+  test('leaves prose, ids, hashes and placeholders readable', () => {
+    const benign = [
+      'API key expired; send it as "Authorization: Bearer <key>"',
+      'commit ba52879a65f80fe52db77d9df203b0f92f97afb1 for session 2f1c7a4e-9b3d-4e8a-8c1f-5d6e7f8a9b0c',
+      'team 6a2360b039eaf6c10401d96e request req_7Hc2LmQp at /app/dist/index.js:55:52',
+      'API key [REDACTED:secret-phrase] expired',
+      'the secret /run/secrets/db1 and token /var/lib/app/data1.json are mounted',
+      'Password\nreset-link-sent-2026-11-19 to the owner',
+    ]
+
+    for (const text of benign) expect(redactSecretsSync(text)).toBe(text)
+  })
+
+  test('matches the async scanner on the shapes the Nuphos rule owns', async () => {
+    const input = `Bearer ${FAKE_KEY}0000 and ghp_${'a1'.repeat(18)}`
+
+    expect(redactSecretsSync(input)).toBe((await redactSecrets(input)).redacted)
+  })
+})
+
+describe('InstaBox API keys', () => {
+  // Synthetic: the documented shape, `ibk_` and 52 characters, not a real key.
+  const FAKE_IBK = `ibk_${'0synthetic0fixture0'.repeat(3).slice(0, 52)}`
+
+  test('are masked as a token shape, so transcripts and memories catch them too', async () => {
+    expect(await redactTokenShapes(`export INSTABOX_API_KEY=${FAKE_IBK}`)).toBe(
+      'export INSTABOX_API_KEY=[REDACTED:instabox-api-key]',
+    )
+    expect((await redactSecrets(`curl -H "X-API-Key: ${FAKE_IBK}"`)).redacted).not.toContain(
+      FAKE_IBK,
+    )
+  })
+
+  test('other ibk_ words and the other InstaBox prefixes are left alone', async () => {
+    const text = 'ibk_short and ibk_ prefix docs, ssh ibssh_ and ?_token=ibp_ placeholders'
+
+    expect(await redactTokenShapes(text)).toBe(text)
   })
 })

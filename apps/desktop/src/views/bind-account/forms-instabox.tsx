@@ -4,7 +4,7 @@ import { ConsoleLink, Field, Fill } from './shared'
 
 import type { BindState } from './use-bind-state'
 
-const INPUT =
+export const INPUT =
   'w-full h-9 px-2.5 rounded-md bg-surface-sunken border border-line-control focus:border-line-focus outline-none text-[12.5px] font-mono placeholder:text-tertiary text-main'
 
 /** The team's own instabox account: New computer can then make Boxes that instabox bills to it. */
@@ -50,7 +50,10 @@ export function InstaboxForm({ st }: { st: BindState }) {
           className={INPUT}
         />
       </Field>
-      <Field label={t('API Key')} hint={t('Encrypted before storage; agents never see it.')}>
+      <Field
+        label={t('API Key')}
+        hint={t('Encrypted before storage; Bots and tasks never see it.')}
+      >
         <input
           type="password"
           value={instaboxApiKey}

@@ -8,6 +8,7 @@ import { recordPreviewMemoryActivity } from '@/lib/agent/memory-slots/preview-ac
 import { createMemoryObserver, resolveTurnFromStamp } from '@/lib/agent/memory-slots/runtime'
 import { createTurnMemoryAccumulator } from '@/lib/agent/memory-slots/turn-accumulator'
 import { listActivePlansForConversation } from '@/lib/agent/plans'
+import { createTodoTools } from '@/lib/agent/todos'
 import { createSessionTools } from '@/lib/agent/tools-sessions'
 import { createArtifactTool } from '@/lib/agent/tools-skilled/artifact-tool'
 import { createChartTool } from '@/lib/agent/tools-skilled/chart-tool'
@@ -16,6 +17,7 @@ import { createTeamSkillTools } from '@/lib/agent/tools-team-skills'
 import { publishPreviewFrame } from '../run-frame-bridge'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
+import { dispatcherModule } from './antigravity-dispatcher'
 import { boxToolModule } from './boxes'
 import { connectorToolModule } from './connectors'
 import { decisionToolModule } from './decisions'
@@ -100,7 +102,6 @@ async function memoryTools(ctx: PreviewToolContext): Promise<Record<string, unkn
     userId: ctx.userId,
     teamId: ctx.teamId,
     conversationId: ctx.sessionId,
-    origin: 'user',
     observer,
     getActivePlanId: async () => {
       try {
@@ -162,6 +163,7 @@ export async function previewAiSdkToolSets(
     chart: { render_chart: createChartTool() },
     artifact: { render_artifact: createArtifactTool() },
     sessions: createSessionTools(ctx.userId, ctx.sessionId, ctx.teamId),
+    todos: createTodoTools(ctx.conversationOwnerUserId ?? ctx.userId, ctx.sessionId, ctx.teamId),
   }
 }
 
@@ -184,16 +186,30 @@ const EXTRA_MODULES: ModuleFactory[] = [
   () => Promise.resolve(localBrowserToolModule),
 ]
 
+/**
+ * The modules as the conversation's agent should see them: Antigravity reaches all of
+ * them through one dispatcher tool, since it cannot declare them all at once (#5108).
+ */
+export function toolModulesForRuntime(
+  modules: PreviewToolModule[],
+  agentRuntime?: string,
+): PreviewToolModule[] {
+  return agentRuntime === 'antigravity' ? [dispatcherModule(modules)] : modules
+}
+
 export async function previewToolModules(ctx: PreviewToolContext): Promise<PreviewToolModule[]> {
   const [sets, extras] = await Promise.all([
     previewAiSdkToolSets(ctx),
     Promise.all(EXTRA_MODULES.map((factory) => factory(ctx))),
   ])
 
-  return [
-    ...Object.values(sets)
-      .filter((tools) => Object.keys(tools).length > 0)
-      .map((tools) => toolModuleFromAiSdkTools(tools)),
-    ...extras,
-  ]
+  return toolModulesForRuntime(
+    [
+      ...Object.values(sets)
+        .filter((tools) => Object.keys(tools).length > 0)
+        .map((tools) => toolModuleFromAiSdkTools(tools)),
+      ...extras,
+    ],
+    ctx.agentRuntime,
+  )
 }

@@ -2,6 +2,7 @@ import { errorTelemetryProperties } from '@/lib/observability'
 import { getRedis, withRedis } from '@/lib/redis'
 
 import {
+  frameType,
   OWNER_TTL_SEC,
   parseEntries,
   RESUME_ATTACH_GRACE_MS,
@@ -41,6 +42,8 @@ export type StreamResumeContext = {
 // briefly miss a Redis probe during Sentinel reconnects or before the
 // owner has mirrored the first frame, so do the wait inside the already
 // opened SSE response instead of returning an HTTP 409 to the client.
+// A resume past frame 0 saw the stream exist, so a missing one has expired
+// and waiting cannot bring it back (#3713).
 export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise<void> {
   const { key, oKey, startIndex, startedAt, trace, state, emit, close } = ctx
   const attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
@@ -91,22 +94,35 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
       })
     }
     const orphanConfirmed = orphanProbes >= RESUME_ATTACH_ORPHAN_PROBES
+    const expired = Boolean(probe) && startIndex > 0
 
-    if (orphanConfirmed || Date.now() >= attachDeadline) {
-      traceRunStoreEvent('error', 'agent.run.redis_resume.stream_missing_after_wait', trace, {
-        redis_stream_key: key,
-        redis_owner_key: oKey,
-        resume_from: startIndex,
-        owner_present: Boolean(owner),
-        orphan_confirmed: orphanConfirmed,
-        orphan_probes: orphanProbes,
-        attach_wait_ms: Date.now() - startedAt,
-        attach_grace_ms: RESUME_ATTACH_GRACE_MS,
-        error_code: 'stream_unresumable',
-      })
+    if (expired || orphanConfirmed || Date.now() >= attachDeadline) {
+      // An expired buffer is a finished run resumed too late, which the client is told; the
+      // other two mean a live run's stream is missing.
+      traceRunStoreEvent(
+        expired ? 'warn' : 'error',
+        'agent.run.redis_resume.stream_missing_after_wait',
+        trace,
+        {
+          redis_stream_key: key,
+          redis_owner_key: oKey,
+          resume_from: startIndex,
+          owner_present: Boolean(owner),
+          orphan_confirmed: orphanConfirmed,
+          expired,
+          orphan_probes: orphanProbes,
+          attach_wait_ms: Date.now() - startedAt,
+          attach_grace_ms: RESUME_ATTACH_GRACE_MS,
+          error_code: 'stream_unresumable',
+        },
+      )
       emit(
         runStoreErrorFrame('stream_unresumable', 'Agent run stream is no longer available', trace, {
-          reason: orphanConfirmed ? 'stream_never_registered' : 'stream_missing_after_wait',
+          reason: expired
+            ? 'stream_expired'
+            : orphanConfirmed
+              ? 'stream_never_registered'
+              : 'stream_missing_after_wait',
           redis_stream_key: key,
           redis_owner_key: oKey,
           resume_from: startIndex,
@@ -123,7 +139,14 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
     await sleep(RESUME_ATTACH_RETRY_MS)
   }
   if (state.closed) return
-  for (let i = startIndex; i < entries.length; i++) {
+  // A resume past the end of a finished run still ends with its done frame (#4924).
+  const last = entries.at(-1)
+  const from =
+    last && frameType(last.frame) === STREAM_DONE_NEEDLE
+      ? Math.min(startIndex, entries.length - 1)
+      : startIndex
+
+  for (let i = from; i < entries.length; i++) {
     const e = entries[i]!
 
     emit(e.frame)
@@ -206,6 +229,7 @@ async function tailLoop(
       // the client stops waiting.
       const currentOwner = await withRedis((c) => c.get(oKey))
 
+      if (state.closed) break
       if (currentOwner) {
         state.ownerSeenAt = Date.now()
         traceRunStoreEvent('info', 'agent.run.redis_resume.owner_seen', trace, {

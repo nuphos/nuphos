@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 
-import { CuaHost, cuaServerConfig, failed } from './cua-host.ts'
+import { CUA_PLUGIN_CACHE } from './agent-home.ts'
+import { CuaHost, codexHome, failed } from './cua-host.ts'
 import { LocalExecStream } from './exec-stream.ts'
 
 import type { CuaCall, CuaElicitation, CuaToolResult, ServerConfig } from './cua-host.ts'
@@ -9,6 +12,70 @@ import type { SocketEvent, SocketLike } from './tunnel-client.ts'
 type Listener = (event: SocketEvent) => void
 
 const hosts = new Map<string, CuaHost>()
+
+/** Computer Use only answers a `cua_repl` whose parent is a trusted OpenAI process (#3838). */
+const UNDER_CODEX = [
+  'sandbox',
+  '-c',
+  'sandbox_mode="danger-full-access"',
+  '-c',
+  'shell_environment_policy.inherit="all"',
+  '--',
+]
+
+/** The newest `cua_repl` server the Codex App installed, or null without the App. */
+export function cuaServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig | null {
+  const root = path.join(codexHome(env), CUA_PLUGIN_CACHE)
+
+  try {
+    const [version] = readdirSync(root).sort((a, b) =>
+      b.localeCompare(a, undefined, { numeric: true }),
+    )
+    const manifest = JSON.parse(readFileSync(path.join(root, version, '.mcp.json'), 'utf8')) as {
+      mcpServers?: { cua_repl?: Partial<ServerConfig> & { enabled?: boolean } }
+    }
+    const server = manifest.mcpServers?.cua_repl
+
+    if (!server?.command || server.enabled === false || !existsSync(server.command)) return null
+    const vars = server.env ?? {}
+    const args = server.args ?? []
+    const codex = vars.CODEX_CLI_PATH
+
+    return codex && existsSync(codex)
+      ? { command: codex, args: [...UNDER_CODEX, server.command, ...args], env: vars }
+      : { command: server.command, args, env: vars }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The Cua Driver (MIT, github.com/trycua/cua) the bundle ships, pinned in prepare.mjs. Under
+ * Desktop it runs embedded, so macOS answers it with the app's own Screen Recording and
+ * Accessibility grants; under the CLI it uses whatever process macOS holds responsible for the
+ * CLI (its terminal, or its own runtime under launchd), like the commands local_exec runs.
+ * Windows grants no such thing, so the driver there is never embedded.
+ */
+export function cuaDriverConfig(
+  bundleRoot: string,
+  embedded: boolean,
+  platform = process.platform,
+): ServerConfig | null {
+  const command = path.join(bundleRoot, platform === 'win32' ? 'cua-driver.exe' : 'cua-driver')
+
+  if (!existsSync(command)) return null
+
+  return {
+    command,
+    args: ['mcp', '--direct', ...(embedded ? ['--embedded'] : [])],
+    env: {
+      ...(embedded ? { CUA_DRIVER_EMBEDDED: '1' } : {}),
+      // The bundle pins its version, and nothing leaves this computer on the driver's behalf.
+      CUA_DRIVER_RS_TELEMETRY_ENABLED: '0',
+      CUA_DRIVER_RS_UPDATE_CHECK: '0',
+    },
+  }
+}
 
 /** Below the tunnel's 8 MiB frame payload, leaving room for its JSON escaping. */
 export const CUA_RESULT_MAX_CHARS = 6 * 1024 * 1024
@@ -48,23 +115,26 @@ export class LocalCuaStream implements SocketLike {
   private started = false
 
   private readonly deps: {
+    /** The Codex App's `cua_repl`, which runs `code`. */
     config: () => ServerConfig | null
-    host: (session: string, config: ServerConfig) => CuaHost
+    /** The bundled Cua Driver, which runs `tool`. */
+    driver: () => ServerConfig | null
+    host: (key: string, session: string, config: ServerConfig) => CuaHost
   }
 
-  constructor(
-    deps = {
+  constructor(deps: Partial<LocalCuaStream['deps']> = {}) {
+    this.deps = {
       config: () => cuaServerConfig(),
-      host: (session: string, config: ServerConfig): CuaHost => {
+      driver: () => null,
+      host: (key, session, config) => {
         const host: CuaHost = new CuaHost(session, config, () => {
-          if (hosts.get(session) === host) hosts.delete(session)
+          if (hosts.get(key) === host) hosts.delete(key)
         })
 
         return host
       },
-    },
-  ) {
-    this.deps = deps
+      ...deps,
+    }
     queueMicrotask(() => {
       if (this.readyState !== 0) return
       this.readyState = 1
@@ -114,17 +184,20 @@ export class LocalCuaStream implements SocketLike {
   }
 
   private async run(call: CuaCall): Promise<CuaToolResult> {
-    const config = this.deps.config()
+    const config = call.tool ? this.deps.driver() : this.deps.config()
 
     if (!config)
       return failed(
-        'Computer Use is not installed on this computer. It needs the ChatGPT/Codex App with Computer Use enabled.',
+        call.tool
+          ? 'This Nuphos build has no Cua Driver. Update Nuphos on this computer.'
+          : 'The ChatGPT/Codex App’s Computer Use is not installed on this computer. Call a Cua Driver tool with `tool` instead.',
       )
-    let host = hosts.get(call.session)
+    const key = `${call.tool ? 'driver' : 'codex'}:${call.session}`
+    let host = hosts.get(key)
 
     if (!host) {
-      host = this.deps.host(call.session, config)
-      hosts.set(call.session, host)
+      host = this.deps.host(key, call.session, config)
+      hosts.set(key, host)
     }
     const elicit = (request: CuaElicitation) =>
       new Promise<boolean>((resolve) => {
@@ -151,8 +224,30 @@ export class LocalCuaStream implements SocketLike {
   }
 }
 
-/** Tool streams a device tunnel serves; Computer Use only where the Codex App runs. */
-export const localToolStreams = {
+/**
+ * Tool streams a device tunnel serves; Computer Use where the bundle ships a driver, a Mac or a
+ * Windows computer (#5269). Desktop passes `ask`, which raises macOS's prompt for the grants its
+ * embedded driver needs; the CLI's driver asks for its own. Windows asks for neither.
+ */
+export const localToolStreams = (
+  bundleRoot: string,
+  ask?: () => void,
+  platform = process.platform,
+) => ({
   connectExec: (): SocketLike => new LocalExecStream(),
-  ...(process.platform === 'darwin' ? { connectCua: (): SocketLike => new LocalCuaStream() } : {}),
-}
+  ...(platform === 'darwin' || platform === 'win32'
+    ? {
+        connectCua: (): SocketLike =>
+          new LocalCuaStream({
+            driver: () => {
+              // Only macOS has grants to ask for, and only there does Desktop embed the driver.
+              const embedded = platform === 'darwin' && Boolean(ask)
+
+              if (embedded) ask?.()
+
+              return cuaDriverConfig(bundleRoot, embedded, platform)
+            },
+          }),
+      }
+    : {}),
+})

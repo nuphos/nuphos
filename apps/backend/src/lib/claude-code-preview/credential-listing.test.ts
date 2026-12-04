@@ -95,9 +95,12 @@ function oneOfEach(): AgentCredentialOptions {
       },
     ],
     plaudAccounts: [{ bindingId: ID, label }],
+    figmaIntegrations: [{ integrationId: ID, label, handle: 'fixture' }],
+    supabaseIntegrations: [{ integrationId: ID, label, handle: 'fixture' }],
+    vercelIntegrations: [{ integrationId: ID, label, handle: 'fixture' }],
     cloudflareAccounts: [{ accountId: ID, accountName: label }],
     instaboxAccounts: [{ accountId: ID, label }],
-    personalCredentials: [{ provider: 'github', login: label }],
+    personalCredentials: [{ id: 'c1', provider: 'github', login: label }],
     devices: [{ deviceId: ID, label, platform: 'darwin', available: true }],
   }
 }
@@ -117,9 +120,12 @@ const VENDED_CLOUDS = [
   'plaudAccountIds',
 ]
 
-// teamIdentity picks who GitHub/Linear act as; it is not a credential to list.
+// teamIdentity picks who GitHub/Linear act as; mcpServerIds attaches a remote MCP
+// server to the session; neither is a credential list_credentials can vend.
+// Choices about the selection, not credential lists.
+const NOT_LISTED = new Set(['teamIdentity', 'mcpServerIds', 'allCredentials', 'allDevices'])
 const credentialKeys = Object.keys(agentCredentialSelectionSchema.shape).filter(
-  (key) => key !== 'teamIdentity',
+  (key) => !NOT_LISTED.has(key),
 )
 const selectableKeys = [...new Set([...credentialKeys, ...Object.keys(CREDENTIAL_LISTERS)])]
 
@@ -165,6 +171,38 @@ describe('usage notes', () => {
       credentialPath: 'personal-credentials/github/token',
     })
     expect(entry?.hint).toContain('skills/github/scripts/setup-credentials.sh $TEAM personal')
+  })
+
+  test('a selected Google Personal Credential names the google-workspace setup', () => {
+    const entry = flattenSelectedCredentials(
+      { personalCredentialIds: ['google-calendar'] },
+      {
+        ...oneOfEach(),
+        personalCredentials: [{ id: 'c1', provider: 'google-calendar', login: 'me@example.com' }],
+      },
+    ).find((e) => e.provider === 'personal')
+
+    expect(entry).toMatchObject({
+      provider: 'personal',
+      id: 'google-calendar',
+      label: 'me@example.com (your own Google Calendar)',
+      credentialPath: 'personal-credentials/google-calendar/token',
+    })
+    expect(entry?.hint).toContain(
+      'skills/google-workspace/scripts/setup-credentials.sh $TEAM google-calendar',
+    )
+  })
+
+  test('an unset Personal Credential selection lists every own credential, like a connector', () => {
+    const { selected } = partitionCredentials(
+      {},
+      {
+        ...oneOfEach(),
+        personalCredentials: [{ id: 'c1', provider: 'gmail', login: 'me@example.com' }],
+      },
+    )
+
+    expect(selected.filter((e) => e.provider === 'personal').map((e) => e.id)).toEqual(['gmail'])
   })
 
   test('tell the agent how to use a Huawei account without guessing', () => {
@@ -234,14 +272,27 @@ describe('usage notes', () => {
         notionIntegrations: [],
         upstashAccounts: [],
         instaboxAccounts: [],
+        personalCredentials: [],
       },
     )
 
     expect(entries.map((entry) => [entry.provider, entry.usage])).toEqual([
-      ['github', 'No raw value to fetch; use the github skill with this id.'],
-      ['gitlab', 'No raw value to fetch; use the gitlab skill with this id.'],
-      ['grafana', 'No raw value to fetch; use the grafana skill with this id.'],
-      ['sonarqube', 'No raw value to fetch; use the sonarqube skill with this id.'],
+      [
+        'github',
+        'No raw value to fetch; use the github skill (skills/github/SKILL.md) with this id.',
+      ],
+      [
+        'gitlab',
+        'No raw value to fetch; use the gitlab skill (skills/gitlab/SKILL.md) with this id.',
+      ],
+      [
+        'grafana',
+        'No raw value to fetch; use the grafana skill (skills/grafana/SKILL.md) with this id.',
+      ],
+      [
+        'sonarqube',
+        'No raw value to fetch; use the sonarqube skill (skills/sonarqube/SKILL.md) with this id.',
+      ],
     ])
   })
 })
@@ -406,13 +457,16 @@ describe('partitionCredentials', () => {
     (provider) => {
       const options = emptyOptions()
 
-      options.personalCredentials = [{ provider, login: 'octo' }]
+      options.personalCredentials = [{ id: 'c1', provider, login: 'octo' }]
       options.githubInstallations = [
         { installationId: ID, accountLogin: 'org', accountType: 'Organization' },
       ]
       options.linearWorkspaces = [{ workspaceId: ID, label: 'Workspace', workspaceName: 'w' }]
       const key = provider === 'github' ? 'githubInstallationIds' : 'linearWorkspaceIds'
-      const { selected, unselected } = partitionCredentials({ [key]: [ID] }, options)
+      const { selected, unselected } = partitionCredentials(
+        { [key]: [ID], personalCredentialIds: [] },
+        options,
+      )
 
       expect(selected.find((entry) => entry.provider === provider)?.identityPreference).toEqual({
         kind: 'personal',
@@ -432,6 +486,7 @@ describe('partitionCredentials', () => {
     const selection: AgentCredentialSelection = {
       githubInstallationIds: [ID],
       teamIdentity: ['github'],
+      personalCredentialIds: [],
     }
     const team = partitionCredentials(selection, options)
 
@@ -452,7 +507,7 @@ describe('partitionCredentials', () => {
 
   test('does not enable personal access through an unselected team binding', () => {
     const { selected, unselected } = partitionCredentials(
-      { githubInstallationIds: [] },
+      { githubInstallationIds: [], personalCredentialIds: [] },
       oneOfEach(),
     )
 
@@ -473,7 +528,7 @@ describe('partitionCredentials', () => {
   test('an unselected personal credential is requested as its exact pair, not by a tick', () => {
     const options = emptyOptions()
 
-    options.personalCredentials = [{ provider: 'github', login: 'octo' }]
+    options.personalCredentials = [{ id: 'c1', provider: 'github', login: 'octo' }]
     const { unselected } = partitionCredentials({ personalCredentialIds: [] }, options)
 
     expect(unselected[0]?.hint).toContain('credentials [{"provider": "personal", "id": "github"}]')

@@ -5,11 +5,13 @@
 // local tools. It is relayed to the owner's device, so unlike those tools it
 // does not depend on the sending client's `localTools` capability.
 import { wakeBox } from '@/lib/agent/devices/box-instabox'
+import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { requireShellAccess } from '@/lib/agent/devices/manage-access'
 import { createLocalDownloadTool } from '@/lib/agent/tools-skilled/local-download'
 import { createLocalTerminalTool } from '@/lib/agent/tools-skilled/local-terminal'
 import { createLocalExecTool } from '@/lib/agent/tools-skilled/local-tools'
 import { createLocalUploadTool } from '@/lib/agent/tools-skilled/local-upload'
+import { createVaultTools } from '@/lib/agent/tools-skilled/local-vault'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -54,6 +56,12 @@ export async function resolveAvailableLocalExecDevices(
         )
 
         if (!target?.allowLocalExec) return null
+        // Only a computer whose runtime can open a terminal is offered one; a Box's cannot.
+        if (purpose === 'terminal') {
+          const presence = await runtimePresenceStore().get(target.userId, device.deviceId)
+
+          if (presence?.status?.localTerminal !== true) return null
+        }
 
         return {
           deviceId: device.deviceId,
@@ -108,5 +116,6 @@ export async function localExecToolModule(ctx: PreviewToolContext): Promise<Prev
       sessionId: ctx.sessionId,
       origin: ctx.turnOrigin ?? 'user',
     }),
+    ...createVaultTools(devices, turn),
   })
 }

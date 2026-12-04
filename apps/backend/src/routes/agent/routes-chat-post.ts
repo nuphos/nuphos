@@ -7,6 +7,7 @@ import { conversationExecutionState } from '@/lib/claude-code-preview/session-ex
 import { AppError } from '@/lib/errors'
 import { signNuphosToken } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
+import { requestClient } from '@/lib/request-origin'
 
 import { resolveChatConversation } from './chat-conversation'
 import { shouldInitializePermissionMode } from './chat-permission-mode'
@@ -20,8 +21,8 @@ import { agent } from './router'
 import { agentRunKey, agentRuns, claimAgentRunForSession, createAgentRun } from './run-registry'
 import { streamAgentRunResponse } from './run-stream'
 import { admitRuntimeChat } from './runtime-chat-admission'
-import { isQueued, queuedReply, queueForWaitingRuntime } from './session-queue-share-approval'
-import { queueForSignIn } from './session-queue-sign-in'
+import { queueForOfflineComputer } from './session-queue-offline'
+import { isQueued, queuedReply, queueForSignIn } from './session-queue-sign-in'
 import { admitQueueableChat, queuedChatContext, queuedChatReply } from './session-queue-turn'
 import { readTeamIdCandidate, resolveVerifiedTeamId, sanitizeKubeContextHeader } from './team-scope'
 import { getFirstUserMessage } from './transcript'
@@ -49,8 +50,7 @@ agent.post('/chat', async (c) => {
     await initializeSessionBypass(id, userId, body.permissionMode === 'bypass')
   }
   const readOnlyResume = body.resume === true && runOwnerUserId !== userId
-  // Resolve Slack binding alongside attribution.
-  const clientViewPromise = acceptClientTail(
+  const clientView = await acceptClientTail(
     body,
     id,
     runOwnerUserId,
@@ -64,7 +64,6 @@ agent.post('/chat', async (c) => {
     !body.resume && conversationForResume
       ? await findSlackBoundThread(id, conversationForResume.metadata?.source)
       : null
-  const clientView = await clientViewPromise
 
   const kubeContext = sanitizeKubeContextHeader(c.req.header('X-Atlas-Kube-Context'))
   const requestedCredentialAccess =
@@ -109,7 +108,7 @@ agent.post('/chat', async (c) => {
       sessionId: id,
       ...(body.agentRuntime ? { runtime: body.agentRuntime } : {}),
       ...(body.runtimeId ? { runtimeId: body.runtimeId } : {}),
-    }).catch((error: unknown) => queueForWaitingRuntime(error, resumeParams)))
+    }).catch((error: unknown) => queueForOfflineComputer(error, resumeParams)))
 
   if (isQueued(chatRuntime)) return queuedChatReply(body, queuedReply(streamId, chatRuntime))
   const runtimeProvider = chatRuntime.runtime
@@ -223,22 +222,22 @@ agent.post('/chat', async (c) => {
       },
     })
 
+    const header = (name: string) => c.req.header(name)
     const chatCtx: InternalChatCtx = {
       requestId,
       streamId,
       userId,
-      // The runtime gets its own short-lived token, never this sign-in session.
-      // A CLI token is passed on as is so an agent token keeps its team limit.
+      // Never this sign-in: the runtime gets its own token; a CLI token passes as is (team limit).
       nuphosToken: c.get('cliToken') ? c.get('authToken') : signNuphosToken(userId, 8 * 60 * 60),
       locale,
-      currentUrl:
-        c.req.header('X-Atlas-Url') ?? c.req.header('referer') ?? c.req.header('origin') ?? null,
+      currentUrl: header('X-Atlas-Url') ?? header('referer') ?? header('origin') ?? null,
       localToolsEnabled,
       secretCardEnabled: body.clientCapabilities?.secretCard === true,
       kubeContext,
       diagramId: c.req.header('X-Atlas-Diagram-Id')?.trim() || undefined,
       isInApp: true,
       agentOrigin: 'user',
+      client: requestClient(header),
     }
 
     logEvent('info', 'agent.chat.start', {

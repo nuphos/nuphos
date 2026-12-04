@@ -3,8 +3,11 @@ import { tokenTeamFilter } from '@/lib/identity/token-team-scope'
 
 import type { SessionResource } from '../session-resources'
 import type { GeneralAccess } from './access'
+import type { ArchiveChange } from './archive-log'
+import type { AgentCredentialAccess } from './credential-access'
 import type { ChannelFields } from './channels'
 import type { ConversationTaskState } from '../task-state'
+import type { SettingsChange } from './settings-history'
 import type { ConversationTimelineEvent } from './timeline-events'
 import type { MessageMetadata } from '@/lib/agent/message-metadata'
 import type { AgentMessageOrigin, AgentSessionOrigin } from '@/lib/agent/message-origin'
@@ -65,6 +68,13 @@ export type AgentConversation = ConversationTaskState & {
   title: string
   /** Bot avatar picked by the owner or a manager, e.g. `05-rembrandt`. Absent = derived from sessionId. */
   avatar?: string
+  /** The tint a Bot's character sits on, e.g. `sky`. Absent = none. */
+  avatarBackground?: string
+  botTemplate?: {
+    templateId: string
+    version: string
+    requirements: { provider: string; required: boolean; reason: string }[]
+  }
   /** A Bot's own standing instructions, written by the Bot through `update_self`. */
   instructions?: string
   firstMessage: string
@@ -75,20 +85,22 @@ export type AgentConversation = ConversationTaskState & {
   // Archive marker, set by the owner. Archived conversations stay fully intact and
   // readable; list endpoints only hide them when asked (archived=exclude).
   archivedAt?: Date
+  memberArchivedAt?: Record<string, Date> // By user id: someone else archived a shared Task for them alone.
   // When it was last un-archived by hand. The idle sweep counts from here as well as from
   // lastActiveAt, so a restored conversation is not filed away again an hour later.
   archiveRestoredAt?: Date
-  // Teammates who joined this conversation beside its owner. Speaking in a
-  // session and being invited from Share are the same fact — "this person is
-  // part of this conversation" — so both append here instead of splitting into
-  // an invited/active pair of lists. Being here puts the conversation in the
-  // person's list and lets them read it; reply follows its computer (access.ts).
-  // Older rows also carry managerIds, which nothing reads now.
+  archiveLog?: ArchiveChange[] // Each archive and restore, oldest first: who, and through what.
+  // Teammates beside its owner, by speaking or by invite alike: it lists for them and they may
+  // read it; reply follows its computer (access.ts). Older rows also carry unread managerIds.
   participantIds?: string[]
   /** Whether the rest of the team may read; see access.ts. Absent, or an old 'reply', = 'view'. */
   generalAccess?: GeneralAccess | 'reply'
   /** Who joined, left or moved this session, shown between its messages. */
   timelineEvents?: ConversationTimelineEvent[]
+  /** Every change of its agent, model, effort or fast mode. Uncapped: never evicted. */
+  settingsHistory?: SettingsChange[]
+  /** Bumped by each settings write; guards updateConversationSettings. */
+  settingsRevision?: number
   /** Incremented at every assistant turn boundary. Absent means zero. */
   activitySeq?: number
   watcherIds?: string[] // Who gets its push notifications; see watch.ts.
@@ -97,6 +109,7 @@ export type AgentConversation = ConversationTaskState & {
   compactionSummary?: string
   compactionMessageCount?: number
   parentSessionId?: string // The managing conversation: create_thread's opener or set_thread_parent's choice.
+  webhookId?: string // The team webhook this session and its Tasks report to: nuphos_ask's webhook_id.
   // Native Mongo parent reference. Legacy vendor fields stay stored but unused.
   conversationTraceParent?: string
   credentialAccess?: AgentCredentialAccess
@@ -133,6 +146,8 @@ export type AgentConversation = ConversationTaskState & {
   // `claudeCodePreview` so a re-attachment write cannot drop it, and durable
   // so the notice survives a backend replica roll. The next prompt consumes it.
   claudeCodePreviewWorkLost?: { at: Date; reason: BackgroundWorkLoss }
+  /** sha256 of the standing instructions the attached agent was last given (see `instructionsUpdate`). */
+  instructionsDigest?: string
   /** `started` is the legacy one-time introduction, not an active setup lifecycle. */
   botOnboarding?: 'pending' | 'active' | 'completed' | 'started'
   metadata?: {
@@ -143,16 +158,11 @@ export type AgentConversation = ConversationTaskState & {
     source?: string
     client?: AgentClientMeta
   }
-  // Memory backend that owns this conversation's recall/tools/ingest, stamped
-  // once at creation and immutable (SPI decision 4 / A3). Resolved through
-  // resolveForNewSession (global default today; team overrides arrive in
-  // Phase 3). Distinct from metadata.provider, which is the originating
-  // CHANNEL, not the memory backend.
+  // The memory backend owning its recall, tools and ingest: stamped once at creation, immutable
+  // (SPI decision 4 / A3), from resolveForNewSession. Not metadata.provider, the source channel.
   memoryProvider?: string
-  // Sticky per-conversation model fallback. Set write-once the first time a
-  // turn finishes with finishReason 'content-filter'; every later turn in this
-  // conversation then runs on toModelId instead of the primary. Permanent for
-  // the life of the conversation.
+  // Sticky model fallback, set once when a turn first ends with finishReason 'content-filter':
+  // every later turn here runs on toModelId instead of the primary, for the conversation's life.
   modelFallback?: {
     active: boolean
     reason: 'content-filter'
@@ -172,50 +182,7 @@ export type AgentClientMeta = {
   userAgent?: string
 }
 
-export type AgentCredentialAccess = {
-  awsRoleIds: string[]
-  gcpServiceAccountIds: string[]
-  linodeAccountIds: string[]
-  hetznerAccountIds: string[]
-  tencentAccountIds?: string[]
-  aliyunAccountIds?: string[]
-  volcengineAccountIds?: string[]
-  azureAccountIds?: string[]
-  huaweiAccountIds?: string[]
-  onpremClusterIds?: string[] // optional: older docs predate on-prem relay clusters
-  betterStackIntegrationIds: string[]
-  uptimeKumaInstanceIds: string[]
-  // Optional for docs written before Linear joined the session-isolation tier.
-  linearWorkspaceIds?: string[]
-  jiraSiteIds: string[]
-  asanaAccountIds: string[]
-  // Optional for docs written before Sentry joined the session-isolation tier.
-  sentryAccountIds?: string[]
-  tailscaleClientIds: string[]
-  zeaburIds: string[]
-  vantaIntegrationIds: string[]
-  secureframeIntegrationIds: string[]
-  // Optional for docs written before Resend joined the session-isolation tier.
-  resendIntegrationIds?: string[]
-  trelloIntegrationIds?: string[]
-  posthogIntegrationIds?: string[]
-  plaudAccountIds?: string[]
-  // Optional for docs written before these left self-discovery for selection.
-  githubInstallationIds?: string[]
-  gitlabBindingIds?: string[]
-  grafanaInstanceIds?: string[]
-  sonarqubeIntegrationIds?: string[]
-  notionIntegrationIds?: string[]
-  upstashAccountIds?: string[]
-  cloudflareAccountIds?: string[]
-  instaboxAccountIds?: string[]
-  // Optional for docs older than device selection; devices are user-owned, never team-shared.
-  deviceIds?: string[]
-  teamIdentity?: ('github' | 'linear')[] // act as the team, not a member's Personal Credential
-  personalCredentialIds?: ('github' | 'linear')[] // the owner's own, with no team binding
-  updatedAt: Date
-  updatedBy: string
-}
+export type { AgentCredentialAccess } from './credential-access'
 
 export type AgentMessage = {
   _id?: ObjectId
@@ -263,18 +230,14 @@ export type AgentEventDoc = {
   data?: Record<string, unknown>
 }
 
-const COLLECTION_NAME = 'agent_conversations'
-const MESSAGE_COLLECTION_NAME = 'agent_messages'
-const EVENT_COLLECTION_NAME = 'agent_events'
-
 export const agentConversations = (): Collection<AgentConversation> =>
-  db().collection<AgentConversation>(COLLECTION_NAME)
+  db().collection<AgentConversation>('agent_conversations')
 
 export const agentMessages = (): Collection<AgentMessage> =>
-  db().collection<AgentMessage>(MESSAGE_COLLECTION_NAME)
+  db().collection<AgentMessage>('agent_messages')
 
 export const agentEvents = (): Collection<AgentEventDoc> =>
-  db().collection<AgentEventDoc>(EVENT_COLLECTION_NAME)
+  db().collection<AgentEventDoc>('agent_events')
 
 // Keep legacy user rows reachable, but scope conversation tokens strictly to their own team.
 export function withTeamScope(

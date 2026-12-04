@@ -27,11 +27,39 @@ enum BotAvatarTests {
         print("Shared avatar preference migration and conflicting legacy toggles passed")
     }
 
+    /// A Bot's background is learned with its face and gone with it (#3504). AvatarBackgroundUITests checks the paint.
+    private static func backgroundsFollowTheirFace() throws {
+        try MainActor.assumeIsolated {
+            let faces = BotFaces()
+            faces.learn("bot", avatar: "07-ada", background: "sky")
+            precondition(faces.background(for: "bot") == "sky")
+            faces.learn("bot", avatar: "07-ada", background: nil)
+            precondition(faces.background(for: "bot") == nil)
+            // A Task has no background, whatever a row says.
+            faces.learn("bot", avatar: nil, background: "sky")
+            precondition(faces.background(for: "bot") == nil)
+            let row = #"{"id":"b","name":"B","agent":{"avatar":"07-ada","avatarBackground":"mint"}}"#
+            let face = try JSONDecoder().decode(ChatFace.self, from: Data(row.utf8))
+            precondition(face.agent?.avatarBackground == "mint")
+            let agent = try JSONDecoder().decode(ChannelAgent.self, from: Data(#"{"sessionId":"b","title":"B","ownerId":"o","avatar":"07-ada","avatarBackground":"rose"}"#.utf8))
+            precondition(agent.avatarBackground == "rose")
+        }
+        print("Bot avatar backgrounds passed")
+    }
+
     static func run() throws {
         sharedPreferenceSurvivesLegacyConflicts()
+        try backgroundsFollowTheirFace()
         precondition(BotAvatars.notificationIdentity([:]) == nil)
         precondition(BotAvatars.notificationIdentity(["sessionId": "old-session", "teamId": "team"]) == nil)
         precondition(BotAvatars.notificationIdentity(["sessionId": "task", "agentIdentity": ["isBot": false]]) == nil)
+        precondition(BotAvatars.notificationIdentity(["agentIdentity": ["isBot": false, "provider": "future-provider"]]) == nil)
+        let task = BotAvatars.notificationIdentity(["agentIdentity": ["isBot": false, "avatar": "07-ada", "provider": "codex"]])!
+        precondition(task.avatar == nil && task.provider == "codex" && task.background == nil)
+        let tinted = BotAvatars.notificationIdentity(["agentIdentity": ["isBot": true, "avatar": "07-ada", "background": "mint"]])!
+        precondition(tinted.background == "mint" && BotAvatars.backgroundHex("mint") == 0xD3EEDF)
+        // No Bot is see-through: unset, None and a tint this build doesn't know all paint white.
+        for name in [nil, "", "none", "teal"] as [String?] { precondition(BotAvatars.backgroundHex(name) == 0xFFFFFF) }
         precondition(BotAvatars.notificationIdentity(["agentIdentity": ["isBot": true, "avatar": "future-face"]]) == nil)
         for provider in ["codex", "grok", "future-provider"] {
             let identity = BotAvatars.notificationIdentity(["agentIdentity": ["isBot": true, "avatar": "07-ada", "provider": provider]])!
@@ -41,7 +69,7 @@ enum BotAvatarTests {
         let legacyBot = BotAvatars.notificationIdentity(["agentIdentity": ["isBot": true, "avatar": "07-ada"]])!
         precondition(legacyBot.provider == nil && BotAvatars.runtimeLogo(legacyBot.provider) == nil)
         for raw in [nil, "", "future-provider"] as [String?] {
-            precondition(RuntimeInstance.Provider.logo(raw) == "logo-runtime")
+            precondition(RuntimeInstance.Provider.logo(raw) == nil)
         }
         for (raw, logo) in [("codex", "openai"), ("claude-code", "claude"), ("grok", "grok"), ("opencode", "opencode"), ("antigravity", "antigravity"), ("dsh", "deepseek")] {
             precondition(RuntimeInstance.Provider.logo(raw) == "logo-" + logo)

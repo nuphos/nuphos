@@ -6,12 +6,13 @@
 //
 // One setting, "Send crash reports and usage data" (default on, saved on this
 // computer), gates crash reports and both PostHog clients. Usage data stops at
-// once; Crashpad's own upload consent follows at the next launch.
+// once, including Crashpad uploads. Re-enabling uploads requires a restart.
 // Usage data goes to Nuphos's own analytics, so it is only sent while the
 // backend is Nuphos Cloud. Crash reports go to the backend itself.
 // Electron itself adds ver, _version, platform and
 // process_type; we add arch, a hashed device id (rate limiting only) and the
 // heap / uptime numbers that tell a slow leak from a sudden spike.
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -44,12 +45,9 @@ function readSendDiagnostics(): boolean {
 function applySendDiagnostics(send: boolean): void {
   sendDiagnostics = send
   setMainAnalyticsEnabled(sendsUsage())
-  // Crashpad reads upload consent and its backend only at start (a runtime
-  // setUploadToServer never reaches it), and skips every report while consent
-  // is off. After a mid-session switch off, or a move to another backend, flag
-  // crashes so the backend that still receives them drops them unstored.
-  if (crashpadApi)
-    crashReporter.addExtraParameter('upload_off', send && apiUrl() === crashpadApi ? '0' : '1')
+  // Crashpad's destination is fixed at launch. Disable uploads for the rest of
+  // this process after an endpoint change or opt-out; restart restores consent.
+  if (crashpadApi && (!send || apiUrl() !== crashpadApi)) crashReporter.setUploadToServer(false)
 }
 
 /** Applies the setting now, and tells the renderers whether usage data is still sent. */
@@ -67,6 +65,40 @@ export function setSendDiagnostics(value: unknown): boolean {
   changeSendDiagnostics(value)
 
   return value
+}
+
+/**
+ * The Crashpad handlers a quit Nuphos left running for these crash dumps. A process Nuphos
+ * started that outlives it (a dev server, an agent's tool) inherits its Crashpad connection,
+ * which keeps the handler alive, one more after every update (#4708).
+ */
+function leftoverCrashHandlers(ps: string, dumps: string): number[] {
+  return ps
+    .split('\n')
+    .filter(
+      (line) =>
+        line.includes('chrome_crashpad_handler') && `${line} `.includes(`--database=${dumps} `),
+    )
+    .map((line) => Number.parseInt(line, 10))
+    .filter((pid) => pid > 0)
+}
+
+/** Ends them before this launch starts its own; the instance lock means no running Nuphos uses them. */
+function stopLeftoverCrashHandlers(): void {
+  if (process.platform === 'win32') return
+  try {
+    const ps = execFileSync('/bin/ps', ['-A', '-ww', '-o', 'pid=,command='], { encoding: 'utf8' })
+
+    for (const pid of leftoverCrashHandlers(ps, app.getPath('crashDumps'))) {
+      try {
+        process.kill(pid)
+      } catch (error) {
+        console.error('[crash-reporter] leftover handler', pid, error)
+      }
+    }
+  } catch (error) {
+    console.error('[crash-reporter] leftover handlers', error)
+  }
 }
 
 export function watchCrashes(): void {
@@ -91,6 +123,7 @@ export function watchCrashes(): void {
     captureMainException(reason, { kind: 'unhandled_rejection' })
   })
   if (isDev) return
+  stopLeftoverCrashHandlers()
   crashReporter.start({
     submitURL: `${apiUrl()}/desktop/crash-reports`,
     uploadToServer: sendDiagnostics,

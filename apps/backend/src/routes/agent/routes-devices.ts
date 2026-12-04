@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
+import { forgetOwnSignIn } from '@/lib/agent/devices/agent-sign-ins'
 import {
   conversationTitlesFor,
   decodeAuditCursor,
@@ -11,14 +12,13 @@ import {
   requireDeviceAccess,
   revokeBoxStreams,
 } from '@/lib/agent/devices/box-access'
+import { deleteBox } from '@/lib/agent/devices/box-delete'
 import {
   boxBackendUrl,
-  boxDesktopUrl,
   boxPausedBy,
   boxState,
   boxesAvailable,
   createBox,
-  destroyBox,
   healBox,
   pauseBox,
   resumeBox,
@@ -45,10 +45,12 @@ import {
 import { boxDesktops, ownComputer } from '@/lib/claude-code-preview/session-desktops'
 import { AppError } from '@/lib/errors'
 import { getTeamMembers } from '@/lib/identity'
+import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
 import { agent } from './router'
 import { createDeviceAgentRoutes } from './routes-device-agents'
+import { createDeviceSignInRoutes } from './routes-device-sign-in'
 import { createAgentDeviceBoxRoutes } from './routes-devices-box'
 import { readTeamIdCandidate } from './team-scope'
 
@@ -106,6 +108,7 @@ export type AgentDeviceRouteDependencies = {
   deleteDevice: (userId: string, deviceId: string) => Promise<boolean>
   /** Forgets every team's answers and trusts about a computer that is going away. */
   forgetDeviceShares: typeof forgetDeviceShares
+  forgetOwnSignIn: typeof forgetOwnSignIn
   renameDevice: (userId: string, deviceId: string, label: string) => Promise<boolean>
   /** Where a joining machine dials: this deployment's public URL, if it has one. */
   publicUrl: () => string | undefined
@@ -137,6 +140,7 @@ const defaultDependencies: AgentDeviceRouteDependencies = {
   isOnline: isDevicePresent,
   deleteDevice: deleteAgentDevice,
   forgetDeviceShares,
+  forgetOwnSignIn,
   renameDevice: renameAgentDevice,
   publicUrl: boxBackendUrl,
   // Always on: a team may bring its own instabox account when the deployment has none.
@@ -144,8 +148,7 @@ const defaultDependencies: AgentDeviceRouteDependencies = {
     create: createBox,
     pause: pauseBox,
     resume: resumeBox,
-    destroy: destroyBox,
-    desktop: boxDesktopUrl,
+    delete: deleteBox,
     heal: healBox,
     available: boxesAvailable,
     state: boxState,
@@ -158,13 +161,14 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
 
   routes.route('/', createAgentDeviceBoxRoutes(deps))
   routes.route('/', createDeviceAgentRoutes())
+  routes.route('/', createDeviceSignInRoutes(deps))
 
   // A computer registers itself; a Box's row is written only by the Box routes.
   routes.put('/devices', zv('json', deviceRegistrationSchema), async (c) => {
     const registration = c.req.valid('json')
 
     if ((await deps.getAgentDevice(c.get('userId'), registration.deviceId))?.box)
-      throw new AppError(409, 'device_is_box', 'A cloud computer is not registered this way')
+      throw new AppError(409, 'device_is_box', 'A computer from Nuphos is not registered this way')
     await deps.upsertAgentDevice(c.get('userId'), registration)
 
     return c.json({ ok: true })
@@ -208,8 +212,8 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
     },
   )
 
-  // Forgets an offline computer, credential and agents with it; opening Nuphos there registers it
-  // again. Online, it would just re-register, so it must be quit first. A Box has its own delete.
+  // Forgets a computer, online or not, credential and agents with it; opening Nuphos there again
+  // registers it again, with who signed its agents in kept (store). A Box has its own delete.
   routes.delete(
     '/devices/:deviceId',
     zv('param', z.object({ deviceId: z.string().trim().min(1).max(128) })),
@@ -219,15 +223,20 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
       const device = await deps.getAgentDevice(userId, deviceId)
 
       if (!device) throw new AppError(404, 'device_not_found', 'Device is not registered')
-      if (device.box) throw new AppError(400, 'device_is_box', 'Use Delete for a cloud computer')
-      if (await deps.isOnline(userId, deviceId))
-        throw new AppError(409, 'device_online', 'Quit Nuphos on this computer first')
+      if (device.box)
+        throw new AppError(400, 'device_is_box', 'Use Delete for a computer from Nuphos')
       // Forgotten before the delete, so a failure here leaves the computer registered and
       // deletable again, rather than leaving these rows behind with nothing left to match.
       await deps.forgetDeviceShares(userId, deviceId)
       await deps.deleteDevice(userId, deviceId)
-      // In case it connected since the check: its credential is gone, so close what it holds.
-      await deps.disconnect(userId, deviceId)
+      // An online computer is told it was removed and stops, rather than registering again. The
+      // record is gone either way, so a failure here is logged, never the removal's.
+      await Promise.all([
+        deps.revokeCredential(userId, deviceId),
+        deps.disconnect(userId, deviceId),
+      ]).catch((error) =>
+        logError('agent.device.disconnect_failed', error, { user_id: userId, device_id: deviceId }),
+      )
 
       return c.json({ ok: true })
     },

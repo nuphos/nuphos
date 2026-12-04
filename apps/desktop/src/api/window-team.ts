@@ -7,6 +7,7 @@ import type {
   LarkInstallation,
   LarkPairCode,
   LarkUserMapping,
+  SlackChannelBot,
   SlackChannelMapping,
   SlackChannelOption,
   SlackConnectionStatus,
@@ -48,6 +49,7 @@ import type {
   SidebarFavoriteCloudEntry,
   SidebarFavoritesCloudSnapshot,
 } from '../types/team.ts'
+import type { TeamUsageAnswer, TeamUsageQuery } from '../types/usage.ts'
 
 export type WindowTeamApi = {
   atlasExportTeam(teamId: string): Promise<boolean>
@@ -167,6 +169,7 @@ export type WindowTeamApi = {
   ): Promise<unknown>
   atlasGetTeamActivity(teamId: string, range: TeamActivityRange): Promise<TeamActivity>
   atlasGetAgentStats(teamId: string, query: AgentStatsQuery): Promise<AgentStats>
+  atlasQueryTeamUsage(teamId: string, query: TeamUsageQuery): Promise<TeamUsageAnswer>
   atlasPutHomeLayout(
     teamId: string,
     scope: 'personal' | 'team',
@@ -199,7 +202,15 @@ export type WindowTeamApi = {
   ): Promise<{ invitation: TeamInvitation; emailSent: boolean }>
   atlasAcceptInvitation(invitationId: string): Promise<TeamInvitation>
   atlasRejectInvitation(invitationId: string): Promise<TeamInvitation>
-  atlasListSlackChannelMappings(teamId: string): Promise<SlackChannelMapping[]>
+  atlasListSlackChannelMappings(
+    teamId: string,
+  ): Promise<{ mappings: SlackChannelMapping[]; myBots: SlackChannelBot[] }>
+  atlasSetSlackChannelBot(
+    teamId: string,
+    channel: { slackWorkspaceId: string; slackChannelId: string },
+    botSessionId: string,
+    answers: boolean,
+  ): Promise<SlackChannelBot[]>
   atlasGetSlackConnectionStatus(teamId: string): Promise<SlackConnectionStatus>
   atlasGetSlackInstallation(
     teamId: string,
@@ -228,7 +239,6 @@ export type WindowTeamApi = {
     slackWorkspaceId: string,
     slackChannelId: string,
   ): Promise<void>
-  atlasListSlackUserMappings(teamId: string): Promise<SlackUserMapping[]>
   atlasUpsertSlackUserMapping(
     teamId: string,
     input: {

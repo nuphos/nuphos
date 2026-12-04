@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
 import {
   getConversationBySessionId,
   getConversationWithMessages,
@@ -15,6 +16,8 @@ import { getTeamMembership, signNuphosToken } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
+import { startChoice } from '@/routes/mcp/ask-pick'
+import { answerToolAuthorization } from '@/routes/mcp/tool-authorizations'
 import { persistedMessageToUiMessage, readLatestAnswer } from '@/routes/mcp/transcript'
 
 import type { AgentConversation } from '@/lib/agent/db'
@@ -44,6 +47,10 @@ async function maySendTo(
   )
 }
 
+/** The caller, or their Bot when they signed in with its agent token. */
+const attribute = (ctx: McpCallContext) =>
+  createMessageMetadata(ctx.userId, 'nuphos', undefined, ctx.cliToken?.principal)
+
 /**
  * An answer to an open question is not a message: the question is resolved and
  * the agent that asked is woken with it, as when a person answers its card.
@@ -56,13 +63,13 @@ async function answerQuestion(
   ctx: McpCallContext,
 ): Promise<ToolResult> {
   try {
-    const { sender } = await createMessageMetadata(ctx.userId, 'nuphos')
+    const { sender } = await attribute(ctx)
 
     await answerDecision({
       conversation,
       requestId,
       answer: { text },
-      actor: { id: ctx.userId, displayName: sender.displayName },
+      actor: { id: ctx.userId, displayName: sender.displayName, avatarURL: sender.avatarURL },
       teamId,
     })
     recordAgentEvent({
@@ -132,12 +139,18 @@ export async function nuphosAsk(
     )
   }
   const ownerUserId = existing?.userId ?? ctx.userId
+  const start = await startChoice(args, existing, teamId, ctx.userId)
+
+  if ('refused' in start) return toolError(start.refused)
   const requestId = typeof args.request_id === 'string' ? args.request_id.trim() : ''
 
   if (requestId) {
-    return existing
-      ? answerQuestion(existing, teamId, requestId, prompt, ctx)
-      : toolError(`Session not found: ${sessionId}`)
+    if (!existing) return toolError(`Session not found: ${sessionId}`)
+
+    return (
+      (await answerToolAuthorization(sessionId, requestId, prompt, ctx)) ??
+      answerQuestion(existing, teamId, requestId, prompt, ctx)
+    )
   }
 
   // Fold optional structured context into the user turn. The agent takes plain
@@ -158,7 +171,7 @@ export async function nuphosAsk(
   const renderedText = `${prompt}${contextBlock}`
   // The caller's own request, made through their MCP client: attributed to them.
   // Resolved before the claim below, which nothing would release if this threw.
-  const attribution = await createMessageMetadata(ctx.userId, 'nuphos')
+  const attribution = await attribute(ctx)
   // A prompt sent while this session is already running is handed to the turn
   // in flight instead of being refused: the agent sees it at its next step and
   // decides whether to ignore it, finish first, or change course.
@@ -219,16 +232,31 @@ export async function nuphosAsk(
   // The claim is released however the run ends, also when it fails to start.
   const run = (async () => {
     try {
+      // Before the first prompt, so its first tool call already runs in the chosen mode.
+      if (start.fullAccess !== undefined) {
+        await initializeSessionBypass(sessionId, ctx.userId, start.fullAccess)
+        if (start.fullAccess)
+          recordAgentEvent({
+            conversationId: sessionId,
+            userId: ctx.userId,
+            event: 'auth.bypass_enabled',
+            data: { via: 'mcp', ...(ctx.client?.name ? { client: ctx.client.name } : {}) },
+          })
+      }
       await runAgentForTrigger({
         userId: ctx.userId,
         conversationOwnerUserId: ownerUserId,
-        nuphosToken: signNuphosToken(ctx.userId, NUPHOS_TOKEN_TTL_SECONDS),
+        nuphosToken: ctx.cliToken?.token ?? signNuphosToken(ctx.userId, NUPHOS_TOKEN_TTL_SECONDS),
         teamId,
         sessionId,
         messages,
         firstMessage: prompt,
         source: 'mcp',
         client: ctx.client,
+        ...(start.runtimeId ? { runtimeId: start.runtimeId } : {}),
+        ...(start.pick ? { initialSessionConfig: start.pick } : {}),
+        ...(start.bot ? { parentSessionId: start.bot.sessionId } : {}),
+        ...(start.webhookId ? { webhookId: start.webhookId } : {}),
       })
     } finally {
       release()

@@ -36,11 +36,17 @@ export const sealers = {
     keyId: () => config.byos.cloudflare.encryptionKeyId,
     recovery: "Re-bind the Cloudflare account so it's encrypted with the current key.",
   }),
+  customMcp: createSealer({
+    subject: 'custom MCP headers',
+    keyEnvs: byok('CUSTOM_MCP_BYOK_ENCRYPTION_KEY'),
+    keyId: () => config.byos.customMcp.encryptionKeyId,
+    recovery: 'Re-enter the MCP server headers.',
+  }),
   github: createSealer({
     subject: 'GitHub user token',
     keyEnvs: ['GITHUB_TOKEN_ENCRYPTION_KEY'],
     keyId: () => config.byos.github.encryptionKeyId,
-    recovery: 'Reconnect GitHub under Settings → Personal Credentials.',
+    recovery: 'Reconnect GitHub in Connectors.',
   }),
   gitlab: createSealer({
     subject: 'GitLab credentials',
@@ -176,6 +182,13 @@ export const sealers = {
     keyId: () => config.byos.vanta.encryptionKeyId,
     recovery: 'Re-bind the Vanta integration.',
   }),
+  // Webhook headers share the Linode key: like kubeconfigs, customer-issued secrets.
+  webhooks: createSealer({
+    subject: 'webhook headers',
+    keyEnvs: [LINODE, CLOUDFLARE],
+    keyId: () => config.byos.linode.encryptionKeyId,
+    recovery: 'Re-enter the webhook headers.',
+  }),
   zeabur: createSealer({
     subject: 'Zeabur credentials',
     keyEnvs: byok('ZEABUR_PROVIDER_ENCRYPTION_KEY'),
@@ -189,6 +202,7 @@ export type SealerName = keyof typeof sealers
 export const { seal: encryptAsanaSecret, open: decryptAsanaSecret } = sealers.asana
 export const { seal: encryptBetterStackToken, open: decryptBetterStackToken } = sealers.betterStack
 export const { seal: encryptCloudflareApiKey, open: decryptCloudflareApiKey } = sealers.cloudflare
+export const { seal: encryptCustomMcpSecret, open: decryptCustomMcpSecret } = sealers.customMcp
 export const { seal: encryptGithubSecret, open: decryptGithubSecret } = sealers.github
 export const { seal: encryptGitlabSecret, open: decryptGitlabSecret } = sealers.gitlab
 export const { seal: encryptGrafanaSecret, open: decryptGrafanaSecret } = sealers.grafana
@@ -213,6 +227,7 @@ export const { seal: encryptTailscaleClientSecret, open: decryptTailscaleClientS
 export const { seal: encryptUpstashSecret, open: decryptUpstashSecret } = sealers.upstash
 export const { seal: encryptUptimeKumaSecret, open: decryptUptimeKumaSecret } = sealers.uptimeKuma
 export const { seal: encryptVantaSecret, open: decryptVantaSecret } = sealers.vanta
+export const { seal: encryptWebhookSecret, open: decryptWebhookSecret } = sealers.webhooks
 export const { seal: encryptZeaburToken, open: decryptZeaburToken } = sealers.zeabur
 
 export function grafanaBindingToken(binding: {

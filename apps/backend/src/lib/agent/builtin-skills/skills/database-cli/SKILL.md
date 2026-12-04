@@ -1,6 +1,6 @@
 ---
 name: database-cli
-description: Use pre-installed database client CLIs from the sandbox: mongosh for MongoDB, psql/pg_dump/pg_restore for PostgreSQL, and mysql/mysqldump for MySQL or MariaDB. Emphasizes safe read-only inspection, secret handling, and confirmation before destructive queries or restore operations.
+description: "Query MongoDB, Postgres or MySQL from the sandbox with mongosh, psql or mysql."
 ---
 
 # Database CLI

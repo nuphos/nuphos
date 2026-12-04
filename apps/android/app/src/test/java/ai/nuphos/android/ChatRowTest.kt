@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import ai.nuphos.android.data.ComputerPresence
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.ChatMessage
 import ai.nuphos.android.model.ChatPart
@@ -75,6 +76,17 @@ class ChatRowTest {
         assertEquals(2, rows.filterIsInstance<ChatRow.ToolRun>().size)
         assertTrue(rows.any { it is ChatRow.AssistantText && it.text == "Narration" })
         assertEquals(listOf("c", "question", "d", "plan"), rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId })
+    }
+
+    /** The desktop's label: the duration as `2m 37s`, no step count, and `Worked` with no duration. */
+    @Test fun workTitleMatchesTheDesktop() {
+        fun title(vararg parts: ChatPart) = ChatRow.rows(listOf(ChatMessage(id = "timed", parts = parts.toList() + ChatPart.Text(text = "Final"))))
+            .filterIsInstance<ChatRow.Work>().single().title
+        val start = 1_700_000_000_000.0
+        assertEquals("Worked for 2m 37s", title(tool("a").copy(startedAt = start, completedAt = start + 5_000),
+            ChatPart.Reasoning(text = "Between"), tool("b").copy(startedAt = start + 150_000, completedAt = start + 157_000)))
+        assertEquals("Worked", title(tool("a"), ChatPart.Reasoning(text = "Between"), tool("b")))
+        assertEquals(listOf("12s", "1m", "3m 5s", "1h", "1h 20m"), listOf(12, 60, 185, 3600, 4800).map { ChatRow.formatWorkDuration(it) })
     }
 
     @Test fun completedWorkKeepsOriginalStepCountAndPendingApprovalIsNotFolded() {
@@ -171,13 +183,30 @@ class ChatRowTest {
         assertTrue(rows.indexOf(hint) > rows.indexOfFirst { it is ChatRow.Activity })
     }
     @Test fun anOfflineComputerIsSaidBeforeSending() {
-        val hint = ChatRow.rows(listOf(message()), runtimeOffline = true).filterIsInstance<ChatRow.Hint>().single()
+        val hint = ChatRow.rows(listOf(message()), presence = ComputerPresence.Offline).filterIsInstance<ChatRow.Hint>().single()
         assertEquals("runtime-offline", hint.id)
         assertEquals("The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.", hint.text)
         assertTrue(hint.isError)
         // A turn still running, or an error that already says why, is not talked over.
-        assertTrue(ChatRow.rows(listOf(message()), isStreaming = true, runtimeOffline = true).none { it is ChatRow.Hint })
-        assertEquals(listOf("error"), ChatRow.rows(listOf(message()), error = "Refused", runtimeOffline = true).filterIsInstance<ChatRow.Hint>().map { it.id })
+        assertTrue(ChatRow.rows(listOf(message()), isStreaming = true, presence = ComputerPresence.Offline).none { it is ChatRow.Hint })
+        assertEquals(listOf("error"), ChatRow.rows(listOf(message()), error = "Refused", presence = ComputerPresence.Offline).filterIsInstance<ChatRow.Hint>().map { it.id })
         assertTrue(ChatRow.rows(listOf(message())).none { it is ChatRow.Hint })
+    }
+    @Test fun aPausedBoxSaysSendingResumesIt() {
+        val hint = ChatRow.rows(listOf(message()), presence = ComputerPresence.Paused("Work Box")).filterIsInstance<ChatRow.Hint>().single()
+        assertEquals("runtime-paused", hint.id)
+        assertEquals("Work Box is paused. It resumes when you send.", hint.text)
+        assertFalse(hint.isError)
+        assertTrue(ChatRow.rows(listOf(message()), isStreaming = true, presence = ComputerPresence.Paused("Work Box")).none { it is ChatRow.Hint })
+    }
+    @Test fun aStartingBoxSaysItIsStartingNotOffline() {
+        val hint = ChatRow.rows(listOf(message()), presence = ComputerPresence.Starting("Work Box")).filterIsInstance<ChatRow.Hint>().single()
+        assertEquals("runtime-starting", hint.id)
+        assertEquals("Work Box is starting. It will be ready in a few seconds.", hint.text)
+        assertFalse(hint.isError)
+    }
+    @Test fun aQueuedSendHidesTheComputerHintWhileItsComputerWakes() {
+        assertTrue(ChatRow.rows(listOf(message()), presence = ComputerPresence.Paused("Work Box"), sendQueued = true).none { it is ChatRow.Hint })
+        assertTrue(ChatRow.rows(listOf(message()), presence = ComputerPresence.Offline, sendQueued = true).none { it is ChatRow.Hint })
     }
 }

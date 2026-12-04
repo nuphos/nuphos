@@ -6,8 +6,10 @@ import { liveAttachment } from '@/lib/agent/db/shared'
 import { readRuntimeStates } from '@/lib/claude-code-preview/runtime-state-store'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
+import { computerSubscriptions } from '@/lib/push/computer-subscriptions'
 import { pushDeviceStore } from '@/lib/push/devices'
 import { liveActivityDeps, registerLiveActivityToken } from '@/lib/push/live-activities'
+import { forgetLiveActivityToken } from '@/lib/push/live-activity-idle'
 import { zv } from '@/lib/validate'
 import { requireAuth } from '@/middleware/auth'
 
@@ -24,6 +26,25 @@ const fcmToken = z
   .max(4096)
   .regex(/^[A-Za-z0-9_:.-]+$/)
 const deviceId = z.string().trim().min(1).max(128)
+// The iOS `AppIconPicker` ids; the Live Activity shows the picked one.
+const APP_ICONS = [
+  'A',
+  'B1',
+  'B2',
+  'B3',
+  'C1',
+  'C2',
+  'C3',
+  'D1',
+  'D2',
+  'D3',
+  'E1',
+  'E2',
+  'E3',
+  'F1',
+  'F2',
+  'F3',
+] as const
 const registrationSchema = z.preprocess(
   (value) => (value && typeof value === 'object' ? { platform: 'ios', ...value } : value),
   z.discriminatedUnion('platform', [
@@ -35,6 +56,7 @@ const registrationSchema = z.preprocess(
       bundleId: z.string().trim().max(200).optional(),
       liveActivityStartToken: apnsToken.optional(),
       computerAlerts: z.boolean().optional(),
+      appIcon: z.enum(APP_ICONS).optional(),
     }),
     z.object({
       token: fcmToken,
@@ -112,6 +134,8 @@ export function createLiveActivityRoutes(
     state: SessionExecutionState | null,
   ) => Promise<void>,
   readConversation: ReadConversation,
+  /** Drops a card the user dismissed or that ended; a token the user does not own is ignored. */
+  forget: (userId: string, token: string) => Promise<void>,
 ) {
   const routes = new Hono<{ Variables: AuthVariables }>()
 
@@ -132,6 +156,16 @@ export function createLiveActivityRoutes(
     return c.json({ ok: true })
   })
 
+  routes.delete(
+    '/live-activities/:token',
+    zv('param', z.object({ token: apnsToken })),
+    async (c) => {
+      await forget(c.get('userId'), c.req.valid('param').token.toLowerCase())
+
+      return c.json({ ok: true })
+    },
+  )
+
   return routes
 }
 
@@ -146,9 +180,33 @@ async function readConversation(userId: string, teamId: string, sessionId: strin
   return { title: conversation.title, runtimeState }
 }
 
+export function createComputerSubscriptionRoutes(
+  store: Pick<typeof computerSubscriptions, 'list' | 'set'>,
+) {
+  const routes = new Hono<{ Variables: AuthVariables }>()
+
+  routes.get('/computer-subscriptions', async (c) =>
+    c.json({ deviceIds: await store.list(c.get('userId')) }),
+  )
+  routes.put(
+    '/computer-subscriptions/:deviceId',
+    zv('param', z.object({ deviceId })),
+    zv('json', z.object({ enabled: z.boolean() })),
+    async (c) => {
+      // Subscribing grants no access: presence recipients still require ownership or a live share.
+      await store.set(c.get('userId'), c.req.valid('param').deviceId, c.req.valid('json').enabled)
+
+      return c.json({ ok: true })
+    },
+  )
+
+  return routes
+}
+
 export const pushRoutes = new Hono<{ Variables: AuthVariables }>()
 
 pushRoutes.use('*', requireAuth)
+pushRoutes.route('/', createComputerSubscriptionRoutes(computerSubscriptions))
 pushRoutes.route('/', createPushDeviceRoutes(pushDeviceStore))
 pushRoutes.route(
   '/',
@@ -156,5 +214,6 @@ pushRoutes.route(
     (sessionId, token, row, state) =>
       registerLiveActivityToken(liveActivityDeps, sessionId, token, row, state),
     readConversation,
+    (userId, token) => forgetLiveActivityToken(liveActivityDeps, userId, token),
   ),
 )

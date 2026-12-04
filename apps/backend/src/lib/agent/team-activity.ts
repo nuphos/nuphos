@@ -1,5 +1,6 @@
 import { getTeamMembers } from '@/lib/identity'
 
+import { isBot } from './db/access'
 import { readTeamTurns } from './team-turns'
 
 export { OPEN_TURN_LIMIT_MS, turnIntervals } from './team-turns'
@@ -22,7 +23,8 @@ export type TeamActivity = {
   /** ISO start of the first slot; slots follow back to back. */
   start: string
   /** The sessions the slots refer to, with the agent each ran on. */
-  sessions: { id: string; title: string; runtime: string | null }[]
+  /** `title` is null when it is not the viewer's to see. */
+  sessions: { id: string; title: string | null; runtime: string | null }[]
   /** Every current member, busiest first. */
   members: MemberActivity[]
 }
@@ -96,9 +98,9 @@ async function scanTeamActivity(
     const hit = sessionSlots(turns, start, slotMs, slotCount)
 
     if (hit.length === 0) continue
-    // The activity is team-wide and cached per team, so a private session
-    // shows that someone worked, never what on.
-    const title = c.generalAccess === 'none' ? 'Private session' : c.title
+    // The activity is team-wide and cached per team, so a private session or
+    // a Bot, which is its owner's alone, shows that someone worked, never what on.
+    const title = c.generalAccess === 'none' || isBot(c) ? 'Private session' : c.title
     const index = listed.push({ id: c.sessionId, title, runtime: c.agentRuntime ?? null }) - 1
     const slots =
       slotsByMember.get(c.userId) ?? Array.from({ length: slotCount }, (): number[] => [])
@@ -126,22 +128,15 @@ async function scanTeamActivity(
   }
 }
 
-/** One member's own row of the team's activity, listing only the sessions it refers to. */
-export function ownActivity(activity: TeamActivity, userId: string): TeamActivity {
-  const members = activity.members.filter((member) => member.id === userId)
-  // Only indexes that name a session, so a missing one cannot shift the rest.
-  const used = [...new Set(members.flatMap((member) => member.slots.flat()))]
-    .filter((index) => activity.sessions[index] !== undefined)
-    .sort((a, b) => a - b)
+/**
+ * The team's activity as a member who is not an administrator sees it: every
+ * row, but only their own sessions keep a title.
+ */
+export function withOwnTitles(activity: TeamActivity, userId: string): TeamActivity {
+  const own = new Set(activity.members.find((m) => m.id === userId)?.slots.flat())
 
   return {
     ...activity,
-    sessions: used.flatMap((index) => activity.sessions[index] ?? []),
-    members: members.map((member) => ({
-      ...member,
-      slots: member.slots.map((slot) =>
-        slot.flatMap((index) => (used.includes(index) ? [used.indexOf(index)] : [])),
-      ),
-    })),
+    sessions: activity.sessions.map((s, i) => (own.has(i) ? s : { ...s, title: null })),
   }
 }

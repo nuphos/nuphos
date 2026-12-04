@@ -31,19 +31,38 @@ export type ConversationMoveCheck = {
 /** A participant replies while they may use the computer the session runs on; else they read. */
 export type ConversationAccess = 'owner' | 'reply' | 'view'
 
-/** What makes a person an agent: the face it shows, and whether this viewer may take it out. */
-export type AgentFace = { avatar?: string; provider?: AgentProvider; removable?: boolean }
+/** Whether an agent can reply now, as the server works it out (#3308). */
+export type BotPresence =
+  | { state: 'online' }
+  | { state: 'busy' }
+  | {
+      state: 'offline'
+      reason:
+        | 'owner_removed'
+        | 'runtime_deleted'
+        | 'runtime_disabled'
+        | 'computer_offline'
+        | 'sign_in_required'
+        | 'usage_limit'
+      resetsAt?: string
+    }
+
+/** What makes a person an agent: the face it shows, whether this viewer may take it out, and
+ *  whether it can reply now. */
+export type AgentFace = {
+  avatar?: string
+  /** The tint a Bot's face sits on, e.g. `sky`. Absent: none. */
+  avatarBackground?: string
+  provider?: AgentProvider
+  removable?: boolean
+  presence?: BotPresence
+}
 
 export type AgentConversationParticipant = AgentConversationPerson & {
   isOwner: boolean
   role: ConversationAccess | null
   /** Set on a channel's agent, which the Share card lists among its people. */
   agent?: AgentFace
-}
-
-export type ConversationAccessState = {
-  generalAccess: GeneralAccess
-  participants: AgentConversationParticipant[]
 }
 
 /** An agent in a channel: its session, which is the agent. */
@@ -54,7 +73,7 @@ export type ChannelFace = {
   id: string
   name: string
   avatarURL?: string
-  agent?: { avatar?: string; provider?: AgentProvider }
+  agent?: { avatar?: string; avatarBackground?: string; provider?: AgentProvider }
 }
 
 export type AgentConversation = {
@@ -74,6 +93,8 @@ export type AgentConversation = {
   title: string
   /** Picked bot avatar, e.g. `05-rembrandt`. Absent: the one its sessionId selects. */
   avatar?: string
+  /** The tint a Bot's face sits on, e.g. `sky`. Absent: none. */
+  avatarBackground?: string
   /** A Bot's current standing instructions, in full. */
   instructions?: string
   firstMessage: string
@@ -88,6 +109,8 @@ export type AgentConversation = {
   readOnly?: boolean
   /** The owner: may change the runtime and credentials. */
   canManage?: boolean
+  /** May archive it: the owner for everyone, a participant in a Task for themselves alone. */
+  canArchive?: boolean
   owner?: AgentConversationPerson
   credentialAccess?: AgentCredentialAccess
   /** A Task under a Bot: the conversation whose credentials and computers it uses. */
@@ -118,8 +141,8 @@ export type AgentConversation = {
   /** Someone asked who can sign this conversation's agent in; their message waits for it. */
   signInRequest?: AgentSignInRequest
   /** The newest message, for the row's preview: raw markdown cut short, empty for files only.
-   *  `from` names its sender in a group chat, unless it was the viewer. */
-  lastMessage?: { text: string; from?: string }
+   *  `from` names its sender in a group chat, unless it was the viewer; `mine`: the viewer sent it. */
+  lastMessage?: { text: string; from?: string; mine?: true }
 }
 
 export type AgentSignInRequest = {
@@ -138,7 +161,7 @@ export type AgentConversationActivitySource = {
 
 /** How a trigger fired, recorded per run so a schedule, a provider webhook and
  *  a Run-now press are distinguishable in the Trigger's run list. */
-export type AgentTriggerRunKind = 'scheduled' | 'webhook' | 'manual'
+export type AgentTriggerRunKind = 'scheduled' | 'webhook' | 'event' | 'manual'
 
 export type AgentConversationTriggerRun = {
   id: string
@@ -212,12 +235,17 @@ export type AgentMessageMetadata = {
   sourceSessionId?: string
   /** The message this one replies to. */
   replyTo?: AgentMessageReply
+  /** A person's answer to question card `requestId`, posted for them; `answeredIn` if in the Inbox. */
+  requestId?: string
+  answeredIn?: 'inbox'
   /** A Discord author with no verified Nuphos identity; the name is theirs to choose. */
   unattested?: true
   /** Teammates it @mentions, as the server resolved them. */
   mentions?: AgentMessageMention[]
   /** A channel's wake notice: the newest post it brought. */
   channelPost?: AgentChannelPost
+  /** Triggers a Bot was set up with, created paused. */
+  createdTriggers?: { id: string; name: string }[]
 }
 
 export type AgentPersistedMessage = {

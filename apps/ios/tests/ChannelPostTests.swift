@@ -15,6 +15,11 @@ enum ChannelPostTests {
         renamingTheBotChangesTheRevision()
         aGroupChatWithOneBotIsNotItsChat()
         readsAndQuotesReplies()
+        readsInboxAnswersAsTheAnswerersPosts()
+        marksTheLastAnswerOfEachInboxCard()
+        readsBotPresence()
+        offersOnlyMyBotsNotHereYet()
+        saysWhatLeavingDoes()
         print("Chat posts, runs, sending and timeline passed")
     }
 
@@ -62,6 +67,49 @@ enum ChannelPostTests {
         let original = ChannelPost(message("m1", sender: agent, parts: [text(String(repeating: "x", count: 250))]))!
         precondition(original.replyTo == nil)
         precondition(original.asReply == ChannelReply(id: "m1", authorName: "Ops", text: String(repeating: "x", count: 200)))
+    }
+
+    /// An answer given in the Inbox: the answerer's own post, quoting the question.
+    private static func answer(_ id: String, by sender: [String: JSONValue], request: String?, answer: String,
+                               question: String = "Ship it?", answeredIn: String? = "inbox") -> ChatMessage {
+        var message = message(id, sender: sender, parts: [text(answer)])
+        if case .object(var metadata) = message.metadata {
+            metadata["replyTo"] = .object(["authorName": .string("Scribe"), "text": .string(question)])
+            if let answeredIn { metadata["answeredIn"] = .string(answeredIn) }
+            metadata["source"] = .string("nuphos")
+            if let request { metadata["requestId"] = .string(request) }
+            message.metadata = .object(metadata)
+        }
+        return message
+    }
+
+    private static func readsInboxAnswersAsTheAnswerersPosts() {
+        let post = ChannelPost(answer("a1", by: person("me", "Bruce"), request: "req-1", answer: "Ship it"))!
+        precondition(!post.isRecord && !post.isAgent && post.isMine(viewerId: "me") && post.text == "Ship it")
+        // The question is quoted as the asking Bot's; it is not a post here, so there is nowhere to jump.
+        precondition(post.replyTo == ChannelReply(id: nil, authorName: "Scribe", text: "Ship it?"))
+        precondition(post.inboxRequest == "req-1")
+        // Answered on the card in the chat: an answer post too, but not one from the Inbox.
+        let inChat = ChannelPost(answer("a2", by: person("me", "Bruce"), request: "req-1", answer: "x", answeredIn: nil))!
+        precondition(inChat.inboxRequest == nil && inChat.replyTo == ChannelReply(id: nil, authorName: "Scribe", text: "Ship it?"))
+    }
+
+    private static func marksTheLastAnswerOfEachInboxCard() {
+        let diana = person("diana", "Diana")
+        let posts = [
+            ChannelPost(answer("a1", by: diana, request: "req-1", answer: "Friday", question: "When?"))!,
+            ChannelPost(answer("a2", by: diana, request: "req-1", answer: "Staging", question: "Where?"))!,
+            ChannelPost(answer("b1", by: person("me", "Bruce"), request: "req-2", answer: "Yes"))!,
+            ChannelPost(message("p", sender: person("me", "Bruce"), parts: [text("Thanks")]))!,
+            // Answered on the card in the chat: no line.
+            ChannelPost(answer("c1", by: person("me", "Bruce"), request: "req-3", answer: "Later", answeredIn: nil))!,
+        ]
+        let rows = ChannelPost.items(posts: posts, events: [], typing: [])
+        precondition(rows.map(\.id) == ["time.a1", "post.a1", "post.a2", "answered.a2", "post.b1", "answered.b1", "post.p", "post.c1"], "\(rows.map(\.id))")
+        // The line sits on the side of the card's last answer.
+        precondition(rows[3].item == .answeredInInbox(posts[1]) && rows[5].item == .answeredInInbox(posts[2]))
+        // One bubble per question: the answerer's face and name only on the first.
+        precondition(firsts(ChannelPost.items(posts: posts, events: [], typing: [])) == ["a1", "b1"])
     }
 
     private static func readsPeopleAgentsAndFiles() {
@@ -145,15 +193,12 @@ enum ChannelPostTests {
     private static func placesPausedLinesAndTypingInOrder() {
         let paused = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 2.5), text: "Agents paused", kind: "agents_paused")
         let joined = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 1.5), text: "Clark joined")
-        let failed = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 3.5), text: "Ops couldn’t reply.", kind: "agent_reply_failed")
+        // A kind this client does not show, such as an older server's agent_reply_failed, adds no row.
+        let unknown = AgentConversationDetail.TimelineEvent(at: Date(timeIntervalSince1970: 3.5), text: "Ops couldn’t reply.", kind: "agent_reply_failed")
         let typing = [ChannelAgent(sessionId: "agent-1", title: "Ops", ownerId: "me")]
         let items = ChannelPost.items(posts: [post("a", "x", at: 1), post("b", "x", at: 2), post("c", "x", at: 3)],
-                                      events: [paused, joined, failed], typing: typing)
-        precondition(items.map(\.id) == ["time.a", "post.a", "post.b", "paused.2.5", "post.c", "paused.3.5", "typing"])
-        // The newest line, after the last post, offers the fix.
-        precondition(items[5].item == .replyFailed(failed, actionable: true))
-        let older = ChannelPost.items(posts: [post("d", "x", at: 4)], events: [failed], typing: [])
-        precondition(older.contains { $0.item == .replyFailed(failed, actionable: false) })
+                                      events: [paused, joined, unknown], typing: typing)
+        precondition(items.map(\.id) == ["time.a", "post.a", "post.b", "paused.2.5", "post.c", "typing"])
         precondition(items.last?.item == .typing(typing))
         // The line between two posts does not split their sender's run.
         precondition(firsts(items) == ["a"])
@@ -198,5 +243,50 @@ enum ChannelPostTests {
         }
         precondition(detail("").botId == "bot-1", "a chat with only a Bot is its 1:1 chat")
         precondition(detail(#""group":true,"#).botId == nil, "a group chat with one Bot is not")
+    }
+
+    private static func readsBotPresence() {
+        func agent(_ id: String, _ presence: String?) -> ChannelAgent {
+            let field = presence.map { ",\"presence\":\($0)" } ?? ""
+            let data = Data("{\"sessionId\":\"\(id)\",\"title\":\"\(id.capitalized)\",\"ownerId\":\"o\"\(field)}".utf8)
+            return try! JSONDecoder().decode(ChannelAgent.self, from: data)
+        }
+        let cases: [(String, BotPresence.Tone, String)] = [
+            (#"{"state":"online"}"#, .ready, "Online"),
+            (#"{"state":"busy"}"#, .ready, "Busy"),
+            (#"{"state":"offline","reason":"computer_offline"}"#, .down, "Offline"),
+            (#"{"state":"offline","reason":"sign_in_required"}"#, .waiting, "Needs sign-in"),
+            (#"{"state":"offline","reason":"usage_limit","resetsAt":"2026-11-23T00:00:00Z"}"#, .waiting, "Out of usage"),
+            (#"{"state":"offline","reason":"runtime_deleted"}"#, .down, "Unavailable"),
+        ]
+        for (json, tone, word) in cases {
+            let tag = agent("bot", json).presence!.tag
+            precondition(tag.tone == tone && tag.word == word, json)
+        }
+        precondition(agent("bot", nil).presence == nil)
+        precondition(agent("bot", cases[4].0).presence?.resetsAt == "2026-11-23T00:00:00Z")
+
+        let away = agent("scribe", cases[2].0), online = agent("atlas", cases[0].0)
+        precondition(BotPresence.offlineStrip([online, away], botId: nil) == "Scribe’s computer is offline.")
+        precondition(BotPresence.offlineStrip([away], botId: "scribe")?.hasPrefix("The computer running this runtime is offline") == true)
+        precondition(BotPresence.offlineStrip([online, agent("x", cases[3].0)], botId: nil) == nil)
+    }
+
+    private static func offersOnlyMyBotsNotHereYet() {
+        let json = #"{"conversations":[{"sessionId":"scribe","title":"Scribe","avatar":"07"},{"sessionId":"atlas","title":"Atlas","avatar":"03","presence":{"state":"offline","reason":"computer_offline"}},{"sessionId":"task","title":"A task"},{"sessionId":"room","title":"Room","kind":"channel","avatar":"01"}],"hasMore":false}"#
+        let bots = try! JSONDecoder().decode(AgentConversationsPage.self, from: Data(json.utf8)).conversations
+        let here = [ChannelAgent(sessionId: "scribe", title: "Scribe", ownerId: "me")]
+        let addable = bots.addable(to: here)
+        precondition(addable.map(\.sessionId) == ["atlas"])
+        precondition(addable[0].presence?.tag.tone == .down)
+    }
+
+    private static func saysWhatLeavingDoes() {
+        let riley = (id: "riley", name: "Riley Chen", isOwner: false)
+        let owner = (id: "me", name: "Me", isOwner: true), member = (id: "me", name: "Me", isOwner: false)
+        precondition(ChannelLeave(people: [owner, riley, (id: "sam", name: "Sam", isOwner: false)], viewerId: "me") == .handsOver(to: "Riley Chen"))
+        precondition(ChannelLeave(people: [(id: "o", name: "O", isOwner: true), member], viewerId: "me") == .leaves)
+        precondition(ChannelLeave(people: [owner], viewerId: "me") == .archives)
+        precondition(ChannelLeave(people: [], viewerId: "me") == .archives)
     }
 }

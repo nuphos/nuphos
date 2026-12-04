@@ -18,10 +18,12 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
 
     var id: String { "\(sessionId):\(request.id)" }
 
-    /// Answered in words, "Other…": never a plan, approved or rejected, nor a credential or connection.
+    /// Answered in words, "Other…": never a plan, approved or rejected, nor a connection.
     /// An integration question naming nothing to select, e.g. a service Nuphos cannot connect, takes words.
+    /// A credential takes words only beside its options, never as its value (#4029).
     var typed: Bool {
-        request.category != "credential" && !connectable && request.planId == nil
+        guard request.planId == nil, !connectable else { return false }
+        return request.category != "credential" || (request.secretName == nil && !(request.options ?? []).isEmpty)
     }
 
     /// A secret request as its tool call carries it in the transcript, so the secure input card
@@ -48,7 +50,7 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
         return refs.map(\.id)
     }
 
-    /// The one-tap answers, possibly none, beside Skip; nil for a form, a secret or a connection,
+    /// The one-tap answers, possibly none, beside Dismiss; nil for a form, a secret or a connection,
     /// each answered in its own way. Every other open question is answered here, never elsewhere.
     var options: [String]? {
         guard form == nil, secretPart == nil, !connectable else { return nil }
@@ -72,14 +74,10 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
         return nil
     }
 
-    /// The desktop's `formAnswer`: one question's picks or typed text, or one entry per question.
-    static func formAnswer(_ questions: [AgentConversation.DecisionQuestion], picked: [[String]],
-                           typed: [String]) -> DecisionAnswer {
-        func one(_ index: Int) -> DecisionAnswer {
-            let words = typed[index].trimmingCharacters(in: .whitespacesAndNewlines)
-            return words.isEmpty ? DecisionAnswer(choices: picked[index]) : DecisionAnswer(text: words)
-        }
-        return questions.count == 1 ? one(0) : DecisionAnswer(questions: questions.indices.map(one))
+    /// The questions a choice card answers, single- or multi-select alike, as `QuestionOptions`
+    /// draws them; nil for a secret, a connect question or a plan without options.
+    var choices: [AgentConversation.DecisionQuestion]? {
+        form ?? options.map { [.init(question: request.question, options: $0, multiSelect: false)] }
     }
 
     /// The backend's `writtenQuestions`: the questions as markdown after a `---` separator, one line each.
@@ -103,12 +101,6 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
         }
         let own = body.trimmingCharacters(in: .whitespacesAndNewlines)
         return own.isEmpty ? nil : own
-    }
-
-    /// One question's answer: what was typed, else the picked options.
-    static func answerText(picked: [String], typed: String) -> String {
-        let words = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        return words.isEmpty ? picked.joined(separator: ", ") : words
     }
 
     /// The Inbox group it is in: its Bot's, else the conversation that asked.
@@ -149,6 +141,12 @@ enum BotQuestions {
         return (ids[(index + 1)...] + ids[..<index]).first
     }
 
+    /// The Inbox's questions at `now`: those not snoozed past it; with `snoozed`, only those, soonest back first.
+    static func inbox(_ list: [BotQuestion], now: Date, snoozed: Bool = false) -> [BotQuestion] {
+        let picked = list.filter { ($0.snoozedDate.map { $0 > now } ?? false) == snoozed }
+        return snoozed ? picked.sorted { $0.snoozedDate! < $1.snoozedDate! } : picked
+    }
+
     /// The viewer's own open questions in `rows`, oldest first: the Inbox's list.
     static func open(rows: [AgentConversation]) -> [BotQuestion] {
         open(rows: rows, includeOnboarding: false)
@@ -170,8 +168,13 @@ enum BotQuestions {
 
 extension BotQuestion {
     /// When it was asked, if the listing said.
-    var askedDate: Date? {
-        guard let raw = request.askedAt else { return nil }
+    var askedDate: Date? { Self.date(request.askedAt) }
+
+    /// When its owner snoozed it until, if they did.
+    var snoozedDate: Date? { Self.date(request.snoozedUntil) }
+
+    private static func date(_ raw: String?) -> Date? {
+        guard let raw else { return nil }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
@@ -180,6 +183,60 @@ extension BotQuestion {
     /// The conversation that asked, opened in the app like any Nuphos link.
     func link(team: String) -> URL {
         URL(string: "https://nuphos.ai/teams/\(team)/agent/\(sessionId)")!
+    }
+}
+
+/// A card's answers so far, per question: its picked options, whether "Other" is picked, and its
+/// words. "Other" is one more option, never sent with the others; its words answer the question.
+struct QuestionForm: Equatable {
+    let questions: [AgentConversation.DecisionQuestion]
+    var picked: [[String]]
+    var other: [Bool]
+    var words: [String]
+
+    /// `typed`, a question with nothing to pick is answered in words from the start.
+    init(_ questions: [AgentConversation.DecisionQuestion], typed: Bool) {
+        self.questions = questions
+        picked = questions.map { _ in [] }
+        other = questions.map { typed && ($0.options ?? []).isEmpty }
+        words = questions.map { _ in "" }
+    }
+
+    /// One question with one answer: a tap answers it, and there is nothing to send.
+    var instant: Bool { Self.instant(questions) }
+
+    private static func instant(_ questions: [AgentConversation.DecisionQuestion]) -> Bool {
+        questions.count == 1 && questions[0].multiSelect != true
+    }
+
+    func answered(_ index: Int) -> Bool {
+        other[index] ? !words[index].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : !picked[index].isEmpty
+    }
+
+    /// How many questions are still unanswered.
+    var left: Int { questions.indices.filter { !answered($0) }.count }
+
+    mutating func pick(_ option: String, at index: Int) {
+        other[index] = false
+        if picked[index].contains(option) {
+            picked[index].removeAll { $0 == option }
+        } else {
+            picked[index] = questions[index].multiSelect == true ? picked[index] + [option] : [option]
+        }
+    }
+
+    mutating func pickOther(at index: Int) {
+        other[index].toggle()
+        if other[index] { picked[index] = [] }
+    }
+
+    /// One question's picks or words, or one entry per question.
+    var answer: DecisionAnswer {
+        func one(_ index: Int) -> DecisionAnswer {
+            other[index] ? DecisionAnswer(text: words[index].trimmingCharacters(in: .whitespacesAndNewlines))
+                : DecisionAnswer(choices: picked[index])
+        }
+        return questions.count == 1 ? one(0) : DecisionAnswer(questions: questions.indices.map(one))
     }
 }
 
@@ -196,5 +253,43 @@ struct DecisionAnswer: Equatable, Sendable {
         if let text { body["text"] = .string(text) }
         if let questions { body["questions"] = .array(questions.map(\.json)) }
         return .object(body)
+    }
+}
+
+/// When an Inbox question can be snoozed until, as on Desktop: an hour from now, tomorrow at 9:00
+/// and next Monday at 9:00, in local time. On a Sunday those last two are one, offered once.
+enum Snooze {
+    struct Time: Hashable {
+        let label: String
+        let until: Date
+    }
+
+    static func times(from now: Date, calendar: Calendar = .current) -> [Time] {
+        let today = calendar.startOfDay(for: now)
+        func at9(_ days: Int) -> Date {
+            calendar.date(bySettingHour: 9, minute: 0, second: 0, of: calendar.date(byAdding: .day, value: days, to: today)!)!
+        }
+        // Weekday 1 is Sunday: Monday is a day ahead of it, and a week ahead of a Monday.
+        let ahead = (9 - calendar.component(.weekday, from: now)) % 7
+        let tomorrow = at9(1), monday = at9(ahead == 0 ? 7 : ahead)
+        return [Time(label: String(localized: "1 hour"), until: now.addingTimeInterval(3_600)),
+                Time(label: String(localized: "Tomorrow, 9:00"), until: tomorrow)]
+            + (monday == tomorrow ? [] : [Time(label: String(localized: "Next Monday, 9:00"), until: monday)])
+    }
+
+    /// The most a dismissal's reason may hold: the server refuses a longer one.
+    static let reasonLimit = 1_000
+
+    /// A dismissal's reason as it is sent: trimmed, within the limit, and nil when left empty.
+    static func reason(_ text: String) -> String? {
+        let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(reasonLimit))
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// When a snoozed question comes back: its time today, else its weekday and time.
+    static func returnTime(_ date: Date, now: Date = .now) -> String {
+        Calendar.current.isDate(date, inSameDayAs: now)
+            ? date.formatted(.dateTime.hour().minute())
+            : date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 }

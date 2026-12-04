@@ -1,16 +1,18 @@
 import { execFile, spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { CUA_CLIENT, CUA_PLUGIN_CACHE } from './agent-home.ts'
+import { CUA_CLIENT } from './agent-home.ts'
 import { BrowserAccessHost } from './cua-browser-access.ts'
 
-/** What one `local_cua` call asks of this computer. */
+/** What one `local_cua` call asks of this computer: Codex JavaScript, or one Cua Driver tool. */
 export type CuaCall = {
   session: string
   turn: string
-  code: string
+  code?: string
+  tool?: string
+  arguments?: Record<string, unknown>
   title?: string
   timeoutMs?: number
 }
@@ -26,39 +28,21 @@ export const CUA_IDLE_MS = 60_000
 /** How long the App may take to clean up its turn before its process is stopped. */
 const TURN_END_MS = 2_000
 const CANCELLED = 'The call was cancelled before it ran.'
+const REFUSED = 'Sky Computer Use native pipe startup failed'
+const REFUSED_HELP =
+  'Computer Use on this Mac refused Nuphos as its caller, so retrying will not help. Update the ChatGPT app on this Mac and try again.'
 
 export const failed = (text: string): CuaToolResult => ({
   content: [{ type: 'text', text }],
   isError: true,
 })
 
-function codexHome(env: NodeJS.ProcessEnv): string {
+export function codexHome(env: NodeJS.ProcessEnv): string {
   return env.CODEX_HOME ?? path.join(env.HOME ?? os.homedir(), '.codex')
 }
 
-/** The newest `cua_repl` server the Codex App installed, or null without the App. */
-export function cuaServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig | null {
-  const root = path.join(codexHome(env), CUA_PLUGIN_CACHE)
-
-  try {
-    const [version] = readdirSync(root).sort((a, b) =>
-      b.localeCompare(a, undefined, { numeric: true }),
-    )
-    const manifest = JSON.parse(readFileSync(path.join(root, version, '.mcp.json'), 'utf8')) as {
-      mcpServers?: { cua_repl?: Partial<ServerConfig> & { enabled?: boolean } }
-    }
-    const server = manifest.mcpServers?.cua_repl
-
-    if (!server?.command || server.enabled === false || !existsSync(server.command)) return null
-
-    return { command: server.command, args: server.args ?? [], env: server.env ?? {} }
-  } catch {
-    return null
-  }
-}
-
 /**
- * One `cua_repl` process per conversation, so the agent's JavaScript bindings
+ * One `cua_repl` (or Cua Driver) process per conversation, so the agent's JavaScript bindings
  * survive between calls the way they do under local Codex. Calls run one at a
  * time. It holds no state beyond the process: idle, it ends the App's turn,
  * forgets its approvals and exits.
@@ -99,6 +83,8 @@ export class CuaHost {
     this.process.stdout?.setEncoding('utf8').on('data', (chunk: string) => this.read(chunk))
     this.process.on('exit', () => this.exited())
     this.process.on('error', () => this.exited())
+    // A write to a host that already exited fails with EPIPE; it ends the host, never the app.
+    this.process.stdin?.on('error', () => this.exited())
   }
 
   run(
@@ -126,7 +112,8 @@ export class CuaHost {
     clearTimeout(this.idle)
     this.elicit = elicit
     if (this.turn && this.turn !== call.turn) void this.endTurn()
-    this.turn = call.turn
+    // Only the Codex App keeps per-turn state to end; a Cua Driver tool call has none.
+    if (!call.tool) this.turn = call.turn
     const id = this.nextId
     const cancel = () =>
       this.write({
@@ -137,20 +124,28 @@ export class CuaHost {
 
     signal.addEventListener('abort', cancel, { once: true })
     try {
-      const response = await this.request('tools/call', {
-        name: 'js',
-        arguments: {
-          code: call.code,
-          ...(call.title ? { title: call.title } : {}),
-          ...(call.timeoutMs ? { timeout_ms: call.timeoutMs } : {}),
-        },
-        _meta: { 'x-codex-turn-metadata': { session_id: this.session, turn_id: call.turn } },
-      })
+      const response = await this.request(
+        'tools/call',
+        call.tool
+          ? { name: call.tool, arguments: call.arguments ?? {} }
+          : {
+              name: 'js',
+              arguments: {
+                code: call.code,
+                ...(call.title ? { title: call.title } : {}),
+                ...(call.timeoutMs ? { timeout_ms: call.timeoutMs } : {}),
+              },
+              _meta: { 'x-codex-turn-metadata': { session_id: this.session, turn_id: call.turn } },
+            },
+      )
       const error = response.error as { message?: string } | undefined
 
-      return error
-        ? failed(error.message ?? 'Computer Use failed')
-        : (response.result as CuaToolResult)
+      if (error) return failed(error.message ?? 'Computer Use failed')
+      const result = response.result as CuaToolResult
+
+      return JSON.stringify(result.content).includes(REFUSED)
+        ? { ...result, content: [...result.content, { type: 'text', text: REFUSED_HELP }] }
+        : result
     } finally {
       signal.removeEventListener('abort', cancel)
       this.elicit = undefined
@@ -226,7 +221,10 @@ export class CuaHost {
   }
 
   private write(message: Record<string, unknown>): void {
-    this.process.stdin?.write(`${JSON.stringify(message)}\n`)
+    const stdin = this.process.stdin
+
+    if (stdin && !stdin.destroyed && stdin.writable) stdin.write(`${JSON.stringify(message)}\n`)
+    else this.exited()
   }
 
   private read(chunk: string): void {

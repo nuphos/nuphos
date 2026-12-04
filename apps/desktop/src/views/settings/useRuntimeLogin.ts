@@ -6,9 +6,10 @@ import { RUNTIME_INSTANCES_CHANGED } from '../../hooks/useRuntimeInstances'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { t } from '../../i18n'
 
-import { boxWakes } from './boxWakes'
+import { signsInWithApiKey } from './apiKeyProviders'
 import { authorizeUrl, devicePage } from './runtimeLogin'
 
+import type { SignInMethod } from './ApiKeyEntry'
 import type { RuntimeInstance, RuntimeLoginStatus } from '../../types/runtime'
 
 const activeStates = new Set(['starting', 'awaiting_authorization'])
@@ -22,10 +23,14 @@ export function useRuntimeLogin(
   instance: RuntimeInstance | null,
   onConnected: () => void,
   immediate = false,
-  /** The runtime removed its API key, as asked. */
-  onSignedOut?: () => void,
+  /** The runtime removed its API key, as asked; `restart` starts a new sign-in instead of ending. */
+  onSignedOut?: (restart: () => void) => void,
+  /** The sign-in method to show first, when the runtime is signed in with one. */
+  initialMethod: SignInMethod | null = null,
 ) {
   const [login, setLogin] = useState<RuntimeLoginStatus | null>(null)
+  // The chosen sign-in method; null shows the choice. The footer's Back returns to it.
+  const [method, setMethod] = useState(initialMethod)
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
   const [closing, setClosing] = useState(false)
@@ -35,12 +40,11 @@ export function useRuntimeLogin(
   const request = useRef<Promise<RuntimeLoginStatus> | null>(null)
   const complete = useStableCallback((signedOut: boolean) => {
     window.dispatchEvent(new Event(RUNTIME_INSTANCES_CHANGED))
-    if (signedOut) onSignedOut?.()
+    if (signedOut) onSignedOut?.(restart)
     else onConnected()
   })
 
   const id = instance?.id
-  const deviceId = instance?.local?.deviceId
 
   useEffect(() => {
     if (!id) return
@@ -75,17 +79,13 @@ export function useRuntimeLogin(
       })
     }
     // A just-created agent is still starting; sign-in needs it to answer first. A paused Box is
-    // woken by the same request, and the runtime picker shows it waking meanwhile.
-    let endWake: (() => void) | undefined
+    // woken by the same request.
     const whenReachable = () => {
-      if (deviceId) endWake ??= boxWakes.begin(deviceId)
       void api.atlasGetRuntimeInstanceStatus(teamId, id, true).then(
         (status) => {
           if (stopped) return
-          if (status.online) {
-            endWake?.()
-            start()
-          } else timer = setTimeout(whenReachable, 2_000)
+          if (status.online) start()
+          else timer = setTimeout(whenReachable, 2_000)
         },
         () => {
           if (!stopped) timer = setTimeout(whenReachable, 3_000)
@@ -99,9 +99,8 @@ export function useRuntimeLogin(
     return () => {
       stopped = true
       clearTimeout(timer)
-      endWake?.()
     }
-  }, [teamId, id, deviceId, retry, complete, immediate])
+  }, [teamId, id, retry, complete, immediate])
 
   /** Cancels an attempt still in progress. False when cancelling failed and the caller should stay. */
   async function cancel(): Promise<boolean> {
@@ -149,9 +148,36 @@ export function useRuntimeLogin(
     verificationUri:
       awaiting && instance ? devicePage(instance.provider, login.verificationUri) : undefined,
     failed: login?.state === 'failed' || login?.state === 'cancelled' || (!login && Boolean(error)),
+    ...methodChoice(instance, login, method, setMethod),
     cancel,
     restart,
     submitCode,
+  }
+}
+
+/**
+ * The way to an API key or a Vault token beside an account sign-in that waits, whose CLI can
+ * take a key in its place, and Back to that choice while nothing was sent yet.
+ */
+export function methodChoice(
+  instance: RuntimeInstance | null,
+  login: RuntimeLoginStatus | null,
+  method: SignInMethod | null,
+  setMethod: (method: SignInMethod | null) => void,
+) {
+  const keyable =
+    instance &&
+    login?.state === 'awaiting_authorization' &&
+    !login.step &&
+    signsInWithApiKey(instance.provider)
+      ? instance.provider
+      : null
+
+  return {
+    keyable,
+    method,
+    setMethod,
+    back: keyable && method !== null && !login?.codeSubmitted ? () => setMethod(null) : null,
   }
 }
 

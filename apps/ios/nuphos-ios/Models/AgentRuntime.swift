@@ -20,6 +20,9 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let opencode = Self(rawValue: "opencode")
         static let hermes = Self(rawValue: "hermes")
         static let dsh = Self(rawValue: "dsh")
+        static let pi = Self(rawValue: "pi")
+        static let cursor = Self(rawValue: "cursor")
+        static let codebuddy = Self(rawValue: "codebuddy")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -104,9 +107,9 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
 }
 
 extension RuntimeInstance.Provider {
-    /// Asset catalog mark: Claude's for Claude Code, OpenAI's for Codex.
-    static func logo(_ raw: String?) -> String {
-        BotAvatars.runtimeLogo(raw) ?? "logo-runtime"
+    /// Asset catalog mark: Claude's for Claude Code, OpenAI's for Codex. None until the provider is known.
+    static func logo(_ raw: String?) -> String? {
+        BotAvatars.runtimeLogo(raw)
     }
 
     /// Provider and instance are separate identities, even when an instance has a custom name.
@@ -126,6 +129,8 @@ extension RuntimeInstance.Provider {
         case "hermes": "Hermes Agent"
         case "dsh": "DeepSeek Harness"
         case "pi": "Pi"
+        case "cursor": "Cursor"
+        case "codebuddy": "CodeBuddy"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
         }
@@ -135,6 +140,7 @@ extension RuntimeInstance.Provider {
 /// Provider usage for one agent (`GET /teams/:id/agent-runtimes/quota`).
 struct RuntimeQuota: Decodable, Sendable {
     struct Window: Decodable, Sendable {
+        var id: String?
         let label: String
         let usedPercent: Double
         let resetsAt: Date?
@@ -143,11 +149,61 @@ struct RuntimeQuota: Decodable, Sendable {
         var leftPercent: Int { min(100, max(0, Int((100 - usedPercent).rounded(.down)))) }
     }
 
+    /// "resets in 2d 5h", "resets in 3h 20m" or "resets in 12m"; nil when the reset is
+    /// unknown or past. Every usage bar and usage-limit notice says it this way, as on Desktop.
+    static func resetsIn(_ date: Date?, now: Date = .now) -> String? {
+        guard let (days, hours, minutes) = untilReset(date, now: now) else { return nil }
+        if days > 0 { return String(localized: "resets in \(days)d \(hours)h") }
+        if hours > 0 { return String(localized: "resets in \(hours)h \(minutes)m") }
+        return String(localized: "resets in \(minutes)m")
+    }
+
+    /// The same time on its own, "2d 5h", "3h 20m" or "12m", for a sentence that
+    /// says the reset its own way; nil when the reset is unknown or past.
+    static func resetsDuration(_ date: Date?, now: Date = .now) -> String? {
+        guard let (days, hours, minutes) = untilReset(date, now: now) else { return nil }
+        if days > 0 { return String(localized: "\(days)d \(hours)h") }
+        if hours > 0 { return String(localized: "\(hours)h \(minutes)m") }
+        return String(localized: "\(minutes)m")
+    }
+
+    /// Whole minutes to the reset, rounded up so under a minute still reads as one.
+    private static func untilReset(_ date: Date?, now: Date) -> (days: Int, hours: Int, minutes: Int)? {
+        guard let date, date > now else { return nil }
+        let total = Int((date.timeIntervalSince(now) / 60).rounded(.up))
+        return (total / 1440, total % 1440 / 60, total % 60)
+    }
+
+    /// The widest a reset reads, under a day and past one, for a column that fits any of them.
+    static var widestResets: [String] {
+        let now = Date(timeIntervalSince1970: 0)
+        let minutes: [Double] = [1439, 43_140] // 23h 59m, 29d 23h
+        return minutes.compactMap { (minutes: Double) -> String? in resetsIn(now.addingTimeInterval(minutes * 60), now: now) }
+    }
+
     let runtimeId: String
     let available: Bool
     /// Why there are no figures, in the agent's own words.
     let reason: String?
-    let windows: [Window]
+    private(set) var windows: [Window]
+
+    /// A new account's first Box comes with free credit for one model, which its OpenCode uses
+    /// until the person picks a model of their own (Desktop's `creditNotice`).
+    static let giftModel = "openrouter/deepseek/deepseek-v4.1-flash"
+    static let freeCreditWindow = "free_credit"
+
+    var reportsFreeCredit: Bool { windows.contains { $0.id == Self.freeCreditWindow } }
+
+    /// The usage as the agent's model spends it: a runtime off the gift model no longer spends
+    /// the free credit, so an empty one says nothing about it. An unknown model drops it too.
+    func spent(by model: String?) -> RuntimeQuota {
+        guard let model, model == Self.giftModel || model.hasPrefix("\(Self.giftModel)/") else {
+            var quota = self
+            quota.windows.removeAll { $0.id == Self.freeCreditWindow }
+            return quota
+        }
+        return self
+    }
 
     var needsSignIn: Bool { !available && reason == "Sign in required" }
 

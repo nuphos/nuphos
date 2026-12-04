@@ -6,13 +6,11 @@ import { useAccountLabelledInstances } from '../../hooks/useAccountLabelledInsta
 import { useRuntimeInstances } from '../../hooks/useRuntimeInstances'
 import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
 import { queryKeys } from '../../lib/query/keys'
-import { runtimeTurnActive } from '../../lib/runtimeExecution'
 import { useSessionRuntimeControl } from '../agent/panel/conversationRuntimeControl'
 
 import { listedConversation } from './channelShared'
 
-import type { AgentConversation } from '../../api'
-import type { RuntimeExecution } from '../../lib/runtimeExecution'
+import type { AgentConversation, ChannelAgent } from '../../api'
 import type { UserInfo } from '../../types'
 
 /** The Bot's actual task, never a new-chat default or the channel's runtime. */
@@ -21,9 +19,9 @@ export function useBotRuntimeControl(
   botId: string | undefined,
   owned: boolean,
   user: UserInfo,
-  runtimeState: RuntimeExecution | undefined,
   refresh: () => void,
-  onOpenAgentSettings?: () => void,
+  /** What the chat lends its composer: the Bot's settings to open, and the chat's agents. */
+  chat?: { manage?: () => void; agents?: ChannelAgent[] },
 ) {
   const client = useQueryClient()
   const catalog = useRuntimeInstances(botId ? teamId : undefined)
@@ -65,7 +63,7 @@ export function useBotRuntimeControl(
     runtimeInstancesLoading: catalog.loading,
     runtimeInstancesError: catalog.error,
     runtimeQuotas: quotas,
-    onOpenAgentSettings,
+    onOpenAgentSettings: chat?.manage,
     activeTab: current
       ? {
           id: current.sessionId,
@@ -76,7 +74,6 @@ export function useBotRuntimeControl(
           movingTo,
           readOnly: current.readOnly,
           foreign: false,
-          streaming: runtimeTurnActive(runtimeState),
         }
       : null,
     update: (patch) => {

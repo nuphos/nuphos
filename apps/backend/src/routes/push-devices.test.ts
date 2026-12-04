@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
-import { createLiveActivityRoutes, createPushDeviceRoutes } from '@/routes/push-devices'
+import {
+  createComputerSubscriptionRoutes,
+  createLiveActivityRoutes,
+  createPushDeviceRoutes,
+} from '@/routes/push-devices'
 
 import type { PushDeviceRegistration, PushDeviceStore } from '@/lib/push/devices'
 import type { LiveActivityRow, LiveActivityToken } from '@/lib/push/live-activities'
@@ -12,6 +16,7 @@ const TOKEN = 'AB'.repeat(32)
 let registered: { userId: string; device: PushDeviceRegistration }[]
 let unregistered: { userId: string; token: string }[]
 let activities: { sessionId: string; token: LiveActivityToken; row: LiveActivityRow }[]
+let forgotten: { userId: string; token: string }[]
 
 const store: PushDeviceStore = {
   register: async (userId, device) => {
@@ -43,6 +48,9 @@ app.route(
 
       return sessionId === 'untitled' ? {} : null
     },
+    async (userId, token) => {
+      forgotten.push({ userId, token })
+    },
   ),
 )
 app.onError(errorHandler)
@@ -59,6 +67,7 @@ beforeEach(() => {
   registered = []
   unregistered = []
   activities = []
+  forgotten = []
 })
 
 describe('push device routes', () => {
@@ -84,6 +93,14 @@ describe('push device routes', () => {
         },
       },
     ])
+  })
+
+  test('stores a known app icon and rejects any other', async () => {
+    const device = { token: TOKEN, deviceId: 'd', environment: 'sandbox' }
+
+    expect((await put({ ...device, appIcon: 'Z9' })).status).toBe(400)
+    expect((await put({ ...device, appIcon: 'C2' })).status).toBe(200)
+    expect(registered.map((r) => r.device.appIcon)).toEqual(['C2'])
   })
 
   test('rejects a malformed token or environment', async () => {
@@ -172,5 +189,52 @@ describe('Live Activity registration', () => {
     expect((await putActivity({ sessionId: 'someone-elses' })).status).toBe(404)
     expect((await putActivity({ sessionId: 'readable', teamId: 'team-2' })).status).toBe(404)
     expect(activities).toEqual([])
+  })
+
+  test('forgets a dismissed card as the signed-in user, with a normalized token', async () => {
+    const remove = (token: string) =>
+      app.request(`/push/live-activities/${token}`, { method: 'DELETE' })
+
+    expect((await remove(TOKEN)).status).toBe(200)
+    expect((await remove('not-a-token')).status).toBe(400)
+    expect(forgotten).toEqual([{ userId: 'user-1', token: TOKEN.toLowerCase() }])
+  })
+})
+
+describe('personal computer subscriptions', () => {
+  test('defaults empty and subscribes and unsubscribes only as the authenticated person', async () => {
+    const selected = new Map<string, Set<string>>()
+    const routes = createComputerSubscriptionRoutes({
+      list: async (userId) => [...(selected.get(userId) ?? [])],
+      set: async (userId, deviceId, enabled) => {
+        const ids = selected.get(userId) ?? new Set<string>()
+
+        if (enabled) ids.add(deviceId)
+        else ids.delete(deviceId)
+        selected.set(userId, ids)
+      },
+    })
+    const app = new Hono<{ Variables: AuthVariables }>()
+
+    app.use('*', async (c, next) => {
+      c.set('userId', 'user-1')
+      await next()
+    })
+    app.route('/subscriptions-test', routes)
+    const read = () => app.request('/subscriptions-test/computer-subscriptions')
+
+    expect(await (await read()).json()).toEqual({ deviceIds: [] })
+    const write = (enabled: boolean) =>
+      app.request('/subscriptions-test/computer-subscriptions/mac-1', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled, userId: 'another-person' }),
+      })
+
+    expect((await write(true)).status).toBe(200)
+    expect(await (await read()).json()).toEqual({ deviceIds: ['mac-1'] })
+    expect(selected.has('another-person')).toBe(false)
+    expect((await write(false)).status).toBe(200)
+    expect(await (await read()).json()).toEqual({ deviceIds: [] })
   })
 })

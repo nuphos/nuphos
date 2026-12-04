@@ -3,12 +3,12 @@ import Foundation
 extension ChatRow {
     /// Closes a turn the user stopped, as the desktop does.
     static func stoppedText(_ message: ChatMessage) -> String {
-        let calls = message.parts.filter { if case .tool(let t) = $0 { return !ToolRuns.hiddenTools.contains(t.toolName) }; return false }.count
+        let calls = message.parts.filter { if case .tool(let t) = $0 { return t.toolName != "skill" }; return false }.count
         return calls == 0 ? String(localized: "Stopped by you") : calls == 1 ? String(localized: "Stopped by you · 1 call") : String(localized: "Stopped by you · \(calls) calls")
     }
 
-    /// Builds rows for the whole transcript. `runtimeOffline`: its computer is offline right now.
-    static func rows(for session: ChatSession, runtimeOffline: Bool = false) -> [ChatRow] {
+    /// Builds rows for the whole transcript, with what its computer's state means for sending.
+    static func rows(for session: ChatSession, presence: ComputerPresence = .online) -> [ChatRow] {
         var rows: [ChatRow] = []
         let messages = session.messages
         let lastApprovalCallId = session.canReply ? lastPendingApproval(in: messages) : nil
@@ -66,10 +66,20 @@ extension ChatRow {
         }
         if let error = session.error, !session.stoppedByUser, error != failure {
             rows.append(.hint(id: "error", text: error, isError: true))
-        } else if runtimeOffline, session.error == nil, session.sending == nil, !session.isStreaming,
-                  let offline = AgentChatAPI.Conflict.runtimeOffline.errorDescription {
-            // Said before the message goes, with the way on: another runtime.
-            rows.append(.hint(id: "runtime-offline", text: offline, isError: true))
+        } else if session.error == nil, session.sending == nil, !session.isStreaming, session.serverQueued.isEmpty {
+            // A queued send is already waking or waiting for its computer.
+            switch presence {
+            case .offline:
+                // Said before the message goes, with the way on: another runtime.
+                if let offline = AgentChatAPI.Conflict.runtimeOffline.errorDescription {
+                    rows.append(.hint(id: "runtime-offline", text: offline, isError: true))
+                }
+            case .paused(let name):
+                // Sending resumes a paused Box, so nothing points away from it.
+                rows.append(.hint(id: "runtime-paused", text: String(localized: "\(name) is paused. It resumes when you send."), isError: false))
+            case .online:
+                break
+            }
         }
         return rows
     }

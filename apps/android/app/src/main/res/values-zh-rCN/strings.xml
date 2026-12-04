@@ -1,5 +1,5 @@
 <resources>
-    <string name="welcome_title">欢迎使用 Nuphos</string>
+    <string name="chat_bot_settings_owner_only">只有所有者可以更改模型设置。</string>
     <string name="welcome_body">登录或创建账号。</string>
     <string name="sign_in">登录</string>
     <string name="signing_in">正在登录…</string>
@@ -39,4 +39,5 @@
     <string name="deny">拒绝</string>
     <string name="auto_mode">自动模式</string>
     <string name="bypass_permissions">绕过权限检查</string>
+    <string name="shell_desktop_trackpad">拖动以移动指针。轻点即可单击，双指滑动即可滚动。</string>
 </resources>

@@ -1,5 +1,5 @@
 <resources>
-    <string name="welcome_title">ยินดีต้อนรับสู่ Nuphos</string>
+    <string name="chat_bot_settings_owner_only">เฉพาะเจ้าของเท่านั้นที่เปลี่ยนการตั้งค่าโมเดลได้</string>
     <string name="welcome_body">ลงชื่อเข้าใช้หรือสร้างบัญชี</string>
     <string name="sign_in">ลงชื่อเข้าใช้</string>
     <string name="signing_in">กำลังลงชื่อเข้าใช้…</string>
@@ -39,4 +39,5 @@
     <string name="deny">ปฏิเสธ</string>
     <string name="auto_mode">โหมดอัตโนมัติ</string>
     <string name="bypass_permissions">ข้ามการขอสิทธิ์</string>
+    <string name="shell_desktop_trackpad">ลากเพื่อเลื่อนตัวชี้ แตะเพื่อคลิก ใช้สองนิ้วเพื่อเลื่อน</string>
 </resources>

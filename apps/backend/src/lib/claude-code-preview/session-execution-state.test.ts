@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 
+import { AppError } from '@/lib/errors'
 import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 
 import { conversationExecutionState, probeExecutionState } from './session-execution-state'
@@ -7,10 +8,13 @@ import { conversationExecutionState, probeExecutionState } from './session-execu
 import type { AgentConversation } from '@/lib/agent/db'
 
 let endpoint = ''
+let refusal: Error | undefined
 
 useRuntimeRegistry({
   resolveTeamRuntimeEndpoints: () =>
-    Promise.resolve([{ url: endpoint, authKey: 'operator-fixture' }]),
+    refusal
+      ? Promise.reject(refusal)
+      : Promise.resolve([{ url: endpoint, authKey: 'operator-fixture' }]),
 })
 
 test('legacy conversation state follows its OpenAB placement and permits a follow-up', async () => {
@@ -169,8 +173,45 @@ test('a conversation moved before the fix is read the same way', async () => {
   expect(snapshot.actions?.send).toBe(true)
 })
 
+// A queued send read as disconnected waits for the computer to reconnect, then says it did not:
+// an agent refused for a reason of its own is not reconnecting, and its send meets that reason.
+for (const [failure, state] of [
+  [new AppError(409, 'runtime_not_installed', 'Claude Code is too old to run here.'), 'dormant'],
+  [new AppError(409, 'runtime_disabled', 'This conversation’s agent is disabled.'), 'dormant'],
+  [new AppError(409, 'claude_code_setup_required', 'Add a runtime first.'), 'dormant'],
+  [
+    new AppError(404, 'runtime_not_found', 'This runtime is no longer available to you.'),
+    'dormant',
+  ],
+  [
+    new AppError(409, 'runtime_offline', 'The computer running this agent is offline.'),
+    'disconnected',
+  ],
+  [
+    new AppError(503, 'claude_code_runtime_unavailable', 'The attached agent is unavailable.'),
+    'disconnected',
+  ],
+] as const) {
+  test(`an agent refused with ${failure.code} reads as ${state}`, async () => {
+    refusal = failure
+    const conversation = {
+      sessionId: failure.code,
+      teamId: 'team',
+      agentRuntime: 'claude-code',
+    } as AgentConversation
+
+    try {
+      await expect(probeExecutionState(conversation)).rejects.toThrow(failure.message)
+      expect((await conversationExecutionState(conversation)).state).toBe(state)
+    } finally {
+      refusal = undefined
+    }
+  })
+}
+
+// A state query that is only slow is not a failure for admission: it waits, and
+// the two tests below cover it. These are answers the runtime did give.
 for (const [failure, message] of [
-  ['timeout', 'OpenAB ACP _openab/session/state timed out'],
   ['invalid snapshot', 'Invalid runtime execution snapshot'],
   ['unsupported RPC', 'Method not found'],
 ] as const) {
@@ -200,10 +241,9 @@ for (const [failure, message] of [
                 error: { code: -32601, message: 'Method not found' },
               }),
             )
-          } else if (failure === 'invalid snapshot') {
+          } else {
             ws.send(JSON.stringify({ jsonrpc: '2.0', id: frame.id, result: { state: 'idle' } }))
           }
-          // timeout: the runtime is connected, but never answers the state query.
         },
       },
     })
@@ -269,6 +309,62 @@ test('admission waits out a slow socket open that status readers give up on', as
   endpoint = `ws://127.0.0.1:${String(server.port)}/acp`
   const conversation = {
     sessionId: 'slow-open',
+    teamId: 'team',
+    agentRuntime: 'claude-code',
+  } as AgentConversation
+
+  try {
+    expect((await probeExecutionState(conversation)).actions?.send).toBe(true)
+    expect(await conversationExecutionState(conversation)).toEqual({ state: 'disconnected' })
+  } finally {
+    await server.stop(true)
+  }
+}, 20_000)
+
+test('admission waits out a slow state answer that status readers give up on', async () => {
+  // The same delay on the call rather than the open: a tunnel that has just
+  // reconnected is slow over its first round trip too, and admission losing the
+  // turn there costs the same.
+  const server = Bun.serve({
+    port: 0,
+    fetch(request, socketServer) {
+      if (socketServer.upgrade(request)) return
+
+      return new Response('upgrade required', { status: 400 })
+    },
+    websocket: {
+      async message(ws, data) {
+        const frame = JSON.parse(String(data))
+
+        if (frame.method === 'initialize') {
+          ws.send(JSON.stringify({ jsonrpc: '2.0', id: frame.id, result: { protocolVersion: 1 } }))
+
+          return
+        }
+        await Bun.sleep(4_000)
+        ws.send(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: frame.id,
+            result: {
+              schemaVersion: 2,
+              epoch: 'runtime',
+              revision: 1,
+              state: 'idle',
+              phase: 'idle',
+              label: 'Ready',
+              tools: [],
+              actions: { send: true, cancel: false, steer: false },
+            },
+          }),
+        )
+      },
+    },
+  })
+
+  endpoint = `ws://127.0.0.1:${String(server.port)}/acp`
+  const conversation = {
+    sessionId: 'slow-answer',
     teamId: 'team',
     agentRuntime: 'claude-code',
   } as AgentConversation

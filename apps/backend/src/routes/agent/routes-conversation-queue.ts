@@ -10,6 +10,7 @@ import { AppError } from '@/lib/errors'
 import { agent } from './router'
 import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
+import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
@@ -23,20 +24,34 @@ async function readableConversation(c: Context<{ Variables: AuthVariables }>) {
   return { userId, conversation }
 }
 
-async function queued(conversation: { userId: string; sessionId: string }) {
-  const queue = await listPendingUserMessages(conversation.userId, conversation.sessionId)
+const inTranscript = (message: PendingUserMessage) =>
+  (TRANSCRIPT_SOURCES as readonly string[]).includes(message.source)
 
-  return queue.filter((message) =>
-    (TRANSCRIPT_SOURCES as readonly string[]).includes(message.source),
+export async function queued(conversation: { userId: string; sessionId: string }) {
+  return (await listPendingUserMessages(conversation.userId, conversation.sessionId)).filter(
+    inTranscript,
   )
+}
+
+/** The usage limit holding the queue: its reset only when known, and none once it has passed. */
+export function usageHeld(head: PendingUserMessage | undefined) {
+  const hold = head?.usageHold
+  const until = hold?.until
+
+  if (!hold || (until && Date.parse(until) <= Date.now())) return undefined
+
+  return { reason: 'usage_limit' as const, ...(until ? { until } : {}) }
 }
 
 agent.get('/conversations/:sessionId/queue', async (c) => {
   const { userId, conversation } = await readableConversation(c)
   const owner = conversation.userId
+  const queue = await listPendingUserMessages(conversation.userId, conversation.sessionId)
+  const held = usageHeld(queue[0])
 
   return c.json({
-    messages: (await queued(conversation)).map((message) => ({
+    ...(held ? { held } : {}),
+    messages: queue.filter(inTranscript).map((message) => ({
       id: message.id,
       source: message.source,
       senderUserId: message.actorUserId ?? owner,
@@ -49,6 +64,8 @@ agent.get('/conversations/:sessionId/queue', async (c) => {
   })
 })
 
+const TAKEABLE = new Set(['app', 'mcp'])
+
 /** Takes the sender's own waiting message off the queue, so nothing else can run it. */
 export async function takeOwnQueued(
   conversation: { userId: string; sessionId: string },
@@ -58,7 +75,8 @@ export async function takeOwnQueued(
   const message = (await queued(conversation)).find((entry) => entry.id === messageId)
 
   if (!message) throw new AppError(404, 'not_found', 'This message is no longer waiting')
-  if (message.source !== 'app' || (message.actorUserId ?? conversation.userId) !== userId)
+  // A message sent through the app or an MCP client is its sender's to take back.
+  if (!TAKEABLE.has(message.source) || (message.actorUserId ?? conversation.userId) !== userId)
     throw new AppError(403, 'not_sender', 'Only the person who sent a message can take it back')
   const removed = await removePendingUserMessage(
     conversation.userId,

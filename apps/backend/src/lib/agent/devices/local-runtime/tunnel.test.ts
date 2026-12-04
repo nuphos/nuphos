@@ -3,7 +3,12 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { localRuntimeUrl } from './address'
 import { createLocalTunnelBus, guardedReconnect } from './bus'
 import { holderChannel, streamChannel } from './protocol'
-import { attachRuntimeTunnel, connectedComputerCount, TUNNEL_CLOSE_SUPERSEDED } from './holder'
+import {
+  attachRuntimeTunnel,
+  closeTunnelsForRestart,
+  connectedComputerCount,
+  TUNNEL_CLOSE_SUPERSEDED,
+} from './holder'
 import { createMemoryPresenceStore } from './presence'
 import { processSingleton } from './singleton'
 import { openLocalRuntimeSocket } from './socket'
@@ -60,6 +65,7 @@ async function connectDesktop(
     idleTimeoutMs?: number
     /** Connected but has not sent its first frame yet. */
     silent?: boolean
+    recordAgents?: () => Promise<void>
   } = {},
 ): Promise<Desktop> {
   const desktop = { frames: [] as BackendFrame[] } as Desktop
@@ -85,6 +91,7 @@ async function connectDesktop(
         teams.has(teamId) && (options.members?.get(teamId)?.has(u) ?? true),
       heartbeatMs: options.heartbeatMs ?? 60_000,
       ...(options.idleTimeoutMs ? { idleTimeoutMs: options.idleTimeoutMs } : {}),
+      ...(options.recordAgents ? { recordAgents: options.recordAgents } : {}),
     },
   )
   desktop.send = (frame) => {
@@ -107,10 +114,11 @@ function openStream(
   presence: LocalRuntimePresenceStore,
   teamId: string,
   actorId = owner.userId,
+  purpose = 'transport',
 ) {
   const socket = openLocalRuntimeSocket(
     localRuntimeUrl(owner, teamId, actorId),
-    ['openab.bearer.transport', 'acp.v1'],
+    [`openab.bearer.${purpose}`, 'acp.v1'],
     { bus, presence, livenessMs: 60_000, closeRetryMs: 5 },
   )
   const events: { type: string; data?: unknown; reason?: string }[] = []
@@ -292,6 +300,80 @@ describe('local runtime tunnel', () => {
     expect(after.events.some((event) => event.type === 'close')).toBe(false)
   })
 
+  test('a second tunnel from the same computer leaves the first one’s streams alone', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+
+    await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
+    await connectDesktop(bus, presence, new Set(['t1']), { echo: true, silent: true })
+    const { socket, events } = openStream(bus, presence, 't1')
+
+    await eventually(() => events.some((event) => event.type === 'open'))
+    socket.send('hi')
+    socket.send('again')
+    await eventually(() => events.some((event) => event.data === 'echo:again'))
+    await tick()
+
+    expect(events.some((event) => event.type === 'close')).toBe(false)
+  })
+
+  test('an agent being added shows in presence as soon as it installs, not at the next heartbeat', async () => {
+    const presence = createMemoryPresenceStore()
+    const desktop = await connectDesktop(createLocalTunnelBus(), presence, new Set(['t1']), {
+      recordAgents: async () => {},
+    })
+    const instanceId = '62c4cdb9-b7a0-49a4-8438-6eff3e2f60d9'
+
+    // The heartbeat is a minute away: only the status report itself can write this.
+    desktop.send({
+      t: 'status',
+      status: {
+        agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } },
+        instances: [
+          {
+            instanceId,
+            provider: 'claude-code',
+            label: 'Claude Code',
+            state: 'pending',
+            cli: { installed: false, loggedIn: false, installing: true },
+          },
+        ],
+      },
+    })
+    const installing = async () =>
+      (await presence.get(owner.userId, owner.deviceId))?.status?.instances?.[0]?.cli.installing
+
+    for (let i = 0; i < 100 && (await installing()) !== true; i++) await tick()
+    expect(await installing()).toBe(true)
+  })
+
+  test('the computer’s own agent shows in presence as soon as it installs, not at the next heartbeat', async () => {
+    const presence = createMemoryPresenceStore()
+    const desktop = await connectDesktop(createLocalTunnelBus(), presence, new Set(['t1']), {
+      recordAgents: async () => {},
+    })
+    const report = (antigravity: { installed: boolean; loggedIn: boolean; installing?: true }) =>
+      desktop.send({
+        t: 'status',
+        status: {
+          agents: {
+            'claude-code': { cli: { installed: true, loggedIn: true } },
+            antigravity: { cli: antigravity },
+          },
+        },
+      })
+    const installing = async () =>
+      (await presence.get(owner.userId, owner.deviceId))?.status?.agents.antigravity?.cli.installing
+
+    report({ installed: false, loggedIn: false })
+    for (let i = 0; i < 100 && !(await presence.get(owner.userId, owner.deviceId))?.status; i++)
+      await tick()
+    // The heartbeat is a minute away: only the status report itself can write this.
+    report({ installed: false, loggedIn: false, installing: true })
+    for (let i = 0; i < 100 && (await installing()) !== true; i++) await tick()
+    expect(await installing()).toBe(true)
+  })
+
   test('a newer connection from the same computer supersedes the old one', async () => {
     const bus = createLocalTunnelBus()
     const presence = createMemoryPresenceStore()
@@ -304,6 +386,55 @@ describe('local runtime tunnel', () => {
     await eventually(() => events.some((event) => event.type === 'open'))
     expect(second.frames.some((frame) => frame.t === 'open')).toBe(true)
     expect(first.frames.some((frame) => frame.t === 'open')).toBe(false)
+  })
+
+  // #3648: the network reset the computer's socket, so the old tunnel no longer reaches it.
+  test('a stream the computer had not opened moves to the tunnel that took it over', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+    const first = await connectDesktop(bus, presence, new Set(['t1']))
+    const { events } = openStream(bus, presence, 't1')
+
+    await eventually(() => first.frames.some((frame) => frame.t === 'open'))
+    const second = await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
+
+    await eventually(() => events.some((event) => event.type === 'open'))
+    expect(first.closed?.code).toBe(TUNNEL_CLOSE_SUPERSEDED)
+    expect(second.frames.some((frame) => frame.t === 'open')).toBe(true)
+    expect(events.some((event) => event.type === 'close')).toBe(false)
+  })
+
+  test('a stream sent to a tunnel already gone opens on its replacement at the next check', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+
+    // Presence still names a tunnel whose holder is gone, as in the moment after it ended.
+    await presence.claim(owner.userId, owner.deviceId, 'gone', { conn: 'gone', seenAt: Date.now() })
+    const socket = openLocalRuntimeSocket(
+      localRuntimeUrl(owner, 't1'),
+      ['openab.bearer.transport', 'acp.v1'],
+      { bus, presence, livenessMs: 10, closeRetryMs: 5 },
+    )
+    const lines = await logged('warn', async () => {
+      await tick()
+      await connectDesktop(bus, presence, new Set(['t1']), { echo: true })
+      await eventually(() => socket.readyState === 1)
+    })
+
+    expect(lines.filter((line) => line.event === 'agent.local_runtime.stream_failed')).toEqual([])
+    socket.close()
+  })
+
+  test('a stream the computer had not opened ends at once when its tunnel ends for good', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+    const desktop = await connectDesktop(bus, presence, new Set(['t1']))
+    const { events } = openStream(bus, presence, 't1')
+
+    await eventually(() => desktop.frames.some((frame) => frame.t === 'open'))
+    desktop.tunnel.closed()
+    await eventually(() => events.some((event) => event.type === 'close'))
+    expect(events[0]?.reason).toContain('disconnected')
   })
 
   test('counts each held computer once, however its tunnel ends', async () => {
@@ -319,6 +450,32 @@ describe('local runtime tunnel', () => {
     first.tunnel.closed()
     second.tunnel.closed()
     expect(connectedComputerCount()).toBe(before)
+  })
+
+  test('a restart closes every held tunnel with 1012, spread over the window', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+    const closes: { code: number; at: number }[] = []
+    const held = await Promise.all(
+      ['r1', 'r2', 'r3'].map((deviceId) =>
+        attachRuntimeTunnel(
+          'u-restart',
+          deviceId,
+          { send: () => {}, close: (code) => closes.push({ code, at: Date.now() }) },
+          { bus, presence, isMember: async () => true, heartbeatMs: 60_000 },
+        ),
+      ),
+    )
+
+    tunnels.push(...held)
+    const start = Date.now()
+
+    await closeTunnelsForRestart(90)
+    expect(closes).toHaveLength(3)
+    expect(closes.map((close) => close.code)).toEqual([1012, 1012, 1012])
+    expect(closes[0]!.at - start).toBeLessThan(30)
+    expect(closes[2]!.at - start).toBeGreaterThanOrEqual(55)
+    expect(connectedComputerCount()).toBe(0)
   })
 
   test('closing the backend side tells the computer to drop the stream', async () => {
@@ -356,6 +513,33 @@ describe('local runtime tunnel', () => {
     expect(
       lines.find((line) => line.event === 'agent.local_runtime.tunnel_closed'),
     ).not.toHaveProperty('team_ids')
+  })
+
+  test('the opened tunnel logs which app holds it', async () => {
+    const lines = await logged('log', async () => {
+      tunnels.push(
+        await attachRuntimeTunnel(
+          owner.userId,
+          owner.deviceId,
+          { send: () => {}, close: () => {} },
+          {
+            bus: createLocalTunnelBus(),
+            presence: createMemoryPresenceStore(),
+            isMember: async () => true,
+            heartbeatMs: 60_000,
+          },
+          'nuphos-desktop/1.2.3',
+        ),
+      )
+    })
+
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        event: 'agent.local_runtime.tunnel_opened',
+        device_id: owner.deviceId,
+        client: 'nuphos-desktop/1.2.3',
+      }),
+    )
   })
 
   test('the computer reports why it gave up its last tunnel', async () => {
@@ -414,6 +598,30 @@ describe('local runtime tunnel', () => {
     expect(await presence.get(owner.userId, owner.deviceId)).toBeNull()
   })
 
+  test('data on a stream marks the computer used; a status read does not', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+
+    await connectDesktop(bus, presence, new Set(['t1']), { echo: true, heartbeatMs: 1 })
+    const usedAt = async () => (await presence.get(owner.userId, owner.deviceId))?.usedAt ?? 0
+    const opened = await usedAt()
+    const exchange = async (purpose: string) => {
+      const { socket, events } = openStream(bus, presence, 't1', owner.userId, purpose)
+
+      await eventually(() => events.some((event) => event.type === 'open'))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      socket.send('{"jsonrpc":"2.0"}')
+      await eventually(() => events.some((event) => event.type === 'message'))
+      await tick()
+    }
+
+    expect(opened).toBeGreaterThan(0)
+    await exchange('control')
+    expect(await usedAt()).toBe(opened)
+    await exchange('transport')
+    expect(await usedAt()).toBeGreaterThan(opened)
+  })
+
   test('the bus and presence registry survive a module reload', () => {
     const first = processSingleton('test-registry', () => ({}))
 
@@ -439,6 +647,47 @@ test('the first frame advertises presence with the status it carries', async () 
   tunnel.receive(JSON.stringify({ t: 'status', status: { agents: {}, localExec: true } }))
   await tick()
   expect((await presence.get('u1', 'd1'))?.status?.localExec).toBe(true)
+})
+
+test('a recovered model catalog is published before the next heartbeat', async () => {
+  const presence = createMemoryPresenceStore()
+  const tunnel = await attachRuntimeTunnel(
+    'u1',
+    'd1',
+    { send() {}, close() {} },
+    { bus: createLocalTunnelBus(), presence, isMember: async () => true, heartbeatMs: 60_000 },
+  )
+
+  tunnels.push(tunnel)
+  const report = (failed: boolean) =>
+    tunnel.receive(
+      JSON.stringify({
+        t: 'status',
+        status: {
+          agents: {
+            codex: {
+              cli: { installed: true, loggedIn: true },
+              models: {
+                models: failed ? [] : [{ id: 'fixture', name: 'Fixture' }],
+                defaultModel: failed ? '' : 'fixture',
+                controls: {},
+                ...(failed ? { failed: true } : {}),
+              },
+            },
+          },
+        },
+      }),
+    )
+
+  report(true)
+  await tick()
+  expect((await presence.get('u1', 'd1'))?.status?.agents.codex?.models?.failed).toBe(true)
+
+  report(false)
+  await tick()
+  expect((await presence.get('u1', 'd1'))?.status?.agents.codex?.models?.models).toEqual([
+    { id: 'fixture', name: 'Fixture' },
+  ])
 })
 
 test('a model catalog over its bounds costs the catalog, never the presence', async () => {

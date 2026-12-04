@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { readInstances, writeInstances } from './agent-instances.ts'
+import { localProviders } from './custom-provider-local.ts'
+import { readCustomProviders } from './custom-provider.ts'
 import { InstanceControllers, PENDING_TTL_MS } from './instance-controllers.ts'
 
 import type { AgentInstanceRecord } from './agent-instances.ts'
+import type { LocalRuntimeController } from './controller.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 
 type Fake = {
@@ -19,16 +22,25 @@ type Fake = {
   release?: () => void
 }
 
-function setup(t: { after: (fn: () => void) => void }, options: { slowStart?: boolean } = {}) {
+function setup(
+  t: { after: (fn: () => void) => void },
+  options: { slowStart?: boolean; credentialStays?: boolean } = {},
+) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-instance-lifecycle-'))
 
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const fakes = new Map<string, Fake>()
   const removedCredentials: string[] = []
+  const deletedKeys: string[] = []
   let now = Date.parse('2026-10-15T00:00:00Z')
   const deps = {
     dataDir: () => root,
     userEnv: async () => ({}),
+    providerKeys: {
+      delete: async (account: string) => {
+        deletedKeys.push(account)
+      },
+    },
   } as unknown as LocalRuntimeControllerDeps
   const instances = new InstanceControllers(
     deps,
@@ -52,6 +64,7 @@ function setup(t: { after: (fn: () => void) => void }, options: { slowStart?: bo
         shutdown: async () => {
           fake.stopped = true
         },
+        whileStopped: async (_provider, work) => work(),
         refresh: async (restart: boolean) => {
           fake.restarts.push(restart)
 
@@ -76,6 +89,7 @@ function setup(t: { after: (fn: () => void) => void }, options: { slowStart?: bo
     {
       now: () => now,
       removeCredential: async (env) => {
+        if (options.credentialStays) throw new Error('The Keychain entry could not be deleted')
         removedCredentials.push(env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? '')
       },
     },
@@ -91,6 +105,7 @@ function setup(t: { after: (fn: () => void) => void }, options: { slowStart?: bo
     fakeOf,
     inventory,
     removedCredentials,
+    deletedKeys,
     advance: (ms: number) => {
       now += ms
     },
@@ -176,6 +191,103 @@ test('remove stops the agent and deletes its directory, Keychain entry and recor
   )
 })
 
+test('remove keeps the host answering while it deletes a large agent directory', async (t) => {
+  const { instances, dirOf } = setup(t)
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  const tree = path.join(dirOf(agent.instanceId), 'users', 'alice', 'workspace')
+
+  for (let d = 0; d < 200; d++) {
+    mkdirSync(path.join(tree, `d${d}`), { recursive: true })
+    for (let f = 0; f < 20; f++) writeFileSync(path.join(tree, `d${d}`, `f${f}`), 'x')
+  }
+  // A sync delete runs between two turns of the event loop, so no turn can see it half done.
+  let sawPartial = false
+  let removing = true
+  const watch = () => {
+    if (!removing) return
+    try {
+      if (readdirSync(tree).length < 200) sawPartial = true
+    } catch {
+      // Already gone.
+    }
+    setImmediate(watch)
+  }
+
+  setImmediate(watch)
+  await instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+  removing = false
+  assert.equal(existsSync(dirOf(agent.instanceId)), false)
+  assert.equal(sawPartial, true)
+})
+
+test('removing an added agent deletes its own custom provider key with its directory', async (t) => {
+  const { instances, dirOf, deletedKeys } = setup(t)
+
+  await instances.load('alice')
+  for (const provider of ['opencode', 'codex', 'claude-code'] as const) {
+    const agent = { instanceId: randomUUID(), provider, label: provider }
+
+    await instances.request({ method: 'create', ...agent }, 'alice')
+    mkdirSync(path.join(dirOf(agent.instanceId), 'users', 'alice'), { recursive: true })
+    await instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+    assert.equal(deletedKeys.at(-1), `alice:${provider}:${agent.instanceId}`)
+    assert.equal(existsSync(dirOf(agent.instanceId)), false)
+  }
+  assert.equal(deletedKeys.length, 3)
+})
+
+test('a provider saved on a pending OpenCode keeps it; removed, it succeeds signed out', async (t) => {
+  const { root, instances, fakeOf, dirOf, inventory } = setup(t)
+
+  await instances.load('alice')
+  const agent = { instanceId: randomUUID(), provider: 'opencode' as const, label: 'OpenCode' }
+  const providers = localProviders(
+    () => root,
+    { get: async () => null, set: async () => {}, delete: async () => {} },
+    () =>
+      ({
+        state: () => ({ userId: 'alice', instances: instances.status() }),
+        instanceRequest: (request: unknown) => instances.request(request, 'alice'),
+      }) as unknown as LocalRuntimeController,
+  )
+  const local = { baseUrl: 'http://127.0.0.1:4000/v1', models: ['llama3'] }
+  const saved = () => readCustomProviders(path.join(dirOf(agent.instanceId), 'users', 'alice'))
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  // Not signed in yet: the save fails, so the dialog removes the runtime.
+  await assert.rejects(providers.set('opencode', local, agent.instanceId), /not signed in/u)
+  // withProviderStatus reports a saved provider as the sign-in.
+  fakeOf(agent.instanceId).loggedIn = true
+  await providers.set('opencode', local, agent.instanceId)
+  assert.equal(inventory()[0]?.state, 'ready')
+  assert.deepEqual(saved().opencode, local)
+
+  fakeOf(agent.instanceId).loggedIn = false
+  await providers.set('opencode', null, agent.instanceId)
+  assert.equal(saved().opencode, undefined)
+  assert.deepEqual(fakeOf(agent.instanceId).restarts, [true, true, true])
+  assert.equal(inventory()[0]?.state, 'ready')
+})
+
+test('remove says so when the Keychain entry could not be deleted, and still deletes the directory', async (t) => {
+  const { instances, dirOf } = setup(t, { credentialStays: true })
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  mkdirSync(path.join(dirOf(agent.instanceId), 'users', 'alice'), { recursive: true })
+  await assert.rejects(
+    instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice'),
+    /Keychain/u,
+  )
+  assert.equal(existsSync(dirOf(agent.instanceId)), false)
+})
+
 test('a pending sign-in left past its expiry is removed', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { instances, inventory, advance } = setup(t)
@@ -215,6 +327,15 @@ test('host start removes unfinished and signed-out legacy agents and keeps signe
       [ready.instanceId, 'ready'],
     ],
   )
+})
+
+test('host start still removes an unfinished agent whose Keychain entry could not be deleted', async (t) => {
+  const { root, instances, inventory } = setup(t, { credentialStays: true })
+  const pending = { ...claude(), state: 'pending' as const, createdAt: new Date().toISOString() }
+
+  writeInstances(path.join(root, 'users', 'alice'), [pending])
+  await instances.load('alice')
+  assert.deepEqual(inventory(), [])
 })
 
 test('a sign-in restarts only agents of its provider, so other turns keep running', async (t) => {

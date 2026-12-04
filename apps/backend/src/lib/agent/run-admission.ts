@@ -47,6 +47,18 @@ export function getLocalActiveAgentRun(
 }
 
 /**
+ * A turn of this conversation is in flight on this replica, whoever started it.
+ * True from before the turn opens its runtime session until it is done, which is
+ * what tells a session nobody will prompt again from one a turn is about to.
+ */
+export function conversationTurnInFlight(sessionId: string): boolean {
+  // eslint-disable-next-line sonarjs/no-empty-collection -- shared map is populated by registerAgentRun in run-registry
+  for (const run of agentRuns.values()) if (run.sessionId === sessionId && !run.done) return true
+
+  return false
+}
+
+/**
  * The channels the session's running turn answers. A post steered in on another
  * replica is only in the shared store, so that is read whenever there is one.
  */
@@ -88,10 +100,7 @@ export async function claimAgentRunForSession(
   // Redis is what keeps two backend replicas from moving or deleting the same
   // conversation at once. Development runs a single replica — and the local dev
   // stack has no Redis at all — so the in-process reservation below is already
-  // the whole coordination there. This used to also require the provisioner's
-  // kubectl flag, which decides how runtimes are reconciled and says nothing
-  // about replica count: with the default local stack that left every move and
-  // deletion refused with a 503 no developer could act on.
+  // the whole coordination there.
   if (runtimeOperation && !redisEnabled() && config.nodeEnv !== 'development') {
     throw new AppError(
       503,

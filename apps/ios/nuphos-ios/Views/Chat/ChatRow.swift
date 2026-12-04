@@ -103,7 +103,7 @@ extension ChatRow {
                 guard !(live && pi == message.parts.count - 1) else { continue }
                 body.append(.reasoning(id: "reasoning.\(message.id).\(pi)", part: p))
             case .tool(let t):
-                guard !ToolRuns.hiddenTools.contains(t.toolName) else { continue }
+                guard !ToolRuns.isHidden(t) else { continue }
                 body.append(.tool(id: "tool.\(message.id).\(t.toolCallId)", messageId: message.id, part: t, canDecide: t.toolCallId == lastApprovalCallId))
             case .other(let v) where v["type"]?.stringValue == "memory-provenance":
                 let labels = v["labels"]?.objectValue ?? [:]
@@ -144,7 +144,7 @@ extension ChatRow {
         func foldable(_ row: ChatRow) -> Bool {
             switch row {
             case .reasoning, .assistantText: return true
-            case .tool(_, _, let t, _): return t.kind != .plan && t.kind != .question && t.state != .approvalRequested && ThreadReference(t) == nil
+            case .tool(_, _, let t, _): return t.kind != .plan && t.kind != .question && t.state != .approvalRequested && ThreadReference(t) == nil && ToolCard(t) == nil
             case .toolRun(_, _, let items, _): return !items.contains { $0.tool?.state == .approvalRequested }
             default: return false
             }

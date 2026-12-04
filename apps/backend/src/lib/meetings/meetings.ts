@@ -11,7 +11,14 @@ import { authorizeThreadActor, createAgentThread } from '@/lib/agent/thread-brid
 import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
-import { createMeetingBot, leaveMeeting, recallConfig, sendMeetingChat } from './recall'
+import { logJoinOutcome } from './join-outcomes'
+import {
+  createMeetingBot,
+  leaveMeeting,
+  logMeetingBotFailure,
+  recallConfig,
+  sendMeetingChat,
+} from './recall'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { ThreadActor } from '@/lib/agent/thread-bridge'
@@ -181,20 +188,35 @@ export function eventText(event: RecallEvent, botName: string): string | undefin
   return text ? `[chat] ${text}` : undefined
 }
 
+function logFatal({ data }: RecallEvent): void {
+  const { code, sub_code } = data.data
+
+  logMeetingBotFailure('fatal', { code, sub_code, bot_id: data.bot.id })
+}
+
+/** The live meeting's Task an event is for; the first end event also ends the meeting. */
+async function taskHearing(event: RecallEvent) {
+  const live = { 'meeting.botId': event.data.bot.id, 'meeting.endedAt': { $exists: false } }
+
+  // The first of a bot's end events ends its meeting, so the Task hears of it once.
+  if (CALL_ENDED.has(event.event))
+    return agentConversations().findOneAndUpdate(
+      live,
+      { $set: { 'meeting.endedAt': new Date() } },
+      { returnDocument: 'before' },
+    )
+
+  return agentConversations().findOne(live)
+}
+
 /** One Recall delivery becomes one message to the meeting's Task; a redelivery is stored once. */
 export async function handleRecallEvent(deliveryId: string, event: RecallEvent): Promise<void> {
-  const live = { 'meeting.botId': event.data.bot.id, 'meeting.endedAt': { $exists: false } }
+  if (event.event === 'bot.fatal') logFatal(event)
   const ended = CALL_ENDED.has(event.event)
-  // The first of a bot's end events ends its meeting, so the Task hears of it once.
-  const task = ended
-    ? await agentConversations().findOneAndUpdate(
-        live,
-        { $set: { 'meeting.endedAt': new Date() } },
-        { returnDocument: 'before' },
-      )
-    : await agentConversations().findOne(live)
+  const task = await taskHearing(event)
 
   if (!task?.meeting || !task.teamId) return
+  if (event.event === 'bot.call_ended') await logJoinOutcome(task, event.data.data)
   // An archived Task stays archived, and nobody is left to hear the call.
   if (task.archivedAt) return ended ? undefined : leaveMeeting(task.meeting.botId)
   const text = eventText(event, task.meeting.botName)

@@ -51,13 +51,10 @@ export function HomeWidgets({
   onOpenConversation,
   onOpenNuphosLink,
   revealAt,
-  replayKey,
 }: {
   teamId: string
   /** When the first block slides in; each card after it follows 150ms later. */
   revealAt: number
-  /** A new value replays the reveal. */
-  replayKey: number
   /** Administrators can make their layout the team default. */
   isTeamAdmin?: boolean
   /** Opens a conversation picked from a card. */
@@ -81,8 +78,7 @@ export function HomeWidgets({
   }, [highlight])
   // Null until the team's size is first known on this machine.
   const members = useTeamSize(teamId)
-  // Team-wide activity and stats are an administrator's; a member's cards count themselves.
-  const hasTeammates = isTeamAdmin && (members ?? 0) > 1
+  const hasTeammates = (members ?? 0) > 1
   const teamHeight = teamCardHeight(members ?? 2)
 
   if (!home.layout) return null
@@ -125,7 +121,7 @@ export function HomeWidgets({
 
   const cards = [
     // Shown while the members load, as its skeleton, so it does not appear late.
-    settings.team && isTeamAdmin && (hasTeammates || members === null) && (
+    settings.team && (hasTeammates || members === null) && (
       <TeamActivityCard key="team" teamId={teamId} onOpenConversation={onOpenConversation} />
     ),
     // Cards of a kind this desktop does not know, saved by a newer one, are left out.
@@ -179,11 +175,9 @@ export function HomeWidgets({
           onChange={(grid) => update({ ...settings, grid })}
           label={(key) => cardLabel(settings, key)}
           revealAt={revealAt}
-          replayKey={replayKey}
         />
       )}
       <DelayedPanelReveal
-        replayKey={replayKey}
         // Below the cards, after the last of them has slid in.
         delayMs={revealAt + 150 * cards.length}
         className="mt-3 flex flex-col items-center gap-2"

@@ -45,6 +45,19 @@ const TOKEN_SHAPES: Shape[] = [
       /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[^-]|-(?!----BEGIN )){0,16384}?-----END [A-Z0-9 ]*PRIVATE KEY-----/dg,
   },
   { kind: 'aws-access-key-id', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/dg },
+  // The secret key and session token have no shape of their own, so they are
+  // caught by the names AWS's CLI, SDKs and STS JSON print them under. A
+  // backslash may precede a quote: callers also scan JSON-encoded text.
+  {
+    kind: 'aws-secret',
+    pattern:
+      /\b(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\?["']?\s*[=:]\s*\\?["']?([a-z0-9/+=]{40,})/dgi,
+    group: 1,
+  },
+  // A session token printed on its own: STS tokens begin with a fixed prefix.
+  { kind: 'aws-secret', pattern: /\b(?:IQoJb3JpZ2lu|F[Qw]oGZXIvYXdz)[A-Za-z0-9/+=]{40,}/dg },
+  // PostHog personal API keys and feature flag secure keys (phc_ is public).
+  { kind: 'posthog-key', pattern: /\bph[sx]_[A-Za-z0-9]{30,}\b/dg },
   // An unbounded header starts only at the head of a token run: from every
   // `eyJ` inside one (as in `eyJ-eyJ-...`) the scan would re-read the run,
   // which is quadratic. After a hyphen (`session-<jwt>`) the header is capped
@@ -61,6 +74,8 @@ const TOKEN_SHAPES: Shape[] = [
   { kind: 'nuphos-token', pattern: /\bnu[ps]_[A-Za-z0-9_-]{20,}/dg },
   { kind: 'github-token', pattern: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/dg },
   { kind: 'slack-token', pattern: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/dg },
+  // InstaBox API keys: `ibk_` and 52 characters (InstaBox's malformed_key docs).
+  { kind: 'instabox-api-key', pattern: /\bibk_[A-Za-z0-9]{52}\b/dg },
   // OpenAI-compatible keys without the marker the preset's openai rule requires.
   // Trailing -/_ segments belong to the key; stopping at the first one would
   // leave a suffix too short for the entropy sweep to catch.
@@ -100,6 +115,18 @@ const CONTEXTUAL: Shape[] = [
     pattern:
       // eslint-disable-next-line sonarjs/regex-complexity -- the exact-placeholder idempotency lookahead pushes past the threshold; dropping flag names or value forms to get under it would leak real credentials
       /--(?:token|password|passwd|secret|api-key|client-secret|access-key|private-key)[= ](?!\[REDACTED:[a-z0-9-]+\](?!\S))("[^"]+"|'[^']+'|[^\s"']+)/dgi,
+    group: 1,
+  },
+  {
+    // "API key <value> expired", "invalid token <value>": prose that names a
+    // key without `=` or `:`. The value must hold a digit, so the words that
+    // follow "key" in an ordinary sentence stay readable, and start with a
+    // word character, so "the secret /run/secrets/db1" (a path) does too. The
+    // gap stays on one line. A heuristic: values under 16 characters, or cut by
+    // a character outside the set (`@`, `:`, `$`), are not caught.
+    kind: 'secret-phrase',
+    pattern:
+      /\b(?:(?:api|access|secret)[ _-]?key|token|password|secret)[ \t]+(?!\[REDACTED)(?=[\w.~+/=-]*\d)(\w[\w.~+/=-]{15,})/dgi,
     group: 1,
   },
 ]

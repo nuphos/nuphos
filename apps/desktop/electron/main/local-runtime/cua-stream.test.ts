@@ -5,8 +5,15 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { CUA_PLUGIN_CACHE } from './agent-home.ts'
-import { CuaHost, cuaServerConfig } from './cua-host.ts'
-import { CUA_RESULT_MAX_CHARS, LocalCuaStream, fitFrame } from './cua-stream.ts'
+import { CuaHost } from './cua-host.ts'
+import {
+  CUA_RESULT_MAX_CHARS,
+  LocalCuaStream,
+  cuaDriverConfig,
+  cuaServerConfig,
+  fitFrame,
+  localToolStreams,
+} from './cua-stream.ts'
 
 import type { CuaElicitation } from './cua-host.ts'
 
@@ -75,6 +82,55 @@ test('finds the newest enabled cua_repl the App installed', () => {
   })
   write('26.11.1', { command: '/missing/node', args: [] })
   assert.equal(cuaServerConfig({ CODEX_HOME: home }), null)
+})
+
+test('the App’s codex starts cua_repl, since Computer Use only answers a caller it trusts (#3838)', () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'codex-'))
+  const dir = path.join(home, CUA_PLUGIN_CACHE, '26.11.1')
+  const env = { CODEX_CLI_PATH: process.execPath }
+
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(
+    path.join(dir, '.mcp.json'),
+    JSON.stringify({ mcpServers: { cua_repl: { command: '/bin/sh', args: ['repl'], env } } }),
+  )
+  assert.deepEqual(cuaServerConfig({ CODEX_HOME: home }), {
+    command: process.execPath,
+    args: [
+      'sandbox',
+      '-c',
+      'sandbox_mode="danger-full-access"',
+      '-c',
+      'shell_environment_policy.inherit="all"',
+      '--',
+      '/bin/sh',
+      'repl',
+    ],
+    env,
+  })
+})
+
+test('a Computer Use that refuses its caller says so instead of failing vaguely', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cua-'))
+  const script = path.join(dir, 'server.cjs')
+
+  writeFileSync(
+    script,
+    `require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  const text = 'Native apps: Error: Sky Computer Use native pipe startup failed'
+  if (m.id !== undefined) process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text }] } }) + '\\n')
+})`,
+  )
+  const cua = new CuaHost('s1', { command: process.execPath, args: [script], env: {} }, () => {}, {
+    HOME: os.tmpdir(),
+  })
+  const result = await cua.run({ session: 's1', turn: 't1', code: '1' }, signal(), () =>
+    Promise.resolve(false),
+  )
+
+  await cua.close()
+  assert.match(JSON.stringify(result.content), /refused Nuphos as its caller/u)
 })
 
 test('a call carries Codex turn metadata, and only approval requests get an approval answer', async () => {
@@ -210,6 +266,114 @@ test('without the App the call fails with an explanation', async () => {
   stream.send(JSON.stringify({ t: 'call', session: 'none', turn: 't', code: '1' }))
   await tick()
   assert.equal(sent[0]?.result.isError, true)
+})
+
+/** A stand-in Cua Driver: answers each tool call with its name and arguments. */
+const FAKE_DRIVER = `
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  const send = (result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
+  if (m.method === 'initialize') send({})
+  if (m.method === 'tools/call') send({ content: [{ type: 'text', text: JSON.stringify(m.params) }] })
+})
+`
+
+test('without the Codex App a tool call runs on the bundled Cua Driver', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cua-driver-'))
+
+  writeFileSync(path.join(dir, 'driver.cjs'), FAKE_DRIVER)
+  let driver: CuaHost | undefined
+  const stream = new LocalCuaStream({
+    config: () => null,
+    driver: () => ({ command: process.execPath, args: [path.join(dir, 'driver.cjs')], env: {} }),
+    host: (_key, session, config) => {
+      driver = new CuaHost(session, config, () => {})
+
+      return driver
+    },
+  })
+  const result = new Promise<Record<string, unknown>>((resolve) =>
+    stream.addEventListener('message', (event) => resolve(JSON.parse(String(event.data)))),
+  )
+
+  await tick()
+  stream.send(
+    JSON.stringify({
+      t: 'call',
+      session: 'driver-s',
+      turn: 't',
+      tool: 'click',
+      arguments: { pid: 1, x: 2, y: 3 },
+    }),
+  )
+  assert.deepEqual(await result, {
+    t: 'result',
+    result: {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({ name: 'click', arguments: { pid: 1, x: 2, y: 3 } }),
+        },
+      ],
+    },
+  })
+  await driver?.close()
+})
+
+test('Desktop runs the Cua Driver embedded in its own grants; the CLI does not', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'bundle-'))
+
+  assert.equal(cuaDriverConfig(dir, true, 'darwin'), null)
+  writeFileSync(path.join(dir, 'cua-driver'), '')
+  const desktop = cuaDriverConfig(dir, true, 'darwin')
+  const cli = cuaDriverConfig(dir, false, 'darwin')
+
+  assert.deepEqual(desktop?.args, ['mcp', '--direct', '--embedded'])
+  assert.equal(desktop?.env.CUA_DRIVER_EMBEDDED, '1')
+  assert.deepEqual(cli?.args, ['mcp', '--direct'])
+  assert.equal(cli?.env.CUA_DRIVER_EMBEDDED, undefined)
+  assert.equal(cli?.env.CUA_DRIVER_RS_TELEMETRY_ENABLED, '0')
+})
+
+test('a Windows computer runs the bundle’s cua-driver.exe, never embedded', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'bundle-'))
+
+  writeFileSync(path.join(dir, 'cua-driver'), '')
+  // The Mac's binary is not this computer's.
+  assert.equal(cuaDriverConfig(dir, false, 'win32'), null)
+  writeFileSync(path.join(dir, 'cua-driver.exe'), '')
+  const windows = cuaDriverConfig(dir, false, 'win32')
+
+  assert.equal(windows?.command, path.join(dir, 'cua-driver.exe'))
+  assert.deepEqual(windows?.args, ['mcp', '--direct'])
+  assert.equal(windows?.env.CUA_DRIVER_EMBEDDED, undefined)
+  assert.equal(windows?.env.CUA_DRIVER_RS_UPDATE_CHECK, '0')
+})
+
+test('Computer Use is served where the bundle ships a driver: a Mac and a Windows computer', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'bundle-'))
+  const asked: string[] = []
+  const ask = () => asked.push('asked')
+
+  assert.ok(localToolStreams(dir, ask, 'darwin').connectCua)
+  assert.ok(localToolStreams(dir, undefined, 'win32').connectCua)
+  assert.equal(localToolStreams(dir, ask, 'linux').connectCua, undefined)
+  // Windows grants nothing to ask for, so a tool call there raises no macOS prompt.
+  const stream = localToolStreams(dir, ask, 'win32').connectCua?.()
+
+  assert.ok(stream)
+  const result = new Promise<{ result: { isError?: boolean; content: { text: string }[] } }>(
+    (resolve) =>
+      stream.addEventListener('message', (event) => resolve(JSON.parse(String(event.data)))),
+  )
+
+  await tick()
+  stream.send(JSON.stringify({ t: 'call', session: 'win', turn: 't', tool: 'get_guide' }))
+  const { result: failure } = await result
+
+  assert.equal(failure.isError, true)
+  assert.match(failure.content[0]?.text ?? '', /Update Nuphos on this computer/u)
+  assert.deepEqual(asked, [])
 })
 
 test('a result too large for one tunnel frame keeps its text and drops the image', () => {

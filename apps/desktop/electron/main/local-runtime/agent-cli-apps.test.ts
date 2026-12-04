@@ -69,7 +69,8 @@ test(
     const newest = desktopClaude(home, '2.1.299')
 
     assert.equal(findAgentCli('claude-code', env), newest)
-    assert.equal(findAgentCli('codex', env), null)
+    // Not null: a Codex installed on the machine, as the ChatGPT app's, is found anyway.
+    assert.notEqual(findAgentCli('codex', env), newest)
     const status = await probeAgentCli('claude-code', env, undefined)
 
     assert.equal(status.installed && status.path, newest)
@@ -130,6 +131,27 @@ test(
     mkdirSync(path.dirname(cli), { recursive: true })
     writeFileSync(cli, '#!/bin/sh\n', { mode: 0o700 })
     assert.equal(findAgentCli('opencode', env), cli)
+  },
+)
+
+test(
+  "Grok Build's own installer location is found without it on PATH",
+  {
+    skip:
+      process.platform === 'win32' ||
+      findAgentCli('grok', { HOME: os.tmpdir(), PATH: '' }) !== null,
+  },
+  (t) => {
+    const home = mkdtempSync(path.join(os.tmpdir(), 'nuphos-grok-'))
+
+    t.after(() => rmSync(home, { recursive: true, force: true }))
+    const env = { HOME: home, PATH: '' }
+    const cli = path.join(home, '.grok', 'bin', 'grok')
+
+    assert.equal(findAgentCli('grok', env), null)
+    mkdirSync(path.dirname(cli), { recursive: true })
+    writeFileSync(cli, '#!/bin/sh\n', { mode: 0o700 })
+    assert.equal(findAgentCli('grok', env), cli)
   },
 )
 

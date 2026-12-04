@@ -1,12 +1,18 @@
 import clsx from 'clsx'
+import { AlarmClock, Inbox } from 'lucide-react'
+import { Fragment } from 'react'
 
-import { t } from '../../i18n'
+import { locale, t } from '../../i18n'
+import { showBotTrigger } from '../../lib/botDetailsPanel'
 import { trustedAvatarURL } from '../../lib/avatarUrl'
 import { AgentAvatar } from '../agent/AgentAvatar'
 import { MessageResponse } from '../agent/MessageResponse'
 import { linkMentions } from '../agent/panel/messageMentionText'
 import { parseMessageMetadata } from '../agent/panel/messageMetadata'
 import { ReplyQuote } from '../agent/panel/ReplyQuote'
+import { fill } from '../agent/panel/timelineFill'
+import { Rule } from '../agent/panel/timelineParts'
+import { hasVisualizeFence } from '../agent/visualize/visualizeSandbox'
 import { Avatar } from '../Avatar'
 
 import { ChannelFiles } from './ChannelFiles'
@@ -16,7 +22,7 @@ import { exactTime } from './chatTime'
 import { channelFiles } from './postFiles'
 import { ReplyButton } from './ReplyButton'
 
-import type { AgentPersistedMessage } from '../../api'
+import type { AgentMessageMention, AgentPersistedMessage } from '../../api'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 
 export type Links = {
@@ -24,11 +30,13 @@ export type Links = {
   onLinkClick?: (href: string, beside?: boolean) => boolean
   /** The chat: its files load through it, so every member sees them. */
   channelId: string
+  /** The chat's agents, named as a post's `@Name` addresses them. */
+  agentMentions?: AgentMessageMention[]
 }
 
 /**
- * One post: yours on the right, everyone else's in a bubble on the left. The
- * first post of a run carries the avatar and name; an agent's open its session.
+ * One post: yours on the right in a bubble a shade apart, everyone else's on
+ * the left in one filled bubble, agent or person alike. The first post of a run carries the avatar and name; an agent's open its session.
  */
 export function ChannelMessage({
   message,
@@ -42,6 +50,7 @@ export function ChannelMessage({
   onOpenSession,
   onMenu,
   onReply,
+  answeredInInbox,
 }: {
   message: AgentPersistedMessage
   /** When it was posted: the exact time shows on hover. */
@@ -60,6 +69,8 @@ export function ChannelMessage({
   onMenu?: (event: ReactMouseEvent) => void
   /** Replies to the post from the button beside it on hover; absent where the viewer cannot. */
   onReply?: () => void
+  /** The last post of an answer given in the Inbox: it says so beneath. */
+  answeredInInbox?: boolean
 }) {
   const metadata = parseMessageMetadata(message.metadata)
   const text = textOf(message)
@@ -72,14 +83,20 @@ export function ChannelMessage({
   const { sender } = metadata
   const agentId = sender.type === 'agent' ? (metadata.sourceSessionId ?? sender.id) : null
   const open = agentId && ownAgent ? () => onOpenSession(agentId) : null
+  // A live visualization takes the column's full width, as wide as the longest
+  // text bubble, instead of shrinking the bubble to its words.
+  const wide = Boolean(agentId) && hasVisualizeFence(text)
   const body = (
     <MessageResponse
       teamId={teamId}
       className="[&_p]:whitespace-pre-wrap"
+      // An agent's ```nuphos-visualize runs live, as in its own conversation; a person's stays code.
+      visualize={Boolean(agentId)}
       renderLink={links.renderLink}
       onLinkClick={links.onLinkClick}
     >
-      {linkMentions(text, metadata.mentions)}
+      {/* People last, so a person keeps a name an agent shares. */}
+      {linkMentions(text, [...(links.agentMentions ?? []), ...(metadata.mentions ?? [])])}
     </MessageResponse>
   )
 
@@ -89,7 +106,16 @@ export function ChannelMessage({
     <ChannelFiles files={files} teamId={teamId} channelId={links.channelId} mine={mine} />
   )
   const files = shown({ ...posted, downloads: [] })
-  const quote = metadata.replyTo && <ReplyQuote reply={metadata.replyTo} />
+  // In the bubble it replies with; above a reply of files alone.
+  const quote = metadata.replyTo && (
+    <ReplyQuote reply={metadata.replyTo} mine={mine && Boolean(text)} />
+  )
+  const answered = answeredInInbox && (
+    <span className="flex items-center gap-1 px-1 text-[11px] leading-4 text-tertiary">
+      <Inbox size={11} aria-hidden />
+      {t('Answered in Inbox')}
+    </span>
+  )
   const post = {
     'data-post-id': message.id,
     title: exactTime(at),
@@ -102,92 +128,157 @@ export function ChannelMessage({
 
   if (mine)
     return (
-      // The quote sits above the row, so your face stays level with your words.
-      <div className="flex w-full flex-col items-end gap-1">
-        {quote && <div className="flex max-w-[85%] justify-end pr-[2.375rem]">{quote}</div>}
-        <div className="group/post flex w-full items-start justify-end gap-2.5">
-          {onReply && <ReplyButton onReply={onReply} />}
-          <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-end gap-1 rounded-2xl">
-            {files}
-            {text && (
-              <div
-                className={clsx(
-                  'user-message-bubble max-w-full rounded-2xl rounded-tr-md px-3.5 py-2 break-words',
-                  fresh && 't-bubble-in-mine',
-                )}
-              >
-                {body}
-              </div>
-            )}
-          </div>
-          <div className="w-7 shrink-0">
-            {first && (
-              <Avatar
-                src={trustedAvatarURL(sender.avatarURL)}
-                name={sender.displayName}
-                size={28}
-                className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
-              />
-            )}
-          </div>
+      <div className="group/post flex w-full items-start justify-end gap-2.5">
+        {onReply && <ReplyButton onReply={onReply} />}
+        <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-end gap-1 rounded-2xl">
+          {!text && quote}
+          {files}
+          {text && (
+            <div
+              className={clsx(
+                'user-message-bubble chat-bubble-mine max-w-full rounded-2xl rounded-tr-md px-3.5 py-2 break-words',
+                fresh && 't-bubble-in-mine',
+              )}
+            >
+              {quote}
+              {body}
+            </div>
+          )}
+          {answered}
+        </div>
+        <div className="w-[33px] shrink-0">
+          {first && (
+            <Avatar
+              src={trustedAvatarURL(sender.avatarURL)}
+              name={sender.displayName}
+              size={33}
+              className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
+            />
+          )}
         </div>
       </div>
     )
 
+  const triggers = agentId && metadata.createdTriggers && (
+    <CreatedTriggersLine
+      bot={agentId}
+      name={sender.displayName}
+      triggers={metadata.createdTriggers}
+    />
+  )
+
   return (
-    <div className="group/post flex w-full items-start gap-2.5">
-      <div className="w-7 shrink-0">
-        {first &&
-          (agentId ? (
-            // Your own agent's face and name open its session.
-            open ? (
-              <button type="button" tabIndex={-1} onClick={open} className="rounded-full">
-                <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={28} />
-              </button>
+    <>
+      <div className="group/post flex w-full items-start gap-2.5">
+        <div className="w-[33px] shrink-0">
+          {first &&
+            (agentId ? (
+              // Your own agent's face and name open its session.
+              open ? (
+                <button type="button" tabIndex={-1} onClick={open} className="rounded-full">
+                  <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={33} />
+                </button>
+              ) : (
+                <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={33} />
+              )
             ) : (
-              <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={28} />
-            )
-          ) : (
-            <Avatar
-              src={trustedAvatarURL(sender.avatarURL)}
-              name={sender.displayName}
-              size={28}
-              className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
-            />
-          ))}
+              <Avatar
+                src={trustedAvatarURL(sender.avatarURL)}
+                name={sender.displayName}
+                size={33}
+                className="rounded-full ring-1 ring-black/5 dark:ring-white/10"
+              />
+            ))}
+        </div>
+        <div
+          {...post}
+          className={clsx(
+            'flex min-w-0 max-w-[85%] flex-col items-start gap-1 rounded-2xl',
+            wide && 'w-full',
+          )}
+        >
+          {first && (
+            <div className="flex max-w-full items-center gap-2 px-1 text-xs leading-4">
+              {open ? (
+                <button
+                  type="button"
+                  title={t('Open session')}
+                  onClick={open}
+                  className="truncate font-medium text-secondary hover:underline"
+                >
+                  {sender.displayName}
+                </button>
+              ) : (
+                <span className="truncate font-medium text-secondary">{sender.displayName}</span>
+              )}
+            </div>
+          )}
+          {!text && quote}
+          {files}
+          {text && (
+            <div
+              className={clsx(
+                'max-w-full rounded-2xl rounded-tl-md bg-state-selected px-3.5 py-2 break-words',
+                wide && 'w-full',
+                fresh && 't-bubble-in',
+              )}
+            >
+              {quote}
+              {body}
+            </div>
+          )}
+          {shown({ ...posted, uploads: [] })}
+          {answered}
+        </div>
+        {onReply && <ReplyButton onReply={onReply} />}
       </div>
-      <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-start gap-1 rounded-2xl">
-        {first && (
-          <div className="flex max-w-full items-center gap-2 px-1 text-xs leading-4">
-            {open ? (
-              <button
-                type="button"
-                title={t('Open session')}
-                onClick={open}
-                className="truncate font-medium text-secondary hover:underline"
-              >
-                {sender.displayName}
-              </button>
-            ) : (
-              <span className="truncate font-medium text-secondary">{sender.displayName}</span>
-            )}
-          </div>
-        )}
-        {quote}
-        {files}
-        {text && (
-          <div
-            className={clsx(
-              'max-w-full rounded-2xl rounded-tl-md bg-state-selected px-3.5 py-2 break-words',
-              fresh && 't-bubble-in',
-            )}
-          >
-            {body}
-          </div>
-        )}
-        {shown({ ...posted, uploads: [] })}
-      </div>
-      {onReply && <ReplyButton onReply={onReply} />}
+      {triggers}
+    </>
+  )
+}
+
+/**
+ * "Release Notes created ⏰ weekly-draft · Off until you turn them on": the Triggers a Bot
+ * was set up with, as a line between posts. A name opens Bot details at that Trigger.
+ */
+function CreatedTriggersLine({
+  bot,
+  name,
+  triggers,
+}: {
+  bot: string
+  name: string
+  triggers: { id: string; name: string }[]
+}) {
+  const names = triggers.map((trigger) => (
+    <button
+      key={trigger.id}
+      type="button"
+      onClick={() => showBotTrigger(bot, trigger.id)}
+      className="inline-flex min-w-0 items-center gap-1 rounded font-medium text-secondary hover:text-main hover:underline"
+    >
+      <AlarmClock size={12} aria-hidden className="shrink-0" />
+      <span className="truncate">{trigger.name}</span>
+    </button>
+  ))
+  const listed = new Intl.ListFormat(locale, { type: 'conjunction' })
+    .formatToParts(names.map((_, index) => String(index)))
+    .map((part, index) => (
+      <Fragment key={index}>
+        {part.type === 'element' ? names[Number(part.value)] : part.value}
+      </Fragment>
+    ))
+
+  return (
+    <div className="flex justify-center py-1" data-created-triggers="">
+      <Rule>
+        {fill(t('{bot} created {triggers}'), {
+          bot: <span className="font-medium text-secondary">{name}</span>,
+          triggers: listed,
+        })}
+        <span aria-hidden>·</span>
+        <span className="truncate">{t('Off until you turn them on')}</span>
+      </Rule>
     </div>
   )
 }

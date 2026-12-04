@@ -1,28 +1,52 @@
 // Child processes for the end-to-end run: each one logs to a file in the run's
 // artifact directory and is stopped, newest first, when the run ends.
 import { spawn as spawnChild } from 'node:child_process'
-import { createWriteStream, mkdtempSync } from 'node:fs'
+import { randomInt } from 'node:crypto'
+import { createWriteStream, mkdtempSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { ChildProcess } from 'node:child_process'
+import type { Server } from 'node:net'
 
 export const artifacts = process.env.E2E_ARTIFACTS ?? mkdtempSync(join(tmpdir(), 'nuphos-e2e-'))
+// Kept out of artifacts, which CI uploads: these hold a copy of node and the signed-in profile.
+const scratch = mkdtempSync(join(tmpdir(), 'nuphos-e2e-host-'))
+
+// The Desktop's home. The agent CLIs it finds there are the fixtures scenarios put there, never
+// this computer's own, and nothing a scenario adds or deletes there is a developer's (#5599).
+export const home = join(scratch, 'home')
+export const bin = join(scratch, 'bin')
 const children: ChildProcess[] = []
 
 export function logPath(name: string): string {
   return join(artifacts, `${name}.log`)
 }
 
-/** Distinct free ports. They are held open together, or the system can hand out the same one twice. */
-export async function freePorts(count: number): Promise<number[]> {
-  const servers = Array.from({ length: count }, () => createServer())
+// Distinct free ports below the ephemeral range (Linux 32768+, macOS 49152+), where an outbound
+// connection could take one as its source port first. None is handed out twice in a run: a
+// port from an earlier call may not be bound yet when the next call asks (#4394).
+const given = new Set<number>()
 
-  await Promise.all(
-    servers.map((server) => new Promise<void>((done) => server.listen(0, '127.0.0.1', done))),
-  )
+export async function freePorts(count: number): Promise<number[]> {
+  const servers: Server[] = []
+
+  while (servers.length < count) {
+    const port = randomInt(20_000, 32_000)
+
+    if (given.has(port)) continue
+    const server = createServer()
+    const listening = await new Promise<boolean>((done) => {
+      server.once('error', () => done(false))
+      server.listen(port, '127.0.0.1', () => done(true))
+    })
+
+    if (listening) servers.push(server)
+  }
   const ports = servers.map((server) => (server.address() as { port: number }).port)
+
+  for (const port of ports) given.add(port)
 
   await Promise.all(servers.map((server) => new Promise((done) => server.close(done))))
 
@@ -57,9 +81,15 @@ type SpawnOptions = { cwd?: string; env?: Record<string, string> }
 export function spawn(name: string, command: string[], options: SpawnOptions = {}): ChildProcess {
   const log = createWriteStream(logPath(name), { flags: 'a' })
   const inherited = Object.fromEntries(
-    ['PATH', 'HOME', 'LD_LIBRARY_PATH', 'DISPLAY', 'XAUTHORITY', 'DOCKER_HOST'].flatMap((key) =>
-      process.env[key] ? [[key, process.env[key]]] : [],
-    ),
+    [
+      'PATH',
+      'HOME',
+      'LD_LIBRARY_PATH',
+      'DISPLAY',
+      'XAUTHORITY',
+      'DOCKER_HOST',
+      'OPENAB_ACP_STREAMING',
+    ].flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
   )
   const child = spawnChild(command[0], command.slice(1), {
     cwd: options.cwd ?? artifacts,
@@ -85,6 +115,12 @@ export function signalGroup(child: ChildProcess, signal: NodeJS.Signals | 0): bo
   }
 }
 
+/** Stops the process group, runs `whileFrozen`, then lets it go on, so whatever it serves waits. */
+export async function frozen(child: ChildProcess, whileFrozen: () => Promise<void>): Promise<void> {
+  signalGroup(child, 'SIGSTOP')
+  await whileFrozen().finally(() => signalGroup(child, 'SIGCONT'))
+}
+
 export async function stop(child: ChildProcess): Promise<void> {
   if (!child.pid || !signalGroup(child, 'SIGTERM')) return
   const deadline = Date.now() + 5_000
@@ -96,6 +132,24 @@ export async function stop(child: ChildProcess): Promise<void> {
   signalGroup(child, 'SIGKILL')
 }
 
+// All at once: each may take its full 5 s, and one after another a stack took 37 s to stop.
 export async function stopAll(): Promise<void> {
-  for (const child of children.toReversed()) await stop(child)
+  await Promise.all(children.map(stop))
+}
+
+// An interrupted run stops what it started, and only that: each child is its own process group, so
+// without this a signalled runner leaves its database and agents running.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void stopAll().finally(() => process.exit(1))
+  })
+}
+
+/** The newest six-digit sign-in code the backend logged for this address. */
+export function signInCode(address: string): string | undefined {
+  return readFileSync(logPath('backend'), 'utf8')
+    .split('\n')
+    .filter((line) => line.includes(address) && line.includes('auth.email_otp.dev_code'))
+    .map((line) => /"sign_in_code"\s*:\s*"(\d{6})"/.exec(line)?.[1])
+    .findLast(Boolean)
 }

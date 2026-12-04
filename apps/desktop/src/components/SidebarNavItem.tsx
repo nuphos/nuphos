@@ -8,7 +8,9 @@ import { t } from '../i18n'
 
 import { Fenced, TrailingSlot } from './SidebarRowParts'
 import { CountBadge } from './ui/count-badge'
+import { StatusDot } from './ui/status-dot'
 
+import type { RowDot } from '../lib/subAgentState'
 import type { LucideIcon } from 'lucide-react'
 import type React from 'react'
 import type { ReactNode } from 'react'
@@ -56,8 +58,6 @@ type SidebarNavItemProps = {
   twoLine?: boolean
   /** Comfortable chat rows: the newest message, one line under the label. */
   preview?: ReactNode
-  /** The name shimmers, as running text does elsewhere (a Bot at work). */
-  labelShimmer?: boolean
   /** Comfortable chat rows: when the chat was last active, at the label's right. */
   time?: string
   /** Wait for the click when a press may start a drag instead. */
@@ -69,6 +69,11 @@ type SidebarNavItemProps = {
    * to make room while the row is hovered or focused; the row keeps its height.
    */
   revealDetail?: boolean
+  /**
+   * A Bots or Tasks row: set, the row keeps a left gutter for its dot (unread,
+   * or waiting for the viewer), so nothing moves when it comes and goes.
+   */
+  dot?: RowDot
 }
 
 function SwapLabel({ label }: { label: string }) {
@@ -81,14 +86,7 @@ function SwapLabel({ label }: { label: string }) {
   )
 }
 
-function RowLabel({ label, shimmer, swap }: { label: string; shimmer: boolean; swap: boolean }) {
-  if (shimmer)
-    return (
-      <span className="t-shimmer max-w-full truncate align-top" data-text={label}>
-        {label}
-      </span>
-    )
-
+function RowLabel({ label, swap }: { label: string; swap: boolean }) {
   return swap ? <SwapLabel label={label} /> : <>{label}</>
 }
 
@@ -112,10 +110,10 @@ export function SidebarNavItem({
   navigateOnRelease = false,
   twoLine = false,
   preview,
-  labelShimmer = false,
   time,
   animateLabel = false,
   revealDetail = false,
+  dot,
 }: SidebarNavItemProps) {
   const { containerRef, start, stop } = useHoverMarquee<HTMLSpanElement>(label)
 
@@ -138,9 +136,7 @@ export function SidebarNavItem({
   // A chat-list row shows its state on the preview line instead, and its time here.
   const rest = twoLine
     ? time && (
-        <span className="text-[11px] font-normal tabular-nums text-tertiary opacity-75">
-          {time}
-        </span>
+        <span className="text-[11px] font-normal tabular-nums text-primary/[.28]">{time}</span>
       )
     : trailing
   const iconBox = icon !== null && (
@@ -169,7 +165,7 @@ export function SidebarNavItem({
       // Lifted in index.css only when the row's detail line has content.
       data-row-title={revealDetail || undefined}
     >
-      <RowLabel label={label} shimmer={labelShimmer} swap={animateLabel} />
+      <RowLabel label={label} swap={animateLabel} />
     </span>
   )
   const tail = (
@@ -191,7 +187,7 @@ export function SidebarNavItem({
           overlay={twoLine}
         />
       </Fenced>
-      <Fenced>{edge}</Fenced>
+      {!twoLine && <Fenced>{edge}</Fenced>}
     </>
   )
 
@@ -219,6 +215,7 @@ export function SidebarNavItem({
           ? undefined
           : [
               `${id}-label`,
+              dot && `${id}-dot`,
               note != null && `${id}-note`,
               badgeShown && `${id}-badge`,
               `${id}-trailing`,
@@ -239,7 +236,8 @@ export function SidebarNavItem({
       }}
       className={clsx(
         SIDEBAR_ROW_CLASS,
-        twoLine && '!h-[60px] !gap-3 !rounded-xl',
+        twoLine && '!h-[70px] !gap-3 !rounded-xl',
+        dot !== undefined && 'relative pl-3.5',
         'group group/row w-full flex items-center transition-colors outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0',
         !sharedBackground && 'focus-visible:bg-[var(--sidebar-overlay-focus)]',
         active
@@ -254,27 +252,35 @@ export function SidebarNavItem({
               : 'text-secondary hover:bg-[var(--sidebar-overlay-hover)]',
       )}
     >
+      {dot && (
+        <StatusDot
+          id={`${id}-dot`}
+          tone={dot === 'waiting' ? 'attention' : 'unread'}
+          label={dot === 'waiting' ? t('Needs your input') : t('Unread reply')}
+          className="absolute left-1 top-1/2 -translate-y-1/2"
+        />
+      )}
       {twoLine ? (
         <>
           {iconBox}
-          <span className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
+          <span className="flex-1 min-w-0 flex flex-col justify-center gap-1">
             <span className="flex items-center gap-2 text-main">
               {labelBox}
               {tail}
             </span>
-            {/* The row's state ends the preview line, as the iOS list's dot does. */}
-            <span className="flex min-h-4 items-center gap-2">
-              <span
-                className={clsx(
-                  'flex-1 min-w-0 truncate text-left text-[13px] leading-4 font-normal',
-                  preview ? 'text-secondary' : 'text-tertiary',
-                )}
-              >
+            {/* The row's state and fold chevron end the preview's first line, as
+                the iOS list's dot does, right under the time. */}
+            <span className="flex items-start gap-2">
+              <span className="flex-1 min-w-0 line-clamp-2 break-words text-left text-[13px] leading-[17px] font-normal text-primary/[.52]">
                 {preview || t('No messages yet')}
               </span>
-              <span id={`${id}-trailing`} className="flex-shrink-0 flex items-center">
+              <span
+                id={`${id}-trailing`}
+                className="flex-shrink-0 flex h-[17px] items-center empty:hidden"
+              >
                 {trailing}
               </span>
+              <Fenced className="flex-shrink-0 flex h-[17px] items-center">{edge}</Fenced>
             </span>
           </span>
         </>

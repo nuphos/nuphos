@@ -1,47 +1,55 @@
 // A person answers an agent's question. The answer is not a message: the
-// question is resolved, a short record is kept where it was asked, and the
-// asking agent is woken with the card and the answer, as a Trigger fire is.
+// question is resolved, the person's reply is recorded where it was asked, and
+// the asking agent is woken with the card and the answer, as a Trigger fire is.
 import { randomUUID } from 'node:crypto'
 
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
-import {
-  appendConversationMessages,
-  bumpConversationActivity,
-  getConversationBySessionId,
-} from './db'
+import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
-import { answerInputRequest } from './plan-decision'
-import { ownBody } from './tools-skilled/decision-tools'
+import { COMPUTER_OPTIONS, ownBody } from './tools-skilled/decision-tools'
 
 import type { AgentConversation } from './db'
+import type { Actor, DecisionAnswer } from './decision-channel-reply'
 import type { InputRequest } from './db/pending-decision'
 
-/** What a person picked or typed: for one question, or per question of a card that asks several. */
-export type DecisionAnswer = {
-  choices?: string[]
-  text?: string
-  questions?: { choices?: string[]; text?: string }[]
-}
+export type { DecisionAnswer }
 
 const SENDER = 'nuphos:decision'
 const BODY_EXCERPT = 600
 
-function said({ choices, text }: { choices?: string[]; text?: string }): string {
-  return text?.trim() || choices?.join(', ') || '(no answer)'
+/** "3m 5s": how long someone held a desktop, to the second. */
+export function heldFor(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000))
+  const [h, m, sec] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+
+  if (h) return `${String(h)}h ${String(m)}m`
+
+  return m ? `${String(m)}m ${String(sec)}s` : `${String(sec)}s`
+}
+
+/**
+ * A `computer` card's I'm done, with how long the desktop was held: "I'm done
+ * (handed back after 3m 5s)". Clients read the hand-back from the answer as they
+ * read any other; a Skip, or a desktop nobody took over, stays as answered.
+ */
+export function withHandBack(
+  request: InputRequest,
+  answer: DecisionAnswer,
+  now = new Date(),
+): DecisionAnswer {
+  if (request.category !== 'computer' || !request.takenOverAt) return answer
+  if (answer.choices?.length !== 1 || answer.choices[0] !== COMPUTER_OPTIONS[0]) return answer
+  const held = heldFor(now.getTime() - new Date(request.takenOverAt).getTime())
+
+  return { ...answer, choices: [`${COMPUTER_OPTIONS[0]} (handed back after ${held})`] }
 }
 
 /** "Which regions? → us-east, eu-west", one line per question. */
 export function answerLines(request: InputRequest, answer: DecisionAnswer): string[] {
-  const questions = request.questions ?? []
-
-  if (!questions.length) return [`${request.question} → ${said(answer)}`]
-
-  return questions.map(
-    (question, index) => `${question.question} → ${said(answer.questions?.[index] ?? {})}`,
-  )
+  return answered(request, answer).map((entry) => `${entry.question} → ${entry.said}`)
 }
 
 /** Who answered: the conversation's owner, whose answer it is, or another member. */
@@ -50,14 +58,15 @@ export type Answerer = { displayName: string; owner: boolean }
 /** The conversation that asked, when the notice goes to one its question is `about`. */
 export type Asker = { sessionId: string; title?: string }
 
-/** What the woken agent does next with the answer. */
-function nextStep(request: InputRequest, who: Answerer, asker?: Asker): string {
+/**
+ * What the woken agent does next with the answer. It names no channel to post
+ * in: where a question was asked says nothing of who may read a reply there.
+ */
+function nextStep(who: Answerer, asker?: Asker): string {
   if (asker)
     return who.owner
       ? 'Act on this answer where it concerns your own work; the asking conversation carries on with its part.'
       : 'Treat it as information; ask the owner for anything that needs their approval.'
-  if (request.channelId)
-    return `You asked it in channel ${request.channelId}: reply there with channel_post.`
 
   return who.owner
     ? 'Continue the task with this answer.'
@@ -94,23 +103,22 @@ export function answerNotice(
     'Answer:',
     ...answerLines(request, answer).map((line) => `- ${line}`),
     ...(request.about?.length ? [`About: ${request.about.join(', ')}`] : []),
-    nextStep(request, who, asker),
+    nextStep(who, asker),
   ].join('\n')
 }
 
 /**
  * Resolves an open question with a person's answer and wakes the agent that
- * asked it. A plan's question decides the plan, whose own decision wakes the
- * agent. Refused once the question is no longer open.
+ * asked it. Refused once the question is no longer open.
  */
 export async function answerDecision(args: {
   conversation: AgentConversation
   requestId: string
   answer: DecisionAnswer
-  actor: { id: string; displayName: string }
+  actor: Actor
   teamId: string
 }): Promise<void> {
-  const { conversation, requestId, answer, actor, teamId } = args
+  const { conversation, requestId, actor, teamId } = args
   const request = conversation.inputRequests?.find((entry) => entry.id === requestId)
 
   if (request?.status !== 'open')
@@ -120,28 +128,34 @@ export async function answerDecision(args: {
   if (
     (request.category === 'integration' &&
       (Boolean(request.providers?.length) || Boolean(request.credentials?.length))) ||
-    (request.category === 'credential' && !credentialStatusChoice(request, answer))
+    (request.category === 'credential' && !credentialChoice(request, args.answer))
   )
     throw new AppError(400, 'decision_not_answerable', 'Answer this question in its own card')
-  if (request.planId) {
-    await answerInputRequest({
-      sessionId: conversation.sessionId,
-      userId: conversation.userId,
-      requestId,
-      answer: said(answer),
-      actorUserId: actor.id,
-      teamId,
-    })
-
-    return
-  }
   if (!(await resolveInputRequest(conversation.sessionId, conversation.userId, requestId)))
     throw new AppError(409, 'decision_already_answered', 'This question is no longer open')
   const who = { displayName: actor.displayName, owner: actor.id === conversation.userId }
+  const answer = withHandBack(request, args.answer)
+  const asked = await placed(conversation, request)
 
-  await wakeAsker(conversation, request, teamId, answerNotice(request, answer, who))
-  if (request.channelId) await recordInChannel(request, answer, actor.displayName)
-  await tellAbout(conversation, request, answer, who, teamId)
+  await wakeAsker(conversation, asked, teamId, answerNotice(asked, answer, who))
+  if (asked.channelId) await recordInChannel(conversation, asked, answer, actor)
+  await tellAbout(conversation, asked, answer, who, teamId)
+}
+
+/**
+ * The question as asked in the owner's chat with the Bot, the only channel told of it: one asked
+ * before that rule may name a channel others read, which is dropped.
+ */
+async function placed(
+  conversation: AgentConversation,
+  request: InputRequest,
+): Promise<InputRequest> {
+  const { channelId, ...unplaced } = request
+
+  return channelId &&
+    channelId === (await ownerBotChat(conversation.sessionId, conversation.userId))
+    ? request
+    : unplaced
 }
 
 /**
@@ -167,7 +181,7 @@ export async function dismissDecision(args: {
 
   await wakeAsker(
     conversation,
-    request,
+    await placed(conversation, request),
     teamId,
     [
       `Your question (requestId ${request.id}) was dismissed by ${by}: no answer is coming.`,
@@ -263,38 +277,16 @@ async function tellAbout(
   }
 }
 
-/** The answer's record in the channel the question was asked in. It wakes no one. */
-async function recordInChannel(request: InputRequest, answer: DecisionAnswer, who: string) {
-  const channel = request.channelId ? await getConversationBySessionId(request.channelId) : null
+/**
+ * A credential question with options is a choice like any other: one of them, or words, as with
+ * Other… (#4029). A secret card, or one with no options, asks for a value, which never enters here.
+ */
+function credentialChoice(request: InputRequest, answer: DecisionAnswer): boolean {
+  if (request.secretName || request.questions?.length || !request.options?.length) return false
+  if (answer.questions !== undefined) return false
+  const picked = answer.choices ?? []
 
-  if (!channel?.teamId) return
-  await appendConversationMessages({
-    sessionId: channel.sessionId,
-    userId: channel.userId,
-    teamId: channel.teamId,
-    messages: [
-      {
-        id: randomUUID(),
-        role: 'user',
-        parts: answerLines(request, answer).map((line) => ({
-          type: 'text',
-          text: `${who} answered: ${line}`,
-        })),
-        metadata: systemSender(SENDER, 'Nuphos'),
-      },
-    ],
-  })
-  await bumpConversationActivity(channel.sessionId, channel.userId)
-}
+  if (answer.text !== undefined) return picked.length === 0 && answer.text.trim() !== ''
 
-/** A login-status button is ordinary text; secret values never enter this endpoint. */
-function credentialStatusChoice(request: InputRequest, answer: DecisionAnswer): boolean {
-  return (
-    !request.secretName &&
-    !request.questions?.length &&
-    answer.text === undefined &&
-    answer.questions === undefined &&
-    (answer.choices?.length ?? 0) > 0 &&
-    (answer.choices?.every((choice) => request.options?.includes(choice)) ?? false)
-  )
+  return picked.length > 0 && picked.every((choice) => request.options?.includes(choice))
 }

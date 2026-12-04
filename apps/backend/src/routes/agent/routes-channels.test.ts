@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { errorHandler } from '@/lib/errors'
+import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -10,6 +11,7 @@ import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import type * as agentDb from '@/lib/agent/db'
 import type * as dbActual from '@/lib/db'
+import type { CliTokenPrincipal } from '@/lib/identity/cli-tokens'
 import type { AuthVariables } from '@/middleware/auth'
 
 const TEAM = new ObjectId().toHexString()
@@ -19,6 +21,8 @@ const TEAMMATE = 'teammate-user'
 const MEMBERS = [OWNER, TEAMMATE]
 
 let viewer = OWNER
+// The CLI token the request was signed with, as `requireAuth` sets it.
+let token: CliTokenPrincipal | undefined
 let memory = portabilityDb()
 let appended: Parameters<typeof agentDb.appendConversationMessages>[0][] = []
 
@@ -31,6 +35,14 @@ useAgentDb({
     return true
   },
 })
+// The channels a Bot token's post woke, and as whose post.
+let woke: [string, string | undefined][] = []
+const channelChat = useChannelChat({
+  wakeChannelAgents: async (channel, authorSessionId) => {
+    woke.push([channel.sessionId, authorSessionId])
+  },
+})
+
 useIdentity({
   getTeamMembership: async (userId, teamId) =>
     teamId === TEAM && MEMBERS.includes(userId) ? ({ role: 'MEMBER' } as never) : null,
@@ -49,6 +61,7 @@ const app = new Hono<{ Variables: AuthVariables }>()
 
 app.use('*', async (c, next) => {
   c.set('userId', viewer)
+  if (token) c.set('cliToken', token)
   await next()
 })
 app.route('/', channelRoutes)
@@ -98,6 +111,7 @@ async function agentIds(channelId: string) {
 
 beforeEach(() => {
   viewer = OWNER
+  token = undefined
   memory = portabilityDb()
   appended = []
 })
@@ -155,7 +169,8 @@ describe('agents in a channel', () => {
     })
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
+    // Its presence is the presence tests' to check.
+    expect(await response.json()).toMatchObject({
       agents: [
         {
           sessionId: 'agent-a',
@@ -332,17 +347,177 @@ describe('posting to a channel', () => {
   })
 })
 
-describe('retrying an agent that could not reply', () => {
-  test('wakes an agent of the channel for someone who can post', async () => {
+describe("a Bot's token", () => {
+  const botToken = (botSessionId = 'bot-a', teamId = TEAM): CliTokenPrincipal => ({
+    id: 'token-1',
+    kind: 'agent',
+    name: 'Mac script',
+    teamId,
+    botSessionId,
+  })
+
+  async function botInChannel() {
     const channelId = await createChannel()
 
-    // Archived, so the wake is accepted and then left alone.
-    await seedAgent('agent-a', OWNER, { archivedAt: new Date() })
-    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
-    expect((await send('POST', `/conversations/${channelId}/agents/agent-a/wake`)).status).toBe(204)
-    expect((await send('POST', `/conversations/${channelId}/agents/agent-b/wake`)).status).toBe(404)
+    await seedAgent('bot-a', OWNER)
+    await agentConversations().updateOne(
+      { sessionId: channelId },
+      { $set: { agentSessionIds: ['bot-a'] } },
+    )
+    token = botToken()
+
+    return channelId
+  }
+
+  test('posts as its Bot, with the token kept for audit, and wakes that channel now', async () => {
+    const channelId = await botInChannel()
+
+    // A turn the Bot is in still owes another channel its wake.
+    await agentConversations().updateOne(
+      { sessionId: 'bot-a' },
+      { $set: { channelWakes: ['other-chat'] } },
+    )
+    woke = []
+    const response = await send('POST', `/conversations/${channelId}/channel-messages`, {
+      text: ' build is green ',
+    })
+
+    expect(response.status).toBe(201)
+    expect(appended).toHaveLength(1)
+    expect(appended[0]?.messages[0]).toMatchObject({
+      id: ((await response.json()) as { id: string }).id,
+      parts: [{ type: 'text', text: 'build is green' }],
+      metadata: {
+        sender: { type: 'agent', id: 'bot-a', displayName: 'bot-a title' },
+        source: 'agent.thread',
+        sourceSessionId: 'bot-a',
+        cliTokenId: 'token-1',
+      },
+    })
+    // This channel's other agents wake as for the Bot's own post; the rest waits for the turn end.
+    expect(woke).toEqual([[channelId, 'bot-a']])
+    expect((await agentConversations().findOne({ sessionId: 'bot-a' }))?.channelWakes).toEqual([
+      'other-chat',
+    ])
+  })
+
+  test('wakes no one when its Bot left the channel mid-post', async () => {
+    const channelId = await botInChannel()
+
+    channelChat({ postAsAgent: async () => undefined })
+    woke = []
+    expect(
+      (await send('POST', `/conversations/${channelId}/channel-messages`, { text: 'hi' })).status,
+    ).toBe(404)
+    expect(woke).toEqual([])
+  })
+
+  test('reads the posts after an index, oldest first', async () => {
+    const channelId = await botInChannel()
+    const rows = memory.rows('agent_messages')
+
+    for (const [index, text] of ['one', 'two', 'three'].entries())
+      rows.push({
+        sessionId: channelId,
+        userId: OWNER,
+        index,
+        messageId: `m${String(index)}`,
+        role: 'user',
+        parts: [{ type: 'text', text }],
+        metadata: {
+          version: 1,
+          sender: { type: 'user', id: TEAMMATE, displayName: 'Tom' },
+          source: 'nuphos',
+          sentAt: '2026-12-02T00:00:00.000Z',
+        },
+      })
+    const read = async (query: string) =>
+      (await send('GET', `/conversations/${channelId}/channel-messages${query}`)).json()
+
+    expect(await read('?after=0')).toEqual({
+      messages: [
+        {
+          index: 1,
+          id: 'm1',
+          sender: { type: 'user', id: TEAMMATE, name: 'Tom' },
+          sentAt: '2026-12-02T00:00:00.000Z',
+          text: 'two',
+        },
+        {
+          index: 2,
+          id: 'm2',
+          sender: { type: 'user', id: TEAMMATE, name: 'Tom' },
+          sentAt: '2026-12-02T00:00:00.000Z',
+          text: 'three',
+        },
+      ],
+      upTo: 2,
+      more: false,
+    })
+    expect(await read('?after=2')).toEqual({ messages: [], upTo: 2, more: false })
+    expect(await read('?after=')).toEqual(await read(''))
+    expect((await send('GET', `/conversations/${channelId}/channel-messages?after=x`)).status).toBe(
+      400,
+    )
+  })
+
+  test("reaches only its Bot's channels, in its team", async () => {
+    const other = 'other-chat'
+    const refused = async (channelId: string) => {
+      expect((await send('GET', `/conversations/${channelId}/channel-messages`)).status).toBe(404)
+      expect(
+        (await send('POST', `/conversations/${channelId}/channel-messages`, { text: 'hi' })).status,
+      ).toBe(404)
+    }
+
+    await botInChannel()
+    // Seeded, not created: the in-memory store makes one channel shell per test.
+    await seedAgent(other, OWNER, { kind: 'channel', avatar: undefined })
+    await refused(other)
+    await refused('bot-a')
+    // In another team's channel the Bot is still not reachable by this token.
+    await agentConversations().updateOne(
+      { sessionId: other },
+      { $set: { teamId: OTHER_TEAM, agentSessionIds: ['bot-a'] } },
+    )
+    await refused(other)
+    expect(appended).toHaveLength(0)
+  })
+
+  test('is refused once its Bot is archived, a Task again, or not its own', async () => {
+    const channelId = await botInChannel()
+    const refused = async () => {
+      expect((await send('GET', `/conversations/${channelId}/channel-messages`)).status).toBe(403)
+      expect(
+        (await send('POST', `/conversations/${channelId}/channel-messages`, { text: 'hi' })).status,
+      ).toBe(403)
+    }
+
+    // A token from another team, or held by someone else, is not this Bot's.
+    token = botToken('bot-a', OTHER_TEAM)
+    await refused()
+    token = botToken()
     viewer = TEAMMATE
-    expect((await send('POST', `/conversations/${channelId}/agents/agent-a/wake`)).status).toBe(403)
+    await refused()
+    viewer = OWNER
+    await agentConversations().updateOne(
+      { sessionId: 'bot-a' },
+      { $set: { archivedAt: new Date() } },
+    )
+    await refused()
+    await agentConversations().updateOne(
+      { sessionId: 'bot-a' },
+      { $unset: { archivedAt: '', avatar: '' } },
+    )
+    await refused()
+    expect(appended).toHaveLength(0)
+  })
+
+  test('only a Bot token reads a channel here', async () => {
+    const channelId = await botInChannel()
+
+    token = undefined
+    expect((await send('GET', `/conversations/${channelId}/channel-messages`)).status).toBe(403)
   })
 })
 

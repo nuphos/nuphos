@@ -34,7 +34,20 @@ export type AgentDecisionApi = {
     toolCallId: string,
     teamId?: string,
     resolution?: 'answered' | 'dismissed',
+    reason?: string,
   ): Promise<{ ok: boolean; resolved: boolean }>
+  agentDecideToolApproval(
+    sessionId: string,
+    toolCallId: string,
+    teamId: string | undefined,
+    decision: 'allow' | 'reject',
+  ): Promise<{ ok: boolean }>
+  agentSnoozeDecision(
+    sessionId: string,
+    requestId: string,
+    teamId: string | undefined,
+    until: string | null,
+  ): Promise<{ ok: boolean; snoozedUntil: string | null }>
   agentAnswerDecision(
     sessionId: string,
     requestId: string,
@@ -48,4 +61,6 @@ export type DecisionAnswer = {
   choices?: string[]
   text?: string
   questions?: { choices?: string[]; text?: string }[]
+  /** Given in the Inbox: its record in the chat says so. */
+  answeredIn?: 'inbox'
 }

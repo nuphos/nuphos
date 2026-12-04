@@ -51,6 +51,25 @@ object NuphosApi {
     suspend fun teams(token: String): List<Team> =
         get<TeamsEnvelope>("teams", token, timeoutSeconds = 60).teams
 
+    /** `teams` is required here, so a reply without it fails instead of reading as no workspace. */
+    @Serializable
+    private data class RequiredTeamsEnvelope(val teams: List<Team>)
+
+    /** `GET /teams` for the onboarding gate. As on iOS, a malformed reply throws, and the account goes Home. */
+    suspend fun onboardingTeams(token: String, timeoutSeconds: Long): List<Team> =
+        get<RequiredTeamsEnvelope>("teams", token, timeoutSeconds = timeoutSeconds).teams
+
+    @Serializable
+    private data class Invitation(val acceptedAt: String? = null, val rejectedAt: String? = null)
+
+    @Serializable
+    private data class InvitationsEnvelope(val invitations: List<Invitation>? = null)
+
+    /** `GET /invitations`: how many invitations to a workspace this account has not answered yet, as iOS reads it. */
+    suspend fun pendingInvitations(token: String, timeoutSeconds: Long = 20): Int =
+        get<InvitationsEnvelope>("invitations", token, timeoutSeconds = timeoutSeconds).invitations.orEmpty()
+            .count { it.acceptedAt == null && it.rejectedAt == null }
+
     suspend fun teamMembers(token: String, teamId: String, includeRemoved: Boolean = true): List<TeamMember> {
         val query = if (includeRemoved) listOf("includeRemoved" to "true") else emptyList()
         return get<TeamMembersEnvelope>("teams/$teamId/members", token, query, timeoutSeconds = 20).members
@@ -68,8 +87,9 @@ object NuphosApi {
         bots: Boolean = false,
         pendingDecision: Boolean = false,
         includeOnboarding: Boolean = false,
+        archived: Boolean = false,
     ): AgentConversationsPage {
-        val query = conversationQuery(teamId, cursor, limit, scope, search, includeArchived, channels, bots, pendingDecision, includeOnboarding)
+        val query = conversationQuery(teamId, cursor, limit, scope, search, includeArchived, channels, bots, pendingDecision, includeOnboarding, archived)
         return get("agent/conversations", token, query, timeoutSeconds = 20)
     }
 
@@ -84,16 +104,18 @@ object NuphosApi {
         bots: Boolean = false,
         pendingDecision: Boolean = false,
         includeOnboarding: Boolean = false,
+        archived: Boolean = false,
     ): List<Pair<String, String>> {
         return buildList {
             add("teamId" to teamId)
             add("limit" to limit.toString())
-            // Same fixed order as iOS: most recent activity first.
-            add("sort" to "activity")
+            // Same fixed order as iOS: most recent activity first. The Archived list reads only
+            // archived conversations, the most recently archived first.
+            add("sort" to if (archived) "archived" else "activity")
             add("scope" to scope.raw)
             if (cursor != null) add("cursor" to cursor)
             if (!search.isNullOrEmpty()) add("search" to search)
-            if (!includeArchived) add("archived" to "exclude")
+            if (!includeArchived && !archived) add("archived" to "exclude")
             // Chats are their own listing: the server never mixes them with agents.
             if (channels) add("kind" to "channel")
             // Only Bots, wherever they fall in the history.
@@ -122,12 +144,14 @@ object NuphosApi {
         return id
     }
 
+    /** `runtimeState = false` for a read that never shows the runtime: with it, a read is about 10x slower. */
     suspend fun conversationDetail(
         token: String,
         teamId: String,
         sessionId: String,
         tail: Int = 100,
-    ): AgentConversationDetail = conversationDetail(Http.client, token, teamId, sessionId, tail)
+        runtimeState: Boolean = true,
+    ): AgentConversationDetail = conversationDetail(Http.client, token, teamId, sessionId, tail, runtimeState)
 
     internal suspend fun conversationDetail(
         client: OkHttpClient,
@@ -135,10 +159,11 @@ object NuphosApi {
         teamId: String,
         sessionId: String,
         tail: Int = 100,
+        runtimeState: Boolean = true,
     ): AgentConversationDetail = get(
         "agent/conversations/$sessionId",
         token,
-        listOf("teamId" to teamId, "tail" to tail.toString()),
+        listOf("teamId" to teamId, "tail" to tail.toString()) + if (runtimeState) emptyList<Pair<String, String>>() else listOf("runtimeState" to "omit"),
         timeoutSeconds = 20,
         forbiddenIsUnauthorized = false,
         transport = client,

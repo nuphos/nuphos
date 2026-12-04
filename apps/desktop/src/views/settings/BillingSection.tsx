@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 
 import { useOpenBilling } from './billing'
+import { FreeCreditCards } from './BillingFreeCredit'
 import { NoPlan } from './BillingNoPlan'
 import {
   BillingButton,
@@ -218,6 +219,7 @@ export function BillingSection({ teamId, isAdmin }: { teamId: string; isAdmin: b
           title={t('Billing')}
           description={t("Your team's computer plan, billed monthly.")}
         />
+        <FreeCreditCards teamId={teamId} isAdmin={isAdmin} />
         {!usage &&
           (failed ? (
             <LoadFailed message={t('Couldn’t load your plan.')} onRetry={reload} />

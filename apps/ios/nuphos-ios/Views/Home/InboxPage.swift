@@ -3,7 +3,7 @@ import SwiftUI
 /// The desktop's Inbox ("Needs your input"): every open question across the
 /// viewer's Bots and Tasks, grouped by the one that asked, one line each.
 /// Picking one opens it in `InboxQuestionView`: beside the list when wide,
-/// pushed over it on iPhone.
+/// pushed over it on iPhone. Snoozed questions wait in a section of their own below.
 struct InboxPage: View {
     @Environment(AgentStore.self) private var store
     let inbox: OpenQuestions?
@@ -27,7 +27,7 @@ struct InboxPage: View {
     @ViewBuilder
     private var content: some View {
         if store.phase == .loaded, store.selectedTeam == nil {
-            SetupEmptyState(title: "No workspace yet", message: "Your Inbox will show requests from your team once you join a workspace.", actionTitle: "Set up workspace") { showWorkspaceSetup = true }
+            SetupEmptyState(title: "No team yet", message: "Your Inbox will show requests from your team once you join one.", actionTitle: "Set up a team") { showWorkspaceSetup = true }
         } else if let inbox, inbox.loaded {
             if inbox.list.isEmpty {
                 VStack(spacing: 16) {
@@ -36,7 +36,7 @@ struct InboxPage: View {
                         .accessibilityHidden(true)
                     Text("You're all caught up")
                         .font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
-                    Text("When an agent needs you to decide something, it shows up here. Answer it and it leaves the Inbox.")
+                    Text("When a Bot or task needs you to decide something, it shows up here. Answer it and it leaves the Inbox.")
                         .font(.callout).foregroundStyle(Theme.body).multilineTextAlignment(.center)
                 }
                 .padding(24).frame(maxWidth: 400)
@@ -84,6 +84,7 @@ struct InboxPage: View {
                                 .listRowInsets(EdgeInsets(top: 0, leading: Self.margin + 4, bottom: 6, trailing: Self.margin))
                         }
                     }
+                    if !inbox.snoozed.isEmpty { snoozed(inbox) }
                 }
                 // Grouped, not inset: the groups' corners and margins are drawn by InboxRowBackground.
                 .listStyle(.grouped)
@@ -94,13 +95,48 @@ struct InboxPage: View {
                 .onChange(of: wide ? inbox.selected == nil : false, initial: true) { _, empty in
                     if empty { inbox.selected = inbox.groups.first?.first?.id }
                 }
-                // On iPhone the last answer goes back to the list: it says so here.
-                .overlay(alignment: .bottom) {
-                    if !wide, inbox.selected == nil { InboxToast(inbox: inbox).padding(.bottom, 24) }
-                }
             }
         } else {
             ProgressView().tint(Theme.muted)
+        }
+    }
+}
+
+extension InboxPage {
+    /// The snoozed questions, each with when it comes back and Unsnooze to bring it back now.
+    /// They open nothing: a snoozed question is answered from its chat, or once it is back.
+    fileprivate func snoozed(_ inbox: OpenQuestions) -> some View {
+        Section {
+            ForEach(inbox.snoozed) { question in
+                HStack(spacing: 8) {
+                    Text(question.request.question)
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let until = question.snoozedDate {
+                        Text(Snooze.returnTime(until)).font(.system(size: 13)).foregroundStyle(Theme.faint)
+                    }
+                    Button("Unsnooze") { Task { await inbox.snooze(question, until: nil) } }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.heading)
+                        .frame(minHeight: 44)
+                        .buttonStyle(.borderless)
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: Self.margin + 14, bottom: 0, trailing: Self.margin + 14))
+                .listRowBackground(InboxRowBackground(
+                    first: question.id == inbox.snoozed.first?.id, last: question.id == inbox.snoozed.last?.id, selected: false))
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("inbox.snoozed")
+            }
+        } header: {
+            Text("Snoozed")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.body)
+                .textCase(nil)
+                .listRowInsets(EdgeInsets(top: 0, leading: Self.margin + 4, bottom: 6, trailing: Self.margin))
         }
     }
 }
@@ -137,36 +173,5 @@ struct InboxSource: View {
                 .lineLimit(1)
         }
         .textCase(nil)
-    }
-}
-
-/// "Answered "…"" with Undo, while the answer is held.
-struct InboxToast: View {
-    let inbox: OpenQuestions
-
-    var body: some View {
-        if let answered = inbox.toast {
-            HStack(spacing: 12) {
-                Text("Answered “\(answered)”")
-                    .font(.system(size: 14))
-                    .lineLimit(1)
-                Button("Undo") { withAnimation(.snappy) { inbox.undo() } }
-                    .font(.system(size: 14, weight: .semibold))
-                    .padding(.horizontal, 12)
-                    .frame(height: 32)
-                    .background(Theme.surface.opacity(0.16), in: Capsule())
-                    .buttonStyle(.plain)
-            }
-            .foregroundStyle(Theme.surface)
-            .padding(.leading, 18)
-            .padding(.trailing, 6)
-            .frame(height: 44)
-            .background(Theme.heading, in: Capsule())
-            .shadow(color: .black.opacity(0.25), radius: 12, y: 8)
-            .padding(.horizontal, 20)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("inbox.toast")
-            .transition(.opacity.combined(with: .move(edge: .bottom)))
-        }
     }
 }

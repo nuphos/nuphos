@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import kotlinx.coroutines.CancellationException
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import ai.nuphos.android.model.ChatPart
@@ -55,7 +56,7 @@ import kotlinx.coroutines.launch
 internal fun AskedSecretCard(question: BotQuestion, part: ChatPart.Tool) {
     val store = LocalAgentStore.current
     val session = remember(question.sessionId) { store.session(question.sessionId, question.title) }
-    LaunchedEffect(session) { if (!session.loaded) session.load() }
+    LaunchedEffect(session) { if (session.needsLoad) session.load() }
     val error = session.loadError
     when {
         error != null -> Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
@@ -107,6 +108,7 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                 values = List(count) { "" }
                 sent = true
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 failure = resources.getString(R.string.composer_secret_save_failed, e.message ?: resources.getString(R.string.composer_unknown_error))
             } finally {
                 saving = false

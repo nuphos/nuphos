@@ -1,0 +1,99 @@
+import { withOutdatedHint } from '@/lib/claude-code-preview/host-minimum-version'
+import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
+import { userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
+import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
+import { notifyNudge } from '@/lib/push/notify'
+
+import { getConversationBySessionId } from './db'
+import { clearReplyFailed, pushTimelineEvent } from './db/participants'
+import { agentConversations } from './db/shared'
+
+import type { AgentConversation } from './db'
+import type { Collection } from 'mongodb'
+
+/** How long a Bot's owner, once told its agent is signed out, is not told again. */
+const SIGNED_OUT_NOTICE_MS = 6 * 3_600_000
+
+/** The one field this file keeps on a Bot: when its owner was last told it is signed out. */
+const signedOutNotices = () =>
+  agentConversations() as unknown as Collection<{ sessionId: string; signedOutNoticeAt?: Date }>
+
+/**
+ * #4179: a channel reply failed because the Bot is signed out, and its owner may not be in
+ * that channel. They are told the way a Trigger paused for a sign-in tells its owner (#3195),
+ * once, and not again for SIGNED_OUT_NOTICE_MS however often the channel wakes it.
+ */
+async function tellOwnerSignedOut(
+  agent: AgentConversation,
+  error: unknown,
+  notify: typeof notifyNudge,
+) {
+  if (!agent.teamId) return
+  const now = new Date()
+  const claimed = await signedOutNotices().updateOne(
+    {
+      sessionId: agent.sessionId,
+      $or: [
+        { signedOutNoticeAt: { $exists: false } },
+        { signedOutNoticeAt: { $lt: new Date(now.getTime() - SIGNED_OUT_NOTICE_MS) } },
+      ],
+    },
+    { $set: { signedOutNoticeAt: now } },
+  )
+
+  if (claimed.modifiedCount === 0) return
+  const label = agent.agentRuntime ? `${runtimeLabel(agent.agentRuntime)} ` : ''
+  const reason = withOutdatedHint(`its ${label}sign-in is no longer valid.`, error)
+
+  notify([agent.userId], {
+    sessionId: agent.sessionId,
+    teamId: agent.teamId,
+    title: 'Bot signed out',
+    body: `${agent.title || 'Nuphos agent'} could not reply in a channel: ${reason ?? ''} Sign the agent in again.`,
+  })
+}
+
+/** When the agent's spent usage is back, if its runtime reports it. */
+export async function usageResetsAtOf(
+  agent: Pick<AgentConversation, 'teamId' | 'userId' | 'runtimeId'>,
+): Promise<string | undefined> {
+  if (!agent.teamId || !agent.runtimeId) return undefined
+  // Lazy so importing this does not pull in the runtime graph.
+  const { usageResetsAt } = await import('@/lib/claude-code-preview/runtime-catalog')
+
+  return usageResetsAt(agent.teamId, agent.userId, agent.runtimeId)
+}
+
+/**
+ * An agent a post woke could not reply: the channel keeps one record per agent, the latest, so
+ * moving the agent wakes it there again (wakeWhereReplyFailed). A signed-out Bot's owner is told.
+ */
+export async function noteReplyFailed(
+  channelId: string,
+  agentId: string,
+  error: unknown,
+  notify = notifyNudge,
+) {
+  try {
+    await clearReplyFailed(channelId, agentId)
+    await agentConversations().updateOne(
+      { sessionId: channelId },
+      {
+        $push: pushTimelineEvent({
+          kind: 'agent_reply_failed',
+          at: new Date(),
+          actorId: 'system',
+          agentId,
+        }),
+      },
+    )
+  } catch {
+    // The failure itself is already logged; a lost record must not fail the post.
+  }
+  // A CLI that cannot start is not a sign-in to renew.
+  if (userSetupFailure(error) === 'agent_cli_unstartable' || turnFailureCause(error) !== 'auth')
+    return
+  const agent = await getConversationBySessionId(agentId).catch(() => null)
+
+  if (agent) await tellOwnerSignedOut(agent, error, notify).catch(() => undefined)
+}

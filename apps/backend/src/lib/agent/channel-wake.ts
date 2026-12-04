@@ -1,44 +1,48 @@
 import { randomUUID } from 'node:crypto'
 
-import { claudeNotice, turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
-import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
-import { AppError } from '@/lib/errors'
+import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { logError } from '@/lib/observability'
 
-import { getConversationBySessionId } from './db'
+import { postedSince } from './channel-unanswered'
 import { markChannelRead, unmarkChannelRead } from './db/channel-cursor'
 import { newestPost } from './channel-newest-post'
-import { CHANNEL_SENDER_PREFIX, readChannelMessages } from './db/channels'
-import { pushTimelineEvent } from './db/participants'
+import {
+  CHANNEL_SENDER_PREFIX,
+  channelNotice,
+  noticeChannelId,
+  SLACK_CHANNEL_SENDER_PREFIX,
+} from './db/channel-notes'
+import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
 import {
   listPendingUserMessages,
   requeuePendingAtHead,
   takePendingUserMessages,
 } from './pending-queue'
-import { sessionReleased } from './session-released'
+
+export { remindUnanswered } from './channel-unanswered'
 
 import type { AgentConversation } from './db'
 import { systemSender } from './message-metadata'
 
 import type { MessageMetadata } from './message-metadata'
-import type { TurnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
-
-/** A channel's wake notice as queued: fixed per channel, so the queue keeps one. */
-export const channelNotice = (channelId: string) =>
-  `New messages in a Nuphos channel (channelId ${channelId}).`
 
 /** Who a channel's wake notice is from: the channel, never a person. */
 export const channelNoticeSender = (
   teamId: string,
-  channelId: string,
+  channel: Pick<AgentConversation, 'sessionId' | 'external'>,
   displayName: string,
 ): MessageMetadata =>
-  systemSender(
-    `${CHANNEL_SENDER_PREFIX}${channelId}`,
-    displayName,
-    `/teams/${teamId}/agent/${channelId}`,
-  )
+  channel.external === 'slack'
+    ? systemSender(`${SLACK_CHANNEL_SENDER_PREFIX}${channel.sessionId}`, displayName)
+    : systemSender(
+        `${CHANNEL_SENDER_PREFIX}${channel.sessionId}`,
+        displayName,
+        `/teams/${teamId}/agent/${channel.sessionId}`,
+      )
+
+/** OpenAB's code for a steer the agent did not acknowledge in time: delivery unknown. */
+const STEER_UNACKNOWLEDGED = -32001
 
 /**
  * Steers the agent's running turn with the notice and the posts it has not
@@ -48,7 +52,7 @@ export const channelNoticeSender = (
  */
 export async function steerRunningTurn(
   agent: AgentConversation,
-  channelId: string,
+  channel: Pick<AgentConversation, 'sessionId' | 'external'>,
   metadata: MessageMetadata,
 ) {
   // Lazy so importing this does not pull in the runtime graph.
@@ -60,7 +64,7 @@ export async function steerRunningTurn(
   const active = await getActiveAgentRunForSession(agent.userId, agent.sessionId)
 
   if (!active || (active.actorUserId && active.actorUserId !== agent.userId)) return false
-  const notice = { source: 'agent.resource', metadata, renderedText: channelNotice(channelId) }
+  const notice = { source: 'agent.resource', metadata, renderedText: channelNotice(channel) }
   const { messages, markRead } = await withChannelPosts(agent.sessionId, agent.userId, [notice])
 
   // Already read, during the very turn it would steer.
@@ -71,11 +75,13 @@ export async function steerRunningTurn(
       { text: messages[0].renderedText, userId: agent.userId, metadata: messages[0].metadata },
       randomUUID(),
     )
-  } catch {
-    return false
+  } catch (error) {
+    // OpenAB stopped waiting for the agent's answer, not the agent for the steer: the posts
+    // are most likely in the turn, so they are taken as an acknowledged steer, not sent again.
+    if (!(error instanceof OpenAbRpcError && error.code === STEER_UNACKNOWLEDGED)) return false
   }
   // The turn now answers this channel too, so the channel shows it typing.
-  await addRunChannels(agent.userId, active.streamId, [channelId])
+  await addRunChannels(agent.userId, active.streamId, [channel.sessionId])
   await markRead()
 
   return true
@@ -89,18 +95,20 @@ export const QUEUED_NOTICE_STEER = { attempts: 15, delayMs: 2_000 }
  * steer yet (it was still starting) must not wait for that whole turn to end.
  * Like a waiting message the composer steers, the notice leaves the queue,
  * steers, and goes back to the front if the turn still refuses it. Once no turn
- * runs, the queue starts it as its own turn.
+ * runs, the queue starts it as its own turn: on that turn's release, or on the
+ * backstop sweep if the turn ended while the notice was off the queue. A give-up
+ * here is no release, so a queue waiting out a refusal keeps waiting (#4164).
  */
 export function steerQueuedNotice(
   agent: AgentConversation,
-  channelId: string,
+  channel: Pick<AgentConversation, 'sessionId' | 'external'>,
   metadata: MessageMetadata,
   noticeId: string,
 ) {
   // The notice stays queued, so a failure here only leaves it to the turn's end.
-  retrySteer(agent, channelId, metadata, noticeId).catch((error: unknown) => {
+  retrySteer(agent, channel, metadata, noticeId).catch((error: unknown) => {
     logError('agent.channel.steer_failed', error, {
-      channel_id: channelId,
+      channel_id: channel.sessionId,
       session_id: agent.sessionId,
     })
   })
@@ -108,7 +116,7 @@ export function steerQueuedNotice(
 
 async function retrySteer(
   agent: AgentConversation,
-  channelId: string,
+  channel: Pick<AgentConversation, 'sessionId' | 'external'>,
   metadata: MessageMetadata,
   noticeId: string,
 ) {
@@ -123,21 +131,14 @@ async function retrySteer(
     const [notice] = waiting ? await takePendingUserMessages(userId, sessionId, [waiting]) : []
 
     if (!notice) return
-    if (await steerRunningTurn(agent, channelId, metadata)) return
+    if (await steerRunningTurn(agent, channel, metadata)) return
     await requeuePendingAtHead(userId, sessionId, [notice])
-    // The turn may have ended while the notice was off the queue.
-    sessionReleased(userId, sessionId)
   }
 }
 
 /** The channel a message is the wake notice of, if it is one. */
-export function channelIdOf(message: { source?: string; metadata?: MessageMetadata }) {
-  const id = message.metadata?.sender?.id
-
-  return message.source === 'agent.resource' && id?.startsWith(CHANNEL_SENDER_PREFIX)
-    ? id.slice(CHANNEL_SENDER_PREFIX.length)
-    : undefined
-}
+export const channelIdOf = (message: { source?: string; metadata?: MessageMetadata }) =>
+  message.source === 'agent.resource' ? noticeChannelId(message.metadata?.sender?.id) : undefined
 
 /**
  * Puts what a channel notice is about into it: the posts the agent has not read,
@@ -151,8 +152,8 @@ export async function withChannelPosts<
   M extends { source?: string; metadata?: MessageMetadata; renderedText: string },
 >(agentSessionId: string, ownerId: string, messages: M[]) {
   const kept: M[] = []
-  // Each channel's place before the notice, and the place it was shown up to.
-  const read: [string, number | undefined, number][] = []
+  // Each channel's place before the notice, the place it was shown up to, and its post count then.
+  const read: [AgentConversation, number | undefined, number, number][] = []
 
   for (const message of messages) {
     const channelId = channelIdOf(message)
@@ -171,7 +172,12 @@ export async function withChannelPosts<
 
     if (page.messages.length === 0) continue
     if (page.upTo !== undefined)
-      read.push([channelId, channel.agentReadIndex?.[agentSessionId], page.upTo])
+      read.push([
+        channel,
+        channel.agentReadIndex?.[agentSessionId],
+        page.upTo,
+        channel.messageCount,
+      ])
     const channelPost = message.metadata && (await newestPost(channel, page))
 
     kept.push({
@@ -179,19 +185,31 @@ export async function withChannelPosts<
       // What people see of it: the newest post, as the agent got it.
       ...(channelPost ? { metadata: { ...message.metadata!, channelPost } } : {}),
       // From the bare notice, so a requeued one does not carry its posts twice.
-      renderedText: `${channelNotice(channelId)}\n\n${channelPage(page)}`,
+      renderedText: `${channelNotice(channel)}\n\n${channelPage(page)}`,
     })
   }
 
   return {
     messages: kept,
-    /** Marks the posts read; what it returns takes that back. */
+    /**
+     * Marks the posts read; what it returns takes that back. Given the messages
+     * of a turn a restart or a refusal cut off, it leaves read each channel the
+     * agent posted in since, as that came after its answer (#5554), and returns
+     * those messages without that channel's wake.
+     */
     markRead: async () => {
-      for (const [channelId, , upTo] of read) await markChannelRead(channelId, agentSessionId, upTo)
+      for (const [channel, , upTo] of read)
+        await markChannelRead(channel.sessionId, agentSessionId, upTo)
 
-      return async () => {
-        for (const [channelId, from, upTo] of read)
-          await unmarkChannelRead(channelId, agentSessionId, from, upTo)
+      return async (cutOff: M[] = []) => {
+        const answered = new Set<string>()
+
+        for (const [channel, from, upTo, count] of read)
+          if (cutOff.length > 0 && (await postedSince(channel, agentSessionId, count)))
+            answered.add(channel.sessionId)
+          else await unmarkChannelRead(channel.sessionId, agentSessionId, from, upTo)
+
+        return cutOff.filter((message) => !answered.has(channelIdOf(message) ?? ''))
       }
     },
   }
@@ -207,74 +225,15 @@ function channelPage(page: Awaited<ReturnType<typeof readChannelMessages>>): str
         uploads ? { ...message, files: uploads.length } : message,
       ),
       note:
-        page.note +
-        (files
-          ? ' Call channel_read to get the files posted with these messages on this runtime.'
-          : '') +
-        (page.more ? ' More was posted: call channel_read for the rest.' : ''),
+        [
+          page.note,
+          files && 'Call channel_read to get the files posted with these messages on this runtime.',
+          page.more && 'More was posted: call channel_read for the rest.',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
     },
     null,
     2,
   )
-}
-
-/** Why an agent could not reply, in words fit for the chat; undefined for an internal error. */
-function replyFailedReason(
-  agent: AgentConversation | null,
-  cause: TurnFailureCause,
-  error: unknown,
-  resetsAt: string | undefined,
-): string | undefined {
-  const label = agent?.agentRuntime ? `${runtimeLabel(agent.agentRuntime)} ` : ''
-  // Claude Code's own notice names the window and its reset in UTC: kept when no reading says when.
-  const notice = resetsAt ? undefined : claudeNotice(error)
-
-  if (cause === 'usage_limit')
-    return notice
-      ? `its ${label}account hit its usage limit (${notice}).`
-      : `its ${label}account hit its usage limit.`
-  if (cause === 'auth') return `its ${label}sign-in is no longer valid.`
-  // A disabled agent's own message says where to move the conversation.
-  if (error instanceof AppError && error.code === 'runtime_disabled') return error.message
-  if (cause === 'offline') return `its ${label}runtime could not be reached.`
-
-  return error instanceof AppError ? error.message : undefined
-}
-
-async function usageResetsAtOf(agent: AgentConversation): Promise<string | undefined> {
-  if (!agent.teamId || !agent.runtimeId) return undefined
-  // Lazy so importing this does not pull in the runtime graph.
-  const { usageResetsAt } = await import('@/lib/claude-code-preview/runtime-catalog')
-
-  return usageResetsAt(agent.teamId, agent.userId, agent.runtimeId)
-}
-
-/** An agent a post woke could not reply: the channel says what happened and why, not just the log. */
-export async function noteReplyFailed(channelId: string, agentId: string, error: unknown) {
-  const agent = await getConversationBySessionId(agentId).catch(() => null)
-  const cause = turnFailureCause(error)
-  const resetsAt =
-    cause === 'usage_limit' && agent
-      ? await usageResetsAtOf(agent).catch(() => undefined)
-      : undefined
-  const reason = replyFailedReason(agent, cause, error, resetsAt)
-
-  await agentConversations()
-    .updateOne(
-      { sessionId: channelId },
-      {
-        $push: pushTimelineEvent({
-          kind: 'agent_reply_failed',
-          at: new Date(),
-          actorId: 'system',
-          agentId,
-          agentName: agent?.title || 'Nuphos agent',
-          cause,
-          ...(reason ? { reason } : {}),
-          ...(resetsAt ? { resetsAt } : {}),
-        }),
-      },
-    )
-    // The failure itself is already logged; a lost notice must not fail the post.
-    .catch(() => undefined)
 }

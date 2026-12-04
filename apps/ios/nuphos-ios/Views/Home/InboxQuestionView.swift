@@ -2,23 +2,35 @@ import MarkdownView
 import SwiftUI
 
 /// One Inbox question: who asked (the name opens that Bot or Task), when, the
-/// question and its markdown body, then its answers. On iPhone the options are
-/// full-width buttons pinned to the bottom with "Other…" and "Skip" as outlined halves
-/// below; wide, a row of capsules with an outlined "Skip" at its end. A form, an integration question
-/// and a plan keep their own controls. A secret is asked for with the task's own `SecretCard`,
-/// which says the question itself.
+/// question and its markdown body, then its answers, `QuestionOptions`. A one-tap question's options,
+/// "Other…", "Snooze" and "Dismiss" are one row of the same pill, pinned to the bottom on iPhone; a
+/// form's questions scroll, and its footer (Snooze, Dismiss and Send) is pinned there, above the
+/// keyboard. Snooze sets it aside until one of its times; Dismiss asks for an optional reason. An
+/// integration question and a plan keep their own controls, Snooze and Dismiss under them. A secret
+/// is asked for with the task's own `SecretCard`, which says the question itself.
 struct InboxQuestionView: View {
     let inbox: OpenQuestions
     let question: BotQuestion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
-
-    /// "Other…" was tapped: the text box and its send button show.
-    @State private var typing = false
-    @State private var words = ""
+    /// "Dismiss" was tapped: the reason box and its Dismiss show.
+    @State private var dismissing = false
+    @State private var reason = ""
+    @State private var form: QuestionForm
     @FocusState private var focused: Bool
 
+    init(inbox: OpenQuestions, question: BotQuestion) {
+        self.inbox = inbox
+        self.question = question
+        _form = State(initialValue: QuestionForm(question.choices ?? [], typed: question.typed))
+    }
+
     private var wide: Bool { sizeClass == .regular }
+
+    /// On iPhone a one-tap question's options sit at the bottom under the question; a form's
+    /// questions scroll with it, as they may not fit there, and its footer stays at the bottom,
+    /// above the keyboard.
+    private var instant: Bool { question.choices != nil && form.instant }
 
     /// Margins: iPhone 20 at the sides, right under the bar; iPad 56 and 25 from the top. A wide
     /// iPhone, as iPhone Duo's inner display, takes 40 / 16 and 51 from the top: the 16 is past the
@@ -41,7 +53,13 @@ struct InboxQuestionView: View {
                         .padding(.top, 18)
                         .accessibilityIdentifier("inbox.body")
                 }
-                if wide || question.options == nil { answers.padding(.top, 24) }
+                if let desktop = question.request.desktop {
+                    ComputerPreview(teamId: inbox.teamId, sessionId: question.sessionId, desktop: desktop) {
+                        answer(DecisionAnswer(choices: [question.request.options?.first ?? "I'm done"]))
+                    }
+                    .padding(.top, 18)
+                }
+                if wide || !instant { answers.padding(.top, 24) }
                 if let failure = inbox.failures[question.id] {
                     Label("Couldn't send the answer · \(failure)", image: "lucide-circle-alert")
                         .font(Theme.Text.caption)
@@ -63,28 +81,17 @@ struct InboxQuestionView: View {
             if wide { Theme.separator.frame(width: 0.5).ignoresSafeArea() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !wide, question.options != nil {
-                answers
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-                    .background(Theme.canvas)
-                    // Floats 12 above the options.
-                    .overlay(alignment: .top) { InboxToast(inbox: inbox).alignmentGuide(.top) { $0[.bottom] + 12 } }
+            if !wide, question.choices != nil {
+                VStack(alignment: .leading, spacing: 0) {
+                    if instant { answers } else { QuestionFooter(form: form, onSubmit: answer) { setAside } }
+                    if dismissing, !instant { reasonField.padding(.top, 10) }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .background(Theme.canvas)
             }
         }
-        .overlay(alignment: .bottom) {
-            // 32 from the screen's bottom edge, not the home indicator's.
-            // Centred on the question's text, inside its margins.
-            if wide {
-                InboxToast(inbox: inbox)
-                    .padding(.leading, margins.leading)
-                    .padding(.trailing, margins.trailing)
-                    .padding(.bottom, 32)
-                    .ignoresSafeArea(.container, edges: .bottom)
-            }
-        }
-        .animation(.snappy, value: inbox.toast)
-        .animation(.snappy, value: typing)
+        .animation(.snappy, value: dismissing)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -120,77 +127,58 @@ struct InboxQuestionView: View {
     }
 
     @ViewBuilder private var answers: some View {
-        if let form = question.form {
-            DecisionForm(questions: form) { answer($0) }
-            HStack { Spacer(); skip }.padding(.top, 12)
-        } else if let options = question.options {
-            VStack(alignment: .leading, spacing: 10) {
-                if wide {
-                    HStack(spacing: 10) {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(Array(options.enumerated()), id: \.element) { index, option in
-                                    InboxOption(title: option, primary: index == 0, height: 40, size: 15) {
-                                        answer(DecisionAnswer(choices: [option]))
-                                    }
-                                }
-                                if question.typed, !options.isEmpty { otherButton }
-                            }
-                        }
-                        .scrollClipDisabled()
-                        skip
-                    }
-                } else {
-                    ForEach(Array(options.enumerated()), id: \.element) { index, option in
-                        InboxOption(title: option, primary: index == 0, height: 50, size: 16, fill: true) {
-                            answer(DecisionAnswer(choices: [option]))
-                        }
-                    }
-                    // Two halves; Skip keeps the right one when there is no Other….
-                    HStack(spacing: 10) {
-                        if question.typed, !options.isEmpty { otherButton } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }
-                        skip
-                    }
+        if question.choices != nil {
+            QuestionOptions(form: $form, typed: question.typed, onSubmit: answer, footer: wide) { setAside }
+            if dismissing, wide || instant { reasonField.padding(.top, 10) }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                if let part = question.secretPart {
+                    // Saved in the conversation that asked; the listing then drops the question.
+                    AskedSecretCard(question: question, part: part, teamId: inbox.teamId) { Task { await inbox.refresh() } }
+                } else if question.connectable {
+                    QuestionConnect(questions: inbox, question: question, height: wide ? 40 : 50, size: wide ? 15 : 16, fill: !wide)
                 }
-                if typing || (options.isEmpty && question.typed) { field }
+                FlowLayout(spacing: 8) { setAside }.padding(.top, 12)
+                if dismissing { reasonField.padding(.top, 10) }
             }
-        } else if let part = question.secretPart {
-            // Saved in the conversation that asked; the listing then drops the question.
-            AskedSecretCard(question: question, part: part, teamId: inbox.teamId) { Task { await inbox.refresh() } }
-        } else if question.connectable {
-            QuestionConnect(questions: inbox, question: question, height: wide ? 40 : 50, size: wide ? 15 : 16, fill: !wide)
         }
     }
 
-    /// "Other…": the text box and its send button, or put away again.
-    private func other() {
-        typing.toggle()
-        focused = typing
+    /// Snooze, a menu of its times, and Dismiss, which asks for the reason first: the same pill as the options.
+    private var setAside: some View {
+        // Side by side, wrapping as one, so the two stay a pair.
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(Snooze.times(from: .now), id: \.self) { time in
+                    Button(time.label) { Task { await inbox.snooze(question, until: time.until) } }
+                }
+            } label: {
+                QuestionPillLabel(title: String(localized: "Snooze"))
+            }
+            .buttonStyle(.plain)
+            QuestionPill(title: String(localized: "Dismiss"), on: dismissing) {
+                dismissing.toggle()
+                focused = dismissing
+            }
+        }
     }
 
-    private var field: some View {
-        AnswerField(words: $words, focused: $focused, send: sendWords)
-            .padding(.horizontal, wide ? 0 : -4)
-    }
-
-    private var otherButton: some View {
-        InboxOutlineButton(title: String(localized: "Other…"), fill: !wide, toggled: typing, action: other)
-    }
-
-    private var skip: some View {
-        InboxOutlineButton(title: String(localized: "Skip"), fill: !wide) { inbox.selected = inbox.next(after: question.id) }
-            .disabled(inbox.list.count < 2 && wide)
-    }
-
-    private func sendWords() {
-        let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        answer(DecisionAnswer(text: text))
+    private var reasonField: some View {
+        AnswerField(words: $reason, focused: $focused, prompt: "Reason (optional)",
+                    sendLabel: "Dismiss question", optional: true) {
+            focused = false
+            Task { await inbox.dismiss(question, reason: Snooze.reason(reason)) }
+        }
+        .padding(.horizontal, wide ? 0 : -4)
+        // As Desktop's field, it takes no more than the server keeps.
+        .onChange(of: reason) { _, text in
+            if text.count > Snooze.reasonLimit { reason = String(text.prefix(Snooze.reasonLimit)) }
+        }
     }
 
     private func answer(_ answer: DecisionAnswer) {
         focused = false
-        Task { await inbox.hold(question, with: answer) }
+        Task { await inbox.answer(question, with: answer, inInbox: true) }
     }
 
     /// Nuphos pages open in the app, as a conversation's links do; anything else leaves.
@@ -199,7 +187,7 @@ struct InboxQuestionView: View {
     }
 }
 
-/// An answer as a capsule, in the Inbox and on a chat's question card: the first one dark, the rest light.
+/// An action as a capsule, as a connect question's: dark when `primary`, light otherwise.
 struct InboxOption: View {
     let title: String
     let primary: Bool
@@ -220,33 +208,6 @@ struct InboxOption: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// Other… and Skip: an outlined capsule, filled light instead while toggled. Half the row on
-/// iPhone at 44pt; wide, as wide as its title at 40pt.
-struct InboxOutlineButton: View {
-    let title: String
-    let fill: Bool
-    var toggled = false
-    let action: () -> Void
-    @Environment(\.isEnabled) private var enabled
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold))
-                .lineLimit(1)
-                .foregroundStyle(Theme.heading)
-                .padding(.horizontal, 14)
-                .frame(maxWidth: fill ? .infinity : nil, minHeight: fill ? 44 : 40)
-                .background(toggled ? Theme.control : .clear, in: Capsule())
-                .overlay { if !toggled { Capsule().strokeBorder(Theme.outline, lineWidth: 1) } }
-                .contentShape(Capsule())
-                .opacity(enabled ? 1 : 0.4)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(toggled ? .isSelected : [])
     }
 }
 
@@ -284,17 +245,22 @@ struct QuestionSource: View {
     }
 }
 
-/// The answer in words, with its send button.
+/// The answer in words, with its send button; or, `optional`, words that may be left out, such as
+/// a dismissal's reason. Without `arrow`, Return alone sends, as a form's footer does.
 struct AnswerField: View {
     @Binding var words: String
     var focused: FocusState<Bool>.Binding
+    var prompt: LocalizedStringKey = "Your answer"
+    var sendLabel: LocalizedStringKey = "Send answer"
+    var optional = false
+    var arrow = true
     let send: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            TextField("Your answer", text: $words, axis: .vertical)
+            // One line, so the return key sends: a vertical field takes it as a new line.
+            TextField(prompt, text: $words)
                 .font(.system(size: 16))
-                .lineLimit(1...5)
                 .focused(focused)
                 .onSubmit(send)
                 .padding(.horizontal, 16)
@@ -302,7 +268,7 @@ struct AnswerField: View {
                 .frame(minHeight: 44)
                 .background(Theme.chatCanvas, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.faint, lineWidth: 1))
-            Button(action: send) {
+            if arrow { Button(action: send) {
                 LucideIcon("arrow-up")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.chatCanvas)
@@ -310,8 +276,8 @@ struct AnswerField: View {
                     .background(Theme.heading, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Send answer")
-            .disabled(words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityLabel(sendLabel)
+            .disabled(!optional && words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
         }
     }
 }

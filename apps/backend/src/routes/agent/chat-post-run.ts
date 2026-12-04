@@ -5,8 +5,11 @@
 // within the file-size budget.
 
 import { agentConversations } from '@/lib/agent/db'
+import { keepFirstSessionPick } from '@/lib/agent/db/conversations-runtime'
+import { takeLaunched } from '@/lib/agent/pending-queue'
 import { trackAgentProducer } from '@/lib/agent/producer-drain'
 import { recordRuntimeTurnUsage } from '@/lib/agent/turn-usage-record'
+import { noteLostTurn } from '@/lib/agent/undelivered-send'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { offeredSessionConfig } from '@/lib/claude-code-preview/session-config-catalog'
 import { mirrorAppTurnToDiscord } from '@/routes/discord/turn'
@@ -126,7 +129,7 @@ export function launchAcceptedChatTurn(args: {
 
     try {
       appendAgentRunPhase(run, 'saving-turn')
-      void restoreArchivedSession(sessionId, 'user')
+      void restoreArchivedSession(sessionId, { source: 'turn', userId: chatCtx.userId })
       // The user-turn persist joins the parallel prep group: handleChatRequest
       // awaits it before anything that needs the write to have landed
       // (default-credential persist on a new conversation, telemetry, title
@@ -182,10 +185,11 @@ export function launchAcceptedChatTurn(args: {
       const kept = await initialPick
 
       if (kept && Object.keys(kept).length)
-        await agentConversations().updateOne(
-          { sessionId, teamId, claudeCodePreview: { $exists: false } },
-          { $set: { initialSessionConfig: kept } },
-        )
+        await keepFirstSessionPick(sessionId, teamId, kept, {
+          actorId: run.userId,
+          via: 'new_chat',
+          ...(chatCtx.client ? { client: chatCtx.client } : {}),
+        })
       // The task's folder is fixed before its first session exists, by its owner only.
       if (body.workspace && runtimeId && chatCtx.userId === run.userId && isFirstTurn(body, null))
         await agentConversations().updateOne(
@@ -198,7 +202,7 @@ export function launchAcceptedChatTurn(args: {
           },
           { $set: { workspace: { kind: 'folder', path: body.workspace.path, runtimeId } } },
         )
-      await runClaudeCodePreviewChatTurn({
+      const outcome = await runClaudeCodePreviewChatTurn({
         run,
         sessionId,
         teamId,
@@ -248,6 +252,10 @@ export function launchAcceptedChatTurn(args: {
             }
           : {}),
       })
+
+      // Not awaited: it waits for the computer to come back, which may be never.
+      if (outcome === 'connection-lost')
+        void noteLostTurn({ userId: run.userId, teamId, targetSessionId: sessionId })
       chatSpan.end()
     } catch (err) {
       pumpError = err
@@ -267,6 +275,9 @@ export function launchAcceptedChatTurn(args: {
       }
       finishAgentRun(run)
     } finally {
+      // Before the release starts the queue again: a send launched from it is done.
+      if (args.queued && !args.direct)
+        await takeLaunched(run.userId, sessionId, args.queued).catch(() => {})
       // Release BEFORE finalize's serial Slack I/O: the claim exists to stop
       // two RUNS overlapping, and this run is over — holding it through the
       // card/transcript tail would 409 the desktop's machine-speed

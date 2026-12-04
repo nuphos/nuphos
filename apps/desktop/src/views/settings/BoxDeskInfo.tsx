@@ -4,11 +4,10 @@ import { t } from '../../i18n'
 
 import { visibleAgent } from './agentPresentation'
 import { deskReadings } from './boxMetricsPresentation'
-import { AgentTile, NewAgentMenu } from './BoxParts'
+import { AgentTile, MoreAgentsMenu, NewAgentMenu } from './BoxParts'
 
 import './BoxDeskInfo.css'
 
-import type { agentSlots } from './boxAgentSlots'
 import type { MetricsStatus } from './boxMetricsPresentation'
 import type { AgentDevice } from '../../api'
 import type { LocalAgentProvider } from '../../api/device-types'
@@ -68,63 +67,59 @@ export function DeskReadings({
   )
 }
 
+/** Two rows of three: what the card's panel holds without rising out of the art. */
+const DESK_SLOTS = 6
+
 /** The machine's agents, or one short line about why there are none yet. Never empty slots. */
 export function DeskAgents({
   device,
   agents,
-  slots,
+  starting,
   away,
   dim,
   busy,
   onSelect,
   onAdd,
-  onSetUp,
   canAdd,
   ask,
 }: {
   device: AgentDevice
   agents: RuntimeInstance[]
-  slots: ReturnType<typeof agentSlots>
+  /** Setting up or restarting: its runtimes are on their way. */
+  starting: boolean
   /** A paused or unreachable machine lists no agents. */
   away: boolean
   dim: boolean
   busy: boolean
   onSelect: (runtimeId: string) => void
   onAdd: (provider: LocalAgentProvider) => void
-  /** Opens User settings at Local runtime, where this computer's agent signs in. */
-  onSetUp?: () => void
   /** Whether + shows (see canAddAgent); without it and without agents the row stays empty. */
   canAdd: boolean
   /** Where + would be for someone who may only use it: whom to ask (see askToAdd). */
   ask?: string
 }) {
-  if (slots === 'noLocalAgent')
-    return (
-      <p className="desk-note">
-        {onSetUp ? (
-          <>
-            {t('No agent yet')} ·{' '}
-            <button type="button" className="desk-link" onClick={onSetUp}>
-              {t('Set up')}
-            </button>
-          </>
-        ) : (
-          t('No agent yet · set one up in Settings › Local runtime')
-        )}
-      </p>
-    )
   if (away) return null
-  if (slots === 'starting') return <p className="desk-note">{t('Starting agents…')}</p>
+  if (starting) return <p className="desk-note">{t('Starting runtimes…')}</p>
   const visible = agents.filter(visibleAgent)
 
   if (visible.length === 0 && (dim || (!canAdd && !ask))) return null
+  const plus = !dim && canAdd
+  const room = DESK_SLOTS - (plus ? 1 : 0)
+  // Past two rows, the last tile that fits says how many more there are.
+  const shown = visible.length > room ? visible.slice(0, room - 1) : visible
+  const hidden = visible.slice(shown.length)
 
   return (
     <ul className={clsx('desk-agents', dim && 'opacity-50')}>
-      {visible.map((agent) => (
+      {shown.map((agent) => (
         <AgentTile key={agent.id} agent={agent} onSelect={() => onSelect(agent.id)} />
       ))}
-      {!dim && canAdd && (
+      {hidden.length > 0 && (
+        <li className="shrink-0">
+          <MoreAgentsMenu agents={hidden} onSelect={onSelect} />
+        </li>
+      )}
+      {plus && (
         <li className="shrink-0">
           <NewAgentMenu device={device} agents={agents} busy={busy} onAdd={onAdd} />
         </li>

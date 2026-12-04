@@ -6,7 +6,7 @@ import { deskOpenDelay } from './boxDeskModel'
 import './BoxDesk.css'
 
 import type { DeskModel } from './boxDeskModel'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 // Every machine on the page shares one opening, however many there are and whenever each appears.
 const openingWave = { at: -Infinity }
@@ -45,17 +45,12 @@ function Keyboard() {
   )
 }
 
-/** A Box carries Nuphos's mark on its top, as in public/logo-dark-bg.svg, inline so it stays sharp.
- * Other machines carry no maker's mark: the desk draws their shape, not someone else's logo. */
+/** Only a Box carries a maker's mark, InstaBox's, as iOS prints it; the desk draws other machines'
+ * shape, not someone else's logo. */
 function Mark({ brand }: { brand: DeskModel['brand'] }) {
   if (brand !== 'nuphos') return null
 
-  return (
-    <svg className="desk-mark is-nuphos" viewBox="21 27 86 74" aria-hidden>
-      <path d="M37.1323 73.6672L55.8435 91.9522L49.3132 98.6348L31.1647 80.8997C20.5429 70.5198 20.381 56.4724 31.1046 45.4989C41.4844 34.8771 55.5319 34.7152 66.1537 45.0951L84.3022 62.8302L77.7031 69.5831L58.9918 51.2981C52.4499 44.9052 43.6893 45.1452 37.0902 51.8982C30.6973 58.4401 30.6607 67.343 37.1323 73.6672Z" />
-      <path d="M69.2383 77.3454C75.7098 83.6695 84.6096 83.4279 91.0024 76.886C97.6016 70.1331 97.6397 61.3692 91.0978 54.9763L72.3866 36.6913L78.9857 29.9384L97.1342 47.6734C107.756 58.0533 107.918 72.1007 97.5379 82.7225C86.8144 93.6961 72.7669 93.8579 62.1451 83.478L43.9966 65.7429L50.527 59.0604L69.2383 77.3454Z" />
-    </svg>
-  )
+  return <i className="desk-mark is-nuphos" aria-hidden />
 }
 
 /** Folded shut under the viewer; the lid swings up as the view turns to face it. */
@@ -83,11 +78,22 @@ function Laptop({ brand, screen }: { brand: DeskModel['brand']; screen: ReactNod
   )
 }
 
-/** A Mac mini or a Box: its top from above, then its front as the view turns. */
-function MiniBox({ brand }: { brand: DeskModel['brand'] }) {
+/** A Mac mini, a Linux machine or a Box: its top from above, then its front as the view turns. */
+/** How many outlines of the top stack up into a solid body: one every 2px of its 56px height. */
+const BODY_SLICES = 28
+
+function MiniBox({ brand, solid = false }: { brand: DeskModel['brand']; solid?: boolean }) {
   return (
     <>
       <i className="desk-mini-shadow" />
+      {solid &&
+        Array.from({ length: BODY_SLICES }, (_, index) => (
+          <i
+            key={index}
+            className="desk-mini-slice"
+            style={{ '--up': index / (BODY_SLICES - 1) } as CSSProperties}
+          />
+        ))}
       <div className="desk-mini">
         <Mark brand={brand} />
         <div className="desk-mini-front">
@@ -106,20 +112,29 @@ function MiniBox({ brand }: { brand: DeskModel['brand'] }) {
 export function DeskArt({
   model,
   on,
+  facing = false,
+  solid = false,
   children,
 }: {
   model: DeskModel
   /** A paused or unreachable machine stays shut, with an unlit power light and no readings. */
   on: boolean
-  /** The machine's readings and agents. */
-  children: ReactNode
+  /** Already facing the viewer when it appears, with no turn: one arriving from elsewhere. */
+  facing?: boolean
+  /**
+   * A box with a solid body under its top, so its sides keep the top's round corners at every
+   * angle of the turn: for whoever shows it turning up close.
+   */
+  solid?: boolean
+  /** The machine's readings and agents. A box without them has no card beside it. */
+  children?: ReactNode
 }) {
-  const [opened, setOpened] = useState(false)
+  const [opened, setOpened] = useState(facing)
   // A machine that is off stays shut; it opens once it is on.
   const open = on && opened
 
   useEffect(() => {
-    if (!on) return
+    if (!on || opened) return
 
     const timer = window.setTimeout(
       () => setOpened(true),
@@ -127,7 +142,7 @@ export function DeskArt({
     )
 
     return () => window.clearTimeout(timer)
-  }, [on])
+  }, [on, opened])
 
   const laptop = model.form === 'laptop'
   // Nothing on it can be reached until it has turned to face the viewer.
@@ -154,9 +169,13 @@ export function DeskArt({
       )}
     >
       <div className="desk-rig" aria-hidden={laptop ? !on : true}>
-        {laptop ? <Laptop brand={model.brand} screen={screen} /> : <MiniBox brand={model.brand} />}
+        {laptop ? (
+          <Laptop brand={model.brand} screen={screen} />
+        ) : (
+          <MiniBox brand={model.brand} solid={solid} />
+        )}
       </div>
-      {!laptop && on && panel('desk-panel desk-side')}
+      {!laptop && on && children !== undefined && panel('desk-panel desk-side')}
     </div>
   )
 }

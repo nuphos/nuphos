@@ -12,6 +12,7 @@ let conversations: {
   title: string
   agentRuntime?: string
   generalAccess?: string
+  avatar?: string
 }[] = []
 let messages: { sessionId: string; role: string; createdAt: Date }[] = []
 
@@ -39,7 +40,7 @@ useIdentity({
     ] as never,
 })
 
-const { getTeamActivity, ownActivity, sessionSlots, turnIntervals } =
+const { getTeamActivity, sessionSlots, turnIntervals, withOwnTitles } =
   await import('@/lib/agent/team-activity')
 
 const msg = (sessionId: string, role: string, min: number) => ({
@@ -130,30 +131,35 @@ test('a private session shows that someone worked, never what on', async () => {
   conversations = [
     { sessionId: 's1', userId: 'u-alice', title: 'Rotate prod keys', generalAccess: 'none' },
     { sessionId: 's2', userId: 'u-bob', title: 'Shared fix', generalAccess: 'view' },
+    // A Bot is its owner's alone, even one left team-wide from before.
+    { sessionId: 's3', userId: 'u-bob', title: 'Ada', generalAccess: 'view', avatar: '07-ada' },
   ]
-  messages = [msg('s1', 'user', 560), msg('s2', 'user', 561)]
+  messages = [msg('s1', 'user', 560), msg('s2', 'user', 561), msg('s3', 'user', 562)]
   const activity = await getTeamActivity('team-private', '1d', now)
 
   expect(activity.sessions.map((session) => session.title)).toEqual([
     'Private session',
     'Shared fix',
+    'Private session',
   ])
 })
 
-test("a member's own row lists only their sessions, re-indexed, and skips a missing one", () => {
+test("a member sees every row, but only their own sessions' titles", () => {
   const session = (id: string) => ({ id, title: id, runtime: null })
   const member = (id: string, slots: number[][]) => ({ id, name: id, avatarURL: '', slots })
-  const own = ownActivity(
-    {
-      range: '1d',
-      slotMinutes: 30,
-      start: '2026-10-07T00:00:00.000Z',
-      sessions: [session('theirs'), session('mine-a'), session('mine-b')],
-      members: [member('them', [[0], []]), member('me', [[1, 9], [2]])],
-    },
-    'me',
-  )
+  const activity = {
+    range: '1d' as const,
+    slotMinutes: 30,
+    start: '2026-10-07T00:00:00.000Z',
+    sessions: [session('theirs'), session('mine-a'), session('mine-b')],
+    members: [member('them', [[0], []]), member('me', [[1], [2]])],
+  }
+  const seen = withOwnTitles(activity, 'me')
 
-  expect(own.sessions.map((s) => s.id)).toEqual(['mine-a', 'mine-b'])
-  expect(own.members).toEqual([member('me', [[0], [1]])])
+  expect(seen.members).toEqual(activity.members)
+  expect(seen.sessions).toEqual([
+    { id: 'theirs', title: null, runtime: null },
+    session('mine-a'),
+    session('mine-b'),
+  ])
 })

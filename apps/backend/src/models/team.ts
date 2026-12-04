@@ -33,6 +33,9 @@ import type {
   PlaudAccountBinding,
   PosthogIntegrationBinding,
   ResendIntegrationBinding,
+  FigmaIntegrationBinding,
+  SupabaseIntegrationBinding,
+  VercelIntegrationBinding,
   TrelloIntegrationBinding,
   SecureframeIntegrationBinding,
   SlackWorkspaceBinding,
@@ -90,7 +93,7 @@ export type TeamByosBindings = {
   larkApps?: LarkAppBinding[]
   /**
    * The team's own Google OAuth client (Web application) for its members'
-   * Gmail and Google Drive Personal Credentials. Unset until an admin adds it.
+   * Gmail, Google Drive and Google Calendar Personal Credentials. Unset until an admin adds it.
    */
   googleOAuthClient?: {
     clientId: string
@@ -112,6 +115,9 @@ export type TeamByosBindings = {
   // Optional for the same reason; readers use `doc.resendIntegrations ?? []`.
   resendIntegrations?: ResendIntegrationBinding[]
   trelloIntegrations?: TrelloIntegrationBinding[]
+  figmaIntegrations?: FigmaIntegrationBinding[]
+  supabaseIntegrations?: SupabaseIntegrationBinding[]
+  vercelIntegrations?: VercelIntegrationBinding[]
   posthogIntegrations?: PosthogIntegrationBinding[]
   plaudAccounts?: PlaudAccountBinding[]
   instaboxAccounts?: InstaboxAccountBinding[]
@@ -155,6 +161,7 @@ export function emptyTeamByosBindings(): Omit<TeamByosBindings, '_id' | 'updated
     notionIntegrations: [],
     upstashAccounts: [],
     posthogIntegrations: [],
+    figmaIntegrations: [],
     plaudAccounts: [],
   }
 }

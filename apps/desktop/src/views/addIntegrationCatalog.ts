@@ -46,6 +46,9 @@ export type AddIntegrationKey =
   | 'trello'
   | 'plaud'
   | 'notion'
+  | 'figma'
+  | 'supabase'
+  | 'vercel'
   | 'upstash'
   | 'resend'
   | 'instabox'
@@ -84,7 +87,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   zeabur: { name: 'Zeabur', description: t('Zeabur projects & services.') },
   'onprem-k8s': {
     name: 'Kubernetes',
-    description: t('Connect a Kubernetes cluster through an outbound-only agent.'),
+    description: t('Connect a Kubernetes cluster through an outbound-only tunnel.'),
   },
   betterstack: { name: 'Better Stack', description: t('Uptime & telemetry monitoring.') },
   'uptime-kuma': { name: 'Uptime Kuma', description: t('Self-hosted uptime monitoring.') },
@@ -105,14 +108,17 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   asana: { name: 'Asana', description: t('Tasks & projects.') },
   plaud: { name: 'Plaud', description: t('Recordings, transcripts & summaries.') },
   notion: { name: 'Notion', description: t('Pages, databases & docs.') },
+  figma: { name: 'Figma', description: t('Design files, frames & comments.') },
+  supabase: { name: 'Supabase', description: t('Projects, tables, logs & read-only SQL.') },
+  vercel: { name: 'Vercel', description: t('Projects, deployments, logs & domains.') },
   resend: { name: 'Resend', description: t('Send transactional email.') },
   instabox: {
     name: 'instabox',
-    description: t('Cloud computers for your agents, billed to your instabox account.'),
+    description: t('Computers for your Bots and tasks, billed to your instabox account.'),
   },
-  slack: { name: 'Slack', description: t('Chat with the agent from Slack channels.') },
-  discord: { name: 'Discord', description: t('Mention the agent in Discord channels.') },
-  lark: { name: 'Lark (Feishu)', description: t('Chat with the agent from Lark (Feishu) groups.') },
+  slack: { name: 'Slack', description: t('Chat with Nuphos from Slack channels.') },
+  discord: { name: 'Discord', description: t('Mention Nuphos in Discord channels.') },
+  lark: { name: 'Lark (Feishu)', description: t('Chat with Nuphos from Lark (Feishu) groups.') },
 }
 
 // Alternate names people type instead of the official one. These have to be
@@ -138,6 +144,9 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   sonarqube: 'sonar',
   posthog: 'hogql product analytics',
   plaud: 'meeting notes recordings transcripts notepin',
+  figma: 'design ui mockup prototype frames',
+  supabase: 'postgres sql database',
+  vercel: 'deploy hosting nextjs',
   github: 'git',
   gitlab: 'git',
   jira: 'atlassian',

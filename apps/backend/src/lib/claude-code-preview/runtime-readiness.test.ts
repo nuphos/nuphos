@@ -6,22 +6,33 @@ import { withRuntimeReadiness } from './runtime-catalog'
 
 import type { RuntimeInstance } from './runtime-instances'
 
+const ready = ['claude-code', 'grok', 'antigravity'].map((provider) => ({
+  provider,
+  runtimeId: `ready-${provider}`,
+  url: 'wss://ready/acp',
+  authKey: 'k',
+}))
+
 useRuntimeRegistry({
   resolveTeamRuntimeEndpoints: async (
     _teamId: string,
-    _kube: unknown,
     provider = 'claude-code',
     purpose = 'transport',
   ) =>
-    provider === 'codex'
-      ? []
-      : [
-          { runtimeId: `ready-${provider}`, url: 'wss://ready/acp', authKey: 'k' },
-          // Holds a chat key but no control key: it chats, but its usage cannot be read.
-          ...(purpose === 'transport'
-            ? [{ runtimeId: 'chat-key-only', url: 'wss://ready/acp', authKey: 'k' }]
-            : []),
-        ],
+    [
+      ...ready,
+      // Holds a chat key but no control key: it chats, but its usage cannot be read.
+      ...(purpose === 'transport'
+        ? [
+            {
+              provider: 'claude-code',
+              runtimeId: 'chat-key-only',
+              url: 'wss://ready/acp',
+              authKey: 'k',
+            },
+          ]
+        : []),
+    ].filter((endpoint) => provider === 'all' || endpoint.provider === provider),
 })
 
 const agent = (
@@ -33,13 +44,13 @@ const agent = (
 
 test('only an enabled registered agent without a reachable endpoint is flagged', async () => {
   const flagged = await withRuntimeReadiness('team', [
-    agent('ready-claude-code', 'managed'),
+    agent('ready-claude-code', 'external'),
     // Each provider's agents are looked up among that provider's endpoints.
-    agent('ready-grok', 'managed', 'active', 'grok'),
+    agent('ready-grok', 'external', 'active', 'grok'),
     agent('ready-antigravity', 'external', 'active', 'antigravity'),
-    agent('starting', 'managed'),
+    agent('starting', 'external'),
     agent('elsewhere', 'external'),
-    agent('off', 'managed', 'disabled'),
+    agent('off', 'external', 'disabled'),
     agent('local:me', 'local'),
   ])
 

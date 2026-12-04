@@ -1,61 +1,63 @@
-import { Check, ChevronRight } from 'lucide-react'
-import { useRef } from 'react'
+import { Plug } from 'lucide-react'
 
+import { openInApp } from '../../../app/workspace/openInApp'
+import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { modelChoiceLabel } from '../../../lib/configLabels'
-import { concreteModelChoices, offeredDefaultModel } from '../../../lib/modelChoices'
+import { concreteModelChoices } from '../../../lib/modelChoices'
 import { claudeModelGroups, isClaudeCatalog } from '../../../lib/modelGroups'
-import {
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuSeparator,
-  MenuSubmenu,
-  MenuSubmenuTrigger,
-} from '../../ui/menu'
+import { MenuGroup, MenuGroupLabel, MenuItem } from '../../ui/menu'
 
+import { customProviderHost } from './customProviderHost'
 import { ModelRow } from './ModelRow'
+import { splitProvider } from './modelSelectorParts'
 
 import type { SessionConfigOption } from '../../../api/session-config-types'
-import type { ReactNode } from 'react'
 
 /**
  * The model list. Claude chats number the newest model of each family for the
- * keyboard and keep older ones under "More models"; Codex chats list a Default
- * row when the runtime offers one, then every model.
+ * keyboard and list older ones in a "More models" group at the end; other
+ * runtimes list every model, grouped under the provider its name starts with
+ * ("OpenCode/Big Pickle"). A runtime's "Default" alias is never a row: the list
+ * checks the model it runs. Behind a custom provider the list is that provider's,
+ * so it is one group named for its host, with the way to edit it.
  */
 export function ModelMenu({
   model,
   blocked,
   onSelect,
-  onBack,
-  footer,
+  teamId,
+  runtimeId,
 }: {
   model: SessionConfigOption
   blocked: boolean
   onSelect: (value: string) => void
-  /** Back to the effort view. */
-  onBack?: () => void
-  footer?: ReactNode
+  teamId?: string
+  runtimeId?: string
 }) {
+  const host = customProviderHost(useLocalRuntimeState(), runtimeId)
   const { choices, current } = concreteModelChoices(
     model.options.map((choice) => ({ ...choice, id: choice.value })),
     model.currentValue,
   )
-  const olderRef = useRef<HTMLDivElement>(null)
-  const claude = isClaudeCatalog(model.options)
-  const inherited = claude ? undefined : offeredDefaultModel(model.options)
-  const onDefault = model.currentValue === inherited?.value
-  const { latest, older } = claude
-    ? claudeModelGroups(choices, modelChoiceLabel)
-    : { latest: choices, older: [] }
+  // A provider's own IDs are no Claude families to sort, but are numbered all the same.
+  const claude = Boolean(host) || isClaudeCatalog(model.options)
+  const { latest, older } =
+    claude && !host ? claudeModelGroups(choices, modelChoiceLabel) : { latest: choices, older: [] }
+  const groups = new Map<string, typeof latest>()
+
+  for (const choice of latest) {
+    const group = host ?? splitProvider(choice.name)[0]
+
+    groups.set(group, [...(groups.get(group) ?? []), choice])
+  }
   const row = (choice: (typeof choices)[number], hint?: string) => (
     <ModelRow
       key={choice.id}
-      label={modelChoiceLabel(choice)}
+      label={splitProvider(modelChoiceLabel(choice))[1]}
       description={choice.description}
       hint={hint}
-      checked={!onDefault && choice.id === current}
+      checked={choice.id === current}
       disabled={blocked}
       onSelect={() => onSelect(choice.value)}
     />
@@ -64,65 +66,44 @@ export function ModelMenu({
   return (
     <div
       onKeyDown={(event) => {
-        // Keys pressed in "More models" reach here through its portal; those are its own.
-        if (!event.currentTarget.contains(event.target as Node)) return
         const numbered = claude && /^[1-9]$/.test(event.key) && latest[Number(event.key) - 1]
 
-        if (event.key === 'ArrowLeft' && onBack) onBack()
-        else if (numbered && !blocked && !event.metaKey && !event.ctrlKey && !event.altKey)
-          onSelect(numbered.value)
-        else return
+        if (!numbered || blocked || event.metaKey || event.ctrlKey || event.altKey) return
+        onSelect(numbered.value)
         event.preventDefault()
         event.stopPropagation()
       }}
     >
-      <MenuGroup>
-        <MenuGroupLabel className="text-xs font-normal normal-case tracking-normal">
-          {t('Select model')}
-        </MenuGroupLabel>
-        {inherited && (
-          <ModelRow
-            label={t('Default')}
-            description={inherited.description || t('Recommended set of models')}
-            inline
-            checked={onDefault}
-            disabled={blocked}
-            onSelect={() => onSelect(inherited.value)}
-          />
-        )}
-        {latest.map((choice, index) => row(choice, claude ? String(index + 1) : undefined))}
-      </MenuGroup>
+      {[...groups].map(([group, rows]) => (
+        <MenuGroup key={group}>
+          <MenuGroupLabel className="flex justify-between gap-3 text-xs font-normal normal-case tracking-normal">
+            {group || t('Select model')}
+            {host && <span>{t('Custom provider')}</span>}
+          </MenuGroupLabel>
+          {rows.map((choice) =>
+            row(choice, claude ? String(latest.indexOf(choice) + 1) : undefined),
+          )}
+        </MenuGroup>
+      ))}
       {older.length > 0 && (
-        <>
-          <MenuSeparator />
-          <MenuSubmenu
-            // Move into the list as it opens, so ↑/↓ and ← act on it.
-            onOpenChangeComplete={(shown) => {
-              const list = olderRef.current
-
-              if (!shown || !list || list.contains(document.activeElement)) return
-              const row =
-                list.querySelector<HTMLElement>('[aria-checked="true"]') ??
-                list.querySelector<HTMLElement>('[role="menuitemcheckbox"]')
-
-              row?.focus()
-            }}
-          >
-            <MenuSubmenuTrigger chevron={<ChevronRight size={14} />}>
-              <span className="flex items-center gap-2">
-                <span className="flex-1">{t('More models')}</span>
-                {older.some((choice) => choice.id === current) && (
-                  <Check size={14} strokeWidth={2.4} aria-label={t('Current model is here')} />
-                )}
-              </span>
-            </MenuSubmenuTrigger>
-            <MenuContent ref={olderRef} side="right" align="start" sideOffset={8} className="w-56">
-              {older.map((choice) => row(choice))}
-            </MenuContent>
-          </MenuSubmenu>
-        </>
+        <MenuGroup>
+          <MenuGroupLabel className="text-xs font-normal normal-case tracking-normal">
+            {t('More models')}
+          </MenuGroupLabel>
+          {older.map((choice) => row(choice))}
+        </MenuGroup>
       )}
-      {footer}
+      {host && teamId && (
+        <MenuGroup className="border-t border-line-control/60">
+          <MenuItem
+            icon={<Plug size={13} />}
+            // Settings › Computers, where this computer's custom provider is edited.
+            onClick={() => openInApp(`/teams/${encodeURIComponent(teamId)}/agents`)}
+          >
+            {t('Edit custom provider…')}
+          </MenuItem>
+        </MenuGroup>
+      )}
     </div>
   )
 }

@@ -1,0 +1,55 @@
+/* A short window, down to the smallest the app allows (900×600): the same pages, tighter, so
+   each page's button stays in view without scrolling. The machines draw at 80% (their moves
+   divide by the zoom, see ArrivingBox), the gaps close up, rows lose a little padding, and the
+   tools set each group's label beside its chips instead of above them. */
+@media (max-height: 760px) {
+  .tour-layout {
+    gap: 1rem;
+  }
+
+  .tour-header > p {
+    line-height: 1.25rem;
+  }
+
+  /* The art keeps headroom for the demo's chat bubbles; pull it up into the header's gap. */
+  .tour-machines {
+    margin-top: -6.5rem;
+  }
+
+  /* At 80% the 175px card holds a 140px face; this keeps that face centered under the name. */
+  .tour-computer .tour-art {
+    zoom: 0.8;
+    margin-left: -3px;
+  }
+
+  /* The names sit under the 250px art, which at 80% ends 50px higher. */
+  .tour-picker {
+    top: 200px;
+  }
+
+  .tour-runtime-row {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .tour-tool-group {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* Past Tailwind's space-y rules, which select with two :not([hidden]). */
+  .tour-tools > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.5rem;
+  }
+
+  .tour-tools .tour-tool-group > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+  }
+
+  .tour-tool-label {
+    width: 7.5rem;
+    flex-shrink: 0;
+    text-align: right;
+  }
+}

@@ -40,6 +40,7 @@ export function SidebarItemContextMenu({
   toggleFavorite,
   archiveChat,
   confirmArchiveBot,
+  confirmLeaveTask,
   unlinkChat,
   renameChat,
 }: {
@@ -52,6 +53,7 @@ export function SidebarItemContextMenu({
   renameChat: (sessionId: string, title: string) => void
   archiveChat: (sessionId: string) => Promise<void>
   confirmArchiveBot: (sessionId: string) => void
+  confirmLeaveTask: (sessionId: string) => void
   unlinkChat: (sessionId: string) => Promise<void>
 }) {
   // A Bot's channel shares its pin controls with the Bot row.
@@ -65,6 +67,8 @@ export function SidebarItemContextMenu({
   }
   const [pinLabel, unpinLabel] = pinLabels[noun]
   const sessionId = menu.item.key.slice('agent-session:'.length)
+  // A Bot's chat row stands for the Bot: its ID, name and face are the Bot's.
+  const botId = menu.item.botChannelOf ?? sessionId
   const viewerId = useCurrentUser()?.id ?? ''
 
   return (
@@ -106,7 +110,7 @@ export function SidebarItemContextMenu({
                 key: 'copy-session-id',
                 label: COPY_ID[noun](),
                 icon: Hash,
-                onSelect: () => copy(sessionId, noun),
+                onSelect: () => copy(botId, noun),
               },
               ...(menu.item.readOnlyChat
                 ? []
@@ -116,8 +120,7 @@ export function SidebarItemContextMenu({
                       label: RENAME[noun](),
                       icon: Pencil,
                       // A Bot's chat is named after the Bot, so its Rename names the Bot.
-                      onSelect: () =>
-                        renameChat(menu.item.botChannelOf ?? sessionId, menu.item.label),
+                      onSelect: () => renameChat(botId, menu.item.label),
                     },
                     // A Bot's chat wears the Bot's face, so its row changes the Bot's.
                     ...(noun === 'bot'
@@ -129,7 +132,7 @@ export function SidebarItemContextMenu({
                             onSelect: () =>
                               openChangeBotAvatar({
                                 teamId,
-                                botId: menu.item.botChannelOf ?? sessionId,
+                                botId,
                                 title: menu.item.label,
                               }),
                           },
@@ -191,9 +194,21 @@ export function SidebarItemContextMenu({
               },
             ]
           : []),
+        // So is someone else's Task; leaving may cost access, so it asks first.
+        ...(noun === 'task' && menu.item.leavable
+          ? [
+              {
+                key: 'leave',
+                label: t('Leave task'),
+                icon: LogOut,
+                onSelect: () => confirmLeaveTask(sessionId),
+              },
+            ]
+          : []),
         ...(noun !== 'chat' &&
         menu.item.key.startsWith('agent-session:') &&
-        (!menu.item.readOnlyChat || menu.item.managedChat)
+        // Someone else's Task is archived for you alone.
+        (!menu.item.readOnlyChat || menu.item.managedChat || menu.item.leavable)
           ? [
               {
                 key: 'archive',

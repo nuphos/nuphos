@@ -5,6 +5,9 @@
 // throws at import time when sandbox env vars are absent, which is why the rest
 // of the test suite avoids importing it transitively. The agent-touching tool
 // implementations live in routes/mcp.ts and are injected here as handlers.
+// lib/observability is safe to import here: it pulls in no config.
+
+import { logError } from '@/lib/observability'
 
 import {
   fail,
@@ -60,6 +63,18 @@ export function calledToolName(payload: unknown): string | undefined {
   return call?.method === 'tools/call' && typeof call.params?.name === 'string'
     ? call.params.name
     : undefined
+}
+
+/**
+ * Whether a payload lists or calls tools. The handshake (initialize, its
+ * notification, ping) never reads the tool definitions or handlers.
+ */
+export function usesTools(payload: unknown): boolean {
+  return (Array.isArray(payload) ? payload : [payload]).some((message) => {
+    const method = (message as { method?: unknown } | null)?.method
+
+    return method === 'tools/list' || method === 'tools/call'
+  })
 }
 
 // Streamable-HTTP JSON-mode framing over a parsed request body: one message or
@@ -154,7 +169,7 @@ export async function handleMcpMessage(
     }
   } catch (err) {
     // Don't echo err.message to the client — it can carry internal details.
-    console.error('[mcp] unhandled error in JSON-RPC dispatch:', err)
+    logError('mcp.dispatch_failed', err)
     if (isNotification) return null
 
     return fail(id, -32603, 'Internal error')

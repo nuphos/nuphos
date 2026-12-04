@@ -1,9 +1,8 @@
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { config } from '@/config'
 import { agentTriggers, verifyWebhookSecret } from '@/lib/agent/trigger-db'
-import { executeTrigger } from '@/lib/agent/trigger-executor'
+import { matchesPayloadFilters } from '@/lib/agent/trigger-payload-filter'
 import {
   AwsSnsValidationError,
   confirmAwsSnsSubscription,
@@ -15,10 +14,15 @@ import {
 } from '@/lib/aws/sns-webhook'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
+import { composioWebhookRoutes } from '@/routes/webhooks-composio'
+import { deliverToTrigger, deliveryResponse } from '@/routes/webhook-delivery'
 
 import type { AwsSnsEnvelope, NormalizedCloudWatchSnsPayload } from '@/lib/aws/sns-webhook'
 
 export const webhooksRoutes = new Hono()
+
+// Before /:triggerId, which would read `composio` as a Trigger id.
+webhooksRoutes.route('/composio', composioWebhookRoutes)
 
 // Public endpoint — no auth middleware. Auth is the shared secret passed in
 // the `X-Webhook-Secret` header (bearer-token style), compared in constant
@@ -119,36 +123,11 @@ webhooksRoutes.post('/:triggerId', async (c) => {
     return c.json({ ok: false, reason: 'trigger_disabled' }, 200)
   }
 
-  // Flood guard: every accepted delivery starts a full agent session, so a
-  // flapping alert or a sender retry storm must not translate 1:1 into
-  // sessions. Claim the run window atomically on lastRunAt — concurrent
-  // deliveries race on the same document and exactly one wins. Rate-limited
-  // deliveries get 200 (like trigger_disabled) so senders don't treat it as
-  // a failure and retry, which would amplify the very storm being damped.
-  const cooldownSeconds = trigger.minIntervalSeconds ?? config.agent.triggers.webhookCooldownSeconds
-
-  if (cooldownSeconds > 0) {
-    const now = new Date()
-    const cutoff = new Date(now.getTime() - cooldownSeconds * 1000)
-    const claimed = await agentTriggers().findOneAndUpdate(
-      {
-        _id: trigger._id,
-        $or: [{ lastRunAt: { $exists: false } }, { lastRunAt: { $lte: cutoff } }],
-      },
-      { $set: { lastRunAt: now } },
-    )
-
-    if (!claimed) {
-      return c.json({ ok: false, reason: 'rate_limited', cooldownSeconds }, 200)
-    }
+  if (!matchesPayloadFilters(payload, trigger.payloadFilters)) {
+    return c.json({ ok: true, skipped: true, reason: 'filtered' }, 200)
   }
 
-  // Fire-and-forget: respond quickly, execute in background
-  void executeTrigger(trigger, payload, { runKind: 'webhook' }).catch((err: unknown) => {
-    logError('webhook.trigger_execution_failed', err, { trigger_id: triggerId })
-  })
-
-  return c.json({ ok: true })
+  return deliveryResponse(c, await deliverToTrigger(trigger, payload))
 })
 
 /** A CloudWatch alarm notification normalized for the template, or undefined for any other message. */

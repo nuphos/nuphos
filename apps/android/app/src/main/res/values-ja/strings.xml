@@ -1,5 +1,5 @@
 <resources>
-    <string name="welcome_title">Nuphos へようこそ</string>
+    <string name="chat_bot_settings_owner_only">モデル設定を変更できるのはオーナーのみです。</string>
     <string name="welcome_body">サインインするか、アカウントを作成してください。</string>
     <string name="sign_in">サインイン</string>
     <string name="signing_in">サインインしています…</string>
@@ -39,4 +39,5 @@
     <string name="deny">拒否</string>
     <string name="auto_mode">自動モード</string>
     <string name="bypass_permissions">権限確認をスキップ</string>
+    <string name="shell_desktop_trackpad">ドラッグでポインタを移動。タップでクリック、2本指でスクロール。</string>
 </resources>

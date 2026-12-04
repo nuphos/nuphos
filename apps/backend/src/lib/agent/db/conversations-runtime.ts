@@ -1,5 +1,7 @@
+import { updateConversationSettings } from './settings-history'
 import { agentConversations, liveAttachment } from './shared'
 
+import type { SettingsChangeBy } from './settings-history'
 import type { AgentConversation, BackgroundWorkLoss, ConversationPreviewAttachment } from './shared'
 import type { RuntimeDefaults } from '@/lib/claude-code-preview/openab-acp-session'
 
@@ -116,11 +118,10 @@ export async function stampConversationRuntimeInstance(
   runtimeId: string,
   runtimeLabel?: string,
 ): Promise<void> {
-  await agentConversations().updateOne(
+  await updateConversationSettings(
     { sessionId, runtimeId: { $exists: false } },
-    {
-      $set: { runtimeId, ...(runtimeLabel ? { runtimeLabel } : {}) },
-    },
+    { $set: { runtimeId, ...(runtimeLabel ? { runtimeLabel } : {}) } },
+    { actorId: 'system', via: 'placement' },
   )
 }
 
@@ -136,14 +137,41 @@ export async function getConversationPreviewAttachment(
   return liveAttachment(doc)
 }
 
+/**
+ * Which of these conversations are archived: their sessions are released instead
+ * of resumed (#5002). One read, so a sweep over every session a replica holds
+ * costs one query and not one per conversation.
+ */
+export async function archivedConversations(
+  sessionIds: string[],
+  teamId: string,
+): Promise<Set<string>> {
+  if (sessionIds.length === 0) return new Set()
+  const docs = await agentConversations()
+    .find(
+      { sessionId: { $in: sessionIds }, teamId, archivedAt: { $exists: true } },
+      { projection: { sessionId: 1 } },
+    )
+    .toArray()
+
+  return new Set(docs.map((doc) => doc.sessionId))
+}
+
+/** Whether the conversation is archived: its runtime session is not resumed (#5002). */
+export async function isConversationArchived(sessionId: string, teamId: string): Promise<boolean> {
+  return (await archivedConversations([sessionId], teamId)).has(sessionId)
+}
+
 export async function setConversationPreviewAttachment(
   sessionId: string,
   teamId: string,
   attachment: ConversationPreviewAttachment,
 ): Promise<void> {
-  await agentConversations().updateOne(
+  // The settings the agent confirmed for a new session, its defaults included.
+  await updateConversationSettings(
     { sessionId, teamId },
     { $set: { claudeCodePreview: attachment } },
+    { actorId: 'system', via: 'session_start' },
   )
 }
 
@@ -160,9 +188,24 @@ export async function forgetConversationPreviewSession(
 ): Promise<void> {
   const pick = initialSessionConfig && Object.keys(initialSessionConfig).length > 0
 
-  await agentConversations().updateOne(
+  await updateConversationSettings(
     { sessionId, teamId, 'claudeCodePreview.openabSessionId': openabSessionId },
     { $unset: { claudeCodePreview: '' }, ...(pick ? { $set: { initialSessionConfig } } : {}) },
+    { actorId: 'system', via: 'session_lost' },
+  )
+}
+
+/** Settings picked before the conversation's first session exists; that session starts on them. */
+export async function keepFirstSessionPick(
+  sessionId: string,
+  teamId: string | undefined,
+  pick: RuntimeDefaults,
+  by: SettingsChangeBy,
+): Promise<void> {
+  await updateConversationSettings(
+    { sessionId, teamId, claudeCodePreview: { $exists: false } },
+    { $set: { initialSessionConfig: pick } },
+    by,
   )
 }
 
@@ -178,4 +221,16 @@ export async function consumeConversationRetracted(
   )
 
   return Boolean(previous)
+}
+
+/** Records the standing instructions this conversation's agent was given. */
+export async function setConversationInstructionsDigest(
+  sessionId: string,
+  teamId: string,
+  digest: string,
+): Promise<void> {
+  await agentConversations().updateOne(
+    { sessionId, teamId },
+    { $set: { instructionsDigest: digest } },
+  )
 }

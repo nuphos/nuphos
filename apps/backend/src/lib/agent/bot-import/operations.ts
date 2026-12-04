@@ -12,16 +12,19 @@ import { getMemoryProvider } from '@/lib/agent/memory-slots'
 import { personalSkillsScope, putSkillObjects } from '@/lib/agent/skill-store/service'
 import { requireRuntimeInstance } from '@/lib/claude-code-preview/runtime-catalog'
 import { isOpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
-import { isValidCronExpression } from '@/lib/cron'
-import { storeAvatar } from '@/lib/identity/avatar-upload'
 import { AppError } from '@/lib/errors'
+import { storeAvatar } from '@/lib/identity/avatar-upload'
 
 import { ImportScheduleFailure } from './batch'
 import { importedFileReferences, importBotFiles } from './files'
+import { startFirstTurn } from './first-turn'
+import { triggerKind, waitingRoutineFact, waitsForConnection } from './routine-trigger'
+import { saveTemplateOrigin } from './template-origin'
 
 import type { BotBundleArchive } from './archive'
 import type { ImportBatch, ImportItem, ImportOperations, ImportOwner } from './batch'
 import type { ImportedBot, ImportedChat } from './manifest'
+import type { CreatedTrigger } from '@/lib/agent/message-created-triggers'
 
 export async function checkImportDestination(owner: ImportOwner) {
   const runtime = await requireRuntimeInstance(owner.teamId, owner.runtimeId, owner.userId)
@@ -63,35 +66,54 @@ async function schedules(
 ) {
   const { createTrigger } = await import('@/lib/agent/trigger-service')
   const warnings = source.manualTasks.map((task) => `${task.name}: ${task.reason}`)
+  const created: CreatedTrigger[] = []
+  const waiting: { name: string; fact: string }[] = []
 
   for (const routine of source.schedules) {
-    if (routine.schedule.kind !== 'cron' || !isValidCronExpression(routine.schedule.expression)) {
+    const kind = triggerKind(routine)
+
+    if (!kind) {
       warnings.push(`${routine.name}: this schedule requires manual setup`)
       continue
     }
+    const messageTemplate =
+      'files' in source
+        ? importedFileReferences(routine.prompt, source.files, item.sessionId)
+        : routine.prompt
+
     try {
-      await createTrigger(
+      const trigger = await createTrigger(
         {
           name: routine.name,
-          triggerType: 'cron',
-          cronExpression: routine.schedule.expression,
-          timeZone: routine.timeZone,
+          ...kind,
           targetSessionId: item.sessionId,
-          messageTemplate:
-            'files' in source
-              ? importedFileReferences(routine.prompt, source.files, item.sessionId)
-              : routine.prompt,
-          enabled: enabled && routine.requestedEnabled,
+          messageTemplate,
+          enabled:
+            batch.manifest.source.application !== 'nuphos-template' &&
+            enabled &&
+            routine.requestedEnabled,
           dedupeKey: `bot-import:${batch.id}:${item.kind}:${item.key}:${routine.key}`,
         },
-        { userId: batch.userId, teamId: batch.teamId, source: 'user' },
+        { userId: batch.userId, teamId: batch.teamId, source: 'user', via: 'bot_import' },
       )
-    } catch {
+
+      // The row type leaves _id optional; a stored Trigger always has one.
+      if (trigger.id) created.push({ id: trigger.id, name: trigger.name })
+    } catch (error) {
+      // An event needs its owner's account connected; the Bot keeps the routine until it is.
+      if (kind.triggerType === 'composio' && waitsForConnection(error)) {
+        warnings.push(`${routine.name}: ${error.message}`)
+        waiting.push({
+          name: routine.name,
+          fact: waitingRoutineFact(routine, messageTemplate),
+        })
+        continue
+      }
       throw new ImportScheduleFailure()
     }
   }
 
-  return warnings
+  return { warnings, created, waiting }
 }
 
 async function skills(
@@ -158,11 +180,12 @@ export function importOperations(
       if (!isOpenAbProvider(batch.agentRuntime)) throw new Error('Unsupported destination')
       const existing = await getConversationBySessionId(item.sessionId)
 
+      // A person chose to import it, so it starts in Full Access as a Bot made with "+" does.
       if (!existing)
         await createBot(
           batch.userId,
           batch.teamId,
-          false,
+          true,
           {
             source: { via: 'bot_import' },
             title: source.name,
@@ -176,11 +199,19 @@ export function importOperations(
       await updateBotSelf(item.sessionId, batch.userId, batch.teamId, {
         instructions: importedFileReferences(source.instructions, source.files, item.sessionId),
       })
+      await saveTemplateOrigin(batch, item)
       await saveAvatar(batch, item, source, archive)
       await skills(batch, item, source, archive)
-      await saveFacts(batch, item, source.memories)
+      if (source.memories.length) await saveFacts(batch, item, source.memories)
       await importBotFiles(batch, item, source, archive, save)
-      const warnings = await schedules(batch, item, source, enable)
+      const { warnings, created, waiting } = await schedules(batch, item, source, enable)
+
+      if (waiting.length)
+        await saveFacts(
+          batch,
+          item,
+          waiting.map((routine) => routine.fact),
+        )
 
       if (item.privateChatId) {
         await upsertConversationShell({
@@ -192,6 +223,14 @@ export function importOperations(
           kind: 'channel',
         })
         await addChannelAgent(item.privateChatId, item.sessionId)
+        if (source.greeting)
+          await startFirstTurn(
+            batch,
+            { ...item, privateChatId: item.privateChatId },
+            { ...source, greeting: source.greeting },
+            created,
+            waiting.map((routine) => routine.name),
+          )
       }
 
       return warnings
@@ -236,7 +275,7 @@ export function importOperations(
       const incomplete = members.length < selectedMembers.length || Boolean(source.lead && !lead)
       const warnings = incomplete
         ? ['Group schedules were not created because a selected member or lead is missing']
-        : await schedules(batch, item, source, enable)
+        : (await schedules(batch, item, source, enable)).warnings
 
       return warnings
     },

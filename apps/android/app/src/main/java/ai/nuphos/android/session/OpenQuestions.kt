@@ -9,26 +9,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Open questions read from the pending listing, as Desktop's Inbox reads them, and answered from
- * their cards. The Inbox shows them all; a Bot's chat only those under the Bot.
+ * their cards. The Inbox shows them all, less those snoozed; a Bot's chat only those under the Bot.
  */
-class OpenQuestions(private val source: Source) {
+class OpenQuestions(private val source: Source, private val clock: () -> Instant = Instant::now) {
+    val workspaceId: String? get() = (source as? Api)?.teamId
+
     interface Source {
         /** Every page of the viewer's conversations with an open question, with their parents. */
         suspend fun pending(): List<AgentConversation> = emptyList()
         /** Answers [requestId] of [sessionId]: the server wakes the agent that asked; no message is sent. */
         suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) {}
+        /** Closes [requestId] unanswered: the server tells the agent that asked who dismissed it, and [reason]. */
+        suspend fun dismiss(sessionId: String, requestId: String, reason: String?) {}
+        /** Sets [requestId] aside in its owner's Inbox until [until], or brings it back with null; the agent is not told. */
+        suspend fun snooze(sessionId: String, requestId: String, until: Instant?) {}
         /** [sessionId]'s stored credential selection. */
         suspend fun credentials(sessionId: String): JsonValue? = null
         /** Saves [sessionId]'s credential selection, as its picker would. */
         suspend fun saveCredentials(sessionId: String, access: JsonValue) {}
     }
 
-    class Api(private val token: String, private val teamId: String) : Source {
+    class Api(private val token: String, internal val teamId: String) : Source {
         override suspend fun pending(): List<AgentConversation> {
             val rows = mutableListOf<AgentConversation>()
             var cursor: String? = null
@@ -49,8 +58,14 @@ class OpenQuestions(private val source: Source) {
                 token, query = listOf("teamId" to teamId), body = answer)
         }
 
+        override suspend fun dismiss(sessionId: String, requestId: String, reason: String?) =
+            AgentChatApi.dismissDecision(token, teamId, sessionId, requestId, reason)
+
+        override suspend fun snooze(sessionId: String, requestId: String, until: Instant?) =
+            AgentChatApi.snoozeDecision(token, teamId, sessionId, requestId, until)
+
         override suspend fun credentials(sessionId: String): JsonValue? =
-            NuphosApi.conversationDetail(token, teamId, sessionId, tail = 1).credentialAccess
+            NuphosApi.conversationDetail(token, teamId, sessionId, tail = 1, runtimeState = false).credentialAccess
 
         override suspend fun saveCredentials(sessionId: String, access: JsonValue) =
             AgentChatApi.updateCredentials(token, teamId, sessionId, access)
@@ -62,12 +77,28 @@ class OpenQuestions(private val source: Source) {
     /** Why the last answer to a question failed, by [BotQuestion.id], until it is answered again. */
     var failures by mutableStateOf(emptyMap<String, String>())
         private set
+    /** First-load failure, cleared by the next successful refresh. */
+    var loadFailure by mutableStateOf<String?>(null)
+        private set
+
     /** False until the first listing lands. */
     var loaded by mutableStateOf(false)
         private set
 
-    /** What the cards show: the listing, less what was answered here. */
+    /** When the listing was last read: a snoozed question comes back with the first read after its time. */
+    private var now by mutableStateOf(clock())
+
+    /** What the cards show: the listing, less what was answered or dismissed here. */
     val list: List<BotQuestion> get() = listed.filter { it.id !in answered }
+
+    /** The Inbox's list, and its badge: [list] less what its owner snoozed until a time still to come. */
+    val waiting: List<BotQuestion> get() = list.filter { !it.snoozed(now) }
+
+    /** The Inbox's Snoozed section: what [waiting] leaves out until its time. */
+    val snoozed: List<BotQuestion> get() = list.filter { it.snoozed(now) }
+
+    private fun BotQuestion.snoozed(now: Instant) =
+        request.snoozedUntil?.let { runCatching { Instant.parse(it) }.getOrNull() }?.isAfter(now) == true
 
     /** Which of the listing's questions this list shows: all of them, or a Bot's; kept for refreshes after a save. */
     private var pick: (List<AgentConversation>) -> List<BotQuestion> = BotQuestions::open
@@ -76,12 +107,14 @@ class OpenQuestions(private val source: Source) {
         this.pick = pick
         try {
             listed = pick(source.pending())
+            now = clock()
             answered = answered intersect listed.map { it.id }.toSet()
+            loadFailure = null
             loaded = true
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            // Kept as they were; the next poll tries again.
+        } catch (e: Exception) {
+            if (!loaded) loadFailure = ChannelSession.postFailureMessage(e)
         }
     }
 
@@ -112,7 +145,7 @@ class OpenQuestions(private val source: Source) {
             return
         }
         if (!connected.containsAll(ids)) {
-            failures = failures + (question.id to "Connect it in Settings → Personal Credentials first.")
+            failures = failures + (question.id to "Connect it in Connectors on Nuphos Desktop first.")
             return
         }
         val stored = storedSelection(question) ?: return
@@ -145,24 +178,72 @@ class OpenQuestions(private val source: Source) {
      * wakes the agent that asked, which replies where it asked; no message is sent. Hidden at once;
      * if the answer is refused, the card comes back with why.
      */
-    fun answer(question: BotQuestion, text: String, scope: CoroutineScope) =
+    fun answer(question: BotQuestion, text: String, scope: CoroutineScope, inInbox: Boolean = false) =
         answer(question, if (question.request.options.orEmpty().contains(text))
             JsonValue.obj("choices" to JsonValue.Arr(listOf(JsonValue.Str(text))))
-        else JsonValue.obj("text" to JsonValue.Str(text)), scope)
+        else JsonValue.obj("text" to JsonValue.Str(text)), scope, inInbox)
 
-    /** Answers a question with [body] as its form builds it: one question's choices or text, or one per question. */
-    fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope) {
+    /**
+     * Answers a question with [body] as its form builds it: one question's choices or text, or one per question.
+     * [inInbox] tells the server it was given in the Inbox, which the chat's record of it says, as on iOS (#3548).
+     */
+    fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope, inInbox: Boolean = false) {
         answered = answered + question.id
         failures = failures - question.id
+        val sent = if (inInbox && body is JsonValue.Obj) JsonValue.Obj(body.value + ("answeredIn" to JsonValue.Str("inbox"))) else body
         scope.launch {
             try {
-                source.answer(question.sessionId, question.request.id, body)
+                source.answer(question.sessionId, question.request.id, sent)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 answered = answered - question.id
                 failures = failures + (question.id to ChannelSession.postFailureMessage(e))
             }
+        }
+    }
+
+    /**
+     * Snoozes a question out of the Inbox until [until], or brings it back with null. It moves at
+     * once and stays open where it was asked; if the server refuses, it moves back with why.
+     */
+    fun snooze(question: BotQuestion, until: Instant?, scope: CoroutineScope) {
+        val before = question.request.snoozedUntil
+        snoozedHere(question.id, until?.toString())
+        failures = failures - question.id
+        scope.launch {
+            try {
+                source.snooze(question.sessionId, question.request.id, until)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                snoozedHere(question.id, before)
+                failures = failures + (question.id to ChannelSession.postFailureMessage(e))
+            }
+        }
+    }
+
+    private fun snoozedHere(id: String, until: String?) {
+        listed = listed.map { if (it.id == id) it.copy(request = it.request.copy(snoozedUntil = until)) else it }
+    }
+
+    /**
+     * Dismisses a question: hidden at once and closed with [reason] for the agent that asked.
+     * If the server refuses, the card comes back with why.
+     */
+    fun dismiss(question: BotQuestion, reason: String?, scope: CoroutineScope) {
+        answered = answered + question.id
+        failures = failures - question.id
+        scope.launch { withContext(NonCancellable) { sendDismissal(question, reason) } }
+    }
+
+    private suspend fun sendDismissal(question: BotQuestion, reason: String?) {
+        try {
+            source.dismiss(question.sessionId, question.request.id, dismissReason(reason))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            answered = answered - question.id
+            failures = failures + (question.id to ChannelSession.postFailureMessage(e))
         }
     }
 }

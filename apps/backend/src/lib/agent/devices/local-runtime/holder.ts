@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto'
 
 import { logEvent } from '@/lib/observability'
 
-import { reportedAgents } from '../agent-registry'
+import { reportedAgentsKey } from '../agent-registry'
 
-import { RUNTIME_PRESENCE_HEARTBEAT_MS } from './presence'
+import { heldTunnels } from './held-tunnels'
+import { RUNTIME_PRESENCE_HEARTBEAT_MS, modelCatalogRecovered } from './presence'
 import { desktopFrameSchema, holderChannel, parseJson } from './protocol'
 import { streamRelay } from './stream-relay'
 
@@ -13,6 +14,7 @@ import type { BoxMetrics } from '../metrics-schema'
 import type { HolderMessage, LocalRuntimeStatus } from './protocol'
 
 export type { RuntimeTunnel, TunnelConnection, TunnelHolderDeps } from './holder-types'
+export { closeTunnelsForRestart, connectedComputerCount } from './held-tunnels'
 
 const DEFAULT_IDLE_TIMEOUT_MS = 15_000
 const DEFAULT_CHANNEL_TIMEOUT_MS = 60_000
@@ -20,13 +22,6 @@ const DEFAULT_CHANNEL_TIMEOUT_MS = 60_000
 export const TUNNEL_CLOSE_SUPERSEDED = 4000
 export const TUNNEL_CLOSE_IDLE = 4001
 export const TUNNEL_CLOSE_REVOKED = 4003
-
-let openTunnels = 0
-
-/** Computers whose tunnel this replica holds right now. */
-export function connectedComputerCount(): number {
-  return openTunnels
-}
 
 /**
  * Holds one desktop's reverse tunnel on this replica. Streams opened from any
@@ -43,8 +38,9 @@ export async function attachRuntimeTunnel(
   client?: string,
 ): Promise<RuntimeTunnel> {
   const conn = randomUUID()
-  const streams = new Map<string, { actorId: string; teamId: string }>() // who opened it, in which team
+  const streams = new Map<string, { actorId: string; teamId: string; purpose: string }>() // who opened it, in which team, for what
   const channel = holderChannel(userId, deviceId)
+  const ids = { user_id: userId, device_id: deviceId }
   let status: LocalRuntimeStatus | undefined
   let recorded: string | undefined
   let metrics: BoxMetrics | undefined
@@ -57,13 +53,14 @@ export async function attachRuntimeTunnel(
   let heartbeat: ReturnType<typeof setInterval> | undefined
   let unsubscribe = () => {}
 
-  const { toStream, toComputer } = streamRelay(deps.bus, streams, connection)
+  const { toStream, toComputer, usedAt } = streamRelay(deps.bus, streams, connection)
   const current = () => ({
     conn,
     // Fixed for the life of this tunnel: what opened it, not what it reports.
     ...(client ? { client } : {}),
     ...(status ? { status } : {}),
     ...(metrics ? { metrics, metricsReceivedAt } : {}),
+    usedAt: usedAt(),
     seenAt: Date.now(),
   })
   // The computer moves here on this tunnel's first frame; until then the old one serves (#3366).
@@ -99,7 +96,7 @@ export async function attachRuntimeTunnel(
   const end = () => {
     if (ended) return
     ended = true
-    openTunnels--
+    heldTunnels.delete(shut)
     clearInterval(heartbeat)
     heartbeat = undefined
     unsubscribe()
@@ -115,13 +112,7 @@ export async function attachRuntimeTunnel(
   const cut = () => [...new Set([...streams.values()].map((s) => s.teamId))].join(',') || undefined
   const own = () => ({ team_ids: cut(), max_buffered_bytes: connection.backlog?.() })
   const logClosed = (code: number | undefined, reason: string, extra?: Record<string, unknown>) =>
-    logEvent('info', 'agent.local_runtime.tunnel_closed', {
-      user_id: userId,
-      device_id: deviceId,
-      code,
-      reason,
-      ...extra,
-    })
+    logEvent('info', 'agent.local_runtime.tunnel_closed', { ...ids, code, reason, ...extra })
   const shut = (code: number, reason: string) => {
     if (ended) return
     logClosed(code, reason, own())
@@ -139,7 +130,7 @@ export async function attachRuntimeTunnel(
 
       return
     }
-    streams.set(message.s, { actorId: message.actorId, teamId: message.teamId })
+    streams.set(message.s, message)
     connection.send({
       t: 'open',
       s: message.s,
@@ -193,7 +184,8 @@ export async function attachRuntimeTunnel(
 
         return
       case 'data':
-        toComputer(message.s, message.d)
+        // Another tunnel of this computer hears it too and must not call it lost.
+        if (!message.conn || message.conn === conn) toComputer(message.s, message.d)
 
         return
       case 'close':
@@ -219,8 +211,8 @@ export async function attachRuntimeTunnel(
       .catch(() => {})
   }, heartbeatMs)
 
-  logEvent('info', 'agent.local_runtime.tunnel_opened', { user_id: userId, device_id: deviceId })
-  openTunnels++
+  logEvent('info', 'agent.local_runtime.tunnel_opened', { ...ids, client })
+  heldTunnels.add(shut)
 
   return {
     receive(raw) {
@@ -230,8 +222,7 @@ export async function attachRuntimeTunnel(
       if (!parsed.success) {
         // Paths only: the frame is the computer's own data.
         logEvent('warn', 'agent.local_runtime.frame_rejected', {
-          user_id: userId,
-          device_id: deviceId,
+          ...ids,
           issues: parsed.error.issues.map((issue) => issue.path.join('.')).join(', '),
         })
 
@@ -251,9 +242,11 @@ export async function attachRuntimeTunnel(
         case 'status': {
           const reported = frame.status
 
+          const recoveredModels = modelCatalogRecovered(status, reported)
+
           status = reported
-          // Only a changed agent list is written, not every status report.
-          const agents = JSON.stringify(reportedAgents(reported))
+          // Publish a recovered catalog before the picker reads it back.
+          const agents = reportedAgentsKey(reported)
 
           if (deps.recordAgents && agents !== recorded) {
             const record = deps.recordAgents
@@ -265,7 +258,7 @@ export async function attachRuntimeTunnel(
               .catch(() => {
                 recorded = undefined
               })
-          }
+          } else if (recoveredModels) void refreshPresence()
           break
         }
         case 'pong': // Answers the heartbeat; it counts as liveness like every other frame.

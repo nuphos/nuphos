@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 
 import { t } from '../../i18n'
 import { favoriteSessionId } from '../../lib/sidebarPinnedChats'
+import { gutterDot } from '../../lib/subAgentState'
 import { SIDEBAR_ITEM_SHORTCUTS } from '../../lib/teamOverviewNav'
 import {
   SIDEBAR_GROUP_GAP_CLASS,
@@ -19,7 +20,6 @@ import { FoldedStatus } from './folded-status'
 import { NestedRowBody } from './nest-guides'
 import { SidebarSectionSkeleton } from './parts'
 import { RowDetail } from './row-detail'
-import { rowNote } from './row-note'
 import { SessionRowSurface } from './SessionRowSurface'
 import { SidebarSectionHeading } from './SidebarSectionHeading'
 import { isSidebarItemActive } from './types'
@@ -49,7 +49,7 @@ type SectionListProps = {
 function foldLabel(item: Item, folded: boolean): string {
   if (item.project) return folded ? t('Expand') : t('Collapse')
 
-  return folded ? t('Show sub-agents') : t('Hide sub-agents')
+  return folded ? t('Show sub-tasks') : t('Hide sub-tasks')
 }
 
 export function SidebarSectionList({
@@ -111,7 +111,7 @@ export function SidebarSectionList({
                     ) : (
                       folds(section)
                         .nest()
-                        .map(({ item, trail, hasChildren, hidden, done }) => {
+                        .map(({ item, trail, hasChildren, hidden }) => {
                           const Icon = item.icon
                           const leading = item.iconNode ?? (Icon && <SidebarNavIcon icon={Icon} />)
                           const isActive =
@@ -160,9 +160,11 @@ export function SidebarSectionList({
                                 folds(section).toggleFold(item.key)
                               }}
                               className={clsx(
-                                'flex-shrink-0 inline-flex items-center justify-center w-5 h-5 rounded text-tertiary hover:text-main hover:bg-[var(--sidebar-overlay-hover)]',
-                                // Always in flow so the row never reflows; shown at rest only when folded.
-                                !folded && 'invisible group-hover:visible',
+                                'flex-shrink-0 items-center justify-center w-5 h-5 rounded text-primary/[.28] hover:text-main hover:bg-[var(--sidebar-overlay-hover)]',
+                                // Hidden controls take no width; folded rows keep their disclosure visible.
+                                folded
+                                  ? 'inline-flex'
+                                  : 'hidden group-hover:inline-flex group-focus-within:inline-flex',
                               )}
                             >
                               {folded ? (
@@ -210,10 +212,9 @@ export function SidebarSectionList({
                                 }}
                                 label={item.label}
                                 preview={twoLine ? (item.previewNode ?? item.preview) : undefined}
-                                labelShimmer={item.labelShimmer}
                                 time={twoLine ? item.time : undefined}
                                 animateLabel={chatRow}
-                                note={rowNote(item, done, folds(section))}
+                                note={item.note}
                                 badge={item.badge}
                                 trailing={
                                   <>
@@ -235,6 +236,7 @@ export function SidebarSectionList({
                                 }
                                 icon={leading ?? null}
                                 revealDetail={Boolean(item.description)}
+                                dot={gutterDot(item, hidden)}
                               />
                               <RowDetail item={item} />
                             </SessionRowSurface>
@@ -249,10 +251,9 @@ export function SidebarSectionList({
                           return rowSessionId ? (
                             <div
                               key={item.key}
-                              data-task-reflow-key={item.task && !item.bot ? item.key : undefined}
+                              data-task-reflow-key={item.key}
                               className={clsx(
                                 't-collapse t-sidebar-session t-stagger relative transition-opacity duration-150',
-                                item.task && !item.bot && !item.botNested && 't-task-row',
                                 item.taskDivider && 'mt-2 border-t border-line-control/60 pt-2',
                                 archivingIds.has(rowSessionId) ? 'is-hiding' : 'is-shown',
                               )}

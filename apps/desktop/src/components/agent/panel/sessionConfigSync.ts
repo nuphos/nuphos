@@ -32,9 +32,23 @@ export class SessionConfigSync {
   private slowTimer?: ReturnType<typeof setTimeout>
 
   private transport: Transport
+  private heldKey?: string
+  private storage: () => Storage
 
-  constructor(transport: Transport) {
+  /** `heldKey` keeps a pick held during a reply across a restart (#5623). */
+  constructor(transport: Transport, heldKey?: string, storage: () => Storage = () => localStorage) {
     this.transport = transport
+    this.heldKey = heldKey
+    this.storage = storage
+    if (heldKey)
+      try {
+        const queued = JSON.parse(storage().getItem(heldKey) ?? 'null') as
+          SessionConfigSelection[] | null
+
+        if (Array.isArray(queued) && queued.length) this.snapshot = { ...INITIAL, queued }
+      } catch {
+        /* Storage is optional. */
+      }
   }
 
   getSnapshot = () => this.snapshot
@@ -46,6 +60,13 @@ export class SessionConfigSync {
 
   private publish(patch: Partial<ConfigSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch }
+    if (this.heldKey && 'queued' in patch)
+      try {
+        if (patch.queued) this.storage().setItem(this.heldKey, JSON.stringify(patch.queued))
+        else this.storage().removeItem(this.heldKey)
+      } catch {
+        /* Storage is optional. */
+      }
     for (const listener of this.listeners) listener()
   }
 

@@ -4,7 +4,9 @@ enum MarkdownImagesTests {
     static func run() {
         leavesTextWithoutImagesWhole()
         splitsAroundImageLines()
+        splitsLabelledImageLines()
         keepsInlineAndFencedImages()
+        recognisesCitedReplyFiles()
         print("Markdown images passed")
     }
 
@@ -27,6 +29,19 @@ enum MarkdownImagesTests {
         ], "got \(segments)")
     }
 
+    /// A label may lead the images on a line, as in `A1 ![](design) ![](build)`.
+    private static func splitsLabelledImageLines() {
+        let text = "Design left, build right.\n\nA1 ![](\(shot.absoluteString)) ![](\(shot.absoluteString))\n\n- A2 ![b](\(shot.absoluteString))"
+        let segments = MarkdownImages.segments(of: text)
+        precondition(segments == [
+            .markdown("Design left, build right.\n\nA1"),
+            .image(shot, alt: ""),
+            .image(shot, alt: ""),
+            .markdown("\n- A2"),
+            .image(shot, alt: "b"),
+        ], "got \(segments)")
+    }
+
     private static func keepsInlineAndFencedImages() {
         for text in [
             "See ![x](\(shot.absoluteString)) here.",
@@ -36,5 +51,15 @@ enum MarkdownImagesTests {
         ] {
             precondition(MarkdownImages.segments(of: text) == [.markdown(text)], text)
         }
+    }
+
+    private static func recognisesCitedReplyFiles() {
+        let id = "0123456789abcdef01234567"
+        precondition(MarkdownImages.replyGroupId(URL(string: "https://nuphos.ai/_reply-images/\(id)")!) == id)
+        precondition(MarkdownImages.replyGroupId(shot) == nil)
+        precondition(MarkdownImages.replyGroupId(URL(string: "https://example.com/_reply-images/\(id)")!) == nil)
+        precondition(MarkdownImages.replyGroupId(URL(string: "https://nuphos.ai/_reply-images/abc")!) == nil)
+        precondition(MarkdownImages.replyGroupId(URL(string: "https://nuphos.ai/_reply-images/\(id)/x")!) == nil)
+        precondition(MarkdownImages.cites("See ![shot](https://nuphos.ai/_reply-images/\(id))", groupId: id))
     }
 }

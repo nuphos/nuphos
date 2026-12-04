@@ -12,13 +12,12 @@ export function appendAwsRoleLines(lines: string[], awsRoles: Options['awsRoles'
   if (awsRoles.length === 0) return
   lines.push('', 'AWS roles:')
   for (const role of awsRoles) {
-    const accountBase = `https://nuphos.ai/teams/${encodeURIComponent(teamId)}/infra/aws/${encodeURIComponent(role.accountId)}`
     const accountLabel = role.accountAlias
       ? `${role.accountAlias} (${role.accountId})`
       : role.accountId
 
     lines.push(
-      `- accountId=${role.accountId}; roleId=${role.roleId}; roleArn=${role.roleArn}; accountLabel=${accountLabel}; setupCommand="bash skills/aws/scripts/setup-credentials.sh ${teamId} ${role.accountId} us-east-1 ${role.roleId}"; guiLinks={account:"${accountBase}", eksClusters:"${accountBase}/eks-clusters", ecsClusters:"${accountBase}/ecs-clusters", s3Buckets:"${accountBase}/s3-buckets"}; guiTemplates={eksCluster:"${accountBase}/clusters/<region>/<clusterName>", ecsServices:"${accountBase}/ecs-clusters/<region>/<clusterName>/services", ecsTasks:"${accountBase}/ecs-clusters/<region>/<clusterName>/tasks", ecsInfrastructure:"${accountBase}/ecs-clusters/<region>/<clusterName>/infrastructure", ecsMetrics:"${accountBase}/ecs-clusters/<region>/<clusterName>/metrics", s3Bucket:"${accountBase}/s3-buckets/<bucket>"}`,
+      `- accountId=${role.accountId}; roleId=${role.roleId}; roleArn=${role.roleArn}; accountLabel=${accountLabel}; setupCommand="bash skills/aws/scripts/setup-credentials.sh ${teamId} ${role.accountId} us-east-1 ${role.roleId}"`,
     )
   }
 }
@@ -31,30 +30,21 @@ export function appendGcpServiceAccountLines(
   if (gcpServiceAccounts.length === 0) return
   lines.push('', 'GCP service accounts:')
   for (const account of gcpServiceAccounts) {
-    const projectBase = `/teams/${teamId}/gcp-projects/${account.projectId}`
-    const guiBase = `https://nuphos.ai/teams/${encodeURIComponent(teamId)}/infra/gcp/${encodeURIComponent(account.projectId)}`
-
     lines.push(
-      `- projectId=${account.projectId}; serviceAccountId=${account.serviceAccountId}; serviceAccountEmail=${account.serviceAccountEmail}; setupCommand="bash skills/gcloud/scripts/setup-credentials.sh ${teamId} ${account.projectId} ${account.serviceAccountId}"; firebaseProjectEndpoint="${projectBase}/firebase/project"; firebaseAppsEndpoint="${projectBase}/firebase/apps"; gceInstancesEndpoint="${projectBase}/gce-instances"; clustersEndpoint="${projectBase}/clusters"; vpcsEndpoint="${projectBase}/vpcs"; firewallsEndpoint="${projectBase}/firewalls"; guiLinks={gceInstances:"${guiBase}/gce-instances"}; guiTemplates={gceSsh:"${guiBase}/gce/<region>/instances/<instanceName>/ssh"}`,
+      `- projectId=${account.projectId}; serviceAccountId=${account.serviceAccountId}; serviceAccountEmail=${account.serviceAccountEmail}; setupCommand="bash skills/gcloud/scripts/setup-credentials.sh ${teamId} ${account.projectId} ${account.serviceAccountId}"`,
     )
   }
 }
 
-export function appendOnpremClusterLines(
-  lines: string[],
-  clusters: Options['onpremClusters'],
-  teamId: string,
-) {
+export function appendOnpremClusterLines(lines: string[], clusters: Options['onpremClusters']) {
   if (clusters.length === 0) return
   lines.push(
     '',
     'On-prem Kubernetes clusters (each is a context in the kubeconfig `get_kubeconfig` returns; use its contextName):',
   )
   for (const cluster of clusters) {
-    const guiBase = `https://nuphos.ai/teams/${encodeURIComponent(teamId)}/k8s/onprem/${encodeURIComponent(cluster.clusterId)}/onprem/${encodeURIComponent(cluster.clusterId)}/workloads/pods`
-
     lines.push(
-      `- clusterId=${cluster.clusterId}; label=${safePromptField(cluster.label)}; contextName=${cluster.contextName}; guiLinks={cluster:"${guiBase}"}`,
+      `- clusterId=${cluster.clusterId}; label=${safePromptField(cluster.label)}; contextName=${cluster.contextName}`,
     )
   }
 }
@@ -81,7 +71,7 @@ export function appendLinodeAccountLines(
   lines.push('', 'Linode accounts:')
   for (const account of linodeAccounts) {
     lines.push(
-      `- accountId=${account.accountId}; label=${account.label}; setupCommand="bash skills/linode/scripts/setup-credentials.sh ${teamId} ${account.accountId}"; instancesEndpoint="/teams/${teamId}/linode-accounts/${account.accountId}/instances"; lkeClustersEndpoint="/teams/${teamId}/linode-accounts/${account.accountId}/lke-clusters"`,
+      `- accountId=${account.accountId}; label=${account.label}; setupCommand="bash skills/linode/scripts/setup-credentials.sh ${teamId} ${account.accountId}"`,
     )
   }
 }
@@ -95,7 +85,7 @@ export function appendHetznerAccountLines(
   lines.push('', 'Hetzner accounts:')
   for (const account of hetznerAccounts) {
     lines.push(
-      `- accountId=${account.accountId}; label=${account.label}; setupCommand="bash skills/hetzner/scripts/setup-credentials.sh ${teamId} ${account.accountId}"; serversEndpoint="/teams/${teamId}/hetzner-accounts/${account.accountId}/servers"`,
+      `- accountId=${account.accountId}; label=${account.label}; setupCommand="bash skills/hetzner/scripts/setup-credentials.sh ${teamId} ${account.accountId}"`,
     )
   }
 }
@@ -111,7 +101,7 @@ export function appendTencentAccountLines(
     const label = safePromptField(account.label)
 
     lines.push(
-      `- accountId=${account.accountId}; label=${label}; roleArn=${account.roleArn}; setupCommand="bash skills/tencent/scripts/setup-credentials.sh ${teamId} ${account.accountId}"; clustersEndpoint="/teams/${teamId}/tencent-accounts/${account.accountId}/clusters"; cvmInstancesEndpoint="/teams/${teamId}/tencent-accounts/${account.accountId}/cvm-instances"`,
+      `- accountId=${account.accountId}; label=${label}; roleArn=${account.roleArn}; setupCommand="bash skills/tencent/scripts/setup-credentials.sh ${teamId} ${account.accountId}"`,
     )
   }
 }
@@ -127,7 +117,7 @@ export function appendAliyunAccountLines(
     const label = safePromptField(account.label)
 
     lines.push(
-      `- accountId=${account.accountId}; label=${label}; roleArn=${account.roleArn}; setupCommand="bash skills/aliyun/scripts/setup-credentials.sh ${teamId} ${account.accountId}"; clustersEndpoint="/teams/${teamId}/aliyun-accounts/${account.accountId}/clusters"; ecsInstancesEndpoint="/teams/${teamId}/aliyun-accounts/${account.accountId}/ecs-instances"; swasInstancesEndpoint="/teams/${teamId}/aliyun-accounts/${account.accountId}/swas-instances"`,
+      `- accountId=${account.accountId}; label=${label}; roleArn=${account.roleArn}; setupCommand="bash skills/aliyun/scripts/setup-credentials.sh ${teamId} ${account.accountId}"`,
     )
   }
 }
@@ -143,7 +133,7 @@ export function appendVolcengineAccountLines(
     const label = safePromptField(account.label)
 
     lines.push(
-      `- accountId=${account.accountId}; label=${label}; roleTrn=${account.roleTrn}; setupCommand="bash skills/volcengine/scripts/setup-credentials.sh ${teamId} ${account.accountId}"; clustersEndpoint="/teams/${teamId}/volcengine-accounts/${account.accountId}/clusters"; ecsInstancesEndpoint="/teams/${teamId}/volcengine-accounts/${account.accountId}/ecs-instances"`,
+      `- accountId=${account.accountId}; label=${label}; roleTrn=${account.roleTrn}; setupCommand="bash skills/volcengine/scripts/setup-credentials.sh ${teamId} ${account.accountId}"`,
     )
   }
 }
@@ -159,7 +149,7 @@ export function appendAzureAccountLines(
     const label = safePromptField(account.label)
 
     lines.push(
-      `- accountId=${account.accountId}; label=${label}; subscriptionId=${account.subscriptionId}; setupCommand="bash skills/azure/scripts/setup-credentials.sh ${teamId} ${account.accountId}"; clustersEndpoint="/teams/${teamId}/azure-accounts/${account.accountId}/clusters"`,
+      `- accountId=${account.accountId}; label=${label}; subscriptionId=${account.subscriptionId}; setupCommand="bash skills/azure/scripts/setup-credentials.sh ${teamId} ${account.accountId}"`,
     )
   }
 }
@@ -189,7 +179,7 @@ export function appendBetterStackIntegrationLines(
   lines.push('', 'Better Stack integrations:')
   for (const integration of betterStackIntegrations) {
     lines.push(
-      `- integrationId=${integration.integrationId}; label=${integration.label}; hasUptimeApiToken=${String(integration.hasUptimeApiToken)}; hasTelemetryApiToken=${String(integration.hasTelemetryApiToken)}; setupCommand="bash skills/betterstack/scripts/setup-credentials.sh ${teamId} ${integration.integrationId}"; monitorsEndpoint="/teams/${teamId}/betterstack-integrations/${integration.integrationId}/uptime/monitors"; sourcesEndpoint="/teams/${teamId}/betterstack-integrations/${integration.integrationId}/telemetry/sources"; collectorsEndpoint="/teams/${teamId}/betterstack-integrations/${integration.integrationId}/telemetry/collectors"`,
+      `- integrationId=${integration.integrationId}; label=${integration.label}; hasUptimeApiToken=${String(integration.hasUptimeApiToken)}; hasTelemetryApiToken=${String(integration.hasTelemetryApiToken)}; setupCommand="bash skills/betterstack/scripts/setup-credentials.sh ${teamId} ${integration.integrationId}"`,
     )
   }
 }
@@ -200,15 +190,17 @@ export function appendUptimeKumaInstanceLines(
   teamId: string,
 ) {
   if (uptimeKumaInstances.length === 0) return
-  lines.push('', 'Uptime Kuma instances:')
+  lines.push(
+    '',
+    'Uptime Kuma instances (GET/POST monitorsEndpoint; PATCH/DELETE monitorsEndpoint/<monitorId>; POST monitorsEndpoint/<monitorId>/pause or /resume):',
+  )
   for (const instance of uptimeKumaInstances) {
     const base = `/teams/${teamId}/uptime-kuma-instances/${instance.instanceId}`
-    const guiBase = `https://nuphos.ai/teams/${encodeURIComponent(teamId)}/infra/uptime-kuma/${encodeURIComponent(instance.instanceId)}`
     const label = safePromptField(instance.label)
     const baseUrl = safePromptField(instance.baseUrl)
 
     lines.push(
-      `- instanceId=${instance.instanceId}; label=${label}; baseUrl=${baseUrl}; authType=${instance.authType}; monitorsEndpoint="${base}/monitors"; monitorEndpointTemplate="${base}/monitors/<monitorId>"; createMonitor="POST ${base}/monitors"; updateMonitor="PATCH ${base}/monitors/<monitorId>"; pauseMonitor="POST ${base}/monitors/<monitorId>/pause"; resumeMonitor="POST ${base}/monitors/<monitorId>/resume"; deleteMonitor="DELETE ${base}/monitors/<monitorId>"; guiLinks={monitors:"${guiBase}/monitors"}`,
+      `- instanceId=${instance.instanceId}; label=${label}; baseUrl=${baseUrl}; authType=${instance.authType}; monitorsEndpoint="${base}/monitors"`,
     )
   }
 }

@@ -16,6 +16,8 @@ export type Team = {
   createdAt?: string
   isOwner?: boolean
   role?: TeamRole
+  /** Whether the signed-in member's email is on a public provider, so its domain can't be allowed. */
+  viewerEmailDomainPublic?: boolean
   billing?: TeamBillingSummary
 }
 
@@ -115,6 +117,17 @@ export async function getAgentStats(teamId: string, query: AgentStatsQuery): Pro
   return call(
     'GET',
     `/teams/${encodeURIComponent(teamId)}/agent-stats?${new URLSearchParams(query).toString()}`,
+  )
+}
+
+/** Team token usage grouped by one dimension and/or a time bucket; members get only their own. */
+export async function queryTeamUsage(
+  teamId: string,
+  query: Record<string, string>,
+): Promise<unknown> {
+  return call(
+    'GET',
+    `/teams/${encodeURIComponent(teamId)}/usage/query?${new URLSearchParams(query).toString()}`,
   )
 }
 

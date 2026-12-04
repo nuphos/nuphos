@@ -26,6 +26,7 @@ import ai.nuphos.android.session.PlansStore
 import ai.nuphos.android.ui.home.HomeRoute
 import ai.nuphos.android.ui.login.LoginScreen
 import ai.nuphos.android.ui.login.SplashScreen
+import ai.nuphos.android.ui.onboarding.MobileOnboardingEntry
 
 @Composable
 fun NuphosRoot(auth: AuthSession) {
@@ -38,7 +39,6 @@ fun NuphosRoot(auth: AuthSession) {
             app.pushNotifications.sync(auth.user?.id, auth.token, auth.aiAllowed)
         notifications.onIdentity(auth.user?.id, auth.state is AuthSession.State.SignedOut)
         auth.user?.id?.let { app.incomingShares.bindAccount(it) }
-        if (auth.state is AuthSession.State.SignedIn && auth.aiAllowed) host?.requestNotificationPermission()
     }
     CompositionLocalProvider(LocalAuthSession provides auth) {
         // A request that needs a recent code waits on this dialog (data/StepUp.kt).
@@ -64,7 +64,15 @@ fun NuphosRoot(auth: AuthSession) {
                     "login" -> LoginScreen()
                     else -> {
                         val user = (auth.state as? AuthSession.State.SignedIn)?.user
-                        if (user != null && key == "home" && auth.aiAllowed) SignedInHost(user, auth.token.orEmpty())
+                        if (user != null && key == "home" && auth.aiAllowed) {
+                            val token = auth.token.orEmpty()
+                            // A new Nuphos Cloud account takes the cloud tour first (#5679).
+                            MobileOnboardingEntry(user, token, currentToken = { auth.token }, onSignOut = { auth.signOut() }) {
+                                // Asked once Home shows, so the system prompt never covers the cloud tour.
+                                LaunchedEffect(Unit) { host?.requestNotificationPermission() }
+                                SignedInHost(user, token)
+                            }
+                        }
                         // Outgoing Home must never turn into a consent form during the fade.
                         else if (user != null && key == "consent" && auth.consentVersion == AccountApi.AI_CONSENT_VERSION) ConsentScreen(user)
                         else if (user != null && key == "consent-recovery") ConsentRecoveryScreen(user)

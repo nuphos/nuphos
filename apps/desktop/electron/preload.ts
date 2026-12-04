@@ -7,6 +7,7 @@ import { bindingAccessApi } from './preload-parts/api-binding-access'
 import { browserExtensionsApi } from './preload-parts/api-browser-extensions'
 import { channelsApi } from './preload-parts/api-channels'
 import { cloudAccountsApi } from './preload-parts/api-cloud-accounts'
+import { teamOAuthApi } from './preload-parts/api-team-oauth'
 import { cloudOpsApi } from './preload-parts/api-cloud-ops'
 import { cloudflareApi } from './preload-parts/api-cloudflare'
 import { connectApi } from './preload-parts/api-connect'
@@ -17,14 +18,20 @@ import { instructionsApi } from './preload-parts/api-instructions'
 import { integrationsApi } from './preload-parts/api-integrations'
 import { k8sAppApi } from './preload-parts/api-k8s-app'
 import { localTerminalApi } from './preload-parts/api-local-terminal'
+import { figmaApi } from './preload-parts/api-figma'
+import { mcpServersApi } from './preload-parts/api-mcp-servers'
+import { supabaseApi } from './preload-parts/api-supabase'
+import { vercelApi } from './preload-parts/api-vercel'
 import { plaudApi } from './preload-parts/api-plaud'
 import { posthogApi } from './preload-parts/api-posthog'
 import { sessionAccessApi } from './preload-parts/api-session-access'
 import { sidebarGesturesApi } from './preload-parts/api-sidebar-gestures'
 import { signInSessionsApi } from './preload-parts/api-sign-in-sessions'
 import { teamApi } from './preload-parts/api-team'
+import { vaultApi } from './preload-parts/api-vault'
 import { voiceApi } from './preload-parts/api-voice'
 import { vpsApi } from './preload-parts/api-vps'
+import { webhooksApi } from './preload-parts/api-webhooks'
 import { windowSessionApi } from './preload-parts/api-window-session'
 
 const api = {
@@ -39,11 +46,15 @@ const api = {
   ...deviceApi,
   ...awsApi,
   ...cloudOpsApi,
+  ...teamOAuthApi,
   ...githubCliApi,
   ...agentApi,
   ...integrationsApi,
   ...posthogApi,
   ...plaudApi,
+  ...figmaApi,
+  ...supabaseApi,
+  ...vercelApi,
   ...vpsApi,
   ...bindingAccessApi,
   ...sessionAccessApi,
@@ -53,7 +64,10 @@ const api = {
   ...sidebarGesturesApi,
   ...connectApi,
   ...instructionsApi,
+  ...webhooksApi,
+  ...mcpServersApi,
   ...browserExtensionsApi,
+  ...vaultApi,
 }
 
 contextBridge.exposeInMainWorld('api', api)

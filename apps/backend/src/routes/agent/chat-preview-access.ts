@@ -24,7 +24,14 @@ export async function previewTurnAccess(
     })
   } catch (err) {
     release()
-    await requeueTurnQueue(userId, sessionId, prepared.carried, args.queued)
+    await requeueTurnQueue(
+      userId,
+      sessionId,
+      prepared.carried,
+      args.queued,
+      undefined,
+      !args.direct,
+    )
     await prepared.clearActiveTurn()
     throw err
   }
@@ -39,6 +46,7 @@ export function renewPreviewTurnEnv(args: PreviewChatTurnArgs, prepared: Prepare
       await previewSessionAccess(sessionId, teamId, args.actorUserId ?? userId, userId, {
         ...args.endpoint,
         ...prepared.accessOptions,
+        includeCustomMcp: false,
       })
     ).runtimeEnv
 }

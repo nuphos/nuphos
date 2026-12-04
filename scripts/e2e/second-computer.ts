@@ -12,13 +12,25 @@ import type { Stack } from './stack.ts'
 
 export const DESKTOP_DIR = resolve(import.meta.dirname, '../../apps/desktop')
 
-// It dials the backend at `apiUrl` and runs its agents from the bundle in `runtimeDir`.
+// It dials the backend at `apiUrl` and runs its agents from the bundle in `runtimeDir`. With
+// `stagedUpdate` it reports that update downloaded, as a Nuphos Desktop does; updating it stops
+// the host, which starts again on its own without one, as the Desktop opens again once installed.
 export async function startSecondComputer(
   stack: Stack,
   label: string,
   {
     apiUrl = stack.apiUrl,
     runtimeDir = join(DESKTOP_DIR, 'build', 'local-runtime', 'linux-x64'),
+    stagedUpdate = '',
+    env: extra = {},
+    prepare,
+  }: {
+    apiUrl?: string
+    runtimeDir?: string
+    stagedUpdate?: string
+    env?: Record<string, string>
+    /** Runs on the computer's home and its agent home before the host starts. */
+    prepare?: (home: string, agentHome: string) => void
   } = {},
 ) {
   const deviceId = randomUUID()
@@ -37,6 +49,7 @@ export async function startSecondComputer(
     join(agentHome, 'device-identity.json'),
     JSON.stringify({ deviceId, label, createdAt: new Date().toISOString() }),
   )
+  prepare?.(home, agentHome)
   execFileSync(
     'bun',
     [
@@ -50,22 +63,54 @@ export async function startSecondComputer(
     ],
     { cwd: DESKTOP_DIR, stdio: 'ignore' },
   )
-  const child = spawn(`computer-${label}`, ['node', host], {
-    env: {
-      HOME: home,
-      NUPHOS_AGENT_HOME: agentHome,
-      NUPHOS_LOCAL_RUNTIME_DIR: runtimeDir,
-      NUPHOS_API_URL: apiUrl,
-      NUPHOS_CLI_CONFIG: cliConfig,
-      NUPHOS_E2E_AGENT_INSTALLER: resolve(import.meta.dirname, 'fixture-install.sh'),
-    },
+  const env = {
+    HOME: home,
+    NUPHOS_AGENT_HOME: agentHome,
+    NUPHOS_LOCAL_RUNTIME_DIR: runtimeDir,
+    NUPHOS_API_URL: apiUrl,
+    NUPHOS_CLI_CONFIG: cliConfig,
+    NUPHOS_E2E_AGENT_INSTALLER: resolve(import.meta.dirname, 'fixture-install.sh'),
+    ...extra,
+  }
+  let stopped = false
+  let restarts = 0
+  let child = spawn(`computer-${label}`, ['node', host], {
+    env: stagedUpdate ? { ...env, NUPHOS_E2E_STAGED_UPDATE: stagedUpdate } : env,
   })
 
-  await until(`${label} to connect`, async () =>
-    backendLog().some(
-      (line) => line.includes('tunnel_opened') && line.includes(`"device_id":"${deviceId}"`),
-    ),
-  )
+  if (stagedUpdate)
+    child.once('exit', () => {
+      if (stopped) return
+      restarts++
+      child = spawn(`computer-${label}`, ['node', host], { env })
+    })
 
-  return { deviceId, home, stop: () => stop(child) }
+  const opened = () =>
+    backendLog().filter(
+      (line) => line.includes('tunnel_opened') && line.includes(`"device_id":"${deviceId}"`),
+    ).length
+
+  await until(`${label} to connect`, async () => opened() > 0)
+
+  return {
+    deviceId,
+    home,
+    /** How often the host stopped and started again on its own. */
+    restarts: () => restarts,
+    /** The status the host exited with, null while it runs. */
+    exitCode: () => child.exitCode,
+    stop: () => {
+      stopped = true
+
+      return stop(child)
+    },
+    /** The same computer coming back after stop(). */
+    start: async () => {
+      const before = opened()
+
+      stopped = false
+      child = spawn(`computer-${label}`, ['node', host], { env })
+      await until(`${label} to reconnect`, async () => opened() > before)
+    },
+  }
 }

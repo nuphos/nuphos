@@ -1,14 +1,16 @@
 import { ObjectId } from 'mongodb'
 
+import { AppError } from '@/lib/errors'
+import { authenticateToken, getTeamMembership } from '@/lib/identity'
+import { readAIConsent, shownConsentVersion } from '@/lib/identity/ai-consent'
+import { cliTokenDenied } from '@/lib/identity/cli-token-access'
+import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
+import { isStepUpRoute, requireRecentVerification } from '@/lib/identity/step-up'
+import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
+
 import type { NuphosTeamRole } from '@/lib/identity'
 import type { AuthVariables, TeamAuthVariables } from '@/middleware/auth/types'
 import type { MiddlewareHandler } from 'hono'
-
-import { AppError } from '@/lib/errors'
-import { authenticateToken, getTeamMembership } from '@/lib/identity'
-import { AI_CONSENT_VERSION, readAIConsent } from '@/lib/identity/ai-consent'
-import { authenticateCliToken, cliTokenDenied, isCliToken } from '@/lib/identity/cli-tokens'
-import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 
 export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
   const header = c.req.header('Authorization')
@@ -33,6 +35,10 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   const denied = limited && cliTokenDenied(limited, c.req.method, c.req.path)
 
   if (denied) throw new AppError(403, 'cli_token_forbidden', denied)
+  // CLI tokens and agent runs are exempt: minting them already took a step-up.
+  if (!limited && isStepUpRoute(c.req.method, c.req.path)) {
+    await requireRecentVerification(user.id, 'sessionId' in result ? result.sessionId : undefined)
+  }
 
   if (!ObjectId.isValid(user.id)) {
     throw new AppError(500, 'invalid_user_id', 'Nuphos returned a non-ObjectId user id')
@@ -46,7 +52,9 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
     !c.req.path.startsWith('/push/devices') &&
     !/\/(abort|cancel|cancel-runtime)$/.test(c.req.path)
   ) {
-    if (consentVersion !== AI_CONSENT_VERSION || !(await readAIConsent(user.id)).accepted) {
+    const shown = shownConsentVersion(consentVersion)
+
+    if (!shown || !(await readAIConsent(user.id, shown)).accepted) {
       throw new AppError(
         403,
         'ai_consent_required',
@@ -62,6 +70,7 @@ export const requireAuth: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   c.set('authToken', token)
   if ('sessionId' in result && result.sessionId) c.set('sessionId', result.sessionId)
   if (cliToken) c.set('cliToken', cliToken)
+  if ('agentRun' in result && result.agentRun) c.set('agentRun', true)
   if (cliToken?.teamId) return runInTokenTeamScope(cliToken.teamId, next)
   await next()
 }

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -57,6 +65,25 @@ test('a profile still starts before anyone has signed in', () => {
     const config = readFileSync(join(profile, 'config.yaml'), 'utf8')
     assert.ok(config.startsWith('gateway:\n'))
     assert.match(config, /external_dirs: \["\/workspace\/\.agents\/skills"\]/u)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("a profile reads the provider keys the user keeps in the root's .env", () => {
+  const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    mkdirSync(join(home, '.hermes'))
+    const env = join(home, '.hermes', '.env')
+    writeFileSync(env, 'OPENCODE_GO_API_KEY=sk-go-test\n')
+    const profile = hermesProfile(home, home, '/workspace')
+    assert.ok(existsSync(join(profile, '.env')), 'the profile has no .env')
+    assert.equal(readFileSync(join(profile, '.env'), 'utf8'), 'OPENCODE_GO_API_KEY=sk-go-test\n')
+    assert.equal(statSync(join(profile, '.env')).mode & 0o777, 0o600)
+    // A key removed from the root is gone from the profile the next time it starts.
+    rmSync(env)
+    hermesProfile(home, home, '/workspace')
+    assert.ok(!existsSync(join(profile, '.env')))
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

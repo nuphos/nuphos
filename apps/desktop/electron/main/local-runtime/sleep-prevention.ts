@@ -76,58 +76,57 @@ export class SleepPrevention {
   }
 }
 
-/** Only pending ACP prompts count; an idle transport/control socket does not. */
+const TASK_STREAMS = new Set(['exec', 'upload', 'download', 'terminal', 'cua'])
+
+/**
+ * A task runs while a tool stream is open or an agent is in a turn; an idle transport or control
+ * socket is neither. The turn is asked of the agents (`refresh`), never read off the tunnel's
+ * traffic: a turn outlives the stream that started it, and a reconnect resumes it with no prompt
+ * in sight (#5543).
+ */
 export class RuntimeTaskActivity {
-  private readonly streams = new Map<string, { purpose: string; prompts: Set<string | number> }>()
-  private readonly changed: () => void
-  constructor(changed: () => void) {
+  private readonly streams = new Map<string, string>()
+  private turn = false
+  private readonly changed?: () => void
+  /** Whether an agent here is in a turn; the tunnel that reaches the agents sets it. */
+  inTurn: () => Promise<boolean> = () => Promise.resolve(false)
+  constructor(changed?: () => void) {
     this.changed = changed
   }
 
   busy(): boolean {
-    return [...this.streams.values()].some(
-      (s) =>
-        ['exec', 'upload', 'download', 'terminal', 'cua'].includes(s.purpose) || s.prompts.size > 0,
-    )
+    return this.turn || [...this.streams.values()].some((purpose) => TASK_STREAMS.has(purpose))
+  }
+
+  /** Asks the agents again; `busy` keeps the answer until the next ask. */
+  async refresh(): Promise<boolean> {
+    const turn = await this.inTurn().catch(() => false)
+
+    this.update(() => {
+      this.turn = turn
+    })
+
+    return this.busy()
   }
 
   open(id: string, purpose: string): void {
-    const wasBusy = this.busy()
-
-    this.streams.set(id, { purpose, prompts: new Set() })
-    if (wasBusy !== this.busy()) this.changed()
-  }
-
-  data(id: string, raw: string, incoming: boolean): void {
-    const stream = this.streams.get(id)
-
-    if (stream?.purpose !== 'transport') return
-    try {
-      const message = JSON.parse(raw) as Record<string, unknown>
-      const key = message.id
-
-      if (typeof key !== 'string' && typeof key !== 'number') return
-      const wasBusy = this.busy()
-
-      if (incoming && message.method === 'session/prompt') stream.prompts.add(key)
-      else if (!incoming && ('result' in message || 'error' in message)) stream.prompts.delete(key)
-      if (wasBusy !== this.busy()) this.changed()
-    } catch {
-      // Non-JSON traffic is not an ACP prompt.
-    }
+    this.update(() => this.streams.set(id, purpose))
   }
 
   close(id: string): void {
-    const wasBusy = this.busy()
-
-    this.streams.delete(id)
-    if (wasBusy !== this.busy()) this.changed()
+    this.update(() => this.streams.delete(id))
   }
 
   clear(): void {
+    this.update(() => {
+      this.streams.clear()
+    })
+  }
+
+  private update(change: () => void): void {
     const wasBusy = this.busy()
 
-    this.streams.clear()
-    if (wasBusy !== this.busy()) this.changed()
+    change()
+    if (wasBusy !== this.busy()) this.changed?.()
   }
 }
