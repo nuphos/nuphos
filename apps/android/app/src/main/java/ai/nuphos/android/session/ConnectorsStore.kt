@@ -25,6 +25,7 @@ interface PersonalPendingStorage {
 }
 /** How the member's own sign-in for [provider] from [teamId] ended, until the onboarding chat takes it. */
 data class PersonalOutcome(val teamId: String, val provider: String, val result: PersonalSignIn)
+private val unavailablePersonal = PersonalCredentialTransport { _, _, _ -> throw ConnectorHttpFailure(503) }
 /** A refused sign-in reads as cancelled; any other error code as unconfirmed. */
 private fun personalErrorText(error: String) =
     if (error == "access_denied") R.string.storetext_connectors_auth_canceled else R.string.storetext_connectors_auth_unconfirmed
@@ -32,7 +33,8 @@ class ConnectorsStore(
     private val transport: ConnectorTransport,
     private val storage: ConnectorPendingStorage? = null,
     private val now: () -> Long = System::currentTimeMillis,
-    private val personal: PersonalCredentialTransport? = transport as? PersonalCredentialTransport,
+    /** The routes outside `/teams/:id`; a transport without them answers every request as unavailable. */
+    private val personal: PersonalCredentialTransport = transport as? PersonalCredentialTransport ?: unavailablePersonal,
     private val personalStorage: PersonalPendingStorage? = null,
 ) {
     enum class Phase { Idle, Loading, Loaded, Failed }
@@ -192,11 +194,10 @@ class ConnectorsStore(
     suspend fun startPersonal(provider: String, teamId: String): String? {
         if (connectingPersonal != null) return null
         personalOutcome = null
-        val api = personal ?: return failStart(teamId, provider)
         personalStarting = provider
         try {
             val response = try {
-                api.request("POST", "personal-credentials/$provider/start", JsonValue.obj("teamId" to JsonValue.Str(teamId)))
+                personal.request("POST", "personal-credentials/$provider/start", JsonValue.obj("teamId" to JsonValue.Str(teamId)))
             } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             val url = response?.get("authorizeUrl")?.stringValue?.takeIf(::validHttpUrl)
             val state = response?.get("state")?.stringValue?.takeIf(String::isNotEmpty)
@@ -245,10 +246,9 @@ class ConnectorsStore(
             return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch)))
         }
         val code = query["code"]?.takeIf(String::isNotEmpty) ?: return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_no_code)))
-        val api = personal ?: return end(PersonalSignIn.Failed(Words(R.string.storetext_connectors_auth_unconfirmed)))
         personalCompleting = value.provider
         try {
-            api.request("POST", "personal-credentials/${value.provider}/complete", JsonValue.obj("state" to JsonValue.Str(value.state), "code" to JsonValue.Str(code)))
+            personal.request("POST", "personal-credentials/${value.provider}/complete", JsonValue.obj("state" to JsonValue.Str(value.state), "code" to JsonValue.Str(code)))
             end(PersonalSignIn.Saved)
         } catch (e: CancellationException) { throw e } catch (_: Exception) {
             end(PersonalSignIn.Failed(Words(R.string.storetext_connectors_auth_unconfirmed)))

@@ -194,6 +194,7 @@ class PersonalCredentialSignInTest {
         val teamOnly = ConnectorsStore(ConnectorTransport { _, _, _, _, _ -> JsonValue.Null })
         assertNull(teamOnly.startPersonal("gmail", "team1"))
         assertEquals(PersonalSignIn.Failed("Could not start authorization. Try again."), teamOnly.personalOutcome?.result)
+        assertNull(teamOnly.connectingPersonal)
     }
 
     @Test fun onlyThePersonalReturnReachesThePersonalSignIn() {
