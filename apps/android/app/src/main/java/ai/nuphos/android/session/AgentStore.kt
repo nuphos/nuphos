@@ -292,6 +292,10 @@ class AgentStore(
     /** The Bots page: every chat, and each Bot without one yet. */
     val botsList: List<AgentConversation> get() = botsList(channels, bots)
 
+    /** The Bots the home screen widgets show (#5803): every Bots row with a Bot, no group chat. */
+    val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
+        get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()
+
     private val botPins = BotPins(
         scope = {
             selectedTeam?.id?.takeIf { !disposed && hasAiAccess() }?.let {
