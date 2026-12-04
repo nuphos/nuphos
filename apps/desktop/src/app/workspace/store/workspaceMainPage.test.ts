@@ -356,6 +356,9 @@ test('opening the Inbox after switching team stays in the new team, whatever the
 
   assert.equal(selectMainPageTab(state)?.scope.teamId, TEAM_B)
   assert.equal(selectScope(state)?.teamId, TEAM_B)
-  // The dock may now hold no tab at all; a tab it does hold must be the new team's.
-  assert.equal(selectActiveTab(state)?.scope.teamId ?? TEAM_B, TEAM_B)
+  // The old team's tab beside the page is gone; the dock holds only the new team's tabs.
+  assert.deepEqual(
+    selectBucket(state, MAIN_PAGE_DOCK_KEY).tabs.map((tab) => tab.scope.teamId),
+    [TEAM_B],
+  )
 })

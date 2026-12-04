@@ -114,12 +114,8 @@ function openMainPage(
 
     return updater && opened.activeTabId ? updateTabIn(opened, opened.activeTabId, updater) : opened
   })
-  // The page's dock outlives a team switch; a tab left there from another team would win the scope.
-  const docked = writeBucket(next, MAIN_PAGE_DOCK_KEY, (bucket) =>
-    retainTeamsIn(bucket, (id) => id === teamId),
-  )
 
-  return docked.mainPageOpen ? docked : { ...docked, mainPageOpen: true }
+  return next.mainPageOpen ? next : { ...next, mainPageOpen: true }
 }
 
 function retainTeams(
@@ -243,11 +239,15 @@ function applyAction(
         : { ...state, sessionReadOnly: action.readOnly }
     case 'switchTeam': {
       const tab = deps.createTab(action.teamId)
-      const next = writeBucket(state, action.sessionKey, (bucket) => ({
+      const reset = writeBucket(state, action.sessionKey, (bucket) => ({
         ...bucket,
         tabs: [tab],
         activeTabId: tab.id,
       }))
+      // The main page's dock outlives the switch; a tab left there from the old team would win the scope.
+      const next = writeBucket(reset, MAIN_PAGE_DOCK_KEY, (bucket) =>
+        retainTeamsIn(bucket, (id) => id === action.teamId),
+      )
 
       return { ...next, teamScope: teamScopeOf(action.teamId) }
     }
