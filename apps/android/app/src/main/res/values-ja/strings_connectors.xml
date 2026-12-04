@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">ソース管理</string>
     <string name="connectors_category_project_management">プロジェクト管理</string>
     <string name="connectors_category_document">ドキュメント</string>
+    <string name="connectors_category_design">デザイン</string>
     <string name="connectors_category_email">メール</string>
     <string name="connectors_category_messaging">メッセージング</string>
     <string name="connectors_category_other">その他</string>

@@ -50,6 +50,8 @@ const PROVIDERS: &[(&str, &str)] = &[
     ("hermes", "Hermes Agent"),
     ("dsh", "DeepSeek Harness"),
     ("pi", "Pi"),
+    ("cursor", "Cursor"),
+    ("codebuddy", "CodeBuddy"),
 ];
 /// How long a sign-in may take, from starting the agent to the browser.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -1521,9 +1523,6 @@ impl App {
     }
 
     fn choose_runtime(&mut self, runtime: Value) {
-        if self.stream.is_some() {
-            return self.notice = Some("Wait for the reply to finish before switching runtimes.".into());
-        }
         let team = self.team_id();
         if self.is_new {
             if let Some(id) = runtime["id"].as_str() {

@@ -1,0 +1,107 @@
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { MongoServerError, ObjectId } from 'mongodb'
+import { z } from 'zod'
+
+import { activeFolder, folderNotFound, lockBoardFolder } from '@/lib/agent/board-folder-placement'
+import { withTransaction } from '@/lib/db'
+import { AppError } from '@/lib/errors'
+import { parseObjectId } from '@/lib/objectid'
+import { zv } from '@/lib/validate'
+import { requireTeamRole } from '@/middleware/auth'
+import { boardFolders } from '@/models/board-folders'
+import { boards } from '@/models/boards'
+
+import type { TeamAuthVariables } from '@/middleware/auth'
+import type { BoardFolder } from '@/models/board-folders'
+
+const nameSchema = z.object({ name: z.string().trim().min(1).max(80) }).strict()
+const edit = requireTeamRole('ADMINISTRATOR', 'EDITOR')
+
+export const boardFoldersRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+
+boardFoldersRoutes.use('*', bodyLimit({ maxSize: 4096 }))
+
+function serialize(folder: BoardFolder) {
+  const { _id, name, createdAt, updatedAt } = folder
+
+  return { id: _id.toHexString(), name, createdAt, updatedAt }
+}
+
+function folderName(name: string) {
+  return { name, normalizedName: name.normalize('NFKC').toLowerCase().trim() }
+}
+
+async function withUniqueName<T>(write: () => Promise<T>) {
+  try {
+    return await write()
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11_000) {
+      throw new AppError(409, 'folder_name_conflict', 'A folder with this name already exists')
+    }
+    throw error
+  }
+}
+
+boardFoldersRoutes.get('/', async (c) => {
+  const folders = await boardFolders()
+    .find({ teamId: c.get('teamId'), active: true })
+    .sort({ normalizedName: 1 })
+    .toArray()
+
+  return c.json({ folders: folders.map(serialize) })
+})
+
+boardFoldersRoutes.post('/', edit, zv('json', nameSchema), async (c) => {
+  const now = new Date()
+  const folder: BoardFolder = {
+    _id: new ObjectId(),
+    teamId: c.get('teamId'),
+    ...folderName(c.req.valid('json').name),
+    active: true,
+    createdAt: now,
+    updatedAt: now,
+  }
+
+  await withUniqueName(() => boardFolders().insertOne(folder))
+
+  return c.json(serialize(folder), 201)
+})
+
+boardFoldersRoutes.patch('/:folderId', edit, zv('json', nameSchema), async (c) => {
+  const filter = activeFolder(c.get('teamId'), parseObjectId(c.req.param('folderId'), 'folderId'))
+  const fields = folderName(c.req.valid('json').name)
+  const folder = await withUniqueName(() =>
+    boardFolders().findOneAndUpdate(
+      filter,
+      { $set: fields, $currentDate: { updatedAt: true } },
+      { returnDocument: 'after' },
+    ),
+  )
+
+  if (!folder) throw folderNotFound()
+
+  return c.json(serialize(folder))
+})
+
+boardFoldersRoutes.delete('/:folderId', edit, async (c) => {
+  const teamId = c.get('teamId')
+  const id = parseObjectId(c.req.param('folderId'), 'folderId')
+
+  await withTransaction(async (session) => {
+    await lockBoardFolder(teamId, id, session)
+    const occupied = await boards().findOne(
+      { teamId, folderId: id.toHexString(), deletedAt: { $exists: false } },
+      { session, projection: { _id: 1 } },
+    )
+
+    if (occupied) throw new AppError(409, 'folder_not_empty', 'Move its boards before deleting')
+    await boardFolders().updateOne(
+      activeFolder(teamId, id),
+      { $set: { active: false }, $currentDate: { deletedAt: true, updatedAt: true } },
+      { session },
+    )
+  })
+
+  return c.body(null, 204)
+})

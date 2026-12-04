@@ -76,6 +76,26 @@ final class EmptyChatUITests: XCTestCase {
         try expectFitsWithKeyboard(shot: "made-a-bot-keyboard")
     }
 
+    /// A new Bot chat whose Bot is already typing its first message has started: the typing dots
+    /// show, the Bot's introduction does not.
+    func testBotTypingItsFirstMessageHidesTheIntroduction() throws {
+        try edit("GET /agent/conversations") { rows in
+            for i in rows.indices where rows[i]["sessionId"] as? String == "bot-long" {
+                rows[i]["runtimeState"] = ["schemaVersion": 2, "epoch": "empty-chat", "revision": 1,
+                                           "state": "active", "phase": "working", "channelIds": ["chat-long"]]
+            }
+        }
+        try write()
+        launch(page: "chats")
+        app.staticTexts[Self.long].firstMatch.tap()
+        XCTAssertTrue(app.collectionViews["chat.transcript"].waitForExistence(timeout: 10), "The chat did not open")
+        let typing = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label ENDSWITH %@", "is thinking")).firstMatch
+        XCTAssertTrue(typing.waitForExistence(timeout: 10), "The Bot is not shown typing")
+        shot("bot-typing-first-message")
+        XCTAssertFalse(app.otherElements["chat.empty"].exists, "The Bot's introduction shows over its first reply")
+    }
+
     /// A chat with posts has no placeholder.
     func testChatWithPostsShowsNoPlaceholder() {
         launch(page: "chats")

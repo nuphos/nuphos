@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { nuphosBridgeMcpServers } from '../image/mcp-bridge-config.mjs'
-import { currentAuthorization, relay } from '../image/mcp-http-bridge.mjs'
+import { currentAuthorization, relay, tracedRelay } from '../image/mcp-http-bridge.mjs'
 
 const guard = fileURLToPath(new URL('../image/runtime-guard.sh', import.meta.url))
 
@@ -28,8 +29,16 @@ const http = (name, value) => ({
 })
 
 test('bearer-only Nuphos MCP servers are bridged only when credential files exist', () => {
+  const proxyServer = {
+    name: 'homelab',
+    type: 'http',
+    url: 'https://backend.example/agent-sessions/conv-1/teams/team-1/mcp-servers/srv-1',
+    headers: [{ name: 'Authorization', value: 'Bearer s3cret-value' }],
+  }
   const servers = [
     http('nuphos-tools', 'Bearer spawn'),
+    http('nuphos', 'Bearer spawn'),
+    proxyServer,
     http('other', 'Basic x'),
     {
       ...http('multi', 'Bearer y'),
@@ -38,20 +47,35 @@ test('bearer-only Nuphos MCP servers are bridged only when credential files exis
   ]
 
   assert.equal(nuphosBridgeMcpServers(servers, {}, '/node'), servers)
-  const [bridged, basic, multi] = nuphosBridgeMcpServers(
+  const [bridgedTools, bridgedNuphos, homelab, basic, multi] = nuphosBridgeMcpServers(
     servers,
     { OPENAB_CREDENTIALS_DIR: '/c' },
     '/node',
   )
 
-  assert.deepEqual(bridged, {
+  assert.deepEqual(bridgedTools, {
     name: 'nuphos-tools',
     command: '/node',
     args: ['/opt/nuphos-runtime/mcp-http-bridge.mjs', 'http://backend/nuphos-tools'],
     env: [{ name: 'OPENAB_CREDENTIALS_DIR', value: '/c' }],
   })
-  assert.equal(basic, servers[1])
-  assert.equal(multi, servers[2])
+  assert.deepEqual(bridgedNuphos, {
+    name: 'nuphos',
+    command: '/node',
+    args: ['/opt/nuphos-runtime/mcp-http-bridge.mjs', 'http://backend/nuphos'],
+    env: [{ name: 'OPENAB_CREDENTIALS_DIR', value: '/c' }],
+  })
+  // Backend-proxied custom MCP servers keep HTTP/SSE directly instead of the JSON-only bridge.
+  assert.equal(homelab, servers[2])
+  assert.equal(homelab.headers[0].value, 'Bearer s3cret-value')
+  assert.equal(basic, servers[3])
+  assert.equal(multi, servers[4])
+  const [credentials] = nuphosBridgeMcpServers(
+    [http('nuphos-credentials', 'Bearer spawn')],
+    { OPENAB_CREDENTIALS_DIR: '/c' },
+    '/node',
+  )
+  assert.equal(credentials.command, '/node')
 })
 
 test('the MCP bridge authorizes every request with the token current at call time', async () => {
@@ -111,6 +135,67 @@ test('the MCP bridge turns transport and HTTP failures into JSON-RPC errors', as
     },
     { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } },
   ])
+})
+
+test('the MCP bridge answers a call whose keepalive stream ends without JSON', async () => {
+  // The backend answers a slow call 200 and sends spaces until its JSON; this one ends first.
+  const server = createServer((request, response) => {
+    request.resume()
+    request.on('end', () => {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.write(' ')
+      response.end(' ')
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const written = []
+
+  try {
+    await relay('{"jsonrpc":"2.0","id":7,"method":"tools/call"}', {
+      url: new URL(`http://127.0.0.1:${String(server.address().port)}/mcp`),
+      env: {},
+      write: (m) => written.push(m),
+    })
+  } finally {
+    server.close()
+  }
+
+  assert.deepEqual(written, [
+    { jsonrpc: '2.0', id: 7, error: { code: -32000, message: 'Nuphos MCP HTTP 200' } },
+  ])
+})
+
+test('the MCP bridge logs each call it relays by structure only', async () => {
+  const logged = []
+  const options = {
+    url: new URL('http://backend/mcp'),
+    env: {},
+    write: () => {},
+    log: (entry) => logged.push(entry),
+  }
+
+  await tracedRelay('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"x":"secret"}}', {
+    ...options,
+    post: async () => ({ status: 200, text: '{"jsonrpc":"2.0","id":1,"result":{"x":"secret"}}' }),
+  })
+  await tracedRelay('{"jsonrpc":"2.0","id":2,"method":"tools/call"}', {
+    ...options,
+    post: async () => ({ status: 401, text: '{}' }),
+  })
+  await tracedRelay('{"jsonrpc":"2.0","method":"notifications/initialized"}', {
+    ...options,
+    post: async () => ({ status: 202, text: '' }),
+  })
+
+  assert.deepEqual(
+    logged.map(({ ms: _ms, ...entry }) => entry),
+    [
+      { event: 'start', ids: [1], method: 'tools/call' },
+      { event: 'end', ids: [1], method: 'tools/call', status: 200, bytes: 48, outcome: 'answered' },
+      { event: 'start', ids: [2], method: 'tools/call' },
+      { event: 'end', ids: [2], method: 'tools/call', status: 401, bytes: 2, outcome: 'error' },
+    ],
+  )
 })
 
 test('every bash, nested ones included, reads the current conversation token', () => {

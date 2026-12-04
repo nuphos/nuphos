@@ -21,10 +21,9 @@ import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 
 @Composable
-fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> Unit, onChooseRuntime: (() -> Unit)? = null) {
+fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> Unit, onOpenDesktop: () -> Unit, onOpenConversation: (String) -> Unit, onOpenConnectors: () -> Unit, onChooseRuntime: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var open by remember(session, store.workspaceRevision) { mutableStateOf(false) }
-    var desktop by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var share by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var rename by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var archive by remember(session, store.workspaceRevision) { mutableStateOf(false) }
@@ -32,6 +31,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
     var busy by remember(session, store.workspaceRevision) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val actionFailed = stringResource(R.string.chat_action_failed_retry)
+    var dock by remember(session) { mutableStateOf(false) }
     fun perform(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -48,11 +48,15 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
     DropdownMenu(expanded = open, onDismissRequest = { open = false },
         modifier = Modifier.widthIn(min = 220.dp, max = 320.dp),
         offset = DpOffset(0.dp, 4.dp), shape = RoundedCornerShape(24.dp)) {
-        if (!session.isBot) DropdownMenuItem(text = { Text(stringResource(R.string.chat_share)) }, leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) }, enabled = session.loaded && session.loadError == null, onClick = {
+        if (session.shareable) DropdownMenuItem(text = { Text(stringResource(R.string.chat_share)) }, leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) }, enabled = session.loaded && session.loadError == null, onClick = {
             open = false
             share = true
         })
-        if (session.canOpenDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_desktop)) }, leadingIcon = { Icon(Icons.Outlined.DesktopWindows, null) }, onClick = { open = false; desktop = true })
+        if (session.canOpenDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_desktop)) }, leadingIcon = { Icon(Icons.Outlined.DesktopWindows, null) }, onClick = { open = false; onOpenDesktop() })
+        if (session.isOwner && session.canManage) DropdownMenuItem(
+            text = { Text(stringResource(R.string.chat_dock_browser_tabs)) },
+            onClick = { open = false; dock = true },
+        )
         if (session.canWatch) DropdownMenuItem(
             text = { Text(if (session.watching == true) stringResource(R.string.chat_menu_unwatch) else stringResource(R.string.chat_menu_watch)) },
             leadingIcon = { Icon(if (session.watching == true) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications, null) },
@@ -70,8 +74,8 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
                 enabled = !busy && (!session.isBot || store.canArchiveBot(session.sessionId)), onClick = { open = false; archive = true })
     }
     }
-    if (desktop) ai.nuphos.android.desktop.DesktopScreen(session, store) { desktop = false }
-    if (share && !session.isBot) {
+    if (dock && session.isOwner && session.canManage) BrowserDockDialog(session, store, onOpenDesktop, onOpenConversation, onOpenConnectors) { dock = false }
+    if (share && session.shareable) {
         val sharing = remember(session) { session.sharingState() }
         ShareSessionSheet(sharing, ConversationActions.shareUrl(session.teamId, session.sessionId)) { share = false }
     }

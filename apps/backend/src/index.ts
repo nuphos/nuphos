@@ -10,14 +10,18 @@ import { app, websocket } from '@/index-app'
 import { startBotImportCleanup } from '@/lib/agent/bot-import/cleanup'
 import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
+import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
 import { closeTunnelsForRestart } from '@/lib/agent/devices/local-runtime/holder'
-import { conversationAutoArchive } from '@/lib/agent/conversation-auto-archive'
+import {
+  conversationAutoArchive,
+  restoreStrandedBotChats,
+} from '@/lib/agent/conversation-auto-archive'
 import { assertRegistryInvariants } from '@/lib/agent/memory-slots'
 import {
   initMemoryRetentionRollup,
   shutdownMemoryRetentionRollup,
 } from '@/lib/agent/memory-slots/attribution-store'
-import { cancelOpenAgentPlans, migrateTeamPlanApprovalPolicies } from '@/lib/agent/plans'
+import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
 import { flushGuardWrites } from '@/lib/agent/run-store'
@@ -106,19 +110,19 @@ const removedTencent = await migrateLegacyTencentBindings()
 if (removedTencent > 0) {
   logEvent('info', 'backend.migration.tencent_legacy_bindings_removed', { teams: removedTencent })
 }
-// Plans gave way to decisions and connection policies (#2316). Both steps are idempotent.
-await migrateTeamPlanApprovalPolicies()
+// Plans gave way to approval decisions (#2316). Idempotent.
 const cancelledPlans = await cancelOpenAgentPlans()
 
 if (cancelledPlans > 0) {
   logEvent('info', 'backend.migration.agent_plans_cancelled', { plans: cancelledPlans })
 }
 
+await restoreStrandedBotChats()
 await backfillPersonalTokenExpiry()
 
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.
 installQueuedTurnStarter(startQueuedTurn)
-installRuntimeWake(wakeOnRuntime)
+installRuntimeWake((teamId, endpoint) => void wakeOnRuntime(teamId, endpoint))
 await dashboardRefreshScheduler.init()
 if (await initTriggerScheduler()) logEvent('info', 'backend.trigger_scheduler.ready')
 
@@ -141,6 +145,7 @@ initRuntimeMetricsSampler()
 startAgentRunStallSweeper()
 const stopBotImportCleanup = startBotImportCleanup()
 const stopFreeBoxSweep = startFreeBoxSweep()
+const stopBoxUpdateSweep = startBoxUpdateSweep()
 const stopWebhookDelivery = startWebhookDelivery()
 const stopRuntimeHandoffAdoption = startRuntimeHandoffAdoption()
 
@@ -225,6 +230,7 @@ async function shutdown(sig: string) {
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
   stopFreeBoxSweep()
+  stopBoxUpdateSweep()
   stopWebhookDelivery()
   const workersStopped = Promise.allSettled([quiesceAgentWorkers(), shutdownJournalSealer()])
 
@@ -241,9 +247,8 @@ async function shutdown(sig: string) {
     })
   }
 
-  // 3. Send computers to a ready replica (their tunnels never end on their own), then drain HTTP.
-  closeTunnelsForRestart()
-  await stopHttpWithDeadline(server, devHttpServer, shutdownBudget.httpDrainMs, workersStopped)
+  // 3. A force-paused turn keeps running, and its output comes here until this connection
+  // closes. Hand it and other carried work to a ready replica now, not after the HTTP drain.
   stopRuntimeHandoffAdoption()
   try {
     await publishRuntimeHandoffs()
@@ -251,7 +256,18 @@ async function shutdown(sig: string) {
     logError('backend.shutdown.runtime_handoff_failed', err)
   }
 
-  // 4. Flush busy-guard releases before Redis closes; the owner-lease sweep covers later ones.
+  // 4. Send computers to a ready replica (their tunnels never end on their own), then drain HTTP.
+  // The force stop waits for them too: one it cuts ends its sessions after storage is closed.
+  const tunnelsClosed = closeTunnelsForRestart()
+
+  await stopHttpWithDeadline(
+    server,
+    devHttpServer,
+    shutdownBudget.httpDrainMs,
+    Promise.all([workersStopped, tunnelsClosed]),
+  )
+
+  // 5. Flush busy-guard releases before Redis closes; the owner-lease sweep covers later ones.
   await Promise.allSettled([
     flushGuardWrites(shutdownBudget.guardFlushMs).catch((err: unknown) => {
       logError('backend.shutdown.guard_flush_failed', err, {
@@ -264,7 +280,7 @@ async function shutdown(sig: string) {
   ])
   await closeAgentWorkerQueues()
 
-  // 5. Flush exporters while storage is open, so work detached by server.stop(true) still succeeds.
+  // 6. Flush exporters while storage is open, so work detached by server.stop(true) still succeeds.
   await Promise.allSettled([
     shutdownPostHog(),
     shutdownTelemetry().catch((err: unknown) => {
@@ -272,7 +288,7 @@ async function shutdown(sig: string) {
     }),
   ])
 
-  // 6. Let transcript writes started by closed tunnels land, then close storage and exit at once.
+  // 7. Let transcript writes started by closed tunnels land, then close storage and exit at once.
   await drainAgentProducers(shutdownBudget.guardFlushMs)
   await Promise.allSettled([closeRedis(), closeDb()])
   process.exit(0)

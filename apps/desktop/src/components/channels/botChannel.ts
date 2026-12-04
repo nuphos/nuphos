@@ -2,6 +2,7 @@ import { api } from '../../api'
 import { openInApp } from '../../app/workspace/openInApp'
 import { t } from '../../i18n'
 import { pickAgentAvatar } from '../../lib/agentAvatarChoices'
+import { botReader } from '../../lib/agentUnreadSessions'
 import { emptyNavigation, pageLocationForNavigation } from '../../lib/appRoutes'
 import { botAvatarName, derivedBotAvatar } from '../../lib/botAvatars'
 import { announceChatArchived, announceChatUnarchived } from '../../lib/chatArchiveEvents'
@@ -95,15 +96,22 @@ function findBotChannel(teamId: string, botId: string): Promise<BotChat> {
 }
 
 /**
- * Opens a Bot from Bots: its chat, made the first time. A Bot archived since the
- * list was read leaves it, rather than coming back.
+ * Opens a Bot from Bots: its chat, made the first time. Only a Bot whose chat
+ * is not listed comes here, listed by its own session, so opening it reads that
+ * (#5730). A Bot archived since the list was read leaves it, rather than coming back.
  */
 export function openBotChannel(teamId: string, botId: string, open: (key: string) => void) {
+  const read = botReader(botId)
+
   findBotChannel(teamId, botId).then(
-    ({ chatId, archived }) =>
-      archived
-        ? announceChatArchived({ sessionId: botId, teamId })
-        : open(`agent-session:${chatId}`),
+    ({ chatId, archived }) => {
+      if (archived) {
+        announceChatArchived({ sessionId: botId, teamId })
+      } else {
+        open(`agent-session:${chatId}`)
+        read()
+      }
+    },
     (error: unknown) => toast.apiError(t('Failed to open task'), error),
   )
 }

@@ -3,11 +3,12 @@ import { findProposedPlanNumberForConversation } from '@/lib/agent/plans'
 import { logError } from '@/lib/observability'
 
 import { createPushAdmitter } from './admit'
-import { SESSION_ALERT_APS, apnsCredentials, sendApns } from './apns'
+import { apnsCredentials, sendApns } from './apns'
 import { sendAndroidAlert, sendAndroidBadge } from './badge'
 import { pushDeviceStore } from './devices'
 import { fcmProjectId, sendFcm, sendFcmBadge } from './fcm'
 import { sendIos } from './ios'
+import { apsSound, showingOnCard, splitByCard } from './live-activity-quiet'
 import { notificationIdentity } from './notification-identity'
 import { approvalToolName, classifyTurn, conversationTitle, outcomeBody } from './turn-outcome'
 import { watcherCanRead } from './watchers'
@@ -15,6 +16,7 @@ import { watcherCanRead } from './watchers'
 import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
 import type { PushDevice, PushDeviceStore } from './devices'
 import type { FcmRequest, FcmResponse } from './fcm'
+import type { SessionAps } from './live-activity-quiet'
 import type { PushConversation } from './notification-identity'
 import type { TurnOutcome } from './turn-outcome'
 
@@ -49,6 +51,7 @@ export type TurnNotifierDeps = {
   canRead: (conversation: PushConversation, userId: string) => Promise<boolean>
   schedule: (work: () => void, delayMs: number) => void
   now: () => number
+  onCard?: (userId: string, sessionId: string) => Promise<ReadonlySet<string>>
 }
 
 export const BADGE_DEBOUNCE_MS = 5_000
@@ -59,13 +62,14 @@ type Alert = {
   subtitle?: string
   sessionId?: string
   teamId?: string
-  aps?: Partial<typeof SESSION_ALERT_APS>
+  aps?: SessionAps
   speaker?: ReturnType<typeof notificationIdentity> // Not the conversation it opens: a Bot in a channel.
 }
 
+type Content = { text: string; quiet?: boolean } | null // quiet: see splitByCard
 type Delivery = {
   run: NotifiableRun
-  body: (conversation: PushConversation | null) => Promise<string | null> | string | null
+  body: (conversation: PushConversation | null) => Promise<Content> | Content
 }
 
 export function createTurnNotifier(deps: TurnNotifierDeps) {
@@ -112,7 +116,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
         aps: {
           alert,
           badge,
-          sound: 'default',
+          ...apsSound(aps),
           ...(sessionId ? { 'thread-id': sessionId } : {}),
           ...aps,
         },
@@ -125,11 +129,11 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
     )
   }
 
-  async function deliver({ run, body }: Delivery): Promise<void> {
+  async function deliver({ run, run: { sessionId }, body }: Delivery): Promise<void> {
     if (!deps.credentials() && !deps.fcmProject?.()) return
     const conversation = await deps.conversation(run.sessionId)
     const teamId = run.trace?.teamId ?? conversation?.teamId
-    let text: Promise<string | null> | undefined
+    let text: Promise<Content> | undefined
 
     await Promise.all(
       (conversation?.watcherIds ?? []).map(async (userId) => {
@@ -142,18 +146,11 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
 
         if (content === null || !admit(userId, run.sessionId)) return
         await run.activityRecorded
-        await alertUser(
-          userId,
-          devices,
-          {
-            title: conversationTitle(conversation),
-            body: content,
-            sessionId: run.sessionId,
-            teamId,
-            aps: SESSION_ALERT_APS,
-          },
-          conversation,
-        )
+        const push = { title: conversationTitle(conversation), body: content.text, teamId }
+        const showing = content.quiet ? deps.onCard : undefined
+
+        for (const [targets, aps] of await splitByCard(showing, userId, sessionId, devices))
+          await alertUser(userId, targets, { ...push, sessionId, aps }, conversation)
       }),
     )
   }
@@ -205,7 +202,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
           // Silence never hides approvals, errors, or plans discovered outside MCP.
           if (outcome.kind === 'finished' && !outcome.text.trim() && plan === null) return null
 
-          return outcomeBody(outcome, plan)
+          return { text: outcomeBody(outcome, plan), quiet: outcome.kind === 'finished' && !plan }
         },
       })
     },
@@ -216,7 +213,9 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
 
       await deliver({
         run,
-        body: () => outcomeBody({ kind: 'approval', ...(toolName ? { toolName } : {}) }, null),
+        body: () => ({
+          text: outcomeBody({ kind: 'approval', ...(toolName ? { toolName } : {}) }, null),
+        }),
       })
     },
     /** Asks someone to act on a conversation; it opens there only for someone who can read it. */
@@ -266,6 +265,7 @@ function defaultNotifier() {
       setTimeout(work, delayMs).unref()
     },
     now: Date.now,
+    onCard: showingOnCard,
   })
 
   return notifier

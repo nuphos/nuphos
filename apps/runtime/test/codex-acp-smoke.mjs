@@ -417,8 +417,22 @@ child.on('exit', code => process.exit(code ?? 1));
       .some((call) => call.method === 'turn/start'),
     false,
   )
+  // A resume only needs the thread, not its history. A long history in one
+  // response line can outgrow the longest string Node can read.
+  await rpc('session/resume', { ...args('actor-a'), sessionId: created.sessionId })
+  const resumeCalls = readFileSync(`${base}/requests.jsonl`, 'utf8')
+    .trim()
+    .split('\n')
+    .map(JSON.parse)
+    .filter((call) => call.method === 'thread/resume')
+
+  assert.equal(resumeCalls.at(-1).params.excludeTurns, true)
+  assert.ok(
+    resumeCalls.slice(0, -1).every((call) => !call.params.excludeTurns),
+    'a load still replays history',
+  )
   console.log(
-    'PASS pinned codex-acp 1.1.4: initialize, session/new, session/load, actor-scoped instructions/env/MCP, model/effort/fast and runtime defaults reach turn/start; model discovery reads the catalog without a prompt',
+    'PASS pinned codex-acp 1.1.4: initialize, session/new, session/load, session/resume without history, actor-scoped instructions/env/MCP, model/effort/fast and runtime defaults reach turn/start; model discovery reads the catalog without a prompt',
   )
 } finally {
   const exited = once(child, 'exit')

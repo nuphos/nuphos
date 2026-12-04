@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+
+import {
+  nuphosMcpServersDelivery,
+  patchClaudeMcpDelivery,
+} from '../image/claude-agent-acp/mcp-delivery.mjs'
+
+const version = (output) => async () => output
+
+test('a Claude Code older than 2.1.326 gets MCP servers on its command line', async () => {
+  for (const output of ['2.1.318 (Claude Code)', '2.1.325 (Claude Code)', '1.9.999 (Claude Code)'])
+    assert.deepEqual(await nuphosMcpServersDelivery(`/old/${output}`, version(output)), {
+      mcpServersDelivery: 'argv',
+    })
+})
+
+test('a current Claude Code and the bundled one keep the SDK default', async () => {
+  for (const output of [
+    '2.1.326 (Claude Code)',
+    '2.1.333 (Claude Code)',
+    '2.2.0 (Claude Code)',
+    '3.0.0 (Claude Code)',
+    'Warning: Node 22.1.0 is old\n2.1.333 (Claude Code)',
+  ])
+    assert.deepEqual(await nuphosMcpServersDelivery(`/new/${output}`, version(output)), {})
+  assert.deepEqual(await nuphosMcpServersDelivery(undefined), {})
+})
+
+test('a Claude Code whose version cannot be read falls back to the command line', async () => {
+  const fail = async () => Promise.reject(new Error('ENOENT'))
+
+  assert.deepEqual(await nuphosMcpServersDelivery('/missing/claude', fail), {
+    mcpServersDelivery: 'argv',
+  })
+  for (const output of [
+    'unknown',
+    '2.1.326-beta.1 (Claude Code)',
+    'Node 3.0.0\n2.1.318 (Claude Code)',
+  ])
+    assert.deepEqual(await nuphosMcpServersDelivery(`/odd/${output}`, version(output)), {
+      mcpServersDelivery: 'argv',
+    })
+})
+
+test('the version is read once per executable', async () => {
+  let reads = 0
+  const read = async () => (reads++, '2.1.318 (Claude Code)')
+
+  await nuphosMcpServersDelivery('/once/claude', read)
+  await nuphosMcpServersDelivery('/once/claude', read)
+  assert.equal(reads, 1)
+})
+
+test(
+  'the executable is asked for its version',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'claude-version-'))
+    const file = join(dir, 'claude')
+    writeFileSync(file, '#!/bin/sh\n[ "$1" = --version ] && echo "2.1.318 (Claude Code)"\n')
+    chmodSync(file, 0o755)
+
+    assert.deepEqual(await nuphosMcpServersDelivery(file), { mcpServersDelivery: 'argv' })
+  },
+)
+
+test('the adapter passes the delivery next to the Claude Code it starts', () => {
+  const anchor =
+    '            pathToClaudeCodeExecutable: process.env.CLAUDE_CODE_EXECUTABLE ?? (await claudeCliPath()),\n'
+  const patched = patchClaudeMcpDelivery(`const options = {\n${anchor}};\n`)
+
+  assert.match(
+    patched,
+    /claudeCliPath\(\)\),\n {12}\.\.\.\(await nuphosMcpServersDelivery\(process\.env\.CLAUDE_CODE_EXECUTABLE\)\),\n/,
+  )
+  assert.match(patched, /^async function nuphosMcpServersDelivery\(/)
+  assert.throws(() => patchClaudeMcpDelivery('const options = {};'), /executable handoff/)
+})

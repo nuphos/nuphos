@@ -31,6 +31,9 @@ object InstantAsStringSerializerNullable : KSerializer<Instant?> {
 }
 
 @Serializable
+data class ConversationWorkspace(val path: String? = null)
+
+@Serializable
 data class AgentConversation(
     val sessionId: String,
     val teamId: String? = null,
@@ -76,11 +79,16 @@ data class AgentConversation(
     /** Open `request_user_decision` questions, oldest first; list rows carry only the open ones. */
     val inputRequests: List<InputRequest>? = null,
     val botOnboarding: String? = null,
-    /** A Bot's own Tasks at work or waiting on someone, counted for anyone who can see the Bot (#4270). */
-    val tasks: TaskCounts? = null,
+    /** A Bot's standing instructions, in full; its owner rewrites them in Bot details (#4084). */
+    val instructions: String? = null,
+    /** The folder a Task works in; Tasks group under it as projects, as on Desktop and iOS. */
+    val workspace: ConversationWorkspace? = null,
 ) {
     @Transient
     val id: String get() = sessionId
+
+    /** A project row on Tasks, which stands for a folder rather than a conversation. */
+    val isProject: Boolean get() = sessionId.startsWith(ai.nuphos.android.session.ConversationNesting.PROJECT_PREFIX)
 
     val displayTitle: String
         get() = title.ifEmpty { firstMessage.ifEmpty { Words(R.string.convtext_untitled_task) } }
@@ -132,9 +140,6 @@ data class AgentConversation(
     data class TokenUsage(val costUsd: Double? = null)
 
     @Serializable
-    data class TaskCounts(val running: Int = 0, val waiting: Int = 0)
-
-    @Serializable
     data class ActivitySource(
         val origin: String,
         val linkedSlackThread: Boolean? = null,
@@ -180,7 +185,11 @@ data class InputRequest(
     val questions: List<DecisionQuestion>? = null,
     /** ISO time its owner snoozed it until: out of their Inbox till then, still open where it was asked. */
     val snoozedUntil: String? = null,
+    val desktop: ComputerDesktop? = null,
 )
+
+@Serializable
+data class ComputerDesktop(val deviceId: String, val display: Int, val title: String)
 
 /** One input of a card that asks for a web form's details: its file name and what the person reads. */
 @Serializable
@@ -224,6 +233,8 @@ data class AgentConversationDetail(
     val isOwner: Boolean? = null,
     val canManage: Boolean? = null,
     val canArchive: Boolean? = null,
+    /** Whether Share is offered: never on a Bot or a Task an agent opened. Null from an older server. */
+    val shareable: Boolean? = null,
     val canCancelRun: Boolean? = null,
     val canRespondToRun: Boolean? = null,
     val agentRuntime: String? = null,
@@ -266,14 +277,6 @@ data class AgentConversationDetail(
         @Serializable(with = InstantAsStringSerializer::class) val at: Instant,
         val text: String,
         val kind: String? = null,
-        /** `agent_reply_failed`: the agent that could not reply, for Retry and Switch agent. */
-        val agentId: String? = null,
-        /** `agent_reply_failed`: `usage_limit`, `auth` or `offline` when the agent itself was the cause, else `other`. */
-        val cause: String? = null,
-        /** `agent_reply_failed`: when an agent out of usage gets it back. */
-        @Serializable(with = InstantAsStringSerializer::class) val resetsAt: Instant? = null,
-        /** `agent_reply_failed`: where the account's holder verifies it, when its provider holds it until they do. */
-        val verifyUrl: String? = null,
     )
     @Serializable
     data class ActiveRun(

@@ -7,7 +7,7 @@ import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-s
 import { registry, sessionsByConversation } from './agent-chat-registry'
 import { runClaudeCodePreviewPrompt } from './agent-chat-runtime'
 import { agentHostAway } from './openab-acp-connect'
-import { OpenAbRpcError } from './openab-acp-errors'
+import { OpenAbConnectionLostError, OpenAbRpcError } from './openab-acp-errors'
 import { classifyPreviewInterruption } from './preview-transcript'
 import { OpenAbTimeoutError, RuntimeStateProbeError, turnDiagnostics } from './turn-diagnostics'
 
@@ -24,7 +24,6 @@ let sendAllowed = true
 let phase: string | undefined
 let phaseAfterLoad: string | undefined
 let loaded = false
-let loadedPrompt: string | undefined
 let prompted: string | undefined
 let promptError: Error | undefined
 let probeError: Error | undefined
@@ -33,8 +32,7 @@ const replacement = {
   getSessionExecutionState: () => {
     throw new Error('Session is not attached to this connection')
   },
-  loadSession: async (_id: string, _cwd: string, _servers: unknown, prompt?: string) => {
-    loadedPrompt = prompt
+  loadSession: async () => {
     calls.push('load')
     loaded = true
 
@@ -158,6 +156,15 @@ test('a busy runtime is rejected without loading or prompting a replacement sock
   expect(calls).toEqual(['observe-control'])
 })
 
+test('a busy runtime refuses on a replica that never held the session without resuming it there (#4540)', async () => {
+  // Resuming here would take the running turn's output from the replica running it.
+  sessionsByConversation.delete('team:conversation')
+  sendAllowed = false
+  await expect(run()).rejects.toMatchObject({ code: 'runtime_not_accepting_message' })
+  expect(calls).toEqual(['observe-control'])
+  expect(sessionsByConversation.has('team:conversation')).toBe(false)
+})
+
 test('the runtime refusing the prompt because another turn won the race is the same refusal', async () => {
   promptError = new OpenAbRpcError('Session busy: a prompt is already in progress', -32001)
   await expect(run()).rejects.toMatchObject({ status: 409, code: 'runtime_not_accepting_message' })
@@ -249,29 +256,38 @@ test('a refused turn leaves the durable mark for the turn that lands', async () 
   expect(workLost).toBe('session_lost')
 })
 
-test('changed identity instructions reload an already attached session before prompting', async () => {
+// Agents keep the system prompt their session started with, so a reload could not deliver it.
+test('a changed system prompt alone does not reload an attached session', async () => {
   const session = sessionsByConversation.get('team:conversation')!
 
   session.client = replacement
   session.contextDeliveredAt = Date.now()
   session.systemPrompt = 'old identity instructions'
+  loaded = true
   expect(await run('new identity instructions')).toEqual({ stopReason: 'end_turn' })
-  expect(calls).toEqual(['observe-control', 'load', 'prompt'])
-  expect(loadedPrompt).toBe('new identity instructions')
+  expect(calls).toEqual(['observe-control', 'prompt'])
 })
 
-test('a state check that times out fails as an agent host away, which the queue waits out for its grace', async () => {
-  probeError = new OpenAbTimeoutError(
-    'OpenAB ACP _openab/session/state timed out',
-    'call-deadline',
-    3000,
-  )
-  const failure = await run().catch((cause: unknown) => cause)
+// A connection that closes is no answer either: the replica holding the tunnel restarted (#5370).
+for (const [name, error] of [
+  [
+    'times out',
+    new OpenAbTimeoutError('OpenAB ACP _openab/session/state timed out', 'call-deadline', 3000),
+  ],
+  [
+    'loses its connection',
+    new OpenAbConnectionLostError('The computer running this agent disconnected'),
+  ],
+] as const) {
+  test(`a state check that ${name} fails as an agent host away, which the queue waits out for its grace`, async () => {
+    probeError = error
+    const failure = await run().catch((cause: unknown) => cause)
 
-  expect(agentHostAway(failure)).toBe(true)
-  // Nothing reached the agent, so sending it again cannot run it twice.
-  expect(calls).toEqual(['observe-control'])
-})
+    expect(agentHostAway(failure)).toBe(true)
+    // Nothing reached the agent, so sending it again cannot run it twice.
+    expect(calls).toEqual(['observe-control'])
+  })
+}
 
 for (const [name, error, diagnostics] of [
   ['invalid snapshot', new Error('Invalid runtime execution snapshot'), { source: 'unknown' }],

@@ -3,16 +3,25 @@ import { EventEmitter } from 'node:events'
 import { before, mock, test } from 'node:test'
 
 import type { BrowserCall } from './browser-stream.ts'
-import type { runBrowserCall as RunBrowserCall } from './browser-tabs.ts'
+import type {
+  opensHiddenPopups as OpensHiddenPopups,
+  runBrowserCall as RunBrowserCall,
+} from './browser-tabs.ts'
 
 const app = new EventEmitter()
 const browserSession = {}
-/** window-session.ts's flag: set by before-quit, and by an update restart before it. */
-let appQuitting = false
 /** The hand-backs the app reported to the server: route and body. */
 const handBacks: { route: string; body: unknown }[] = []
 const windows: Window[] = []
+/** The main process's IPC listeners, by channel. */
+const ipc = new Map<string, (event: unknown, ...args: unknown[]) => void>()
+/** The dock tabs `show` focused, and the ones the agent closed. */
+const focused: unknown[] = []
+const closedDockTabs: unknown[] = []
+/** The app window the user last focused, whose dock takes an agent's tabs. */
+let appWindow: Window | null = null
 let runBrowserCall: typeof RunBrowserCall
+let opensHiddenPopups: typeof OpensHiddenPopups
 
 let nextId = 1
 
@@ -24,14 +33,19 @@ class Page extends EventEmitter {
   throttled = true
   /** Whether the page was painting freely when it was captured. */
   throttledAtCapture: boolean | undefined
+  /** Whether its window was too, for a dock tab's page. */
+  hostThrottledAtCapture: boolean | undefined
   /** What the page's script resolves to; never settles unless a test says so. */
   script = new Promise<unknown>(() => {})
   readonly session: unknown
-  constructor(session: unknown) {
+  readonly hostWebContents: Page | null
+  constructor(session: unknown, host: Page | null = null) {
     super()
     this.session = session
+    this.hostWebContents = host
   }
-  isDestroyed = () => false
+  destroyed = false
+  isDestroyed = () => this.destroyed
   getURL = () => this.url
   getTitle = () => ''
   isLoading = () => this.loading
@@ -42,8 +56,15 @@ class Page extends EventEmitter {
   }
   capturePage = () => {
     this.throttledAtCapture = this.throttled
+    this.hostThrottledAtCapture = this.hostWebContents?.throttled
 
-    return Promise.resolve({ isEmpty: () => false, toJPEG: () => Buffer.from('jpeg') })
+    // Two pixels in premultiplied BGRA: one the page left clear, one half-covered in red.
+    return Promise.resolve({
+      isEmpty: () => false,
+      getScaleFactors: () => [1],
+      getSize: () => ({ width: 2, height: 1 }),
+      toBitmap: () => Buffer.from([0, 0, 0, 0, 0, 0, 128, 128]),
+    })
   }
   loadURL = (url: string) => {
     this.url = url
@@ -55,23 +76,28 @@ class Page extends EventEmitter {
     this.loading = false
     this.emit('did-stop-loading')
   }
+  destroy(): void {
+    this.destroyed = true
+    this.emit('destroyed')
+  }
 }
 
 class Window extends EventEmitter {
   static readonly getAllWindows = () => windows
   visible = false
   destroyed = false
-  readonly options: Record<string, unknown> & { webPreferences: { session: unknown } }
   readonly webContents: Page
-  constructor(options: Window['options']) {
+  constructor(options: {
+    show?: boolean
+    opacity?: number
+    webPreferences?: { session?: unknown }
+  }) {
     super()
-    this.options = options
-    this.webContents = new Page(options.webPreferences.session)
+    this.webContents = new Page(options.webPreferences?.session)
     this.visible = options.show !== false
     if (typeof options.opacity === 'number') this.opacity = options.opacity
     windows.push(this)
   }
-  setTitle() {}
   isDestroyed = () => this.destroyed
   isMinimized = () => false
   restore() {}
@@ -81,31 +107,40 @@ class Window extends EventEmitter {
   }
   hide() {
     this.visible = false
+    this.emit('hide')
   }
   focus() {}
   opacity = 1
   setOpacity(opacity: number) {
     this.opacity = opacity
   }
-  showInactive() {
-    this.shownOnce = true
-  }
-  shownOnce = false
-  /** The user's close button: the window decides whether it goes. */
+  /** The user's close button. */
   close() {
-    let prevented = false
-
-    this.emit('close', {
-      preventDefault: () => {
-        prevented = true
-      },
-    })
-    if (!prevented) this.destroy()
+    this.destroy()
   }
   destroy() {
     this.destroyed = true
     this.emit('closed')
+    this.webContents.destroy()
   }
+}
+
+/** Each dock tab's page, by its workspace tab id, as the renderer opened it. */
+const dockTabs = new Map<string, Page>()
+/** The renderer calls `open` made, with the window each went to. */
+const opens: { window: Window; args: unknown[] }[] = []
+
+/** The app window's renderer: opens an agent's page in a dock tab, as `nuphosOpenAgentTab` does. */
+function ask(window: Window, fn: string, args: unknown[]) {
+  if (fn !== 'nuphosOpenAgentTab') return Promise.resolve(null)
+  opens.push({ window, args })
+  const page = new Page(browserSession, window.webContents)
+  const tab = `dock-${String(page.id)}`
+
+  dockTabs.set(tab, page)
+  void page.loadURL(args[2] as string)
+
+  return Promise.resolve({ tab, id: page.id })
 }
 
 before(async () => {
@@ -113,17 +148,53 @@ before(async () => {
     namedExports: {
       app,
       BrowserWindow: Window,
-      ipcMain: { on: () => {} },
+      // The JPEG of an image is its pixels, so a test reads what the agent would see.
+      nativeImage: { createFromBitmap: (pixels: Buffer) => ({ toJPEG: () => pixels }) },
+      ipcMain: {
+        on: (channel: string, listener: (event: unknown, ...args: unknown[]) => void) =>
+          ipc.set(channel, listener),
+      },
       net: { request: () => ({}) },
       session: { fromPartition: () => browserSession },
-      webContents: { getAllWebContents: () => [] },
+      webContents: {
+        getAllWebContents: () => [],
+        fromId: (id: number) => [...dockTabs.values()].find((page) => page.id === id),
+      },
     },
   })
-  mock.module('../browser-extensions/host.ts', { namedExports: { extensionHost: () => null } })
   mock.module('../browser-extensions/manage.ts', {
     namedExports: { browserSession: () => browserSession },
   })
-  mock.module('../window-session.ts', { namedExports: { isAppQuitting: () => appQuitting } })
+  mock.module('../windows.ts', {
+    namedExports: {
+      focusedAppWindow: () => appWindow,
+      createWindow: (_restore: unknown, options: { hidden?: boolean }) => {
+        appWindow = new Window({ show: !options.hidden })
+
+        return appWindow
+      },
+    },
+  })
+  mock.module('./dock-mirror.ts', {
+    namedExports: {
+      ask,
+      dockTabUrls: () => Promise.resolve([]),
+      dockMirrorOf: () => ({ content: [] }),
+      openDockTab: () => ({ content: [] }),
+      focusDockTab: (call: { dockTab: string }) => {
+        focused.push(call)
+        appWindow?.show()
+
+        return Promise.resolve({ content: [{ type: 'text', text: call.dockTab }] })
+      },
+      closeDockTab: (call: { dockTab: string }) => {
+        closedDockTabs.push(call)
+        dockTabs.get(call.dockTab)?.destroy()
+
+        return Promise.resolve({ content: [] })
+      },
+    },
+  })
   mock.module('./download-notice.ts', { namedExports: { showDownloadNotice: () => {} } })
   mock.module('../../agent/http.ts', {
     namedExports: {
@@ -135,7 +206,8 @@ before(async () => {
       teamQuery: (team?: string) => (team ? `?teamId=${team}` : ''),
     },
   })
-  ;({ runBrowserCall } = await import('./browser-tabs.ts'))
+  ;({ runBrowserCall, opensHiddenPopups } = await import('./browser-tabs.ts'))
+  appWindow = new Window({})
 })
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -146,18 +218,25 @@ function textOf(result: Awaited<ReturnType<typeof RunBrowserCall>>): string {
   return part?.text ?? ''
 }
 
-/** A tab `session` opened through `open`, loaded and idle, with its window. */
+/** The dock tab holding `page`. */
+const dockTabOf = (page: Page) => [...dockTabs].find(([, p]) => p === page)?.[0] ?? ''
+
+/** What the renderer tells the main process as the person comes to an agent's tab or leaves it. */
+const onScreen = (page: Page, shown: boolean) =>
+  ipc.get('browser:agentTabOnScreen')?.({}, dockTabOf(page), shown)
+
+/** A tab `session` opened through `open`, loaded and idle, with its dock tab. */
 async function opened(session = 's1', url = 'https://example.com/start') {
   const result = runBrowserCall({ action: 'open', team: 't1', session, url })
-  const window = windows.at(-1)
-  const page = window?.webContents
 
-  assert.ok(window && page)
   await tick()
+  const page = [...dockTabs.values()].at(-1)
+
+  assert.ok(page)
   page.finish()
   await result
 
-  return { window, page }
+  return { page, dockTab: dockTabOf(page) }
 }
 
 /** The tab ids `session` lists. */
@@ -166,7 +245,8 @@ const listed = (session: string) =>
     (JSON.parse(textOf(result)) as { tab: number }[]).map((tab) => tab.tab),
   )
 
-test("open loads the page in a hidden desktop-sized window on the user's browser session", async () => {
+test('open loads the page in a dock tab of the window last focused, and opens no window of its own', async () => {
+  const windowCount = windows.length
   let done = false
   const result = runBrowserCall({
     action: 'open',
@@ -174,26 +254,37 @@ test("open loads the page in a hidden desktop-sized window on the user's browser
     session: 's1',
     url: 'https://example.com',
   })
-  const window = windows.at(-1)
 
   void result.then(() => {
     done = true
   })
-  assert.ok(window)
-  assert.equal(window.visible, false)
-  assert.equal(window.options.enableLargerThanScreen, true)
-  assert.deepEqual([window.options.width, window.options.height], [1440, 900])
-  assert.equal(window.webContents.session, browserSession)
-  assert.equal(window.webContents.url, 'https://example.com')
-  // It is never shown just to be hidden again, which can leave its page never painting (#4305).
-  assert.equal(window.opacity, 0)
-  window.emit('ready-to-show')
-  assert.deepEqual([window.shownOnce, window.visible, window.opacity], [false, false, 1])
   await tick()
-  assert.equal(done, false, 'the page is still loading')
+  const page = [...dockTabs.values()].at(-1)
 
-  window.webContents.finish()
-  assert.equal((JSON.parse(textOf(await result)) as { tab: number }).tab, window.webContents.id)
+  assert.ok(page)
+  assert.deepEqual(opens.at(-1), { window: appWindow, args: ['s1', 't1', 'https://example.com'] })
+  assert.equal(page.session, browserSession)
+  assert.equal(windows.length, windowCount)
+  assert.equal(done, false, 'the page is still loading')
+  page.finish()
+  assert.equal((JSON.parse(textOf(await result)) as { tab: number }).tab, page.id)
+})
+
+test('with no app window open, open makes a hidden one to hold the dock tab', async () => {
+  const last = appWindow
+
+  appWindow = null
+  try {
+    await opened('no-window-1')
+    // The mocked createWindow sets it; TypeScript cannot see that through the await.
+    const made = appWindow as Window | null
+
+    assert.ok(made)
+    assert.equal(opens.at(-1)?.window, made)
+    assert.equal(made.visible, false)
+  } finally {
+    appWindow = last
+  }
 })
 
 test('a conversation sees and drives only the tabs it opened', async () => {
@@ -220,58 +311,114 @@ test('a call without a conversation is refused before it touches any tab', async
   assert.equal((await runBrowserCall(call)).isError, true)
 })
 
-test('show puts the tab on screen, and closing its window hides it again', async () => {
-  const { window, page } = await opened('show-1')
+test('show brings the dock tab on screen and opens no new window', async () => {
+  const { page, dockTab } = await opened('show-1')
+  const windowCount = windows.length
 
   await runBrowserCall({ action: 'show', team: 't1', session: 'show-1', tab: page.id })
-  assert.equal(window.visible, true)
-  window.close()
-  assert.equal(window.visible, false)
-  assert.equal(window.destroyed, false)
-  assert.deepEqual(await listed('show-1'), [page.id])
+  assert.equal(windows.length, windowCount)
+  assert.deepEqual(focused.at(-1), { action: 'focus', session: 'show-1', team: 't1', dockTab })
 })
 
-test('closing a shown window hands the browser back once, and a hidden one never', async () => {
-  const { window, page } = await opened('hand-back-1')
+test('leaving or closing a shown tab hands the browser back once; leaving an unshown one never', async () => {
+  const left = await opened('hand-back-1')
+  const closed = await opened('hand-back-2')
 
   handBacks.length = 0
-  // Only a window on screen is one the person can close; any other close is no hand-back.
-  window.close()
+  // The person may look at the agent's tab before it asks them to; that is no hand-back.
+  onScreen(left.page, true)
+  onScreen(left.page, false)
   assert.deepEqual(handBacks, [])
-  await runBrowserCall({ action: 'show', team: 't1', session: 'hand-back-1', tab: page.id })
-  assert.deepEqual(handBacks, [])
-  window.close()
-  window.close()
+  for (const { page } of [left, closed]) {
+    await runBrowserCall({ action: 'show', team: 't1', session: 'hand-back-1', tab: page.id })
+    await runBrowserCall({ action: 'show', team: 't1', session: 'hand-back-2', tab: page.id })
+  }
+  onScreen(left.page, true)
+  onScreen(left.page, false)
+  onScreen(left.page, true)
+  onScreen(left.page, false)
+  // Closing the dock tab takes its pane off screen, then ends its page.
+  onScreen(closed.page, true)
+  onScreen(closed.page, false)
+  closed.page.destroy()
   assert.deepEqual(handBacks, [
     {
       route: '/agent/conversations/hand-back-1/browser/hand-back?teamId=t1',
-      body: { tab: page.id },
+      body: { tab: left.page.id },
+    },
+    {
+      route: '/agent/conversations/hand-back-2/browser/hand-back?teamId=t1',
+      body: { tab: closed.page.id },
     },
   ])
 })
 
-test("the agent's own close and an app quit hand nothing back", async () => {
-  const closed = await opened('hand-back-2')
-  const quitting = await opened('hand-back-3')
+test('a shown tab whose window closes or hides hands the browser back', async () => {
+  const handBacksOf = (session: string) =>
+    handBacks.filter(({ route }) => route.includes(`/${session}/`)).length
+  const gone = await opened('window-gone-1')
 
-  handBacks.length = 0
+  await runBrowserCall({ action: 'show', team: 't1', session: 'window-gone-1', tab: gone.page.id })
+  onScreen(gone.page, true)
+  // Closing one of several windows ends its dock pages; the renderer never reports leaving them.
+  gone.page.destroy()
+  assert.equal(handBacksOf('window-gone-1'), 1)
+
+  const hidden = await opened('window-hidden-1')
+
   await runBrowserCall({
-    action: 'close',
+    action: 'show',
     team: 't1',
-    session: 'hand-back-2',
-    tab: closed.page.id,
+    session: 'window-hidden-1',
+    tab: hidden.page.id,
   })
-  appQuitting = true
+  onScreen(hidden.page, true)
+  // Closing the last window on a Mac hides it, with the tab still active in its dock.
+  appWindow?.hide()
   try {
-    quitting.window.close()
+    assert.equal(handBacksOf('window-hidden-1'), 1)
+    assert.equal(opensHiddenPopups(hidden.page as never), true)
   } finally {
-    appQuitting = false
+    appWindow?.show()
   }
+  assert.equal(opensHiddenPopups(hidden.page as never), false)
+  appWindow?.hide()
+  appWindow?.show()
+  assert.equal(handBacksOf('window-hidden-1'), 1)
+})
+
+test("the agent's own close ends its dock tab and hands nothing back", async () => {
+  const { page, dockTab } = await opened('close-1')
+
+  await runBrowserCall({ action: 'show', team: 't1', session: 'close-1', tab: page.id })
+  onScreen(page, true)
+  handBacks.length = 0
+  await runBrowserCall({ action: 'close', team: 't1', session: 'close-1', tab: page.id })
+  onScreen(page, false)
+  assert.deepEqual(closedDockTabs.at(-1), {
+    action: 'close',
+    session: 'close-1',
+    team: 't1',
+    dockTab,
+  })
   assert.deepEqual(handBacks, [])
+  assert.deepEqual(await listed('close-1'), [])
+})
+
+test("an agent tab's popups open hidden only while the person is not looking at the tab", async () => {
+  const { page } = await opened('popup-place-1')
+
+  assert.equal(opensHiddenPopups(page as never), true)
+  onScreen(page, true)
+  assert.equal(opensHiddenPopups(page as never), false)
+  onScreen(page, false)
+  assert.equal(opensHiddenPopups(page as never), true)
+  // The user's own dock tabs are not the agent's to hide.
+  assert.equal(opensHiddenPopups(new Page(browserSession) as never), false)
 })
 
 test("a hidden tab's popup is the conversation's tab too: unseen, driven, and shown with its tab", async () => {
-  const { window, page } = await opened('popup-1')
+  const { page } = await opened('popup-1')
   // webview-guard.ts opens a hidden tab's popup hidden and transparent.
   const popup = new Window({ show: false, opacity: 0, webPreferences: { session: browserSession } })
 
@@ -279,7 +426,7 @@ test("a hidden tab's popup is the conversation's tab too: unseen, driven, and sh
   assert.deepEqual(await listed('popup-1'), [page.id, popup.webContents.id])
   // Its first paint stays unseen too, so the agent can capture and drive the sign-in page.
   popup.emit('ready-to-show')
-  assert.deepEqual([popup.shownOnce, popup.visible, popup.opacity], [false, false, 1])
+  assert.deepEqual([popup.visible, popup.opacity], [false, 1])
   popup.webContents.script = Promise.resolve('signed in')
   const result = await runBrowserCall({
     action: 'eval',
@@ -299,37 +446,14 @@ test("a hidden tab's popup is the conversation's tab too: unseen, driven, and sh
 
   popup.webContents.emit('did-create-window', nested)
   await runBrowserCall({ action: 'show', team: 't1', session: 'popup-1', tab: page.id })
-  assert.deepEqual([window.visible, popup.visible, nested.visible], [true, true, true])
+  assert.deepEqual([popup.visible, nested.visible], [true, true])
   nested.destroy()
   // A sign-in popup closes itself when done; its opener waits for that.
   popup.close()
-  assert.equal(popup.destroyed, true)
   assert.deepEqual(await listed('popup-1'), [page.id])
 })
 
-test('an update restart closes a hidden tab, so the app can quit and install', async () => {
-  const { window } = await opened('update-1')
-
-  // quitAndInstall closes every window before before-quit fires; only the
-  // app's own flag, set first by installUpdate, says the app is going.
-  appQuitting = true
-  try {
-    window.close()
-  } finally {
-    appQuitting = false
-  }
-  assert.equal(window.destroyed, true)
-})
-
-test('close ends the tab', async () => {
-  const { window, page } = await opened('close-1')
-
-  await runBrowserCall({ action: 'close', team: 't1', session: 'close-1', tab: page.id })
-  assert.equal(window.destroyed, true)
-  assert.deepEqual(await listed('close-1'), [])
-})
-
-test('a screenshot lets the hidden page paint freely only while it is captured', async () => {
+test('a screenshot lets the hidden page and its window paint freely only while it is captured', async () => {
   const { page } = await opened('shot-1')
   const result = await runBrowserCall({
     action: 'screenshot',
@@ -339,8 +463,26 @@ test('a screenshot lets the hidden page paint freely only while it is captured',
   })
 
   assert.equal(result.isError, undefined)
-  assert.equal(page.throttledAtCapture, false)
-  assert.equal(page.throttled, true)
+  // A hidden or covered window throttles the pages in it too, and they stop painting (#5664).
+  assert.deepEqual([page.throttledAtCapture, page.hostThrottledAtCapture], [false, false])
+  assert.deepEqual([page.throttled, page.hostWebContents?.throttled], [true, true])
+})
+
+test('a screenshot shows the page on white where it paints nothing, as a browser does', async () => {
+  const { page } = await opened('shot-2')
+  const result = await runBrowserCall({
+    action: 'screenshot',
+    team: 't1',
+    session: 'shot-2',
+    tab: page.id,
+  })
+  const [image] = result.content as { data: string }[]
+
+  // A dock tab's webview is see-through there, which a JPEG would turn black.
+  assert.deepEqual(
+    [...Buffer.from(image?.data ?? '', 'base64')],
+    [255, 255, 255, 255, 127, 127, 255, 255],
+  )
 })
 
 test('eval settles when its script navigates the tab to a new document', async () => {

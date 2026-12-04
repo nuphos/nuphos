@@ -36,6 +36,9 @@ export const BIND_DIALOG_KEYS = [
   'plaud',
   'asana',
   'trello',
+  'figma',
+  'supabase',
+  'vercel',
   'grafana',
   'sonarqube',
   'onprem-k8s',
@@ -62,6 +65,9 @@ export type IntegrationPlatformRow = {
     | 'jira'
     | 'asana'
     | 'trello'
+    | 'figma'
+    | 'supabase'
+    | 'vercel'
     | 'sentry'
     | 'posthog'
     | 'plaud'

@@ -325,6 +325,9 @@ static PROCESS_STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::Onc
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let _ = PROCESS_STARTED.set(std::time::Instant::now());
+    // Both ring and aws-lc-rs are compiled into rustls 0.23, so rustls can't pick a
+    // provider itself, and `ClientConfig::builder()` (tokio-tungstenite, agentcore) panics.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -564,7 +567,8 @@ async fn main() -> anyhow::Result<()> {
             .prompt_hard_timeout_secs
             .saturating_add(cfg.pool.hung_grace_secs),
         cfg.pool.default_config_options,
-    );
+    )
+    .with_prewarm(cfg.pool.prewarm);
     // Facade session wiring: only when the facade is actually serving. With no `[mcp]` there is
     // no registrar and no facade url, and the pool simply starts sessions without browser
     // capabilities — there is no longer a proxy path for it to fall back to.
@@ -1985,6 +1989,9 @@ async fn main() -> anyhow::Result<()> {
     }
     let shutdown_pool = pool;
     shutdown_pool.shutdown().await;
+    tokio::task::spawn_blocking(openab_core::acp::connection::wait_for_stopping_agents)
+        .await
+        .ok();
     if let Some(ref hook) = shutdown_hook {
         if let Err(e) = hooks::run_hook("pre_shutdown", hook).await {
             error!(error = %e, "pre_shutdown hook failed");

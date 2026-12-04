@@ -20,7 +20,7 @@ async function mcp(server, sessionHeader, method, params) {
     body: JSON.stringify({ jsonrpc: '2.0', id: randomUUID(), method, params }),
   })
   const text = await response.text()
-  const data = text.startsWith('{') ? text : (/^data: (.+)$/m.exec(text)?.[1] ?? '{}')
+  const data = /^data: (.+)$/m.exec(text)?.[1] ?? text
 
   return { message: JSON.parse(data), session: response.headers.get('mcp-session-id') }
 }
@@ -78,10 +78,14 @@ function parseArgs(args) {
 }
 
 /** E2E_CALL <tool> <JSON arguments>: calls that tool and logs its answer, for arguments only a scenario knows. */
-export async function callNamed({ log, sessionId, text }) {
+export async function callNamed({ log, send, sessionId, text }) {
   // One call per line, in order, all in this turn's conversation (#3887 drives one tab with several).
   for (const [, name, args] of text.matchAll(/E2E_CALL (\S+) (\{.*\})/g)) {
-    const message = await call(sessionId, name, parseArgs(args))
+    // E2E_SHOWN: each call is also reported to the client as Claude Code and Codex do, so
+    // the transcript keeps it as a step, as it does for a real runtime.
+    const message = text.includes('E2E_SHOWN')
+      ? await shownCall(send, sessionId, name, parseArgs(args))
+      : await call(sessionId, name, parseArgs(args))
 
     log({ sessionId, event: 'called', name, result: message.result ?? message.error })
     if (name === 'request_user_decision') {
@@ -90,6 +94,29 @@ export async function callNamed({ log, sessionId, text }) {
       if (id) lastAsked.set(sessionId, id)
     }
   }
+}
+
+/** Calls a Nuphos tool and reports the call as a runtime does, so the transcript stores it. */
+async function shownCall(send, sessionId, name, args) {
+  const toolCallId = randomUUID()
+  const update = (fields) =>
+    send({ method: 'session/update', params: { sessionId, update: { toolCallId, ...fields } } })
+
+  update({
+    sessionUpdate: 'tool_call',
+    title: `mcp__nuphos-tools__${name}`,
+    status: 'in_progress',
+    rawInput: args,
+  })
+  const message = await call(sessionId, name, args)
+
+  update({
+    sessionUpdate: 'tool_call_update',
+    status: 'completed',
+    rawOutput: message.result?.content,
+  })
+
+  return message
 }
 
 // The question each session asked last through E2E_CALL, for E2E_RECHECK.
@@ -133,10 +160,13 @@ export async function personalToken({ log, sessionId, marker, text }) {
 
 const TASK_PROMPT = 'Report E2E_REPORT_BACK E2E_DELIVERY:webhook-task'
 
+export const REPORT_DATA = { pr_url: 'https://example.com/pull/1', ci: 'passed', merged: false }
+
 /** #4361: hands off a Task that reports back; a nested E2E_CALL's JSON did not parse in the Task. */
 export async function reportBack({ log, sessionId, marker }) {
+  const report = { report_id: 'e2e', status: 'done', summary: 'Done', data: REPORT_DATA }
   const [name, args] = marker.endsWith('-task')
-    ? ['report_task', { label: 'Report', report_id: 'e2e', status: 'done', summary: 'Done' }]
+    ? ['report_task', { label: 'Report', ...report }]
     : ['create_thread', { label: 'Hand off', title: 'E2E webhook task', prompt: TASK_PROMPT }]
   const message = await call(sessionId, name, args)
 
@@ -144,7 +174,8 @@ export async function reportBack({ log, sessionId, marker }) {
 }
 
 /** E2E_INSTRUCTION (#4427): writes a personal Instruction with the session's token, in the turn and after it. */
-export async function instruction({ log, sessionId, marker }) {
+// E2E_LATE_INSTRUCTION writes once, from a shell command the agent shows first, as the skill's script runs.
+export async function instruction({ log, send, sessionId, marker, late = false }) {
   const server = tools.get(sessionId)
   const team = server.url.replace(/\/agent-sessions\/[^/]+(\/teams\/[^/]+)\/mcp-tools.*$/, '$1')
   const write = async (name) => {
@@ -167,6 +198,24 @@ export async function instruction({ log, sessionId, marker }) {
     })
   }
 
+  if (late) {
+    send({
+      method: 'session/update',
+      params: {
+        sessionId,
+        update: {
+          toolCallId: randomUUID(),
+          sessionUpdate: 'tool_call',
+          title: 'Bash',
+          kind: 'execute',
+          status: 'in_progress',
+          rawInput: { command: 'bash instructions-api.sh POST @instruction.json' },
+        },
+      },
+    })
+
+    return write('late')
+  }
   await write('live')
   // Not awaited: the turn ends meanwhile.
   setTimeout(() => void write('idle'), 5_000)

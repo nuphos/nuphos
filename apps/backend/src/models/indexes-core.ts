@@ -21,6 +21,9 @@ import {
 import {
   asanaPendingOAuth,
   trelloPendingOAuth,
+  figmaPendingOAuth,
+  supabasePendingOAuth,
+  vercelPendingOAuth,
   cloudflareOAuthResult,
   cloudflarePendingOAuth,
   gitlabPendingOAuth,
@@ -68,6 +71,18 @@ export async function setupCoreIndexes(): Promise<void> {
   await trelloPendingOAuth().createIndex(
     { expiresAt: 1 },
     { expireAfterSeconds: 0, name: 'trello_oauth_pending_ttl' },
+  )
+  await figmaPendingOAuth().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'figma_oauth_pending_ttl' },
+  )
+  await supabasePendingOAuth().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'supabase_oauth_pending_ttl' },
+  )
+  await vercelPendingOAuth().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, name: 'vercel_oauth_pending_ttl' },
   )
   await sentryPendingOAuth().createIndex(
     { expiresAt: 1 },

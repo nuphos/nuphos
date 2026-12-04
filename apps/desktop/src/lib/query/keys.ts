@@ -1,6 +1,8 @@
 /** Every query key starts with its scope, so one `invalidateQueries` on a prefix refreshes all
  *  of it. Build keys here, never inline. */
 export const queryKeys = {
+  /** The public Bot template catalog: the same for every team. */
+  botTemplates: () => ['bot-templates'] as const,
   team: (teamId: string) => ['team', teamId] as const,
   teamMembers: (teamId: string) => [...queryKeys.team(teamId), 'members'] as const,
   /** Under `teamMembers`, so refreshing the members refreshes this too. */
@@ -31,6 +33,9 @@ export const queryKeys = {
   /** Under `runtimeInstances`, so a change to the agents reads their status again too. */
   runtimeStatus: (teamId: string, runtimeId: string) =>
     [...queryKeys.runtimeInstances(teamId), runtimeId, 'status'] as const,
+  /** The model a runtime answers with by default. Under `runtimeInstances`, like its status. */
+  runtimeModel: (teamId: string, runtimeId: string) =>
+    [...queryKeys.runtimeInstances(teamId), runtimeId, 'model'] as const,
   runtimeMetrics: (teamId: string, runtimeId: string, hours: number) =>
     [...queryKeys.team(teamId), 'runtime-metrics', runtimeId, hours] as const,
   runtimeFallback: (teamId: string) => [...queryKeys.team(teamId), 'runtime-fallback'] as const,
@@ -44,6 +49,7 @@ export const queryKeys = {
   memories: (teamId: string, scope: string, state = 'live') =>
     [...queryKeys.memoryScope(teamId, scope), state] as const,
   webhooks: (teamId: string) => [...queryKeys.team(teamId), 'webhooks'] as const,
+  mcpServers: (teamId: string) => [...queryKeys.team(teamId), 'mcp-servers'] as const,
   grafanaInstances: (teamId: string) => [...queryKeys.team(teamId), 'grafana'] as const,
   /** Under `grafanaInstances`, so refreshing the bindings refreshes what was read through them. */
   grafana: (teamId: string, instanceId: string, ...rest: string[]) =>
@@ -51,4 +57,9 @@ export const queryKeys = {
   /** A Cloudflare account's resources, e.g. `cloudflare(teamId, accountId, 'pages', name)`. */
   cloudflare: (teamId: string, accountId: string, ...resource: string[]) =>
     [...queryKeys.team(teamId), 'cloudflare', accountId, ...resource] as const,
+  /** The signed-in user's vault: its devices, and its item names. */
+  vault: (userId: string) => ['user', userId, 'vault'] as const,
+  vaultItems: (userId: string) => [...queryKeys.vault(userId), 'items'] as const,
+  /** A cloud resource list, by its `withResourceListCache` key. */
+  resourceList: (cacheKey: string) => ['resource-list', cacheKey] as const,
 }

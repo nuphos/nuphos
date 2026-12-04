@@ -6,9 +6,10 @@
 // connector credentials.
 //
 // A profile signs in with the root's login (~/.hermes/auth.json) but reads only its own
-// config, so the model the sign-in chose is copied from the root's config into it.
+// config and .env, so the model the sign-in chose is copied from the root's config into
+// it, and the provider keys the user keeps in the root's .env are copied as they are.
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // - standalone: the profile's own daemon, not one in the root serving every profile.
@@ -46,23 +47,31 @@ export function modelBlock(config) {
   return /^model:.*(?:\n[ \t].*)*/mu.exec(config)?.[0] ?? ''
 }
 
+function readIfPresent(file) {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+}
+
+function replace(file, content) {
+  const temporary = `${file}.${String(process.pid)}.tmp`
+  writeFileSync(temporary, content, { mode: 0o600 })
+  renameSync(temporary, file)
+}
+
 /** Prepares the profile for `sessionHome` and returns its HERMES_HOME. */
 export function hermesProfile(runtimeHome, sessionHome, workspace = process.cwd()) {
   const root = join(runtimeHome, '.hermes')
   // Hermes accepts at most 64 characters of [a-z0-9_-]: a teammate's home name is longer.
   const home = join(root, 'profiles', createHash('sha256').update(sessionHome).digest('hex'))
   mkdirSync(home, { recursive: true, mode: 0o700 })
-  let rootConfig = ''
-  try {
-    rootConfig = readFileSync(join(root, 'config.yaml'), 'utf8')
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error
-  }
-  const model = modelBlock(rootConfig)
+  const model = modelBlock(readIfPresent(join(root, 'config.yaml')) ?? '')
   const config = `${model ? `${model}\n` : ''}${SETTINGS(join(workspace, '.agents', 'skills'))}`
-  const file = join(home, 'config.yaml')
-  const temporary = `${file}.${String(process.pid)}.tmp`
-  writeFileSync(temporary, config, { mode: 0o600 })
-  renameSync(temporary, file)
+  replace(join(home, 'config.yaml'), config)
+  const env = readIfPresent(join(root, '.env'))
+  if (env === undefined) rmSync(join(home, '.env'), { force: true })
+  else replace(join(home, '.env'), env)
   return home
 }

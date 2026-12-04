@@ -2,7 +2,7 @@
 // its output streams on a run clients can attach to and lands in the transcript.
 import '@/routes/agent'
 
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { getLocalActiveAgentRun } from '@/lib/agent/run-admission'
 import { localRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
@@ -19,7 +19,6 @@ import {
   adoptRuntimeHandoff,
   adoptRuntimeHandoffs,
   publishRuntimeHandoffs,
-  queueRuntimeHandoff,
 } from './runtime-handoff'
 import {
   HANDOFF_MAX_AGE_MS,
@@ -524,25 +523,43 @@ test('shutdown hands on a runtime-started turn this replica carries, even mid-tu
   expect(published()).toEqual(['team:carried'])
 })
 
-test('a session already handed off for its turn is handed off once', async () => {
-  hold(
-    'conv',
+test('shutdown hands on a force-paused turn still running here, and closes its connection', async () => {
+  // The drain let go of the turn, but the runtime keeps running it and sends
+  // its output to this replica's connection until that connection closes.
+  const closed = hold(
+    'force-paused',
     Promise.resolve({
       ...snapshot,
       state: 'active',
-      phase: 'working',
+      phase: 'running_tools',
     }),
   )
-  queueRuntimeHandoff({
-    teamId: 'team',
-    conversationId: 'conv',
-    ownerUserId: 'owner',
-    actorUserId: 'turn-actor',
-    locale: 'zh-TW',
-  })
+
+  sessionsByConversation.get('team:force-paused')!.activeTurn = { cancelled: false }
+  hold('stopped', Promise.resolve({ ...snapshot, state: 'active', phase: 'cancelling' }))
+  sessionsByConversation.get('team:stopped')!.activeTurn = { cancelled: true }
 
   expect(await publishRuntimeHandoffs()).toBe(1)
-  expect(JSON.parse(stored.get('team:conv')!)).toMatchObject({ actorUserId: 'turn-actor' })
+  expect(published()).toEqual(['team:force-paused'])
+  expect(closed).toEqual(['force-paused'])
+  expect(JSON.parse(stored.get('team:force-paused')!)).toMatchObject({
+    ownerUserId: 'owner',
+    actorUserId: 'actor',
+  })
+})
+
+test('shutdown lets go of an idle session too, so a transport it loses later reaches no observer', async () => {
+  // Nothing hands an idle session on. Were it still observed, a computer that
+  // leaves another draining replica after storage closed would run its reattach
+  // against a closed database (#4866).
+  const closed = hold('idle', Promise.resolve({ ...snapshot, state: 'idle', phase: 'idle' }))
+  const stopObserving = mock(() => {})
+
+  sessionsByConversation.get('team:idle')!.stopObserving = stopObserving
+
+  expect(await publishRuntimeHandoffs()).toBe(0)
+  expect(stopObserving).toHaveBeenCalledTimes(1)
+  expect(closed).toEqual(['idle'])
 })
 
 test('a runtime that never answers does not hold up shutdown', async () => {

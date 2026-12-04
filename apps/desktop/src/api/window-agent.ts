@@ -65,6 +65,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     teamId: string
     runtimeId: string
     agentRuntime: AgentProvider
+    withChildren?: boolean
   }): Promise<LocalSessionImportResult>
   agentGetSessionConfig(sessionId: string, teamId: string): Promise<SessionConfigState>
   agentSetSessionConfig(
@@ -154,7 +155,10 @@ export type WindowAgentApi = AgentDecisionApi & {
   agentListQueue(
     sessionId: string,
     teamId?: string,
-  ): Promise<{ messages: { id: string; mine: boolean; text: string }[] }>
+  ): Promise<{
+    messages: { id: string; mine: boolean; text: string }[]
+    held?: { reason: 'usage_limit'; until?: string }
+  }>
   agentUnqueueMessage(
     sessionId: string,
     messageId: string,

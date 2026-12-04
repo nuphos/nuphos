@@ -6,13 +6,26 @@ import kotlinx.serialization.json.*
 @Serializable
 data class RuntimeQuota(val runtimeId: String, val available: Boolean, val reason: String? = null, val windows: List<Window> = emptyList()) {
     val needsSignIn: Boolean get() = !available && reason == "Sign in required"
+    val reportsFreeCredit: Boolean get() = windows.any { it.id == FREE_CREDIT_WINDOW }
+
+    /**
+     * The usage as the agent's model spends it: a Box's OpenCode that moved off the gift model no longer
+     * spends the free credit, so an empty one says nothing about it (Desktop's `giftQuotas`). Unknown: dropped.
+     */
+    fun spentBy(model: String?): RuntimeQuota =
+        if (model == GIFT_MODEL || model?.startsWith("$GIFT_MODEL/") == true) this
+        else copy(windows = windows.filterNot { it.id == FREE_CREDIT_WINDOW })
 
     @Serializable
-    data class Window(val label: String, val usedPercent: Double, val resetsAt: String? = null) {
+    data class Window(val label: String, val usedPercent: Double, val resetsAt: String? = null, val id: String? = null) {
         /** Rounded down, as Desktop and iOS do, so every client shows the same figure. */
         val leftPercent: Int get() = kotlin.math.floor(100 - usedPercent).toInt().coerceIn(0, 100)
     }
 }
+
+/** A new account's first Box comes with free credit for this one model, which its OpenCode uses until the person picks their own. */
+const val GIFT_MODEL = "openrouter/deepseek/deepseek-v4.1-flash"
+const val FREE_CREDIT_WINDOW = "free_credit"
 
 fun decodeRuntimeQuotas(value: JsonObject): Map<String, RuntimeQuota> {
     val entries = value["quotas"] as? JsonArray ?: throw NuphosApi.Failure.InvalidResponse

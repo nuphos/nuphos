@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">Control de código fuente</string>
     <string name="connectors_category_project_management">Gestión de proyectos</string>
     <string name="connectors_category_document">Documentos</string>
+    <string name="connectors_category_design">Diseño</string>
     <string name="connectors_category_email">Correo electrónico</string>
     <string name="connectors_category_messaging">Mensajería</string>
     <string name="connectors_category_other">Otro</string>

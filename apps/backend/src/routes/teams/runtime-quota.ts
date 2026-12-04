@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { listRuntimeInstances, listRuntimeQuotas } from '@/lib/claude-code-preview/runtime-catalog'
+import { withBoxCredit } from '@/lib/claude-code-preview/runtime-quota-credit'
 import {
   listRuntimeQuotaHistory,
   QUOTA_HISTORY_RANGES,
@@ -18,7 +19,11 @@ export function registerRuntimeQuotaRoutes(teamScoped: Hono<{ Variables: TeamAut
     // With the user, so their own computers' agents are in the list at all.
     const instances = await listRuntimeInstances(teamId, c.get('userId'))
 
-    return c.json({ quotas: await listRuntimeQuotas(teamId, instances) })
+    // A Box's free credit is shown here only: it is no reason to move a conversation or
+    // call its Bot offline, since the Box's OpenCode can sign in to another provider.
+    const quotas = await withBoxCredit(await listRuntimeQuotas(teamId, instances), instances)
+
+    return c.json({ quotas })
   })
   // Only the agents this caller can list, so the history shows nothing the
   // live readings above would not.

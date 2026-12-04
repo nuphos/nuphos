@@ -6,30 +6,53 @@ struct AgentAvatar: View {
     let runtime: String?
     var size: CGFloat = 24
     var showBadge = true
+    var avatarBackground: String?
+    @Environment(\.layoutDirection) private var layoutDirection
     @AppStorage(BotAvatars.enabledKey, store: BotAvatars.defaults) private var enabled = true
 
     var body: some View {
         Group {
             if enabled, let face = BotFaces.shared.face(for: agentId) {
+                let photoURL = BotAvatars.uploadedURL(face, apiBase: NuphosAPI.baseURL)
+                let artworkSize = size / 1.18
+                let badgeSize: CGFloat = size <= 24 ? 11 : size < 44 ? 14 : 18
                 // A face this build doesn't ship falls back to the one the id derives, as on Desktop.
-                Image(BotAvatars.asset(named: face) ?? BotAvatars.asset(for: agentId)).resizable().scaledToFit()
-                    // Behind the character, unclipped: a head may break out of the disc (#3504).
-                    .background {
-                        if let tint = Theme.avatarBackground(BotFaces.shared.background(for: agentId)) {
-                            Circle().fill(tint)
+                Group {
+                    if let url = photoURL {
+                        AsyncImage(url: url) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                                    .frame(width: size, height: size)
+                                    .clipShape(Circle())
+                            } else {
+                                Image(BotAvatars.asset(for: agentId)).resizable().scaledToFit().frame(width: artworkSize, height: artworkSize)
+                            }
                         }
+                    } else {
+                        Image(BotAvatars.asset(named: face) ?? BotAvatars.asset(for: agentId)).resizable().scaledToFit().frame(width: artworkSize, height: artworkSize)
                     }
+                }
+                    .frame(width: size, height: size)
+                    // White unless the Bot picked a tint; never see-through.
+                    .background(Circle().fill(Theme.avatarBackground(avatarBackground ?? BotFaces.shared.background(for: agentId))))
                     .overlay(alignment: .bottomTrailing) {
-                        if showBadge {
-                            AgentRuntimeBadge(runtime: runtime, size: size <= 24 ? 9 : 12)
+                        if showBadge, runtime != nil {
+                            AgentRuntimeBadge(runtime: runtime, size: badgeSize)
+                                .offset(x: layoutDirection == .rightToLeft ? -badgeOffset(badgeSize) : badgeOffset(badgeSize),
+                                        y: badgeOffset(badgeSize))
                         }
                     }
+                    .compositingGroup()
             } else {
                 RuntimeMark(runtime: runtime, size: min(size, 20))
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+
+    private func badgeOffset(_ badgeSize: CGFloat) -> CGFloat {
+        badgeSize / 2 - size / 2 + size / sqrt(8)
     }
 }
 

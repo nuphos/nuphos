@@ -28,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -42,6 +43,8 @@ class ChannelVideoFixtureDeviceTest {
     @Volatile private var videoFails = false
     /** Served whole, with a 200, but not a video: the player is what fails. */
     @Volatile private var videoBroken = false
+    /** How long the whole file takes to answer; its Range reads answer at once. */
+    @Volatile private var wholeDelay = 0L
     // The repository's own two-second sample, served from this test's assets.
     private val clip: ByteArray = inst.context.assets.open("clip.mp4").use { it.readBytes() }
     private val image: ByteArray = run {
@@ -65,7 +68,10 @@ class ChannelVideoFixtureDeviceTest {
                 if (from >= bytes.size) builder.code(416).body(ByteArray(0).toResponseBody(null)).build()
                 else builder.code(206).body(bytes.copyOfRange(from, to + 1).toResponseBody(null)).build()
             }
-            else -> builder.code(200).body(bytes.toResponseBody(null)).build()
+            else -> {
+                if (name == "clip") Thread.sleep(wholeDelay)
+                builder.code(200).body(bytes.toResponseBody(null)).build()
+            }
         }
     }.build())
     private fun file(id: String, name: String, type: String) = TransferDownloadFile(id, name, "ready", type, "https://fixture.invalid/$id")
@@ -105,7 +111,26 @@ class ChannelVideoFixtureDeviceTest {
         compose.onNodeWithContentDescription("Video 2 of 2", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Save video").assertExists()
         compose.onNodeWithText("Reset zoom").assertDoesNotExist()
-        assertEquals("Fetched once for playing", 1, fetched["clip"]?.get())
+        assertEquals("Copied once, for the next open", 1, fetched["clip"]?.get())
+    }
+
+    // #5433: the viewer waited for the whole file before it opened.
+    @Test fun aTappedVideoOpensWithoutWaitingForItsDownload() {
+        wholeDelay = 20_000
+        render()
+        compose.onNodeWithContentDescription("clip.mp4").performClick()
+        compose.waitUntil(5_000) { has("2 / 2") }
+        capture("opened")
+        compose.waitUntil(8_000) { ready() }
+        capture("ready")
+    }
+
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        val bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = File(inst.targetContext.applicationContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
+        File(dir, "video-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
     }
 
     @Test fun itPagesToTheImageBesideIt() {
@@ -168,16 +193,15 @@ class ChannelVideoFixtureDeviceTest {
         assertNull("Never downloaded whole for its tile", fetched["clip"])
     }
 
-    @Test fun aTappedVideoThatCantLoadKeepsTheViewerShutAndRetriesOnTheNextTap() {
+    @Test fun aTappedVideoThatCantLoadOpensTheViewerAndSaysSoThere() {
         videoFails = true
         render()
         compose.onNodeWithContentDescription("clip.mp4").performClick()
-        compose.waitUntil(8_000) { has("Couldn't open the file. Try again.") }
-        assertFalse("The viewer stays shut", has("2 / 2"))
+        // As on iOS, the viewer opens at once; the video's page says it couldn't load.
+        compose.waitUntil(5_000) { has("2 / 2") }
+        compose.waitUntil(8_000) { has("Couldn't load the video. Try again.") }
         videoFails = false
-        compose.onNodeWithContentDescription("clip.mp4").performClick()
-        compose.waitUntil(8_000) { has("2 / 2") }
+        compose.onNodeWithText("Couldn't load the video. Try again.").performClick()
         compose.waitUntil(8_000) { ready() }
-        assertFalse(has("Couldn't open the file. Try again."))
     }
 }

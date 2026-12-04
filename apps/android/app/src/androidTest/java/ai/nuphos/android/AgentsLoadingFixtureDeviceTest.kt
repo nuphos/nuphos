@@ -107,7 +107,8 @@ class AgentsLoadingFixtureDeviceTest {
                         else """{"revision":1,"entries":[]}"""
                     }
                     "/agent/auto-mode/bypass" -> """{"bypass":false}"""
-                    "/agent/conversations" -> {
+                    // Nothing archived: these tests read the history list.
+                    "/agent/conversations" -> if (req.url.queryParameter("sort") == "archived") """{"conversations":[],"hasMore":false}""" else {
                         val team = req.url.queryParameter("teamId") ?: "A"
                         val snapshot = row(listActivity).copy(teamId = team, title = if (team == "A") listTitle else "Team B history",
                             readSeq = JsonValue.Number(listRead.toDouble()), unread = JsonValue.Bool(owner && listActivity > listRead),
@@ -206,6 +207,8 @@ class AgentsLoadingFixtureDeviceTest {
 
     }
     private fun waitText(text: String) { compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
+    /** The first load shows the rows before it has read the rest; a refresh asked for meanwhile would be that same load. */
+    private fun loaded() { waitText("History fixture"); compose.waitUntil(5_000) { !store.isRefreshing } }
     private fun readCount() = requests.count { it.url.encodedPath.endsWith("/read") }
     @Test fun coldHistoryHasLoadingButNoFakeRowsOrEmptyMessage() {
         holdNextList = true; render()
@@ -217,7 +220,7 @@ class AgentsLoadingFixtureDeviceTest {
         listRelease.countDown(); waitText("History fixture")
     }
     @Test fun heldRefreshKeepsExistingRowsAndFailureRemainsRetryable() {
-        render(); waitText("History fixture")
+        render(); loaded()
         holdNextList = true; failList = true
         compose.runOnIdle { store.refresh() }
         compose.waitUntil(5_000) { listHeld.count == 0L }
@@ -236,7 +239,7 @@ class AgentsLoadingFixtureDeviceTest {
         waitText("History fixture")
     }
     @Test fun teamSwitchRejectsHeldOldTeamAndNeverKeepsItsRows() {
-        render(); waitText("History fixture"); holdNextList = true
+        render(); loaded(); holdNextList = true
         compose.runOnIdle { store.refresh() }
         compose.waitUntil(5_000) { listHeld.count == 0L }
         compose.runOnIdle { store.select(Team("B", "Fixture B")); assertTrue(store.conversations.none { it.teamId == "A" }) }
@@ -247,7 +250,7 @@ class AgentsLoadingFixtureDeviceTest {
         compose.onNodeWithText("Team B history").assertIsDisplayed()
     }
     @Test fun queryChangeRejectsHeldHistoryAndFailedQueryDoesNotLeakCache() {
-        render(); waitText("History fixture"); holdNextList = true
+        render(); loaded(); holdNextList = true
         compose.runOnIdle { store.refresh() }
         compose.waitUntil(5_000) { listHeld.count == 0L }
         failList = true

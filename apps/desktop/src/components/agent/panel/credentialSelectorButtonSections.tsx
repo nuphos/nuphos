@@ -1,12 +1,12 @@
-import { t } from '../../../i18n/index.ts'
 import { CloudLogo } from '../../CloudLogo'
 import { MenuCheckboxItem } from '../../ui/menu'
 
 import { CredentialSectionGroup } from './CredentialSectionGroup'
-import { GOOGLE_PROVIDERS, isGoogle } from '../../../types'
-import { nameOf } from '../../../views/settings/personalCredentials'
+import { GOOGLE_PROVIDERS } from '../../../types'
 
-import { personalIdentityRow, setPersonalIdentity, setPersonalOnly } from './personalIdentity'
+import { OwnAccountLabel } from './OwnAccountLabel'
+import { PersonalIdentityItem } from './PersonalIdentityItem'
+import { setPersonalOnly } from './personalIdentity'
 
 import type { CredentialSection, CredentialSelectorControl } from './credentialSections'
 import type { useCredentialSections } from './credentialSelectorButtonHooks'
@@ -31,11 +31,9 @@ export function CredentialSelectorSectionList({
 }) {
   // The member's own credential is what the agent may use as itself, binding or not.
   const ownRow = (provider: PersonalCredentialProvider) => {
-    const own = personal && ownCredentials.find((credential) => credential.provider === provider)
+    const own = personal ? ownCredentials.filter((c) => c.provider === provider) : []
 
-    if (!own) return null
-    const you = t('You ({login}) · Personal', { login: own.login })
-    const label = isGoogle(provider) ? `${nameOf(provider)} · ${you}` : you
+    if (own.length === 0) return null
 
     return (
       <MenuCheckboxItem
@@ -45,9 +43,7 @@ export function CredentialSelectorSectionList({
       >
         <span className="flex min-w-0 items-center gap-2">
           <CloudLogo provider={provider} size={14} />
-          <span className="min-w-0 flex-1 truncate text-[12.5px] text-main" title={label}>
-            {label}
-          </span>
+          <OwnAccountLabel provider={provider} accounts={own} />
         </span>
       </MenuCheckboxItem>
     )
@@ -247,6 +243,24 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, notionIntegrationIds: ids })}
       />
       <CredentialSectionGroup
+        sections={sections.figmaSections}
+        selectedIds={value.figmaIntegrationIds}
+        newIds={unseen?.figmaIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, figmaIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
+        sections={sections.supabaseSections}
+        selectedIds={value.supabaseIntegrationIds}
+        newIds={unseen?.supabaseIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, supabaseIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
+        sections={sections.vercelSections}
+        selectedIds={value.vercelIntegrationIds}
+        newIds={unseen?.vercelIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, vercelIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
         sections={sections.upstashSections}
         selectedIds={value.upstashAccountIds}
         newIds={unseen?.upstashAccountIds}
@@ -264,37 +278,13 @@ export function CredentialSelectorSectionList({
         newIds={unseen?.instaboxAccountIds}
         onChangeIds={(ids) => onChange({ ...value, instaboxAccountIds: ids })}
       />
+      <CredentialSectionGroup
+        sections={sections.mcpServerSections}
+        selectedIds={value.mcpServerIds}
+        newIds={unseen?.mcpServerIds}
+        onChangeIds={(ids) => onChange({ ...value, mcpServerIds: ids })}
+      />
       {GOOGLE_PROVIDERS.map(ownRow)}
     </>
-  )
-}
-
-// Whether the agent acts as the member or as the team on this provider. It sits under
-// the provider's bindings and counts like them.
-function PersonalIdentityItem({
-  provider,
-  personal,
-  value,
-  onChange,
-}: {
-  provider: PersonalCredentialProvider
-  personal: PersonalCredential[]
-  value: CredentialSelectorControl['value']
-  onChange: CredentialSelectorControl['onChange']
-}) {
-  const row = personalIdentityRow(provider, personal, value)
-
-  if (!row) return null
-
-  return (
-    <MenuCheckboxItem
-      checked={row.checked}
-      onCheckedChange={(checked) => onChange(setPersonalIdentity(value, provider, checked))}
-    >
-      <span className="flex min-w-0 items-center gap-2">
-        <CloudLogo provider={provider} size={14} />
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-main">{row.label}</span>
-      </span>
-    </MenuCheckboxItem>
   )
 }

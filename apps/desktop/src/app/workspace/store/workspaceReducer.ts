@@ -2,6 +2,7 @@ import { divertConnectorsPage } from './connectorsDialog.ts'
 import { finalizeWorkspaceState } from './workspaceNormalize.ts'
 import {
   MAIN_PAGE_BUCKET_KEY,
+  MAIN_PAGE_DOCK_KEY,
   selectBucket,
   selectTabLocation,
   teamScopeOf,
@@ -170,11 +171,7 @@ function isTabAction(action: WorkspaceAction): action is TabAction {
   return !(WORKSPACE_LEVEL_ACTIONS as readonly string[]).includes(action.type)
 }
 
-function applyTabAction(
-  state: WorkspaceState,
-  action: TabAction,
-  deps: WorkspaceStoreDeps,
-): WorkspaceState {
+function applyTabAction(state: WorkspaceState, action: TabAction): WorkspaceState {
   switch (action.type) {
     case 'setDockOpen':
       return writeBucket(state, action.sessionKey, (bucket) =>
@@ -194,14 +191,6 @@ function applyTabAction(
       return writeBucket(state, action.sessionKey, (bucket) => activateTabIn(bucket, action.tabId))
     case 'mountTab':
       return writeBucket(state, action.sessionKey, (bucket) => mountTabIn(bucket, action.tabId))
-    case 'openTeamTab':
-      return writeBucket(state, action.sessionKey, (bucket) => {
-        const existing = bucket.tabs.find((tab) => tab.scope.teamId === action.teamId)
-
-        return existing
-          ? activateTabIn(bucket, existing.id)
-          : openTabIn(bucket, deps.createTab(action.teamId))
-      })
     case 'selectAdjacentTab':
       return writeBucket(state, action.sessionKey, (bucket) =>
         selectAdjacentIn(bucket, action.direction),
@@ -232,7 +221,7 @@ function applyAction(
   action: WorkspaceAction,
   deps: WorkspaceStoreDeps,
 ): WorkspaceState {
-  if (isTabAction(action)) return applyTabAction(state, action, deps)
+  if (isTabAction(action)) return applyTabAction(state, action)
   switch (action.type) {
     case 'selectSession':
       return selectSession(state, action)
@@ -250,11 +239,15 @@ function applyAction(
         : { ...state, sessionReadOnly: action.readOnly }
     case 'switchTeam': {
       const tab = deps.createTab(action.teamId)
-      const next = writeBucket(state, action.sessionKey, (bucket) => ({
+      const reset = writeBucket(state, action.sessionKey, (bucket) => ({
         ...bucket,
         tabs: [tab],
         activeTabId: tab.id,
       }))
+      // The main page's dock outlives the switch; a tab left there from the old team would win the scope.
+      const next = writeBucket(reset, MAIN_PAGE_DOCK_KEY, (bucket) =>
+        retainTeamsIn(bucket, (id) => id === action.teamId),
+      )
 
       return { ...next, teamScope: teamScopeOf(action.teamId) }
     }

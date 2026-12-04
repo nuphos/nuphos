@@ -25,6 +25,8 @@ export type Item = {
   description?: ReactNode
   /** A chat's newest message, shown under its name in Bots. */
   preview?: string
+  /** The preview is the viewer's own post, which a pinned face never says. */
+  previewMine?: boolean
   /** When the chat was last active, beside its name in Bots. */
   time?: string
   icon?: LucideIcon
@@ -59,8 +61,6 @@ export type Item = {
   watching?: boolean
   /** This row's activity, shown on its parent while the parent is folded. */
   foldedStatus?: ReactNode
-  /** A finished thread with nothing left to show; its parent counts it instead. */
-  finished?: boolean
   /** A channel: listed under Channels rather than Agents. */
   channel?: boolean
   /** A Bot's sub-agent repeated under its chat in Bots (the tree status style). */

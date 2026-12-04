@@ -4,11 +4,7 @@ import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { isGoogle } from '../../types'
 
-import type {
-  PersonalCredential,
-  PersonalCredentialDeepLinkPayload,
-  PersonalCredentialProvider,
-} from '../../types'
+import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
 
 /** Fired after the main process claims an OAuth grant, so an open section refetches. */
 export const PERSONAL_CREDENTIALS_CHANGED = 'personal-credentials:changed'
@@ -25,13 +21,15 @@ export function nameOf(provider: PersonalCredentialProvider): string {
   return NAMES[provider]
 }
 
-export const PERSONAL_CREDENTIALS_SECTION = 'account.personalCredentials'
-
-/** Starts signing in to the member's own account in the browser; a failure says why. */
+/**
+ * Starts signing in to the member's own account in the browser; a failure says why.
+ * Resolves whether the browser was opened, so a caller waiting for the deep link
+ * knows when none will come.
+ */
 export async function connectPersonalCredential(
   provider: PersonalCredentialProvider,
   teamId: string | undefined,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { authorizeUrl } = await api.atlasStartPersonalCredential(
       provider,
@@ -39,6 +37,8 @@ export async function connectPersonalCredential(
     )
 
     await api.appOpenExternal(authorizeUrl)
+
+    return true
   } catch (err) {
     if (parseAtlasError(err).code === 'personal_credential_not_configured') {
       toast.error(
@@ -48,18 +48,9 @@ export async function connectPersonalCredential(
     } else {
       toast.apiError(t('Could not connect {name}', { name: nameOf(provider) }), err)
     }
-  }
-}
 
-/** The credential that applies in this team: Google grants are per team. */
-export function credentialFor(
-  credentials: PersonalCredential[] | null,
-  provider: PersonalCredentialProvider,
-  teamId: string | undefined,
-): PersonalCredential | undefined {
-  return credentials?.find(
-    (c) => c.provider === provider && (!isGoogle(provider) || c.teamId === teamId),
-  )
+    return false
+  }
 }
 
 /** The personal entries the Connectors page lists, with the words people search them by. */

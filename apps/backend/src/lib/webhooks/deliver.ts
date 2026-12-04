@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 
 import { MongoServerError } from 'mongodb'
 
+import { config } from '@/config'
 import { decryptWebhookSecret } from '@/lib/byos/secrets'
 import { getTeamMembership } from '@/lib/identity'
 import { OutboundBlockedError, pinnedFetch } from '@/lib/net/safe-outbound'
@@ -20,7 +21,6 @@ const TIMEOUT_MS = 10_000
 
 /** How long one event is retried before it is given up. */
 export const RETRY_WINDOW_MS = 24 * 60 * 60 * 1000
-const FIRST_RETRY_MS = 10_000
 const MAX_RETRY_MS = 60 * 60 * 1000
 
 const STATUS_EVENTS: Partial<Record<string, WebhookEvent>> = {
@@ -111,7 +111,7 @@ async function prepare(
 const isDuplicateKey = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
 function retryDelay(attempts: number): number {
-  const base = Math.min(FIRST_RETRY_MS * 2 ** (attempts - 1), MAX_RETRY_MS)
+  const base = Math.min(config.webhooks.firstRetryMs * 2 ** (attempts - 1), MAX_RETRY_MS)
 
   return Math.round((base * (80 + randomInt(41))) / 100)
 }

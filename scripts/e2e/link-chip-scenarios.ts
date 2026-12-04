@@ -2,6 +2,7 @@
 import { client } from './binding-access-scenarios.ts'
 import { artifacts } from './processes.ts'
 import { newTask, send } from './ui.ts'
+import { visualizeScenarios } from './visualize-scenarios.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -31,4 +32,6 @@ export const linkChipScenarios: Scenario[] = [
       await page.screenshot({ path: `${artifacts}/bot-link-chip.png` })
     },
   },
+  // Registered here, not in run.ts, which is at the 300-line limit.
+  ...visualizeScenarios,
 ]
