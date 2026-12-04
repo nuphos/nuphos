@@ -22,7 +22,14 @@ async function switchTo(page: Page, name: string) {
     await page.getByRole('menuitem', { name: 'Switch team' }).click()
     const item = page.getByRole('menuitem', { name: new RegExp(`^\\S*\\s*${name}$`) })
 
-    if ((await item.count()) > 0) return item.first().click().then(() => true)
+    // The submenu renders a frame after the click.
+    const shown = await item
+      .first()
+      .waitFor({ timeout: 3000 })
+      .then(() => true)
+      .catch(() => false)
+
+    if (shown) return item.first().click().then(() => true)
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
 
