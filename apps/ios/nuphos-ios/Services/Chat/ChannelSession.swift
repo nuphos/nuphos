@@ -225,7 +225,8 @@ final class ChannelSession {
                 try? FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
                 switch attachment.kind {
                 case .image(let data): try? data.write(to: local)
-                case .file(let url): try? FileManager.default.copyItem(at: url, to: local)
+                // A link, not a copy: a long video costs nothing before the post shows.
+                case .file(let url): try? FileManager.default.linkItem(at: url, to: local)
                 }
             }
         }

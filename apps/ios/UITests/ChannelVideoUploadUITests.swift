@@ -58,6 +58,7 @@ final class ChannelVideoUploadUITests: XCTestCase {
                 add(shot(app, "video-dropped-out"))
                 return XCTFail("The post showed without its video")
             }
+            usleep(50_000)
         }
         XCTAssertTrue(posted.exists, "The posted video never showed")
         add(shot(app, "video-posted"))
