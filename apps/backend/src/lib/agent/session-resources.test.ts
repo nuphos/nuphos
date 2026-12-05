@@ -47,7 +47,7 @@ let draft = false
 let pullFailure: Response | undefined
 let turns: unknown[][] = []
 /** What the conversation turn fails with, when a test makes it fail. */
-let turnError: unknown
+let turnError: Error | undefined
 
 useIdentity({ getTeamMembership: async () => (membership ? { role: 'MEMBER' } : null) })
 useByosAccount({
@@ -60,13 +60,14 @@ useAgentDb({
       updates.push(args)
       const update = args[1] as { $pull?: { linkedResources?: { id: string } } }
       const removedId = update.$pull?.linkedResources?.id
+      const before = conversation.linkedResources?.length
 
       if (removedId)
         conversation.linkedResources = conversation.linkedResources?.filter(
           (entry) => entry.id !== removedId,
         )
 
-      return { modifiedCount: 1 }
+      return { modifiedCount: removedId && conversation.linkedResources?.length === before ? 0 : 1 }
     },
   }),
 })
@@ -427,6 +428,21 @@ test('a GitHub event for a conversation whose runtime is gone unlinks it and tel
   await executeResourceTurn({ ...delivery, messageId: 'next' }, notify)
   expect(turns).toHaveLength(1)
   expect(nudges).toHaveLength(1)
+})
+test('concurrent events for a conversation whose runtime is gone tell the owner once', async () => {
+  turnError = runtimeGone()
+  const nudges: string[][] = []
+  const notify = (userIds: string[]) => {
+    nudges.push(userIds)
+  }
+
+  await Promise.all([
+    executeResourceTurn(delivery, notify),
+    executeResourceTurn({ ...delivery, messageId: 'concurrent' }, notify),
+  ])
+  expect(turns).toHaveLength(2)
+  expect(conversation.linkedResources).toEqual([])
+  expect(nudges).toEqual([['owner']])
 })
 test('any other turn failure still fails the job and keeps the link', async () => {
   turnError = new Error('model at capacity')

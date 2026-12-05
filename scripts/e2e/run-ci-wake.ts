@@ -186,9 +186,11 @@ try {
   await suiteDone(randomUUID())
   const linked = async () =>
     (await db.collection('agent_conversations').findOne({ sessionId: id }))?.linkedResources
+
   await until('the PR to be unlinked', async () => (await linked())?.length === 0)
-  // Room for the job to finish and log how it ended.
-  await Bun.sleep(3_000)
+  await until('the unlink to be logged', async () =>
+    backendLog(from).join('\n').includes('"event":"agent.resource.unlinked_runtime_gone"'),
+  )
   const log = backendLog(from).join('\n')
 
   check('a gone runtime unlinks the PR', (await linked())?.length === 0)

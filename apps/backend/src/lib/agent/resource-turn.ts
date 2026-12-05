@@ -36,10 +36,13 @@ export async function executeResourceTurn(data: ResourceTurn, notify = notifyNud
     if (!(error instanceof AppError && error.code === 'runtime_not_found')) throw error
     // Every later event would fail the same way, unseen: unlink it and tell the owner once.
     // The event itself stays in the conversation, marked undelivered.
-    await agentConversations().updateOne(
+    // Only the event that removed the link tells the owner: concurrent ones see nothing to remove.
+    const { modifiedCount } = await agentConversations().updateOne(
       { sessionId: data.sessionId },
       { $pull: { linkedResources: { id: resource.id } } },
     )
+
+    if (!modifiedCount) return
     notify([conversation.userId], {
       sessionId: data.sessionId,
       teamId: conversation.teamId!,
