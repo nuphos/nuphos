@@ -60,6 +60,10 @@ test('it waits while the approval has not decided whether the suite runs', () =>
   assert.equal(verdict([scope(1, 'completed', 'success')]).outcome, 'wait')
 })
 
+test("it waits while an approval's run has no jobs yet, queued behind a cancelled run", () => {
+  assert.equal(verdict([{ run: 2 }]).outcome, 'wait')
+})
+
 test('a head no approval ran on, only comments, stays out', () => {
   assert.equal(verdict([]).outcome, 'fail')
   assert.equal(

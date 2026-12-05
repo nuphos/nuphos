@@ -1820,7 +1820,7 @@ jobs:
           # An approval decides within seconds whether the suite runs.
           for _ in $(seq 30); do
             for run in $(gh api "repos/$GH_REPO/actions/workflows/ios-ui.yml/runs?head_sha=$sha&event=pull_request_review&per_page=100" --jq '.workflow_runs[].id'); do
-              gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq ".jobs[] | {run: $run, name, status, conclusion}"
+              gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq "if .jobs == [] then {run: $run} else .jobs[] | {run: $run, name, status, conclusion} end"
             done > "$RUNNER_TEMP/jobs.jsonl"
             status=0
             node scripts/ios-ui-merge-gate.mjs < "$RUNNER_TEMP/jobs.jsonl" || status=$?
