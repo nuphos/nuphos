@@ -40,6 +40,7 @@ export const mcpAgentTokenScenarios: Scenario[] = [
   {
     // #3516: a token bound to one Bot drives that Bot's Tasks over MCP and nothing wider.
     name: "a token bound to a Bot drives the Bot's Tasks over MCP and is held to them",
+    expected: /"path":"\/mcp","status":40[13]/,
     run: async (_page, stack) => {
       const as = client(stack.apiUrl, stack.token)
       const created = await as('POST', '/agent/bots', { teamId: stack.teamId, title: 'Bound Bot' })
