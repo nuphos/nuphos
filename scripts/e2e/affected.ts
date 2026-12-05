@@ -21,6 +21,7 @@ export const standaloneEntries = [
   'run-printed-key.ts',
   'run-agent-reset.ts',
   'run-steer-ack.ts',
+  'run-ci-wake.ts',
 ]
 
 const fileName = /(["'`])((?:\.{1,2}\/)*[\w.-]+(?:\/[\w.-]+)*\.(?:[cm]?[jt]s|json|sh))\1/gu

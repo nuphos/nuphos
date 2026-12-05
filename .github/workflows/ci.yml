@@ -923,6 +923,14 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun scripts/e2e/run-steer-ack.ts
+      # A linked PR wakes its Task once per CI result, and unlinks once the Task's runtime is gone.
+      - name: A linked pull request wakes its Task
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-ci-wake
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun run e2e:ci-wake
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && steps.plan.outputs.run == 'true'
@@ -956,6 +964,9 @@ jobs:
             ${{ runner.temp }}/e2e-host-cli
             !${{ runner.temp }}/e2e-host-cli/mongo
             !${{ runner.temp }}/e2e-host-cli/sign-in
+            ${{ runner.temp }}/e2e-ci-wake
+            !${{ runner.temp }}/e2e-ci-wake/mongo
+            !${{ runner.temp }}/e2e-ci-wake/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
