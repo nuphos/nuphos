@@ -5,6 +5,7 @@ import { logError } from '@/lib/observability'
 import { runtimeLabel } from './runtime-provider'
 import { normalizeGrokUsage } from './runtime-quota-grok'
 import { recordRuntimeQuotaSample } from './runtime-quota-history'
+import { isHostedLocalOnly, LOCAL_NORMALIZE } from './runtime-quota-local'
 import { probeRuntimeQuota } from './runtime-quota-probe'
 import { clampPercent, codexWindowLabel, onCodexCredits, unavailable } from './runtime-quota-shape'
 import { RuntimeCapabilityError } from './team-openab-runtime'
@@ -146,6 +147,7 @@ const NORMALIZE = {
   'claude-code': normalizeClaudeUsage,
   codex: normalizeCodexUsage,
   grok: normalizeGrokUsage,
+  ...LOCAL_NORMALIZE,
 } as const
 
 export type RuntimeQuotaDeps = {
@@ -263,7 +265,7 @@ export function fetchRuntimeQuota(
   // hold: an agent re-enabled a moment ago must not read as disabled for the
   // length of a cache entry.
   // Antigravity reports no usage to a client, only an exhausted quota.
-  if (!(instance.provider in NORMALIZE))
+  if (!(instance.provider in NORMALIZE) || isHostedLocalOnly(instance))
     return Promise.resolve(
       unavailable(
         instance,

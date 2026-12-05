@@ -140,3 +140,55 @@ test('a computer names its account only by a 20-hex key, never anything else', (
   ])
     expect(parse(bad)).toBeUndefined()
 })
+
+test('Grok, Cursor and CodeBuddy readings keep the fields their normalizers read', () => {
+  const readings = {
+    grok: {
+      config: {
+        creditUsagePercent: 12,
+        currentPeriod: { type: 'USAGE_PERIOD_TYPE_WEEKLY', end: '2026-10-06T06:37:43Z' },
+      },
+    },
+    cursor: { billingCycleEnd: '1798761600000', planUsage: { totalPercentUsed: 41.5 } },
+    codebuddy: {
+      data: {
+        SubscriptionPackageName: 'Free',
+        Packages: [
+          { CycleTotalCapacity: '100', CycleRemainCapacity: '60', CapacityUnit: 'credits' },
+        ],
+      },
+    },
+  }
+  const parsed = localRuntimeStatusSchema.parse({
+    agents: Object.fromEntries(
+      Object.entries(readings).map(([name, reading]) => [
+        name,
+        { cli: { installed: true, loggedIn: true }, usage: reading },
+      ]),
+    ),
+  })
+
+  for (const [name, reading] of Object.entries(readings))
+    expect(parsed.agents[name as keyof typeof parsed.agents]?.usage).toEqual(reading)
+})
+
+test('a foreign shape under one provider key keeps the other fields of the reading', () => {
+  const parsed = localRuntimeStatusSchema.parse({
+    agents: {
+      cursor: {
+        cli: { installed: true, loggedIn: true },
+        usage: {
+          billingCycleEnd: '1798761600000',
+          planUsage: { totalPercentUsed: 41.5 },
+          data: 'not an object',
+          config: 7,
+        },
+      },
+    },
+  })
+
+  expect(parsed.agents.cursor?.usage).toEqual({
+    billingCycleEnd: '1798761600000',
+    planUsage: { totalPercentUsed: 41.5 },
+  })
+})

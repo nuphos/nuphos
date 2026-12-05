@@ -6,6 +6,8 @@ import { afterEach, test } from 'node:test'
 
 import { readAgentUsage } from './agent-cli-usage.ts'
 
+type FetchInput = string | URL | Request
+
 const realFetch = globalThis.fetch
 
 afterEach(() => {
@@ -22,7 +24,7 @@ function homeWith(file: string, contents: unknown): string {
 }
 
 function stubFetch(handler: (url: string, headers: Record<string, string>) => Response) {
-  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) =>
+  globalThis.fetch = ((input: FetchInput, init?: RequestInit) =>
     Promise.resolve(
       handler(String(input), (init?.headers ?? {}) as Record<string, string>),
     )) as typeof fetch
@@ -117,6 +119,66 @@ test('an explicit config directory wins over the home default', async () => {
   } finally {
     rmSync(home, { recursive: true, force: true })
     rmSync(elsewhere, { recursive: true, force: true })
+  }
+})
+
+test('asks Cursor with the CLI sign-in and reports its body', async () => {
+  const file = '.config/cursor/auth.json'
+  const home = homeWith(process.platform === 'darwin' ? '.cursor/auth.json' : file, {
+    accessToken: 'cursor-local',
+  })
+  let seen: { url?: string; headers?: Record<string, string> } = {}
+
+  globalThis.fetch = ((input: FetchInput, init?: RequestInit) => {
+    seen = { url: String(input), headers: init?.headers as Record<string, string> }
+    assert.equal(init?.method, 'POST')
+
+    return Promise.resolve(Response.json({ planUsage: { totalPercentUsed: 41.5 } }))
+  }) as typeof fetch
+  try {
+    assert.deepEqual(await readAgentUsage('cursor', { HOME: home }), {
+      planUsage: { totalPercentUsed: 41.5 },
+    })
+    assert.equal(
+      seen.url,
+      'https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage',
+    )
+    assert.equal(seen.headers?.authorization, 'Bearer cursor-local')
+    assert.equal(seen.headers?.['connect-protocol-version'], '1')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+const CODEBUDDY_FILE = `${process.platform === 'darwin' ? 'Library/Application Support' : '.local/share'}/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`
+
+const codebuddySignIn = (domain: string) =>
+  homeWith(CODEBUDDY_FILE, { auth: { accessToken: 'cb-local', domain }, account: { uid: 'u1' } })
+
+test('asks CodeBuddy on the site its sign-in names, and nowhere else', async () => {
+  const home = codebuddySignIn('www.codebuddy.ai')
+  const evil = codebuddySignIn('codebuddy.ai.evil.example')
+  let seen: { url?: string; headers?: Record<string, string> } = {}
+
+  globalThis.fetch = ((input: FetchInput, init?: RequestInit) => {
+    seen = { url: String(input), headers: init?.headers as Record<string, string> }
+
+    return Promise.resolve(Response.json({ code: 0, data: { Packages: [] } }))
+  }) as typeof fetch
+  try {
+    assert.deepEqual(await readAgentUsage('codebuddy', { HOME: home }), {
+      code: 0,
+      data: { Packages: [] },
+    })
+    assert.equal(seen.url, 'https://www.codebuddy.ai/billing/meter/get-user-resource-summary')
+    assert.equal(seen.headers?.authorization, 'Bearer cb-local')
+    assert.equal(seen.headers?.['x-user-id'], 'u1')
+    seen = {}
+    assert.equal(await readAgentUsage('codebuddy', { HOME: evil }), undefined)
+    assert.equal(seen.url, undefined)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+    rmSync(evil, { recursive: true, force: true })
   }
 })
 
