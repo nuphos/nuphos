@@ -183,6 +183,22 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         }
     }
 
+    /** A runtime that is not active says "Disabled" in the runtime picker, as on iOS. */
+    @Test fun aDisabledChoiceSaysDisabled() {
+        val runtime = ai.nuphos.android.data.AgentRuntime("disabled-runtime", "codex", "Codex in Synthetic Mac", "disabled", "local",
+            local = ai.nuphos.android.data.RuntimeHost("own-mac", "Synthetic Mac", true))
+        compose.setContent {
+            NuphosTheme(darkTheme = dark.value) {
+                ai.nuphos.android.ui.agent.RuntimeChoiceList(listOf(runtime), null, emptyMap(), enabled = true) {}
+            }
+        }
+        for (theme in listOf("light", "dark")) {
+            dark.value = theme == "dark"
+            compose.onNodeWithContentDescription("Use ${runtime.label}").assert(hasText("Disabled"))
+            shot("disabled-choice-$theme")
+        }
+    }
+
     @Test fun aSignedOutRuntimeOnYourComputerSignsInFromThePhone() {
         openRuntime("own-runtime")
         val start = compose.activity.getString(R.string.agent_start_provider_sign_in)
