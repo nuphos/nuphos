@@ -171,7 +171,7 @@ const notConnected = (name: string) =>
   new AppError(
     404,
     'personal_credential_not_connected',
-    `This member has not connected ${name}. They can connect it in Connectors.`,
+    `This member has not connected ${name}. Ask for it with request_user_decision \`credentials\`: the card lets them connect it.`,
   )
 
 const handedOut = (personal: { token: string; expiresAt: Date | null; login: string }) => ({

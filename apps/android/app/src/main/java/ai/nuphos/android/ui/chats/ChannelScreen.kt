@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -78,6 +79,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.ChatFace
+import ai.nuphos.android.session.RuntimeObservation
+import ai.nuphos.android.ui.chat.ActivityText
 import ai.nuphos.android.model.ChannelPostJump
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
@@ -146,10 +150,13 @@ fun ChannelScreen(
             }
         }
     }
-    // The dots follow a read of the chat that started after the change and succeeded. An agent posts
-    // before its turn ends, so its reply and the end of its dots arrive together, never the dots' end first.
+    // The work line follows a read of the chat that started after the change and succeeded. An agent posts
+    // before its turn ends, so its reply and the end of its line arrive together, never the line's end first.
+    // A turn held on a question or a tool approval shows none: its card answers it.
     var typing by remember(session) { mutableStateOf(emptyList<ChannelAgent>()) }
-    val inTurn = session.agents.filter { store.typingIn(it.sessionId, session.channelId) }
+    val inTurn = session.agents.filter {
+        store.typingIn(it.sessionId, session.channelId) && !RuntimeObservation.holdsRequest(store.agentRuntime(it.sessionId))
+    }
     LaunchedEffect(session, lifecycle, inTurn.map { it.sessionId }) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (inTurn.map { it.sessionId } != typing.map { it.sessionId }) {
@@ -320,7 +327,7 @@ fun ChannelScreen(
             session.replying?.let { ReplyChip(it) { session.replying = null } }
             if (onboarding != null && onboarding.teamId == session.teamId && onboarding.connectorKeys.isNotEmpty()) {
                 val scope = rememberCoroutineScope()
-                OnboardingConnectorActions(onboarding, store, ai.nuphos.android.ui.LocalConnectorsStore.current, auth.token.orEmpty()) { submission ->
+                OnboardingConnectorActions(onboarding, store, checkNotNull(ai.nuphos.android.ui.LocalConnectorsStore.current), auth.token.orEmpty()) { submission ->
                     val user = auth.user
                     val generation = auth.generation
                     val consent = AiAccess.revision
@@ -753,7 +760,7 @@ private fun Modifier.arrival(new: Boolean): Modifier {
 }
 
 /**
- * Stays in the list so the dots can leave in place, not vanish with their row. It keeps a sliver of
+ * Stays in the list so the line can leave in place, not vanish with their row. It keeps a sliver of
  * height when empty: a list skips an empty first item, and that would read as being away from the end.
  */
 @Composable
@@ -769,19 +776,35 @@ private fun TypingSlot(agents: List<ChannelAgent>) {
     }
 }
 
+/**
+ * One line under the chat while its agents work, as on Desktop (#5500): their faces, and — when one
+ * works alone — what it is doing in its own words, on the shimmering line a conversation's turn uses.
+ * Several at once are named instead: one step cannot speak for all of them.
+ */
 @Composable
 private fun TypingRow(agents: List<ChannelAgent>) {
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        agents.forEach { agent ->
-            val label = stringResource(R.string.chats_is_typing, agent.title.ifBlank { stringResource(R.string.chats_bot) })
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.semantics { contentDescription = label }) {
-                AgentAvatar(agent.sessionId, runtime = agent.provider, size = 36.dp)
-                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    TypingDots(Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
-                }
-            }
-        }
+    val store = LocalAgentStore.current
+    val names = agents.map { agent -> agent.title.ifBlank { stringResource(R.string.chats_bot) } }
+    val crew = agents.joinToString(" ") { it.sessionId }
+    // The last words and whose they were, so a step that describes nothing leaves them standing.
+    // A crew that changed is another speaker, and its sentence is not theirs to go on saying.
+    var held by remember { mutableStateOf("" to "") }
+    val words = when {
+        names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
+        names.size == 2 -> stringResource(R.string.chats_working_two, names[0], names[1])
+        else -> RuntimeObservation.heldWords(if (held.first == crew) held.second else "",
+            agents.firstOrNull()?.let { store.agentRuntime(it.sessionId) }, open = agents.size == 1)
+    }
+    SideEffect { if (held != crew to words) held = crew to words }
+    // Named for who is at work rather than for the step, which changes every few seconds.
+    val label = if (names.size == 1) stringResource(R.string.chats_is_thinking, names[0]) else words
+    val faces = agents.map { ChatFace(it.sessionId, it.title, agent = ChatFace.Agent(it.avatar, it.provider, it.avatarBackground)) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.padding(top = 12.dp).semantics(mergeDescendants = true) { contentDescription = label }) {
+        ChatIcon(faces, names.firstOrNull().orEmpty(), 36.dp)
+        // Until the agent says what it is at, the line says it is thinking.
+        ActivityText(words.ifEmpty { stringResource(R.string.convtext_phase_thinking) }, live = true,
+            modifier = Modifier.weight(1f), maxLines = 1)
     }
 }
 

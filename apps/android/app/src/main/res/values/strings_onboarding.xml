@@ -56,19 +56,15 @@
     <string name="onboarding_tools_title">What should your Bot be able to reach?</string>
     <string name="onboarding_tools_detail">Pick the tools you use. Your Bot will help you connect them in your first chat.</string>
     <string name="onboarding_tools_personal">Personal</string>
-    <string name="onboarding_tools_communication">Communication</string>
     <string name="onboarding_tools_projects">Projects &amp; tasks</string>
     <string name="onboarding_tools_docs">Docs &amp; knowledge</string>
     <string name="onboarding_tools_code">Code</string>
-    <string name="onboarding_tools_cloud">Cloud</string>
     <string name="onboarding_tools_monitoring">Monitoring</string>
     <string name="onboarding_tools_more">AWS, Grafana, databases, and 20+ more connect from Nuphos on your computer.</string>
     <string name="onboarding_notifications_title">Know when your Bot needs you</string>
-    <string name="onboarding_notifications_detail">Follow running work on your Lock Screen, and get a notification when it’s done or needs an answer.</string>
+    <string name="onboarding_notifications_detail">Get a notification when your Bot’s work is done or needs an answer, and reply right from it.</string>
     <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
     <string name="onboarding_notifications_date" tools:ignore="MissingTranslation">Friday, November 20</string>
-    <string name="onboarding_notifications_running">Running</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
     <!-- Not translated on iOS (shouldTranslate false) except where a translation exists; elsewhere iOS shows English. -->
     <string name="onboarding_notifications_now" tools:ignore="MissingTranslation">now</string>
     <string name="onboarding_notifications_standup_done">Done. 5 key points and 2 action items.</string>
@@ -119,4 +115,14 @@
     <string name="onboarding_connector_failed">Couldn\'t connect</string>
     <string name="onboarding_connector_ok">OK</string>
     <string name="onboarding_connector_no_credentials">Couldn\'t load your credentials. Try again.</string>
+    <string name="onboarding_try_prompt_gmail">Gmail is connected. Please sum up my three most recent emails without sending anything.</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive is connected. Please list up to three files I edited recently without changing anything.</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar is connected. Please list my next three events without changing anything.</string>
+    <string name="onboarding_try_prompt_linear">Linear is connected. Please list up to three of my open issues.</string>
+    <string name="onboarding_try_prompt_jira">Jira is connected. Please list up to three tickets assigned to me.</string>
+    <string name="onboarding_try_prompt_asana">Asana is connected. Please list up to three of my open tasks.</string>
+    <string name="onboarding_try_prompt_trello" tools:ignore="Typos">Trello is connected. Please sum up up to three cards on my boards.</string>
+    <string name="onboarding_try_prompt_plaud">Plaud is connected. Please sum up my most recent recording.</string>
+    <string name="onboarding_try_prompt_github">GitHub is connected. Please list up to three recent pull requests or issues that need my attention.</string>
+    <string name="onboarding_try_prompt_sentry">Sentry is connected. Please list up to three recent unresolved errors.</string>
 </resources>

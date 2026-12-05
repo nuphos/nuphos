@@ -526,7 +526,7 @@ class BotsPageFixtureDeviceTest {
     }
 
     private fun tasks() = render { nav ->
-        ai.nuphos.android.ui.agent.AgentPage(searching = false, onSearchingChange = {}, nav = nav,
+        ai.nuphos.android.ui.agent.AgentPage(nav = nav,
             newChatComposer = { Text("Synthetic composer") })
     }
     @Test fun tasksWithNoneAndNoRuntimeShowThePromptAboveTheComposer() {

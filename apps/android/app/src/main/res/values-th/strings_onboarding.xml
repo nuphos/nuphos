@@ -48,17 +48,13 @@
     <string name="onboarding_tools_title">บอทควรเข้าถึงอะไรได้บ้าง</string>
     <string name="onboarding_tools_detail">เลือกเครื่องมือที่คุณใช้ บอทจะช่วยเชื่อมต่อในแชทแรก</string>
     <string name="onboarding_tools_personal">ส่วนตัว</string>
-    <string name="onboarding_tools_communication">การสื่อสาร</string>
     <string name="onboarding_tools_projects">โปรเจกต์และงาน</string>
     <string name="onboarding_tools_docs">เอกสารและความรู้</string>
     <string name="onboarding_tools_code">โค้ด</string>
-    <string name="onboarding_tools_cloud">คลาวด์</string>
     <string name="onboarding_tools_monitoring">การตรวจสอบ</string>
     <string name="onboarding_tools_more">AWS, Grafana, ฐานข้อมูล และอีกกว่า 20 รายการเชื่อมต่อจาก Nuphos บนคอมพิวเตอร์ของคุณ</string>
     <string name="onboarding_notifications_title">รู้เมื่อบอทต้องการคุณ</string>
-    <string name="onboarding_notifications_detail">ติดตามงานที่กำลังทำบนหน้าจอล็อก และได้รับการแจ้งเตือนเมื่องานเสร็จหรือต้องการคำตอบ</string>
-    <string name="onboarding_notifications_running">กำลังทำงาน</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
+    <string name="onboarding_notifications_detail">ได้รับการแจ้งเตือนเมื่องานเสร็จหรือต้องการคำตอบ และตอบกลับได้จากการแจ้งเตือนทันที</string>
     <string name="onboarding_notifications_standup_done">เสร็จแล้ว ประเด็นสำคัญ 5 ข้อและสิ่งที่ต้องทำ 2 รายการ</string>
     <string name="onboarding_notifications_frida">ฉันร่างคำตอบอีเมล 3 ฉบับแล้ว อยากตรวจดูก่อนส่งไหม</string>
     <string name="onboarding_notifications_on">เปิดการแจ้งเตือนแล้ว</string>
@@ -107,4 +103,14 @@
     <string name="onboarding_connector_failed">เชื่อมต่อไม่สำเร็จ</string>
     <string name="onboarding_connector_ok">ตกลง</string>
     <string name="onboarding_connector_no_credentials">โหลดข้อมูลรับรองของคุณไม่สำเร็จ ลองอีกครั้ง</string>
+    <string name="onboarding_try_prompt_gmail">เชื่อมต่อ Gmail แล้ว ช่วยสรุปอีเมลล่าสุด 3 ฉบับโดยไม่ต้องส่งอะไรออกไป</string>
+    <string name="onboarding_try_prompt_google_drive">เชื่อมต่อ Google Drive แล้ว ช่วยแสดงไฟล์ที่ฉันแก้ไขล่าสุดไม่เกิน 3 ไฟล์โดยไม่ต้องเปลี่ยนแปลงอะไร</string>
+    <string name="onboarding_try_prompt_google_calendar">เชื่อมต่อ Google Calendar แล้ว ช่วยแสดงกิจกรรม 3 รายการถัดไปของฉันโดยไม่ต้องเปลี่ยนแปลงอะไร</string>
+    <string name="onboarding_try_prompt_linear">เชื่อมต่อ Linear แล้ว ช่วยแสดง issue ที่ยังเปิดอยู่ของฉันไม่เกิน 3 รายการ</string>
+    <string name="onboarding_try_prompt_jira">เชื่อมต่อ Jira แล้ว ช่วยแสดงทิกเก็ตที่มอบหมายให้ฉันไม่เกิน 3 รายการ</string>
+    <string name="onboarding_try_prompt_asana">เชื่อมต่อ Asana แล้ว ช่วยแสดงงานที่ยังไม่เสร็จของฉันไม่เกิน 3 รายการ</string>
+    <string name="onboarding_try_prompt_trello">เชื่อมต่อ Trello แล้ว ช่วยสรุปการ์ดบนบอร์ดของฉันไม่เกิน 3 ใบ</string>
+    <string name="onboarding_try_prompt_plaud">เชื่อมต่อ Plaud แล้ว ช่วยสรุปการบันทึกเสียงล่าสุดของฉัน</string>
+    <string name="onboarding_try_prompt_github">เชื่อมต่อ GitHub แล้ว ช่วยแสดง pull request หรือ issue ล่าสุดที่ต้องให้ฉันดูไม่เกิน 3 รายการ</string>
+    <string name="onboarding_try_prompt_sentry">เชื่อมต่อ Sentry แล้ว ช่วยแสดงข้อผิดพลาดล่าสุดที่ยังไม่ได้แก้ไม่เกิน 3 รายการ</string>
 </resources>

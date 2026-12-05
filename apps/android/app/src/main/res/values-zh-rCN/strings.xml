@@ -9,7 +9,6 @@
     <string name="done">完成</string>
     <string name="cancel">取消</string>
     <string name="try_again">重试</string>
-    <string name="search_chats">搜索任务</string>
     <string name="search_plans">搜索计划</string>
     <string name="filter_chats">筛选任务</string>
     <string name="filter_plans">筛选计划</string>
@@ -23,7 +22,6 @@
     <string name="coming_soon">即将在 Nuphos App 推出。</string>
     <string name="no_chats">还没有任务</string>
     <string name="no_chats_body">从下方的输入栏开始一个任务。</string>
-    <string name="no_matches">没有匹配项</string>
     <string name="couldnt_load_chats">无法加载任务</string>
     <string name="couldnt_load_plans">无法加载计划</string>
     <string name="couldnt_load_teams">无法加载团队</string>

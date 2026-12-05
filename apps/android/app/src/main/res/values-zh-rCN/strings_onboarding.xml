@@ -48,17 +48,13 @@
     <string name="onboarding_tools_title">你的 Bot 应该能接触什么？</string>
     <string name="onboarding_tools_detail">选你用的工具。Bot 会在第一次对话里帮你接上它们。</string>
     <string name="onboarding_tools_personal">个人</string>
-    <string name="onboarding_tools_communication">沟通</string>
     <string name="onboarding_tools_projects">项目与任务</string>
     <string name="onboarding_tools_docs">文档与知识</string>
     <string name="onboarding_tools_code">代码</string>
-    <string name="onboarding_tools_cloud">云端</string>
     <string name="onboarding_tools_monitoring">监控</string>
     <string name="onboarding_tools_more">AWS、Grafana、数据库等 20 多种服务，可从你电脑上的 Nuphos 连接。</string>
     <string name="onboarding_notifications_title">知道 Bot 什么时候需要你</string>
-    <string name="onboarding_notifications_detail">在锁定屏幕上查看进行中的工作，完成或需要你回答时会通知你。</string>
-    <string name="onboarding_notifications_running">运行中</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
+    <string name="onboarding_notifications_detail">工作完成或需要你回答时会通知你，也能直接在通知里回复。</string>
     <string name="onboarding_notifications_standup_done">已完成。整理出 5 个要点和 2 个待办事项。</string>
     <string name="onboarding_notifications_frida">我已草拟 3 封回信。你想先看过再发送吗？</string>
     <string name="onboarding_notifications_on">通知已打开</string>
@@ -107,4 +103,14 @@
     <string name="onboarding_connector_failed">无法连接</string>
     <string name="onboarding_connector_ok">好</string>
     <string name="onboarding_connector_no_credentials">无法加载你的凭据。请重试。</string>
+    <string name="onboarding_try_prompt_gmail">Gmail 已连接。请摘要我最近的三封邮件，只读不发。</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive 已连接。请列出我最近编辑过的最多三个文件，不做任何修改。</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar 已连接。请列出我接下来的三个日程，不做任何修改。</string>
+    <string name="onboarding_try_prompt_linear">Linear 已连接。请列出我手上最多三条待办事项。</string>
+    <string name="onboarding_try_prompt_jira">Jira 已连接。请列出最多三张分配给我的工单。</string>
+    <string name="onboarding_try_prompt_asana">Asana 已连接。请列出我手上最多三个未完成的任务。</string>
+    <string name="onboarding_try_prompt_trello">Trello 已连接。请摘要我看板上最多三张卡片。</string>
+    <string name="onboarding_try_prompt_plaud">Plaud 已连接。请摘要我最近的一段录音。</string>
+    <string name="onboarding_try_prompt_github">GitHub 已连接。请列出最多三个需要我关注的 PR 或 issue。</string>
+    <string name="onboarding_try_prompt_sentry">Sentry 已连接。请列出最多三个最近未解决的错误。</string>
 </resources>

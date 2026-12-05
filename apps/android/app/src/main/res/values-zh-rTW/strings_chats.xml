@@ -26,7 +26,6 @@
     <string name="chats_file_open">開啟 %1$s</string>
     <string name="chats_file_save">儲存 %1$s</string>
     <string name="chats_ok">確定</string>
-    <string name="chats_search_bots">搜尋 Bot</string>
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">新 Bot</string>
@@ -35,6 +34,11 @@
     <string name="chats_archive_bot">封存 Bot</string>
     <string name="chats_more_actions">更多動作</string>
     <string name="chats_is_typing">%1$s 正在輸入</string>
+    <string name="chats_is_thinking">%1$s 正在思考</string>
+    <string name="chats_working_two">%1$s 和 %2$s 正在處理…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s、%2$s 和另外 %3$d 人正在處理…</item>
+    </plurals>
     <string name="chats_unread_posts">有未讀訊息</string>
     <string name="chats_opening">正在開啟</string>
     <string name="chats_untitled_chat">未命名對話</string>

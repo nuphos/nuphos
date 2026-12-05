@@ -13,10 +13,16 @@ import ai.nuphos.android.ui.profile.ConsentRecoveryScreen
 import ai.nuphos.android.data.AccountApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import ai.nuphos.android.data.ConnectorApi
 import ai.nuphos.android.data.ConnectorPendingPreferences
+import ai.nuphos.android.data.PersonalPendingPreferences
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.AiAccess
@@ -99,7 +105,24 @@ internal fun SignedInHost(
             (context as ai.nuphos.android.NuphosApplication).incomingShares.pruneTeams(user.id, agent.teams.map { it.id }.toSet())
         }
     }
+    // The home screen widgets show what the Bots page shows, written whenever it changes (#5803).
+    // Read in a snapshotFlow, not the composition, so a list change never recomposes this host, and
+    // the rows are mapped off the main thread.
+    LaunchedEffect(agent) {
+        val current = AiAccess.bind(token)
+        snapshotFlow { if (agent.channelsLoaded) agent.widgetBots else null }
+            .filterNotNull().distinctUntilChanged()
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
+            .collectLatest { bots ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    ai.nuphos.android.widget.BotWidgets.publish(context, bots) { current() }
+                }
+            }
+    }
     val plans = remember(token) { PlansStore(token) }
-    val connectors = remember(token, user.id) { ConnectorsStore(ConnectorApi(token), ConnectorPendingPreferences(context, user.id)) }
+    val connectors = remember(token, user.id) { ConnectorsStore(
+        ConnectorApi(token), ConnectorPendingPreferences(context, user.id),
+        personalStorage = PersonalPendingPreferences(context, user.id),
+    ) }
     HomeRoute(user, agent, plans, connectors, firstBotChat)
 }

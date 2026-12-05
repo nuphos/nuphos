@@ -48,17 +48,13 @@
     <string name="onboarding_tools_title">Apa yang harus bisa dijangkau Bot Anda?</string>
     <string name="onboarding_tools_detail">Pilih alat yang Anda pakai. Bot akan membantu menghubungkannya di percakapan pertama.</string>
     <string name="onboarding_tools_personal">Pribadi</string>
-    <string name="onboarding_tools_communication">Komunikasi</string>
     <string name="onboarding_tools_projects">Proyek &amp; tugas</string>
     <string name="onboarding_tools_docs">Dokumen &amp; pengetahuan</string>
     <string name="onboarding_tools_code">Kode</string>
-    <string name="onboarding_tools_cloud">Cloud</string>
     <string name="onboarding_tools_monitoring">Pemantauan</string>
     <string name="onboarding_tools_more">AWS, Grafana, basis data, dan 20+ lainnya terhubung dari Nuphos di komputer Anda.</string>
     <string name="onboarding_notifications_title">Ketahui saat Bot Anda membutuhkan Anda</string>
-    <string name="onboarding_notifications_detail">Ikuti pekerjaan yang berjalan di Layar Kunci, dan dapatkan pemberitahuan saat selesai atau butuh jawaban.</string>
-    <string name="onboarding_notifications_running">Berjalan</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
+    <string name="onboarding_notifications_detail">Dapatkan pemberitahuan saat pekerjaan selesai atau butuh jawaban, dan balas langsung dari pemberitahuan.</string>
     <string name="onboarding_notifications_standup_done">Selesai. 5 poin penting dan 2 tindak lanjut.</string>
     <string name="onboarding_notifications_frida">Saya sudah membuat draf balasan untuk 3 email. Mau ditinjau dulu sebelum saya kirim?</string>
     <string name="onboarding_notifications_on">Notifikasi menyala</string>
@@ -107,4 +103,14 @@
     <string name="onboarding_connector_failed">Tidak dapat terhubung</string>
     <string name="onboarding_connector_ok">OK</string>
     <string name="onboarding_connector_no_credentials">Tidak dapat memuat kredensial Anda. Coba lagi.</string>
+    <string name="onboarding_try_prompt_gmail">Gmail sudah terhubung. Tolong ringkas tiga email terbaru saya tanpa mengirim apa pun.</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive sudah terhubung. Tolong tampilkan hingga tiga file yang baru saya edit tanpa mengubah apa pun.</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar sudah terhubung. Tolong tampilkan tiga acara saya berikutnya tanpa mengubah apa pun.</string>
+    <string name="onboarding_try_prompt_linear">Linear sudah terhubung. Tolong tampilkan hingga tiga issue saya yang masih terbuka.</string>
+    <string name="onboarding_try_prompt_jira">Jira sudah terhubung. Tolong tampilkan hingga tiga tiket yang ditugaskan kepada saya.</string>
+    <string name="onboarding_try_prompt_asana">Asana sudah terhubung. Tolong tampilkan hingga tiga tugas saya yang belum selesai.</string>
+    <string name="onboarding_try_prompt_trello">Trello sudah terhubung. Tolong ringkas hingga tiga kartu di papan saya.</string>
+    <string name="onboarding_try_prompt_plaud">Plaud sudah terhubung. Tolong ringkas rekaman terbaru saya.</string>
+    <string name="onboarding_try_prompt_github">GitHub sudah terhubung. Tolong tampilkan hingga tiga pull request atau issue terbaru yang perlu saya perhatikan.</string>
+    <string name="onboarding_try_prompt_sentry">Sentry sudah terhubung. Tolong tampilkan hingga tiga error terbaru yang belum diselesaikan.</string>
 </resources>

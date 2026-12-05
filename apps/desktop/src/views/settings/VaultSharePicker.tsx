@@ -125,8 +125,7 @@ export function VaultSharePicker({
   const names = picked.map((id) => byId.get(id)?.name ?? id)
   const removed = heldAtOpen.filter((id) => !chosen.includes(id))
   const rows = order
-    .map((id) => byId.get(id))
-    .filter((d): d is VaultDevice => d !== undefined)
+    .flatMap((id) => byId.get(id) ?? [])
     .filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase()))
 
   function openChange(next: boolean) {
@@ -195,7 +194,12 @@ export function VaultSharePicker({
         </Popover.Trigger>
       )}
       <Popover.Portal>
-        <Popover.Positioner align="start" sideOffset={6} collisionPadding={12} className="z-[1000]">
+        <Popover.Positioner
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+          className="z-floating"
+        >
           <Popover.Popup className="w-[340px] rounded-xl border border-line-control/60 bg-main shadow-[0_10px_28px_-6px_rgba(0,0,0,0.25)] outline-none">
             <div className="flex items-start gap-2.5 px-3 pt-3">
               <Laptop className="mt-1 h-4 w-4 shrink-0 text-secondary" strokeWidth={1.8} />

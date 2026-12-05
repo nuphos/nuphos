@@ -48,17 +48,13 @@
     <string name="onboarding_tools_title">ボットは何にアクセスできるようにしますか？</string>
     <string name="onboarding_tools_detail">使うツールを選んでください。最初のチャットで、ボットが接続を手伝います。</string>
     <string name="onboarding_tools_personal">個人</string>
-    <string name="onboarding_tools_communication">コミュニケーション</string>
     <string name="onboarding_tools_projects">プロジェクトとタスク</string>
     <string name="onboarding_tools_docs">ドキュメントとナレッジ</string>
     <string name="onboarding_tools_code">コード</string>
-    <string name="onboarding_tools_cloud">クラウド</string>
     <string name="onboarding_tools_monitoring">モニタリング</string>
     <string name="onboarding_tools_more">AWS、Grafana、データベースなど 20 以上を、コンピュータ上の Nuphos から接続します。</string>
     <string name="onboarding_notifications_title">ボットがあなたを必要とするときに気づく</string>
-    <string name="onboarding_notifications_detail">進行中の作業をロック画面で追い、完了したときや返答が必要なときに通知を受け取ります。</string>
-    <string name="onboarding_notifications_running">実行中</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
+    <string name="onboarding_notifications_detail">作業が完了したときや返答が必要なときに通知を受け取り、通知からそのまま返信できます。</string>
     <string name="onboarding_notifications_standup_done">完了しました。要点 5 つとアクションアイテム 2 つです。</string>
     <string name="onboarding_notifications_frida">3 件のメールの返信を下書きしました。送信する前に確認しますか？</string>
     <string name="onboarding_notifications_on">通知はオンです</string>
@@ -107,4 +103,14 @@
     <string name="onboarding_connector_failed">接続できませんでした</string>
     <string name="onboarding_connector_ok">OK</string>
     <string name="onboarding_connector_no_credentials">認証情報を読み込めませんでした。もう一度お試しください。</string>
+    <string name="onboarding_try_prompt_gmail">Gmail を接続しました。送信はせずに、最新のメール 3 通を要約してください。</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive を接続しました。何も変更せずに、最近編集したファイルを最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar を接続しました。何も変更せずに、次の予定を 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_linear">Linear を接続しました。未完了の issue を最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_jira">Jira を接続しました。自分に割り当てられたチケットを最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_asana">Asana を接続しました。未完了のタスクを最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_trello">Trello を接続しました。ボード上のカードを最大 3 枚要約してください。</string>
+    <string name="onboarding_try_prompt_plaud">Plaud を接続しました。最新の録音を要約してください。</string>
+    <string name="onboarding_try_prompt_github">GitHub を接続しました。対応が必要な最近の pull request か issue を最大 3 件挙げてください。</string>
+    <string name="onboarding_try_prompt_sentry">Sentry を接続しました。最近の未解決エラーを最大 3 件挙げてください。</string>
 </resources>

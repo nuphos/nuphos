@@ -298,6 +298,37 @@ test('a pasted sign-in result is a Claude code, a Google code or a loopback call
     expect(AUTHORIZATION_CODE.test(bad)).toBe(false)
 })
 
+test('an Antigravity sign-in takes the address of the page Google lands on, on that host only', async () => {
+  const { acceptsAnswer } = await import('./runtime-login-step')
+  // agy asks for "the authorization code, or the full URL of the page you land on".
+  const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+
+  for (const ok of [
+    'https://antigravity.google/oauth-callback?code=4/0Ab-c_d&scope=https://www.googleapis.com/auth/cloud-platform&state=s',
+    'https://antigravity.google/oauth-callback?state=s&code=4%2F0Ab',
+  ])
+    expect(acceptsAnswer(doc, ok)).toBe(true)
+  for (const bad of [
+    'https://antigravity.google.evil/oauth-callback?code=4/0Ab',
+    'https://antigravity.google@evil.example/oauth-callback?code=4/0Ab',
+    'https://antigravity.google:8443/oauth-callback?code=4/0Ab',
+    'http://antigravity.google/oauth-callback?code=4/0Ab',
+    'https://antigravity.google/other?code=4/0Ab',
+    'https://antigravity.google/oauth-callback?code=4/0Ab c',
+    'https://antigravity.google/oauth-callback',
+  ])
+    expect(acceptsAnswer(doc, bad)).toBe(false)
+})
+
+test('an Antigravity callback address fits the 4096-character line the runtime reads', async () => {
+  const { acceptsAnswer } = await import('./runtime-login-step')
+  const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+  const callback = 'https://antigravity.google/oauth-callback?'
+
+  expect(acceptsAnswer(doc, callback + 'c'.repeat(4096 - callback.length))).toBe(true)
+  expect(acceptsAnswer(doc, callback + 'c'.repeat(4097 - callback.length))).toBe(false)
+})
+
 test('a stepped sign-in takes one answer per step, each checked against that step', async () => {
   const { acceptsAnswer } = await import('./runtime-login-step')
   const doc = await claimRuntimeLogin('team', 'runtime', 'admin')

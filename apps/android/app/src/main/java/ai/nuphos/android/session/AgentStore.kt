@@ -29,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ai.nuphos.android.model.CredentialDraft
 
@@ -110,9 +109,6 @@ class AgentStore(
         bots = merged(bots)
     }
 
-    var search by mutableStateOf("")
-        private set
-
     private val refreshRequests = HistoryRefresh()
     val isRefreshing get() = refreshRequests.running
     private var isReloading = false
@@ -120,7 +116,6 @@ class AgentStore(
     /** Work belongs to the store, rather than to the current composition. */
     fun refresh() {
         if (disposed || !hasAiAccess() || isRefreshing) return
-        searchJob?.cancel()
         // Unlike a list poll, a refresh reads runtimes again: one added elsewhere replaces the prompt.
         if (selectedTeam != null) refreshRuntimes()
         refreshRequests.start(storeScope) {
@@ -292,6 +287,10 @@ class AgentStore(
     /** The Bots page: every chat, and each Bot without one yet. */
     val botsList: List<AgentConversation> get() = botsList(channels, bots)
 
+    /** The Bots the home screen widgets show (#5803): every Bots row with a Bot, no group chat. */
+    val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
+        get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()
+
     private val botPins = BotPins(
         scope = {
             selectedTeam?.id?.takeIf { !disposed && hasAiAccess() }?.let {
@@ -313,8 +312,8 @@ class AgentStore(
     val savingPins get() = botPins.saving
     fun clearPinActionError() = botPins.clearError()
     fun isPinned(row: AgentConversation) = pinnedIds?.contains(row.sessionId) == true
-    /** The Bots list rows. A pinned row sits in the pin shelf instead, as on iOS and Desktop; a search hides the shelf, so it lists them all. */
-    val listedBots: List<AgentConversation> get() = if (search.isEmpty()) botsList.filterNot(::isPinned) else botsList
+    /** The Bots list rows. A pinned row sits in the pin shelf instead, as on iOS and Desktop. */
+    val listedBots: List<AgentConversation> get() = botsList.filterNot(::isPinned)
     suspend fun loadFavorites() = botPins.load()
     suspend fun setPinned(row: AgentConversation, pinned: Boolean) {
         val team = selectedTeam?.id ?: return
@@ -491,7 +490,7 @@ class AgentStore(
     }
 
     private fun rememberHasChats() {
-        if (search.isEmpty()) prefs.edit().putBoolean(HAS_CHATS_KEY, botsList.isNotEmpty()).apply()
+        prefs.edit().putBoolean(HAS_CHATS_KEY, botsList.isNotEmpty()).apply()
     }
 
     /** Whether the last listing had a chat or a Bot, so launch can open on Bots before it loads. */
@@ -501,7 +500,6 @@ class AgentStore(
         if (disposed || !hasAiAccess()) return
         val team = selectedTeam ?: return
         val generation = ++channelGeneration
-        val query = search
         val workspace = workspaceRevision
         val consent = AiAccess.revision
         fun current() = !disposed && hasAiAccess() && AiAccess.revision == consent && selectedTeam?.id == team.id &&
@@ -509,12 +507,12 @@ class AgentStore(
         try {
             val (rows, botRows) = kotlinx.coroutines.coroutineScope {
                 val chats = listOf(ConversationScope.Mine, ConversationScope.Shared).map { scope ->
-                    async { NuphosApi.conversations(token, team.id, limit = 100, scope = scope, search = query, channels = true).rows }
+                    async { NuphosApi.conversations(token, team.id, limit = 100, scope = scope, channels = true).rows }
                 }
                 // A failed Bots read keeps the Bots shown and still refreshes the chats.
                 val botPage = async {
                     try {
-                        NuphosApi.conversations(token, team.id, limit = 100, search = query, bots = true)
+                        NuphosApi.conversations(token, team.id, limit = 100, bots = true)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -526,7 +524,7 @@ class AgentStore(
             if (!current()) return
             if (botRows != null) bots = botRows.rows.filter { (it.teamId ?: team.id) == team.id }
             // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5751).
-            if (botRows != null && query.isEmpty() && !botRows.hasMore)
+            if (botRows != null && !botRows.hasMore)
                 BotShareShortcuts.reconcile(shortcutContext, bots.map { it.sessionId }.toSet())
             // A listing only ever shows chats; an agent row from an older server is left out.
             channels = rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
@@ -535,7 +533,7 @@ class AgentStore(
             channelsLoaded = true
             rememberHasChats()
             // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
-            if (query.isEmpty()) rememberLists(team, channels = channels, bots = bots,
+            rememberLists(team, channels = channels, bots = bots,
                 pins = botPins.favorites?.entries?.mapNotNull { it.sessionId })
             if (current()) loadFavorites()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -569,9 +567,12 @@ class AgentStore(
     /** The runtime state the last checks found for agents in an open chat. An agent not checked yet has no entry. */
     private var agentTurns by mutableStateOf<Map<String, JsonValue>>(emptyMap())
 
-    /** The agent is in a turn that answers this chat; a turn about anything else shows no dots there. */
-    fun typingIn(sessionId: String, channelId: String): Boolean = RuntimeObservation.typingIn(
-        agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState, channelId)
+    /** The runtime state last seen for an agent in an open chat: its own check, else its row in the list. */
+    fun agentRuntime(sessionId: String): JsonValue? =
+        agentTurns[sessionId] ?: conversations.firstOrNull { it.sessionId == sessionId }?.runtimeState
+
+    /** The agent is in a turn that answers this chat; a turn about anything else shows no line there. */
+    fun typingIn(sessionId: String, channelId: String): Boolean = RuntimeObservation.typingIn(agentRuntime(sessionId), channelId)
 
     /**
      * Asks each agent in an open chat whether it is in a turn. The agent list is one page of many
@@ -630,7 +631,6 @@ class AgentStore(
     private fun resetHistory() {
         botPins.reset()
         cachedPins = null
-        // A search clears the history as well, and the archived rows are not part of it.
         if (archivedTeam != selectedTeam?.id) clearArchived()
         runtimesGeneration++
         runtimesListedFor = null
@@ -652,7 +652,6 @@ class AgentStore(
         inbox = null
         channelReads.clear()
         agentTurns = emptyMap()
-        searchJob?.cancel()
         refreshRequests.invalidate()
         isReloading = false
         loadGeneration++
@@ -1014,7 +1013,6 @@ class AgentStore(
     var pendingPrompt: ai.nuphos.android.model.ComposerSubmission? = null
 
     private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var searchJob: Job? = null
     private var loadGeneration = 0
     private data class SessionKey(val teamId: String, val sessionId: String)
     // Insertion-ordered: the last one asked for is last, so the front is the least recently used.
@@ -1042,18 +1040,6 @@ class AgentStore(
         storeScope.launch {
             snapshotFlow { hasAiAccess() }.first { !it }
             disposeForConsent()
-        }
-    }
-
-    fun updateSearch(value: String) {
-        if (value == search) return
-        search = value
-        resetHistory()
-        searchJob?.cancel()
-        searchJob = storeScope.launch {
-            delay(250)
-            launch { loadChannels() }
-            reload()
         }
     }
 
@@ -1241,7 +1227,6 @@ class AgentStore(
                 limit = pageSize,
                 // Like iOS: only the user's own, non-archived agents.
                 scope = ConversationScope.Mine,
-                search = search,
             )
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
             observeHistory(page.rows, team.id, observedAt)
@@ -1254,7 +1239,7 @@ class AgentStore(
             phase = Phase.Loaded
             phaseError = null
             listsFromCache = false
-            if (search.isEmpty()) rememberLists(team, conversations = conversations)
+            rememberLists(team, conversations = conversations)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1290,7 +1275,6 @@ class AgentStore(
                 limit = pageSize,
                 // Like iOS: only the user's own, non-archived agents.
                 scope = ConversationScope.Mine,
-                search = search,
             )
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
             observeHistory(page.rows, team.id, observedAt)

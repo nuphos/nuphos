@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.test.espresso.Espresso
 import androidx.compose.ui.input.key.Key
 import android.graphics.Bitmap
 import java.io.File
@@ -279,18 +278,17 @@ class HomeNavigationFixtureDeviceTest {
             }
             if (restoration != null) restoration.setContent(content) else compose.setContent(content)
         }
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-page-switcher").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("home-page-switcher").assertIsDisplayed()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-workspace-picker").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-workspace-picker").assertIsDisplayed()
     }
     private fun pressSystemBack() {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
     }
-    private fun menu() { compose.onNodeWithTag("home-page-switcher").performClick() }
     private fun select(route: String) {
         if (route in listOf("chats", "agent", "inbox")) compose.onNodeWithTag("home-tab-$route").performClick()
         else if (route == "runtimes") compose.onNodeWithTag("home-runtimes").performClick()
-        else { menu(); compose.onNodeWithTag("home-page-$route").performScrollTo().performClick() }
+        else error("Unknown home destination $route")
         compose.waitForIdle()
     }
     private fun assertFixedListSelectors() = assertTrue(requests.filter { it.url.encodedPath == "/agent/conversations" }.all {
@@ -492,11 +490,8 @@ class HomeNavigationFixtureDeviceTest {
         ))
         shot("bottom-tabs-inbox")
         compose.onNodeWithTag("home-runtimes").assertIsDisplayed()
-        menu()
-        compose.onNodeWithTag("home-page-connectors").assertIsDisplayed()
-        compose.onNodeWithTag("home-page-agent").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Account").assertIsDisplayed()
         shot("bottom-tabs-utilities")
-        Espresso.pressBack()
         select("agent")
         waitText("Synthetic active conversation")
         assertEquals(a.id, agent.selectedTeam?.id)
@@ -674,24 +669,6 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun allFourPagesSelectedAndBackReturnFocusWithoutWrites() {
-        render(keyboard = true); waitText("Synthetic active conversation"); shot("normal")
-        compose.onNodeWithTag("home-page-switcher").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Tab) }
-        menu(); shot("menu")
-        compose.onNodeWithTag("home-page-monitoring").assertDoesNotExist()
-        compose.onNodeWithTag("home-page-triggers").assertDoesNotExist()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("home-tab-agent").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("home-tab-agent").assertIsSelected()
-        pressSystemBack()
-        compose.onNodeWithTag("home-page-menu").assertDoesNotExist()
-        compose.onNodeWithTag("home-page-switcher").assertIsFocused()
-        for (route in listOf("connectors", "agent")) {
-            select(route); menu()
-            compose.onNodeWithTag(if (route == "agent") "home-tab-agent" else "home-page-$route").assertIsSelected()
-            Espresso.pressBack()
-        }
-        assertEquals(a.id, agent.selectedTeam?.id); noWrites()
-    }
     @Test fun repeatedDetailsWaitsForFreshCatalogAndDoesNotManageRemovedRuntime() {
         render(); waitText("Synthetic active conversation"); select("runtimes")
         waitText("Cloud")
@@ -730,23 +707,18 @@ class HomeNavigationFixtureDeviceTest {
         waitText("Synthetic active conversation")
         noWrites()
     }
-    @Test fun agentsHasSearchButNoFilter() {
+    @Test fun homeHasNoTitleRowSearchOrFilter() {
         render(); waitText("Synthetic active conversation")
-        compose.onNodeWithTag("home-search").assertIsDisplayed()
+        compose.onNodeWithTag("home-search").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Search").assertDoesNotExist()
         compose.onNodeWithTag("home-filter").assertDoesNotExist()
         compose.onNodeWithContentDescription("Filter tasks").assertDoesNotExist()
         shot("agents-toolbar")
         assertFixedListSelectors(); noWrites()
     }
 
-    @Test fun searchResetAndTeamSwitchKeepTheFixedListSelectors() {
+    @Test fun teamSwitchKeepsTheFixedListSelectors() {
         render(); waitText("Synthetic active conversation")
-        compose.onNodeWithTag("home-search").performClick()
-        compose.onNodeWithText(app.getString(ai.nuphos.android.R.string.search_chats)).performTextInput("needle")
-        compose.waitUntil(5_000) { requests.any { it.url.encodedPath == "/agent/conversations" && it.url.queryParameter("search") == "needle" } }
-        select("runtimes")
-        compose.onNodeWithTag("home-runtimes-close").performClick()
-        compose.runOnIdle { assertEquals("needle", agent.search) }
         compose.onNodeWithTag("home-workspace-picker").performClick()
         compose.onNodeWithText(b.name).performScrollTo().performClick()
         compose.waitUntil(8_000) { requests.any { it.url.encodedPath == "/agent/conversations" && it.url.queryParameter("teamId") == b.id } }
@@ -778,7 +750,7 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun selectedPageSurvivesSavedStateAndOutsideDismisses() {
+    @Test fun selectedPageSurvivesSavedState() {
         val restoration = StateRestorationTester(compose)
         render(restoration = restoration); select("inbox")
         select("runtimes")
@@ -786,24 +758,14 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithTag("home-tab-inbox").assertIsSelected()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("home-tab-inbox").assertIsSelected()
-        menu()
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val bounds = compose.onAllNodes(isRoot()).onFirst().fetchSemanticsNode().boundsInRoot
-        val now = android.os.SystemClock.uptimeMillis()
-        for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
-            val event = android.view.MotionEvent.obtain(now, now, action, bounds.right - 10f, bounds.bottom - 50f, 0)
-            automation.injectInputEvent(event, true); event.recycle()
-        }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("home-page-menu").fetchSemanticsNodes().isEmpty() }
         noWrites()
     }
     @Test fun compactRtlLargeFontAllEntriesRemainReachable() {
         render(compact = true)
         for (route in listOf("chats", "agent", "inbox")) compose.onNodeWithTag("home-tab-$route").assertIsDisplayed()
         compose.onNodeWithTag("home-runtimes").assertIsDisplayed()
-        menu(); shot("rtl-large-menu")
-        compose.onNodeWithTag("home-page-connectors").performScrollTo().assertIsDisplayed()
-        Espresso.pressBack(); compose.onNodeWithTag("home-filter").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Account").assertIsDisplayed()
+        shot("rtl-large-toolbar"); compose.onNodeWithTag("home-filter").assertDoesNotExist()
         noWrites()
     }
 
@@ -813,21 +775,8 @@ class HomeNavigationFixtureDeviceTest {
         pressSystemBack()
         compose.onNodeWithTag("home-tab-agent").assertIsSelected()
         compose.runOnIdle { assertNotNull(agent.phaseError); assertEquals(a.id, agent.selectedTeam?.id) }
-        menu(); compose.onNodeWithTag("home-page-connectors").performClick(); noWrites()
+        noWrites()
     }
-    @Test fun keyboardEnterOpensMenuAndBackRestoresAnchor() {
-        render(keyboard = true); waitText("Synthetic active conversation")
-        compose.onRoot().performKeyInput { pressKey(Key.Tab) }
-        compose.onNodeWithTag("home-page-switcher").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus) { it() }
-        compose.onNodeWithTag("home-page-switcher").assertIsFocused()
-        compose.onNodeWithTag("home-page-switcher").performKeyInput { pressKey(Key.Enter) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("home-tab-agent").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("home-tab-agent").assertIsSelected()
-        pressSystemBack()
-        compose.onNodeWithTag("home-page-switcher").assertIsFocused()
-        compose.onNodeWithTag("home-page-menu").assertDoesNotExist(); noWrites()
-    }
-
     @Test fun archiveRequiresConfirmationAndRemovesTheRowFromTheList() {
         render(); waitText("Synthetic active conversation")
         compose.onNodeWithText("Synthetic active conversation").performTouchInput { longClick() }
@@ -892,7 +841,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.runOnIdle { auth.signOut() }
         compose.waitUntil(8_000) { auth.state is AuthSession.State.SignedOut }
         signIn()
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-page-switcher").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-workspace-picker").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("account-sheet-title").assertDoesNotExist()
         compose.onNodeWithText("Turn on").assertDoesNotExist()
     }
@@ -932,9 +881,10 @@ class HomeNavigationFixtureDeviceTest {
 
     @Test fun homeReachesConnectors() {
         render()
-        menu()
-        reach("The page menu has no Connectors") { compose.onAllNodesWithTag("home-page-connectors") }
-        compose.onNodeWithTag("home-page-connectors").performScrollTo().performClick()
+        reach("Home has no way into the Account") { compose.onAllNodesWithContentDescription("Account") }
+        compose.onNodeWithContentDescription("Account").performClick()
+        reach("The Account has no Connectors") { compose.onAllNodesWithText("Connectors") }
+        compose.onNodeWithText("Connectors").performScrollTo().performClick()
         reach("Connectors did not open") {
             compose.onAllNodes(hasTestTag("connector-inventory-list") or hasTestTag("connector-catalog"))
         }

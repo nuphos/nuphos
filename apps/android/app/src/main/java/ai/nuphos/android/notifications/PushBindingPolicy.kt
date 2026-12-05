@@ -10,4 +10,10 @@ object PushBindingPolicy {
         consentGranted && !boundLogin.isNullOrBlank() && boundLogin == currentLogin
     fun isReading(foreground: Boolean, visible: LocalNotificationTarget?, incoming: LocalNotificationTarget): Boolean =
         foreground && visible == incoming
+    /**
+     * A push patches the home screen Bot widgets only while no screen is started (#5803). A started
+     * app publishes them from its live store, which a push patch could only contradict, for the
+     * chat being read and for every other chat.
+     */
+    fun patchesWidgets(foreground: Boolean): Boolean = !foreground
 }

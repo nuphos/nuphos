@@ -1644,7 +1644,6 @@
   "Desktop connects to it with your own SSH, or you run one command on it.": "Desktop จะเชื่อมต่อด้วย SSH ของคุณเอง หรือคุณรันคำสั่งเดียวบนเครื่องนั้น",
   "Desktop signs in only with your SSH keys and ssh-agent, never a password. Add a key, or run the command on the machine yourself.": "Desktop ลงชื่อเข้าด้วยคีย์ SSH และ ssh-agent ของคุณเท่านั้น ไม่ใช้รหัสผ่าน เพิ่มคีย์ หรือรันคำสั่งบนเครื่องนั้นด้วยตนเอง",
   "Desktop|device": "เดสก์ท็อป",
-  "Destination runtime": "รันไทม์ปลายทาง",
   "Destinations": "ปลายทาง",
   "Detail": "รายละเอียด",
   "Detailed SQLite schema inspection is not enabled in this team yet.": "การตรวจสอบสคีมา SQLite แบบละเอียดยังไม่เปิดใช้งานในทีมนี้",

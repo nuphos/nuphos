@@ -6,6 +6,7 @@ import {
   normalizeClaudeUsage,
   normalizeCodexUsage,
 } from './runtime-quota'
+import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
 import {
   parseQuotaReading,
   RUNTIME_QUOTA_SENTINEL,
@@ -158,16 +159,16 @@ test("the agent's own reason is what the user sees", async () => {
 
 test('an agent without a usage API is never probed', async () => {
   const { deps, calls } = probing({ error: 'Sign in required' })
-  const antigravity: RuntimeInstance = {
+  const opencode: RuntimeInstance = {
     ...claude,
-    id: 'agy-1',
-    provider: 'antigravity',
-    label: 'Antigravity',
+    id: 'oc-1',
+    provider: 'opencode',
+    label: 'OpenCode',
   }
 
-  expect(await fetchRuntimeQuota('t', antigravity, Date.now, deps)).toMatchObject({
+  expect(await fetchRuntimeQuota('t', opencode, Date.now, deps)).toMatchObject({
     available: false,
-    reason: 'Antigravity does not report usage',
+    reason: 'OpenCode does not report usage',
   })
   expect(calls()).toBe(0)
 })
@@ -224,6 +225,49 @@ test('reads a Grok period with no credit use yet as 0%', async () => {
         resetsAt: '2026-11-24T06:37:43.943694+00:00',
       },
     ],
+  })
+})
+
+test("normalizes Antigravity's usage buckets", async () => {
+  const body = {
+    status: 'SUCCESS',
+    command: {
+      data: {
+        groups: [
+          {
+            buckets: [
+              { id: 'gemini-5h', remaining_fraction: 0.867, reset_time: '2026-09-25T14:51:03Z' },
+              {
+                id: 'gemini-weekly',
+                remaining_fraction: 0.853,
+                reset_time: '2026-09-30T06:16:21Z',
+              },
+            ],
+          },
+          { buckets: [{ id: '3p-5h', reset_time: '2026-09-25T15:00:00Z' }] },
+          { buckets: [{ id: 'future-group', remaining_fraction: 0.5 }] },
+        ],
+      },
+    },
+  }
+
+  expect(normalizeAntigravityUsage(claude, body, '2026-09-25T14:00:00Z')).toMatchObject({
+    available: true,
+    windows: [
+      {
+        id: 'gemini-5h',
+        label: 'Gemini · 5-hour',
+        usedPercent: 13.3,
+        resetsAt: '2026-09-25T14:51:03Z',
+      },
+      { id: 'gemini-weekly', label: 'Gemini · Weekly', usedPercent: 14.7 },
+      { id: '3p-5h', usedPercent: 100, resetsAt: '2026-09-25T15:00:00Z' },
+    ],
+  })
+  expect(
+    normalizeAntigravityUsage(claude, { status: 'ERROR' }, '2026-09-25T14:00:00Z'),
+  ).toMatchObject({
+    available: false,
   })
 })
 

@@ -262,7 +262,7 @@ struct SelectorAgentRow: View {
         } else if runtime.local?.online == false {
             Text("Offline · open Nuphos on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
-            Text("Signed out · sign in on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
+            Text("Signed out").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         }
         if let quota { QuotaLine(quota: quota) }
     }

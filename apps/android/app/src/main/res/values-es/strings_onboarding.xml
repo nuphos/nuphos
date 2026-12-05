@@ -48,17 +48,13 @@
     <string name="onboarding_tools_title">¿A qué debería poder llegar tu Bot?</string>
     <string name="onboarding_tools_detail">Elige las herramientas que usas. Tu Bot te ayudará a conectarlas en el primer chat.</string>
     <string name="onboarding_tools_personal">Personal</string>
-    <string name="onboarding_tools_communication">Comunicación</string>
     <string name="onboarding_tools_projects">Proyectos y tareas</string>
     <string name="onboarding_tools_docs">Documentos y conocimiento</string>
     <string name="onboarding_tools_code">Código</string>
-    <string name="onboarding_tools_cloud">Nube</string>
     <string name="onboarding_tools_monitoring">Supervisión</string>
     <string name="onboarding_tools_more">AWS, Grafana, bases de datos y más de 20 se conectan desde Nuphos en tu ordenador.</string>
     <string name="onboarding_notifications_title">Entérate cuando tu Bot te necesite</string>
-    <string name="onboarding_notifications_detail">Sigue el trabajo en marcha en la pantalla de bloqueo y recibe un aviso cuando termine o necesite una respuesta.</string>
-    <string name="onboarding_notifications_running">En curso</string>
-    <string name="onboarding_notifications_runtime">OpenCode · Box</string>
+    <string name="onboarding_notifications_detail">Recibe un aviso cuando el trabajo termine o necesite una respuesta, y responde desde el propio aviso.</string>
     <string name="onboarding_notifications_standup_done">Listo. 5 puntos clave y 2 tareas pendientes.</string>
     <string name="onboarding_notifications_frida">Redacté respuestas a 3 correos. ¿Quieres revisarlas antes de que las envíe?</string>
     <string name="onboarding_notifications_on">Las notificaciones están activadas</string>
@@ -107,4 +103,14 @@
     <string name="onboarding_connector_failed">No se pudo conectar</string>
     <string name="onboarding_connector_ok">Aceptar</string>
     <string name="onboarding_connector_no_credentials">No se pudieron cargar tus credenciales. Inténtalo de nuevo.</string>
+    <string name="onboarding_try_prompt_gmail">Gmail está conectado. Resume mis tres correos más recientes sin enviar nada.</string>
+    <string name="onboarding_try_prompt_google_drive">Google Drive está conectado. Muéstrame hasta tres archivos que editara hace poco sin cambiar nada.</string>
+    <string name="onboarding_try_prompt_google_calendar">Google Calendar está conectado. Muéstrame mis próximos tres eventos sin cambiar nada.</string>
+    <string name="onboarding_try_prompt_linear">Linear está conectado. Muéstrame hasta tres de mis issues abiertos.</string>
+    <string name="onboarding_try_prompt_jira">Jira está conectado. Muéstrame hasta tres tickets asignados a mí.</string>
+    <string name="onboarding_try_prompt_asana">Asana está conectado. Muéstrame hasta tres de mis tareas pendientes.</string>
+    <string name="onboarding_try_prompt_trello">Trello está conectado. Resume hasta tres tarjetas de mis tableros.</string>
+    <string name="onboarding_try_prompt_plaud">Plaud está conectado. Resume mi grabación más reciente.</string>
+    <string name="onboarding_try_prompt_github">GitHub está conectado. Muéstrame hasta tres pull requests o issues recientes que necesiten mi atención.</string>
+    <string name="onboarding_try_prompt_sentry">Sentry está conectado. Muéstrame hasta tres errores recientes sin resolver.</string>
 </resources>

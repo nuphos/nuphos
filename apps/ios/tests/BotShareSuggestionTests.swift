@@ -46,6 +46,8 @@ enum BotShareSuggestionTests {
     static func main() async {
         aPostNamesTheBotItWentTo()
         aSuggestionOpensItsBot()
+        aGoneBotsSuggestionOpensNoBot()
+        aListingForgetsGoneBots()
         await aChangedSignInSendsNothing()
         print("Bot share suggestions passed")
     }
@@ -71,6 +73,50 @@ enum BotShareSuggestionTests {
         check(open("group-1") == nil, "A group chat opens a Bot")
         check(open("task-1") == nil, "A Task opens as a Bot")
         check(open("gone") == nil && open(nil) == nil, "An unknown suggestion opens a Bot")
+    }
+
+    /// A suggestion for a Bot that is no longer listed (deleted, archived, another workspace's)
+    /// opens no Bot, so the viewer picks one; the share never goes to another Bot (#5840).
+    static func aGoneBotsSuggestionOpensNoBot() {
+        let bots = [row(#"{"sessionId":"bot-1","title":"Dot","avatar":"fox"}"#),
+                    row(#"{"sessionId":"bot-2","title":"Pip","avatar":"owl"}"#)]
+        let chats = [row(#"{"sessionId":"dm-2","kind":"channel","faces":[{"id":"bot-2","name":"Pip","agent":{"avatar":"owl"}}]}"#),
+                     row(#"{"sessionId":"dm-gone","kind":"channel","faces":[{"id":"bot-gone","name":"Old","agent":{"avatar":"cat"}}]}"#)]
+        func open(_ id: String?, current: String? = nil) -> String? {
+            BotShareSuggestions.destination(for: id, current: current, bots: bots, chats: chats)
+        }
+        check(open("bot-2") == "bot-2", "A listed Bot's suggestion opens \(open("bot-2") ?? "nothing")")
+        check(open("dm-2") == "bot-2", "A listed Bot's chat opens \(open("dm-2") ?? "nothing")")
+        check(open("bot-gone") == nil, "A deleted Bot's suggestion opens \(open("bot-gone") ?? "nothing")")
+        check(open("dm-gone") == nil, "A deleted Bot's chat opens \(open("dm-gone") ?? "nothing")")
+        check(open("bot-gone", current: "bot-2") == "bot-2", "A gone suggestion replaced the Bot already picked")
+        check(open(nil) == "bot-1", "A share without a suggestion opens \(open(nil) ?? "nothing")")
+        check(open(nil, current: "bot-2") == "bot-2", "A share without a suggestion left the Bot already picked")
+    }
+
+    /// A listing of the workspace's Bots forgets the suggestions of every other Bot, and only those (#5840).
+    static func aListingForgetsGoneBots() {
+        let suite = "BotShareSuggestionTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        BotShareSuggestions.defaults = defaults
+        var deleted: [String] = []
+        BotShareSuggestions.delete = { deleted += $0 }
+
+        BotShareSuggestions.remember("bot-1")
+        BotShareSuggestions.remember("bot-2")
+        BotShareSuggestions.remember("bot-other-team")
+        BotShareSuggestions.reconcile(keeping: ["bot-1", "bot-3"])
+        check(deleted == ["bot-2", "bot-other-team"], "A listing forgot \(deleted)")
+        check(BotShareSuggestions.suggested == ["bot-1"], "Still suggested: \(BotShareSuggestions.suggested.sorted())")
+
+        deleted = []
+        BotShareSuggestions.reconcile(keeping: ["bot-1"])
+        check(deleted.isEmpty, "A listing with nothing gone forgot \(deleted)")
+
+        // Another workspace, with none of these Bots.
+        BotShareSuggestions.reconcile(keeping: [])
+        check(deleted == ["bot-1"] && BotShareSuggestions.suggested.isEmpty, "Switching workspace forgot \(deleted)")
     }
 
     /// The share extension checks its sign-in before the post leaves: a changed one

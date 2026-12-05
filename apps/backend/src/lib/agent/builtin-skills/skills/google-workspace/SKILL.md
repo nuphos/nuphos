@@ -42,13 +42,13 @@ email. Never print the token. Every shell call is a fresh process, so source the
 env file in each call that uses it.
 
 A 404 `personal_credential_not_connected` means this member has not connected
-that provider through this team: ask them to connect Gmail, Google Drive or Google Calendar in
-Connectors, then retry. A 403
-`personal_credential_not_selected` means the member has connected it, but it is
-not selected for this conversation: ask them to select it with
-`request_user_decision` (category `integration`, `credentials`
+that provider through this team, and a 403 `personal_credential_not_selected`
+means it is connected but not selected for this conversation. For either, ask
+with `request_user_decision` (category `integration`, `credentials`
 `[{provider: "personal", id: "gmail"}]`, or `google-drive` / `google-calendar`),
-then retry. Do not tell them to reconnect it. A 409
+then retry: the card connects or selects it. Never ask with `providers`
+(`gcp` is a Google Cloud project, not their Google account), and do not tell
+them to reconnect a connected one. A 409
 `google_oauth_client_not_configured` means the team has no Google OAuth client
 yet: a team administrator adds one in Team settings (guide:
 https://docs.nuphos.ai/connectors/google-workspace). There is no team fallback.

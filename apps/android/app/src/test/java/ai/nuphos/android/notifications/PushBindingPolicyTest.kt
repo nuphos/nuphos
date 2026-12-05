@@ -26,6 +26,13 @@ class PushBindingPolicyTest {
         assertFalse(PushBindingPolicy.isReading(true, target.copy(accountId = "other"), target))
     }
 
+    @Test fun onlyABackgroundPushPatchesTheBotWidgets() {
+        // A started app publishes the widgets from its live store; a push patch would mark the chat
+        // being read unread, and nothing republishes an unchanged list to correct it (#5803).
+        assertFalse(PushBindingPolicy.patchesWidgets(foreground = true))
+        assertTrue(PushBindingPolicy.patchesWidgets(foreground = false))
+    }
+
     @Test fun savedConsentRestoresOnlyForTheLoginItWasRecordedWith() {
         assertTrue(PushBindingPolicy.restoresConsent(true, "hash", "hash"))
         assertFalse(PushBindingPolicy.restoresConsent(false, "hash", "hash"))

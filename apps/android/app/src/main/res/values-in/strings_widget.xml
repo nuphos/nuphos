@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_bot_name">Bot</string>
+    <string name="widget_bots_name">Bot</string>
+    <string name="widget_bot_description">Postingan terbaru dari Bot. Menampilkan Bot yang membutuhkan Anda, atau pilih satu.</string>
+    <string name="widget_bots_description">Postingan terbaru Bot Anda, yang membutuhkan Anda lebih dulu.</string>
+    <string name="widget_bot_pick_hint">Biarkan kosong untuk menampilkan Bot yang membutuhkan Anda.</string>
+    <string name="widget_bots_pick_hint">Biarkan kosong untuk menampilkan Bot yang membutuhkan Anda lebih dulu.</string>
+    <string name="widget_caught_up">Semua sudah dibaca</string>
+    <string name="widget_bot_not_found">Bot tidak ditemukan</string>
+    <string name="widget_pick_another">Sentuh dan tahan untuk memilih Bot lain.</string>
+    <string name="widget_no_bots">Belum ada Bot</string>
+    <string name="widget_create_bot">Buat Bot di Nuphos untuk melihat postingan terbarunya di sini.</string>
+    <string name="widget_sign_in">Masuk ke Nuphos</string>
+    <string name="widget_signed_out_message">Bot Anda dan postingan terbarunya muncul di sini.</string>
+    <string name="widget_working">Sedang bekerja…</string>
+    <string name="widget_new_post">Postingan baru</string>
+    <string name="widget_no_new_posts">Tidak ada postingan baru</string>
+    <string name="widget_no_posts_yet">Belum ada postingan</string>
+</resources>

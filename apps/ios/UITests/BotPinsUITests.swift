@@ -522,6 +522,56 @@ final class BotPinsUITests: XCTestCase {
         }
     }
 
+    /// A pinned Bot leaves the list, so its face says what its row would have:
+    /// once its chat types, the face's bubble shows the typing dots, and they
+    /// go when the turn ends.
+    func testAPinnedBotThatStartsAReplyTypesOverItsFace() throws {
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/bot-desktop-responses.json")
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        let team = "64b5f1c2e4b0a1d2c3e4f5a6"
+        responses["GET /teams/\(team)/favorites"] = ["status": 200, "body": [
+            "entries": [["label": "Release notes", "href": "/teams/\(team)/agent/chat-bot-plain"]], "revision": 1]]
+        let live = URL.temporaryDirectory.appending(path: "pin-typing-\(UUID()).json")
+        addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+        // The preview transport reads the file on every request, so rewriting it is the Bot at work;
+        // each state carries a newer revision, as the runtime's do, or the app keeps the older one.
+        func write(working: Bool, revision: Int) throws {
+            var all = responses
+            var list = try XCTUnwrap(all["GET /agent/conversations"] as? [String: Any])
+            var body = try XCTUnwrap(list["body"] as? [String: Any])
+            var rows = try XCTUnwrap(body["conversations"] as? [[String: Any]])
+            for i in rows.indices where rows[i]["sessionId"] as? String == "bot-plain" {
+                rows[i]["runtimeState"] = working
+                    ? ["schemaVersion": 2, "epoch": "test", "revision": revision, "state": "active", "phase": "working", "channelIds": ["chat-bot-plain"]]
+                    : ["schemaVersion": 2, "epoch": "test", "revision": revision, "state": "idle", "phase": "idle"]
+            }
+            body["conversations"] = rows
+            list["body"] = body
+            all["GET /agent/conversations"] = list
+            try JSONSerialization.data(withJSONObject: all).write(to: live, options: .atomic)
+        }
+        try write(working: false, revision: 1)
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        app.launch()
+        XCTAssertTrue(app.buttons["PinnedBot-chat-bot-plain"].waitForExistence(timeout: 15))
+        let typing = app.descendants(matching: .any)["Release notes is thinking"].firstMatch
+        XCTAssertFalse(typing.exists, "An idle pin types")
+        shot("pin-typing-idle")
+
+        try write(working: true, revision: 2)
+        XCTAssertTrue(typing.waitForExistence(timeout: 15), "A pinned Bot that starts a reply shows no typing over its face")
+        let face = app.buttons["PinnedBot-chat-bot-plain"].frame
+        XCTAssertLessThan(typing.frame.maxY, face.minY + 43, "The typing bubble sits over its face")
+        shot("pin-typing-working")
+
+        try write(working: false, revision: 3)
+        XCTAssertTrue(typing.waitForNonExistence(timeout: 15), "The typing stays after the turn ends")
+        app.terminate()
+    }
+
     private func launchPins(_ states: [String: (state: String, text: String)],
                             newest: [String] = ["atlas", "desk", "scout", "herald"]) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

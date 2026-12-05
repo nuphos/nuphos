@@ -73,7 +73,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the archive log', () => {
     const [bot, chat] = [id(), id()]
 
     await seed(bot, { avatar: { emoji: 'x' } })
-    await seed(chat, { kind: 'channel', agentSessionIds: [bot] })
+    await seed(chat, { kind: 'channel', title: '', agentSessionIds: [bot] })
     await setConversationArchived(chat, true, { source: 'mcp', userId, agentTokenId: 'tok' })
 
     expect(await log(chat)).toEqual([
@@ -101,7 +101,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the archive log', () => {
     const [bot, chat] = [id(), id()]
 
     await seed(bot)
-    await seed(chat, { kind: 'channel', agentSessionIds: [bot] })
+    await seed(chat, { kind: 'channel', title: '', agentSessionIds: [bot] })
     await leaveChats(bot, userId)
 
     expect(await log(chat)).toEqual([{ archived: true, source: 'bot_left', userId, via: bot }])
