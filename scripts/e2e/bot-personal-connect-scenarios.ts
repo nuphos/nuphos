@@ -110,6 +110,16 @@ export const botPersonalConnectScenarios: Scenario[] = [
         )`,
         BOT,
       )
+      console.log(
+        'named-chat state',
+        inDatabase(
+          stack,
+          `const bot = await db.collection('agent_conversations').findOne({ title: process.argv[2], kind: { $ne: 'channel' } })
+          const chats = await db.collection('agent_conversations').find({ kind: 'channel', agentSessionIds: bot?.sessionId }).toArray()
+          console.log(JSON.stringify({ bot: bot?.sessionId, owner: bot?.userId, chats: chats.map((c) => ({ id: c.sessionId, userId: c.userId, ga: c.generalAccess, ids: c.agentSessionIds, p: c.participantIds, ext: c.external, arch: c.archivedAt, title: c.title })) }))`,
+          BOT,
+        ),
+      )
       await page.getByRole('tab', { name: 'Tasks' }).click()
       await page.getByRole('tab', { name: /^Bots/ }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'Support triage' }).first().click()
