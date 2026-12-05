@@ -1,0 +1,214 @@
+import { beforeEach, expect, test } from 'bun:test'
+import { Hono } from 'hono'
+
+import { errorHandler } from '@/lib/errors'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
+import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
+import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+import { useSlackAgentBot } from '@/lib/test/doubles/slack-agent-bot'
+
+import type { AgentConversation } from '@/lib/agent/db'
+import type { ConversationTranscriptSync } from '@/lib/agent/db/transcript-types'
+
+const OWNER = '64b5f1c2e4b0a1d2c3e4f5a6'
+const TEAM = '64b5f1c2e4b0a1d2c3e4f5b7'
+const RUNTIME_ID = 'local-runtime-1'
+
+let existing: AgentConversation | null = null
+let syncIsNew = true
+const synced: ConversationTranscriptSync[] = []
+const bypassInits: [string, string, boolean][] = []
+
+useIdentity({
+  authenticateToken: () => Promise.resolve({ user: { id: OWNER } }),
+  getTeamMembership: () => Promise.resolve({ role: 'MEMBER' }),
+})
+useSlackAgentBot({ getSlackAgentThreadBySessionId: () => Promise.resolve(null) })
+useRuntimeCatalog({
+  requireRuntimeInstance: (_teamId, runtimeId) =>
+    Promise.resolve({
+      id: runtimeId,
+      provider: 'claude-code',
+      label: 'My Mac',
+      status: 'active',
+      kind: 'local',
+      createdAt: '',
+    }),
+})
+useAgentDb({
+  getConversationBySessionId: () => Promise.resolve(existing),
+  syncConversationTranscript: (data) => {
+    synced.push(data)
+
+    return Promise.resolve({ isNew: syncIsNew })
+  },
+})
+useAutoModeStore({
+  initializeSessionBypass: (sessionId, userId, enabled) => {
+    bypassInits.push([sessionId, userId, enabled])
+
+    return Promise.resolve()
+  },
+})
+useDb({
+  db: () => ({
+    collection: () => ({
+      find: () => {
+        const cursor = {
+          toArray: () =>
+            Promise.resolve([
+              {
+                messageId: 'm0',
+                role: 'user',
+                parts: [{ type: 'text', text: 'first' }],
+                index: 0,
+              },
+            ]),
+          sort: () => cursor,
+          limit: () => cursor,
+        }
+
+        return cursor
+      },
+      findOne: () => Promise.resolve(null),
+    }),
+  }),
+})
+
+await import('./routes-conversations-mutations')
+const { agent } = await import('./router')
+const app = new Hono().route('/agent', agent).onError(errorHandler)
+
+function putTranscript(sessionId: string, body: Record<string, unknown>) {
+  return app.request(`/agent/conversations/${sessionId}/transcript?teamId=${TEAM}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-token' },
+    body: JSON.stringify(body),
+  })
+}
+
+beforeEach(() => {
+  existing = null
+  syncIsNew = true
+  synced.length = 0
+  bypassInits.length = 0
+})
+
+test('import forwards workspace bound to the verified runtime and initializes bypass mode', async () => {
+  const response = await putTranscript('fork-1', {
+    title: 'Project task',
+    agentRuntime: 'claude-code',
+    runtimeId: RUNTIME_ID,
+    messages: [],
+    import: true,
+    workspace: { kind: 'folder', path: '/Users/dev/project' },
+    permissionMode: 'bypass',
+  })
+
+  expect(response.status).toBe(200)
+  expect(synced).toHaveLength(1)
+  expect(synced[0]?.workspace).toEqual({
+    kind: 'folder',
+    path: '/Users/dev/project',
+    runtimeId: RUNTIME_ID,
+  })
+  expect(bypassInits).toEqual([['fork-1', OWNER, true]])
+})
+
+test('import with auto permissionMode initializes bypass as false', async () => {
+  const response = await putTranscript('fork-auto', {
+    title: 'Project task',
+    agentRuntime: 'claude-code',
+    runtimeId: RUNTIME_ID,
+    messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+    import: true,
+    permissionMode: 'auto',
+  })
+
+  expect(response.status).toBe(200)
+  expect(bypassInits).toEqual([['fork-auto', OWNER, false]])
+})
+
+test('subsequent import chunks and non-new syncs do not overwrite workspace or permissionMode', async () => {
+  existing = {
+    sessionId: 'fork-chunked',
+    userId: OWNER,
+    teamId: TEAM,
+    title: 'Chunked',
+    firstMessage: 'first',
+    messageCount: 1,
+    agentRuntime: 'claude-code',
+    runtimeId: RUNTIME_ID,
+    createdAt: new Date(),
+    lastActiveAt: new Date(),
+  }
+  syncIsNew = false
+
+  const response = await putTranscript('fork-chunked', {
+    title: 'Chunked',
+    agentRuntime: 'claude-code',
+    runtimeId: RUNTIME_ID,
+    messages: [{ id: 'm1', role: 'assistant', parts: [{ type: 'text', text: 'reply' }] }],
+    baseIndex: 1,
+    import: true,
+    workspace: { kind: 'folder', path: '/Users/dev/other' },
+    permissionMode: 'bypass',
+  })
+
+  expect(response.status).toBe(200)
+  expect(synced).toHaveLength(1)
+  expect(synced[0]?.workspace).toBeUndefined()
+  expect(bypassInits).toEqual([])
+})
+
+test('non-import transcript sync ignores workspace and permissionMode', async () => {
+  const response = await putTranscript('plain-sync', {
+    title: 'Plain',
+    messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+    workspace: { kind: 'folder', path: '/Users/dev/project' },
+    permissionMode: 'bypass',
+  })
+
+  expect(response.status).toBe(200)
+  expect(synced).toHaveLength(1)
+  expect(synced[0]?.workspace).toBeUndefined()
+  expect(bypassInits).toEqual([])
+})
+
+test('import without a verified runtimeId does not attach a folder workspace', async () => {
+  const response = await putTranscript('fork-no-runtime', {
+    title: 'No runtime',
+    agentRuntime: 'claude-code',
+    messages: [],
+    import: true,
+    workspace: { kind: 'folder', path: '/Users/dev/project' },
+    permissionMode: 'bypass',
+  })
+
+  expect(response.status).toBe(200)
+  expect(synced).toHaveLength(1)
+  expect(synced[0]?.workspace).toBeUndefined()
+  expect(bypassInits).toEqual([['fork-no-runtime', OWNER, true]])
+})
+
+test('rejects invalid workspace or permissionMode on transcript PUT', async () => {
+  const badWorkspace = await putTranscript('fork-bad-ws', {
+    title: 'Bad workspace',
+    messages: [],
+    import: true,
+    workspace: { kind: 'folder', path: 'relative/path' },
+  })
+  const badMode = await putTranscript('fork-bad-mode', {
+    title: 'Bad mode',
+    messages: [],
+    import: true,
+    permissionMode: 'full-access',
+  })
+
+  expect(badWorkspace.status).toBe(400)
+  expect(badMode.status).toBe(400)
+  expect(synced).toEqual([])
+  expect(bypassInits).toEqual([])
+})

@@ -1,7 +1,7 @@
 import Foundation
 
 // The languages Desktop ships; every string needs all of them unless it is marked not to be translated.
-let languages: Set = ["zh-Hant", "zh-Hans", "ja", "ko", "th", "id", "es"]
+let languages: Set = ["zh-Hant", "zh-Hans", "ja", "ko", "th", "id", "es", "fr"]
 let reviewedLegal: Set = ["zh-Hant", "zh-Hans"]
 let file = URL(filePath: CommandLine.arguments[1])
 let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
@@ -9,7 +9,7 @@ let strings = catalog["strings"] as! [String: [String: Any]]
 var translated = 0
 // Every machine is a computer; there is no "cloud computer" (or cloud machine) beside it.
 let cloudComputer = try NSRegularExpression(
-    pattern: "cloud[ -]?(computer|machine)|(computer|machine)s? in the cloud|雲端電腦|雲電腦|云电脑|云端电脑|クラウドコンピュータ|클라우드 컴퓨터|(computadoras?|ordenador(es)?|máquinas?)( Linux)? en la nube|komputer cloud|คอมพิวเตอร์คลาวด์",
+    pattern: "cloud[ -]?(computer|machine)|(computer|machine)s? in the cloud|雲端電腦|雲電腦|云电脑|云端电脑|クラウドコンピュータ|클라우드 컴퓨터|(computadoras?|ordenador(es)?|máquinas?)( Linux)? en la nube|(ordinateurs?|machines?)( \\p{L}+)? (cloud|dans le cloud)|komputer cloud|คอมพิวเตอร์คลาวด์",
     options: [.caseInsensitive])
 // Users meet Bots, Tasks and runtimes, never "agents" (#3250, #4145).
 let agent = try NSRegularExpression(

@@ -5,16 +5,13 @@ import { parseMessageMetadata } from '../message-metadata'
 import { fenceUntrusted } from '../untrusted-content'
 
 import { canReply, readableConversationScope } from './access'
-import { chatName } from './archive'
-import { assertBot } from './bot-membership'
+import { guestOf } from './bot-guests'
 import { fromOwner, readNote } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
 import { agentConversations, agentMessages } from './shared'
 
 import type { AgentConversation } from './shared'
 import type { MessageMetadata } from '../message-metadata'
-
-export { chatName }
 
 /** A channel holds people and Bot sessions; it runs no agent of its own. */
 export type ChannelFields = {
@@ -28,6 +25,16 @@ export type ChannelFields = {
   /** Started as a group chat: never a Bot's 1:1 chat, even with only one Bot in it. */
   group?: true
   agentSessionIds?: string[]
+  /**
+   * The Bots a teammate brought in while public (#5683): where their owner is not in the
+   * chat, they answer only while public.
+   */
+  guestAgentIds?: string[]
+  /**
+   * When each such Bot was in the chat. Its owner may read what was posted then, and
+   * nothing from before it came or after it left.
+   */
+  guestSpans?: GuestSpan[]
   /** An ordinary member selected as the group's lead; never an access grant. */
   leadAgentSessionId?: string
   /** The index of the last channel message each agent has read, by session id. */
@@ -47,6 +54,8 @@ export type ChannelFields = {
   meeting?: { botId: string; botName: string; url: string; endedAt?: Date }
 }
 
+export type GuestSpan = { agentSessionId: string; from: Date; to?: Date }
+
 export function isChannel(conversation: ChannelFields | null | undefined): boolean {
   return conversation?.kind === 'channel'
 }
@@ -57,22 +66,7 @@ export function assertNotChannel(conversation: ChannelFields | null | undefined)
     throw new AppError(409, 'channel_conversation', 'A channel has no agent of its own to run')
 }
 
-/**
- * Adding a session leaves it as it was, and only a Bot is added. Never to a
- * Slack channel's record (#3702): its one Bot is set by its owner's choice alone.
- */
-export async function addChannelAgent(
-  channelId: string,
-  agentSessionId: string,
-): Promise<AgentConversation | null> {
-  await assertBot(agentSessionId)
-
-  return agentConversations().findOneAndUpdate(
-    { sessionId: channelId, kind: 'channel', external: { $exists: false } },
-    { $addToSet: { agentSessionIds: agentSessionId } },
-    { returnDocument: 'after' },
-  )
-}
+export { addChannelAgent, removeChannelAgent } from './bot-membership'
 
 /** Only a Bot's owner can bring it into a channel of this team. */
 export async function ownsChannelAgent(agentSessionId: string, userId: string, teamId: string) {
@@ -82,17 +76,6 @@ export async function ownsChannelAgent(agentSessionId: string, userId: string, t
     throw new AppError(404, 'not_found', 'Agent conversation not found')
 
   return agent.userId === userId
-}
-
-export async function removeChannelAgent(
-  channelId: string,
-  agentSessionId: string,
-): Promise<AgentConversation | null> {
-  return await agentConversations().findOneAndUpdate(
-    { sessionId: channelId, kind: 'channel' },
-    { $pull: { agentSessionIds: agentSessionId } },
-    { returnDocument: 'after' },
-  )
 }
 
 /** A stored chat post's words. */
@@ -137,6 +120,10 @@ export async function readChannelMessages(
     | 'agentSessionIds'
     | 'instructions'
     | 'leadAgentSessionId'
+    | 'kind'
+    | 'group'
+    | 'participantIds'
+    | 'guestAgentIds'
   >,
   agentSessionId: string,
   /** The reading agent's owner, whose posts carry `fromOwner`. */
@@ -158,6 +145,9 @@ export async function readChannelMessages(
     .limit(READ_PAGE + 1)
     .toArray()
   const page = docs.slice(0, READ_PAGE)
+  // A teammate's direct chat with this Bot, even once others join: their posts ask it for work (#5683).
+  const requester =
+    guestOf(channel, agentSessionId, ownerId) && !channel.group ? channel.userId : undefined
   const held = peek ? page.findIndex((doc) => channelUploadIds(doc.parts).length > 0) : -1
   const last = held < 0 ? page.at(-1) : page[held - 1]
 
@@ -175,7 +165,11 @@ export async function readChannelMessages(
               type: metadata.sender.type,
               id: metadata.sender.id,
               name: metadata.sender.displayName,
-              ...(fromOwner(metadata, ownerId) ? { fromOwner: true } : {}),
+              ...(fromOwner(metadata, ownerId)
+                ? { fromOwner: true }
+                : requester && fromOwner(metadata, requester)
+                  ? { fromRequester: true }
+                  : {}),
             }
           : null,
         sentAt: metadata?.sentAt ?? null,
@@ -238,7 +232,7 @@ export async function listChannelMentions(teamId: string, viewerId: string) {
         {
           channelId: channel.sessionId,
           kind: isChannel(channel) ? 'channel' : 'agent',
-          title: chatName(channel),
+          title: channel.title ?? '',
           messageId: mention.messageId,
           at: mention.at.toISOString(),
           invited: Boolean(mention.by),

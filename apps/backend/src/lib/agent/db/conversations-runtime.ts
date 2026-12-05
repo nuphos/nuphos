@@ -113,13 +113,18 @@ export async function setConversationPromptSuggestion(
   )
 }
 
+/**
+ * Records the agent a conversation was first placed on. A group chat runs on
+ * none (its Bots run on their own), so whatever resolved a runtime for it
+ * records nothing.
+ */
 export async function stampConversationRuntimeInstance(
   sessionId: string,
   runtimeId: string,
   runtimeLabel?: string,
 ): Promise<void> {
   await updateConversationSettings(
-    { sessionId, runtimeId: { $exists: false } },
+    { sessionId, kind: { $ne: 'channel' }, runtimeId: { $exists: false } },
     { $set: { runtimeId, ...(runtimeLabel ? { runtimeLabel } : {}) } },
     { actorId: 'system', via: 'placement' },
   )

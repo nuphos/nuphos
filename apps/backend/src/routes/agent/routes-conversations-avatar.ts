@@ -13,7 +13,7 @@ import {
   setConversationAvatar,
   updateBotSelf,
 } from '@/lib/agent/db'
-import { leaveChats } from '@/lib/agent/db/bot-membership'
+import { leaveChats, setBotPublic } from '@/lib/agent/db/bot-membership'
 import { systemSender } from '@/lib/agent/message-metadata'
 import {
   validateRequestedAgentRuntime,
@@ -91,6 +91,22 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
   return c.json({ instructions })
 })
 
+const visibilityBody = z.object({ public: z.boolean(), teamId: z.string().optional() }).strict()
+
+// The owner makes a Bot public, so any teammate may find it and bring it into a chat, or private.
+agent.patch('/conversations/:sessionId/visibility', async (c) => {
+  const body = visibilityBody.safeParse(await c.req.json().catch(() => ({})))
+
+  if (!body.success) throw new AppError(400, 'invalid_request', 'public must be true or false')
+  const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
+
+  if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
+  if (!(await setBotPublic(c.req.param('sessionId'), c.get('userId'), teamId, body.data.public)))
+    throw new AppError(404, 'not_found', 'Bot not found')
+
+  return c.json({ public: body.data.public })
+})
+
 // The owner gives a Bot a photo for a face. Like the PATCH above, it never makes a Task a Bot.
 agent.put('/conversations/:sessionId/avatar/image', avatarBodyLimit, async (c) => {
   const userId = c.get('userId')
@@ -126,6 +142,7 @@ const createBotBody = z
     runtimeId: z.unknown().optional(),
     agentRuntime: z.unknown().optional(),
     runtimeLabel: z.string().max(200).optional(),
+    public: z.boolean().optional(),
   })
   .strict()
 
@@ -151,6 +168,8 @@ agent.post('/bots', async (c) => {
       title: body.data.title,
       avatar: body.data.avatar,
       background: body.data.background,
+      // Private unless its maker chose public: older clients never send it (#5683).
+      public: body.data.public,
       agentRuntime,
       runtimeId,
       runtimeLabel,

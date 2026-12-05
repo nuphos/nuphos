@@ -143,7 +143,7 @@ class ArchivedListFixtureDeviceTest {
                 NuphosTheme { androidx.compose.material3.Surface(Modifier.fillMaxSize().systemBarsPadding()) { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     val nav = rememberNavController()
                     NavHost(nav, startDestination = "home") {
-                        composable("home") { AgentPage(false, {}, nav, showComposer = false) }
+                        composable("home") { AgentPage(nav, showComposer = false) }
                         composable("conversation/{sessionId}") { back ->
                             val id = back.arguments!!.getString("sessionId")!!
                             // The title the real screen reads: the session the list retained for this row.

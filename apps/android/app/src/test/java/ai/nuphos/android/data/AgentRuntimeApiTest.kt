@@ -123,4 +123,24 @@ class AgentRuntimeApiTest {
         for (url in listOf("http://example.test", "https://user:pass@example.test", "javascript:alert(1)", "https:///bad")) assertFalse(runtimeHttpsUrl(url))
         assertTrue(runtimeHttpsUrl("https://example.test/auth?state=synthetic"))
     }
+    @Test fun antigravityCallbackAddressIsAcceptedOnThatHostAndWithinTheRuntimeLine() {
+        val callback = "https://antigravity.google/oauth-callback?"
+        for (ok in listOf(
+            "${callback}code=4/0Ab-c_d&scope=https://www.googleapis.com/auth/cloud-platform&state=s",
+            "${callback}state=s&code=4%2F0Ab",
+            callback + "c".repeat(4096 - callback.length),
+        )) assertTrue(ok.take(60), validRuntimeCode(ok))
+        for (bad in listOf(
+            "https://antigravity.google.evil/oauth-callback?code=4/0Ab",
+            "https://antigravity.google@evil.example/oauth-callback?code=4/0Ab",
+            "https://antigravity.google:8443/oauth-callback?code=4/0Ab",
+            "http://antigravity.google/oauth-callback?code=4/0Ab",
+            "https://antigravity.google/other?code=4/0Ab",
+            "${callback}code=4/0Ab c",
+            "https://antigravity.google/oauth-callback",
+            callback + "c".repeat(4097 - callback.length),
+        )) assertFalse(bad.take(60), validRuntimeCode(bad))
+        assertTrue(validRuntimeCode("4/0Ab-c_d"))
+        assertTrue(validRuntimeCode("http://127.0.0.1:51881/?code=x&state=s"))
+    }
 }

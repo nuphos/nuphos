@@ -1,3 +1,4 @@
+import { config } from '@/config'
 import { logError, logEvent } from '@/lib/observability'
 import { nuphosDashboards } from '@/models'
 
@@ -7,7 +8,6 @@ import { migratePanelCadencesToDashboards } from './refresh-schedule-migration'
 
 import type { NuphosDashboard } from '@/models'
 
-const SWEEP_INTERVAL_MS = 60_000
 const MAX_REFRESHES_PER_SWEEP = 50
 // Replicas of the previous release keep serving during a rolling deploy and can
 // still write panel cadence triggers after this replica's boot pass. Must run
@@ -79,7 +79,7 @@ export const dashboardRefreshScheduler = {
   async init(): Promise<void> {
     await migrate()
     migrationRerunTimer = setTimeout(() => void migrate(), MIGRATION_RERUN_DELAY_MS)
-    sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS)
+    sweepTimer = setInterval(sweep, config.dashboards.scheduleSweepMs)
   },
   shutdown(): void {
     if (migrationRerunTimer) clearTimeout(migrationRerunTimer)

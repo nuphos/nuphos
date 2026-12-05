@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_bot_name">บอท</string>
+    <string name="widget_bots_name">บอท</string>
+    <string name="widget_bot_description">โพสต์ล่าสุดของ Bot แสดง Bot ที่ต้องการคุณ หรือเลือกเอง</string>
+    <string name="widget_bots_description">โพสต์ล่าสุดของ Bot แสดง Bot ที่ต้องการคุณก่อน</string>
+    <string name="widget_bot_pick_hint">เว้นว่างไว้เพื่อแสดง Bot ที่ต้องการคุณ</string>
+    <string name="widget_bots_pick_hint">เว้นว่างไว้เพื่อแสดง Bot ที่ต้องการคุณก่อน</string>
+    <string name="widget_caught_up">อ่านครบแล้ว</string>
+    <string name="widget_bot_not_found">ไม่พบ Bot</string>
+    <string name="widget_pick_another">แตะค้างไว้เพื่อเลือก Bot อื่น</string>
+    <string name="widget_no_bots">ยังไม่มี Bot</string>
+    <string name="widget_create_bot">สร้าง Bot ใน Nuphos เพื่อดูโพสต์ล่าสุดที่นี่</string>
+    <string name="widget_sign_in">ลงชื่อเข้าใช้ Nuphos</string>
+    <string name="widget_signed_out_message">Bot ของคุณและโพสต์ล่าสุดจะแสดงที่นี่</string>
+    <string name="widget_working">กำลังทำงาน…</string>
+    <string name="widget_new_post">โพสต์ใหม่</string>
+    <string name="widget_no_new_posts">ไม่มีโพสต์ใหม่</string>
+    <string name="widget_no_posts_yet">ยังไม่มีโพสต์</string>
+</resources>

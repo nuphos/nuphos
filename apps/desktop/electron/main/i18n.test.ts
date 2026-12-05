@@ -15,11 +15,11 @@ test('menu text is English until a language is loaded, then translated', () => {
 test('only a supported language is accepted from a window', () => {
   assert.equal(parseLocale('zh-TW'), 'zh-TW')
   assert.equal(parseLocale('en'), 'en')
-  for (const value of ['fr', '', null, 42]) assert.throws(() => parseLocale(value), /Invalid/u)
+  for (const value of ['de', '', null, 42]) assert.throws(() => parseLocale(value), /Invalid/u)
 })
 
 test('with nothing saved, the first supported system language wins', () => {
-  assert.equal(systemLocale(['fr-FR', 'zh-Hant-TW', 'en-US']), 'zh-TW')
-  assert.equal(systemLocale(['fr-FR']), 'en')
+  assert.equal(systemLocale(['de-DE', 'zh-Hant-TW', 'en-US']), 'zh-TW')
+  assert.equal(systemLocale(['de-DE']), 'en')
   assert.equal(systemLocale([]), 'en')
 })

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -78,6 +79,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.ChatFace
+import ai.nuphos.android.session.RuntimeObservation
+import ai.nuphos.android.ui.chat.ActivityText
 import ai.nuphos.android.model.ChannelPostJump
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelItem
@@ -106,10 +110,20 @@ import ai.nuphos.android.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
-/** A chat opened from the list, a link or a notification. It never runs an agent turn. */
+/**
+ * A chat opened from the list, a link or a notification. It never runs an agent turn. [onboarding]: this
+ * is the first Bot's chat the cloud tour set up, which offers its picked connectors above the composer.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Unit, onOpenTask: ((String) -> Unit)? = null, onOpenConnectors: () -> Unit = {}) {
+fun ChannelScreen(
+    sessionId: String,
+    onBack: () -> Unit,
+    onLink: (String) -> Unit,
+    onOpenTask: ((String) -> Unit)? = null,
+    onOpenConnectors: () -> Unit = {},
+    onboarding: ai.nuphos.android.data.OnboardingBotChat? = null,
+) {
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
     val teamId = store.selectedTeam?.id
@@ -136,10 +150,13 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
             }
         }
     }
-    // The dots follow a read of the chat that started after the change and succeeded. An agent posts
-    // before its turn ends, so its reply and the end of its dots arrive together, never the dots' end first.
+    // The work line follows a read of the chat that started after the change and succeeded. An agent posts
+    // before its turn ends, so its reply and the end of its line arrive together, never the line's end first.
+    // A turn held on a question or a tool approval shows none: its card answers it.
     var typing by remember(session) { mutableStateOf(emptyList<ChannelAgent>()) }
-    val inTurn = session.agents.filter { store.typingIn(it.sessionId, session.channelId) }
+    val inTurn = session.agents.filter {
+        store.typingIn(it.sessionId, session.channelId) && !RuntimeObservation.holdsRequest(store.agentRuntime(it.sessionId))
+    }
     LaunchedEffect(session, lifecycle, inTurn.map { it.sessionId }) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (inTurn.map { it.sessionId } != typing.map { it.sessionId }) {
@@ -190,7 +207,7 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
     val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) } }
     val leftNotice = stringResource(R.string.chats_members_left, session.title)
     if (showMembers && members != null) ChannelMembersSheet(members, session.title, session.agents, viewerId,
-        yourBots = store.bots.filter { it.isOwner == true && it.readOnly != true && it.archivedAt == null },
+        yourBots = store.addableBots,
         teamName = store.selectedTeam?.name, canSend = !session.readOnly,
         onLeft = { showMembers = false; store.notice = leftNotice; onBack() }) { showMembers = false }
     if (detailsOpen && bot != null && auth.token != null) {
@@ -285,6 +302,15 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
                     })
                 }
             }
+            // A word as the chat opens, as when a new group chat couldn't bring everyone in; gone after 5 s.
+            session.notice?.let { notice ->
+                LaunchedEffect(session, notice) { delay(5_000); session.notice = null }
+                Surface(Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp, vertical = 8.dp).testTag("channel-notice"),
+                    shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 2.dp) {
+                    Text(notice, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.inverseOnSurface)
+                }
+            }
         }
         // Keyed by session: a new workspace, account or consent gets a new composer scope, and the
         // old one's in-flight upload is cancelled with it.
@@ -299,6 +325,18 @@ fun ChannelScreen(sessionId: String, onBack: () -> Unit, onLink: (String) -> Uni
                 }
             }
             session.replying?.let { ReplyChip(it) { session.replying = null } }
+            if (onboarding != null && onboarding.teamId == session.teamId && onboarding.connectorKeys.isNotEmpty()) {
+                val scope = rememberCoroutineScope()
+                OnboardingConnectorActions(onboarding, store, checkNotNull(ai.nuphos.android.ui.LocalConnectorsStore.current), auth.token.orEmpty()) { submission ->
+                    val user = auth.user
+                    val generation = auth.generation
+                    val consent = AiAccess.revision
+                    session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed = {
+                        auth.generation == generation && AiAccess.revision == consent && store.selectedTeam?.id == session.teamId &&
+                            auth.aiAllowed && !session.readOnly
+                    })
+                }
+            }
             ChannelComposer(session)
         }
         }
@@ -722,11 +760,11 @@ private fun Modifier.arrival(new: Boolean): Modifier {
 }
 
 /**
- * Stays in the list so the dots can leave in place, not vanish with their row. It keeps a sliver of
+ * Stays in the list so the line can leave in place, not vanish with their row. It keeps a sliver of
  * height when empty: a list skips an empty first item, and that would read as being away from the end.
  */
 @Composable
-private fun TypingSlot(agents: List<ChannelAgent>) {
+internal fun TypingSlot(agents: List<ChannelAgent>) {
     var leaving by remember { mutableStateOf(agents) }
     SideEffect { if (agents.isNotEmpty()) leaving = agents }
     Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
@@ -734,23 +772,46 @@ private fun TypingSlot(agents: List<ChannelAgent>) {
             visible = agents.isNotEmpty(),
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top) + scaleIn(initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top) + scaleOut(targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
-        ) { TypingRow(agents.ifEmpty { leaving }) }
+        ) { TypingRow(agents.ifEmpty { leaving }, open = agents.isNotEmpty()) }
     }
 }
 
+/**
+ * One line under the chat while its agents work, as on Desktop (#5500): their faces, and — when one
+ * works alone — what it is doing in its own words, on the shimmering line a conversation's turn uses.
+ * Several at once are named instead: one step cannot speak for all of them.
+ */
 @Composable
-private fun TypingRow(agents: List<ChannelAgent>) {
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        agents.forEach { agent ->
-            val label = stringResource(R.string.chats_is_typing, agent.title.ifBlank { stringResource(R.string.chats_bot) })
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.semantics { contentDescription = label }) {
-                AgentAvatar(agent.sessionId, runtime = agent.provider, size = 36.dp)
-                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    TypingDots(Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
-                }
-            }
-        }
+private fun TypingRow(agents: List<ChannelAgent>, open: Boolean) {
+    val store = LocalAgentStore.current
+    val names = agents.map { agent -> agent.title.ifBlank { stringResource(R.string.chats_bot) } }
+    val crew = agents.joinToString(" ") { it.sessionId }
+    // The last words and whose they were, so a step that describes nothing leaves them standing.
+    // A crew that changed is another speaker, and its sentence is not theirs to go on saying.
+    var held by remember { mutableStateOf("" to "") }
+    // A line that closed forgets its words, as on Desktop. The row stays composed while it leaves, so a
+    // turn that starts before it has gone would otherwise begin with the last turn's words.
+    var closed by remember { mutableStateOf(false) }
+    val previous = if (held.first == crew && !(open && closed)) held.second else ""
+    val words = when {
+        names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
+        names.size == 2 -> stringResource(R.string.chats_working_two, names[0], names[1])
+        else -> RuntimeObservation.heldWords(previous,
+            agents.firstOrNull()?.let { store.agentRuntime(it.sessionId) }, open = agents.size == 1)
+    }
+    SideEffect {
+        if (held != crew to words) held = crew to words
+        if (closed == open) closed = !open
+    }
+    // Named for who is at work rather than for the step, which changes every few seconds.
+    val label = if (names.size == 1) stringResource(R.string.chats_is_thinking, names[0]) else words
+    val faces = agents.map { ChatFace(it.sessionId, it.title, agent = ChatFace.Agent(it.avatar, it.provider, it.avatarBackground)) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.padding(top = 12.dp).semantics(mergeDescendants = true) { contentDescription = label }) {
+        ChatIcon(faces, names.firstOrNull().orEmpty(), 36.dp)
+        // Until the agent says what it is at, the line says it is thinking.
+        ActivityText(words.ifEmpty { stringResource(R.string.convtext_phase_thinking) }, live = true,
+            modifier = Modifier.weight(1f), maxLines = 1)
     }
 }
 

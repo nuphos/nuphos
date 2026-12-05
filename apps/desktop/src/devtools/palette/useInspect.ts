@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { LAYERS } from '../../lib/layers'
+
 import { buildValueIndex, describeElement, sampleElement } from './scan'
 
 import type { RegistrySnapshot } from './types'
@@ -32,7 +34,7 @@ export function useInspect(registry: RegistrySnapshot, onResult: (result: Inspec
     overlay.style.cssText = [
       'position:fixed',
       'pointer-events:none',
-      'z-index:1000',
+      `z-index:${LAYERS.devtools}`,
       'display:none',
       'border:2px solid rgb(var(--color-text-primary))',
       'background:rgba(var(--color-text-primary),0.12)',

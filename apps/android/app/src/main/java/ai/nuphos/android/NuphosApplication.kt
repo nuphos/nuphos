@@ -32,6 +32,7 @@ class NuphosApplication : Application() {
     fun updateBotAvatars(enabled: Boolean) {
         botAvatarsEnabled = enabled
         appearancePreferences.edit().putBoolean("botAvatars", enabled).apply()
+        ai.nuphos.android.widget.BotWidgets.changed(this)
     }
 
     override fun onCreate() {
@@ -60,6 +61,8 @@ class NuphosApplication : Application() {
             incomingShares.identityReset()
             // The share sheet stops suggesting the last account's Bots (#5751).
             ai.nuphos.android.session.BotShareShortcuts.forgetAll(this)
+            // The Bot widgets show Sign in to Nuphos, never the last account's posts (#5803).
+            ai.nuphos.android.widget.BotWidgets.clear(this)
             // Downloaded attachments must not outlive the account that could read them.
             cacheDir.listFiles { file -> file.name.startsWith("transfer-") }?.forEach { it.deleteRecursively() }
         }

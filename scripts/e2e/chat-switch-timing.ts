@@ -31,11 +31,35 @@ export async function watchSwitch(page: Page, row: Locator, texts: Texts, timeou
   await row.waitFor()
   const watching = page.evaluate(watch, { ...texts, timeoutMs })
 
+  await page.evaluate(recordFocusMoves)
+
   // The watcher arms on the next frame; the click must come after it.
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
   await row.click()
 
   return watching
+}
+
+// Every focus move from here on, and the code that made it, for a missed composer focus (#4394).
+// Runs in the window, so it must be self-contained.
+function recordFocusMoves() {
+  const moves: string[] = []
+  const start = performance.now()
+
+  ;(window as unknown as { e2eFocusMoves: string[] }).e2eFocusMoves = moves
+  addEventListener(
+    'focusin',
+    (event) => {
+      if (moves.length >= 20) return
+      const target = event.target as HTMLElement
+      const by = new Error('focus moved').stack?.split('\n').slice(2, 7).join(' < ') ?? ''
+
+      moves.push(
+        `+${String(Math.round(event.timeStamp - start))}ms ${target.outerHTML.slice(0, 160)} by ${by}`,
+      )
+    },
+    { capture: true },
+  )
 }
 
 // Runs in the window, so it must be self-contained.

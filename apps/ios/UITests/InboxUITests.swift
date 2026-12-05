@@ -557,6 +557,29 @@ final class InboxUITests: XCTestCase {
                       "The own-GitHub question does not offer the member's credential")
     }
 
+    /// A question naming the member's own Gmail, not connected yet, starts the Gmail sign-in from its
+    /// card rather than sending them to the desktop (#5895). The sign-in here fails, and the card says why.
+    func testAnOwnCredentialNotConnectedYetSignsInFromTheCard() throws {
+        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": []]]
+        responses["POST /personal-credentials/gmail/start"] = ["status": 503, "body": ["error": "Gmail sign-in is unavailable"]]
+        var gmail = deploy
+        gmail["inputRequests"] = [["id": "q-gmail", "category": "integration",
+                                   "question": "Connect your Gmail so I can summarize your mail.",
+                                   "credentials": [["provider": "personal", "id": "gmail"]],
+                                   "askedAt": "2026-11-03T09:41:00Z", "status": "open"]]
+        try listQuestions([gmail])
+        app = launch(page: "agent")
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("Connect your Gmail so I can summarize your mail.")
+        let own = app.buttons["Use your own gmail"]
+        XCTAssertTrue(own.waitForExistence(timeout: 10), "The own-Gmail question does not offer the member's credential")
+        own.tap()
+
+        XCTAssertNotNil(try sentBody("POST /personal-credentials/gmail/start")["teamId"], "The card does not start the Gmail sign-in")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Nuphos Desktop")).firstMatch
+            .waitForExistence(timeout: 3), "The card still sends the member to the desktop")
+    }
+
     /// An integration question's picker lists only the providers it asks for. Done says why when the
     /// question is still open, and leaves once a credential it asks for is selected. Every other card is
     /// answered on itself: one naming no provider with its options or words, a sign-in status card with

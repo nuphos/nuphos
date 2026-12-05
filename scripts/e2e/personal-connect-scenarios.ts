@@ -63,12 +63,12 @@ export const personalConnectScenarios: Scenario[] = [
         const requestId = (await open())?.id ?? ''
 
         must(Boolean(requestId), 'the Gmail question to be open')
-        // Gmail is not connected yet: the card says so, and offers no words to reply with.
-        await card(page).getByText('Not connected', { exact: true }).waitFor()
+        // Gmail is not connected yet: the card offers to connect it, and no words to reply with (#5895).
+        await card(page).getByRole('button', { name: 'Connect', exact: true }).waitFor()
         must((await card(page).getByRole('button', { name: 'Other…' }).count()) === 0, 'no Other…')
         await shoot(page, 'personal-gmail-task-not-connected')
         await openInInbox(page)
-        await card(page).getByText('Not connected', { exact: true }).waitFor()
+        await card(page).getByRole('button', { name: 'Connect', exact: true }).waitFor()
         must((await page.getByRole('button', { name: 'Reply…' }).count()) === 0, 'no Reply…')
         await shoot(page, 'personal-gmail-inbox-not-connected')
 
@@ -84,9 +84,9 @@ export const personalConnectScenarios: Scenario[] = [
           stack.teamId,
           LOGIN,
         )
-        // Options already loaded predate the grant.
-        await page.reload()
-        await openInInbox(page)
+        // What the app does when the sign-in's deep link lands: the open card reloads its
+        // options and offers the grant, with no reopen (#5895).
+        await page.evaluate(() => window.dispatchEvent(new Event('personal-credentials:changed')))
         const use = card(page).getByRole('button', { name: 'Use in task', exact: true })
 
         await use.waitFor()

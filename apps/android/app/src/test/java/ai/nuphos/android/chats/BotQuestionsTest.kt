@@ -18,6 +18,7 @@ import ai.nuphos.android.session.BotQuestions
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.session.FormEntry
 import ai.nuphos.android.session.OpenQuestions
+import ai.nuphos.android.session.PersonalSignIn
 import ai.nuphos.android.ui.chats.cardReplies
 import ai.nuphos.android.ui.chats.isLongBody
 import kotlinx.coroutines.test.runTest
@@ -236,17 +237,42 @@ class BotQuestionsTest {
             override suspend fun saveCredentials(sessionId: String, access: JsonValue) { saved += access }
         })
         // Credentials unreadable: said on the card, nothing saved.
-        inbox.useOwn(listOf("github"), own, connected = null)
+        inbox.useOwn(listOf("github"), own, connected = null, signIn = noSignIn)
         assertTrue(saved.isEmpty())
         assertEquals("Couldn't load your credentials. Try again.", inbox.failures[own.id])
-        // Not connected: said on the card, nothing saved.
-        inbox.useOwn(listOf("github"), own, connected = emptySet())
-        assertTrue(saved.isEmpty())
-        assertNotNull(inbox.failures[own.id])
         // Connected: the conversation keeps its installation and gains the member's own GitHub, nothing else.
-        inbox.useOwn(listOf("github"), own, connected = setOf("github"))
+        inbox.useOwn(listOf("github"), own, connected = setOf("github"), signIn = noSignIn)
         assertEquals(listOf("166"), saved.single()["githubInstallationIds"]?.arrayValue?.mapNotNull { it.stringValue })
         assertEquals(listOf("github"), saved.single()["personalCredentialIds"]?.arrayValue?.mapNotNull { it.stringValue })
+        assertNull(inbox.failures[own.id])
+    }
+
+    private val noSignIn: suspend (String) -> PersonalSignIn = { error("no sign-in expected for $it") }
+
+    /** #5900: the member's own Gmail not connected yet is signed in to from the card, then the card is answered. */
+    @Test fun anOwnCredentialNotConnectedYetIsSignedInToFromTheCard() = runTest {
+        val own = BotQuestion("agent-mail", "Mail Helper", Http.json.decodeFromString<InputRequest>(
+            """{"id":"q-gmail","category":"integration","question":"Your Gmail","credentials":[{"provider":"personal","id":"gmail"}]}"""))
+        val saved = mutableListOf<JsonValue>()
+        val inbox = OpenQuestions(object : OpenQuestions.Source {
+            override suspend fun credentials(sessionId: String) = JsonValue.parse("""{"gcpServiceAccountIds":["sa"]}""")
+            override suspend fun saveCredentials(sessionId: String, access: JsonValue) { saved += access }
+        })
+        val signIns = mutableListOf<String>()
+
+        // Closed without finishing: nothing saved, nothing said, the card stays to try again.
+        inbox.useOwn(listOf("gmail"), own, connected = emptySet()) { signIns += it; PersonalSignIn.Cancelled }
+        assertTrue(saved.isEmpty())
+        assertNull(inbox.failures[own.id])
+        // Refused: nothing saved, the card says why.
+        inbox.useOwn(listOf("gmail"), own, connected = emptySet()) { signIns += it; PersonalSignIn.Failed("Sign-in was not confirmed.") }
+        assertTrue(saved.isEmpty())
+        assertEquals("Sign-in was not confirmed.", inbox.failures[own.id])
+        // Signed in: the conversation keeps what it had and gains the member's own Gmail.
+        inbox.useOwn(listOf("gmail"), own, connected = emptySet()) { signIns += it; PersonalSignIn.Saved }
+        assertEquals(listOf("gmail", "gmail", "gmail"), signIns)
+        assertEquals(listOf("sa"), saved.single()["gcpServiceAccountIds"]?.arrayValue?.mapNotNull { it.stringValue })
+        assertEquals(listOf("gmail"), saved.single()["personalCredentialIds"]?.arrayValue?.mapNotNull { it.stringValue })
         assertNull(inbox.failures[own.id])
     }
 
@@ -333,7 +359,7 @@ class BotQuestionsTest {
                 """{"awsRoleIds":["aws"],"gitlabBindingIds":[],"notionIntegrationIds":null,"grafanaInstanceIds":"bogus"}""")
             override suspend fun saveCredentials(sessionId: String, access: JsonValue) { saved += access }
         })
-        inbox.useOwn(listOf("github"), own, connected = setOf("github"))
+        inbox.useOwn(listOf("github"), own, connected = setOf("github"), signIn = noSignIn)
         val sent = (saved.single() as JsonValue.Obj).value
         // An unset kind stays unset rather than revoked as []; the empty one stays empty.
         assertEquals(setOf("awsRoleIds", "gitlabBindingIds", "grafanaInstanceIds", "personalCredentialIds"), sent.keys)

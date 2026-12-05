@@ -172,7 +172,7 @@ export function ImageLightbox({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-[2000] bg-black/80 opacity-100 transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+        <Dialog.Backdrop className="fixed inset-0 z-lightbox bg-black/80 opacity-100 transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <Dialog.Popup
           aria-label={image?.fileName}
           onKeyDown={(e) => {
@@ -190,7 +190,7 @@ export function ImageLightbox({
             e.stopPropagation()
             if (e.target === e.currentTarget) onIndexChange(null)
           }}
-          className="titlebar-no-drag fixed inset-0 z-[2001] flex items-center justify-center px-16 pb-12 pt-10 outline-none transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
+          className="titlebar-no-drag fixed inset-0 z-lightbox flex items-center justify-center px-16 pb-12 pt-10 outline-none transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
         >
           {image && (
             <>

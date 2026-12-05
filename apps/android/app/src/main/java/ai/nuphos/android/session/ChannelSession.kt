@@ -160,6 +160,8 @@ class ChannelSession(
     }
 
     var sendError by mutableStateOf<String?>(null)
+    /** A short word over the chat as it opens, as when a new group chat couldn't bring everyone in. */
+    var notice by mutableStateOf<String?>(null)
     /** The latest send, so the transcript returns to the end for it. */
     var lastSubmittedKey by mutableStateOf<String?>(null)
         private set

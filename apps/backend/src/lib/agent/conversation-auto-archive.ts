@@ -103,6 +103,7 @@ async function botChats(filter: Filter<AgentConversation>, botFilter = {}) {
             teamId: 1,
             kind: 1,
             group: 1,
+            title: 1,
             agentSessionIds: 1,
             participantIds: 1,
             archivedAt: 1,

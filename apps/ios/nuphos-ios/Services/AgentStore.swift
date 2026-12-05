@@ -68,6 +68,8 @@ final class AgentStore {
         let listed = Dictionary(channels.map { ($0.sessionId, $0.messageCount) }, uniquingKeysWith: { a, _ in a })
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
         bots = botPage.conversations
+        // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
+        if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
         // A chat the device keeps, which the list now shows has new posts, is read now:
@@ -192,6 +194,35 @@ final class AgentStore {
     func inTurn(_ row: AgentConversation) -> Bool {
         guard row.isNativeRuntime else { return row.activeRun != nil }
         return observations.value(team: row.teamId ?? selectedTeam?.id ?? "", session: row.sessionId)?.turnActive == true
+    }
+
+    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
+    func pinState(_ row: AgentConversation) -> BotWidgetSnapshot.State {
+        let bot = row.isBot ? row : bot(of: row)
+        let runs = bot.map { [$0] + threads(of: $0) } ?? []
+        if runs.contains(where: \.isWaiting) { return .waiting }
+        if runs.contains(where: inTurn) { return .running }
+        let team = row.teamId ?? selectedTeam?.id ?? ""
+        return unread.contains(team: team, session: row.sessionId) ? .unread : .read
+    }
+
+    /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
+    var widgetBots: [BotWidgetSnapshot.Bot] {
+        guard let team = selectedTeam?.id else { return [] }
+        return botsList.compactMap { row in
+            guard let bot = bot(of: row) else { return nil }
+            return BotWidgetSnapshot.Bot(
+                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
+                avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
+                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) },
+                state: pinState(row))
+        }
+    }
+
+    /// Hands the widgets what the Bots page shows now. The share extension lists Bots too, but never publishes.
+    func publishWidgets(_ bots: [BotWidgetSnapshot.Bot]) {
+        guard !isShareEntry else { return }
+        BotWidgetSnapshot.write(bots: bots)
     }
 
     /// What a Bot dispatched itself: its direct threads, not Bots.
@@ -331,8 +362,11 @@ final class AgentStore {
     /// The viewer's favorites in this team, which Desktop pins Bots and chats into.
     private(set) var favorites: SidebarFavorites?
 
+    /// The pins the last launch showed, until the favorites are read (#5763).
+    private var launchPins: [String]?
+
     /// Pinned chats and Bots, in the order they were pinned or arranged.
-    private var pinnedIds: [String] { favorites?.entries.compactMap(\.sessionId) ?? [] }
+    private var pinnedIds: [String] { favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins ?? [] }
 
     /// The pin shelf above Bots: only Bots and chats pin; an older Task pin stays stored.
     var pins: [AgentConversation] {
@@ -658,6 +692,7 @@ final class AgentStore {
         channels = []
         bots = []
         favorites = nil
+        launchPins = nil
         archived = []
         archivedFailed = false
         archivedFailedMore = false
@@ -783,6 +818,7 @@ final class AgentStore {
                 self.bots = bots
                 channelsLoaded = true
             }
+            launchPins = cached.pins
             selectedRuntimeId = UserDefaults.standard.string(forKey: runtimeKey(for: cached.team))
             phase = .loaded
         }
@@ -896,7 +932,8 @@ final class AgentStore {
             if search.isEmpty {
                 LaunchCache.write(LaunchCache.Agents(
                     team: team, conversations: rows, accountKey: LaunchCache.accountKey(token),
-                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil))
+                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil,
+                    pins: favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins))
             }
         } catch {
             guard generation == loadGeneration else { return }

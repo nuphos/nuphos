@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pins_pin_bot">Épingler le Bot</string>
+    <string name="pins_unpin_bot">Désépingler le Bot</string>
+    <string name="pins_pin">Épingler</string>
+    <string name="pins_unpin">Désépingler</string>
+    <string name="pins_no_messages">Aucun message pour l’instant</string>
+    <string name="pins_needs_input">En attente de votre réponse</string>
+    <string name="pins_running">En cours</string>
+    <string name="pins_unread">Publications non lues</string>
+</resources>

@@ -179,11 +179,14 @@ test("a Bot's row shows typing dots exactly while its chat does, else its latest
     isValidElement<{ looping?: boolean }>(at(id).iconNode) && at(id).iconNode.props.looping
 
   assert.ok(markup(at('typing-chat').previewNode).includes('t-typing-dot'), 'the chat types')
+  // A pinned face has no preview line: it reads the same typing from the row.
+  assert.equal(at('typing-chat').typing, true, 'a pin of the chat types too')
   for (const [id, text] of [
     ['solo-bot', 'solo-bot own transcript'],
     ['resting-chat', 'The newest post'],
   ]) {
     assert.equal(at(id).previewNode, undefined, `${id} shows no typing dots`)
+    assert.ok(!at(id).typing, `${id}'s pin shows no typing dots`)
     assert.equal(at(id).preview, text, `${id} previews its latest message`)
   }
   for (const id of ['solo-bot', 'typing-chat', 'resting-chat']) {

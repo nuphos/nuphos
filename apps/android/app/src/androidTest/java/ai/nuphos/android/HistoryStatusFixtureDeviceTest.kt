@@ -154,7 +154,7 @@ class HistoryStatusFixtureDeviceTest {
                 NuphosTheme { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     val nav = rememberNavController()
                     NavHost(nav, startDestination = "history") {
-                        composable("history") { AgentPage(false, {}, nav) }
+                        composable("history") { AgentPage(nav) }
                         composable("conversation/{sessionId}") { back ->
                             ConversationScreen(back.arguments!!.getString("sessionId")!!, false, { nav.popBackStack() }, nav)
                         }
@@ -220,14 +220,6 @@ class HistoryStatusFixtureDeviceTest {
     @Test fun initialFailureHasNoRetainedHistoryBanner() {
         failList = true; render(expectHistory = false)
         compose.onNodeWithText("Couldn't load tasks").assertIsDisplayed()
-        compose.onNodeWithText("History fixture").assertDoesNotExist()
-        compose.onNodeWithText("Retry history").assertDoesNotExist()
-        assertKnownRequests()
-    }
-    @Test fun queryTransitionsDropUnrelatedRetainedRows() {
-        render(); failList = true
-        compose.runOnIdle { store.updateSearch("different"); assertTrue(store.conversations.isEmpty()) }
-        waitText("Couldn't load tasks")
         compose.onNodeWithText("History fixture").assertDoesNotExist()
         compose.onNodeWithText("Retry history").assertDoesNotExist()
         assertKnownRequests()

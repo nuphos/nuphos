@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -60,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import ai.nuphos.android.R
+import ai.nuphos.android.data.OnboardingBotChat
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.min
@@ -88,30 +92,43 @@ import kotlin.math.roundToLong
 /**
  * What a new Nuphos Cloud account sees after agreeing to AI data sharing, as iOS
  * `CloudOnboardingTour`: Bots and Tasks, the computer they work on, the tools they should reach,
- * then notifications. Each page plays every time
- * it is shown, coming back to it included, and its button appears when it finishes. System back
- * returns to the previous page; on the first page it leaves the app as usual, and the tour opens
- * again on the next launch, since only finishing it settles the account.
+ * then notifications, then claiming the free computer and naming the first Bot ([ClaimPage]). Each
+ * page plays every time it is shown, coming back to it included, and its button appears when it
+ * finishes. System back returns to the previous page; on the first page it leaves the app as usual,
+ * and the tour opens again on the next launch, since only finishing it settles the account. Once the
+ * computer is claimed there is no going back: the back button goes, and system back does nothing
+ * (iOS hides its back button, which also ends the swipe back).
  *
- * iOS goes on to the claim page. Until it comes to Android, the notifications page's button ends the
- * tour here.
+ * [token] is the signed-in session's; without one the claim page stays a preview. [onOpenBot] receives
+ * the first Bot's chat once it is set up.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CloudOnboardingTour(more: @Composable () -> Unit, onFinish: () -> Unit, modifier: Modifier = Modifier, startPage: Int = 0) {
+fun CloudOnboardingTour(
+    more: @Composable () -> Unit,
+    onFinish: () -> Unit,
+    modifier: Modifier = Modifier,
+    startPage: Int = 0,
+    token: String? = null,
+    onOpenBot: (OnboardingBotChat) -> Unit = {},
+) {
     // The pages pushed after the first, as iOS's navigation path.
     var path by rememberSaveable { mutableStateOf((1..min(startPage, LAST_PAGE)).toList()) }
     // The tools page's picks (TourToolPicks), as iOS `onboarding.toolPicks`: a new run of the tour starts with none.
     var toolPicks by rememberSaveable { mutableStateOf("") }
+    // As iOS's `claimed`: once the computer is claimed, the tour is the claim page alone.
+    var claimed by rememberSaveable { mutableStateOf(false) }
     val animate = !rememberReduceMotion()
     val current = path.lastOrNull() ?: 0
-    BackHandler(enabled = path.isNotEmpty()) { path = path.dropLast(1) }
+    BackHandler(enabled = path.isNotEmpty() && !claimed) { path = path.dropLast(1) }
+    // After the claim, back stays on the page instead of leaving the app mid-setup.
+    BackHandler(enabled = claimed) {}
     val canvas = MaterialTheme.colorScheme.background
     Column(modifier.fillMaxSize().background(canvas).testTag("onboarding.tour")) {
         TopAppBar(
             title = {},
             navigationIcon = {
-                if (current > 0) IconButton(onClick = { path = path.dropLast(1) }, modifier = Modifier.testTag("onboarding.back")) {
+                if (current > 0 && !claimed) IconButton(onClick = { path = path.dropLast(1) }, modifier = Modifier.testTag("onboarding.back")) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back))
                 }
             },
@@ -124,7 +141,9 @@ fun CloudOnboardingTour(more: @Composable () -> Unit, onFinish: () -> Unit, modi
                 if (targetState > initialState) (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut())
                 else (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
             },
-            modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+            // Not the keyboard: a page that has a field makes room for it itself.
+            modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
             label = "tour",
         ) { page ->
             // Composed anew each time it is shown, so coming back to a page plays it again.
@@ -133,8 +152,9 @@ fun CloudOnboardingTour(more: @Composable () -> Unit, onFinish: () -> Unit, modi
                     0 -> AppDemoPage(animate, next = { path = path + 1 })
                     1 -> ComputerPage(animate, next = { path = path + 2 })
                     2 -> ToolsPage(animate, toolPicks, onPicks = { toolPicks = it }, next = { path = path + 3 })
-                    // The last page on Android so far: the claim page follows it on iOS, so it ends the tour for now.
-                    else -> NotificationsPage(animate, next = onFinish)
+                    3 -> NotificationsPage(animate, next = { path = path + 4 })
+                    else -> ClaimPage(animate, token, toolPicks, startClaimed = claimed, onClaimed = { claimed = true },
+                        skip = onFinish, onFinish = onFinish, onOpenBot = onOpenBot)
                 }
             }
         }
@@ -142,7 +162,7 @@ fun CloudOnboardingTour(more: @Composable () -> Unit, onFinish: () -> Unit, modi
 }
 
 /** The index of the last page this build has. */
-internal const val LAST_PAGE = 3
+internal const val LAST_PAGE = 4
 
 // MARK: - Shared pieces
 
@@ -224,6 +244,11 @@ internal object TourColors {
     val muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
     val canvas: Color @Composable get() = MaterialTheme.colorScheme.background
     val surface: Color @Composable get() = MaterialTheme.colorScheme.surface
+    /** iOS `Theme.sunken`. */
+    val sunken: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
+    /** iOS `Theme.attention`, which the app's scheme does not hold. */
+    val attention: Color @Composable get() =
+        if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFF47A3F) else Color(0xFFB83A0A)
 }
 
 @Composable
@@ -261,7 +286,7 @@ internal fun Reveal(shown: Boolean, motion: TourMotion, content: @Composable () 
  * may reach past the page's side margins ([edge]), as on iOS, but never past the screen.
  */
 @Composable
-private fun FitArt(modifier: Modifier, edge: Dp, art: @Composable () -> Unit) {
+internal fun FitArt(modifier: Modifier, edge: Dp, art: @Composable () -> Unit) {
     Layout(content = art, modifier = modifier) { measurables, constraints ->
         val placeable = measurables.single().measure(Constraints())
         val width = constraints.maxWidth
@@ -325,11 +350,13 @@ internal fun TourLayout(
 }
 
 @Composable
-internal fun PrimaryButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PrimaryButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = TourColors.heading, contentColor = TourColors.surface),
+        colors = ButtonDefaults.buttonColors(containerColor = TourColors.heading, contentColor = TourColors.surface,
+            disabledContainerColor = TourColors.sunken, disabledContentColor = TourColors.muted),
     ) { Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
 }

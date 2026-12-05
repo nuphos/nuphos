@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, test } from 'node:test'
 
-import { readAgentUsage } from './agent-cli-usage.ts'
+import { readAgentUsage, readClaudeTokenUsage } from './agent-cli-usage.ts'
 
 const realFetch = globalThis.fetch
 
@@ -175,5 +175,112 @@ test('a Grok that is signed out or missing reports nothing', async () => {
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+/** An agy whose `/usage` prints `answer`, from the arguments it was asked with. */
+function fakeAgy(answer: string): { dir: string; bin: string } {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'usage-agy-'))
+  const bin = path.join(dir, 'agy')
+
+  writeFileSync(
+    bin,
+    `#!${process.execPath}
+const ok = process.argv.slice(2).join(' ') === '-p /usage --output-format json'
+if (!ok) process.exit(2)
+process.stdout.write(${JSON.stringify(answer)})
+`,
+    { mode: 0o755 },
+  )
+
+  return { dir, bin }
+}
+
+test('asks Antigravity for its own /usage', async () => {
+  const { dir, bin } = fakeAgy('{"status":"SUCCESS","command":{"data":{"groups":[]}}}')
+
+  try {
+    assert.deepEqual(
+      await readAgentUsage('antigravity', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }),
+      { status: 'SUCCESS', command: { data: { groups: [] } } },
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('an Antigravity that is signed out or missing reports nothing', async () => {
+  const { dir, bin } = fakeAgy('Authentication required. Please visit the URL')
+
+  try {
+    assert.equal(
+      await readAgentUsage('antigravity', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }),
+      undefined,
+    )
+    assert.equal(
+      await readAgentUsage('antigravity', {
+        HOME: dir,
+        NUPHOS_AGENT_EXECUTABLE: path.join(dir, 'missing'),
+      }),
+      undefined,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+const windowHeaders = {
+  'anthropic-ratelimit-unified-5h-utilization': '0.42',
+  'anthropic-ratelimit-unified-5h-reset': '1796000000',
+  'anthropic-ratelimit-unified-7d-utilization': '0.1',
+  'anthropic-ratelimit-unified-7d-reset': '1796500000',
+}
+
+test('a one-year token reports its windows from the headers of a one-token message', async () => {
+  const seen: { url?: string; auth?: string } = {}
+
+  stubFetch((url, headers) => {
+    seen.url = url
+    seen.auth = headers.authorization
+
+    return new Response('{}', { status: 429, headers: windowHeaders })
+  })
+  assert.deepEqual(await readClaudeTokenUsage('sk-ant-oat01-year'), {
+    five_hour: { utilization: 42, resets_at: '2026-11-30T00:53:20.000Z' },
+    seven_day: { utilization: 10, resets_at: '2026-12-05T19:46:40.000Z' },
+  })
+  assert.equal(seen.url, 'https://api.anthropic.com/v1/messages')
+  assert.equal(seen.auth, 'Bearer sk-ant-oat01-year')
+})
+
+test('a token whose answer carries no window reports nothing', async () => {
+  stubFetch(() => new Response('{}', { status: 401 }))
+  assert.equal(await readClaudeTokenUsage('sk-ant-oat01-year'), undefined)
+})
+
+test('the one-year token file is read before the login, until it lapses', async () => {
+  const live = homeWith('.claude/.nuphos-oauth-token.json', {
+    token: 'sk-ant-oat01-file',
+    expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  })
+  const lapsed = homeWith('.claude/.nuphos-oauth-token.json', {
+    token: 'sk-ant-oat01-file',
+    expiresAt: new Date(Date.now() - 1000).toISOString(),
+  })
+  const auths: (string | undefined)[] = []
+
+  stubFetch((_url, headers) => {
+    auths.push(headers.authorization)
+
+    return new Response('{}', { headers: windowHeaders })
+  })
+  try {
+    assert.ok(await readAgentUsage('claude-code', { HOME: live }))
+    assert.deepEqual(auths, ['Bearer sk-ant-oat01-file'])
+    assert.equal(await readAgentUsage('claude-code', { HOME: lapsed }), undefined)
+    assert.equal(auths.length, 1)
+  } finally {
+    rmSync(live, { recursive: true, force: true })
+    rmSync(lapsed, { recursive: true, force: true })
   }
 })
