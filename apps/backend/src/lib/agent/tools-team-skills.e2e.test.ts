@@ -9,6 +9,7 @@ import { PreconditionFailedError } from '@/lib/agent/skill-store/write-condition
 import { byCodeUnit } from '@/lib/agent/sort-order'
 import { AppError } from '@/lib/errors'
 import * as identity from '@/lib/identity'
+import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useSkillStoreMetadata } from '@/lib/test/doubles/skill-store-metadata'
 import { useSkillStoreService } from '@/lib/test/doubles/skill-store-service'
@@ -158,6 +159,28 @@ useSkillStoreService({
   isSkillsStoreConfigured: () => true,
 })
 
+// The name claims GitHub installs take, by `_id`, with Mongo's duplicate-key refusal.
+const nameClaims = new Map<string, { mutationId: string; claimedAt: Date }>()
+
+useDb({
+  db: () => ({
+    collection: () => ({
+      insertOne: async (doc: { _id: string; mutationId: string; claimedAt: Date }) => {
+        if (nameClaims.has(doc._id)) throw Object.assign(new Error('duplicate'), { code: 11000 })
+        nameClaims.set(doc._id, doc)
+      },
+      findOneAndReplace: async (filter: { _id: string; $or: [{ mutationId: string }] }) =>
+        nameClaims.get(filter._id)?.mutationId === filter.$or[0].mutationId
+          ? nameClaims.get(filter._id)
+          : null,
+      deleteOne: async (filter: { _id: string; mutationId: string }) => {
+        if (nameClaims.get(filter._id)?.mutationId === filter.mutationId)
+          nameClaims.delete(filter._id)
+      },
+    }),
+  }),
+})
+
 // merge.test.ts stubs this same module with its own cache root.
 useSkillStoreSync({
   getSkillsCacheRoot: () => e2eCacheRoot,
@@ -165,8 +188,9 @@ useSkillStoreSync({
 })
 
 const { createTeamSkillTools } = await import('./tools-team-skills')
-const { deleteSkillByName, getSkillManifest, putSkillObject, putSkillObjects } =
+const { deleteSkillByName, getSkillManifest, promoteSkill, putSkillObject, putSkillObjects } =
   await import('./skill-store/service')
+const { claimSkillNames } = await import('./skill-store/github/claims')
 const { materializeMergedSkillsDir, resolveSkillsDirectory } = await import('./skill-store/merge')
 const { getScopeCacheDir } = await import('./skill-store/sync')
 
@@ -787,6 +811,36 @@ describe('putSkillObjects with expected ETags', () => {
       },
     )
     expect(read('SKILL.md')).toBe('v2')
+  })
+})
+
+describe('promoteSkill', () => {
+  const team = `teams/${TEAM_ID}`
+  const ctx = (mutationId: string) => ({
+    mutationId,
+    actor: { userId: OWNER_USER, source: 'import' as const },
+  })
+  const teamKeys = () => [...s3Store.keys()].filter((key) => key.startsWith(`${team}/skills/`))
+
+  test('is refused while a GitHub install holds the name, instead of writing beside it', async () => {
+    await putSkillObject(
+      PERSONAL_SCOPE,
+      'skills/racy/SKILL.md',
+      Buffer.from('mine'),
+      null,
+      ctx('p'),
+    )
+    // An install has claimed `racy` in the team and checked that it is free; its files follow.
+    const release = await claimSkillNames(team, ['racy'], () => 'install-1')
+    const attempt = promoteSkill(PERSONAL_SCOPE, team, 'racy', ctx('promote-1'))
+
+    await expect(attempt).rejects.toMatchObject({ status: 409, code: 'skill_exists' })
+    expect(teamKeys()).toEqual([])
+    expect(s3Store.has(`${PERSONAL_SCOPE}/skills/racy/SKILL.md`)).toBe(true)
+    await release()
+    await promoteSkill(PERSONAL_SCOPE, team, 'racy', ctx('promote-2'))
+    expect(teamKeys()).toEqual([`${team}/skills/racy/SKILL.md`])
+    expect(nameClaims.size).toBe(0)
   })
 })
 
