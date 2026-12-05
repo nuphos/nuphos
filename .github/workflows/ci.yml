@@ -1298,7 +1298,9 @@ jobs:
     name: Android (tests, lint)
     needs: changes
     # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
-    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.android == 'true') }}
+    # In the merge queue too, so a pull request cannot merge beside one that broke it on main,
+    # such as a locale missing the strings another one added (#5708).
+    if: ${{ !cancelled() && (inputs.nightly || needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
