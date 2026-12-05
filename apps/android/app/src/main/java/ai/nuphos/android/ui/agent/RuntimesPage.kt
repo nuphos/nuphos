@@ -339,7 +339,7 @@ private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?, n
                 resetsInText(ResetsIn.of(tightest.resetsAt))).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = if (left <= 20) tint else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    } else if (needsSignIn || quota?.needsSignIn == true) Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall,
+    } else if (needsSignIn || quota?.needsSignIn == true) Text(stringResource(R.string.agent_signed_out), style = MaterialTheme.typography.bodySmall,
         color = androidx.compose.ui.graphics.Color(0xFFAF601A))
 }
 internal fun inventoryProviderName(provider: String) = ai.nuphos.android.model.RuntimeIdentity.name(provider)
