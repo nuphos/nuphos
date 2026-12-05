@@ -53,7 +53,10 @@ export async function remindUnanswered(
         session_id: sessionId,
       })
     })
-  for (const message of woke)
+  // One reminder per sender, however many of its messages woke the turn.
+  const bySender = new Map(woke.map((m) => [m.metadata?.sourceSessionId, m] as const).reverse())
+
+  for (const message of bySender.values())
     await remindUnreported(agent, message, start).catch((error: unknown) => {
       logError('agent.thread.remind_failed', error, {
         message_id: message.id,
@@ -80,7 +83,13 @@ async function remindUnreported(
   if (message.source !== 'agent.thread' || message.metadata?.sender.type !== 'agent') return
   if (!sender || !teamId || message.id.startsWith('task-report-')) return
   const woke = await agentMessages().findOne({ sessionId, userId, messageId: message.id })
+  const asker = await agentConversations().findOne(
+    { sessionId: sender },
+    { projection: { archivedAt: 1 } },
+  )
 
+  // A sender that is gone or archived has nobody to read the result.
+  if (!asker || asker.archivedAt) return
   if (!woke || !(await askedBy(agent, sender))) return
   const since = await agentMessages()
     .find({ sessionId, userId, index: { $gt: woke.index } })

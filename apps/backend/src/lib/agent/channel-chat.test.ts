@@ -18,6 +18,7 @@ import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
 import { wakeMissedPosts } from './channel-missed-posts'
+import { remindUnanswered } from './channel-unanswered'
 import { runTurn, startConversationTurn } from './conversation-turn'
 import { inviteToConversation, resolveMentions } from './mentions'
 import { firstLine } from './channel-newest-post'
@@ -1552,7 +1553,8 @@ describe('an agent message a turn ended without answering (#5833)', () => {
   // What the agent's turn records after the message: a reply, or only its own text.
   let reply: unknown[] = [{ type: 'text', text: 'Rejected.' }]
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await seed('lead')
     turns = []
     reply = [{ type: 'text', text: 'Rejected.' }]
     installTurnRunner({
@@ -1637,6 +1639,41 @@ describe('an agent message a turn ended without answering (#5833)', () => {
       metadata: agentSpeaker('agent-a'),
       createdAt: new Date(Date.now() - 60_000),
     } as never)
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('several messages from one sender in a batch start one reminder', async () => {
+    const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+    const batch = ['one', 'two'].map((id) => ({
+      id,
+      source: 'agent.thread' as const,
+      metadata: agentSpeaker('lead'),
+    }))
+
+    for (const [index, m] of batch.entries())
+      await agentMessages().insertOne({
+        sessionId: 'agent-a',
+        userId: agent.userId,
+        index,
+        messageId: m.id,
+        role: 'user',
+        parts: [],
+        metadata: m.metadata,
+        createdAt: new Date(),
+      } as never)
+    await remindUnanswered(agent, batch as never, 'stop', async (...args) =>
+      startConversationTurn(...args),
+    )
+    await settle()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('an archived sender is not woken for', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'lead' },
+      { $set: { archivedAt: new Date() } },
+    )
     await delegate()
     expect(turns).toHaveLength(1)
   })
