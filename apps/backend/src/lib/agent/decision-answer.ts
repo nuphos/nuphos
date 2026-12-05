@@ -7,7 +7,6 @@ import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
-import { cardsOnSameScreen } from './db/one-card-per-desktop'
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
 import { COMPUTER_OPTIONS, ownBody } from './tools-skilled/decision-tools'
@@ -118,7 +117,6 @@ export async function answerDecision(args: {
   answer: DecisionAnswer
   actor: Actor
   teamId: string
-  sameScreen?: boolean
 }): Promise<void> {
   const { conversation, requestId, actor, teamId } = args
   const request = conversation.inputRequests?.find((entry) => entry.id === requestId)
@@ -142,12 +140,6 @@ export async function answerDecision(args: {
   await wakeAsker(conversation, asked, teamId, answerNotice(asked, answer, who))
   if (asked.channelId) await recordInChannel(conversation, asked, answer, actor)
   await tellAbout(conversation, asked, answer, who, teamId)
-  // The Inbox lists one card per screen, so answering it answers the others of that screen.
-  if (request.desktop && !args.sameScreen)
-    for (const other of await cardsOnSameScreen(conversation, request.desktop))
-      await answerDecision({ ...args, ...other, sameScreen: true }).catch((error: unknown) =>
-        logError('agent.decision.same_screen_failed', error),
-      )
 }
 
 /**

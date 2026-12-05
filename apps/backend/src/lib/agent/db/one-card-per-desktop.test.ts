@@ -41,6 +41,16 @@ test('another display or computer keeps its own card', () => {
   expect(oneCardPerDesktop(rows)).toHaveLength(3)
 })
 
+test("another owner's or team's card of a same-named screen is not a duplicate", () => {
+  const rows = [
+    { userId: 'u1', teamId: 't1', inputRequests: [card('a', 1)] },
+    { userId: 'u2', teamId: 't1', inputRequests: [card('b', 2)] },
+    { userId: 'u1', teamId: 't2', inputRequests: [card('c', 3)] },
+  ]
+
+  expect(oneCardPerDesktop(rows)).toHaveLength(3)
+})
+
 test('a Task keeps its other questions when its card is the duplicate', () => {
   const rows = [
     { sessionId: 'a', inputRequests: [card('first', 1)] },
