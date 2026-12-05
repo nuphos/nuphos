@@ -144,7 +144,9 @@ const users = async (dir, byHome) => {
   return pids
 }
 const inUse = async (dir, byHome) => (await users(dir, byHome))?.length !== 0
-// An archived generation's processes are ended; one that cannot be read keeps it.
+// An archived generation's processes are ended; one that cannot be read keeps it. That is any
+// process in it, in the runtime's tree or not (a shell left there too): the directory is going.
+// Pids are signalled right after the scan, and only this user's can be.
 const endUsers = async (dir, byHome) => {
   const pids = await users(dir, byHome)
   for (const pid of pids ?? []) {
