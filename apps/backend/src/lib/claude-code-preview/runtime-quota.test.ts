@@ -99,6 +99,26 @@ test('normalizes Codex usage windows with relative resets', () => {
   ])
 })
 
+test('an out-of-range Codex reset reads as no reset time', () => {
+  const quota = normalizeCodexUsage(
+    codex,
+    {
+      rate_limit: {
+        primary_window: {
+          used_percent: 10,
+          limit_window_seconds: 18_000,
+          reset_after_seconds: 1e15,
+        },
+      },
+    },
+    fetchedAt,
+  )
+
+  expect(quota.windows).toEqual([
+    { id: 'primary', label: '5-hour', usedPercent: 10, resetsAt: null },
+  ])
+})
+
 test('unrecognized bodies are unavailable rather than thrown', () => {
   expect(normalizeClaudeUsage(claude, 'nope', fetchedAt).available).toBe(false)
   expect(normalizeCodexUsage(codex, { rate_limit: null }, fetchedAt)).toMatchObject({
@@ -174,6 +194,20 @@ test('an agent without a usage API is never probed', async () => {
   })
   expect(calls()).toBe(0)
 })
+
+test.each(['hermes', 'dsh', 'pi'] as const)(
+  'a hosted %s agent does not report usage and is never probed',
+  async (provider) => {
+    const { deps, calls } = probing({ error: 'Sign in required' })
+    const hosted: RuntimeInstance = { ...claude, id: `${provider}-1`, provider, label: provider }
+
+    expect(await fetchRuntimeQuota('t', hosted, Date.now, deps)).toMatchObject({
+      available: false,
+      reason: expect.stringContaining('does not report usage'),
+    })
+    expect(calls()).toBe(0)
+  },
+)
 
 test("normalizes Grok's billing period", async () => {
   const grok: RuntimeInstance = { ...claude, id: 'grok-1', provider: 'grok', label: 'Grok' }

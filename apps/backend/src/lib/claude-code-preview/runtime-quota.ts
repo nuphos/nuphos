@@ -141,6 +141,9 @@ function localQuota(instance: RuntimeInstance, deps: RuntimeQuotaDeps): RuntimeQ
   return quota
 }
 
+/** Providers whose usage is read on the device; the hosted probe would read Claude's files instead. */
+const DEVICE_ONLY = new Set(['antigravity', 'hermes', 'dsh', 'pi'])
+
 const cache = new Map<string, { expires: number; result: Promise<RuntimeQuota> }>()
 
 /** `signIn` names the agent's latest completed sign-in. A new one changes what the
@@ -156,8 +159,8 @@ export function fetchRuntimeQuota(
   // Answered from the instance alone, so there is nothing to ask and nothing to
   // hold: an agent re-enabled a moment ago must not read as disabled for the
   // length of a cache entry.
-  // No quota to report: OpenCode has none of its own, and Antigravity is read only on a computer.
-  if (!(instance.provider in NORMALIZE) || (instance.provider === 'antigravity' && !instance.local))
+  // No quota to report: OpenCode has none of its own, and these are read only on a computer.
+  if (!(instance.provider in NORMALIZE) || (DEVICE_ONLY.has(instance.provider) && !instance.local))
     return Promise.resolve(
       unavailable(
         instance,

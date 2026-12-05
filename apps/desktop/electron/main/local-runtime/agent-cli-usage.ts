@@ -134,6 +134,7 @@ function readCliJson(
  *  rolling, weekly and monthly percent used. A DeepSeek key or account is a money balance. */
 async function readDshUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
   const file = path.join(homeOf(env), '.dsh', '.credentials.yaml')
+  // Takes the value verbatim, so a trailing `# comment` would end up in the key.
   const line = (await readFile(file, 'utf8').catch(() => ''))
     .split('\n')
     .map((text) => text.trim())
