@@ -183,6 +183,8 @@ export const usageQueueScenarios: Scenario[] = [
   {
     // A disabled provider key (403) is a sign-in to repair: the turn fails once and is not retried.
     name: 'a disabled provider key tells the person to sign in again and is not retried',
+    // A refused sign-in is logged as an error by design.
+    expected: /Authorization failed/,
     run: async (page, stack) => {
       await newTask(page)
       await pickAgent(page, 'E2E fixture agent')

@@ -45,8 +45,7 @@ export function refuse(text, outOfUsage, turn) {
     })
   }
   // #3160: a conversation too long for the model, on any agent.
-  // #3401: Claude Code unable to reach its API, through a proxy or VPN in the way.
-  // A provider key that is spent (E2E_KEY_LIMIT) or disabled (E2E_KEY_DISABLED), as the runtime relays it.
+  // #3401: Claude Code unable to reach its API. E2E_KEY_LIMIT, E2E_KEY_DISABLED: a provider key spent or disabled.
   // #4037: a model the endpoint lacks, on the first agent only so the turn goes on after fallback.
   const reason = text.includes('E2E_TOO_LONG')
     ? 'Prompt is too long'
