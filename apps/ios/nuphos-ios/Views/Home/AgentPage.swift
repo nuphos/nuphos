@@ -205,13 +205,18 @@ struct AgentPage: View {
         guard target.sessionId != openChat?.id else { return }
         if let team = store.teams.first(where: { $0.id == target.teamId }) { store.select(team: team) }
         endEditing()
-        // A chat not listed yet opens as a session first; HomeView switches it once loaded.
         if let channel = store.channels.first(where: { $0.sessionId == target.sessionId }) {
             openChat = OpenChat(channel: store.channel(for: channel))
             return
         }
-        let session = store.session(sessionId: target.sessionId, title: target.title, teamId: target.teamId)
-        openChat = OpenChat(session: session)
+        // Not listed yet: read it once to learn whether it is a chat or a Task, and open
+        // that screen directly (#5799). The read is cached, so the screen shows it at once.
+        Task {
+            let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: target.teamId, sessionId: target.sessionId)
+            openChat = detail?.isChannel == true
+                ? OpenChat(channel: store.channel(sessionId: target.sessionId, title: target.title, teamId: target.teamId))
+                : OpenChat(session: store.session(sessionId: target.sessionId, title: target.title, teamId: target.teamId))
+        }
     }
 
     @ViewBuilder
