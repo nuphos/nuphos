@@ -152,7 +152,7 @@ test.each([
   ],
   ['dsh', { usage: { weekly: { percent: 37, resetsAt: '2026-12-08T00:00:00Z' } } }],
   ['pi', { via: 'anthropic', usage: { seven_day: { utilization: 37, resets_at: null } } }],
-])('%s usage survives the presence schema', (agent, usage) => {
+] as const)('%s usage survives the presence schema', (agent, usage) => {
   const parsed = localRuntimeStatusSchema.parse({
     agents: { [agent]: { cli: { installed: true, loggedIn: true }, usage } },
   })
