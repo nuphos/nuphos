@@ -119,11 +119,12 @@ internal fun PinShelf(rows: List<AgentConversation>, status: (AgentConversation)
                         if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 64.dp)
                         else AgentAvatar(row.sessionId, row.agentRuntime, 64.dp)
                         state?.let {
+                            // Like iOS, a Bot at work wears no dot; accessibility still hears "Running".
                             val color = when (it) {
                                 PinStatus.Waiting -> MaterialTheme.colorScheme.error
-                                PinStatus.Running -> MaterialTheme.colorScheme.tertiary
                                 PinStatus.Unread -> MaterialTheme.colorScheme.primary
-                            }
+                                PinStatus.Running -> null
+                            } ?: return@let
                             Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(CircleShape).background(color)
                                 .testTag("pin-status:${row.sessionId}"))
                         }
