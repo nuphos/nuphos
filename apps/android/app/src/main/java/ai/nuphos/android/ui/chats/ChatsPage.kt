@@ -210,7 +210,7 @@ private fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean,
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             val stamp = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
-            Text(HistoryTime.format(chat.lastActiveAt), style = MaterialTheme.typography.labelMedium, color = stamp, maxLines = 1)
+            Text(HistoryTime.stamp(chat.lastActiveAt), style = MaterialTheme.typography.labelMedium, color = stamp, maxLines = 1)
             // The time and the chevron share the name's line, as on iOS.
             if (opening) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp).testTag("chat-chevron"), tint = stamp)
