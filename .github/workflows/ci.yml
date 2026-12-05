@@ -1809,6 +1809,13 @@ jobs:
           REF: ${{ github.event.merge_group.head_ref }}
         run: |
           pr=$(sed -nE 's#.*/pr-([0-9]+)-[0-9a-f]+$#\1#p' <<< "$REF")
+          # A fork's approval run waits for a maintainer and lists no jobs, so a pull request that
+          # changes none of the files the suite watches (`paths` in ios-ui.yml) passes here.
+          paths=$(sed -nE "s/^ *paths='(.+)'$/\1/p" .github/workflows/ios-ui.yml)
+          files=$(gh api --paginate "repos/$GH_REPO/pulls/$pr/files" --jq '.[].filename')
+          if ! grep -qE "$paths" <<< "$files"; then
+            echo "No iOS UI change in #$pr."; exit 0
+          fi
           sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
           # An approval decides within seconds whether the suite runs.
           for _ in $(seq 30); do
