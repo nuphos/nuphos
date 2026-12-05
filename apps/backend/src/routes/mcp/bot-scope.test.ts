@@ -67,10 +67,20 @@ describe('tools', () => {
   test('only the allow-list is offered; every tool that widens the Bot is absent', () => {
     const byName = (a: string, b: string) => a.localeCompare(b)
 
-    expect(Object.keys(tools).sort(byName)).toEqual(NAMES.slice(0, 10).sort(byName))
+    expect(Object.keys(tools).sort(byName)).toEqual(
+      NAMES.slice(0, 10)
+        .filter((name) => name !== 'nuphos_list_runtimes')
+        .sort(byName),
+    )
   })
 
-  test.each(['nuphos_check', 'nuphos_events', 'nuphos_stop', 'nuphos_list_queue'])(
+  test.each([
+    'nuphos_check',
+    'nuphos_events',
+    'nuphos_stop',
+    'nuphos_list_queue',
+    'nuphos_remove_queued',
+  ])(
     '%s reaches the Bot’s own Tasks, not the owner’s other sessions or another Bot’s',
     async (name) => {
       expect((await call(name, { session_id: 'mine' })).isError).toBeUndefined()
@@ -103,13 +113,17 @@ describe('nuphos_ask', () => {
     expect((await call('nuphos_ask', { prompt: 'hi', session_id: 'other' })).isError).toBe(true)
   })
 
-  test.each([{ full_access: true }, { full_access: false }, { webhook_id: 'w' }])(
-    'refuses %p, which would change how the Task runs',
-    async (extra) => {
-      expect((await call('nuphos_ask', { prompt: 'hi', ...extra })).isError).toBe(true)
-      expect(calls).toHaveLength(0)
-    },
-  )
+  test.each([
+    { full_access: true },
+    { full_access: false },
+    { webhook_id: 'w' },
+    { runtime_id: 'local' },
+    { model: 'm' },
+    { effort: 'high' },
+  ])('refuses %p, which would change how the Task runs', async (extra) => {
+    expect((await call('nuphos_ask', { prompt: 'hi', ...extra })).isError).toBe(true)
+    expect(calls).toHaveLength(0)
+  })
 
   test('answers a question but not a credential ask or a tool approval', async () => {
     conversations.mine!.inputRequests = [

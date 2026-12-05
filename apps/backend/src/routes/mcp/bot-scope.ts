@@ -3,6 +3,7 @@ import { isLiveBotOf } from '@/lib/agent/db/read-state'
 import { getTeamMembership, signNuphosToken } from '@/lib/identity'
 import { toolError } from '@/lib/mcp/protocol'
 
+import type { AgentConversation } from '@/lib/agent/db'
 import type { ToolHandler } from '@/lib/mcp/protocol'
 import type { McpCallContext } from '@/routes/mcp/types'
 
@@ -17,7 +18,6 @@ const BOT_TOOLS = new Set([
   'nuphos_list_queue',
   'nuphos_remove_queued',
   'nuphos_list_sessions',
-  'nuphos_list_runtimes',
   'nuphos_list_teams',
   'nuphos_capabilities',
 ])
@@ -31,6 +31,9 @@ export const runToken = (ctx: McpCallContext) =>
   (ctx.cliToken?.principal.botSessionId ? undefined : ctx.cliToken?.token) ??
   signNuphosToken(ctx.userId, NUPHOS_TOKEN_TTL_SECONDS)
 
+// What a Task runs on and how it is triggered comes from its Bot.
+const BOT_FIXED = ['full_access', 'webhook_id', 'runtime_id', 'model', 'effort']
+
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
 /** The token's Bot is still a live Bot of its owner, who is still on the team. */
@@ -41,17 +44,12 @@ export async function botIsLive(botSessionId: string, userId: string, teamId?: s
 }
 
 /** A session this Bot's token may reach: one of the Bot's own Tasks. A new session id is not yet anyone's. */
-export async function inBotScope(botSessionId: string, sessionId: string) {
-  const session = await getConversationBySessionId(sessionId)
-
-  return !session || session.parentSessionId === botSessionId
-}
+export const inBotScope = (botSessionId: string, session?: { parentSessionId?: string } | null) =>
+  !session || session.parentSessionId === botSessionId
 
 /** Only an answer to a question: a credential ask and a tool approval widen the Bot and stay with a person. */
-async function mayAnswer(sessionId: string, requestId: string) {
-  const request = (await getConversationBySessionId(sessionId))?.inputRequests?.find(
-    (candidate) => candidate.id === requestId,
-  )
+const mayAnswer = (session: AgentConversation | null, requestId: string) => {
+  const request = session?.inputRequests?.find((candidate) => candidate.id === requestId)
 
   return Boolean(request && request.category !== 'credential')
 }
@@ -65,23 +63,26 @@ export function botTools(tools: Record<string, ToolHandler>, botSessionId: strin
         async (args) => {
           const sessionId = text(args.session_id)
 
-          if (sessionId && !(await inBotScope(botSessionId, sessionId)))
+          const session = sessionId ? await getConversationBySessionId(sessionId) : null
+
+          if (!inBotScope(botSessionId, session))
             return toolError(`Session not found: ${sessionId}`)
           if (name === 'nuphos_list_sessions')
             return tool({ ...args, parent_session_id: botSessionId })
           if (name !== 'nuphos_ask') return tool(args)
 
           const requestId = text(args.request_id)
-          const isNew = !sessionId || !(await getConversationBySessionId(sessionId))
 
-          if (args.full_access !== undefined || args.webhook_id !== undefined)
-            return toolError('A Bot token starts Tasks in its Bot’s mode, with no webhook.')
-          if (requestId && !(await mayAnswer(sessionId, requestId)))
+          if (BOT_FIXED.some((key) => args[key] !== undefined))
+            return toolError(
+              'A Bot token starts Tasks on its Bot’s own agent and mode, with no webhook.',
+            )
+          if (requestId && !mayAnswer(session, requestId))
             return toolError(
               'A Bot token answers questions only, not approvals or credential asks.',
             )
 
-          return tool(isNew ? { ...args, parent_session_id: botSessionId } : args)
+          return tool(!session ? { ...args, parent_session_id: botSessionId } : args)
         },
       ]),
   )

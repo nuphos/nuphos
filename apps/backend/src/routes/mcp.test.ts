@@ -126,6 +126,21 @@ test('a token bound to one Bot is refused tools that would widen it', async () =
   expect(result.content[0]?.text).toBe('Unknown tool: nuphos_update_credentials')
 })
 
+test('a token bound to one Bot cannot subscribe to a session outside its Bot', async () => {
+  store.rows.agent_conversations = [
+    { sessionId: 'bot-a', userId: USER.id, teamId: 't1', avatar: 'x' },
+    { sessionId: 'other', userId: USER.id, teamId: 't1', messageCount: 1 },
+  ]
+  const response = await mcp.request('/?session_id=other', {
+    headers: { Authorization: `Bearer ${BOUND}` },
+  })
+
+  expect(response.status).toBe(404)
+  expect(((await response.json()) as { error: { message: string } }).error.message).toBe(
+    'Session not found.',
+  )
+})
+
 test('a personal CLI token acts as its person', async () => {
   expect(await teamIds(await listTeams(PERSONAL))).toEqual(['t1', 't2'])
 })

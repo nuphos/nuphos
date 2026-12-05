@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { streamSSE } from 'hono/streaming'
 
-import { getReadableConversation } from '@/lib/agent/db'
+import { getConversationBySessionId, getReadableConversation } from '@/lib/agent/db'
 import { fail } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
 import { inBotScope } from '@/routes/mcp/bot-scope'
@@ -59,7 +59,7 @@ export async function subscribeMcpSession(c: Context<{ Variables: AuthVariables 
   const userId = c.get('userId')
   const botSessionId = c.get('cliToken')?.botSessionId
 
-  if (botSessionId && !(await inBotScope(botSessionId, sessionId)))
+  if (botSessionId && !inBotScope(botSessionId, await getConversationBySessionId(sessionId)))
     return c.json(fail(null, -32000, 'Session not found.'), 404)
   const initial = await sessionNotification(sessionId, userId)
 
