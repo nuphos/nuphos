@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.HistoryTime
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.ui.chats.ChatRow
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -40,10 +41,11 @@ class ChatRowStampDeviceTest {
         val today = LocalDate.now(zone).atTime(12, 0).atZone(zone)
         val yesterday = today.minusDays(1).toInstant()
         val threeDays = today.minusDays(3)
+        val tenDays = today.minusDays(10)
         compose.setContent {
             NuphosTheme {
                 Column {
-                    for (c in listOf(chat("alpha", today.toInstant()), chat("beta", yesterday), chat("gamma", threeDays.toInstant()))) {
+                    for (c in listOf(chat("alpha", today.toInstant()), chat("beta", yesterday), chat("gamma", threeDays.toInstant()), chat("delta", tenDays.toInstant()))) {
                         ChatRow(c, typing = false, selected = false, opening = false, pinned = false, pinEnabled = false, onPin = {}, onOpen = {})
                     }
                 }
@@ -53,6 +55,7 @@ class ChatRowStampDeviceTest {
         compose.onNodeWithText(time).assertIsDisplayed()
         compose.onNodeWithText(Words(R.string.convtext_yesterday)).assertIsDisplayed()
         compose.onNodeWithText(DayOfWeek.from(threeDays).getDisplayName(TextStyle.FULL, locale)).assertIsDisplayed()
+        compose.onNodeWithText(HistoryTime.stamp(tenDays.toInstant(), today.toInstant(), zone, locale)).assertIsDisplayed()
         // The relative ages the row used to show are gone.
         for (age in listOf("now", "1 day", "3 days", "24 hrs", "1 hr")) compose.onNodeWithText(age).assertDoesNotExist()
     }
