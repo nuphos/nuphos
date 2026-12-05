@@ -105,11 +105,13 @@ export function normalizeCodebuddyUsage(
 }
 
 /** What a computer reads from its own sign-in. The hosted probe knows none of
- *  these and would ask for them as Claude, so a hosted agent never reports them. */
+ *  these and would ask for them as Claude, so a hosted agent never reports them.
+ *  Antigravity is read the same way, from the computer's own sign-in. */
 export const LOCAL_NORMALIZE = {
   cursor: normalizeCursorUsage,
   codebuddy: normalizeCodebuddyUsage,
 } as const
 
 export const isHostedLocalOnly = (instance: RuntimeInstance) =>
-  instance.kind !== 'local' && instance.provider in LOCAL_NORMALIZE
+  (instance.kind !== 'local' && instance.provider in LOCAL_NORMALIZE) ||
+  (instance.provider === 'antigravity' && !instance.local)

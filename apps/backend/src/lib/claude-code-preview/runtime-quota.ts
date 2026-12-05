@@ -264,15 +264,9 @@ export function fetchRuntimeQuota(
   signIn = '',
 ): Promise<RuntimeQuota> {
   // Answered from the instance alone, so there is nothing to ask and nothing to
-  // hold: an agent re-enabled a moment ago must not read as disabled for the
-  // length of a cache entry.
-  // No quota to report: OpenCode has none of its own, Antigravity is read only on a computer,
-  // and Cursor and CodeBuddy are read only from a computer's own sign-in.
-  if (
-    !(instance.provider in NORMALIZE) ||
-    isHostedLocalOnly(instance) ||
-    (instance.provider === 'antigravity' && !instance.local)
-  )
+  // hold: a re-enabled agent must not read as disabled for a cache entry's length.
+  // No quota to report: OpenCode has none, and the rest are read only on a computer.
+  if (!(instance.provider in NORMALIZE) || isHostedLocalOnly(instance))
     return Promise.resolve(
       unavailable(
         instance,
