@@ -12,7 +12,7 @@ import {
   normalizeReactionEmoji,
   setMessageReaction,
 } from './message-reactions'
-import { agentMessages } from './shared'
+import { agentConversations, agentMessages } from './shared'
 
 import type { AgentMessageReaction } from './shared'
 import type * as dbActual from '@/lib/db'
@@ -117,6 +117,21 @@ describe('setMessageReaction', () => {
       },
     )
     expect(await set('👍', 'late')).toEqual({ ok: false, reason: 'too_many' })
+  })
+
+  test('moves when the transcript changed, never when it was last written', async () => {
+    const written = new Date('2026-12-01T00:00:00Z')
+    const conversation = () => agentConversations().findOne({ sessionId: 's' })
+
+    // Last written before transcriptWrittenAt existed: its old change time is kept as the write.
+    await agentConversations().insertOne({ sessionId: 's', transcriptUpdatedAt: written } as never)
+    await set('👍', 'a')
+    expect((await conversation())?.transcriptWrittenAt).toEqual(written)
+    expect((await conversation())?.transcriptUpdatedAt?.getTime()).toBeGreaterThan(
+      written.getTime(),
+    )
+    await set('🎉', 'a')
+    expect((await conversation())?.transcriptWrittenAt).toEqual(written)
   })
 
   test('on a message that is not there', async () => {

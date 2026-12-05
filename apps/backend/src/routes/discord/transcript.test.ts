@@ -202,3 +202,30 @@ test('a message already queued for this turn is not synced a second time', async
   expect(recovered.messages[2]?.parts).toEqual([{ type: 'text', text: 'what now?' }])
   expect(recovered.turnContext).toBeUndefined()
 })
+
+test('a transcript with no synced ids catches up from its last write, not its last reaction', async () => {
+  const written = new Date('2026-02-01T00:00:00.000Z')
+  const reacted = new Date('2026-02-03T00:00:00.000Z')
+  const since = async (conversation: Record<string, Date>) => {
+    let asked: Date | undefined
+    const deps = {
+      ...dependencies([]).deps,
+      getConversationWithMessages: () => Promise.resolve({ conversation, messages: [] }),
+      unsyncedDiscordMessages: (_query: unknown, _ids: string[], legacySince?: Date) => {
+        asked = legacySince
+
+        return Promise.resolve([])
+      },
+    } as unknown as Parameters<typeof syncDiscordThread>[2]
+
+    await syncDiscordThread(scope, 'owner', deps)
+
+    return asked
+  }
+
+  expect(await since({ transcriptUpdatedAt: reacted, transcriptWrittenAt: written })).toEqual(
+    written,
+  )
+  // Written before transcriptWrittenAt existed, and not touched since.
+  expect(await since({ transcriptUpdatedAt: written })).toEqual(written)
+})

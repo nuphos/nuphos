@@ -42,7 +42,7 @@ export function isPersonMessage(message: Pick<AgentMessage, 'role' | 'metadata'>
 /**
  * Adds or removes one actor's emoji on a message. It writes the message's
  * `reactions` and the conversation's `transcriptUpdatedAt` (so open views
- * refetch) and nothing else: no message, activity, read mark or wake.
+ * refetch) and nothing else: no message, activity, read mark, wake or write time.
  */
 export async function setMessageReaction(args: {
   sessionId: string
@@ -89,13 +89,29 @@ export async function setMessageReaction(args: {
 
     changed = result.modifiedCount > 0
   }
-  if (changed)
-    await agentConversations().updateOne(
-      { sessionId: args.sessionId },
-      { $set: { transcriptUpdatedAt: new Date() } },
-    )
+  if (changed) await touchTranscript(args.sessionId)
 
   return { ok: true, changed }
+}
+
+/**
+ * Moves `transcriptUpdatedAt`, so open views refetch, but not
+ * `transcriptWrittenAt`. A conversation last written before that field existed
+ * keeps its old `transcriptUpdatedAt` there first, so a Discord transcript with
+ * no synced ids still syncs from its last write.
+ */
+async function touchTranscript(sessionId: string) {
+  const conversation = await agentConversations().findOne(
+    { sessionId },
+    { projection: { transcriptUpdatedAt: 1, transcriptWrittenAt: 1 } },
+  )
+
+  if (conversation?.transcriptUpdatedAt && !conversation.transcriptWrittenAt)
+    await agentConversations().updateOne(
+      { sessionId, transcriptWrittenAt: { $exists: false } },
+      { $set: { transcriptWrittenAt: conversation.transcriptUpdatedAt } },
+    )
+  await agentConversations().updateOne({ sessionId }, { $set: { transcriptUpdatedAt: new Date() } })
 }
 
 export type ReactionGroup = {

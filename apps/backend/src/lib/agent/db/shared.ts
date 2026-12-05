@@ -80,6 +80,8 @@ export type AgentConversation = ConversationTaskState & {
   firstMessage: string
   messageCount: number
   transcriptUpdatedAt?: Date
+  /** When the messages were last written; a reaction moves `transcriptUpdatedAt` only. */
+  transcriptWrittenAt?: Date
   createdAt: Date
   lastActiveAt: Date
   // Archive marker, set by the owner. Archived conversations stay fully intact and
