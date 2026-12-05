@@ -964,6 +964,9 @@ jobs:
             ${{ runner.temp }}/e2e-host-cli
             !${{ runner.temp }}/e2e-host-cli/mongo
             !${{ runner.temp }}/e2e-host-cli/sign-in
+            ${{ runner.temp }}/e2e-ci-wake
+            !${{ runner.temp }}/e2e-ci-wake/mongo
+            !${{ runner.temp }}/e2e-ci-wake/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
