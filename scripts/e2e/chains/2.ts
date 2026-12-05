@@ -1,6 +1,7 @@
 // Chain 2 (#5893): one CI runner, on one stack and one Desktop app, in this order.
 import { chain } from '../chain.ts'
 import { commandScenarios } from '../command-scenarios.ts'
+import { computerCardSameScreenScenario } from '../computer-card-same-screen-scenario.ts'
 import { computerCardScenarios } from '../computer-card-scenarios.ts'
 import { computerScenarios } from '../computer-scenarios.ts'
 import { computerSettingsScenarios } from '../computer-settings-scenarios.ts'
@@ -27,6 +28,7 @@ chain('2', [
   ...mcpArchiveScenarios,
   ...desktopScreenScenarios,
   ...computerCardScenarios,
+  computerCardSameScreenScenario,
   ...commandScenarios,
   ...threadScenarios,
   ...settingsHistoryScenarios,

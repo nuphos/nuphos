@@ -46,7 +46,15 @@ function keyUsage(hash: string, deps: BoxCreditDeps): Promise<OpenRouterKeyUsage
   if (held && held.expires > now) return held.result
   for (const [key, entry] of cache) if (entry.expires <= now) cache.delete(key)
   const result = deps.read(hash).catch((error: unknown) => {
-    logError('agent.box.openrouter_usage_failed', error, { openrouter_key_hash: hash })
+    // A slow OpenRouter only hides the meter for a minute; anything else may need a look.
+    const slow = error instanceof Error && error.name === 'TimeoutError'
+
+    logError(
+      'agent.box.openrouter_usage_failed',
+      error,
+      { openrouter_key_hash: hash },
+      slow ? 'warn' : 'error',
+    )
 
     return undefined
   })

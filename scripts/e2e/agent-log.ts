@@ -31,6 +31,8 @@ type AgentEntry = {
   sections?: string[]
   /** The response language a turn's prompt names. */
   language?: string
+  /** `start`: whether the turn tells the agent its question was answered. */
+  answered?: boolean
   /** `start`: the turn's `Pending:` block, if it carried one. */
   pending?: string
   /** `start`: the model the turn received. */

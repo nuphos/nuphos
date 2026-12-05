@@ -7,7 +7,7 @@ import {
   getReadableConversation,
   recordAgentEvent,
 } from '@/lib/agent/db'
-import { answerDecision } from '@/lib/agent/decision-answer'
+import { answerWithSameScreen } from '@/lib/agent/decision-same-screen'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
@@ -65,7 +65,7 @@ async function answerQuestion(
   try {
     const { sender } = await attribute(ctx)
 
-    await answerDecision({
+    await answerWithSameScreen({
       conversation,
       requestId,
       answer: { text },
