@@ -1,31 +1,36 @@
-import { Loader2 } from 'lucide-react'
-
 import { t } from '../../i18n'
+import { pausedBoxLabel } from '../../lib/agentName'
 import { RuntimeSelector } from '../agent/panel/RuntimeSelector'
 import { Button } from '../ui/button'
-
-import { useWakePausedBox } from './useWakePausedBox'
 
 import type { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
 
 export function BotImportGuide({
   teamId,
   busy,
+  starting,
+  kept,
   runtimes,
   server,
   onSave,
   onChoose,
+  onDiscard,
 }: {
   teamId: string
   busy: boolean
+  /** The paused Box being resumed for the import, while the preview waits for it. */
+  starting: string | null
+  /** A ZIP is already chosen: the last try failed, and Retry sends the same one. */
+  kept: boolean
   runtimes: ReturnType<typeof useNewConversationRuntime>
   server: string
   onSave: () => void
   onChoose: () => void
+  onDiscard: () => void
 }) {
   const selected = runtimes.newConversationRuntime
-  // Nothing to import to: a paused Box is woken rather than left as a dead end.
-  const wake = useWakePausedBox(teamId, runtimes.runtimeInstances, !selected)
+  // Bot chat's rule: a paused Box is picked like any agent, and using it resumes it.
+  const paused = pausedBoxLabel(selected?.local)
 
   return (
     <>
@@ -56,22 +61,11 @@ export function BotImportGuide({
           selectDisabled={busy}
           onSelect={runtimes.selectConversationRuntime}
         />
-        {wake.box &&
-          (wake.error ? (
-            <div role="alert" className="flex items-center gap-2 text-status-danger">
-              <span>
-                {t('{box} did not wake up. {reason}', { box: wake.box, reason: wake.error })}
-              </span>
-              <Button size="sm" variant="secondary" onClick={wake.retry}>
-                {t('Retry')}
-              </Button>
-            </div>
-          ) : (
-            <p className="flex items-center gap-1.5 text-secondary">
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
-              {t('Waking {box}. You can choose the ZIP once it is online.', { box: wake.box })}
-            </p>
-          ))}
+        {paused && !busy && (
+          <p className="text-secondary">
+            {t('{box} is paused. It resumes when you import.', { box: paused })}
+          </p>
+        )}
         <p className="text-secondary">
           {t('The ZIP will be uploaded to your signed-in Nuphos server')} <strong>{server}</strong>.{' '}
           {t('Imported Bots will use')} <strong>{selected?.label ?? t('Choose a runtime')}</strong>.
@@ -82,9 +76,22 @@ export function BotImportGuide({
           )}
         </p>
       </section>
-      <Button disabled={busy || !selected} onClick={onChoose}>
-        {busy ? t('Reading export…') : t('Choose ZIP and preview')}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy || !selected} onClick={onChoose}>
+          {starting
+            ? t('Starting {name}…', { name: starting })
+            : busy
+              ? t('Reading export…')
+              : kept
+                ? t('Retry')
+                : t('Choose ZIP and preview')}
+        </Button>
+        {kept && (
+          <Button variant="secondary" disabled={busy} onClick={onDiscard}>
+            {t('Choose another file')}
+          </Button>
+        )}
+      </div>
     </>
   )
 }

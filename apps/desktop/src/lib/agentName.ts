@@ -68,6 +68,18 @@ type SelectableAgent = NamedAgent & {
   provider?: string
 }
 
+/**
+ * The computer's name when it is an instabox Box that is not connected, else null. A send
+ * resumes such a Box (box-wake.ts) whichever state it is parked in, so to a person it is
+ * neither offline nor signed out: nothing about it stops the message. Its machine state is not
+ * asked for — the runtime list does not carry it, and the answer would not change what the
+ * composer says. A `k8s` Box is a managed runtime's pod, which a send does not bring back, so
+ * it keeps the offline banner rather than a promise the send cannot keep.
+ */
+export function pausedBoxLabel(local: LocalRuntimeSummary | undefined): string | null {
+  return local?.online === false && local.box?.provider === 'instabox' ? local.deviceLabel : null
+}
+
 /** Why an agent cannot take a turn now: listed greyed out with this, never chosen. */
 export function unavailable(agent: NamedAgent): string | null {
   if (agent.local?.online === false) return t('Offline')
@@ -132,5 +144,8 @@ export function newChatAgent<T extends SelectableAgent & { id: string }>(
 ): T | undefined {
   const last = agents.find((agent) => agent.id === lastPickedId)
 
-  return last && usable(last) ? last : defaultAgent(agents, owner, usedPercent)
+  // A paused Box someone picked stands: using it resumes it. Never chosen for them, though.
+  return last && (usable(last) || (listable(last) && pausedBoxLabel(last.local) !== null))
+    ? last
+    : defaultAgent(agents, owner, usedPercent)
 }

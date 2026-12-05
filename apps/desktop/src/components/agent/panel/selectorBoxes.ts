@@ -1,5 +1,5 @@
 import { t } from '../../../i18n/index.ts'
-import { listedAgents } from '../../../lib/agentName.ts'
+import { listedAgents, pausedBoxLabel } from '../../../lib/agentName.ts'
 import { quotaSignedOut } from '../../../lib/runtimeQuota.ts'
 import { agentDisplayName, canManage } from '../../../views/settings/agentPresentation.ts'
 import { diskWarning } from '../../../views/settings/boxMetricsPresentation.ts'
@@ -55,8 +55,12 @@ export function selectorBoxes(
   }
 
   for (const group of groups.values()) {
-    // Its agents' state, not unavailable()'s text: that is translated.
-    if (group.agents.every((agent) => agent.local?.online === false)) group.unavailable = 'Offline'
+    // Its agents' state, not unavailable()'s text: that is translated. A paused Box is not away:
+    // using it resumes it, so its agents stay listed (marked Paused).
+    const away = (agent: RuntimeInstance) =>
+      agent.local?.online === false && pausedBoxLabel(agent.local) === null
+
+    if (group.agents.every(away)) group.unavailable = 'Offline'
   }
 
   return [...groups.values()].sort(

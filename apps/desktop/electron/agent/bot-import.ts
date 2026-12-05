@@ -21,7 +21,8 @@ import type {
 const limit = 100 * 1024 * 1024
 const query = (target: BotImportTarget) => `?${new URLSearchParams(target).toString()}`
 
-async function chosenBytes() {
+/** The ZIP a person picks, read whole; null when they cancel. Previewed once its runtime is up. */
+export async function pickBotImport() {
   const chosen = await dialog.showOpenDialog({
     title: 'Choose a Grok Bot export',
     properties: ['openFile'],
@@ -56,15 +57,11 @@ async function chosenBytes() {
 
 export async function chooseBotImport(
   target: BotImportTarget,
-  newCopy: boolean | string = false,
-  template?: { id: string; version: string },
-): Promise<BotImportPreview | null> {
+  newCopy: boolean | string,
+  template: { id: string; version: string },
+): Promise<BotImportPreview> {
   // A template is always imported as it is now in the catalog, whichever version linked to it.
-  const bytes = template ? await botTemplateBundle(template.id) : await chosenBytes()
-
-  if (!bytes) return null
-
-  return previewBotImport(target, bytes, newCopy)
+  return previewBotImport(target, await botTemplateBundle(template.id), newCopy)
 }
 
 export function previewStarterBot(target: BotImportTarget, options: StarterBotOptions) {
@@ -91,7 +88,7 @@ export function previewStarterBot(target: BotImportTarget, options: StarterBotOp
   return previewBotImport(target, bytes, false)
 }
 
-async function previewBotImport(
+export async function previewBotImport(
   target: BotImportTarget,
   bytes: Uint8Array,
   newCopy: boolean | string,

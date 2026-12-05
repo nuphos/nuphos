@@ -16,9 +16,16 @@ export type WindowChannelsApi = {
   ): Promise<BotImportPreview>
   agentChooseBotImport(
     target: BotImportTarget,
-    newCopy?: boolean | string,
-    template?: { id: string; version: string },
-  ): Promise<BotImportPreview | null>
+    newCopy: boolean | string,
+    template: { id: string; version: string },
+  ): Promise<BotImportPreview>
+  /** The ZIP a person picks, or null when they cancel. */
+  agentPickBotImport(): Promise<Uint8Array | null>
+  agentPreviewBotImport(
+    target: BotImportTarget,
+    bytes: Uint8Array,
+    newCopy: boolean,
+  ): Promise<BotImportPreview>
   agentListBotTemplates(): Promise<BotTemplate[]>
   agentApplyBotImport(
     target: BotImportTarget,

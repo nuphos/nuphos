@@ -7,6 +7,8 @@ import { Modal } from '../Modal'
 import { Button } from '../ui/button'
 import { SetupReview } from './BotImportSetupReview'
 import { BotImportGuide } from './BotImportGuide'
+import { ipcErrorMessage } from './botTemplates'
+import { useImportZip } from './useImportZip'
 
 import type { BotImportPreview, BotImportTarget } from '../../api/bot-import-types'
 
@@ -26,6 +28,7 @@ export function BotImportDialog({
   const [chatKeys, setChatKeys] = useState<string[]>([])
   const [enableSchedules, setEnableSchedules] = useState(false)
   const [busy, setBusy] = useState(false)
+  const zip = useImportZip(teamId)
   const [error, setError] = useState('')
   const [result, setResult] = useState(false)
   const selected = runtimes.newConversationRuntime
@@ -37,7 +40,7 @@ export function BotImportDialog({
     try {
       await action()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('Import could not finish. Try again.'))
+      setError(ipcErrorMessage(cause, t('Import could not finish. Try again.')))
     } finally {
       setBusy(false)
     }
@@ -47,9 +50,12 @@ export function BotImportDialog({
     run(async () => {
       if (!selected) throw new Error(t('Choose an available runtime first.'))
       const picked = { teamId, runtimeId: selected.id, agentRuntime: selected.provider }
-      const next = await api.agentChooseBotImport(picked, newCopy)
+      const bytes = await zip.take(selected)
 
-      if (!next) return
+      if (!bytes) return
+      const next = await api.agentPreviewBotImport(picked, bytes, newCopy)
+
+      zip.clear()
       setPreview(next)
       setTarget(picked)
       setBotKeys(next.selection?.botKeys ?? next.manifest.bots.map((bot) => bot.key))
@@ -103,10 +109,13 @@ export function BotImportDialog({
           <BotImportGuide
             teamId={teamId}
             busy={busy}
+            starting={zip.starting}
+            kept={zip.kept}
             runtimes={runtimes}
             server={server}
             onSave={() => void run(() => api.agentSaveGrokExportSkill())}
             onChoose={() => void choose()}
+            onDiscard={zip.clear}
           />
         )}
         {preview && !result && (

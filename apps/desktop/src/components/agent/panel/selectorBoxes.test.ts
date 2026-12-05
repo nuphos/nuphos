@@ -89,6 +89,9 @@ test('runtimes group per computer in listed order; an offline computer is one ro
       agent('not-ready', 'box', { notReady: true }),
       agent('away', 'mac', { local: local('mac', true, false) }),
       agent('away-signed-out', 'old', { local: local('old', false, false) }),
+      agent('paused', 'nbox', {
+        local: { ...local('nbox', true, false), box: { provider: 'instabox' } },
+      }),
       agent('only-signed-out', 'pc', { local: local('pc', false) }),
       agent('only-disabled', 'nas', { status: 'disabled' }),
       agent('cloud-ok'),
@@ -101,6 +104,7 @@ test('runtimes group per computer in listed order; an offline computer is one ro
     groups.map((group) => [group.id, group.unavailable, group.agents.map((item) => item.id)]),
     [
       ['device:box', null, ['signed-out', 'ready']],
+      ['device:nbox', null, ['paused']],
       ['device:pc', null, ['only-signed-out']],
       ['cloud', null, ['cloud-ok', 'cloud-out']],
       ['device:mac', 'Offline', ['away']],
@@ -113,7 +117,7 @@ test('runtimes group per computer in listed order; an offline computer is one ro
     listed.map((item) => item.id),
     signIn.map((item) => item.id),
   ]
-  const [box, pc, cloud] = groups.map((group) => group.agents)
+  const [box, , pc, cloud] = groups.map((group) => group.agents)
 
   // Only runnable agents are listed; the signed-out ones wait behind one sign-in entry.
   assert.deepEqual(ids(signInChoices(box ?? [])), [['ready'], ['signed-out']])

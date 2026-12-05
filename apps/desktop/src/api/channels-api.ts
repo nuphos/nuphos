@@ -7,6 +7,9 @@ export const channelsApi = {
     window.api.agentPreviewStarterBot(...args),
   agentChooseBotImport: (...args: Parameters<typeof window.api.agentChooseBotImport>) =>
     window.api.agentChooseBotImport(...args),
+  agentPickBotImport: () => window.api.agentPickBotImport(),
+  agentPreviewBotImport: (...args: Parameters<typeof window.api.agentPreviewBotImport>) =>
+    window.api.agentPreviewBotImport(...args),
   agentListBotTemplates: () => window.api.agentListBotTemplates(),
   agentApplyBotImport: (...args: Parameters<typeof window.api.agentApplyBotImport>) =>
     window.api.agentApplyBotImport(...args),

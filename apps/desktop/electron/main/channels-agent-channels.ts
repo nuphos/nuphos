@@ -18,9 +18,16 @@ export const agentChannelChannels = {
   'agent:chooseBotImport': (
     _e: unknown,
     target: BotImportTarget,
-    newCopy?: boolean | string,
-    template?: { id: string; version: string },
+    newCopy: boolean | string,
+    template: { id: string; version: string },
   ) => agent.chooseBotImport(target, newCopy, template),
+  'agent:pickBotImport': () => agent.pickBotImport(),
+  'agent:previewBotImport': (
+    _e: unknown,
+    target: BotImportTarget,
+    bytes: Uint8Array,
+    newCopy: boolean,
+  ) => agent.previewBotImport(target, bytes, newCopy),
   'agent:listBotTemplates': () => agent.listBotTemplates(),
   'agent:applyBotImport': (
     _e: unknown,

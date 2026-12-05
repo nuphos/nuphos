@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
+import { pausedBoxLabel } from '../../../lib/agentName'
 import { useRuntimeQuotasQuery } from '../../../lib/query/runtime'
 import { useAgentDevices } from '../../../views/settings/useAgentDevices'
 
@@ -7,7 +8,6 @@ import { computerNotice } from './computerNotice'
 import { freeCredit } from './creditNotice'
 import { creditSnoozeRevision, subscribeCreditSnooze } from './creditSnooze'
 import { diskSnoozeRevision, subscribeDiskSnooze } from './diskSnooze'
-import { pausedBoxLabel } from './runtimeControlSignOut'
 
 import type { ComputerNotice as DeviceNotice } from './computerNotice'
 import type { RuntimeControl } from './RuntimeSelector'

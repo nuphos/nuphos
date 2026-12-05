@@ -146,6 +146,14 @@ test('new chats pick: last used, then Claude Code here, other agents here, any o
   assert.equal(newChatAgent([offline, cloud], 'local_u1_studio', me)?.id, 'rt-1')
   assert.equal(newChatAgent(all, 'deleted-id', me)?.id, 'local_u1_mac')
   assert.equal(newChatAgent([], 'rt-1', me), undefined)
+  // A paused Box someone picked stands, since using it resumes it; it is never picked for them.
+  const paused = {
+    ...remote,
+    local: { ...remote.local, online: false, box: { provider: 'instabox' as const } },
+  }
+
+  assert.equal(newChatAgent([paused, cloud], 'local_u1_studio', me)?.id, 'local_u1_studio')
+  assert.equal(newChatAgent([paused, cloud], undefined, me)?.id, 'rt-1')
 })
 
 test('the agent connected from the home composer is picked as soon as it lists', () => {

@@ -13,9 +13,12 @@ export const channelsApi = {
     ipcRenderer.invoke('agent:previewStarterBot', target, options),
   agentChooseBotImport: (
     target: BotImportTarget,
-    newCopy?: boolean | string,
-    template?: { id: string; version: string },
+    newCopy: boolean | string,
+    template: { id: string; version: string },
   ) => ipcRenderer.invoke('agent:chooseBotImport', target, newCopy, template),
+  agentPickBotImport: () => ipcRenderer.invoke('agent:pickBotImport'),
+  agentPreviewBotImport: (target: BotImportTarget, bytes: Uint8Array, newCopy: boolean) =>
+    ipcRenderer.invoke('agent:previewBotImport', target, bytes, newCopy),
   agentListBotTemplates: () => ipcRenderer.invoke('agent:listBotTemplates'),
   agentApplyBotImport: (target: BotImportTarget, id: string, selection: BotImportSelection) =>
     ipcRenderer.invoke('agent:applyBotImport', target, id, selection),

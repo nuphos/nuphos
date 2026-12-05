@@ -67,7 +67,6 @@ export function BotTemplateDialog({
       const { copyId, target } = operation
       const preview = await api.agentChooseBotImport(target, copyId, template)
 
-      if (!preview) throw new Error(t('Could not load this template.'))
       // From here a Bot may exist even if nothing records it yet, so every later failure,
       // including a retry's, keeps the attempt on this runtime.
       operation.staged = true

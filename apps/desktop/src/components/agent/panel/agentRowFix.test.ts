@@ -105,16 +105,16 @@ test("a teammate's signed-out computer is signed in by its owner", () => {
   assert.deepEqual(problem?.fix, { kind: 'ask', name: 'Bryan', runtimeId: 'local_u-bryan_d1' })
 })
 
-test('a paused Box says so with nothing to press; an offline computer retries', () => {
+test('a paused Box says so with nothing to press and can be picked; an offline computer retries', () => {
   const paused = { online: false, box: { provider: 'instabox' as const } }
 
-  // The composer already says the send resumes it, so the row repeats the word, not an action.
+  // Using it resumes it, so the row repeats the word, offers no action and can still be picked.
   for (const owner of ['u-shant', 'u-bryan']) {
     const problem = agentProblem(local(owner, paused), undefined, viewer('u-shant'))
 
     assert.equal(problem?.reason, 'Paused')
     assert.equal(problem?.fix, undefined)
-    assert.equal(problem?.pickable, false)
+    assert.equal(problem?.pickable, true)
   }
   // A managed runtime's pod is a Box no send can wake, so it is offline and retries.
   const pod = agentProblem(

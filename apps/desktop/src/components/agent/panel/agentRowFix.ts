@@ -1,8 +1,8 @@
 import { t } from '../../../i18n/index.ts'
+import { pausedBoxLabel } from '../../../lib/agentName.ts'
 import { quotaSignedOut } from '../../../lib/runtimeQuota.ts'
 
 import { signInRoute } from './agentSignInModel.ts'
-import { pausedBoxLabel } from './runtimeControlSignOut.ts'
 
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 import type { TeamMember } from '../../../types/team'
@@ -50,9 +50,9 @@ export function agentProblem(
   const { local } = instance
 
   if (local?.online === false) {
-    // A Box that is away is parked, not lost: the composer already says the send brings it
-    // back (pausedBoxLabel), so the row says the same word and offers nothing to press.
-    if (pausedBoxLabel(local) !== null) return { reason: t('Paused'), pickable: false }
+    // A Box that is away is parked, not lost: using it brings it back (pausedBoxLabel), so the
+    // row says the same word, offers nothing to press and can still be picked.
+    if (pausedBoxLabel(local) !== null) return { reason: t('Paused'), pickable: true }
 
     return { reason: t('Offline'), fix: { kind: 'retry' }, pickable: false }
   }
