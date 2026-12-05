@@ -90,11 +90,11 @@ async function remindUnreported(
   const woke = await agentMessages().findOne({ sessionId, userId, messageId: message.id })
   const asker = await agentConversations().findOne(
     { sessionId: sender },
-    { projection: { archivedAt: 1 } },
+    { projection: { archivedAt: 1, parentSessionId: 1 } },
   )
 
-  // A sender that is gone or archived has nobody to read the result.
-  if (!asker || asker.archivedAt) return
+  // A sender that is gone or archived has nobody to read the result, and a Task's message to its parent needs no answer.
+  if (!asker || asker.archivedAt || asker.parentSessionId === sessionId) return
   if (!woke || !(await askedBy(agent, sender))) return
   const since = await agentMessages()
     .find({ sessionId, userId, index: { $gt: woke.index } })

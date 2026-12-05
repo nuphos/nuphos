@@ -1678,6 +1678,15 @@ describe('an agent message a turn ended without answering (#5833)', () => {
     expect(turns).toHaveLength(1)
   })
 
+  test('a message from a Task of its own needs no answer', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'lead' },
+      { $set: { parentSessionId: 'agent-a' } },
+    )
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
   test('a Task’s report to its parent needs no answer', async () => {
     await delegate('task-report-1')
     expect(turns).toHaveLength(1)
