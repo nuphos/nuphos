@@ -2064,7 +2064,7 @@
   "Files can open media up to 100 MB.": "파일에서는 최대 100MB의 미디어를 열 수 있습니다.",
   "Files changed ({count})": "변경된 파일 ({count})",
   "Files over 5 MB can be downloaded instead.": "5MB를 넘는 파일은 다운로드해 주세요.",
-  "Files over 512 KiB can be downloaded instead.": "512KiB가 넘는 파일은 대신 다운로드할 수 있습니다.",
+  "Files over 750 KiB can be downloaded instead.": "750KiB가 넘는 파일은 대신 다운로드할 수 있습니다.",
   "Files with → come from outside this skill’s folder, at the path shown. Make sure you mean to share them.": "→ 표시된 파일은 이 스킬 폴더 밖의 표시된 경로에 있습니다. 공유해도 되는지 확인하세요.",
   "Filter": "필터",
   "Filter (Extended JSON)": "필터(Extended JSON)",

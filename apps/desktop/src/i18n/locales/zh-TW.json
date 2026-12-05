@@ -2064,7 +2064,7 @@
   "Files can open media up to 100 MB.": "「檔案」可開啟最大 100 MB 的媒體。",
   "Files changed ({count})": "已變更的檔案（{count}）",
   "Files over 5 MB can be downloaded instead.": "超過 5 MB 的檔案請改用下載。",
-  "Files over 512 KiB can be downloaded instead.": "超過 512 KiB 的檔案可改為下載。",
+  "Files over 750 KiB can be downloaded instead.": "超過 750 KiB 的檔案可改為下載。",
   "Files with → come from outside this skill’s folder, at the path shown. Make sure you mean to share them.": "標有 → 的檔案來自此技能資料夾之外，實際位置如所示。請確認你確實要分享它們。",
   "Filter": "篩選",
   "Filter (Extended JSON)": "篩選條件（Extended JSON）",

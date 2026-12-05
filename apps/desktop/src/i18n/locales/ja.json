@@ -2064,7 +2064,7 @@
   "Files can open media up to 100 MB.": "［ファイル］では最大 100 MB までのメディアを開けます。",
   "Files changed ({count})": "変更されたファイル ({count})",
   "Files over 5 MB can be downloaded instead.": "5 MB を超えるファイルはダウンロードしてください。",
-  "Files over 512 KiB can be downloaded instead.": "512 KiB を超えるファイルは代わりにダウンロードできます。",
+  "Files over 750 KiB can be downloaded instead.": "750 KiB を超えるファイルは代わりにダウンロードできます。",
   "Files with → come from outside this skill’s folder, at the path shown. Make sure you mean to share them.": "→ の付いたファイルはこのスキルのフォルダー外にあり、表示されたパスにあります。共有してよいか確認してください。",
   "Filter": "絞り込み",
   "Filter (Extended JSON)": "フィルター（Extended JSON）",

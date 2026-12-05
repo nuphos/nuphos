@@ -86,7 +86,7 @@ test('a moved conversation reads the original runtime without redirecting', asyn
 
 test('maps file errors and rejects malformed runtime responses', () => {
   expect(() => parseRuntimeFile('{"error":"file_not_found"}')).toThrow('no longer exists')
-  expect(() => parseRuntimeFile('{"error":"file_too_large"}')).toThrow('512 KiB')
+  expect(() => parseRuntimeFile('{"error":"file_too_large"}')).toThrow('750 KiB')
   for (const value of ['garbage', 'null', '{}', '{"name":"x","size":99,"data":"aGk="}'])
     expect(() => parseRuntimeFile(value)).toThrow()
 })

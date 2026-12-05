@@ -2064,7 +2064,7 @@
   "Files can open media up to 100 MB.": "File dapat membuka media hingga 100 MB.",
   "Files changed ({count})": "File diubah ({count})",
   "Files over 5 MB can be downloaded instead.": "File di atas 5 MB dapat diunduh sebagai gantinya.",
-  "Files over 512 KiB can be downloaded instead.": "File di atas 512 KiB dapat diunduh sebagai gantinya.",
+  "Files over 750 KiB can be downloaded instead.": "File di atas 750 KiB dapat diunduh sebagai gantinya.",
   "Files with → come from outside this skill’s folder, at the path shown. Make sure you mean to share them.": "File bertanda → berasal dari luar folder skill ini, di path yang ditampilkan. Pastikan Anda memang ingin membagikannya.",
   "Filter": "Filter",
   "Filter (Extended JSON)": "Filter (Extended JSON)",
