@@ -1154,6 +1154,18 @@ describe('reading a channel', () => {
     ).toHaveLength(50)
   })
 
+  test('a Bot reads what its Task posted in its name, not its own posts', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { 'agentReadIndex.agent-a': -1 } },
+    )
+    await say('from itself', agentSpeaker('agent-a'))
+    await say('from its Task', { ...agentSpeaker('agent-a'), sourceSessionId: 'task-a' })
+    const page = await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')
+
+    expect(indexes(page)).toEqual([1])
+  })
+
   test('says when there is more to read', async () => {
     for (let n = 0; n < 3; n++) await say(`message ${String(n)}`)
     await agentConversations().updateOne(

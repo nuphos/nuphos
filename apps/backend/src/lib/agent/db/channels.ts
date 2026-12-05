@@ -141,7 +141,16 @@ export async function readChannelMessages(
       userId: channel.userId,
       index: { $gt: after },
       // Its own posts are not news to it, and must not push others' off the page.
-      'metadata.sender.id': { $ne: agentSessionId },
+      // What a Task wrote in its name is, since it did not write that itself.
+      $or: [
+        { 'metadata.sender.id': { $ne: agentSessionId } },
+        {
+          $nor: [
+            { 'metadata.sourceSessionId': agentSessionId },
+            { 'metadata.sourceSessionId': { $exists: false } },
+          ],
+        },
+      ],
       // Nor is an answer to a question card: the agent that asked was given it as it was given.
       'metadata.requestId': { $exists: false },
     })

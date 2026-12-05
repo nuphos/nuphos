@@ -131,7 +131,6 @@ test('an agent opens a channel as its owner and invites teammates', async () => 
     label: 'x',
     name: 'Launch',
     people: ['alice', 'BOB@example.com', 'owner'],
-    message: 'Opening this to plan the launch.',
   })
   const { channelId } = (result as { structuredContent: { channelId: string } }).structuredContent
   const channel = await agentConversations().findOne({ sessionId: channelId })
@@ -144,44 +143,32 @@ test('an agent opens a channel as its owner and invites teammates', async () => 
     agentSessionIds: ['agent-a'],
     participantIds: ['alice', 'bob'],
   })
+  expect(appended).toHaveLength(0)
+})
+
+test('an agent posts in the channel it opened, as itself', async () => {
+  const result = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'Refunds',
+    people: ['alice'],
+  })
+  const { channelId } = (result as { structuredContent: { channelId: string } }).structuredContent
+
+  await tools('agent-a').channel_post?.({
+    label: 'x',
+    channelId,
+    text: 'The refund account is empty.',
+  })
+
   expect(appended).toHaveLength(1)
   expect(appended[0]).toMatchObject({
     sessionId: channelId,
     messages: [
       {
-        parts: [{ type: 'text', text: 'Opening this to plan the launch.' }],
+        parts: [{ type: 'text', text: 'The refund account is empty.' }],
         metadata: { sender: { type: 'agent', id: 'agent-a' } },
       },
     ],
-  })
-})
-
-// channel_read leaves out the reader's own posts, so the result is the only place
-// an agent learns its opening words went out; without it, it posted them again.
-test('an agent that opens a channel with words is told they were posted', async () => {
-  const withWords = await tools('agent-a').channel_create?.({
-    label: 'x',
-    name: 'Refunds',
-    people: ['alice'],
-    message: 'The refund account is empty.',
-  })
-  const { channelId, posted } = (
-    withWords as { structuredContent: { channelId: string; posted: boolean } }
-  ).structuredContent
-
-  expect(posted).toBe(true)
-  expect(appended).toHaveLength(1)
-  // Its own opening words are not news to it, so reading shows nothing.
-  await agentConversations().updateOne({ sessionId: channelId }, { $set: { messageCount: 1 } })
-  await agentMessages().insertOne({
-    sessionId: channelId,
-    userId: 'owner',
-    index: 0,
-    parts: [{ type: 'text', text: 'The refund account is empty.' }],
-    metadata: { sender: { type: 'agent', id: 'agent-a', displayName: 'A' } },
-  } as never)
-  expect(await tools('agent-a').channel_read?.({ label: 'x', channelId })).toMatchObject({
-    structuredContent: { messages: [] },
   })
 })
 
@@ -194,7 +181,6 @@ test('a chat an agent opens and names is a group, even with no one else in it', 
   })
   const { channelId } = (result as { structuredContent: { channelId: string } }).structuredContent
 
-  expect(result).toMatchObject({ structuredContent: { posted: false } })
   expect(await agentConversations().findOne({ sessionId: channelId })).toMatchObject({
     title: 'Launch',
     group: true,
@@ -228,16 +214,41 @@ test('a Task opens a chat with the Bot above it in its place', async () => {
     label: 'x',
     name: 'Launch',
     people: ['alice'],
-    message: 'Hello.',
   })
   const { channelId } = (result as { structuredContent: { channelId: string } }).structuredContent
 
   expect((await agentConversations().findOne({ sessionId: channelId }))?.agentSessionIds).toEqual([
     'agent-a',
   ])
+  // It speaks there as that Bot, not as itself, which is not a member.
+  await tools('task-a').channel_post?.({ label: 'x', channelId, text: 'Hello.' })
+
+  // The Bot is the speaker and the Task is on record as the writer.
   expect(appended[0]).toMatchObject({
-    messages: [{ metadata: { sender: { type: 'agent', id: 'agent-a' } } }],
+    messages: [
+      {
+        metadata: {
+          sender: { type: 'agent', id: 'agent-a' },
+          sourceSessionId: 'task-a',
+        },
+      },
+    ],
   })
+})
+
+test('a Task posts only where the Bot above it is', async () => {
+  await seed('task-a', { parentSessionId: 'agent-a' })
+  await seed('task-b', { parentSessionId: 'agent-b' })
+
+  for (const [task, channelId] of [
+    ['task-a', OTHER_CHANNEL],
+    ['task-b', ALICE_DM],
+  ] as const) {
+    const posted = await tools(task).channel_post?.({ label: 'x', channelId, text: 'Hi.' })
+
+    expect(JSON.stringify(posted)).toContain('not in that channel')
+  }
+  expect(appended).toHaveLength(0)
 })
 
 test('a Task with no Bot above it, or a Task brought in, opens no chat', async () => {
