@@ -41,23 +41,31 @@ botImportRoutes.use('/bot-imports/*', requireAuth)
  */
 async function importRuntime(teamId: string, userId: string) {
   let refusal: Error | undefined
+  let teamProvider: string | undefined
 
   try {
     const chosen = await resolveNewConversationRuntime(teamId, userId)
 
     if (chosen.runtimeId) return { runtimeId: chosen.runtimeId, agentRuntime: chosen.agentRuntime }
+    // No id: a ready team agent runs it, so it comes before the caller's own computers.
+    teamProvider = chosen.agentRuntime
   } catch (err) {
     refusal = err instanceof Error ? err : new Error(String(err))
   }
   // Only what the caller owns or added: a teammate's or a shared computer never takes the import.
-  const own = (await listRuntimeInstances(teamId, userId)).filter(
-    (instance) =>
-      instance.status === 'active' &&
-      (instance.kind !== 'local' ||
-        (!instance.local?.shared &&
-          (instance.local?.addedBy?.userId ?? instance.local?.ownerUserId) === userId)),
+  const active = (await listRuntimeInstances(teamId, userId)).filter(
+    (instance) => instance.status === 'active',
   )
-  const instance = own.find((candidate) => candidate.local?.box) ?? own[0]
+  const own = active.filter(
+    (instance) =>
+      instance.kind !== 'local' ||
+      (!instance.local?.shared &&
+        (instance.local?.addedBy?.userId ?? instance.local?.ownerUserId) === userId),
+  )
+  const instance =
+    own.find((c) => c.kind !== 'local' && c.provider === teamProvider) ??
+    own.find((c) => c.local?.box) ??
+    own[0]
 
   // A workspace with no runtime of its own still says so, as a new Bot does.
   if (!instance && refusal) throw refusal

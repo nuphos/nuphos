@@ -20,6 +20,7 @@ let writes = 0
 let online = true
 let defaultFails = false
 let ownRuntimes = true
+let teamAgent = false
 const placed: string[] = []
 
 useIdentity({
@@ -29,6 +30,7 @@ useIdentity({
 useRuntimeCatalog({
   listRuntimeInstances: async () =>
     [
+      { id: 'team-agent', provider: 'codex', status: 'active', kind: 'external' },
       {
         id: 'teammate-box',
         provider: 'codex',
@@ -50,7 +52,11 @@ useRuntimeCatalog({
         kind: 'local',
         local: { box: true, online: false, addedBy: { userId: caller } },
       },
-    ].filter((instance) => ownRuntimes || instance.id !== 'paused-box'),
+    ].filter(
+      (instance) =>
+        (ownRuntimes || instance.id !== 'paused-box') &&
+        (teamAgent || instance.id !== 'team-agent'),
+    ),
   requireRuntimeInstance: async (_team, id) => {
     placed.push(id)
 
@@ -67,6 +73,7 @@ useRuntimeCatalog({
 useConversationChatRoute({
   resolveNewConversationRuntime: async () => {
     if (defaultFails) throw new Error('not set up')
+    if (teamAgent) return { agentRuntime: 'codex' }
 
     return { agentRuntime: 'codex', runtimeId: 'default-box' }
   },
@@ -95,6 +102,7 @@ beforeEach(() => {
   online = true
   defaultFails = false
   ownRuntimes = true
+  teamAgent = false
   placed.length = 0
   reads = 0
   writes = 0
@@ -210,4 +218,18 @@ test("with no default runtime a teammate's or a shared computer never takes the 
 
   expect(response.status).toBeGreaterThanOrEqual(400)
   expect(placed).toEqual([])
+})
+
+test("a ready team agent takes the import before the caller's own paused Box", async () => {
+  teamAgent = true
+  const response = await app.request(`/agent/bot-imports/preview?teamId=${teamId}`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer fixture', 'content-type': 'application/zip' },
+    body: 'not a ZIP',
+  })
+
+  expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+    'invalid_bot_bundle',
+  )
+  expect(placed).toEqual(['team-agent'])
 })
