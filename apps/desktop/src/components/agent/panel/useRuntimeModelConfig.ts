@@ -10,6 +10,9 @@ import type { SessionConfigPick, SessionConfigState } from '../../../api/session
 
 type Result = { key: string; runtimeId: string; data?: SessionConfigState; error?: string }
 
+/** How often an open picker asks again while its computer has not reported its models. */
+export const MODEL_WAIT_POLL_MS = 3_000
+
 /** Model settings for a conversation that has no session yet, read from the
  *  runtime itself. Picks stay with the caller and go out with the first
  *  message; the server keeps only those the runtime offers. */
@@ -53,6 +56,16 @@ export function useRuntimeModelConfig(
 
   const shown = result?.runtimeId === runtimeId ? result : undefined
   const pending = shown?.key !== key
+  // Right after a sign-in a computer takes a while to list its models: an open menu keeps
+  // asking, so the list appears in it instead of waiting for the menu to be opened again.
+  const waiting = open && shown?.data.status === 'dormant' && shown.data.reason === 'unreported'
+
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setTimeout(() => setRevision((previous) => previous + 1), MODEL_WAIT_POLL_MS)
+
+    return () => clearTimeout(timer)
+  }, [waiting, shown])
 
   return {
     // The last list stays visible while a refresh or a pick is in flight.
