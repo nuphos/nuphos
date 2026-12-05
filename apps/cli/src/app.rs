@@ -269,7 +269,12 @@ impl App {
     // MARK: - Run loop
 
     /// Returns the team and conversation to continue, if one was started.
-    pub async fn run(mut self, start: Start, team: Option<String>) -> Result<Option<(String, String)>> {
+    pub async fn run(
+        mut self,
+        start: Start,
+        team: Option<String>,
+        session: config::Session,
+    ) -> Result<Option<(String, String)>> {
         enable_raw_mode()?;
         execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste, crossterm::style::Print(ALTERNATE_SCROLL_ON))?;
         let hook = std::panic::take_hook();
@@ -280,7 +285,7 @@ impl App {
         let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
 
         self.new_conversation();
-        self.boot(start, team);
+        self.boot(start, team, session);
         if crate::update::check_enabled() {
             self.update_check = Some(tokio::spawn(crate::update::latest()));
         }
@@ -297,7 +302,8 @@ impl App {
     }
 
     /// Checks the session and picks the team while the screen is already up.
-    fn boot(&mut self, start: Start, wanted: Option<String>) {
+    /// `session` is the sign-in the client's token came from.
+    fn boot(&mut self, start: Start, wanted: Option<String>, session: config::Session) {
         let api = self.api.clone();
         self.background(true, async move {
             let result = tokio::try_join!(api.me(), api.teams());
@@ -307,8 +313,9 @@ impl App {
                     Err(e) => {
                         app.failure = Some(if e.is_rejected_token() {
                             // Expired or signed out elsewhere.
-                            match config::forget_rejected(&config::read_session()) {
-                                Ok(()) => "your sign-in has expired; run `nuphos` again to sign in".into(),
+                            match config::forget_rejected(&session) {
+                                Ok(true) => "your sign-in has expired; run `nuphos` again to sign in".into(),
+                                Ok(false) => "your sign-in changed while starting; run `nuphos` again".into(),
                                 Err(e) => e.to_string(),
                             }
                         } else {

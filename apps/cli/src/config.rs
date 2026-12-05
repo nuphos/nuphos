@@ -341,16 +341,26 @@ fn keychain_account(session: &Session) -> String {
 }
 
 /// Signs out after the backend rejected `session`'s token, as the desktop
-/// does. A rejected `NUPHOS_CLI_TOKEN` is only reported: the saved sign-in it
-/// overrode is a different credential.
-pub fn forget_rejected(session: &Session) -> anyhow::Result<()> {
+/// does, and returns whether it did. A sign-in saved since `session` was read
+/// is a different credential and is kept, as is the saved sign-in behind a
+/// rejected `NUPHOS_CLI_TOKEN`.
+pub fn forget_rejected(session: &Session) -> anyhow::Result<bool> {
     if session.from_env {
         anyhow::bail!("NUPHOS_CLI_TOKEN was rejected (revoked or expired); unset it or set a valid token");
     }
     if session.from_account {
         anyhow::bail!("that desktop account's sign-in was rejected; sign in to it again in Nuphos Desktop");
     }
-    write_session(&Session::default())
+    let saved = read_session_file();
+    let saved_token = match (saved.token, &saved.keychain_account) {
+        (None, Some(account)) => secret::get(account).ok().flatten(),
+        (token, _) => token,
+    };
+    if session.token.is_none() || saved_token != session.token {
+        return Ok(false);
+    }
+    write_session(&Session::default())?;
+    Ok(true)
 }
 
 /// Where `read_session` found the token, for `nuphos auth status`.
@@ -455,8 +465,12 @@ mod tests {
         assert_eq!(legacy.token.as_deref(), Some("tok"));
     }
 
+    /// Tests that point `NUPHOS_CLI_CONFIG` at their own file.
+    static CONFIG_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn a_rejected_env_token_keeps_the_saved_sign_in() {
+        let _env = CONFIG_ENV.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("nuphos-cli-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::env::set_var("NUPHOS_CLI_CONFIG", dir.join("cli.yaml"));
@@ -474,6 +488,22 @@ mod tests {
         assert!(read_session_file().token.is_none());
         std::env::remove_var("NUPHOS_CLI_CONFIG");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_late_rejection_keeps_a_newer_sign_in() {
+        let _env = CONFIG_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        std::env::set_var("NUPHOS_CLI_CONFIG", dir.path().join("cli.yaml"));
+        let rejected = Session { token: Some("old".into()), ..Session::default() };
+        // `nuphos login` in another terminal while the rejected request was in flight.
+        write_private(&dir.path().join("cli.yaml"), b"token: new\n").unwrap();
+
+        let result = forget_rejected(&rejected);
+        let saved = read_session_file();
+        std::env::remove_var("NUPHOS_CLI_CONFIG");
+        result.unwrap();
+        assert_eq!(saved.token.as_deref(), Some("new"));
     }
 
     #[cfg(unix)]
