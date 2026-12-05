@@ -5,16 +5,21 @@ import { ObjectId } from 'mongodb'
 
 import { withPageContext } from '@/lib/claude-code-preview/preview-prompt'
 import { closeDb, connectDb } from '@/lib/db'
+import { teams } from '@/lib/identity/shared'
 
+import { agentConversations } from './db/shared'
+import { reminders, setupReminderIndexes } from './reminders'
 import { createTodoTools, openTodos, setupTodoIndexes, todos, turnPending } from './todos'
 
-const teamId = new ObjectId().toHexString()
+const owner = new ObjectId()
+const team = new ObjectId()
+const teamId = team.toHexString()
 const taskId = `todo-test-${teamId}`
 const otherTask = `${taskId}-other`
 
 type Run = (input: Record<string, unknown>) => Promise<Record<string, unknown>>
 const tools = (task: string) =>
-  createTodoTools('u', task, teamId) as unknown as { todos: { execute: Run } }
+  createTodoTools(owner.toHexString(), task, teamId) as unknown as { todos: { execute: Run } }
 const run = (task: string, input: Record<string, unknown>) =>
   tools(task).todos.execute({ label: 'x', ...input })
 
@@ -24,7 +29,7 @@ const seed = async (count: number) => {
   const base = Date.now() - count * 60_000
   const notes = Array.from({ length: count }, (_, i) => ({
     _id: new ObjectId(),
-    userId: 'u',
+    userId: owner.toHexString(),
     teamId,
     taskId,
     title: `note ${String(i)}`,
@@ -40,10 +45,36 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
   beforeAll(async () => {
     await connectDb()
     await setupTodoIndexes()
+    await setupReminderIndexes()
+    await teams().insertOne({
+      _id: team,
+      name: 'todo-test',
+      avatarUrl: '',
+      ownerID: owner,
+      contactEmails: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      members: [{ userId: owner, role: 'ADMIN', joinedAt: new Date() }],
+    } as never)
+    await agentConversations().insertMany(
+      [taskId, otherTask].map((sessionId) => ({
+        sessionId,
+        teamId,
+        userId: owner.toHexString(),
+        title: 'todo-test',
+        firstMessage: 'hi',
+        messageCount: 0,
+        createdAt: new Date(),
+        lastActiveAt: new Date(),
+      })),
+    )
   })
 
   afterAll(async () => {
     await todos().deleteMany({ taskId: { $in: [taskId, otherTask] } })
+    await reminders().deleteMany({ userId: owner.toHexString() })
+    await agentConversations().deleteMany({ sessionId: { $in: [taskId, otherTask] } })
+    await teams().deleteOne({ _id: team })
     await closeDb()
   })
 
@@ -57,6 +88,47 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
     expect(await run(taskId, { action: 'list' })).toMatchObject({
       todos: [{ title: 'second' }],
     })
+  })
+
+  test('each note gets an alarm in its own Task, at its dueAt, and crossing it off cancels it', async () => {
+    const dueAt = new Date(Date.now() + 3_600_000)
+    const { id } = await run(taskId, {
+      action: 'add',
+      title: 'chase the review',
+      dueAt: dueAt.toISOString(),
+    })
+    const alarm = await reminders().findOne({ dedupeKey: `todo-${String(id)}` })
+
+    expect(alarm).toMatchObject({
+      sessionId: taskId,
+      kind: 'task',
+      createdBy: 'conversation',
+      status: 'pending',
+      dueAt,
+    })
+    expect(alarm?.text).toContain(`${String(id)}: chase the review`)
+    await run(taskId, { action: 'done', id })
+    expect((await reminders().findOne({ _id: alarm?._id }))?.status).toBe('cancelled')
+  })
+
+  test('a note given no time still gets an alarm, a day later', async () => {
+    const { id } = await run(taskId, { action: 'add', title: 'someday' })
+    const alarm = await reminders().findOne({ dedupeKey: `todo-${String(id)}` })
+    const inHours = ((alarm?.dueAt.getTime() ?? 0) - Date.now()) / 3_600_000
+
+    expect(inHours).toBeGreaterThan(23.9)
+    expect(inHours).toBeLessThanOrEqual(24)
+    await run(taskId, { action: 'done', id })
+  })
+
+  test('a note whose alarm cannot be set is not written', async () => {
+    const before = await todos().countDocuments({ taskId })
+    const past = new Date(Date.now() - 60_000).toISOString()
+
+    await expect(run(taskId, { action: 'add', title: 'late', dueAt: past })).rejects.toThrow(
+      'dueAt must be in the future',
+    )
+    expect(await todos().countDocuments({ taskId })).toBe(before)
   })
 
   test("another Task cannot close this one's to-do, and done does not repeat", async () => {
