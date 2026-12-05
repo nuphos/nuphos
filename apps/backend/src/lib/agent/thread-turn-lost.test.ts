@@ -181,7 +181,19 @@ test('a Trigger fire a runtime restart cut off goes back to the queue', async ()
   expect((await listPendingUserMessages('owner', 'child')).map((m) => m.id)).toEqual(['fire'])
 })
 
-test('a reattach that did not bring the session back reports nothing', async () => {
+// A child Task whose runtime never got back on stopped, and its parent never heard.
+test('a thread turn whose runtime could not be reached again tells its sender, once', async () => {
+  attach(Promise.reject(new Error('Failed to connect')))
+  await (
+    await startThreadTurn(data)
+  ).run
+  await settle()
+
+  expect(runs.map((run) => run.sessionId)).toEqual(['child', 'parent'])
+  expect(JSON.stringify(runs[1]?.messages.at(-1)?.parts)).toContain('was cut off')
+})
+
+test('a reattach another holder took over reports nothing', async () => {
   attach(false)
   await (
     await startThreadTurn(data)
