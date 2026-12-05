@@ -5,14 +5,13 @@ import { GROK_BILLING } from '../../../../backend/src/lib/claude-code-preview/ru
 
 import { homeOf } from './agent-cli-apps.ts'
 import { readClaudeCredential, readJson } from './agent-cli.ts'
-import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './providers.ts'
 
 const USAGE_TIMEOUT_MS = 10_000
 const MAX_USAGE_CHARS = 200_000
 
-type UsageRequest = { url: string; headers: Record<string, string>; post?: true }
+type UsageRequest = { url: string; headers: Record<string, string> }
 
 async function codexUsageRequest(
   home: string,
@@ -51,50 +50,6 @@ async function claudeUsageRequest(
   }
 }
 
-/** Cursor's dashboard answers the CLI's own sign-in with the plan's used percent
- *  and the billing cycle's end. */
-async function cursorUsageRequest(home: string): Promise<UsageRequest | null> {
-  const auth = await readJson(path.join(home, LOGIN_FILE.cursor ?? ''))
-
-  if (typeof auth?.accessToken !== 'string' || !auth.accessToken) return null
-
-  return {
-    url: 'https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage',
-    headers: {
-      authorization: `Bearer ${auth.accessToken}`,
-      'content-type': 'application/json',
-      'connect-protocol-version': '1',
-      'x-cursor-client-type': 'cli',
-    },
-    post: true,
-  }
-}
-
-/** CodeBuddy's credits for the account its own sign-in file names. The token only
- *  goes to the sign-in's own CodeBuddy site. */
-async function codebuddyUsageRequest(home: string): Promise<UsageRequest | null> {
-  const file = await readJson(path.join(home, LOGIN_FILE.codebuddy ?? ''))
-  const auth = file?.auth as { accessToken?: unknown; domain?: unknown } | undefined
-  const uid = (file?.account as { uid?: unknown } | undefined)?.uid
-  const host = typeof auth?.domain === 'string' ? auth.domain.toLowerCase() : ''
-
-  if (typeof auth?.accessToken !== 'string' || !auth.accessToken) return null
-  if (typeof uid !== 'string' && typeof uid !== 'number') return null
-  if (!/^([a-z0-9-]+\.)*codebuddy\.(ai|cn)$/u.test(host)) return null
-
-  return {
-    url: `https://${host}/billing/meter/get-user-resource-summary`,
-    headers: {
-      authorization: `Bearer ${auth.accessToken}`,
-      'content-type': 'application/json',
-      'x-user-id': String(uid),
-      'x-domain': host,
-      'x-product': 'SaaS',
-    },
-    post: true,
-  }
-}
-
 /** Where this computer keeps the credential, and what the provider wants to see
  *  with it. Null when nothing is signed in. */
 function usageRequest(
@@ -105,8 +60,6 @@ function usageRequest(
 
   if (provider === 'codex') return codexUsageRequest(home, env)
   if (provider === 'claude-code') return claudeUsageRequest(home, env)
-  if (provider === 'cursor') return cursorUsageRequest(home)
-  if (provider === 'codebuddy') return codebuddyUsageRequest(home)
 
   return Promise.resolve(null)
 }
@@ -157,7 +110,6 @@ export async function readAgentUsage(
   if (!request) return
   try {
     const response = await fetch(request.url, {
-      ...(request.post ? { method: 'POST', body: '{}' } : {}),
       headers: request.headers,
       signal: AbortSignal.timeout(USAGE_TIMEOUT_MS),
     })

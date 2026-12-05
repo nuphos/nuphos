@@ -6,7 +6,6 @@ import {
   normalizeClaudeUsage,
   normalizeCodexUsage,
 } from './runtime-quota'
-import { normalizeCodebuddyUsage, normalizeCursorUsage } from './runtime-quota-local'
 import {
   parseQuotaReading,
   RUNTIME_QUOTA_SENTINEL,
@@ -429,108 +428,4 @@ test('an agent on your own computer keeps its readings in the history like any o
   // No instant to key it by, so nothing is kept rather than a row per poll.
   await fetchRuntimeQuota('t', onOwnComputer(usage), Date.now, { ...deps, record })
   expect(recorded).toEqual(['local-1@2026-09-15T12:00:00.000Z'])
-})
-
-test("normalizes Cursor's billing cycle and CodeBuddy's credits", () => {
-  const cursor = {
-    ...claude,
-    id: 'cursor-1',
-    provider: 'cursor',
-    label: 'Cursor',
-  } as RuntimeInstance
-  const codebuddy = {
-    ...cursor,
-    id: 'cb-1',
-    provider: 'codebuddy',
-    label: 'CodeBuddy',
-  } as RuntimeInstance
-
-  expect(
-    normalizeCursorUsage(
-      cursor,
-      { billingCycleEnd: '1798761600000', planUsage: { totalPercentUsed: 41.54 } },
-      fetchedAt,
-    ),
-  ).toMatchObject({
-    available: true,
-    windows: [{ id: 'period', usedPercent: 41.5, resetsAt: '2027-01-01T00:00:00.000Z' }],
-  })
-  // Nothing used yet: the field is left out, not zero.
-  expect(normalizeCursorUsage(cursor, { planUsage: {} }, fetchedAt).windows[0]?.usedPercent).toBe(0)
-  expect(normalizeCursorUsage(cursor, {}, fetchedAt).available).toBe(false)
-
-  expect(
-    normalizeCodebuddyUsage(
-      codebuddy,
-      {
-        code: 0,
-        data: {
-          SubscriptionPackageName: 'Free',
-          Packages: [
-            { CycleTotalCapacity: '100', CycleRemainCapacity: '60.5', CapacityUnit: 'credits' },
-            { CycleTotalCapacity: '100', CycleRemainCapacity: '100', CapacityUnit: 'credits' },
-          ],
-        },
-      },
-      fetchedAt,
-    ),
-  ).toMatchObject({
-    available: true,
-    plan: 'Free',
-    windows: [{ id: 'period', usedPercent: 19.8, resetsAt: null }],
-  })
-  expect(normalizeCodebuddyUsage(codebuddy, { data: { Packages: [] } }, fetchedAt).available).toBe(
-    false,
-  )
-})
-
-test('Cursor and CodeBuddy are read on the computer only, never probed in the cloud', async () => {
-  const hosted = {
-    ...claude,
-    id: 'cursor-2',
-    provider: 'cursor',
-    label: 'Cursor',
-  } as RuntimeInstance
-  const { deps, calls } = probing({ usage: {} })
-
-  expect(await fetchRuntimeQuota('t', hosted, frozen, deps)).toMatchObject({
-    available: false,
-    reason: 'Cursor does not report usage',
-  })
-  expect(calls()).toBe(0)
-})
-
-const packages = (remain: unknown) => ({
-  data: { Packages: [{ CycleTotalCapacity: '100', CycleRemainCapacity: remain }] },
-})
-
-test('a reading that cannot be trusted is unavailable, never a made-up zero', () => {
-  const cursor = {
-    ...claude,
-    id: 'cursor-3',
-    provider: 'cursor',
-    label: 'Cursor',
-  } as RuntimeInstance
-  const codebuddy = {
-    ...cursor,
-    id: 'cb-3',
-    provider: 'codebuddy',
-    label: 'CodeBuddy',
-  } as RuntimeInstance
-
-  for (const remain of [undefined, null, '--', '', '-5'])
-    expect(normalizeCodebuddyUsage(codebuddy, packages(remain), fetchedAt).available).toBe(false)
-  // Rollover: more left than granted reads as nothing used.
-  expect(
-    normalizeCodebuddyUsage(codebuddy, packages('150'), fetchedAt).windows[0]?.usedPercent,
-  ).toBe(0)
-
-  // A cycle end Date cannot hold is no reset, and does not throw.
-  expect(
-    normalizeCursorUsage(
-      cursor,
-      { billingCycleEnd: '99999999999999999', planUsage: { totalPercentUsed: 10 } },
-      fetchedAt,
-    ).windows[0]?.resetsAt,
-  ).toBeNull()
 })
