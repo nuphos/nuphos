@@ -225,10 +225,15 @@ describe('decision tool module', () => {
       }
     }
 
-    // The owner's chat with the Bot, and a team channel the Bot is also in.
+    const chat = { userId: 'u1', kind: 'channel', agentSessionIds: ['conv-1'] }
+
+    // The owner's chat with the Bot, a team channel the Bot is also in, and two the owner made
+    // with only the Bot in them, one named, one marked a group: those are channels, not its chat.
     foundConversations = [
-      { sessionId: 'chat-1', userId: 'u1' },
-      { sessionId: 'team-chan', userId: 'u1', participantIds: ['u1', 'u2'] },
+      { ...chat, sessionId: 'chat-1' },
+      { ...chat, sessionId: 'team-chan', participantIds: ['u1', 'u2'] },
+      { ...chat, sessionId: 'named', title: 'CTO' },
+      { ...chat, sessionId: 'marked', group: true },
     ]
     // A post in a channel, a Slack channel, a person and a sub-agent's report: the question
     // and its answer go to the owner's chat, never to the channel that woke the turn.
@@ -255,9 +260,13 @@ describe('decision tool module', () => {
     // Two open chats: which one the owner reads is not known, so none is recorded.
     wokenBy({ type: 'system', id: 'channel:team-chan', displayName: '#release' }, 'agent.resource')
     foundConversations = [
-      { sessionId: 'chat-1', userId: 'u1' },
-      { sessionId: 'chat-2', userId: 'u1', participantIds: ['u1'] },
+      { ...chat, sessionId: 'chat-1' },
+      { ...chat, sessionId: 'chat-2', participantIds: ['u1'] },
     ]
+    await ask()
+    expect(JSON.stringify(conversationUpdates.at(-1))).not.toContain('channelId')
+    // Only a named chat with the Bot: none of its chats shows the card, so none is recorded.
+    foundConversations = [{ ...chat, sessionId: 'named', title: 'CTO' }]
     await ask()
     expect(JSON.stringify(conversationUpdates.at(-1))).not.toContain('channelId')
     // No chat: a Task, answered where it was asked.

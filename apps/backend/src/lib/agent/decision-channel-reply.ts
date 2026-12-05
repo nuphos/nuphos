@@ -7,7 +7,7 @@ import {
   bumpConversationActivity,
   getConversationBySessionId,
 } from './db'
-import { conversationParticipantIds } from './db/participants'
+import { isBotChat } from './db/archive'
 
 import type { AgentConversation } from './db'
 import type { InputRequest } from './db/pending-decision'
@@ -24,7 +24,7 @@ export type DecisionAnswer = {
 
 /**
  * The owner's one open 1:1 chat with this Bot, the only channel its questions are asked and
- * answered in: a private channel whose only members are the two.
+ * answered in: a private Bot chat (`isBotChat`), never a named or group chat with the two in it.
  */
 export async function ownerBotChat(botId: string, owner: string): Promise<string | undefined> {
   const chats = (
@@ -38,10 +38,20 @@ export async function ownerBotChat(botId: string, owner: string): Promise<string
           external: { $exists: false },
           archivedAt: { $exists: false },
         },
-        { projection: { sessionId: 1, userId: 1, participantIds: 1 } },
+        {
+          projection: {
+            sessionId: 1,
+            userId: 1,
+            participantIds: 1,
+            kind: 1,
+            group: 1,
+            title: 1,
+            agentSessionIds: 1,
+          },
+        },
       )
       .toArray()
-  ).filter((chat) => conversationParticipantIds(chat).length === 1)
+  ).filter(isBotChat)
 
   return chats.length === 1 ? chats[0]!.sessionId : undefined
 }

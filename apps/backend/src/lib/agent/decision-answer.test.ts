@@ -27,7 +27,9 @@ const others: Record<string, Record<string, unknown>> = {
 const unreachable = new Set<string>()
 let reopened = 0
 // The owner's private chats with the Bot, as find returns them.
-let ownerChats: Record<string, unknown>[] = [{ sessionId: 'chan-1', userId: 'owner' }]
+let ownerChats: Record<string, unknown>[] = [
+  { sessionId: 'chan-1', userId: 'owner', kind: 'channel', agentSessionIds: ['bot'] },
+]
 
 useDb({
   db: (() => ({
@@ -96,7 +98,7 @@ beforeEach(() => {
   channelRecords.length = 0
   unreachable.clear()
   reopened = 0
-  ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
+  ownerChats = [{ sessionId: 'chan-1', userId: 'owner', kind: 'channel', agentSessionIds: ['bot'] }]
 })
 
 test('an answer wakes the asking agent with the card and the answer, and sends no message', async () => {
