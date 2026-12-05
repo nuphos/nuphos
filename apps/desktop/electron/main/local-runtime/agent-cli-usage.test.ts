@@ -178,6 +178,57 @@ test('a Grok that is signed out or missing reports nothing', async () => {
   }
 })
 
+/** An agy whose `/usage` prints `answer`, from the arguments it was asked with. */
+function fakeAgy(answer: string): { dir: string; bin: string } {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'usage-agy-'))
+  const bin = path.join(dir, 'agy')
+
+  writeFileSync(
+    bin,
+    `#!${process.execPath}
+const ok = process.argv.slice(2).join(' ') === '-p /usage --output-format json'
+if (!ok) process.exit(2)
+process.stdout.write(${JSON.stringify(answer)})
+`,
+    { mode: 0o755 },
+  )
+
+  return { dir, bin }
+}
+
+test('asks Antigravity for its own /usage', async () => {
+  const { dir, bin } = fakeAgy('{"status":"SUCCESS","command":{"data":{"groups":[]}}}')
+
+  try {
+    assert.deepEqual(
+      await readAgentUsage('antigravity', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }),
+      { status: 'SUCCESS', command: { data: { groups: [] } } },
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('an Antigravity that is signed out or missing reports nothing', async () => {
+  const { dir, bin } = fakeAgy('Authentication required. Please visit the URL')
+
+  try {
+    assert.equal(
+      await readAgentUsage('antigravity', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }),
+      undefined,
+    )
+    assert.equal(
+      await readAgentUsage('antigravity', {
+        HOME: dir,
+        NUPHOS_AGENT_EXECUTABLE: path.join(dir, 'missing'),
+      }),
+      undefined,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 const windowHeaders = {
   'anthropic-ratelimit-unified-5h-utilization': '0.42',
   'anthropic-ratelimit-unified-5h-reset': '1796000000',
