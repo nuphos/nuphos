@@ -95,6 +95,30 @@ test('the owner reading their own conversation clears their mention', async () =
   expect((await channel())?.mentions?.member).toMatchObject({ messageId: 'm1' })
 })
 
+test('in a shared agent conversation, a read never clears a mention written before its activity moves', async () => {
+  // An agent conversation moves its activity when a turn ends, after the
+  // participant's message wrote the mention, so the owner's marker is already
+  // at the old activity and does not cover it.
+  await agentConversations().insertOne({
+    sessionId: 'task',
+    userId: 'owner',
+    teamId: TEAM,
+    title: 'Plan',
+    firstMessage: '',
+    participantIds: ['member'],
+    activitySeq: 3,
+    readSeq: 3,
+    mentions: { owner: { messageId: 'm9', at: new Date() } },
+  } as never)
+
+  expect(await markConversationRead('task', 'owner', TEAM, 3)).toMatchObject({ unread: false })
+  const task = await agentConversations().findOne({ sessionId: 'task' })
+
+  expect((task as { mentions?: Record<string, unknown> } | null)?.mentions?.owner).toMatchObject({
+    messageId: 'm9',
+  })
+})
+
 test('loading the transcript, as background probes do, never clears it', async () => {
   const loaded = await getConversationWithMessages('channel', 'member', TEAM, { tail: 1 })
 

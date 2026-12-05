@@ -37,7 +37,8 @@ export type ChannelFields = {
   channelWakes?: string[]
   /**
    * People @mentioned here, or invited `by` someone, who have not posted since: their entry.
-   * A mention also goes once they read up to the latest activity (`markConversationRead`).
+   * In a channel, a mention also goes once they read up to the latest activity
+   * (`markConversationRead`).
    */
   mentions?: Record<string, { messageId: string; at: Date; by?: { id: string; name: string } }>
   /**
@@ -209,7 +210,7 @@ export async function readChannelMessages(
 
 /**
  * Where the viewer was @mentioned or invited and has not posted since (nor, for a
- * mention, read up to the latest activity), the newest first.
+ * mention in a channel, read up to the latest activity), the newest first.
  * Not where they cannot reply now: they could never post to clear it.
  */
 export async function listChannelMentions(teamId: string, viewerId: string) {

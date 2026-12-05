@@ -90,9 +90,12 @@ export async function bumpConversationActivity(sessionId: string, userId: string
 type MentionEntry = { messageId?: unknown; by?: unknown }
 
 /**
- * A reader caught up with all activity here has seen the @mention that brought
- * them, so its Inbox entry goes as a post's does (#5812). An invite (`by`) stays:
- * it is not a message to read. Only the entry seen is dropped, never a newer one.
+ * A reader caught up with all activity in a channel has seen the @mention that
+ * brought them, so its Inbox entry goes as a post's does (#5812). A channel post
+ * moves the activity before it writes the mention, so catching up covers it. An
+ * agent conversation moves it only when a turn ends, after the mention, so there
+ * the entry still goes only when its reader posts. An invite (`by`) stays: it is
+ * not a message to read. Only the entry seen is dropped, never a newer one.
  */
 async function clearSeenMention(
   sessionId: string,
@@ -102,12 +105,14 @@ async function clearSeenMention(
 ): Promise<void> {
   const entry = (conversation.mentions as Record<string, MentionEntry> | undefined)?.[userId]
 
+  if (conversation.kind !== 'channel') return
   if (!entry || entry.by !== undefined || typeof entry.messageId !== 'string') return
   if (conversationReadState(conversation, userId).unread) return
   await agentConversations().updateOne(
     {
       sessionId,
       userId: ownerId,
+      kind: 'channel',
       [`mentions.${userId}.messageId`]: entry.messageId,
       [`mentions.${userId}.by`]: { $exists: false },
     },
@@ -119,7 +124,7 @@ async function clearSeenMention(
  * The owner's, or a channel member's own. The requested marker is clamped to the activity
  * the server has recorded and merged with `$max`, so a late or replayed
  * request can neither skip ahead of real activity nor move the marker back.
- * Reaching the latest activity also clears the reader's @mention entry here.
+ * In a channel, reaching the latest activity also clears the reader's @mention entry.
  */
 export async function markConversationRead(
   sessionId: string,
@@ -129,6 +134,7 @@ export async function markConversationRead(
 ): Promise<ConversationReadState | null> {
   const projection = {
     userId: 1,
+    kind: 1,
     activitySeq: 1,
     readSeq: 1,
     memberReadSeq: 1,
