@@ -86,12 +86,12 @@ function defaultDependencies(): DeviceRuntimeRouteDependencies {
       connectionChanged: (userId, deviceId, online) => {
         void noteBoxPresence(userId, deviceId, getAgentDevice)
         void presenceChanged(userId, deviceId, online).catch(() => undefined)
-        // A computer reconnected: every agent on it can run again.
-        if (online) {
-          void deliverWaitingAnswersOn(onDevice(userId, deviceId))
-          void wakeMissedPosts(onDevice(userId, deviceId))
-        } else void noteBoxEviction(userId, deviceId, getAgentDevice)
+        if (online) void deliverWaitingAnswersOn(onDevice(userId, deviceId))
+        else void noteBoxEviction(userId, deviceId, getAgentDevice)
       },
+      // The computer stayed connected: every agent on it can run again. Not on connect, since a
+      // sleeping computer's dark wake drops again before its agents could answer.
+      connectionSteady: (userId, deviceId) => void wakeMissedPosts(onDevice(userId, deviceId)),
       recordMetrics: recordDeviceMetricSample,
     },
     listActivity: listLocalRuntimeActivity,
