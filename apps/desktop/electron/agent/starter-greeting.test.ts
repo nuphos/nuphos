@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { starterGreeting } from './starter-greeting.ts'
 
-const LOCALES = ['en', 'zh-TW', 'zh-CN', 'ja', 'ko', 'th', 'id', 'es']
+const LOCALES = ['en', 'zh-TW', 'zh-CN', 'ja', 'ko', 'th', 'id', 'es', 'fr']
 const INVITES: [string, readonly string[]][] = [
   ['no tool', []],
   ['only Linear', ['Linear']],
@@ -13,7 +13,7 @@ const INVITES: [string, readonly string[]][] = [
 ]
 // Box, gift and trial credit, in every language the greeting speaks.
 const BOX_WORDS =
-  /\bBox\b|trial|credit|送你|試用|额度|額度|试用|試用クレジット|お試し|체험|크레딧|ทดลอง|เครดิต|uji coba|kredit|prueba|crédito/i
+  /\bBox\b|trial|credit|送你|試用|额度|額度|试用|試用クレジット|お試し|체험|크레딧|ทดลอง|เครดิต|uji coba|kredit|prueba|crédito|essai|crédit\b/i
 
 for (const [invite, tools] of INVITES) {
   test(`a Bot on the free computer keeps the Box wording (${invite})`, () => {
@@ -62,7 +62,7 @@ test('the own-computer wording is the agreed English and Traditional Chinese', (
 })
 
 test('an unknown locale falls back to English', () => {
-  assert.match(starterGreeting('fr', [], 'codex'), /^Welcome! I’m your first Bot/)
+  assert.match(starterGreeting('de', [], 'codex'), /^Welcome! I’m your first Bot/)
 })
 
 test('a single Google pick is named in every language, not greeted as nothing picked', () => {
@@ -87,6 +87,7 @@ test('one pick points at its own Connect button, in every language', () => {
     th: '"เชื่อมต่อ Gmail"',
     id: 'Hubungkan Gmail',
     es: 'Conectar Gmail',
+    fr: 'Connecter Gmail',
   }
 
   for (const locale of LOCALES) {
