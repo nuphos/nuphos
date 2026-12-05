@@ -7,7 +7,7 @@ import {
   bumpConversationActivity,
   getConversationBySessionId,
 } from './db'
-import { isBotChat } from './db/archive'
+import { conversationParticipantIds } from './db/participants'
 
 import type { AgentConversation } from './db'
 import type { InputRequest } from './db/pending-decision'
@@ -24,7 +24,7 @@ export type DecisionAnswer = {
 
 /**
  * The owner's one open 1:1 chat with this Bot, the only channel its questions are asked and
- * answered in: a private Bot chat (`isBotChat`), never a named or group chat with the two in it.
+ * answered in: a private channel whose only members are the two.
  */
 export async function ownerBotChat(botId: string, owner: string): Promise<string | undefined> {
   const chats = (
@@ -38,22 +38,30 @@ export async function ownerBotChat(botId: string, owner: string): Promise<string
           external: { $exists: false },
           archivedAt: { $exists: false },
         },
-        {
-          projection: {
-            sessionId: 1,
-            userId: 1,
-            participantIds: 1,
-            kind: 1,
-            group: 1,
-            title: 1,
-            agentSessionIds: 1,
-          },
-        },
+        { projection: { sessionId: 1, userId: 1, participantIds: 1 } },
       )
       .toArray()
-  ).filter(isBotChat)
+  ).filter((chat) => conversationParticipantIds(chat).length === 1)
 
   return chats.length === 1 ? chats[0]!.sessionId : undefined
+}
+
+/**
+ * The Bot whose open questions this chat shows its viewer: set only on the chat `ownerBotChat`
+ * asks them in, named or not, so every client shows a card where its push opens.
+ */
+export async function questionsBotField(
+  chat: Pick<AgentConversation, 'sessionId' | 'kind' | 'userId' | 'agentSessionIds'>,
+  viewerId: string,
+): Promise<{ questionsBotId?: string }> {
+  const bot = chat.agentSessionIds?.length === 1 ? chat.agentSessionIds[0] : undefined
+
+  if (chat.kind !== 'channel' || chat.userId !== viewerId || !bot) return {}
+  const owner = (await getConversationBySessionId(bot))?.userId
+
+  return owner === viewerId && (await ownerBotChat(bot, owner)) === chat.sessionId
+    ? { questionsBotId: bot }
+    : {}
 }
 
 /** The person answering, as their posts name them. */

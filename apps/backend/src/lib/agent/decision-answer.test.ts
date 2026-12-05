@@ -27,9 +27,7 @@ const others: Record<string, Record<string, unknown>> = {
 const unreachable = new Set<string>()
 let reopened = 0
 // The owner's private chats with the Bot, as find returns them.
-let ownerChats: Record<string, unknown>[] = [
-  { sessionId: 'chan-1', userId: 'owner', kind: 'channel', agentSessionIds: ['bot'] },
-]
+let ownerChats: Record<string, unknown>[] = [{ sessionId: 'chan-1', userId: 'owner' }]
 
 useDb({
   db: (() => ({
@@ -98,7 +96,7 @@ beforeEach(() => {
   channelRecords.length = 0
   unreachable.clear()
   reopened = 0
-  ownerChats = [{ sessionId: 'chan-1', userId: 'owner', kind: 'channel', agentSessionIds: ['bot'] }]
+  ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
 })
 
 test('an answer wakes the asking agent with the card and the answer, and sends no message', async () => {
@@ -497,4 +495,20 @@ test('a hold reads in seconds, minutes or hours', async () => {
   expect(heldFor(185_000)).toBe('3m 5s')
   expect(heldFor(3_725_000)).toBe('1h 2m')
   expect(heldFor(-10)).toBe('0s')
+})
+
+test("the chat a Bot's questions are asked in names the Bot for its owner, named or not", async () => {
+  const { questionsBotField } = await import('./decision-channel-reply')
+  const chat = { sessionId: 'chan-1', kind: 'channel', userId: 'owner', agentSessionIds: ['bot'] }
+
+  // The owner named it: still where the questions go, so it shows them (#5969).
+  expect(await questionsBotField({ ...chat, title: 'CTO' } as never, 'owner')).toEqual({
+    questionsBotId: 'bot',
+  })
+  // Another chat with the Bot, a teammate viewing, or a chat the questions skip shows none.
+  expect(await questionsBotField({ ...chat, sessionId: 'chan-2' } as never, 'owner')).toEqual({})
+  expect(await questionsBotField(chat as never, 'u2')).toEqual({})
+  ownerChats = []
+  expect(await questionsBotField(chat as never, 'owner')).toEqual({})
+  ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
 })

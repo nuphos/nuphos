@@ -26,6 +26,8 @@ export function useBotChatQuestions(
   teamId: string,
   botId: string | undefined,
   botOwned: boolean,
+  /** The Bot whose questions the backend asks in this chat (`questionsBotId`), named chat or not. */
+  questionsBot: string | undefined,
   onOpenSession: (sessionId: string) => void,
   /** The chat has no posts yet: the choose-access banner goes under its intro, not in the timeline. */
   empty: boolean,
@@ -38,7 +40,7 @@ export function useBotChatQuestions(
   const ownCredentials = botOwned ? botCredentials : undefined
   // A chat opening draws what the Inbox lists now, never a cached row's old
   // questions, and never another Bot's.
-  const { requests } = useSessionInputRequests(botId ?? null, teamId)
+  const { requests } = useSessionInputRequests(questionsBot ?? null, teamId)
 
   const rows = requests.map((request) => {
     const answer = (decision: DecisionAnswer, requestId: string) =>
