@@ -103,7 +103,14 @@ export function ChannelPane({
   if (pending !== sending) setSending(pending)
   const messages = [...stored, ...pending]
   const stickToBottom = useStickToBottom(scrollRef, composer)
-  const questions = useBotChatQuestions(teamId, bot, botOwned, onOpenSession, !messages.length)
+  const questions = useBotChatQuestions(
+    teamId,
+    bot,
+    botOwned,
+    detail?.questionsBotId ?? bot,
+    onOpenSession,
+    !messages.length,
+  )
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
   const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
   const send: ComposerSend = (text, filePaths, mentions, options) => {

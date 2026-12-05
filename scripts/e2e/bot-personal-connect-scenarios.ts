@@ -97,4 +97,50 @@ export const botPersonalConnectScenarios: Scenario[] = [
       }
     },
   },
+  {
+    // #5969: naming the chat made it a group, which hid the Bot's open question cards.
+    name: "a Bot's open Connect card stays in its owner's chat once the chat is named",
+    run: async (page, stack) => {
+      // Questions go to the Bot's one open chat with its owner, so the Bot has no other for now.
+      const others = `await db.collection('agent_conversations').updateMany(
+        { kind: 'channel', title: 'E2E offline group', archivedAt: { $exists: false } },
+        { $set: { archivedAt: new Date(), e2eHidden: true } },
+      )`
+      const restore = `await db.collection('agent_conversations').updateMany(
+        { e2eHidden: true },
+        { $unset: { archivedAt: '', e2eHidden: '' } },
+      )
+      await db.collection('agent_conversations').updateMany(
+        { kind: 'channel', title: 'Support triage' },
+        { $unset: { title: '' } },
+      )`
+
+      try {
+        inDatabase(stack, others)
+        inDatabase(
+          stack,
+          `const bot = await db.collection('agent_conversations').findOne({ title: process.argv[2], kind: { $ne: 'channel' } })
+          await db.collection('agent_conversations').updateOne(
+            { kind: 'channel', agentSessionIds: [bot.sessionId], archivedAt: { $exists: false } },
+            { $set: { title: 'Support triage' } },
+          )`,
+          BOT,
+        )
+        await page.getByRole('tab', { name: 'Tasks' }).click()
+        await page.getByRole('tab', { name: /^Bots/ }).click()
+        await page
+          .locator('[data-sidebar-row]')
+          .filter({ hasText: 'Support triage' })
+          .first()
+          .click()
+        // The card is there whichever state its account is in; the last scenario left Gmail unlinked.
+        await card(page).waitFor()
+        await page.evaluate(() => window.dispatchEvent(new Event('personal-credentials:changed')))
+        await button(page, 'Connect').waitFor()
+        await shoot(page, 'bot-gmail-named-chat')
+      } finally {
+        inDatabase(stack, restore)
+      }
+    },
+  },
 ]

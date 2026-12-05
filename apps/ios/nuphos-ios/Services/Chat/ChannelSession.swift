@@ -16,6 +16,8 @@ final class ChannelSession {
     var faces: [ChatFace] = []
     /// The Bot this is the 1:1 chat of; nil in a group chat, even one with only a Bot in it.
     var botId: String?
+    /// The Bot whose questions this chat shows: the backend's choice, named chat or not.
+    private(set) var questionsBotId: String?
     private(set) var stored: [ChannelPost] = []
     private(set) var events: [AgentConversationDetail.TimelineEvent] = []
     private(set) var agents: [ChannelAgent] = []
@@ -192,6 +194,7 @@ final class ChannelSession {
         if let title = detail.title, !title.isEmpty { self.title = title }
         faces = detail.faces
         botId = detail.botId
+        questionsBotId = detail.questionsBotId ?? detail.botId
         revision = detail.channelRevision
         loadError = nil
         loaded = true
@@ -252,9 +255,10 @@ final class ChannelSession {
 
     // MARK: - Questions
 
-    /// A Bot's chat reads the pending listing, as the desktop's does; any other chat has none.
+    /// The chat the backend asks a Bot's questions in reads the pending listing, as the desktop's does;
+    /// any other chat has none.
     func refreshQuestions() async {
-        guard let bot = botId else { return }
+        guard let bot = questionsBotId else { return }
         await questions.refresh { BotQuestions.under(bot: bot, rows: $0) }
     }
 
