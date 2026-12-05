@@ -140,6 +140,8 @@ export const agentApi = {
       parts: unknown[]
     }[]
     import?: boolean
+    workspace?: { kind: 'folder'; path: string }
+    permissionMode?: 'auto' | 'bypass'
   }) =>
     // An import has no stored prefix: it goes whole, in chunks, from main.
     ipcRenderer.invoke(
