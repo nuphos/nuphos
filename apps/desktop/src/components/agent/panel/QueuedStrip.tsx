@@ -114,16 +114,16 @@ export function QueuedStrip({
                 !items[index - 1]!.failed &&
                 !sending.has(item.id) &&
                 !sending.has(items[index - 1]!.id) && (
-                <button
-                  type="button"
-                  onClick={() => onMoveUp(item.id)}
-                  className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-state-hover hover:text-main"
-                  title={t('Move up')}
-                  aria-label={t('Move up')}
-                >
-                  <ArrowUp className="h-3 w-3" strokeWidth={2.2} />
-                </button>
-              )}
+                  <button
+                    type="button"
+                    onClick={() => onMoveUp(item.id)}
+                    className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-state-hover hover:text-main"
+                    title={t('Move up')}
+                    aria-label={t('Move up')}
+                  >
+                    <ArrowUp className="h-3 w-3" strokeWidth={2.2} />
+                  </button>
+                )}
               {item.failed ? (
                 <button
                   type="button"
