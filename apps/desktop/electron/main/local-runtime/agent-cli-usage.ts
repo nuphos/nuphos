@@ -5,9 +5,10 @@ import path from 'node:path'
 import { GROK_BILLING } from '../../../../backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
 
 import { homeOf } from './agent-cli-apps.ts'
+import { codebuddyUsageRequest, cursorUsageRequest } from './agent-cli-usage-sign-in.ts'
 import { readClaudeCredential, readJson } from './agent-cli.ts'
-import { LOGIN_FILE } from './providers.ts'
 
+import type { UsageRequest } from './agent-cli-usage-sign-in.ts'
 import type { LocalAgentProvider } from './providers.ts'
 
 const USAGE_TIMEOUT_MS = 10_000
@@ -16,8 +17,6 @@ const MAX_USAGE_CHARS = 200_000
 const ANTIGRAVITY_TIMEOUT_MS = 30_000
 // Hermes starts Python and reads its own credential pool before it answers.
 const HERMES_TIMEOUT_MS = 20_000
-
-type UsageRequest = { url: string; headers: Record<string, string>; post?: true }
 
 async function codexUsageRequest(
   home: string,
@@ -57,50 +56,6 @@ function anthropicRequest(token: string): UsageRequest {
   return {
     url: 'https://api.anthropic.com/api/oauth/usage',
     headers: { authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' },
-  }
-}
-
-/** Cursor's dashboard answers the CLI's own sign-in with the plan's used percent
- *  and the billing cycle's end. */
-async function cursorUsageRequest(home: string): Promise<UsageRequest | null> {
-  const auth = await readJson(path.join(home, LOGIN_FILE.cursor ?? ''))
-
-  if (typeof auth?.accessToken !== 'string' || !auth.accessToken) return null
-
-  return {
-    url: 'https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage',
-    headers: {
-      authorization: `Bearer ${auth.accessToken}`,
-      'content-type': 'application/json',
-      'connect-protocol-version': '1',
-      'x-cursor-client-type': 'cli',
-    },
-    post: true,
-  }
-}
-
-/** CodeBuddy's credits for the account its own sign-in file names. The token only
- *  goes to the sign-in's own CodeBuddy site. */
-async function codebuddyUsageRequest(home: string): Promise<UsageRequest | null> {
-  const file = await readJson(path.join(home, LOGIN_FILE.codebuddy ?? ''))
-  const auth = file?.auth as { accessToken?: unknown; domain?: unknown } | undefined
-  const uid = (file?.account as { uid?: unknown } | undefined)?.uid
-  const host = typeof auth?.domain === 'string' ? auth.domain.toLowerCase() : ''
-
-  if (typeof auth?.accessToken !== 'string' || !auth.accessToken) return null
-  if (typeof uid !== 'string' && typeof uid !== 'number') return null
-  if (!/^([a-z0-9-]+\.)*codebuddy\.(ai|cn)$/u.test(host)) return null
-
-  return {
-    url: `https://${host}/billing/meter/get-user-resource-summary`,
-    headers: {
-      authorization: `Bearer ${auth.accessToken}`,
-      'content-type': 'application/json',
-      'x-user-id': String(uid),
-      'x-domain': host,
-      'x-product': 'SaaS',
-    },
-    post: true,
   }
 }
 
