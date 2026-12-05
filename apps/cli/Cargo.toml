@@ -22,8 +22,8 @@ hpke = { version = "0.12", default-features = false, features = ["alloc", "x2551
 open = "5"
 rand = "0.8"
 ratatui = "0.30"
-# No reqwest provider: tls.rs installs aws-lc-rs for the hybrid post-quantum key exchange.
-reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls-webpki-roots-no-provider"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "stream", "rustls"] }
+# Only for its features: offer the hybrid post-quantum key exchange first (#5786).
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

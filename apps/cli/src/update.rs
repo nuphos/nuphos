@@ -12,7 +12,7 @@ fn latest_url() -> String {
 
 /// The newest published CLI version.
 pub async fn latest() -> Option<String> {
-    let text = crate::tls::client()
+    let text = reqwest::Client::new()
         .get(latest_url())
         .header("user-agent", concat!("nuphos-cli/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(5))

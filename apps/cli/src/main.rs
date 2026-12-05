@@ -12,6 +12,7 @@ mod render;
 mod secret;
 mod service;
 mod shared;
+#[cfg(test)]
 mod tls;
 mod transcript;
 mod triggers;
@@ -583,7 +584,7 @@ async fn read_avatar(source: &str) -> Result<Vec<u8>> {
     let too_large = || anyhow::anyhow!("the image is over 2 MB");
     let mut image = Vec::new();
     if source.starts_with("https://") || source.starts_with("http://") {
-        let client = crate::tls::builder().timeout(std::time::Duration::from_secs(30)).build()?;
+        let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build()?;
         let mut response = client.get(source).send().await?.error_for_status()?;
         while let Some(chunk) = response.chunk().await? {
             if image.len() + chunk.len() > MAX_AVATAR_BYTES {
