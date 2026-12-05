@@ -2,6 +2,7 @@ import { ArrowUp, Ban, CornerDownRight, Hourglass, ListPlus, LoaderCircle, X } f
 
 import { t } from '../../../i18n'
 
+import { sendingDraftIds } from './queuedAutoSend'
 import { fileNameFromPath } from './textUtils'
 
 import type { QueuedMessage } from './model'
@@ -29,6 +30,8 @@ export function QueuedStrip({
   approval?: { status: 'pending' | 'denied'; text: string } | null
 }) {
   if (items.length === 0 && !approval) return null
+  // A message being sent is no longer in the queue, so it cannot change places.
+  const sending = sendingDraftIds()
 
   return (
     <div className="flex flex-col gap-2 pb-2 pt-3">
@@ -77,7 +80,7 @@ export function QueuedStrip({
                   )}
                 </div>
               </div>
-              {index > 0 && (
+              {index > 0 && !sending.has(item.id) && !sending.has(items[index - 1]!.id) && (
                 <button
                   type="button"
                   onClick={() => onMoveUp(item.id)}

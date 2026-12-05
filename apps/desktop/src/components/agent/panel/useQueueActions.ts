@@ -11,10 +11,12 @@ import {
   movedUp,
   rememberTakenBack,
   showQueued,
+  syncQueued,
   withoutQueued,
 } from './queuedAutoSend'
 
 import type { PanelCtx } from './ctx'
+import type { Tab } from './model'
 
 /** The queue strip's actions on this person's messages waiting in the server queue. */
 export function useQueueActions({
@@ -74,7 +76,7 @@ export function useQueueActions({
   )
 
   // Run a waiting message before the one ahead of it. The server swaps their places
-  // in the queue; if it refuses, the strip shows the order it had.
+  // in the queue; if it refuses, the strip shows the queue as the server has it.
   const moveQueuedUp = useCallback(
     async (tabId: string, queuedId: string) => {
       const tab = tabsRef.current.find((candidate) => candidate.id === tabId)
@@ -82,18 +84,20 @@ export function useQueueActions({
       const ahead = queued[queued.findIndex((item) => item.id === queuedId) - 1]
 
       if (!tab || !ahead) return
-      const swap = (id: string) =>
+      const apply = (change: (candidate: Tab) => Tab) =>
         setTabs((previous) =>
-          previous.map((candidate) =>
-            candidate.id === tabId ? movedUp(candidate, id) : candidate,
-          ),
+          previous.map((candidate) => (candidate.id === tabId ? change(candidate) : candidate)),
         )
 
-      swap(queuedId)
-      await api.agentReorderQueue(tab.sessionId, [queuedId, ahead.id], teamId).catch((error) => {
-        swap(ahead.id)
+      apply((candidate) => movedUp(candidate, queuedId))
+      try {
+        await api.agentReorderQueue(tab.sessionId, [queuedId, ahead.id], teamId)
+      } catch (error) {
         toast.apiError(t('Could not move the message'), error)
-      })
+        const read = await api.agentListQueue(tab.sessionId, teamId).catch(() => null)
+
+        if (read) apply((candidate) => syncQueued(candidate, read.messages, read.held))
+      }
     },
     [tabsRef, setTabs, teamId],
   )

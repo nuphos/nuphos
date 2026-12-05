@@ -9,6 +9,7 @@ import type { Tab } from './model'
 const reorders: { sessionId: string; ids: string[] }[] = []
 const toasts: string[] = []
 let refuse = false
+let serverQueue: string[] = []
 
 mock.module('react', () => ({ useCallback: (fn: unknown) => fn }))
 mock.module('../../../api', () => ({
@@ -18,6 +19,10 @@ mock.module('../../../api', () => ({
 
       return refuse ? Promise.reject(new Error('not_found')) : Promise.resolve({ ok: true })
     },
+    agentListQueue: () =>
+      Promise.resolve({
+        messages: serverQueue.map((id) => ({ id, mine: true, text: id })),
+      }),
   },
 }))
 mock.module('../../ui/toast', () => ({
@@ -32,6 +37,7 @@ function useStrip(ids: string[]) {
       {
         id: 'tab',
         sessionId: 'session-1',
+        messages: [],
         queued: ids.map((id) => ({ id, text: id, filePaths: [] })),
       } as unknown as Tab,
     ],
@@ -53,6 +59,7 @@ beforeEach(() => {
   reorders.length = 0
   toasts.length = 0
   refuse = false
+  serverQueue = []
 })
 
 test('moving a message up swaps it with the one ahead, here and on the server', async () => {
@@ -73,12 +80,13 @@ test('the first message has nothing ahead to pass', async () => {
   assert.deepEqual(reorders, [])
 })
 
-test('a refused move puts the strip back and says so', async () => {
+test('a refused move shows the queue as the server has it and says so', async () => {
   const { actions, order } = useStrip(['first', 'second'])
 
   refuse = true
+  serverQueue = ['first']
   await actions.moveQueuedUp('tab', 'second')
 
-  assert.deepEqual(order(), ['first', 'second'])
+  assert.deepEqual(order(), ['first'])
   assert.deepEqual(toasts, ['Could not move the message'])
 })
