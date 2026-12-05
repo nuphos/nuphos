@@ -1546,3 +1546,103 @@ describe('a channel wake whose turn ran out of usage', () => {
     expect(await failures()).toHaveLength(1)
   })
 })
+
+describe('an agent message a turn ended without answering (#5833)', () => {
+  let turns: { sessionId: string; text: string }[] = []
+  // What the agent's turn records after the message: a reply, or only its own text.
+  let reply: unknown[] = [{ type: 'text', text: 'Rejected.' }]
+
+  beforeEach(() => {
+    turns = []
+    reply = [{ type: 'text', text: 'Rejected.' }]
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ sessionId, messages }) => {
+        const last = messages.at(-1)!
+        const part = last.parts[0]
+        const agent = (await agentConversations().findOne({ sessionId }))!
+        const stored = await agentMessages().countDocuments({ sessionId })
+
+        turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
+        for (const [offset, message] of [
+          { id: last.id, role: 'user', parts: last.parts, metadata: last.metadata },
+          { id: `${last.id}-reply`, role: 'assistant', parts: reply },
+        ].entries())
+          await agentMessages().insertOne({
+            sessionId,
+            userId: agent.userId,
+            index: stored + offset,
+            messageId: message.id,
+            role: message.role,
+            parts: message.parts,
+            metadata: message.metadata,
+            createdAt: new Date(),
+          } as never)
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+  })
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+
+  async function delegate(id = 'delegation') {
+    const agent = (await agentConversations().findOne({ sessionId: 'agent-a' }))!
+    const { run } = await startConversationTurn(
+      {
+        userId: agent.userId,
+        teamId: TEAM,
+        targetSessionId: 'agent-a',
+        messageId: id,
+        locale: 'en-US',
+      },
+      agent,
+      'Review ORB-001 and sign off or reject.',
+      'agent.thread',
+      agentSpeaker('lead'),
+    )
+
+    await run
+    await settle()
+  }
+
+  test('wakes it once more to send the result to the agent that asked', async () => {
+    await delegate()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+    expect(turns[1]!.text).toContain('threadId lead')
+    expect(turns[1]!.text).toContain('send_message_to_thread')
+  })
+
+  test('a turn that sent the result is not woken again', async () => {
+    reply = [
+      { type: 'tool-send_message_to_thread', input: { threadId: 'lead', prompt: 'Rejected.' } },
+    ]
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('a turn that reported with report_task is not woken again', async () => {
+    reply = [{ type: 'dynamic-tool', toolName: 'mcp__nuphos-tools__report_task', input: {} }]
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('the agent that asked first is not woken to answer the report it gets back', async () => {
+    await agentMessages().insertOne({
+      sessionId: 'lead',
+      userId: 'lead-owner',
+      index: 0,
+      messageId: 'asked',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Review ORB-001.' }],
+      metadata: agentSpeaker('agent-a'),
+      createdAt: new Date(Date.now() - 60_000),
+    } as never)
+    await delegate()
+    expect(turns).toHaveLength(1)
+  })
+
+  test('a Task’s report to its parent needs no answer', async () => {
+    await delegate('task-report-1')
+    expect(turns).toHaveLength(1)
+  })
+})
