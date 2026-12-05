@@ -8,7 +8,7 @@ import { refreshLocalModels } from './refreshLocalModels'
 import type { ModelControl } from './ModelSelector'
 import type { SessionConfigPick, SessionConfigState } from '../../../api/session-config-types'
 
-type Result = { key: string; runtimeId: string; data?: SessionConfigState; error?: string }
+type Result = { key: string; runtimeId: string; data: SessionConfigState; error?: string }
 
 /** How often an open picker asks again while its computer has not reported its models. */
 export const MODEL_WAIT_POLL_MS = 3_000
