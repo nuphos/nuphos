@@ -2064,7 +2064,7 @@
   "Files can open media up to 100 MB.": "ไฟล์เปิดสื่อได้สูงสุด 100 MB",
   "Files changed ({count})": "ไฟล์ที่เปลี่ยนแปลง ({count})",
   "Files over 5 MB can be downloaded instead.": "ไฟล์ที่ใหญ่กว่า 5 MB ให้ดาวน์โหลดแทน",
-  "Files over 512 KiB can be downloaded instead.": "ไฟล์ที่ใหญ่กว่า 512 KiB สามารถดาวน์โหลดแทนได้",
+  "Files over 750 KiB can be downloaded instead.": "ไฟล์ที่ใหญ่กว่า 750 KiB สามารถดาวน์โหลดแทนได้",
   "Files with → come from outside this skill’s folder, at the path shown. Make sure you mean to share them.": "ไฟล์ที่มี → มาจากนอกโฟลเดอร์ของสกิลนี้ ตามพาธที่แสดง โปรดตรวจสอบว่าคุณต้องการแชร์ไฟล์เหล่านี้จริง",
   "Filter": "กรอง",
   "Filter (Extended JSON)": "ตัวกรอง (Extended JSON)",

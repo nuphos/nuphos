@@ -14,7 +14,7 @@ import { controlRegistry } from './agent-chat-registry'
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { parseRuntimeFile, parseRuntimeDirectory, parseRuntimeStat } from './runtime-file-codec'
-import { RUNTIME_FILE_PROGRAM } from './runtime-file-program'
+import { RUNTIME_FILE_OUTPUT_MAX, RUNTIME_FILE_PROGRAM } from './runtime-file-program'
 import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 export { parseRuntimeFile, parseRuntimeDirectory } from './runtime-file-codec'
@@ -145,7 +145,7 @@ async function runtimeFileOperation(
           env: {},
           stdin: JSON.stringify({ runner: RUNTIME_FILE_PROGRAM, script: '', params }),
           timeoutMs,
-          maxStdoutBytes: 750_000,
+          maxStdoutBytes: RUNTIME_FILE_OUTPUT_MAX,
         },
         timeoutMs + 5_000,
       )

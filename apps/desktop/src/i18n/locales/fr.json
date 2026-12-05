@@ -2064,7 +2064,7 @@
   "Files can open media up to 100 MB.": "Fichiers peut ouvrir des médias jusqu’à 100 Mo.",
   "Files changed ({count})": "Fichiers modifiés ({count})",
   "Files over 5 MB can be downloaded instead.": "Les fichiers de plus de 5 Mo peuvent être téléchargés à la place.",
-  "Files over 512 KiB can be downloaded instead.": "Les fichiers de plus de 512 Kio peuvent être téléchargés à la place.",
+  "Files over 750 KiB can be downloaded instead.": "Les fichiers de plus de 750 Kio peuvent être téléchargés à la place.",
   "Files with → come from outside this skill’s folder, at the path shown. Make sure you mean to share them.": "Les fichiers marqués → proviennent de l’extérieur du dossier de cette compétence, au chemin indiqué. Vérifiez que vous souhaitez bien les partager.",
   "Filter": "Filtrer",
   "Filter (Extended JSON)": "Filtre (Extended JSON)",

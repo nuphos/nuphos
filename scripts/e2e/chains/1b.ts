@@ -10,6 +10,7 @@ import { dashboardScenarios } from '../dashboard-scenarios.ts'
 import { dashboardUiScenarios } from '../dashboard-ui-scenarios.ts'
 import { deleteTeamStepUpScenario } from '../delete-team-step-up-scenario.ts'
 import { emailDomainScenarios } from '../email-domain-scenarios.ts'
+import { filePreviewScenarios } from '../file-preview-scenarios.ts'
 import { moveMidTurnScenarios } from '../move-mid-turn-scenarios.ts'
 import { opencodeProviderScenarios } from '../opencode-provider-scenarios.ts'
 import { providerUnreachableScenarios } from '../provider-unreachable-scenarios.ts'
@@ -48,6 +49,7 @@ chain('1b', [
   ...runtimeSettingsScenarios,
   ...botTurnScenarios,
   ...providerUnreachableScenarios,
+  ...filePreviewScenarios,
   // It needs the Bot the access scenarios create.
   ...computersEntryScenarios,
   // It removes a member from the team.
