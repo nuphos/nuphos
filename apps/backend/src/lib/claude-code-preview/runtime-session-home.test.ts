@@ -289,6 +289,48 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     }
   })
 
+  // An archived generation is one the Task has moved off for good: what it left running ends.
+  const running = (pid: number) => {
+    try {
+      process.kill(pid, 0)
+
+      return !readFileSync(`/proc/${pid}/stat`, 'utf8').includes(') Z ')
+    } catch {
+      return false
+    }
+  }
+
+  test('an archived generation ends an orphan that uses it as HOME, and removes it', () => {
+    const pid = orphan({ home: home('archived') })
+    const other = orphan({ home: home('other') })
+
+    try {
+      expect(reclaimAsJob('archived', 0)).toBe('removed')
+      expect(existsSync(home('archived'))).toBe(false)
+      expect(running(pid)).toBe(false)
+      expect(running(other)).toBe(true)
+    } finally {
+      for (const each of [pid, other]) if (running(each)) process.kill(each)
+    }
+  })
+
+  test('an archived generation ends an orphan working inside it, not a restored one', () => {
+    const restored = `${home('archived')}.g-1`
+
+    mkdirSync(restored)
+    const pid = orphan({ cwd: join(home('archived'), '.local') })
+    const kept = orphan({ home: restored })
+
+    try {
+      expect(reclaimAsJob('archived', 0)).toBe('removed')
+      expect(running(pid)).toBe(false)
+      expect(running(kept)).toBe(true)
+      expect(existsSync(restored)).toBe(true)
+    } finally {
+      for (const each of [pid, kept]) if (running(each)) process.kill(each)
+    }
+  })
+
   test('ignores an exited process that is not yet reaped', () => {
     const shell = Bun.spawn(['sleep', '30'], {
       env: { HOME: home('archived'), PATH: '/bin:/usr/bin' },
