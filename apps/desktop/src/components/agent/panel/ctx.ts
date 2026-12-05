@@ -226,7 +226,7 @@ export type PanelCtx = {
     activeToolCallId: string | null
     readOnly: boolean
   }
-  removeQueued: (tabId: string, queuedId: string) => Promise<void>
+  removeQueued: (tabId: string, queuedId: string) => Promise<boolean>
   stopActive: () => void
   retractLatest: ComposerRecall['retract']
   openGenerationRef: Ref<number>

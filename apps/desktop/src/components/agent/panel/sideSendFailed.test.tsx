@@ -74,3 +74,10 @@ test('a message the server later lists is no longer marked not sent', () => {
 test('Esc does not take back a message the server never held', () => {
   assert.equal(retractTarget(failQueued({ ...tab(), streaming: false }, 'q1', 'Not sent')), null)
 })
+
+test('a failed row whose message is already in the transcript is dropped', () => {
+  const failed = failQueued(tab(), 'q1', 'Network error')
+  const started = { ...failed, messages: [{ id: 'q1' }] } as unknown as Tab
+
+  assert.equal(waitingMessages(syncQueued(started, [])).length, 0)
+})
