@@ -107,6 +107,8 @@ export const teamApi = {
     window.api.atlasSetTeamAvatar(teamId, image),
   atlasSetTeamEmailDomainDiscovery: (teamId: string, enabled: boolean) =>
     window.api.atlasSetTeamEmailDomainDiscovery(teamId, enabled),
+  atlasSetTeamBlockedCodexModels: (teamId: string, models: string[]) =>
+    window.api.atlasSetTeamBlockedCodexModels(teamId, models),
   atlasSetTeamAgentRuntime: (teamId: string, runtime: AgentProvider) =>
     window.api.atlasSetTeamAgentRuntime(teamId, runtime),
   atlasListDiscoverableTeams: () => window.api.atlasListDiscoverableTeams(),

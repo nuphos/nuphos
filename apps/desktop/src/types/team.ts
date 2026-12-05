@@ -92,6 +92,8 @@ export type AtlasTeam = {
   ownerID?: string
   contactEmails?: string[]
   allowedEmailDomains?: string[]
+  /** Codex model ids the team's admins keep from members. */
+  blockedCodexModels?: string[]
   agentRuntime?: AgentProvider
   createdAt?: string
   isOwner?: boolean

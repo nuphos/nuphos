@@ -14,6 +14,7 @@ import {
   removeUserFromTeam,
   setTeamAgentRuntime,
   setTeamAllowedEmailDomains,
+  setTeamBlockedCodexModels,
   transferTeamOwnership,
   updateTeam,
   updateTeamMemberRole,
@@ -57,6 +58,12 @@ const updateEmailDomainDiscoverySchema = z
 const updateAgentRuntimeSchema = z
   .object({
     runtime: z.enum(OPENAB_PROVIDERS),
+  })
+  .strict()
+
+const updateBlockedCodexModelsSchema = z
+  .object({
+    models: z.array(z.string().trim().min(1).max(500)).max(500),
   })
   .strict()
 
@@ -110,6 +117,17 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
       const team = await setTeamAgentRuntime(c.get('teamId'), runtime)
 
       return teamJson(c, team)
+    },
+  )
+
+  teamScoped.put(
+    '/blocked-codex-models',
+    requireTeamRole('ADMINISTRATOR'),
+    zv('json', updateBlockedCodexModelsSchema),
+    async (c) => {
+      const { models } = c.req.valid('json')
+
+      return teamJson(c, await setTeamBlockedCodexModels(c.get('teamId'), models))
     },
   )
 

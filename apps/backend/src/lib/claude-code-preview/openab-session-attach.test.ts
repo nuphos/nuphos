@@ -14,6 +14,7 @@ import { useDb } from '@/lib/test/doubles/db'
 let attachment: ConversationPreviewAttachment | null = null
 let defaults: RuntimeDefaults = {}
 let readsFail = false
+let blockedCodexModels: string[] = []
 const calls: { method: string; runtime?: OpenAbSessionRuntime }[] = []
 
 useAgentDb({
@@ -29,12 +30,19 @@ useDb({
   db: () => ({
     collection: (name: string) => ({
       findOne: () =>
-        Promise.resolve(name === 'agent_conversations' ? { initialSessionConfig: defaults } : null),
+        Promise.resolve(
+          name === 'agent_conversations'
+            ? { initialSessionConfig: defaults }
+            : name === 'teams'
+              ? { blockedCodexModels }
+              : null,
+        ),
     }),
   }),
 })
 
 const noop = () => {}
+const TEAM_ID = '64b000000000000000000001'
 
 function client(overrides: Partial<TeamPreviewClient> = {}): TeamPreviewClient {
   return {
@@ -80,6 +88,7 @@ beforeEach(() => {
   attachment = null
   defaults = {}
   readsFail = false
+  blockedCodexModels = []
   calls.length = 0
 })
 
@@ -191,4 +200,18 @@ test('confirmed model and effort override start defaults on resume and a fresh n
   )
   expect(calls[1]?.method).toBe('create')
   expect(calls[1]?.runtime?.defaults).toEqual({ model: 'chosen-model', effort: 'high' })
+})
+
+test('a turn on a model the team blocked is refused before any session starts', async () => {
+  defaults = { model: 'blocked-model' }
+  blockedCodexModels = ['blocked-model']
+  const run = () =>
+    attachOpenAbSession(client(), TEAM_ID, 'conversation', endpoint, [], undefined, {
+      provider: 'codex',
+    })
+
+  await expect(run()).rejects.toMatchObject({ status: 403, code: 'model_blocked' })
+  expect(calls).toEqual([])
+  defaults = { model: 'allowed-model' }
+  expect((await run()).openabSessionId).toBe('new-session')
 })

@@ -35,3 +35,27 @@ export async function getTeamAgentRuntime(teamId: string): Promise<TeamAgentRunt
 
   return runtimeProvider(team?.agentRuntime)
 }
+
+export async function setTeamBlockedCodexModels(
+  teamId: string,
+  models: string[],
+): Promise<NuphosTeam | null> {
+  if (!MongoObjectId.isValid(teamId)) return null
+  const result = await teams().findOneAndUpdate(
+    { _id: new MongoObjectId(teamId), deletedAt: { $exists: false } },
+    { $set: { blockedCodexModels: [...new Set(models)], updatedAt: new Date() } },
+    { returnDocument: 'after' },
+  )
+
+  return result ? mapTeam(result) : null
+}
+
+export async function getTeamBlockedCodexModels(teamId: string): Promise<string[]> {
+  if (!MongoObjectId.isValid(teamId)) return []
+  const team = await teams().findOne(
+    { _id: new MongoObjectId(teamId), deletedAt: { $exists: false } },
+    { projection: { blockedCodexModels: 1 } },
+  )
+
+  return team?.blockedCodexModels ?? []
+}

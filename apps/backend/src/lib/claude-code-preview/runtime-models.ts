@@ -9,6 +9,7 @@ import { OpenAbAcpClient } from './openab-acp-client'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { resolveDefaultModel } from './runtime-default-model'
 import { localRuntimeModels } from './local-runtime-report'
+import { blockedModels, withoutBlockedModels } from './model-policy'
 import { createRuntimeModelCatalog } from './runtime-model-cache'
 import { RUNTIME_MODEL_PROBE } from './runtime-model-probe'
 import { resolveTeamRuntimeEndpoints } from './runtime-registry'
@@ -191,5 +192,8 @@ export function requireModelRuntimeInstance(
 export const runtimeModelCatalog = createRuntimeModelCatalog({
   requireInstance: requireModelRuntimeInstance,
   discover: async (teamId, instance, model) =>
-    resolveDefaultModel(await discoverModels(teamId, instance, model)),
+    withoutBlockedModels(
+      resolveDefaultModel(await discoverModels(teamId, instance, model)),
+      await blockedModels(teamId, instance.provider),
+    ),
 })

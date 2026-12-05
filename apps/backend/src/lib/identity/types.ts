@@ -24,6 +24,8 @@ export type NuphosTeam = {
   agentRuntime: OpenAbProvider
   /** Who a newly connected binding is shared with when its owner does not say. */
   bindingShareDefault?: BindingShareDefault
+  /** Codex model ids the team's admins keep from members. */
+  blockedCodexModels?: string[]
   createdAt: string
   role?: NuphosTeamRole
   billing: TeamBillingSummary

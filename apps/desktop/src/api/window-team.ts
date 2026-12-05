@@ -179,6 +179,7 @@ export type WindowTeamApi = {
   atlasUpdateTeam(teamId: string, input: { name: string }): Promise<AtlasTeam>
   atlasSetTeamAvatar(teamId: string, image: Uint8Array | null): Promise<AtlasTeam>
   atlasSetTeamEmailDomainDiscovery(teamId: string, enabled: boolean): Promise<AtlasTeam>
+  atlasSetTeamBlockedCodexModels(teamId: string, models: string[]): Promise<AtlasTeam>
   atlasSetTeamAgentRuntime(teamId: string, runtime: AgentProvider): Promise<AtlasTeam>
   atlasListDiscoverableTeams(): Promise<DiscoverableTeam[]>
   atlasJoinDiscoverableTeam(teamId: string): Promise<AtlasTeam>

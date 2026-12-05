@@ -153,6 +153,8 @@ export const teamApi = {
     ipcRenderer.invoke('atlas:setTeamAvatar', teamId, image),
   atlasSetTeamEmailDomainDiscovery: (teamId: string, enabled: boolean) =>
     ipcRenderer.invoke('atlas:setTeamEmailDomainDiscovery', teamId, enabled),
+  atlasSetTeamBlockedCodexModels: (teamId: string, models: string[]) =>
+    ipcRenderer.invoke('atlas:setTeamBlockedCodexModels', teamId, models),
   atlasSetTeamAgentRuntime: (teamId: string, runtime: AgentProvider) =>
     ipcRenderer.invoke('atlas:setTeamAgentRuntime', teamId, runtime),
   atlasListDiscoverableTeams: () => ipcRenderer.invoke('atlas:listDiscoverableTeams'),

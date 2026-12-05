@@ -5,6 +5,7 @@ import { AppError } from '@/lib/errors'
 import { logEvent, normalizeError } from '@/lib/observability'
 
 import { resolveConversationChatRuntime } from './conversation-chat-route'
+import { assertModelAllowed } from './model-policy'
 import { OpenAbAcpClient } from './openab-acp-client'
 import { OpenAbRpcError } from './openab-acp-errors'
 import { runtimeModelCatalog } from './runtime-models'
@@ -116,6 +117,8 @@ export async function conversationSessionConfig(
   const attachment = liveAttachment(conversation)
 
   if (!conversation.teamId) return { status: 'unsupported', options: [] }
+  if (selection?.configId === 'model')
+    await assertModelAllowed(conversation.teamId, conversation.agentRuntime, selection.value)
   if (!attachment) return await initialSessionConfig(conversation, selection, viewerUserId, by)
   const catalogFor = runtimeCatalog(conversation, viewerUserId)
 

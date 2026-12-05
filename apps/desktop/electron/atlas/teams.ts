@@ -12,6 +12,8 @@ export type Team = {
   ownerID?: string
   contactEmails?: string[]
   allowedEmailDomains?: string[]
+  /** Codex model ids the team's admins keep from members. */
+  blockedCodexModels?: string[]
   agentRuntime?: AgentProvider
   createdAt?: string
   isOwner?: boolean
@@ -183,6 +185,10 @@ export async function setTeamAvatar(teamId: string, image: Uint8Array | null): P
 // domain; the backend derives the domain from the caller, never free-form.
 export async function setTeamEmailDomainDiscovery(teamId: string, enabled: boolean): Promise<Team> {
   return call<Team>('PUT', `/teams/${teamId}/allowed-email-domains`, { enabled }, { retry: false })
+}
+
+export async function setTeamBlockedCodexModels(teamId: string, models: string[]): Promise<Team> {
+  return call<Team>('PUT', `/teams/${teamId}/blocked-codex-models`, { models }, { retry: false })
 }
 
 export async function listDiscoverableTeams(): Promise<DiscoverableTeam[]> {

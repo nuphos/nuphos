@@ -52,6 +52,8 @@ export type NuphosTeamDoc = {
   agentRuntime?: string
   /** Unset is `private`. */
   bindingShareDefault?: string
+  /** Codex model ids members may not use; unset blocks none. */
+  blockedCodexModels?: string[]
   members: {
     userId: ObjectId
     role: NuphosTeamRole
@@ -98,6 +100,7 @@ export function mapTeam(team: NuphosTeamDoc): NuphosTeam {
     allowedEmailDomains: team.allowedEmailDomains ?? [],
     agentRuntime: runtimeProvider(team.agentRuntime),
     bindingShareDefault: team.bindingShareDefault === 'team' ? 'team' : 'private',
+    blockedCodexModels: team.blockedCodexModels ?? [],
     createdAt: team.createdAt.toISOString(),
     billing: summarizeBilling(),
   }

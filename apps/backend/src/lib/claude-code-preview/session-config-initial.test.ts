@@ -163,3 +163,14 @@ test('a model its agent does not offer is refused with the choices, and nothing 
   )
   expect(writes).toEqual([])
 })
+
+test('a model the team blocked is refused with its own error, before anything is saved', async () => {
+  const teamId = '64b000000000000000000001'
+  const blocked = { ...conversation(), teamId, agentRuntime: 'codex' as const }
+
+  stored = { ...blocked, blockedCodexModels: ['astra'] } as never
+  await expect(
+    conversationSessionConfig(blocked, { configId: 'model', value: 'astra' }, 'owner'),
+  ).rejects.toMatchObject({ status: 403, code: 'model_blocked' })
+  expect(writes).toEqual([])
+})

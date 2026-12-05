@@ -150,6 +150,8 @@ export const teamChannels = {
     atlas.setTeamAvatar(teamId, image),
   'atlas:setTeamEmailDomainDiscovery': (_e: unknown, teamId: string, enabled: boolean) =>
     atlas.setTeamEmailDomainDiscovery(teamId, enabled),
+  'atlas:setTeamBlockedCodexModels': (_e: unknown, teamId: string, models: string[]) =>
+    atlas.setTeamBlockedCodexModels(teamId, models),
   'atlas:setTeamAgentRuntime': (_e: unknown, teamId: string, runtime: AgentProvider) =>
     atlas.setTeamAgentRuntime(teamId, runtime),
   'atlas:listDiscoverableTeams': () => atlas.listDiscoverableTeams(),
