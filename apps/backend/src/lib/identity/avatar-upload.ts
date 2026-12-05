@@ -30,15 +30,18 @@ type UserAvatarDoc = {
 /** One document per (user, image hash); unique index in models/indexes-core. */
 export const userAvatars = () => db().collection<UserAvatarDoc>('user_avatars')
 
-/** Decodes an uploaded PNG/JPEG/WebP and re-encodes it as a 256px WebP. */
-export async function renderAvatar(input: Uint8Array): Promise<Uint8Array> {
+/** Decodes an uploaded PNG/JPEG/WebP and re-encodes it as a bounded WebP. */
+export async function renderAvatar(input: Uint8Array, size = AVATAR_SIZE): Promise<Uint8Array> {
+  if (input.byteLength === 0) throw new AppError(400, 'invalid_avatar_image', 'The image is empty')
+  if (input.byteLength > MAX_AVATAR_UPLOAD_BYTES)
+    throw new AppError(413, 'avatar_too_large', 'Use an image under 2 MB')
   try {
     const { format } = await new Bun.Image(input, { maxPixels: MAX_AVATAR_PIXELS }).metadata()
 
     if (!ACCEPTED_FORMATS.has(format)) throw new Error(`unsupported format ${format}`)
 
     return await new Bun.Image(input, { maxPixels: MAX_AVATAR_PIXELS })
-      .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'inside', withoutEnlargement: true })
+      .resize(size, size, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 85 })
       .bytes()
   } catch {
@@ -51,9 +54,6 @@ export async function renderAvatar(input: Uint8Array): Promise<Uint8Array> {
  * URL that will serve it once the owner's document points at it.
  */
 export async function storeAvatar(ownerId: string, input: Uint8Array): Promise<string> {
-  if (input.byteLength === 0) throw new AppError(400, 'invalid_avatar_image', 'The image is empty')
-  if (input.byteLength > MAX_AVATAR_UPLOAD_BYTES)
-    throw new AppError(413, 'avatar_too_large', 'Use an image under 2 MB')
   const bytes = await renderAvatar(input)
   const hash = createHash('sha256').update(bytes).digest('hex')
 
