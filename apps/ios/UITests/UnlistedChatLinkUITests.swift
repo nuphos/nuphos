@@ -15,6 +15,14 @@ final class UnlistedChatLinkUITests: XCTestCase {
                                "-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/chat-bot-unlisted"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
         app.launch()
+        func shoot(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        sleep(1)
+        shoot("1-link-opening")
         let taskComposer = app.textViews["Ask Nuphos anything…"].firstMatch
         let botChat = app.buttons["bot-details-entry"]
         // Slow simulator runners take seconds per accessibility snapshot, so the wait is generous.
