@@ -223,8 +223,16 @@ test('a Task opens a chat with the Bot above it in its place', async () => {
   // It speaks there as that Bot, not as itself, which is not a member.
   await tools('task-a').channel_post?.({ label: 'x', channelId, text: 'Hello.' })
 
+  // The Bot is the speaker and the Task is on record as the writer.
   expect(appended[0]).toMatchObject({
-    messages: [{ metadata: { sender: { type: 'agent', id: 'agent-a' } } }],
+    messages: [
+      {
+        metadata: {
+          sender: { type: 'agent', id: 'agent-a' },
+          sourceSessionId: 'task-a',
+        },
+      },
+    ],
   })
 })
 

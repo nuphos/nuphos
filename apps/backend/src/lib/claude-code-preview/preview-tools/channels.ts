@@ -224,7 +224,9 @@ export function channelToolModule(): PreviewToolModule {
         return answer(
           speakerIn(ctx, id).then(async ({ self, speaker }) => {
             // The files are the ones this session pushed, whoever it speaks as.
-            await postAsAgent(id, speaker, text, await agentFileParts(self, files), replyTo)
+            const parts = await agentFileParts(self, files)
+
+            await postAsAgent(id, speaker, text, parts, replyTo, undefined, self.sessionId)
 
             return { posted: true, channelId: id, files: files.length }
           }),
