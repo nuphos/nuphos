@@ -19,6 +19,7 @@ let reads = 0
 let writes = 0
 let online = true
 let defaultFails = false
+let ownRuntimes = true
 const placed: string[] = []
 
 useIdentity({
@@ -26,15 +27,30 @@ useIdentity({
   getTeamMembership: async (_user, team) => (team === teamId && member ? { role: 'MEMBER' } : null),
 })
 useRuntimeCatalog({
-  listRuntimeInstances: async () => [
-    {
-      id: 'paused-box',
-      provider: 'codex',
-      status: 'active',
-      kind: 'local',
-      local: { box: true, online: false },
-    },
-  ],
+  listRuntimeInstances: async () =>
+    [
+      {
+        id: 'teammate-box',
+        provider: 'codex',
+        status: 'active',
+        kind: 'local',
+        local: { box: true, online: false, addedBy: { userId: 'someone-else' } },
+      },
+      {
+        id: 'shared-mac',
+        provider: 'codex',
+        status: 'active',
+        kind: 'local',
+        local: { online: false, shared: true, ownerUserId: caller },
+      },
+      {
+        id: 'paused-box',
+        provider: 'codex',
+        status: 'active',
+        kind: 'local',
+        local: { box: true, online: false, addedBy: { userId: caller } },
+      },
+    ].filter((instance) => ownRuntimes || instance.id !== 'paused-box'),
   requireRuntimeInstance: async (_team, id) => {
     placed.push(id)
 
@@ -78,6 +94,7 @@ beforeEach(() => {
   member = true
   online = true
   defaultFails = false
+  ownRuntimes = true
   placed.length = 0
   reads = 0
   writes = 0
@@ -180,4 +197,17 @@ test('with no default runtime a preview takes the paused Box, and nothing asks t
     'invalid_bot_bundle',
   )
   expect(placed).toEqual(['paused-box'])
+})
+
+test("with no default runtime a teammate's or a shared computer never takes the import", async () => {
+  defaultFails = true
+  ownRuntimes = false
+  const response = await app.request(`/agent/bot-imports/preview?teamId=${teamId}`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer fixture', 'content-type': 'application/zip' },
+    body: 'not a ZIP',
+  })
+
+  expect(response.status).toBeGreaterThanOrEqual(400)
+  expect(placed).toEqual([])
 })

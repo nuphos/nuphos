@@ -40,21 +40,26 @@ botImportRoutes.use('/bot-imports/*', requireAuth)
  * records it, and a Bot's first turn wakes it. Nothing is asked of the person.
  */
 async function importRuntime(teamId: string, userId: string) {
-  let refusal: unknown
+  let refusal: Error | undefined
 
   try {
     const chosen = await resolveNewConversationRuntime(teamId, userId)
 
     if (chosen.runtimeId) return { runtimeId: chosen.runtimeId, agentRuntime: chosen.agentRuntime }
   } catch (err) {
-    refusal = err
+    refusal = err instanceof Error ? err : new Error(String(err))
   }
-  const active = (await listRuntimeInstances(teamId, userId)).filter(
-    (instance) => instance.status === 'active',
+  // Only what the caller owns or added: a teammate's or a shared computer never takes the import.
+  const own = (await listRuntimeInstances(teamId, userId)).filter(
+    (instance) =>
+      instance.status === 'active' &&
+      (instance.kind !== 'local' ||
+        (!instance.local?.shared &&
+          (instance.local?.addedBy?.userId ?? instance.local?.ownerUserId) === userId)),
   )
-  const instance = active.find((candidate) => candidate.local?.box) ?? active[0]
+  const instance = own.find((candidate) => candidate.local?.box) ?? own[0]
 
-  // A workspace with no runtime at all still says so, as a new Bot does.
+  // A workspace with no runtime of its own still says so, as a new Bot does.
   if (!instance && refusal) throw refusal
 
   return instance && { runtimeId: instance.id, agentRuntime: instance.provider }
