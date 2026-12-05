@@ -5,6 +5,7 @@ import {
   fetchRuntimeQuota,
   normalizeClaudeUsage,
   normalizeCodexUsage,
+  normalizePiUsage,
 } from './runtime-quota'
 import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
 import {
@@ -12,6 +13,7 @@ import {
   RUNTIME_QUOTA_SENTINEL,
   RUNTIME_QUOTA_PROBE,
 } from './runtime-quota-probe'
+import { normalizeHermesUsage, normalizeOpenCodeGoUsage } from './runtime-quota-windows'
 import { RuntimeCapabilityError } from './team-openab-runtime'
 
 import type { RuntimeInstance } from './runtime-instances'
@@ -472,4 +474,85 @@ test('an agent on your own computer keeps its readings in the history like any o
   // No instant to key it by, so nothing is kept rather than a row per poll.
   await fetchRuntimeQuota('t', onOwnComputer(usage), Date.now, { ...deps, record })
   expect(recorded).toEqual(['local-1@2026-09-15T12:00:00.000Z'])
+})
+
+test('normalizes the windows Hermes reports, one series per provider and label', () => {
+  const hermes: RuntimeInstance = { ...claude, id: 'h-1', provider: 'hermes', label: 'Hermes' }
+
+  expect(
+    normalizeHermesUsage(
+      hermes,
+      {
+        provider: 'openai-codex',
+        plan: 'Plus',
+        windows: [
+          { label: 'Session', used_percent: 37, resets_at: '2026-09-15T14:30:00+00:00' },
+          { label: 'Weekly', used_percent: 120, resets_at: null },
+        ],
+      },
+      fetchedAt,
+    ),
+  ).toMatchObject({
+    available: true,
+    plan: 'Plus',
+    windows: [
+      { id: 'openai-codex-session', usedPercent: 37, resetsAt: '2026-09-15T14:30:00+00:00' },
+      { id: 'openai-codex-weekly', usedPercent: 100, resetsAt: null },
+    ],
+  })
+  expect(
+    normalizeHermesUsage(
+      hermes,
+      {
+        windows: [
+          { label: 'Weekly', used_percent: null },
+          { label: 'Daily', used_percent: 5 },
+        ],
+      },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'daily', usedPercent: 5 }])
+  expect(normalizeHermesUsage(hermes, { windows: [] }, fetchedAt).available).toBe(false)
+  expect(normalizeHermesUsage(hermes, 'nope', fetchedAt).available).toBe(false)
+})
+
+test('normalizes the OpenCode Go windows DeepSeek Harness reports', () => {
+  const dsh: RuntimeInstance = { ...claude, id: 'd-1', provider: 'dsh', label: 'DSH' }
+
+  expect(
+    normalizeOpenCodeGoUsage(
+      dsh,
+      {
+        usage: {
+          rolling: { status: 'ok', percent: 3, resetsAt: '2026-09-16T21:44:55.176Z' },
+          monthly: { status: 'ok', percent: 2, resetsAt: '2026-10-13T02:13:38.176Z' },
+        },
+      },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([
+    { id: 'rolling', label: 'Rolling window', usedPercent: 3 },
+    { id: 'monthly', label: 'Monthly', usedPercent: 2 },
+  ])
+  expect(normalizeOpenCodeGoUsage(dsh, { type: 'error' }, fetchedAt).available).toBe(false)
+})
+
+test('Pi reports the usage of the subscription it is signed in to', () => {
+  const pi: RuntimeInstance = { ...claude, id: 'pi-1', provider: 'pi', label: 'Pi' }
+
+  expect(
+    normalizePiUsage(
+      pi,
+      { via: 'anthropic', usage: { seven_day: { utilization: 12, resets_at: null } } },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'seven_day', usedPercent: 12 }])
+  expect(
+    normalizePiUsage(
+      pi,
+      { via: 'openai-codex', usage: { rate_limit: { primary_window: { used_percent: 5 } } } },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'primary', usedPercent: 5 }])
+  expect(normalizePiUsage(pi, { via: 'xai', usage: {} }, fetchedAt).available).toBe(false)
 })
