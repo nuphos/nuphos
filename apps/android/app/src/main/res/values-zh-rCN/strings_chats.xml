@@ -26,7 +26,6 @@
     <string name="chats_file_open">打开 %1$s</string>
     <string name="chats_file_save">保存 %1$s</string>
     <string name="chats_ok">确定</string>
-    <string name="chats_search_bots">搜索 Bot</string>
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">新 Bot</string>

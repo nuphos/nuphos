@@ -53,7 +53,7 @@ class BrowsingContractTest {
         assertEquals(BrowsingPhase.Denied, store.phase); assertTrue(store.overview.rows.isEmpty())
     }
     @Test fun ordinaryChatsKeepParameters() {
-        val ordinary = NuphosApi.conversationQuery("team", cursor = "next", scope = ConversationScope.Mine, search = "search")
-        assertEquals(listOf("teamId" to "team", "limit" to "30", "sort" to "activity", "scope" to "mine", "cursor" to "next", "search" to "search", "archived" to "exclude"), ordinary)
+        val ordinary = NuphosApi.conversationQuery("team", cursor = "next", scope = ConversationScope.Mine)
+        assertEquals(listOf("teamId" to "team", "limit" to "30", "sort" to "activity", "scope" to "mine", "cursor" to "next", "archived" to "exclude"), ordinary)
     }
 }

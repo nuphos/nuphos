@@ -3,7 +3,8 @@ import SwiftUI
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
 /// the order of the favorites Desktop shares. A face with a question or an
 /// unread reply says its newest post in a bubble, unless it is the viewer's
-/// own; then the face carries a dot, as Desktop's `PinMark`. Of two adjacent
+/// own; then the face carries a dot, as Desktop's `PinMark`. While its chat
+/// types, the bubble shows the typing dots, as the list row would. Of two adjacent
 /// bubbles, one drops over the lower half of its face, as iMessage staggers them.
 struct PinShelf: View {
     let pins: [AgentConversation]
@@ -39,12 +40,13 @@ struct PinShelf: View {
                 let top = Self.lanes(pins.indices.map { faces[$0] ? pressing(pins[$0]) : nil })
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
-                        if faces[i], let last = row.lastMessage {
+                        if faces[i] {
                             // Each lane lends room on its own: a bubble in the other lane leaves this one free.
                             let peers = faces.indices.map { marked[$0] || faces[$0] && top[$0] == top[i] }
                             let before = Self.reach(peers, i, -1)
                             let after = Self.reach(peers, i, 1)
-                            PinBubble(text: last.text, waiting: store.pinState(row) == .waiting, below: !top[i],
+                            PinBubble(text: typing(row) ? nil : row.lastMessage?.text ?? "", title: store.title(of: row),
+                                      waiting: store.pinState(row) == .waiting, below: !top[i],
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 // A lower bubble ends 2pt above the name: face 64, spacing 6.
                                 .frame(width: before + Self.tile + after, height: Self.lane + (top[i] ? Self.overlap : 68))
@@ -129,18 +131,27 @@ struct PinShelf: View {
         }
     }
 
-    /// A question or an unread reply says the newest post over the face, unless it
-    /// is the viewer's own; a turn says nothing.
+    /// A chat that types says so over the face, as its row would (#3522). Otherwise a
+    /// question or an unread reply says the newest post, unless it is the viewer's
+    /// own; other work says nothing.
     private func bubbled(_ row: AgentConversation) -> Bool {
+        if typing(row) { return true }
         guard [.waiting, .unread].contains(store.pinState(row)), let last = row.lastMessage else { return false }
         return last.mine != true
+    }
+
+    private func typing(_ row: AgentConversation) -> Bool {
+        row.botTyping(in: store.observations, team: row.teamId ?? store.selectedTeam?.id ?? "")
     }
 }
 
 /// The newest post over an unread face, iMessage style: up to two lines, its
 /// tail on the face, its body sliding to stay inside the room it was given.
+/// No text is a chat that types: the dots stand in for the post to come.
 private struct PinBubble: View {
-    let text: String
+    let text: String?
+    /// Its face's name, for VoiceOver while it types.
+    let title: String
     let waiting: Bool
     /// Over the lower half of the face, its tail pointing up.
     let below: Bool
@@ -155,11 +166,14 @@ private struct PinBubble: View {
                 if waiting {
                     Circle().fill(Theme.attention).frame(width: 7, height: 7).padding(.top, 4)
                 }
+                switch text {
+                case nil:
+                    TypingDots(size: 5).frame(height: 15).accessibilityLabel("\(title) is thinking")
                 // A post with only files has no text, as the list's preview line.
-                if text.isEmpty {
+                case ""?:
                     LucideIcon("paperclip", size: 14).foregroundStyle(Theme.body).padding(.vertical, 0.5)
                     if roomy { Text("Attachment").foregroundStyle(Theme.body).fixedSize() }
-                } else {
+                case let text?:
                     Text(text).foregroundStyle(Theme.heading).lineLimit(2)
                 }
             }

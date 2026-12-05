@@ -189,7 +189,7 @@ as the default dev loop.
 ### End-to-end test
 
 ```bash
-bun run e2e
+bun run e2e scripts/e2e/chains/1.ts
 ```
 
 It starts a MongoDB, the backend, OpenAB and the Desktop app, all on free ports
@@ -205,7 +205,8 @@ set `OPENAB` to an existing one), and either `mongod` on the PATH or Docker.
 Logs and a screenshot after each scenario are written to the directory the run
 prints first; set `E2E_ARTIFACTS` to choose it.
 
-The scenarios are in `scripts/e2e/run.ts`. When a flow breaks after merge, the
+The scenarios run in chains, one file each under `scripts/e2e/chains/`, and a
+run takes one chain; CI runs each on a runner of its own. When a flow breaks after merge, the
 pull request that repairs it adds the scenario that would have caught it.
 
 ### Parallel instances

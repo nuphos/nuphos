@@ -4,17 +4,13 @@
     <string name="shell_close">Close</string>
     <string name="shell_save">Save</string>
     <string name="shell_retry">Retry</string>
-    <string name="shell_search">Search</string>
     <string name="shell_profile">Profile</string>
     <string name="shell_page_bots">Bots</string>
     <string name="shell_page_inbox">Inbox</string>
-    <string name="shell_page_runtimes">Runtimes</string>
     <string name="shell_page_connectors">Connectors</string>
     <string name="shell_page_unavailable">Page unavailable</string>
     <string name="shell_page_gone">This page is no longer available in the mobile app.</string>
     <string name="shell_back_to_tasks">Back to Tasks</string>
-    <string name="shell_expanded">Expanded</string>
-    <string name="shell_collapsed">Collapsed</string>
     <string name="shell_inbox_badge">%1$d in Inbox</string>
     <string name="shell_start_new_task">Start a new task</string>
     <string name="shell_choose_workspace">Choose or set up a team to get started.</string>

@@ -124,6 +124,17 @@ describe('decision tool module', () => {
     expect(definition.description).toContain('`computer`')
   })
 
+  test("the member's own Gmail is asked for with credentials even before it is connected", () => {
+    const { description } = decisionToolModule({ publish: async () => {} }).definitions.find(
+      (tool) => (tool as { name: string }).name === 'request_user_decision',
+    ) as { description: string }
+
+    expect(description).toContain(
+      "{provider: 'personal', id: 'gmail'}, whether or not they have connected it yet",
+    )
+    expect(description).toContain('`gcp` is a Google Cloud project, not their Google account')
+  })
+
   test.skipIf(!COMPUTER_CARDS)(
     'a computer card needs a desktop to hand over, and opens no card without one',
     async () => {

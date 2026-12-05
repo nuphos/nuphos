@@ -35,7 +35,7 @@ export const teamSwitchTasksScenarios: Scenario[] = [
     name: 'a link into another team leaves the open Task to its own team',
     expected: /"path":"\/agent\/conversations\/[\w-]+","status":404/,
     run: async (page, stack, desktop) => {
-      if (!desktop) throw new Error('This scenario opens a link in the app run.ts started')
+      if (!desktop) throw new Error('This scenario opens a link in the app chain.ts started')
       const { body } = await api(stack, stack.token)('GET', '/teams')
       const { teams } = body as unknown as { teams: { id: string; name: string }[] }
       const other = teams.find((candidate) => candidate.name === 'No agent E2E')

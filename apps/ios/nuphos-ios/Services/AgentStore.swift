@@ -68,6 +68,8 @@ final class AgentStore {
         let listed = Dictionary(channels.map { ($0.sessionId, $0.messageCount) }, uniquingKeysWith: { a, _ in a })
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
         bots = botPage.conversations
+        // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
+        if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
         // A chat the device keeps, which the list now shows has new posts, is read now:
@@ -360,8 +362,11 @@ final class AgentStore {
     /// The viewer's favorites in this team, which Desktop pins Bots and chats into.
     private(set) var favorites: SidebarFavorites?
 
+    /// The pins the last launch showed, until the favorites are read (#5763).
+    private var launchPins: [String]?
+
     /// Pinned chats and Bots, in the order they were pinned or arranged.
-    private var pinnedIds: [String] { favorites?.entries.compactMap(\.sessionId) ?? [] }
+    private var pinnedIds: [String] { favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins ?? [] }
 
     /// The pin shelf above Bots: only Bots and chats pin; an older Task pin stays stored.
     var pins: [AgentConversation] {
@@ -687,6 +692,7 @@ final class AgentStore {
         channels = []
         bots = []
         favorites = nil
+        launchPins = nil
         archived = []
         archivedFailed = false
         archivedFailedMore = false
@@ -812,6 +818,7 @@ final class AgentStore {
                 self.bots = bots
                 channelsLoaded = true
             }
+            launchPins = cached.pins
             selectedRuntimeId = UserDefaults.standard.string(forKey: runtimeKey(for: cached.team))
             phase = .loaded
         }
@@ -925,7 +932,8 @@ final class AgentStore {
             if search.isEmpty {
                 LaunchCache.write(LaunchCache.Agents(
                     team: team, conversations: rows, accountKey: LaunchCache.accountKey(token),
-                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil))
+                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil,
+                    pins: favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins))
             }
         } catch {
             guard generation == loadGeneration else { return }

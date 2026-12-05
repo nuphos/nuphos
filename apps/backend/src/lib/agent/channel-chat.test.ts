@@ -214,7 +214,12 @@ beforeEach(async () => {
       return { mode: 'queued' }
     },
   })
-  await seed('channel', { kind: 'channel', agentSessionIds: ['agent-a', 'agent-b'] })
+  // Its owner's, as a Bot's 1:1 chat is when only agent-a is left in it.
+  await seed('channel', {
+    userId: 'agent-a-owner',
+    kind: 'channel',
+    agentSessionIds: ['agent-a', 'agent-b'],
+  })
   await seed('agent-a')
   await seed('agent-b')
 })
@@ -340,6 +345,43 @@ describe('waking a channel’s agents', () => {
     departed = new Set(['agent-b-owner'])
     await say('hello')
     expect(wokenSessions()).toEqual(['agent-a'])
+  })
+
+  test('a teammate’s direct chat wakes their Bot only while it is public (#5683)', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { userId: 'mate', agentSessionIds: ['agent-a'], guestAgentIds: ['agent-a'] } },
+    )
+    await say('hello')
+    expect(wokenSessions()).toEqual([])
+    await agentConversations().updateOne({ sessionId: 'agent-a' }, { $set: { public: true } })
+    await say('again')
+    expect(wokenSessions()).toEqual(['agent-a'])
+  })
+
+  test('a chat its owner is not in wakes a private Bot no more, though others join (#5683)', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { userId: 'mate', guestAgentIds: ['agent-a', 'agent-b'] } },
+    )
+    await agentConversations().updateOne({ sessionId: 'agent-b' }, { $set: { public: true } })
+    await say('hello')
+    expect(wokenSessions()).toEqual(['agent-b'])
+  })
+
+  test('a private Bot still answers where its owner was invited', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      {
+        $set: {
+          userId: 'mate',
+          guestAgentIds: ['agent-a', 'agent-b'],
+          participantIds: ['agent-a-owner', 'agent-b-owner'],
+        },
+      },
+    )
+    await say('hello')
+    expect(wokenSessions().sort((a, b) => a.localeCompare(b))).toEqual(['agent-a', 'agent-b'])
   })
 
   test('an agent’s post wakes the others, not itself', async () => {
@@ -1163,7 +1205,7 @@ test("a Slack channel's hidden record tells no one in Nuphos, not even who conne
 describe('an agent speaks in a channel only with channel_post', () => {
   const agentPosts = async () =>
     (
-      await agentMessages().find({ sessionId: 'channel', userId: 'channel-owner' }).toArray()
+      await agentMessages().find({ sessionId: 'channel', userId: 'agent-a-owner' }).toArray()
     ).filter(
       (message) => (message.metadata as MessageMetadata | undefined)?.sender.type === 'agent',
     )

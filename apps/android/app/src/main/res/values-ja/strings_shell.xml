@@ -3,17 +3,13 @@
     <string name="shell_close">閉じる</string>
     <string name="shell_save">保存</string>
     <string name="shell_retry">再試行</string>
-    <string name="shell_search">検索</string>
     <string name="shell_profile">プロフィール</string>
     <string name="shell_page_bots">ボット</string>
     <string name="shell_page_inbox">受信トレイ</string>
-    <string name="shell_page_runtimes">ランタイム</string>
     <string name="shell_page_connectors">コネクタ</string>
     <string name="shell_page_unavailable">ページを利用できません</string>
     <string name="shell_page_gone">このページはモバイルアプリでは利用できなくなりました。</string>
     <string name="shell_back_to_tasks">タスクに戻る</string>
-    <string name="shell_expanded">展開済み</string>
-    <string name="shell_collapsed">折りたたみ済み</string>
     <string name="shell_inbox_badge">受信トレイに %1$d 件</string>
     <string name="shell_start_new_task">新しいタスクを開始</string>
     <string name="shell_choose_workspace">チームを選択または設定して始めましょう。</string>
