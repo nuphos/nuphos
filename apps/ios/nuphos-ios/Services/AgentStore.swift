@@ -68,6 +68,8 @@ final class AgentStore {
         let listed = Dictionary(channels.map { ($0.sessionId, $0.messageCount) }, uniquingKeysWith: { a, _ in a })
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
         bots = botPage.conversations
+        // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
+        if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
         // A chat the device keeps, which the list now shows has new posts, is read now:

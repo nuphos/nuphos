@@ -217,8 +217,9 @@ private final class ShareModel {
             await store.loadChannels()
             self.store = store
             error = nil
-            let suggestedBot = BotShareSuggestions.botId(for: suggested, bots: store.bots, chats: store.channels)
-            bot = bots.first { $0.sessionId == suggestedBot } ?? bot ?? bots.first
+            let destination = BotShareSuggestions.destination(
+                for: suggested, current: bot?.sessionId, bots: bots, chats: store.channels)
+            bot = bots.first { $0.sessionId == destination }
             picking = bot == nil
         } catch { self.error = error.localizedDescription }
     }
