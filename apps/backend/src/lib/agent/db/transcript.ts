@@ -45,6 +45,7 @@ function conversationShell(data: ConversationTranscriptSync) {
     runtimeLabel: data.runtimeLabel,
     parentSessionId: data.parentSessionId,
     webhookId: data.webhookId,
+    workspace: data.workspace,
   })
 }
 

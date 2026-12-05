@@ -6,6 +6,8 @@ import { afterEach, test } from 'node:test'
 
 import { readAgentUsage, readClaudeTokenUsage } from './agent-cli-usage.ts'
 
+type FetchInput = string | URL | Request
+
 const realFetch = globalThis.fetch
 
 afterEach(() => {
@@ -22,7 +24,7 @@ function homeWith(file: string, contents: unknown): string {
 }
 
 function stubFetch(handler: (url: string, headers: Record<string, string>) => Response) {
-  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) =>
+  globalThis.fetch = ((input: FetchInput, init?: RequestInit) =>
     Promise.resolve(
       handler(String(input), (init?.headers ?? {}) as Record<string, string>),
     )) as typeof fetch
@@ -117,6 +119,66 @@ test('an explicit config directory wins over the home default', async () => {
   } finally {
     rmSync(home, { recursive: true, force: true })
     rmSync(elsewhere, { recursive: true, force: true })
+  }
+})
+
+test('asks Cursor with the CLI sign-in and reports its body', async () => {
+  const file = '.config/cursor/auth.json'
+  const home = homeWith(process.platform === 'darwin' ? '.cursor/auth.json' : file, {
+    accessToken: 'cursor-local',
+  })
+  let seen: { url?: string; headers?: Record<string, string> } = {}
+
+  globalThis.fetch = ((input: FetchInput, init?: RequestInit) => {
+    seen = { url: String(input), headers: init?.headers as Record<string, string> }
+    assert.equal(init?.method, 'POST')
+
+    return Promise.resolve(Response.json({ planUsage: { totalPercentUsed: 41.5 } }))
+  }) as typeof fetch
+  try {
+    assert.deepEqual(await readAgentUsage('cursor', { HOME: home }), {
+      planUsage: { totalPercentUsed: 41.5 },
+    })
+    assert.equal(
+      seen.url,
+      'https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage',
+    )
+    assert.equal(seen.headers?.authorization, 'Bearer cursor-local')
+    assert.equal(seen.headers?.['connect-protocol-version'], '1')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+const CODEBUDDY_FILE = `${process.platform === 'darwin' ? 'Library/Application Support' : '.local/share'}/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`
+
+const codebuddySignIn = (domain: string) =>
+  homeWith(CODEBUDDY_FILE, { auth: { accessToken: 'cb-local', domain }, account: { uid: 'u1' } })
+
+test('asks CodeBuddy on the site its sign-in names, and nowhere else', async () => {
+  const home = codebuddySignIn('www.codebuddy.ai')
+  const evil = codebuddySignIn('codebuddy.ai.evil.example')
+  let seen: { url?: string; headers?: Record<string, string> } = {}
+
+  globalThis.fetch = ((input: FetchInput, init?: RequestInit) => {
+    seen = { url: String(input), headers: init?.headers as Record<string, string> }
+
+    return Promise.resolve(Response.json({ code: 0, data: { Packages: [] } }))
+  }) as typeof fetch
+  try {
+    assert.deepEqual(await readAgentUsage('codebuddy', { HOME: home }), {
+      code: 0,
+      data: { Packages: [] },
+    })
+    assert.equal(seen.url, 'https://www.codebuddy.ai/billing/meter/get-user-resource-summary')
+    assert.equal(seen.headers?.authorization, 'Bearer cb-local')
+    assert.equal(seen.headers?.['x-user-id'], 'u1')
+    seen = {}
+    assert.equal(await readAgentUsage('codebuddy', { HOME: evil }), undefined)
+    assert.equal(seen.url, undefined)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+    rmSync(evil, { recursive: true, force: true })
   }
 })
 
@@ -282,5 +344,111 @@ test('the one-year token file is read before the login, until it lapses', async 
   } finally {
     rmSync(live, { recursive: true, force: true })
     rmSync(lapsed, { recursive: true, force: true })
+  }
+})
+
+test("reads Hermes's own usage windows and reports nothing when it fails", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'usage-hermes-'))
+  const bin = path.join(dir, 'hermes')
+  const script = (body: string) =>
+    writeFileSync(bin, `#!${process.execPath}\n${body}\n`, { mode: 0o755 })
+
+  try {
+    script(
+      "console.log(JSON.stringify({ args: process.argv.slice(2), windows: [{ label: 'Weekly', used_percent: 12, resets_at: null }] }))",
+    )
+    assert.deepEqual(await readAgentUsage('hermes', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }), {
+      args: ['usage', '--json'],
+      windows: [{ label: 'Weekly', used_percent: 12, resets_at: null }],
+    })
+    script('process.exit(1)')
+    assert.equal(
+      await readAgentUsage('hermes', { HOME: dir, NUPHOS_AGENT_EXECUTABLE: bin }),
+      undefined,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('reads DeepSeek Harness usage on an OpenCode Go key only', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'usage-dsh-'))
+  const seen: { url?: string; auth?: string } = {}
+
+  mkdirSync(path.join(home, '.dsh'))
+  stubFetch((url, headers) => {
+    seen.url = url
+    seen.auth = headers.authorization
+
+    return Response.json({
+      usage: {
+        rolling: { percent: 40, resetsAt: '2026-12-04T18:00:00Z' },
+        weekly: { percent: 7 },
+      },
+    })
+  })
+  try {
+    writeFileSync(
+      path.join(home, '.dsh', '.credentials.yaml'),
+      'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-d\n',
+    )
+    assert.equal(await readAgentUsage('dsh', { HOME: home }), undefined)
+    assert.equal(seen.url, undefined)
+
+    writeFileSync(
+      path.join(home, '.dsh', '.credentials.yaml'),
+      'version: 1\nrefs:\n  OPENCODE_API_KEY: "oc-key"\n',
+    )
+    assert.deepEqual(await readAgentUsage('dsh', { HOME: home }), {
+      usage: {
+        rolling: { percent: 40, resetsAt: '2026-12-04T18:00:00Z' },
+        weekly: { percent: 7 },
+      },
+    })
+    assert.equal(seen.url, 'https://opencode.ai/zen/go/v1/usage')
+    assert.equal(seen.auth, 'Bearer oc-key')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("reads Pi's usage from the subscription its default provider is signed in to", async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'usage-pi-'))
+  const dir = path.join(home, '.pi', 'agent')
+  const seen: { url?: string; account?: string } = {}
+  const sign = (settings: unknown, auth: unknown) => {
+    writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(settings))
+    writeFileSync(path.join(dir, 'auth.json'), JSON.stringify(auth))
+  }
+
+  mkdirSync(dir, { recursive: true })
+  stubFetch((url, headers) => {
+    seen.url = url
+    seen.account = headers['chatgpt-account-id']
+
+    return Response.json({ plan_type: 'plus' })
+  })
+  try {
+    sign(
+      { defaultProvider: 'openai-codex' },
+      { 'openai-codex': { type: 'oauth', access: 'tok', accountId: 'acct' } },
+    )
+    assert.deepEqual(await readAgentUsage('pi', { HOME: home }), {
+      via: 'openai-codex',
+      usage: { plan_type: 'plus' },
+    })
+    assert.equal(seen.url, 'https://chatgpt.com/backend-api/wham/usage')
+    assert.equal(seen.account, 'acct')
+
+    sign({ defaultProvider: 'anthropic' }, { anthropic: { type: 'oauth', access: 'tok' } })
+    assert.equal((await readAgentUsage('pi', { HOME: home })) !== undefined, true)
+    assert.equal(seen.url, 'https://api.anthropic.com/api/oauth/usage')
+
+    seen.url = undefined
+    sign({ defaultProvider: 'openai' }, { openai: { type: 'api_key', key: 'sk' } })
+    assert.equal(await readAgentUsage('pi', { HOME: home }), undefined)
+    assert.equal(seen.url, undefined)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
   }
 })

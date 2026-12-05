@@ -764,7 +764,7 @@ private fun Modifier.arrival(new: Boolean): Modifier {
  * height when empty: a list skips an empty first item, and that would read as being away from the end.
  */
 @Composable
-private fun TypingSlot(agents: List<ChannelAgent>) {
+internal fun TypingSlot(agents: List<ChannelAgent>) {
     var leaving by remember { mutableStateOf(agents) }
     SideEffect { if (agents.isNotEmpty()) leaving = agents }
     Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
@@ -772,7 +772,7 @@ private fun TypingSlot(agents: List<ChannelAgent>) {
             visible = agents.isNotEmpty(),
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top) + scaleIn(initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top) + scaleOut(targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
-        ) { TypingRow(agents.ifEmpty { leaving }) }
+        ) { TypingRow(agents.ifEmpty { leaving }, open = agents.isNotEmpty()) }
     }
 }
 
@@ -782,20 +782,27 @@ private fun TypingSlot(agents: List<ChannelAgent>) {
  * Several at once are named instead: one step cannot speak for all of them.
  */
 @Composable
-private fun TypingRow(agents: List<ChannelAgent>) {
+private fun TypingRow(agents: List<ChannelAgent>, open: Boolean) {
     val store = LocalAgentStore.current
     val names = agents.map { agent -> agent.title.ifBlank { stringResource(R.string.chats_bot) } }
     val crew = agents.joinToString(" ") { it.sessionId }
     // The last words and whose they were, so a step that describes nothing leaves them standing.
     // A crew that changed is another speaker, and its sentence is not theirs to go on saying.
     var held by remember { mutableStateOf("" to "") }
+    // A line that closed forgets its words, as on Desktop. The row stays composed while it leaves, so a
+    // turn that starts before it has gone would otherwise begin with the last turn's words.
+    var closed by remember { mutableStateOf(false) }
+    val previous = if (held.first == crew && !(open && closed)) held.second else ""
     val words = when {
         names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
         names.size == 2 -> stringResource(R.string.chats_working_two, names[0], names[1])
-        else -> RuntimeObservation.heldWords(if (held.first == crew) held.second else "",
+        else -> RuntimeObservation.heldWords(previous,
             agents.firstOrNull()?.let { store.agentRuntime(it.sessionId) }, open = agents.size == 1)
     }
-    SideEffect { if (held != crew to words) held = crew to words }
+    SideEffect {
+        if (held != crew to words) held = crew to words
+        if (closed == open) closed = !open
+    }
     // Named for who is at work rather than for the step, which changes every few seconds.
     val label = if (names.size == 1) stringResource(R.string.chats_is_thinking, names[0]) else words
     val faces = agents.map { ChatFace(it.sessionId, it.title, agent = ChatFace.Agent(it.avatar, it.provider, it.avatarBackground)) }

@@ -49,6 +49,7 @@ export async function attachRuntimeTunnel(
   let lastFrameAt = Date.now()
   let lastEchoAt = lastFrameAt
   let presenceAt = 0
+  let steadyAt = Infinity // When this tunnel counts as steady, until it is told so once.
   let ended = false
   let heartbeat: ReturnType<typeof setInterval> | undefined
   let unsubscribe = () => {}
@@ -72,7 +73,9 @@ export async function attachRuntimeTunnel(
           channel,
           JSON.stringify({ t: 'supersede', conn, previous } satisfies HolderMessage),
         )
-      if (!ended) deps.connectionChanged?.(userId, deviceId, true)
+      if (ended) return
+      deps.connectionChanged?.(userId, deviceId, true)
+      steadyAt = Date.now() + 3 * heartbeatMs
     })
 
     return claimed
@@ -204,6 +207,11 @@ export async function attachRuntimeTunnel(
       deps.bus.reconnect?.()
 
       return shut(TUNNEL_CLOSE_IDLE, 'Device channel unavailable')
+    }
+    // A dark wake's tunnel falls silent in seconds; only one still answering can run agents.
+    if (Date.now() >= steadyAt && Date.now() - lastFrameAt < 2 * heartbeatMs) {
+      steadyAt = Infinity
+      deps.connectionSteady?.(userId, deviceId)
     }
     // Saying how often lets the computer time out a silent tunnel in step with these pings.
     connection.send({ t: 'ping', every: heartbeatMs })

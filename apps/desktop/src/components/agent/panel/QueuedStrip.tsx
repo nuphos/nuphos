@@ -1,4 +1,13 @@
-import { Ban, CornerDownRight, Hourglass, ListPlus, LoaderCircle, X } from 'lucide-react'
+import {
+  Ban,
+  CircleAlert,
+  CornerDownRight,
+  Hourglass,
+  ListPlus,
+  LoaderCircle,
+  RotateCw,
+  X,
+} from 'lucide-react'
 
 import { t } from '../../../i18n'
 
@@ -14,12 +23,15 @@ export function QueuedStrip({
   items,
   onRemove,
   onSteer,
+  onRetry,
   canSteer = false,
   approval,
 }: {
   items: QueuedMessage[]
   onRemove: (queuedId: string) => void
   onSteer: (queuedId: string) => void
+  /** Send a message that was not sent again. */
+  onRetry?: (item: QueuedMessage) => void
   canSteer?: boolean
   /** On a teammate's computer shared at "Ask me first": these wait for its owner, or were
    *  declined; or they wait for someone this person asked to sign the agent in. Said here,
@@ -56,16 +68,32 @@ export function QueuedStrip({
               className="group flex items-center gap-2 rounded-lg border border-line-control/80 bg-state-selected px-2.5 py-1.5"
               title={label}
             >
-              <ListPlus className="h-3.5 w-3.5 flex-shrink-0 text-tertiary" strokeWidth={2} />
+              {item.failed ? (
+                <CircleAlert
+                  aria-hidden
+                  className="h-3.5 w-3.5 flex-shrink-0 text-error"
+                  strokeWidth={2}
+                />
+              ) : (
+                <ListPlus className="h-3.5 w-3.5 flex-shrink-0 text-tertiary" strokeWidth={2} />
+              )}
               <span className="flex-shrink-0 text-[11px] tabular-nums text-tertiary">
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[12.5px] text-secondary">{label}</div>
                 <div className="flex flex-wrap gap-x-2 text-[11px] text-tertiary">
-                  <span>
-                    {approval?.status === 'pending' ? t('Waiting') : t('Runs after the turn ahead')}
-                  </span>
+                  {item.failed ? (
+                    <span role="status" className="text-error">
+                      {t('Your message was not sent: {reason}', { reason: item.failed })}
+                    </span>
+                  ) : (
+                    <span>
+                      {approval?.status === 'pending'
+                        ? t('Waiting')
+                        : t('Runs after the turn ahead')}
+                    </span>
+                  )}
                   {item.filePaths.length > 0 && (
                     <span>
                       {item.filePaths.length > 1
@@ -75,20 +103,32 @@ export function QueuedStrip({
                   )}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => onSteer(item.id)}
-                disabled={item.steering || !canSteer}
-                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded text-tertiary transition-colors enabled:hover:bg-state-hover enabled:hover:text-main disabled:opacity-40"
-                title={t('Send into the running turn')}
-                aria-label={t('Send into the running turn')}
-              >
-                {item.steering ? (
-                  <LoaderCircle className="h-3 w-3 animate-spin" strokeWidth={2.2} />
-                ) : (
-                  <CornerDownRight className="h-3 w-3" strokeWidth={2.2} />
-                )}
-              </button>
+              {item.failed ? (
+                <button
+                  type="button"
+                  onClick={() => onRetry?.(item)}
+                  className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-state-hover hover:text-main"
+                  title={t('Retry')}
+                  aria-label={t('Retry')}
+                >
+                  <RotateCw className="h-3 w-3" strokeWidth={2.2} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSteer(item.id)}
+                  disabled={item.steering || !canSteer}
+                  className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded text-tertiary transition-colors enabled:hover:bg-state-hover enabled:hover:text-main disabled:opacity-40"
+                  title={t('Send into the running turn')}
+                  aria-label={t('Send into the running turn')}
+                >
+                  {item.steering ? (
+                    <LoaderCircle className="h-3 w-3 animate-spin" strokeWidth={2.2} />
+                  ) : (
+                    <CornerDownRight className="h-3 w-3" strokeWidth={2.2} />
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onRemove(item.id)}

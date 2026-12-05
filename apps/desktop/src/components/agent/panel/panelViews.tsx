@@ -143,6 +143,12 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
       onRemove={(queuedId) => void removeQueued(shown.id, queuedId)}
       onMoveUp={(queuedId) => void moveQueuedUp(shown.id, queuedId)}
       onSteer={(queuedId) => void steerQueued(shown.id, queuedId)}
+      onRetry={(item) => {
+        // The request may have reached the server, so take it back before sending again.
+        void removeQueued(shown.id, item.id).then((gone) => {
+          if (gone) sendInActive(item.text, item.filePaths, item.turnKind)
+        })
+      }}
     />
   )
 

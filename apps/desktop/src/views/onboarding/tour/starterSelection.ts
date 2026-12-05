@@ -1,4 +1,4 @@
-import type { AgentCliStatus } from '../../../api/device-types.ts'
+import type { AgentCliStatus, LocalRuntimeState } from '../../../api/device-types.ts'
 import type { LocalAgentProvider } from '../../../api/local-agent-providers.ts'
 import type { RuntimeInstance } from '../../../types/runtime.ts'
 
@@ -59,6 +59,18 @@ export function plannedLocalProvider(
       return status?.installed === true && status.loggedIn !== false
     }) ?? null
   )
+}
+
+/** This computer's device when the first Bot starts on one of its runtimes, else nothing. */
+export function localStarterDevice(
+  state: LocalRuntimeState | null | undefined,
+): string | undefined {
+  // Off in a development window on Nuphos Cloud, which never registers this computer there.
+  const deviceId = state?.detectionDisabled ? undefined : state?.deviceId
+
+  return deviceId && plannedLocalProvider((provider) => state?.agents[provider].cli)
+    ? deviceId
+    : undefined
 }
 
 /** The planned runtime is not usable here yet after the wait; Retry looks again. */
