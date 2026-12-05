@@ -93,6 +93,7 @@
     <string name="convtext_minutes_ago">%1$d 分钟前</string>
     <string name="convtext_hours_ago">%1$d 小时前</string>
     <string name="convtext_yesterday_at">昨天 %1$s</string>
+    <string name="convtext_yesterday">昨天</string>
     <string name="convtext_two_days_ago_at">2 天前 %1$s</string>
     <string name="convtext_time_day">%1$s，%2$s</string>
     <string name="convtext_time_date">%1$s %2$s</string>
