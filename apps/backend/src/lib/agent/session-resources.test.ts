@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb'
 
 import { invalidateInstallationToken } from '@/lib/byos/github'
 import { sessionResourceToolModule } from '@/lib/claude-code-preview/preview-tools/session-resources'
+import { runtimeGone } from '@/lib/claude-code-preview/runtime-refusal'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useByosAccount } from '@/lib/test/doubles/byos-account'
 import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
@@ -45,6 +46,8 @@ let draft = false
 /** What GitHub answers for the pull request itself, when a test overrides it. */
 let pullFailure: Response | undefined
 let turns: unknown[][] = []
+/** What the conversation turn fails with, when a test makes it fail. */
+let turnError: unknown
 
 useIdentity({ getTeamMembership: async () => (membership ? { role: 'MEMBER' } : null) })
 useByosAccount({
@@ -70,6 +73,7 @@ useAgentDb({
 useConversationTurn({
   executeConversationTurn: async (...args: unknown[]) => {
     turns.push(args)
+    if (turnError) throw turnError
   },
 })
 useGithubAppAuth({ generateAppJwt: () => 'test-jwt' })
@@ -114,6 +118,7 @@ beforeEach(() => {
   draft = false
   pullFailure = undefined
   turns = []
+  turnError = undefined
   membership = true
   connected = true
   updates = []
@@ -399,4 +404,32 @@ test('a GitHub event still wakes the conversation when GitHub cannot be read', a
   expect(turns).toHaveLength(1)
   // The webhook already stored what changed; the wakeup reads nothing more from GitHub.
   expect(lookupCount).toBe(0)
+})
+test('a GitHub event for a conversation whose runtime is gone unlinks it and tells the owner once', async () => {
+  turnError = runtimeGone()
+  const nudges: { userIds: string[] }[] = []
+  const notify = (userIds: string[], push: object) => {
+    nudges.push({ userIds, ...push })
+  }
+
+  await executeResourceTurn(delivery, notify)
+
+  expect(conversation.linkedResources).toEqual([])
+  expect(nudges).toMatchObject([
+    {
+      userIds: ['owner'],
+      sessionId: 'session',
+      title: 'GitHub updates stopped',
+      body: expect.stringContaining('Move this conversation to another runtime'),
+    },
+  ])
+  // The next event finds nothing linked, so it neither runs nor alerts again.
+  await executeResourceTurn({ ...delivery, messageId: 'next' }, notify)
+  expect(turns).toHaveLength(1)
+  expect(nudges).toHaveLength(1)
+})
+test('any other turn failure still fails the job and keeps the link', async () => {
+  turnError = new Error('model at capacity')
+  await expect(executeResourceTurn(delivery, () => {})).rejects.toThrow('model at capacity')
+  expect(conversation.linkedResources).toEqual([resource])
 })
