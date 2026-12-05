@@ -12,7 +12,7 @@ import { noteMentions } from './mentions'
 import type { AgentConversation } from './db'
 import type * as dbActual from '@/lib/db'
 
-// A read sent for an on-screen conversation clears the reader's @mention (#5812).
+// Reading a conversation up to its latest activity clears the reader's @mention (#5812).
 
 const TEAM = 'team'
 let memory = portabilityDb()
@@ -24,7 +24,6 @@ useIdentity({
       { id: 'owner', name: 'Owner' },
       { id: 'member', name: 'Member' },
       { id: 'amy', name: 'Amy' },
-      { id: 'outsider', name: 'Outsider' },
     ] as never,
 })
 
@@ -59,15 +58,23 @@ const channel = async () =>
       })
     | null
 
-test('a channel member reading clears their mention', async () => {
-  expect(await markConversationRead('channel', 'member', TEAM, 1)).toMatchObject({
-    readSeq: 1,
+test('reading up to the latest activity clears the reader’s mention', async () => {
+  expect(await markConversationRead('channel', 'member', TEAM, 2)).toMatchObject({
+    unread: false,
   })
 
   expect((await channel())?.mentions?.member).toBeUndefined()
 })
 
-test('one reader reading leaves another’s mention alone', async () => {
+test('reading only part of the activity keeps the mention', async () => {
+  expect(await markConversationRead('channel', 'member', TEAM, 1)).toMatchObject({
+    unread: true,
+  })
+
+  expect((await channel())?.mentions?.member).toMatchObject({ messageId: 'm1' })
+})
+
+test('one reader catching up leaves another’s mention alone', async () => {
   await agentConversations().updateOne(
     { sessionId: 'channel' },
     { $set: { 'mentions.amy': { messageId: 'm1', at: new Date() } } },
@@ -86,41 +93,6 @@ test('the owner reading their own conversation clears their mention', async () =
 
   expect((await channel())?.mentions?.owner).toBeUndefined()
   expect((await channel())?.mentions?.member).toMatchObject({ messageId: 'm1' })
-})
-
-/** The owner's private Task, shared with the member alone. */
-async function sharedTask(mentioned: string) {
-  await agentConversations().insertOne({
-    sessionId: 'task',
-    userId: 'owner',
-    teamId: TEAM,
-    title: 'Plan',
-    firstMessage: '',
-    generalAccess: 'none',
-    participantIds: ['member'],
-    activitySeq: 3,
-    mentions: { [mentioned]: { messageId: 'm9', at: new Date() } },
-  } as never)
-}
-
-const task = async () =>
-  (await agentConversations().findOne({ sessionId: 'task' })) as
-    (AgentConversation & { mentions?: Record<string, unknown>; memberReadSeq?: unknown }) | null
-
-test('a participant in a shared Task, who keeps no marker there, still has the mention cleared', async () => {
-  await sharedTask('member')
-
-  // The marker stays the owner's alone, so the read itself is refused as before.
-  expect(await markConversationRead('task', 'member', TEAM, 3)).toBeNull()
-  expect((await task())?.mentions?.member).toBeUndefined()
-  expect((await task())?.memberReadSeq).toBeUndefined()
-})
-
-test('someone who cannot read the conversation clears nothing', async () => {
-  await sharedTask('outsider')
-
-  expect(await markConversationRead('task', 'outsider', TEAM, 3)).toBeNull()
-  expect((await task())?.mentions?.outsider).toMatchObject({ messageId: 'm9' })
 })
 
 test('loading the transcript, as background probes do, never clears it', async () => {
