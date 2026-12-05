@@ -202,8 +202,18 @@ export type AgentMessage = {
   metadata?: MessageMetadata
   origin?: AgentMessageOrigin
   feedback?: AgentMessageFeedback
+  /** Emoji reactions, one per emoji and reactor. Never a rating, an approval or a wake. */
+  reactions?: AgentMessageReaction[]
   createdAt: Date
   updatedAt: Date
+}
+
+// One person's or agent's emoji on a message. Apart from `feedback`: a 👍
+// here is not a rating, and the rating is never shown to the agent.
+export type AgentMessageReaction = {
+  emoji: string
+  by: { type: 'user' | 'agent'; id: string; name: string }
+  at: Date
 }
 
 // Viewer reaction to an assistant message. One feedback per message — a later

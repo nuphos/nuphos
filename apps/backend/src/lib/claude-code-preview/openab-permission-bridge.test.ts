@@ -557,6 +557,11 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     },
     // Reading that tool's schema first, which runs nothing, is how it gets to call it.
     { title: 'Run mcp_nuphos-tools_nuphos_tool', rawInput: { tool: 'channel_post' } },
+    // Reacting to a post in the channel that woke it, in place of an acknowledgement.
+    {
+      title: 'mcp__nuphos-tools__message_react',
+      rawInput: { channelId: 'woke-1', messageId: 'm-1', emoji: '👀', action: 'add' },
+    },
   ])('runs $title without asking', async (call) => {
     const { outcome, frames } = ask({ toolCallId: 'read-1', ...call })
 
@@ -573,6 +578,15 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     { title: 'mcp__nuphos-tools__memory_get', rawInput: { query: 'q' } },
     // Posting anywhere but the channel that woke the turn still needs a person.
     { title: 'mcp__nuphos-tools__channel_post', rawInput: { channelId: 'other-2', text: 'hi' } },
+    // Reacting in another channel, or in the Bot's own conversation, still needs a person too.
+    {
+      title: 'mcp__nuphos-tools__message_react',
+      rawInput: { channelId: 'other-2', messageId: 'm-1', emoji: '👀', action: 'add' },
+    },
+    {
+      title: 'mcp__nuphos-tools__message_react',
+      rawInput: { messageId: 'm-1', emoji: '👀', action: 'add' },
+    },
     // A dispatched call is read as the tool it runs, this one to another channel.
     {
       title: 'Run mcp_nuphos-tools_nuphos_tool',
