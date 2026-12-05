@@ -206,6 +206,13 @@ export type WindowAgentApi = AgentDecisionApi & {
     comment?: string
     teamId?: string
   }): Promise<void>
+  agentSetMessageReaction(args: {
+    sessionId: string
+    messageId: string
+    emoji: string
+    add: boolean
+    teamId?: string
+  }): Promise<void>
   agentListMemories(
     cursor?: string,
     limit?: number,
