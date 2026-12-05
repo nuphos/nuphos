@@ -195,7 +195,8 @@ export async function withChannelPosts<
      * Marks the posts read; what it returns takes that back. Given the messages
      * of a turn a restart or a refusal cut off, it leaves read each channel the
      * agent posted in since, as that came after its answer (#5554), and returns
-     * those messages without that channel's wake.
+     * those messages without that channel's wake. A channel it cannot look in
+     * counts as unanswered, so its wake is asked again rather than lost.
      */
     markRead: async () => {
       for (const [channel, , upTo] of read)
@@ -205,13 +206,31 @@ export async function withChannelPosts<
         const answered = new Set<string>()
 
         for (const [channel, from, upTo, count] of read)
-          if (cutOff.length > 0 && (await postedSince(channel, agentSessionId, count)))
+          if (cutOff.length > 0 && (await answeredSince(channel, agentSessionId, count)))
             answered.add(channel.sessionId)
           else await unmarkChannelRead(channel.sessionId, agentSessionId, from, upTo)
 
         return cutOff.filter((message) => !answered.has(channelIdOf(message) ?? ''))
       }
     },
+  }
+}
+
+/** postedSince, where a failed lookup counts as no answer. */
+async function answeredSince(
+  channel: AgentConversation,
+  agentSessionId: string,
+  count: number,
+): Promise<boolean> {
+  try {
+    return await postedSince(channel, agentSessionId, count)
+  } catch (error) {
+    logError('agent.channel.wake_reply_lookup_failed', error, {
+      channel_id: channel.sessionId,
+      session_id: agentSessionId,
+    })
+
+    return false
   }
 }
 
