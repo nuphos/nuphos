@@ -104,7 +104,7 @@ export function ChannelPane({
     teamId,
     bot,
     botOwned,
-    detail?.questionsBotId,
+    detail?.questionsBotId ?? bot,
     onOpenSession,
     !messages.length,
   )

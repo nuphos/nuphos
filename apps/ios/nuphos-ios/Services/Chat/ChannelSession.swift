@@ -194,7 +194,7 @@ final class ChannelSession {
         if let title = detail.title, !title.isEmpty { self.title = title }
         faces = detail.faces
         botId = detail.botId
-        questionsBotId = detail.questionsBotId
+        questionsBotId = detail.questionsBotId ?? detail.botId
         revision = detail.channelRevision
         loadError = nil
         loaded = true

@@ -425,7 +425,7 @@ class ChannelSession(
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces
         botId = detail.botId
-        questionsBotId = detail.questionsBotId
+        questionsBotId = detail.questionsBotId ?: detail.botId
         if (fresh) {
             noteActivity(detail)
             revision = stamp(detail)
