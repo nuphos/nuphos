@@ -78,7 +78,7 @@ pub enum StreamEvent {
 
 impl Api {
     pub fn new(base: String, token: String) -> Self {
-        Api { base, token, http: reqwest::Client::new() }
+        Api { base, token, http: crate::tls::client() }
     }
 
     async fn call(

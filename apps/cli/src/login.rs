@@ -63,7 +63,7 @@ fn hostname() -> String {
 /// Device sign-in (RFC 8628): show a code, wait while someone approves it on
 /// nuphos.ai, as themselves or as an agent, then keep the token it yields.
 async fn device_code(api_url: &str) -> Result<Session> {
-    let http = reqwest::Client::new();
+    let http = crate::tls::client();
     let started: Value = http
         .post(format!("{api_url}/auth/device"))
         .json(&json!({ "clientName": hostname() }))
@@ -229,7 +229,7 @@ async fn browser(api_url: &str) -> Result<Session> {
     let code_verifier = random(48);
     let code_challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(code_verifier.as_bytes()));
 
-    let http = reqwest::Client::new();
+    let http = crate::tls::client();
     let registered: Value = http
         .post(format!("{api_url}/auth/native/session"))
         .json(&json!({
