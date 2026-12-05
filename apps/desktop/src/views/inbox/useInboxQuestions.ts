@@ -31,6 +31,13 @@ export function useInboxQuestions(
     onDevice,
     (conversation) =>
       botAbove(conversation, byId, (row) => isBotRow(row, picks.get(row.sessionId))),
-    { snoozed, approvals: { conversations: chats, states } },
+    {
+      snoozed,
+      approvals: {
+        // Only a Bot's approvals are answered from outside its panel.
+        conversations: chats.filter((row) => isBotRow(row, picks.get(row.sessionId))),
+        states,
+      },
+    },
   )
 }

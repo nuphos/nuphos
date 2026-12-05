@@ -5,6 +5,7 @@ import { parseAtlasError } from '../../api/errors.ts'
 import { api } from '../../api.ts'
 import { cardReplyId } from '../../components/agent/panel/replyTarget.ts'
 import { useAgentSessions } from '../../components/sidebar/agentSessions.ts'
+import { useAgentAvatarPicks, isBotRow } from '../../lib/agentAvatarChoices.ts'
 import { useAgentRuntimeStates } from '../../lib/agentRuntimeStates.ts'
 import { refreshInputRequests } from '../../lib/inputRequestRefresh.ts'
 
@@ -234,6 +235,7 @@ export function useInboxCount(teamId: string): number {
   const { data: listing, dataUpdatedAt } = useInboxListing(teamId, undefined, true)
   const onDevice = useAnsweredOnDevice()
   const chats = useAgentSessions(teamId).data
+  const picks = useAgentAvatarPicks()
   const states = useAgentRuntimeStates()
 
   // On every read, not only a changed one: an answer's hold can expire under the same listing.
@@ -242,7 +244,10 @@ export function useInboxCount(teamId: string): number {
   }, [listing, dataUpdatedAt])
 
   return listing
-    ? inboxCount(listing, onDevice, undefined, { conversations: chats ?? [], states })
+    ? inboxCount(listing, onDevice, undefined, {
+        conversations: (chats ?? []).filter((row) => isBotRow(row, picks.get(row.sessionId))),
+        states,
+      })
     : 0
 }
 
