@@ -63,7 +63,7 @@ test("a Task's Connect card in its Bot's chat selects in the Task, which changes
   const { createRoot } = await import('react-dom/client')
   const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
   const Chat = () => {
-    const { rows } = useBotChatQuestions('team', 'bot', true, noop, false)
+    const { rows } = useBotChatQuestions('team', 'bot', true, 'bot', noop, false)
 
     return createElement('div', null, ...rows.map((row) => row.node))
   }

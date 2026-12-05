@@ -46,6 +46,24 @@ export async function ownerBotChat(botId: string, owner: string): Promise<string
   return chats.length === 1 ? chats[0]!.sessionId : undefined
 }
 
+/**
+ * The Bot whose open questions this chat shows its viewer: set only on the chat `ownerBotChat`
+ * asks them in, named or not, so every client shows a card where its push opens.
+ */
+export async function questionsBotField(
+  chat: Pick<AgentConversation, 'sessionId' | 'kind' | 'userId' | 'agentSessionIds'>,
+  viewerId: string,
+): Promise<{ questionsBotId?: string }> {
+  const bot = chat.agentSessionIds?.length === 1 ? chat.agentSessionIds[0] : undefined
+
+  if (chat.kind !== 'channel' || chat.userId !== viewerId || !bot) return {}
+  const owner = (await getConversationBySessionId(bot))?.userId
+
+  return owner === viewerId && (await ownerBotChat(bot, owner)) === chat.sessionId
+    ? { questionsBotId: bot }
+    : {}
+}
+
 /** The person answering, as their posts name them. */
 export type Actor = { id: string; displayName: string; avatarURL?: string }
 
