@@ -5,6 +5,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
+import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
@@ -16,19 +17,43 @@ const caller = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 let member = true
 let reads = 0
 let writes = 0
+let online = true
+let defaultFails = false
+const placed: string[] = []
 
 useIdentity({
   authenticateToken: async () => ({ user: { id: caller } }),
   getTeamMembership: async (_user, team) => (team === teamId && member ? { role: 'MEMBER' } : null),
 })
 useRuntimeCatalog({
-  requireRuntimeInstance: async (_team, id) => ({
-    id,
-    provider: 'codex',
-    status: 'active',
-    kind: 'external',
-    label: 'Fixture agent',
-  }),
+  listRuntimeInstances: async () => [
+    {
+      id: 'paused-box',
+      provider: 'codex',
+      status: 'active',
+      kind: 'local',
+      local: { box: true, online: false },
+    },
+  ],
+  requireRuntimeInstance: async (_team, id) => {
+    placed.push(id)
+
+    return {
+      id,
+      provider: 'codex',
+      status: 'active',
+      kind: 'external',
+      label: 'Fixture agent',
+      ...(online ? {} : { local: { online: false } }),
+    }
+  },
+})
+useConversationChatRoute({
+  resolveNewConversationRuntime: async () => {
+    if (defaultFails) throw new Error('not set up')
+
+    return { agentRuntime: 'codex', runtimeId: 'default-box' }
+  },
 })
 useDb({
   db: () => ({
@@ -51,6 +76,9 @@ const app = new Hono().route('/agent', agent)
 app.onError(errorHandler)
 beforeEach(() => {
   member = true
+  online = true
+  defaultFails = false
+  placed.length = 0
   reads = 0
   writes = 0
 })
@@ -109,4 +137,47 @@ test('import auth does not gate sibling /agent routes such as device runtime tun
   shared.onError(errorHandler)
   expect((await shared.request('/agent/devices/d/runtime-tunnel')).status).toBe(200)
   expect((await shared.request('/agent/bot-imports/export-skill')).status).toBe(401)
+})
+
+test('a preview that names no runtime takes the one a new Bot would, even when it is offline', async () => {
+  online = false
+  const response = await app.request(`/agent/bot-imports/preview?teamId=${teamId}`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer fixture', 'content-type': 'application/zip' },
+    body: 'not a ZIP',
+  })
+
+  // Past the destination check: only the upload is refused.
+  expect(response.status).toBe(400)
+  expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+    'invalid_bot_bundle',
+  )
+  expect(placed).toEqual(['default-box'])
+})
+
+test('an apply still names the runtime its preview placed the import on', async () => {
+  const response = await app.request(`/agent/bot-imports/some-batch/apply?teamId=${teamId}`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer fixture', 'content-type': 'application/json' },
+    body: JSON.stringify({ botKeys: [], chatKeys: [], enableSchedules: false }),
+  })
+
+  expect(response.status).toBe(400)
+  expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+    'invalid_import_target',
+  )
+})
+
+test('with no default runtime a preview takes the paused Box, and nothing asks the person', async () => {
+  defaultFails = true
+  const response = await app.request(`/agent/bot-imports/preview?teamId=${teamId}`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer fixture', 'content-type': 'application/zip' },
+    body: 'not a ZIP',
+  })
+
+  expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+    'invalid_bot_bundle',
+  )
+  expect(placed).toEqual(['paused-box'])
 })

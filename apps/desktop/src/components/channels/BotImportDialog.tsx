@@ -2,7 +2,6 @@ import { useState } from 'react'
 
 import { api } from '../../api'
 import { t } from '../../i18n'
-import { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
 import { SetupReview } from './BotImportSetupReview'
@@ -19,7 +18,6 @@ export function BotImportDialog({
   onClose: () => void
   onOpen: (id: string) => void
 }) {
-  const runtimes = useNewConversationRuntime(teamId)
   const [preview, setPreview] = useState<BotImportPreview | null>(null)
   const [target, setTarget] = useState<BotImportTarget | null>(null)
   const [botKeys, setBotKeys] = useState<string[]>([])
@@ -28,7 +26,6 @@ export function BotImportDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(false)
-  const selected = runtimes.newConversationRuntime
   const server = new URL(window.api.apiUrlSync()).host
 
   const run = async (action: () => Promise<void>) => {
@@ -45,13 +42,11 @@ export function BotImportDialog({
 
   const choose = (newCopy = false) =>
     run(async () => {
-      if (!selected) throw new Error(t('Choose an available runtime first.'))
-      const picked = { teamId, runtimeId: selected.id, agentRuntime: selected.provider }
-      const next = await api.agentChooseBotImport(picked, newCopy)
+      const next = await api.agentChooseBotImport(target ?? { teamId }, newCopy)
 
       if (!next) return
       setPreview(next)
-      setTarget(picked)
+      setTarget({ teamId, ...next.target })
       setBotKeys(next.selection?.botKeys ?? next.manifest.bots.map((bot) => bot.key))
       setChatKeys(next.selection?.chatKeys ?? next.manifest.chats.map((chat) => chat.key))
       setEnableSchedules(next.selection?.enableSchedules ?? false)
@@ -101,9 +96,7 @@ export function BotImportDialog({
         )}
         {!preview && (
           <BotImportGuide
-            teamId={teamId}
             busy={busy}
-            runtimes={runtimes}
             server={server}
             onSave={() => void run(() => api.agentSaveGrokExportSkill())}
             onChoose={() => void choose()}
