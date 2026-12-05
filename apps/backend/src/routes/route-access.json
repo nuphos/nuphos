@@ -1075,5 +1075,9 @@
   "PUT /vault/items/:name": "user",
   "GET /agent/devices/:deviceId/agents/vault-tokens": "user",
   "PUT /agent/devices/:deviceId/agents/vault-token": "user",
-  "PUT /agent/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token": "user"
+  "PUT /agent/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token": "user",
+  "GET /agent/conversations/:sessionId/guest-chats": "user",
+  "GET /agent/conversations/:sessionId/guest-chats/:chatId": "user",
+  "GET /agent/team-directory": "user",
+  "PATCH /agent/conversations/:sessionId/visibility": "user"
 }
