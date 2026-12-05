@@ -1418,6 +1418,10 @@ final class ChatSession {
                     rejectUnadmittedSubmission(options.submission)
                     await adoptServerTranscript()
                     return .failed("This task changed elsewhere and was reloaded. Retry to send your message.")
+                // As with an expired stream frame: the run is gone, not failed, so the turn ends quietly.
+                case .streamNotResumable where isNativeRuntime:
+                    endedStreamId = options.streamId
+                    return .completed(sawTurnComplete: true, paused: nil)
                 default:
                     if case .streamNotResumable = conflict { endedStreamId = options.streamId }
                     // Only a send the server refused, never one it queued or already runs.
