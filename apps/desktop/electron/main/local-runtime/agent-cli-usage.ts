@@ -1,5 +1,4 @@
-import { execFile, spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
 import path from 'node:path'
 
 import { GROK_BILLING } from '../../../../backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
@@ -11,12 +10,10 @@ import type { LocalAgentProvider } from './providers.ts'
 
 const USAGE_TIMEOUT_MS = 10_000
 const MAX_USAGE_CHARS = 200_000
-// Hermes starts Python and reads its own credential pool before it asks.
-const CLI_TIMEOUT_MS = 20_000
 
 type UsageRequest = { url: string; headers: Record<string, string> }
 
-async function codexLoginRequest(
+async function codexUsageRequest(
   home: string,
   env: NodeJS.ProcessEnv,
 ): Promise<UsageRequest | null> {
@@ -24,18 +21,12 @@ async function codexLoginRequest(
   const tokens = auth?.tokens as { access_token?: unknown; account_id?: unknown } | undefined
 
   if (typeof tokens?.access_token !== 'string' || !tokens.access_token) return null
+  const account = typeof tokens.account_id === 'string' ? tokens.account_id : ''
 
-  return codexUsageRequest(
-    tokens.access_token,
-    typeof tokens.account_id === 'string' ? tokens.account_id : '',
-  )
-}
-
-function codexUsageRequest(token: string, account: string): UsageRequest {
   return {
     url: 'https://chatgpt.com/backend-api/wham/usage',
     headers: {
-      authorization: `Bearer ${token}`,
+      authorization: `Bearer ${tokens.access_token}`,
       ...(account ? { 'chatgpt-account-id': account } : {}),
     },
   }
@@ -50,13 +41,12 @@ async function claudeUsageRequest(
 
   if (typeof oauth?.accessToken !== 'string' || !oauth.accessToken) return null
 
-  return anthropicUsageRequest(oauth.accessToken)
-}
-
-function anthropicUsageRequest(token: string): UsageRequest {
   return {
     url: 'https://api.anthropic.com/api/oauth/usage',
-    headers: { authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' },
+    headers: {
+      authorization: `Bearer ${oauth.accessToken}`,
+      'anthropic-beta': 'oauth-2025-04-20',
+    },
   }
 }
 
@@ -68,7 +58,7 @@ function usageRequest(
 ): Promise<UsageRequest | null> {
   const home = homeOf(env)
 
-  if (provider === 'codex') return codexLoginRequest(home, env)
+  if (provider === 'codex') return codexUsageRequest(home, env)
   if (provider === 'claude-code') return claudeUsageRequest(home, env)
 
   return Promise.resolve(null)
@@ -105,68 +95,6 @@ process.stdout.write(JSON.stringify(await grokBilling(process.env.NUPHOS_AGENT_E
   })
 }
 
-/** A CLI that prints one JSON document for what it is asked; any failure reports nothing.
- *  Stdin is closed so a signed-out CLI cannot wait for a sign-in code. */
-function readCliJson(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<unknown> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      command,
-      args,
-      { env, timeout: CLI_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS, windowsHide: true },
-      (error, stdout) => {
-        try {
-          resolve(error ? undefined : (JSON.parse(stdout) as unknown))
-        } catch {
-          resolve(undefined)
-        }
-      },
-    )
-
-    child.stdin?.end()
-  })
-}
-
-/** DeepSeek Harness has a quota only on an OpenCode Go key, whose usage endpoint reports
- *  rolling, weekly and monthly percent used. A DeepSeek key or account is a money balance. */
-async function readDshUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
-  const file = path.join(homeOf(env), '.dsh', '.credentials.yaml')
-  const line = (await readFile(file, 'utf8').catch(() => ''))
-    .split('\n')
-    .map((text) => text.trim())
-    .find((text) => text.startsWith('OPENCODE_API_KEY:'))
-  const key = line
-    ?.slice('OPENCODE_API_KEY:'.length)
-    .trim()
-    .replace(/^["']|["']$/gu, '')
-
-  return fetchUsage(
-    key
-      ? { url: 'https://opencode.ai/zen/go/v1/usage', headers: { authorization: `Bearer ${key}` } }
-      : null,
-  )
-}
-
-/** Pi reads the subscription its default provider is signed in to; a key or any other
- *  provider has no quota to read. */
-async function readPiUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
-  const agentDir = path.join(homeOf(env), '.pi', 'agent')
-  const provider = (await readJson(path.join(agentDir, 'settings.json')))?.defaultProvider
-  const credential = (await readJson(path.join(agentDir, 'auth.json')))?.[String(provider)] as
-    { type?: unknown; access?: unknown; accountId?: unknown } | undefined
-
-  if (credential?.type !== 'oauth' || typeof credential.access !== 'string') return
-  const account = typeof credential.accountId === 'string' ? credential.accountId : ''
-  const request =
-    provider === 'anthropic'
-      ? anthropicUsageRequest(credential.access)
-      : provider === 'openai-codex'
-        ? codexUsageRequest(credential.access, account)
-        : null
-  const usage = await fetchUsage(request)
-
-  return usage === undefined ? undefined : { via: provider, usage }
-}
-
 /** Asks the provider what is left of this computer's own account. It runs here,
  *  not in Nuphos, because the credential is here — and because the rate limit it
  *  spends is this person's, not a shared one. Every failure reports nothing:
@@ -177,15 +105,8 @@ export async function readAgentUsage(
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
   if (provider === 'grok') return readGrokUsage(env)
-  if (provider === 'hermes')
-    return readCliJson(env.NUPHOS_AGENT_EXECUTABLE || 'hermes', ['usage', '--json'], env)
-  if (provider === 'dsh') return readDshUsage(env)
-  if (provider === 'pi') return readPiUsage(env)
+  const request = await usageRequest(provider, env)
 
-  return fetchUsage(await usageRequest(provider, env))
-}
-
-async function fetchUsage(request: UsageRequest | null): Promise<unknown> {
   if (!request) return
   try {
     const response = await fetch(request.url, {
