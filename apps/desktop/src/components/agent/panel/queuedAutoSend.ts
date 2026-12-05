@@ -81,7 +81,12 @@ export function syncQueued(
   const local = new Map((tab.queued ?? []).map((item) => [item.id, item]))
   const waiting = server
     .filter((item) => item.mine && !takenBack.has(item.id))
-    .map((item) => local.get(item.id) ?? { id: item.id, text: item.text, filePaths: [] })
+    .map((item) => {
+      // The server holds it, so it was sent after all (a request that threw can still arrive).
+      const { failed: _failed, ...held } = local.get(item.id) ?? { id: item.id, text: item.text, filePaths: [] }
+
+      return held
+    })
   const known = new Set(waiting.map((item) => item.id))
   // What still waits did not run, so it is not in the transcript (#5430). A turn
   // that took the head keeps it listed until the agent answers, unless the usage

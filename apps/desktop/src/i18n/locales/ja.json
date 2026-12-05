@@ -5686,6 +5686,7 @@
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "キー入力とクリックは {computer} に送られます。「完了しました」を選ぶと {bot} に戻します。",
   "Your message was not sent": "メッセージを送信できませんでした",
   "Your message was not sent. Send it again.": "メッセージを送信できませんでした。もう一度送信してください。",
+  "Your message was not sent: {reason}": "メッセージを送信できませんでした：{reason}",
   "Your own computer": "自分のコンピューター",
   "Your own skills in this team. Claude Code runtimes load them on your turns in your own Bots and tasks.": "このチーム内のあなた自身のスキルです。Claude Code ランタイムは、あなたのボットやタスクでのあなたのターンで読み込みます。",
   "Your own standing guidance for your Bots and tasks in this team. Nobody else in the team sees or receives it.": "このチームで自分のボットやタスクに与える常設の指示です。チームの他のメンバーには表示されず、適用もされません。",

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { followSideSend } from './agentEvents'
+import { retractTarget } from './composerRecall'
 import {
   failQueued,
   rememberDispatchedDraft,
@@ -61,4 +62,15 @@ test('a server sync keeps a message the server never held', () => {
     waitingMessages(synced).map((item) => item.failed),
     ['Not sent'],
   )
+})
+
+test('a message the server later lists is no longer marked not sent', () => {
+  const failed = failQueued(tab(), 'q1', 'Network error')
+  const synced = syncQueued(failed, [{ id: 'q1', mine: true, text: 'Check the deploy' }])
+
+  assert.equal(waitingMessages(synced)[0]?.failed, undefined)
+})
+
+test('Esc does not take back a message the server never held', () => {
+  assert.equal(retractTarget(failQueued({ ...tab(), streaming: false }, 'q1', 'Not sent')), null)
 })

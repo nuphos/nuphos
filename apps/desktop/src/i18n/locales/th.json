@@ -5686,6 +5686,7 @@
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "การกดแป้นและการคลิกของคุณจะส่งไปที่ {computer} เลือก เสร็จแล้ว เพื่อคืนให้ {bot}",
   "Your message was not sent": "ข้อความของคุณไม่ได้ถูกส่ง",
   "Your message was not sent. Send it again.": "ข้อความของคุณไม่ได้ถูกส่ง ส่งอีกครั้ง",
+  "Your message was not sent: {reason}": "ข้อความของคุณไม่ได้ถูกส่ง: {reason}",
   "Your own computer": "คอมพิวเตอร์ของคุณเอง",
   "Your own skills in this team. Claude Code runtimes load them on your turns in your own Bots and tasks.": "ทักษะของคุณเองในทีมนี้ รันไทม์ Claude Code จะโหลดทักษะเหล่านี้ในเทิร์นของคุณในบอทและงานของคุณเอง",
   "Your own standing guidance for your Bots and tasks in this team. Nobody else in the team sees or receives it.": "แนวทางถาวรของคุณเองสำหรับบอทและงานของคุณในทีมนี้ ไม่มีใครในทีมเห็นหรือได้รับ",

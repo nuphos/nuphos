@@ -5686,6 +5686,7 @@
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "Tus teclas y clics van a {computer}. Elige Ya terminé para devolvérsela a {bot}.",
   "Your message was not sent": "Tu mensaje no se envió",
   "Your message was not sent. Send it again.": "Tu mensaje no se envió. Vuelve a enviarlo.",
+  "Your message was not sent: {reason}": "Tu mensaje no se envió: {reason}",
   "Your own computer": "Tu propio ordenador",
   "Your own skills in this team. Claude Code runtimes load them on your turns in your own Bots and tasks.": "Tus propias habilidades en este equipo. Los entornos de ejecución de Claude Code las cargan en tus turnos en tus propios Bots y tareas.",
   "Your own standing guidance for your Bots and tasks in this team. Nobody else in the team sees or receives it.": "Tus propias indicaciones permanentes para tus Bots y tareas de este equipo. Nadie más del equipo las ve ni las recibe.",

@@ -5686,6 +5686,7 @@
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "Tombol dan klik Anda dikirim ke {computer}. Pilih Saya sudah selesai untuk mengembalikannya ke {bot}.",
   "Your message was not sent": "Pesan Anda tidak terkirim",
   "Your message was not sent. Send it again.": "Pesan Anda tidak terkirim. Kirim lagi.",
+  "Your message was not sent: {reason}": "Pesan Anda tidak terkirim: {reason}",
   "Your own computer": "Komputer Anda sendiri",
   "Your own skills in this team. Claude Code runtimes load them on your turns in your own Bots and tasks.": "Skill milik Anda sendiri di tim ini. Runtime Claude Code memuatnya pada giliran Anda di Bot dan tugas milik Anda sendiri.",
   "Your own standing guidance for your Bots and tasks in this team. Nobody else in the team sees or receives it.": "Panduan tetap Anda sendiri untuk Bot dan tugas Anda di tim ini. Tidak ada orang lain di tim yang melihat atau menerimanya.",

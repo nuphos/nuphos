@@ -5686,6 +5686,7 @@
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "你的按鍵和點擊會送到 {computer}。選「我完成了」即可交還給 {bot}。",
   "Your message was not sent": "你的訊息未傳送",
   "Your message was not sent. Send it again.": "你的訊息未傳送，請重新傳送。",
+  "Your message was not sent: {reason}": "你的訊息未傳送：{reason}",
   "Your own computer": "你自己的電腦",
   "Your own skills in this team. Claude Code runtimes load them on your turns in your own Bots and tasks.": "你在此團隊中的個人技能。Claude Code 執行環境會在你自己的 Bot 與任務中於你的輪次載入這些技能。",
   "Your own standing guidance for your Bots and tasks in this team. Nobody else in the team sees or receives it.": "你為自己在此團隊中的 Bot 與任務設定的常設指引。團隊中的其他人不會看到或收到。",

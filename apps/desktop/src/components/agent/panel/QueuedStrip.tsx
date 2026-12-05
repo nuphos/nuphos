@@ -85,7 +85,7 @@ export function QueuedStrip({
                 <div className="flex flex-wrap gap-x-2 text-[11px] text-tertiary">
                   {item.failed ? (
                     <span role="status" className="text-error">
-                      {t('Your message was not sent')}: {item.failed}
+                      {t('Your message was not sent: {reason}', { reason: item.failed })}
                     </span>
                   ) : (
                     <span>
