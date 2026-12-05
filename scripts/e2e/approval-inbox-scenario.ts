@@ -46,7 +46,10 @@ export const approvalInboxScenario: Scenario = {
       document.documentElement.classList.remove('dark')
       document.documentElement.classList.add('light')
     })
-    await page.getByText('Authorization required — echo e2e').first().waitFor()
+    await page
+      .getByRole('heading', { name: /^Authorization required/ })
+      .first()
+      .waitFor()
     await page.screenshot({ path: `${artifacts}/approval-inbox-light.png` })
     await page.getByRole('button', { name: 'Approve once', exact: true }).click()
     await until('the fixture to run the call', async () =>
