@@ -133,6 +133,8 @@ test('chips show each emoji, how many and who; clicking one adds the viewer at o
     assert.equal(view.chip('🎉').getAttribute('aria-pressed'), 'true')
     assert.equal(view.chip('👍').getAttribute('aria-label'), 'Mei and Scribe reacted with 👍')
     assert.equal(view.chip('🎉').getAttribute('aria-label'), 'You reacted with 🎉')
+    // The post's time tooltip stops at the chips, so it never covers who reacted.
+    assert.equal(view.container.querySelector('[data-reactions]')?.getAttribute('title'), '')
     await act(async () => view.chip('👍').click())
     assert.deepEqual(view.chips(), ['👍3', '🎉1'])
     assert.deepEqual(saved, [

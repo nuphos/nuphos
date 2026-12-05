@@ -2,7 +2,7 @@ import { Popover } from '@base-ui/react/popover'
 import clsx from 'clsx'
 import { EmojiPicker } from 'frimousse'
 import { SmilePlus } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { locale, t } from '../../i18n'
 import { joinNames } from '../agent/joinNames'
@@ -19,6 +19,7 @@ import {
 
 import type { ReactionTarget } from './reactionStore'
 import type { AgentMessageReaction } from '../../api'
+import type { RefObject } from 'react'
 
 const resolveEmojiData = emojiDataResolver(locale)
 
@@ -47,6 +48,8 @@ export function ReactionChips({
   return (
     <div
       data-reactions=""
+      // A post's time shows on hover; over its chips, who reacted shows instead.
+      title=""
       className={clsx('flex max-w-full flex-wrap gap-1', align === 'end' && 'justify-end')}
     >
       {shown.map((group) => {
@@ -112,6 +115,8 @@ export function AddReactionButton({
 }) {
   const { id: messageId, reactions } = message
   const [open, setOpen] = useState(false)
+  // Opens on the search, so typing finds an emoji at once.
+  const search = useRef<HTMLInputElement>(null)
   const shown = useShownReactions(target.sessionId, messageId, reactions)
   const pick = (emoji: string) => {
     setOpen(false)
@@ -138,10 +143,11 @@ export function AddReactionButton({
       <Popover.Portal>
         <Popover.Positioner side="top" align="start" sideOffset={6} className="z-floating">
           <Popover.Popup
+            initialFocus={search}
             style={{ transformOrigin: 'var(--transform-origin)' }}
             className="t-dropdown is-open rounded-lg border border-line-control/60 bg-main shadow-[0_10px_28px_-6px_rgba(0,0,0,0.6)] outline-none"
           >
-            <ReactionPicker onPick={pick} />
+            <ReactionPicker onPick={pick} search={search} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -150,7 +156,13 @@ export function AddReactionButton({
 }
 
 /** The viewer's recent reactions, then every emoji with a search, named in the app's language. */
-function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) {
+function ReactionPicker({
+  onPick,
+  search,
+}: {
+  onPick: (emoji: string) => void
+  search: RefObject<HTMLInputElement | null>
+}) {
   const [recent] = useState(recentReactions)
 
   return (
@@ -176,6 +188,7 @@ function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) {
         className="isolate flex h-[320px] flex-col"
       >
         <EmojiPicker.Search
+          ref={search}
           placeholder={t('Search emoji')}
           className="z-10 mx-2 mt-2 appearance-none rounded-md border border-line-control/60 bg-transparent px-2.5 py-1.5 text-[13px] text-main outline-none placeholder:text-tertiary focus:border-line-focus"
         />
