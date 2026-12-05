@@ -14,7 +14,9 @@ const screen = (row: Owned, { deviceId, display }: ComputerDesktop) =>
  * One card per screen: of the open `computer` cards for the same display of a computer, in
  * whichever Tasks asked, only the oldest is listed. A row left with nothing to answer drops out.
  */
-export function oneCardPerDesktop<T extends Owned & { inputRequests?: InputRequest[] }>(rows: T[]): T[] {
+export function oneCardPerDesktop<T extends Owned & { inputRequests?: InputRequest[] }>(
+  rows: T[],
+): T[] {
   const oldest = new Map<string, InputRequest>()
 
   for (const row of rows)
