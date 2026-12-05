@@ -141,6 +141,10 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
       canSteer={runtimeAllows(shown.runtimeState, 'steer')}
       onRemove={(queuedId) => void removeQueued(shown.id, queuedId)}
       onSteer={(queuedId) => void steerQueued(shown.id, queuedId)}
+      onRetry={(item) => {
+        void removeQueued(shown.id, item.id)
+        sendInActive(item.text, item.filePaths, item.turnKind)
+      }}
     />
   )
 

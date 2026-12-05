@@ -1,3 +1,4 @@
+import { parseAtlasError } from '../../../api/errors.ts'
 import { t } from '../../../i18n/index.ts'
 import { failureOf, runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
 import { formatResetsDuration } from '../../../lib/runtimeQuota.ts'
@@ -97,7 +98,9 @@ export function syncQueued(
     withdrawnFailure: tab.queueHeld && !held ? failureOf(runtime) : tab.withdrawnFailure,
     queued: [
       ...waiting,
-      ...(tab.queued ?? []).filter((item) => sending.has(item.id) && !known.has(item.id)),
+      ...(tab.queued ?? []).filter(
+        (item) => (item.failed || sending.has(item.id)) && !known.has(item.id),
+      ),
     ],
   }
 }
@@ -202,8 +205,18 @@ export function canStopTurn(
   return (
     runtimeAllows(tab.runtimeState, 'cancel') ||
     tab.streaming ||
-    (!tab.queueHeld && waitingMessages(tab).length > 0)
+    (!tab.queueHeld && waitingMessages(tab).some((item) => !item.failed))
   )
+}
+
+/** A message the server never took: it stays in the strip with why. */
+export function failQueued(tab: Tab, queuedId: string, why: unknown): Tab {
+  const failed = parseAtlasError(why).message
+
+  return {
+    ...tab,
+    queued: tab.queued?.map((item) => (item.id === queuedId ? { ...item, failed } : item)),
+  }
 }
 
 export function withoutQueued(tab: Tab, queuedId: string): Tab {

@@ -44,12 +44,14 @@ export function useQueueActions({
       if (!tab) return
       const item = tab.queued?.find((candidate) => candidate.id === queuedId)
 
-      rememberTakenBack(queuedId)
       setTabs((previous) =>
         previous.map((candidate) =>
           candidate.id === tabId ? withoutQueued(candidate, queuedId) : candidate,
         ),
       )
+      // The server never held a message that was not sent.
+      if (item?.failed) return
+      rememberTakenBack(queuedId)
       await api.agentUnqueueMessage(tab.sessionId, queuedId, teamId).catch((error: unknown) => {
         // A 404 means its turn started or it is gone; anything else, it still waits,
         // and later reads show it again even when this tab no longer holds it.
