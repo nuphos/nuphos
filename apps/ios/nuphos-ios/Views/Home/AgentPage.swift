@@ -22,6 +22,8 @@ struct AgentPage: View {
     @State private var renamedTitle = ""
     @State private var refreshing = false
     @State private var pulling = false
+    /// The unlisted chat a link names while its kind is being read.
+    @State private var openingLink: String?
     #if DEBUG
     /// `-preview-agent-login`: the authorization-code step with a canned attempt.
     @State private var previewLogin = false
@@ -44,6 +46,7 @@ struct AgentPage: View {
         @Bindable var store = store
 
         content
+            .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
             // On the switch, so the empty and error states refresh too.
             .refreshable {
                 // An alert shown before the pull has settled leaves the spinner running for good.
@@ -202,16 +205,28 @@ struct AgentPage: View {
         PushNotifications.shared.pendingTarget = nil
         // The chat on screen already has this session loaded. A new session
         // with the same id keeps the view's identity, so it would never load.
-        guard target.sessionId != openChat?.id else { return }
+        guard target.sessionId != openChat?.id, target.sessionId != openingLink else { return }
         if let team = store.teams.first(where: { $0.id == target.teamId }) { store.select(team: team) }
         endEditing()
-        // A chat not listed yet opens as a session first; HomeView switches it once loaded.
         if let channel = store.channels.first(where: { $0.sessionId == target.sessionId }) {
             openChat = OpenChat(channel: store.channel(for: channel))
             return
         }
-        let session = store.session(sessionId: target.sessionId, title: target.title, teamId: target.teamId)
-        openChat = OpenChat(session: session)
+        // Not listed yet: learn whether it is a chat or a Task, and open that screen
+        // directly (#5799). The read is cached, so the screen then shows at once. A failed
+        // read falls back to the last one kept on this device.
+        let before = openChat?.id
+        openingLink = target.sessionId
+        Task {
+            let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: target.teamId, sessionId: target.sessionId, displayed: false)
+            defer { if openingLink == target.sessionId { openingLink = nil } }
+            // Another link or chat may have opened while this read was on its way.
+            guard openingLink == target.sessionId, openChat?.id == before else { return }
+            let known = detail ?? NuphosAPI.cachedConversationDetail(token: store.token, sessionId: target.sessionId)
+            openChat = known?.isChannel == true
+                ? OpenChat(channel: store.channel(sessionId: target.sessionId, title: target.title, teamId: target.teamId))
+                : OpenChat(session: store.session(sessionId: target.sessionId, title: target.title, teamId: target.teamId))
+        }
     }
 
     @ViewBuilder

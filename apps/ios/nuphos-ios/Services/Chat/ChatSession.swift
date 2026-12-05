@@ -73,8 +73,6 @@ final class ChatSession {
     private(set) var timelineEvents: [AgentConversationDetail.TimelineEvent] = []
     /// What each answered question still waits for, by request id, already phrased by the backend.
     private(set) var waitingAnswers: [String: String] = [:]
-    /// The session is a chat, found on loading it from a link.
-    private(set) var isChannel = false
     private(set) var isBot = false
     /// Offered Share: a Task a person opened, as the server decides it.
     private(set) var shareable = false
@@ -449,8 +447,6 @@ final class ChatSession {
     /// What a read says about the conversation, short of acting on it: the read
     /// itself and the last one kept on this device both show it so.
     private func adopt(_ detail: AgentConversationDetail) {
-        // A link can name a chat; the app shows it as one, not as an agent.
-        isChannel = detail.isChannel
         isBot = detail.avatar != nil && !detail.isChannel
         shareable = detail.shareable ?? !isBot
         baseIndex = detail.messagesFirstIndex ?? 0
