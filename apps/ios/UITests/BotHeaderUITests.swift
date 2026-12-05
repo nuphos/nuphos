@@ -12,7 +12,7 @@ final class BotHeaderUITests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-header-responses.json")
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-no-animations", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
         app.launch()
     }
