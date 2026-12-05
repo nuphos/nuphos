@@ -18,6 +18,34 @@ export const guestOf = (
   ownerId: string,
 ) => Boolean(chat.guestAgentIds?.includes(agentSessionId)) && ownerAbsent(chat, ownerId)
 
+/** Whether a Bot is still in any chat a teammate brought it into without its owner. */
+export async function guestSomewhere(agentSessionId: string, ownerId: string, teamId: string) {
+  const chat = await agentConversations().findOne(
+    {
+      teamId,
+      kind: 'channel',
+      agentSessionIds: agentSessionId,
+      guestAgentIds: agentSessionId,
+      userId: { $ne: ownerId },
+      participantIds: { $ne: ownerId },
+    },
+    { projection: { _id: 1 } },
+  )
+
+  return Boolean(chat)
+}
+
+/** A guest leaving ends what its owner may read there. */
+export async function closeGuestSpan(channelId: string, agentSessionId: string) {
+  await agentConversations().updateOne(
+    {
+      sessionId: channelId,
+      guestSpans: { $elemMatch: { agentSessionId, to: { $exists: false } } },
+    },
+    { $set: { 'guestSpans.$.to': new Date() } },
+  )
+}
+
 /**
  * Who may bring a Bot into a chat: its owner, or any teammate when the Bot is
  * public (#5683) and its owner is still on the team.

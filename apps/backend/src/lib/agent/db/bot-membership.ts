@@ -1,7 +1,7 @@
 import { AppError } from '@/lib/errors'
 
 import { isBotChat, withdrawQuestionsAbout } from './archive'
-import { guestOf } from './bot-guests'
+import { closeGuestSpan, guestOf } from './bot-guests'
 import { pushArchiveLog } from './archive-log'
 import { agentConversations } from './shared'
 
@@ -20,9 +20,63 @@ export async function assertBot(agentSessionId: string) {
 }
 
 /**
+ * Adding a session leaves it as it was, and only a Bot is added. Never to a
+ * Slack channel's record (#3702): its one Bot is set by its owner's choice alone.
+ */
+/** Brings a Bot into a chat; `addedBy` someone not its owner makes it a guest there. */
+export async function addChannelAgent(
+  channelId: string,
+  agentSessionId: string,
+  addedBy?: string,
+): Promise<AgentConversation | null> {
+  const ownerId = await assertBot(agentSessionId)
+  const guest = addedBy !== undefined && addedBy !== ownerId
+  const chat = { sessionId: channelId, kind: 'channel' as const, external: { $exists: false } }
+
+  if (guest) {
+    // Joining opens the span its owner may read; a Bot already in keeps the one it has.
+    const joined = await agentConversations().findOneAndUpdate(
+      { ...chat, agentSessionIds: { $ne: agentSessionId } },
+      {
+        $addToSet: { agentSessionIds: agentSessionId, guestAgentIds: agentSessionId },
+        $push: { guestSpans: { agentSessionId, from: new Date() } },
+      },
+      { returnDocument: 'after' },
+    )
+
+    if (joined) return joined
+  }
+
+  return agentConversations().findOneAndUpdate(
+    chat,
+    {
+      $addToSet: {
+        agentSessionIds: agentSessionId,
+        ...(guest ? { guestAgentIds: agentSessionId } : {}),
+      },
+    },
+    { returnDocument: 'after' },
+  )
+}
+
+export async function removeChannelAgent(
+  channelId: string,
+  agentSessionId: string,
+): Promise<AgentConversation | null> {
+  await closeGuestSpan(channelId, agentSessionId)
+
+  return await agentConversations().findOneAndUpdate(
+    { sessionId: channelId, kind: 'channel' },
+    { $pull: { agentSessionIds: agentSessionId, guestAgentIds: agentSessionId } },
+    { returnDocument: 'after' },
+  )
+}
+
+/**
  * Only its owner changes whether a Bot is public; false when it is not their Bot.
  * Made private, it leaves the group chats teammates brought it into without its
- * owner. Their direct chats keep it, silent there. Its owner can still read both.
+ * owner. Their direct chats keep it, silent there. Its owner can still read what was
+ * posted in either while it was there.
  */
 export async function setBotPublic(
   sessionId: string,
@@ -54,12 +108,13 @@ export async function setBotPublic(
   return true
 }
 
-/** Takes an agent out of one chat it is in; a guest stays recorded for its owner's audit. */
+/** Takes an agent out of one chat it is in. */
 async function leaveChat(chat: AgentConversation, agentSessionId: string) {
+  await closeGuestSpan(chat.sessionId, agentSessionId)
   await agentConversations().updateOne(
     { sessionId: chat.sessionId },
     {
-      $pull: { agentSessionIds: agentSessionId },
+      $pull: { agentSessionIds: agentSessionId, guestAgentIds: agentSessionId },
       // A lead that left leads no more.
       ...(chat.leadAgentSessionId === agentSessionId ? { $unset: { leadAgentSessionId: '' } } : {}),
     },

@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test'
 
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -18,7 +18,7 @@ useIdentity({
 })
 
 const { botGuestChatMessages, botGuestChats } = await import('./bot-guest-chats')
-const { readChannelMessages } = await import('./db/channels')
+const { addChannelAgent, readChannelMessages, removeChannelAgent } = await import('./db/channels')
 const { agentConversations, agentMessages } = await import('./db/shared')
 
 async function seed(sessionId: string, userId: string, extra: Record<string, unknown> = {}) {
@@ -60,13 +60,32 @@ const chat = (agent: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
+const at = (minute: number) => setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)))
+const audited = async () =>
+  (await botGuestChats('bot', 'owner', 'team'))?.map((one) => one.sessionId).sort()
+const readable = async (chatId: string) => {
+  const messages = await botGuestChatMessages('bot', 'owner', 'team', chatId)
+
+  return messages && messages.map((one) => one.text)
+}
+
 beforeEach(async () => {
   memory = portabilityDb()
+  at(0)
   await seed('bot', 'owner', { avatar: '07-ada', public: true })
   await seed('own-chat', 'owner', chat('bot'))
-  await seed('mate-dm', 'mate', chat('bot', { guestAgentIds: ['bot'] }))
-  await seed('mate-group', 'mate', chat('bot', { group: true, guestAgentIds: ['bot'] }))
+  await seed('mate-dm', 'mate', chat('bot', { agentSessionIds: [] }))
+  await seed('mate-group', 'mate', chat('bot', { agentSessionIds: [], group: true }))
+  await post('mate-group', 'mate', 0, 'before')
+  at(1)
+  await addChannelAgent('mate-dm', 'bot', 'mate')
+  await addChannelAgent('mate-group', 'bot', 'mate')
+  at(2)
   await post('mate-dm', 'mate', 0, 'mate')
+  await post('mate-group', 'mate', 1, 'during')
+})
+afterEach(() => {
+  setSystemTime()
 })
 
 test('a Bot’s owner sees the chats teammates brought it into, direct or group (#5683)', async () => {
@@ -86,41 +105,56 @@ test('a Bot’s owner sees the chats teammates brought it into, direct or group 
   expect(await botGuestChats('bot', 'owner', 'other-team')).toBeNull()
 })
 
-test('a direct chat stays in the audit once others join, until its owner does', async () => {
+test('a chat stays in the audit once others join, until its owner does', async () => {
   await agentConversations().updateOne(
     { sessionId: 'mate-dm' },
     { $set: { agentSessionIds: ['bot', 'other-bot'], participantIds: ['someone'] } },
   )
-  expect((await botGuestChats('bot', 'owner', 'team'))?.map((one) => one.sessionId)).toContain(
-    'mate-dm',
-  )
-  expect(await botGuestChatMessages('bot', 'owner', 'team', 'mate-dm')).toHaveLength(1)
+  expect(await audited()).toEqual(['mate-dm', 'mate-group'])
+  expect(await readable('mate-dm')).toEqual(['from mate'])
 
   await agentConversations().updateOne(
     { sessionId: 'mate-dm' },
     { $set: { participantIds: ['someone', 'owner'] } },
   )
-  expect((await botGuestChats('bot', 'owner', 'team'))?.map((one) => one.sessionId)).toEqual([
-    'mate-group',
-  ])
+  expect(await audited()).toEqual(['mate-group'])
+  expect(await readable('mate-dm')).toBeNull()
 })
 
-test('a chat stays in the audit after the Bot leaves it', async () => {
+test('the owner reads only what was posted while the Bot was in the chat', async () => {
+  // Nothing from before it came.
+  expect(await readable('mate-group')).toEqual(['from during'])
+
+  at(3)
+  await removeChannelAgent('mate-group', 'bot')
+  at(4)
+  await post('mate-group', 'mate', 2, 'after')
   await agentConversations().updateOne(
     { sessionId: 'mate-group' },
-    { $set: { agentSessionIds: [] } },
+    { $set: { lastActiveAt: new Date() } },
   )
-  expect((await botGuestChats('bot', 'owner', 'team'))?.map((one) => one.sessionId)).toContain(
-    'mate-group',
-  )
-  expect(await botGuestChatMessages('bot', 'owner', 'team', 'mate-group')).toEqual([])
+  const group = await agentConversations().findOne({ sessionId: 'mate-group' })
+
+  // Nothing from after it was removed, not even when, and no longer a guest there.
+  expect(await readable('mate-group')).toEqual(['from during'])
+  expect(group?.guestAgentIds).toEqual([])
+  expect(
+    (await botGuestChats('bot', 'owner', 'team'))?.find((one) => one.sessionId === 'mate-group')
+      ?.lastActiveAt,
+  ).toBe(new Date(Date.UTC(2026, 0, 1, 0, 3)).toISOString())
+
+  // Brought back, it opens a new span.
+  at(5)
+  await addChannelAgent('mate-group', 'bot', 'mate')
+  at(6)
+  await post('mate-group', 'mate', 3, 'again')
+  expect(await readable('mate-group')).toEqual(['from during', 'from again'])
 })
 
 test('the owner reads a chat a teammate brought the Bot into, and nothing else, through it', async () => {
   expect(await botGuestChatMessages('bot', 'owner', 'team', 'mate-dm')).toMatchObject([
     { index: 0, sender: { id: 'mate' }, text: 'from mate' },
   ])
-  expect(await botGuestChatMessages('bot', 'owner', 'team', 'mate-group')).toEqual([])
   expect(await botGuestChatMessages('bot', 'owner', 'team', 'own-chat')).toBeNull()
   expect(await botGuestChatMessages('bot', 'mate', 'team', 'mate-dm')).toBeNull()
 })

@@ -1,10 +1,10 @@
 import { z } from 'zod'
 
 import { getConversationBySessionId } from '@/lib/agent/db'
-import { mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
+import { guestSomewhere, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { assertBot } from '@/lib/agent/db/bot-membership'
 import { isChannel } from '@/lib/agent/db/channels'
-import { getActiveAgentRunForSession, readRunChannels } from '@/lib/agent/run-store'
+import { getActiveAgentRunForSession, knownRunChannels } from '@/lib/agent/run-store'
 import { getTeamMembers, getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
@@ -46,12 +46,15 @@ export async function owner(ctx: PreviewToolContext) {
 /**
  * Whether this turn answers a chat its owner is not in (#5683): a teammate asks there, so the
  * agent does not speak for its owner by naming their private Bots or bringing anyone in.
+ * When the run store cannot say which chats this turn answers, as without Redis, it fails
+ * closed: any chat a teammate brought the Bot into could be the one.
  */
 export async function answeringTeammate(ctx: PreviewToolContext, self: AgentConversation) {
   const active = await getActiveAgentRunForSession(self.userId, ctx.sessionId)
+  const channels = active && (await knownRunChannels(self.userId, active.streamId))
 
-  if (!active) return false
-  for (const id of await readRunChannels(self.userId, active.streamId)) {
+  if (!channels) return guestSomewhere(ctx.sessionId, self.userId, ctx.teamId)
+  for (const id of channels) {
     const chat = await getConversationBySessionId(id)
 
     if (chat && ownerAbsent(chat, self.userId)) return true

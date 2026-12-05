@@ -37,15 +37,16 @@ useIdentity({
       { id: 'bob', name: 'Bob', email: 'bob@example.com' },
     ] as never,
 })
-// The chats whose posts started or steered the running turn.
-let runChannels: string[] = []
+// The chats whose posts started or steered the running turn; null when the store cannot say.
+let runChannels: string[] | null = []
 
 useAgentRunStore({
   getActiveAgentRunForSession: async () =>
-    runChannels.length
+    runChannels
       ? { streamId: 'stream', startedAt: null, actorUserId: null, runtimeOwned: false }
       : null,
-  readRunChannels: async () => runChannels,
+  knownRunChannels: async () => runChannels,
+  readRunChannels: async () => runChannels ?? [],
 })
 useAgentDb({
   appendConversationMessages: async (data) => {
@@ -556,6 +557,41 @@ test('answering a teammate’s chat, an agent names no private Bot and brings no
   expect(
     (await agentConversations().findOne({ sessionId: CHANNEL }))?.participantIds,
   ).toBeUndefined()
+})
+
+test('when the run store cannot say whose chat a turn answers, a guest Bot is refused (#5683)', async () => {
+  // As on a Compose or Helm install, which runs without Redis.
+  runChannels = null
+  const ownBots = async () => {
+    const { members } = content(await tools('agent-a').team_directory?.({ label: 'x' })) as {
+      members: { id: string; bots: { sessionId: string }[] }[]
+    }
+
+    return members.find((member) => member.id === 'owner')?.bots.map((bot) => bot.sessionId)
+  }
+
+  // Nobody's guest yet, it acts for its owner.
+  expect(await ownBots()).toEqual(expect.arrayContaining(['agent-b']))
+  expect(
+    await tools('agent-a').channel_invite?.({ label: 'x', channelId: CHANNEL, people: ['bob'] }),
+  ).not.toMatchObject({ isError: true })
+
+  await seed(ALICE_DM, {
+    kind: 'channel',
+    userId: 'alice',
+    agentSessionIds: ['agent-a'],
+    guestAgentIds: ['agent-a'],
+  })
+  expect(await ownBots()).toEqual([])
+  expect(await tools('agent-a').channel_create?.({ label: 'x', name: 'For Alice' })).toMatchObject({
+    isError: true,
+  })
+  expect(
+    await tools('agent-a').channel_invite?.({ label: 'x', channelId: CHANNEL, people: ['alice'] }),
+  ).toMatchObject({ isError: true })
+  expect((await agentConversations().findOne({ sessionId: CHANNEL }))?.participantIds).toEqual([
+    'bob',
+  ])
 })
 
 test('an agent invites no one to a chat its owner is not in', async () => {

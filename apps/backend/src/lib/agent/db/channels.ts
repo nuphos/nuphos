@@ -7,7 +7,6 @@ import { fenceUntrusted } from '../untrusted-content'
 import { canReply, readableConversationScope } from './access'
 import { chatName } from './archive'
 import { guestOf } from './bot-guests'
-import { assertBot } from './bot-membership'
 import { fromOwner, readNote } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
 import { agentConversations, agentMessages } from './shared'
@@ -31,10 +30,14 @@ export type ChannelFields = {
   agentSessionIds?: string[]
   /**
    * The Bots a teammate brought in while public (#5683): where their owner is not in the
-   * chat, they answer only while public, and their owner may read what was asked. A Bot
-   * stays listed once it leaves, so its owner can still read what it was asked.
+   * chat, they answer only while public.
    */
   guestAgentIds?: string[]
+  /**
+   * When each such Bot was in the chat. Its owner may read what was posted then, and
+   * nothing from before it came or after it left.
+   */
+  guestSpans?: GuestSpan[]
   /** An ordinary member selected as the group's lead; never an access grant. */
   leadAgentSessionId?: string
   /** The index of the last channel message each agent has read, by session id. */
@@ -54,6 +57,8 @@ export type ChannelFields = {
   meeting?: { botId: string; botName: string; url: string; endedAt?: Date }
 }
 
+export type GuestSpan = { agentSessionId: string; from: Date; to?: Date }
+
 export function isChannel(conversation: ChannelFields | null | undefined): boolean {
   return conversation?.kind === 'channel'
 }
@@ -64,30 +69,7 @@ export function assertNotChannel(conversation: ChannelFields | null | undefined)
     throw new AppError(409, 'channel_conversation', 'A channel has no agent of its own to run')
 }
 
-/**
- * Adding a session leaves it as it was, and only a Bot is added. Never to a
- * Slack channel's record (#3702): its one Bot is set by its owner's choice alone.
- */
-/** Brings a Bot into a chat; `addedBy` someone not its owner makes it a guest there. */
-export async function addChannelAgent(
-  channelId: string,
-  agentSessionId: string,
-  addedBy?: string,
-): Promise<AgentConversation | null> {
-  const ownerId = await assertBot(agentSessionId)
-  const guest = addedBy !== undefined && addedBy !== ownerId
-
-  return agentConversations().findOneAndUpdate(
-    { sessionId: channelId, kind: 'channel', external: { $exists: false } },
-    {
-      $addToSet: {
-        agentSessionIds: agentSessionId,
-        ...(guest ? { guestAgentIds: agentSessionId } : {}),
-      },
-    },
-    { returnDocument: 'after' },
-  )
-}
+export { addChannelAgent, removeChannelAgent } from './bot-membership'
 
 /** Only a Bot's owner can bring it into a channel of this team. */
 export async function ownsChannelAgent(agentSessionId: string, userId: string, teamId: string) {
@@ -97,17 +79,6 @@ export async function ownsChannelAgent(agentSessionId: string, userId: string, t
     throw new AppError(404, 'not_found', 'Agent conversation not found')
 
   return agent.userId === userId
-}
-
-export async function removeChannelAgent(
-  channelId: string,
-  agentSessionId: string,
-): Promise<AgentConversation | null> {
-  return await agentConversations().findOneAndUpdate(
-    { sessionId: channelId, kind: 'channel' },
-    { $pull: { agentSessionIds: agentSessionId } },
-    { returnDocument: 'after' },
-  )
 }
 
 /** A stored chat post's words. */

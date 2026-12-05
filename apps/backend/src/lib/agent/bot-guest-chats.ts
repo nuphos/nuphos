@@ -4,6 +4,9 @@ import { postText } from './db/channels'
 import { agentConversations, agentMessages } from './db/shared'
 import { parseMessageMetadata } from './message-metadata'
 
+import type { GuestSpan } from './db/channels'
+import type { AgentConversation } from './db/shared'
+
 const MAX_CHATS = 200
 const MAX_MESSAGES = 1000
 
@@ -13,8 +16,8 @@ export type GuestChatSummary = {
   group: boolean
   title: string
   user: { id: string; name: string; email: string; avatarURL: string }
+  /** Its last activity, or when the Bot left it if that was earlier. */
   lastActiveAt: string
-  messageCount: number
   archived: boolean
 }
 
@@ -41,16 +44,27 @@ function ownedBot(botId: string, ownerId: string, teamId: string) {
 
 /**
  * The chats teammates brought a Bot into without its owner, direct or group, which its
- * owner may read but not write in (#5683). One stays listed after the Bot leaves it,
- * until its owner joins.
+ * owner may read but not write in (#5683), until they join. Only what was posted while
+ * the Bot was there: it saw that much, and its owner sees no more.
  */
 const teammateChats = (botId: string, ownerId: string, teamId: string) => ({
   teamId,
   kind: 'channel' as const,
-  guestAgentIds: botId,
+  'guestSpans.agentSessionId': botId,
   userId: { $ne: ownerId },
   participantIds: { $ne: ownerId },
 })
+
+const spansOf = (chat: AgentConversation, botId: string) =>
+  (chat.guestSpans ?? []).filter((span) => span.agentSessionId === botId)
+
+/** Still there, the chat's own last activity; gone, no later than it left. */
+function lastSeen(chat: AgentConversation, spans: GuestSpan[]) {
+  if (spans.some((span) => !span.to)) return chat.lastActiveAt
+  const left = Math.max(...spans.map((span) => span.to!.getTime()))
+
+  return new Date(Math.min(left, chat.lastActiveAt.getTime()))
+}
 
 /** Who brought the owner's Bot into a chat, newest first; null when it is not their Bot. */
 export async function botGuestChats(
@@ -82,8 +96,7 @@ export async function botGuestChats(
         email: member?.email ?? '',
         avatarURL: member?.avatarURL ?? '',
       },
-      lastActiveAt: chat.lastActiveAt.toISOString(),
-      messageCount: chat.messageCount,
+      lastActiveAt: lastSeen(chat, spansOf(chat, botId)).toISOString(),
       archived: Boolean(chat.archivedAt),
     }
   })
@@ -104,7 +117,13 @@ export async function botGuestChatMessages(
 
   if (!chat) return null
   const docs = await agentMessages()
-    .find({ sessionId: chatId, userId: chat.userId })
+    .find({
+      sessionId: chatId,
+      userId: chat.userId,
+      $or: spansOf(chat, botId).map((span) => ({
+        createdAt: { $gte: span.from, ...(span.to ? { $lt: span.to } : {}) },
+      })),
+    })
     .sort({ index: 1 })
     .limit(MAX_MESSAGES)
     .toArray()

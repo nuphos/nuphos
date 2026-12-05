@@ -51,6 +51,7 @@ test('made private, a Bot leaves the group chats its owner is not in (#5683)', a
     kind: 'channel',
     agentSessionIds: ['bot', 'other'],
     guestAgentIds: ['bot'],
+    guestSpans: [{ agentSessionId: 'bot', from: new Date(0) }],
     leadAgentSessionId: 'bot',
   }
 
@@ -64,8 +65,9 @@ test('made private, a Bot leaves the group chats its owner is not in (#5683)', a
   const left = await agentConversations().findOne({ sessionId: 'mate-group' })
 
   expect(left?.agentSessionIds).toEqual(['other'])
-  // Still a guest on record, so its owner can read what it was asked there.
-  expect(left?.guestAgentIds).toEqual(['bot'])
+  expect(left?.guestAgentIds).toEqual([])
+  // Its owner reads what was posted while it was there, and nothing after.
+  expect(left?.guestSpans?.[0]?.to).toBeInstanceOf(Date)
   expect(left?.leadAgentSessionId).toBeUndefined()
   for (const kept of ['shared-group', 'own-group', 'mate-dm'])
     expect((await agentConversations().findOne({ sessionId: kept }))?.agentSessionIds).toEqual([
