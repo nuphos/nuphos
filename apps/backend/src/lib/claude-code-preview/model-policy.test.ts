@@ -46,3 +46,17 @@ test('the catalog hides blocked models and names an allowed default', () => {
   expect(filtered.controls?.modelId).toBe('gpt-5.2-mini')
   expect(withoutBlockedModels(catalog, [])).toBe(catalog)
 })
+
+test('with no model picked, a blocked runtime default is refused', async () => {
+  blocked = ['gpt-5.2-codex']
+  const error = await assertModelAllowed(
+    TEAM,
+    'codex',
+    undefined,
+    async () => 'gpt-5.2-codex',
+  ).catch((e) => e)
+
+  expect(error).toMatchObject({ status: 403, code: 'model_blocked' })
+  await assertModelAllowed(TEAM, 'codex', undefined, async () => 'gpt-5.2-mini')
+  await assertModelAllowed(TEAM, 'codex', 'gpt-5.2-mini', async () => 'gpt-5.2-codex')
+})

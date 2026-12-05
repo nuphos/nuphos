@@ -23,15 +23,22 @@ export function withoutBlockedModels(
   return { ...catalog, models, ...(controls ? { controls } : {}) }
 }
 
+/** Refuses a blocked model, or the runtime's own default when no model was picked. */
 export async function assertModelAllowed(
   teamId: string,
   provider: string | undefined,
   model: string | undefined,
+  runtimeDefault?: () => Promise<string | undefined>,
 ): Promise<void> {
-  if (model && (await blockedModels(teamId, provider)).includes(model))
+  const blocked = await blockedModels(teamId, provider)
+
+  if (!blocked.length) return
+  const used = model ?? (await runtimeDefault?.())
+
+  if (used && blocked.includes(used))
     throw new AppError(
       403,
       'model_blocked',
-      `Your team's admins have blocked ${model}. Pick another model.`,
+      `Your team's admins have blocked ${used}. Pick another model.`,
     )
 }

@@ -6,6 +6,7 @@ import { logError } from '@/lib/observability'
 
 import { controlSessionConfig, runtimeCatalog } from './session-config'
 import { catalogState } from './session-config-catalog'
+import { assertTurnModelAllowed } from './runtime-models'
 import { storedPick } from './session-config-options'
 import { clearPendingSessionConfig, storeSessionConfig } from './session-config-record'
 import { turnDefaults } from './session-context'
@@ -105,6 +106,9 @@ export async function pendingTurnDefaults(
   session: TeamSession,
   attachment: QueuedAttachment | null,
 ): Promise<RuntimeDefaults | undefined> {
+  // Before a queued pick reaches the session: a blocked model must never get to the runtime.
+  await assertTurnModelAllowed(session, turnDefaults(session, attachment)?.model)
+
   return turnDefaults(
     session,
     attachment?.pendingSessionConfig

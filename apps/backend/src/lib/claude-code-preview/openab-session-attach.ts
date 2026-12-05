@@ -7,7 +7,6 @@ import {
 import { runtimeAddress, sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { logEvent } from '@/lib/observability'
 
-import { assertModelAllowed } from './model-policy'
 import { assertConversationRuntimeAvailable } from './runtime-portability-store'
 import { storedPick } from './session-config-options'
 import { workspaceDirectory } from './session-context'
@@ -49,8 +48,6 @@ export async function attachOpenAbSession(
     { projection: { initialSessionConfig: 1, workspace: 1 } },
   )
   const defaults = (stored ? storedPick(stored) : conversation?.initialSessionConfig) ?? {}
-
-  await assertModelAllowed(teamId, runtime?.provider ?? endpoint.provider, defaults.model)
   const workingDirectory = workspaceDirectory(conversation, endpoint.runtimeId)
   const sessionRuntime = { ...runtime, defaults, ...(workingDirectory && { workingDirectory }) }
 

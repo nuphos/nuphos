@@ -58,8 +58,6 @@ useIdentity({
   transferTeamOwnership: (_teamId, newOwnerId) => Promise.resolve(TRANSFER_RESULTS[newOwnerId]!),
   updateTeamMemberRole: (_teamId, _memberId, role) =>
     Promise.resolve({ kind: 'updated', member: { ...MEMBER, role } } as never),
-  setTeamBlockedCodexModels: (teamId, models) =>
-    Promise.resolve({ ...TEAM, id: teamId, blockedCodexModels: models }),
   deleteTeam: (teamId) => {
     deletedTeams.push(teamId)
 
@@ -109,17 +107,13 @@ useBoxInstabox({
 
 const { registerTeamManagementRoutes } = await import('./management')
 
-function createApp(
-  teamId = 'team-1',
-  userEmail = 'admin@example.com',
-  role: TeamAuthVariables['teamRole'] = 'ADMINISTRATOR',
-) {
+function createApp(teamId = 'team-1', userEmail = 'admin@example.com') {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.onError(errorHandler)
   app.use('*', async (c, next) => {
     c.set('teamId', teamId)
-    c.set('teamRole', role)
+    c.set('teamRole', 'ADMINISTRATOR')
     c.set('userEmail', userEmail)
     c.set('team', { ...TEAM, id: teamId })
     await next()
@@ -251,31 +245,5 @@ describe('DELETE /', () => {
 
     expect(response.status).toBe(500)
     expect(deletedTeams).toEqual([])
-  })
-})
-
-describe('PUT /blocked-codex-models', () => {
-  const put = (role: TeamAuthVariables['teamRole'], body: unknown) =>
-    createApp('team-1', 'admin@example.com', role).request('/blocked-codex-models', {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-
-  test('an admin saves the list and gets the team back with it', async () => {
-    const res = await put('ADMINISTRATOR', { models: ['gpt-5.2-codex'] })
-
-    expect(res.status).toBe(200)
-    expect(((await res.json()) as NuphosTeam).blockedCodexModels).toEqual(['gpt-5.2-codex'])
-  })
-
-  test('editors and viewers cannot change it', async () => {
-    for (const role of ['EDITOR', 'VIEWER'] as const)
-      expect((await put(role, { models: [] })).status).toBe(403)
-  })
-
-  test('rejects anything but a list of model ids', async () => {
-    expect((await put('ADMINISTRATOR', { models: [''] })).status).toBe(400)
-    expect((await put('ADMINISTRATOR', { models: ['a'], extra: 1 })).status).toBe(400)
   })
 })

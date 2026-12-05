@@ -73,6 +73,7 @@ import {
 } from '@/routes/teams/conversation-auth'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
 import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
+import { registerBlockedCodexModelsRoutes } from '@/routes/teams/blocked-codex-models'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
 import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
@@ -138,6 +139,7 @@ teamScoped.use('*', dispatchConversationTeamApi)
 registerTeamManagementRoutes(teamScoped)
 registerTeamMigrationRoutes(teamScoped)
 registerBindingShareRoutes(teamScoped)
+registerBlockedCodexModelsRoutes(teamScoped)
 registerTeamInvitationRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
 registerExternalRuntimeRoute(teamScoped)

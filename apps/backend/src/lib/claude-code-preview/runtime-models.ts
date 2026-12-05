@@ -9,14 +9,14 @@ import { OpenAbAcpClient } from './openab-acp-client'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { resolveDefaultModel } from './runtime-default-model'
 import { localRuntimeModels } from './local-runtime-report'
-import { blockedModels, withoutBlockedModels } from './model-policy'
+import { assertModelAllowed, blockedModels, withoutBlockedModels } from './model-policy'
 import { createRuntimeModelCatalog } from './runtime-model-cache'
 import { RUNTIME_MODEL_PROBE } from './runtime-model-probe'
 import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 import { parseSessionConfigOptions } from './session-config-options'
 
 import type { RuntimeInstance } from './runtime-instances'
-import type { TeamRuntimeEndpoint } from './team-openab-runtime'
+import type { TeamRuntimeEndpoint, TeamSession } from './team-openab-runtime'
 
 export const runtimeModelsSchema = z
   .array(
@@ -187,6 +187,29 @@ export function requireModelRuntimeInstance(
   require: typeof requireRuntimeInstance = requireRuntimeInstance,
 ): Promise<RuntimeInstance> {
   return require(teamId, runtimeId, userId)
+}
+
+/** Refuses a turn whose model, or the runtime's default when none was picked, the team blocked. */
+export function assertTurnModelAllowed(
+  { teamId, userId, endpoint }: Pick<TeamSession, 'teamId' | 'userId' | 'endpoint'>,
+  model: string | undefined,
+): Promise<void> {
+  const { runtimeId } = endpoint
+
+  return assertModelAllowed(
+    teamId,
+    endpoint.provider,
+    model,
+    runtimeId
+      ? async () =>
+          resolveDefaultModel(
+            await discoverModels(
+              teamId,
+              await requireModelRuntimeInstance(teamId, runtimeId, userId),
+            ),
+          ).controls?.modelId
+      : undefined,
+  )
 }
 
 export const runtimeModelCatalog = createRuntimeModelCatalog({
