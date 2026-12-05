@@ -101,7 +101,6 @@ async function remindUnreported(
     .toArray()
 
   if (since.some((m) => m.parts.some((part) => reportsTo(part, sender)))) return
-  const name = message.metadata.sender.displayName
   const { run } = await start(
     {
       userId,
@@ -111,7 +110,7 @@ async function remindUnreported(
       locale: agent.metadata?.locale ?? 'en-US',
     },
     agent,
-    `Your last turn ended without sending anything to ${name} (threadId ${sender}), whose message woke it: your turn's own text is never shown to that agent. ` +
+    `Your last turn ended without sending anything to the agent whose message woke it (threadId ${sender}): your turn's own text is never shown to that agent. ` +
       'If that message handed you work, send it the result now, once: with report_task when it is your parent, otherwise with send_message_to_thread. ' +
       'If it was a report, an answer or an acknowledgement, end the turn without sending.',
     'agent.resource',
