@@ -6,6 +6,7 @@ import { runtimeLabel } from './runtime-provider'
 import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
 import { normalizeGrokUsage } from './runtime-quota-grok'
 import { recordRuntimeQuotaSample } from './runtime-quota-history'
+import { isHostedLocalOnly, LOCAL_NORMALIZE } from './runtime-quota-local'
 import { probeRuntimeQuota } from './runtime-quota-probe'
 import { clampPercent, codexWindowLabel, onCodexCredits, unavailable } from './runtime-quota-shape'
 import { RuntimeCapabilityError } from './team-openab-runtime'
@@ -148,6 +149,7 @@ const NORMALIZE = {
   'claude-code': normalizeClaudeUsage,
   codex: normalizeCodexUsage,
   grok: normalizeGrokUsage,
+  ...LOCAL_NORMALIZE,
 } as const
 
 export type RuntimeQuotaDeps = {
@@ -264,8 +266,13 @@ export function fetchRuntimeQuota(
   // Answered from the instance alone, so there is nothing to ask and nothing to
   // hold: an agent re-enabled a moment ago must not read as disabled for the
   // length of a cache entry.
-  // No quota to report: OpenCode has none of its own, and Antigravity is read only on a computer.
-  if (!(instance.provider in NORMALIZE) || (instance.provider === 'antigravity' && !instance.local))
+  // No quota to report: OpenCode has none of its own, Antigravity is read only on a computer,
+  // and Cursor and CodeBuddy are read only from a computer's own sign-in.
+  if (
+    !(instance.provider in NORMALIZE) ||
+    isHostedLocalOnly(instance) ||
+    (instance.provider === 'antigravity' && !instance.local)
+  )
     return Promise.resolve(
       unavailable(
         instance,
