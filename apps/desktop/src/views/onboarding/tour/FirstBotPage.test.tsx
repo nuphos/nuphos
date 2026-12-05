@@ -26,6 +26,7 @@ let teams = 0
 let runtimes = 0
 const bots: { teamId: string; runtimeId: string; name: string }[] = []
 let botResults: (() => Promise<string>)[] = []
+let starter: typeof RUNTIME | undefined = RUNTIME
 
 mock.module('./claimComputer', () => ({
   resolveOwnTeam: async () => {
@@ -36,7 +37,7 @@ mock.module('./claimComputer', () => ({
   starterRuntime: async () => {
     runtimes += 1
 
-    return RUNTIME
+    return starter
   },
 }))
 mock.module('./createStarterBot', () => ({
@@ -53,12 +54,14 @@ mock.module('./TourLayout', () => ({
     createElement('section', null, props.title, props.art, props.note, props.actions),
 }))
 mock.module('./ClaimParts', () => ({ FacePicker: () => null }))
+// No signed-in Claude Code, Codex or Grok Build on this computer.
+mock.module('../../../hooks/useLocalRuntimeState', () => ({ useLocalRuntimeState: () => null }))
 
 const { FirstBotPage } = await import('./FirstBotPage')
 const { createRoot } = await import('react-dom/client')
 
-async function render() {
-  const finished: [string, string][] = []
+async function render({ boxAvailable = true } = {}) {
+  const finished: [string, string | undefined][] = []
   let started = 0
   const container = dom.document.createElement('div')
 
@@ -68,12 +71,13 @@ async function render() {
   await act(() =>
     root.render(
       createElement(FirstBotPage, {
+        boxAvailable,
         picks: [],
         onCreateWorkspace: async () => assert.fail('resolveOwnTeam is mocked'),
         onStarted: () => {
           started += 1
         },
-        onFinish: (teamId: string, channelId: string) => finished.push([teamId, channelId]),
+        onFinish: (teamId: string, channelId?: string) => finished.push([teamId, channelId]),
       }),
     ),
   )
@@ -98,6 +102,7 @@ function reset() {
   runtimes = 0
   bots.length = 0
   botResults = []
+  starter = RUNTIME
 }
 
 test('Create makes one Bot with the suggested name and opens its chat', async () => {
@@ -184,4 +189,20 @@ test('leaving the page while it sets up does not finish onboarding', async () =>
   await page.unmount()
   await act(async () => finish('chat-richard'))
   assert.deepEqual(page.finished, [])
+})
+
+test('with no Boxes on this backend and nothing on this computer, it goes on to the team without a Bot', async () => {
+  reset()
+  starter = undefined
+  const page = await render({ boxAvailable: false })
+
+  try {
+    assert.equal(page.button().textContent, 'Continue to your team')
+    await page.submit()
+    assert.deepEqual(bots, [])
+    assert.deepEqual(page.finished, [[TEAM, undefined]])
+    assert.doesNotMatch(page.text(), /Could not finish/)
+  } finally {
+    await page.unmount()
+  }
 })

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '../../../components/ui/button'
+import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 
 import { resolveOwnTeam, starterRuntime } from './claimComputer'
@@ -8,6 +9,7 @@ import { FacePicker } from './ClaimParts'
 import { createStarterBot, defaultBotName } from './createStarterBot'
 import { faceSrc, randomFace } from './faces'
 import { useSequence } from './sequence'
+import { plannedLocalProvider } from './starterSelection'
 import { TourLayout } from './TourLayout'
 
 import type { StarterRuntime } from './starterSelection'
@@ -17,19 +19,22 @@ import type { AtlasTeam } from '../../../types'
 /**
  * A face and a name for the first Bot. Create picks where it runs without
  * saying so: this computer's signed-in Claude Code or Codex, else the computer
- * from Nuphos, waited for behind the same "setting up" state.
+ * from Nuphos, waited for behind the same "setting up" state. With neither, it
+ * goes on to the team without a Bot.
  */
 export function FirstBotPage({
+  boxAvailable,
   picks,
   onCreateWorkspace,
   onStarted,
   onFinish,
 }: {
+  boxAvailable: boolean
   picks: readonly TourTool[]
   onCreateWorkspace: (name: string) => Promise<AtlasTeam>
   /** Create was pressed; the team may exist from here on. */
   onStarted: () => void
-  onFinish: (teamId: string, channelId: string) => void
+  onFinish: (teamId: string, channelId?: string) => void
 }) {
   const { revealed } = useSequence(() => [[0.3, () => {}]])
   const [face, setFace] = useState(randomFace)
@@ -59,6 +64,12 @@ export function FirstBotPage({
     try {
       team.current ??= await resolveOwnTeam(onCreateWorkspace)
       runtime.current ??= await starterRuntime(team.current, () => cancelled.current)
+
+      if (!runtime.current) {
+        if (!cancelled.current) onFinish(team.current)
+
+        return
+      }
       const channelId = await createStarterBot({
         teamId: team.current,
         runtime: runtime.current,
@@ -75,7 +86,11 @@ export function FirstBotPage({
     }
   }
 
-  const idleLabel = error ? t('Retry') : t('Create')
+  const local = useLocalRuntimeState()
+  const startsHere =
+    !local?.detectionDisabled && plannedLocalProvider((provider) => local?.agents[provider].cli)
+  const startLabel = boxAvailable || startsHere ? t('Create') : t('Continue to your team')
+  const idleLabel = error ? t('Retry') : startLabel
   const submitLabel = creating ? t('Setting up your Bot…') : idleLabel
 
   return (
