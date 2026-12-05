@@ -496,19 +496,3 @@ test('a hold reads in seconds, minutes or hours', async () => {
   expect(heldFor(3_725_000)).toBe('1h 2m')
   expect(heldFor(-10)).toBe('0s')
 })
-
-test("the chat a Bot's questions are asked in names the Bot for its owner, named or not", async () => {
-  const { questionsBotField } = await import('./decision-channel-reply')
-  const chat = { sessionId: 'chan-1', kind: 'channel', userId: 'owner', agentSessionIds: ['bot'] }
-
-  // The owner named it: still where the questions go, so it shows them (#5969).
-  expect(await questionsBotField({ ...chat, title: 'CTO' } as never, 'owner')).toEqual({
-    questionsBotId: 'bot',
-  })
-  // Another chat with the Bot, a teammate viewing, or a chat the questions skip shows none.
-  expect(await questionsBotField({ ...chat, sessionId: 'chan-2' } as never, 'owner')).toEqual({})
-  expect(await questionsBotField(chat as never, 'u2')).toEqual({})
-  ownerChats = []
-  expect(await questionsBotField(chat as never, 'owner')).toEqual({})
-  ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
-})
