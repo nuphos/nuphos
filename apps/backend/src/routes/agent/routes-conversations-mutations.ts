@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { cleanUpArchived } from '@/lib/agent/archive-cleanup'
+import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
 import { addedCredentialIds, answerCredentialAsks } from '@/lib/agent/credential-asks'
 import {
   archiveConversationAs,
@@ -33,7 +34,12 @@ import {
   resolveVerifiedTeamId,
 } from './team-scope'
 import { getFirstTranscriptMessage, normalizeTranscriptMessages } from './transcript'
-import { importedCount, isTranscriptImport } from './transcript-import'
+import {
+  importedCount,
+  isTranscriptImport,
+  validateTranscriptImportPermissionMode,
+  validateTranscriptImportWorkspace,
+} from './transcript-import'
 
 const parentBody = z
   .object({ parentSessionId: z.string().min(1).nullable(), teamId: z.string().optional() })
@@ -192,6 +198,8 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
 
   validateRequestedAgentRuntime(body.agentRuntime)
   validateRequestedRuntimeId(body.runtimeId)
+  const requestedWorkspace = validateTranscriptImportWorkspace(body.workspace)
+  const requestedPermissionMode = validateTranscriptImportPermissionMode(body.permissionMode)
   let messages = normalizeTranscriptMessages(body.messages)
   const baseIndex = typeof body.baseIndex === 'number' ? body.baseIndex : 0
 
@@ -250,8 +258,11 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
       ? body.title.trim().slice(0, 120)
       : 'New chat'
   const firstMessage = getFirstTranscriptMessage(messages, title)
-
-  await syncConversationTranscript({
+  const workspace =
+    importing && !existing && instance && requestedWorkspace
+      ? { kind: 'folder' as const, path: requestedWorkspace.path, runtimeId: instance.id }
+      : undefined
+  const { isNew } = await syncConversationTranscript({
     sessionId,
     userId,
     teamId,
@@ -262,7 +273,12 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
     agentRuntime: instance?.provider ?? body.agentRuntime,
     runtimeId: instance?.id,
     runtimeLabel: instance?.label,
+    workspace,
   })
+
+  if (importing && isNew && requestedPermissionMode) {
+    await initializeSessionBypass(sessionId, userId, requestedPermissionMode === 'bypass')
+  }
 
   return c.json({ ok: true })
 })

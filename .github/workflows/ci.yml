@@ -1210,12 +1210,14 @@ jobs:
         run: node --test scripts/fill-mobile-locales.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
+      - name: Test the iOS UI suite's lane pick
+        run: node --test scripts/ios-ui-lanes.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
-        run: node --test scripts/compare-ios-ui-results.test.mjs
+        run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
@@ -1772,11 +1774,50 @@ jobs:
   # The one required check. Pull requests and the merge queue need the fast checks that ran
   # to pass (a job skipped because nothing it covers changed counts as passing); full mode,
   # nightly and before a release, needs every job to pass.
+  # The queue does not run the iOS UI suite, which takes hours of a scarce Mac. It reads the
+  # result of the run the pull request's approval started (ios-ui.yml), so a pull request whose
+  # run is still going or failed does not merge. A batched group's ref names only its last pull
+  # request; each earlier one is checked by the gate of its own entry, which fails it in seconds.
+  ios-ui-gate:
+    name: iOS UI tests passed
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the approval's iOS UI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # refs/heads/gh-readonly-queue/main/pr-<number>-<sha>
+          REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          pr=$(sed -nE 's#.*/pr-([0-9]+)-[0-9a-f]+$#\1#p' <<< "$REF")
+          sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
+          # An approval decides within seconds whether the suite runs.
+          for _ in $(seq 30); do
+            for run in $(gh api "repos/$GH_REPO/actions/workflows/ios-ui.yml/runs?head_sha=$sha&event=pull_request_review&per_page=100" --jq '.workflow_runs[].id'); do
+              gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq ".jobs[] | {run: $run, name, status, conclusion}"
+            done > "$RUNNER_TEMP/jobs.jsonl"
+            status=0
+            node scripts/ios-ui-merge-gate.mjs < "$RUNNER_TEMP/jobs.jsonl" || status=$?
+            [ "$status" = 2 ] || exit "$status"
+            sleep 10
+          done
+          echo "::error::The approval's iOS UI run did not decide in 5 minutes."
+          exit 1
+
   ok:
     name: ok
     needs:
       - format
       - dco
+      - ios-ui-gate
       - changes
       - ios
       - ios-suites
@@ -1817,10 +1858,11 @@ jobs:
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
             "desktop-checks", "android", "android-device", "deploy", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
-          # What a merge group must also pass: the e2e shards it reaches. A shard the group cannot
-          # reach skips its steps and passes; a cancelled or failed one fails the group (#5695).
+          # What a merge group must also pass: the e2e shards it reaches, and the pull request's
+          # iOS UI run. A shard the group cannot reach skips its steps and passes; a cancelled or
+          # failed one fails the group (#5695).
           QUEUE: ${{ github.event_name == 'merge_group' && 'true' || 'false' }}
-          QUEUE_REQUIRED: '["e2e"]'
+          QUEUE_REQUIRED: '["e2e", "ios-ui-gate"]'
         run: |
           bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" \
             --argjson queue "$QUEUE" --argjson queued "$QUEUE_REQUIRED" '

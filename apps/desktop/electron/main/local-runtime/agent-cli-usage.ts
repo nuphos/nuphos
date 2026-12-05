@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import path from 'node:path'
 
 import { GROK_BILLING } from '../../../../backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
@@ -10,6 +10,8 @@ import type { LocalAgentProvider } from './providers.ts'
 
 const USAGE_TIMEOUT_MS = 10_000
 const MAX_USAGE_CHARS = 200_000
+// agy takes several seconds just to start.
+const ANTIGRAVITY_TIMEOUT_MS = 30_000
 
 type UsageRequest = { url: string; headers: Record<string, string> }
 
@@ -95,6 +97,27 @@ export async function readClaudeTokenUsage(token: string): Promise<unknown> {
   }
 }
 
+/** Antigravity answers its own `/usage` without opening a conversation or spending
+ *  quota. Closed stdin keeps a signed-out CLI from waiting for a sign-in code. */
+function readAntigravityUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
+  return new Promise((resolve) => {
+    const child = execFile(
+      env.NUPHOS_AGENT_EXECUTABLE || 'agy',
+      ['-p', '/usage', '--output-format', 'json'],
+      { env, timeout: ANTIGRAVITY_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS },
+      (error, stdout) => {
+        try {
+          resolve(error ? undefined : (JSON.parse(stdout) as unknown))
+        } catch {
+          resolve(undefined)
+        }
+      },
+    )
+
+    child.stdin?.end()
+  })
+}
+
 /** The one-year token `claude-login.mjs --long-lived` stores, while it has not lapsed. */
 async function longLivedToken(env: NodeJS.ProcessEnv): Promise<string | null> {
   const dir = env.CLAUDE_CONFIG_DIR ?? path.join(homeOf(env), '.claude')
@@ -162,6 +185,7 @@ export async function readAgentUsage(
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
   if (provider === 'grok') return readGrokUsage(env)
+  if (provider === 'antigravity') return readAntigravityUsage(env)
   if (provider === 'claude-code') {
     // It wins over the ordinary login, as it does for the agent.
     const token = await longLivedToken(env)
