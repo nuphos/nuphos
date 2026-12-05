@@ -143,7 +143,7 @@ export function createTodoTools(
             }
 
             // The alarm first: a note it cannot be set for is not written.
-            await createReminder({
+            const { reminder } = await createReminder({
               userId,
               teamId,
               callerSessionId: taskId,
@@ -152,7 +152,16 @@ export function createTodoTools(
               dueAt: dueAt ?? new Date(todo.createdAt.getTime() + DEFAULT_ALARM_MS).toISOString(),
               dedupeKey: alarmKey(todo._id),
             })
-            await todos().insertOne(todo)
+
+            try {
+              await todos().insertOne(todo)
+            } catch (error) {
+              await reminders().updateOne(
+                { _id: reminder._id, status: 'pending', attempts: 0 },
+                { $set: { status: 'cancelled' } },
+              )
+              throw error
+            }
 
             return { id: todo._id.toHexString() }
           }
@@ -166,7 +175,14 @@ export function createTodoTools(
             if (matchedCount === 0) throw new Error('No open to-do with that id in this Task.')
             // An alarm already ringing is left to its own turn.
             await reminders().updateOne(
-              { userId, dedupeKey: alarmKey(new ObjectId(id)), status: 'pending', attempts: 0 },
+              {
+                userId,
+                teamId,
+                sessionId: taskId,
+                dedupeKey: alarmKey(new ObjectId(id)),
+                status: 'pending',
+                attempts: 0,
+              },
               { $set: { status: 'cancelled' } },
             )
 
