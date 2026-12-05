@@ -263,6 +263,8 @@ data class AgentConversationDetail(
     /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
     val group: Boolean? = null,
     val avatar: String? = null,
+    /** The Bot whose questions the backend asks in this chat, for its owner, named chat or not. */
+    val questionsBotId: String? = null,
 ) {
     val isChannel: Boolean get() = kind == "channel"
 
