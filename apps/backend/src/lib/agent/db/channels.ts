@@ -35,7 +35,11 @@ export type ChannelFields = {
   memberReadSeq?: Record<string, number>
   /** On an agent: the channels it posted in this turn, woken once when the turn ends. */
   channelWakes?: string[]
-  /** People @mentioned here, or invited `by` someone, who have not posted since: their entry. */
+  /**
+   * People @mentioned here, or invited `by` someone, who have not posted since: their entry.
+   * In a channel, a mention also goes once they read up to the latest activity
+   * (`markConversationRead`).
+   */
   mentions?: Record<string, { messageId: string; at: Date; by?: { id: string; name: string } }>
   /**
    * On a Task: the live call it is in, whose speech and chat arrive as its messages. Kept once
@@ -205,7 +209,8 @@ export async function readChannelMessages(
 }
 
 /**
- * Where the viewer was @mentioned or invited and has not posted since, the newest first.
+ * Where the viewer was @mentioned or invited and has not posted since (nor, for a
+ * mention in a channel, read up to the latest activity), the newest first.
  * Not where they cannot reply now: they could never post to clear it.
  */
 export async function listChannelMentions(teamId: string, viewerId: string) {
