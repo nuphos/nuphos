@@ -67,6 +67,7 @@ useConversationTurn({
 })
 
 const { answerDecision, dismissDecision } = await import('./decision-answer')
+const { answerWithSameScreen } = await import('./decision-same-screen')
 
 const ask = (extra: Record<string, unknown> = {}, conversation: Record<string, unknown> = {}) =>
   ({
@@ -87,6 +88,15 @@ const ask = (extra: Record<string, unknown> = {}, conversation: Record<string, u
       },
     ],
   }) as never
+const computer = (id: string) => ({
+  id,
+  category: 'computer',
+  question: 'Sign in',
+  options: ['I’m done', 'Skip'],
+  desktop: { deviceId: 'mac', display: 0, title: 'Mac' },
+  status: 'open',
+  askedAt: new Date(),
+})
 const actor = { id: 'owner', displayName: 'Yuanlin' }
 const teammate = { id: 'u2', displayName: 'Sam' }
 
@@ -495,4 +505,40 @@ test('a hold reads in seconds, minutes or hours', async () => {
   expect(heldFor(185_000)).toBe('3m 5s')
   expect(heldFor(3_725_000)).toBe('1h 2m')
   expect(heldFor(-10)).toBe('0s')
+})
+
+test("the owner's answer to a computer card also wakes their other Task on that screen", async () => {
+  ownerChats = [
+    { sessionId: 'second', userId: 'owner', teamId: 't1', inputRequests: [computer('c2')] },
+  ]
+
+  await answerWithSameScreen({
+    conversation: ask({ ...computer('c1') }),
+    requestId: 'c1',
+    answer: { choices: ['Skip'] },
+    actor,
+    teamId: 't1',
+  })
+
+  expect(turns.map((turn) => turn.session).sort((a, b) => a.localeCompare(b))).toEqual([
+    'bot',
+    'second',
+  ])
+  expect(turns.every((turn) => turn.text.includes('- Sign in → Skip'))).toBe(true)
+})
+
+test("a teammate's answer to a computer card wakes only the Task it was asked in", async () => {
+  ownerChats = [
+    { sessionId: 'second', userId: 'owner', teamId: 't1', inputRequests: [computer('c2')] },
+  ]
+
+  await answerWithSameScreen({
+    conversation: ask({ ...computer('c1') }),
+    requestId: 'c1',
+    answer: { choices: ['Skip'] },
+    actor: teammate,
+    teamId: 't1',
+  })
+
+  expect(turns.map((turn) => turn.session)).toEqual(['bot'])
 })
