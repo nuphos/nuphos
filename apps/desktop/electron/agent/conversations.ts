@@ -214,6 +214,20 @@ export async function sendMessageFeedback(args: {
   )
 }
 
+/** Adds or removes the caller's emoji reaction on a message. */
+export async function setMessageReaction(args: {
+  sessionId: string
+  messageId: string
+  emoji: string
+  add: boolean
+  teamId?: string
+}): Promise<void> {
+  await callJson<{ ok: boolean }>(
+    args.add ? 'PUT' : 'DELETE',
+    `/agent/conversations/${encodeURIComponent(args.sessionId)}/messages/${encodeURIComponent(args.messageId)}/reactions/${encodeURIComponent(args.emoji)}${teamQuery(args.teamId)}`,
+  )
+}
+
 export async function moveConversationRuntime(
   sessionId: string,
   teamId: string,

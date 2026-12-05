@@ -200,6 +200,7 @@ export function fromPersistedMessages(messages: AgentPersistedMessage[]): Messag
       ...(message.stoppedByUser === true ? { stoppedByUser: true } : {}),
       ...(Number.isFinite(createdAt) ? { createdAt } : {}),
       ...(message.feedback ? { feedback: message.feedback } : {}),
+      ...(message.reactions?.length ? { reactions: message.reactions } : {}),
     }
   })
 }

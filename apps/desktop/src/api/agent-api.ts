@@ -221,6 +221,13 @@ export const agentApi = {
     comment?: string
     teamId?: string
   }) => window.api.agentSendMessageFeedback(args),
+  agentSetMessageReaction: (args: {
+    sessionId: string
+    messageId: string
+    emoji: string
+    add: boolean
+    teamId?: string
+  }) => window.api.agentSetMessageReaction(args),
   agentListMemories: (
     cursor?: string,
     limit?: number,
