@@ -9,7 +9,6 @@
     <string name="done">เสร็จสิ้น</string>
     <string name="cancel">ยกเลิก</string>
     <string name="try_again">ลองอีกครั้ง</string>
-    <string name="search_chats">ค้นหางาน</string>
     <string name="search_plans">ค้นหาแผน</string>
     <string name="filter_chats">กรองงาน</string>
     <string name="filter_plans">กรองแผน</string>
@@ -23,7 +22,6 @@
     <string name="coming_soon">เร็ว ๆ นี้ในแอป Nuphos</string>
     <string name="no_chats">ยังไม่มีงาน</string>
     <string name="no_chats_body">เริ่มงานจากแถบด้านล่าง</string>
-    <string name="no_matches">ไม่พบรายการที่ตรงกัน</string>
     <string name="couldnt_load_chats">โหลดงานไม่ได้</string>
     <string name="couldnt_load_plans">โหลดแผนไม่ได้</string>
     <string name="couldnt_load_teams">โหลดทีมไม่ได้</string>

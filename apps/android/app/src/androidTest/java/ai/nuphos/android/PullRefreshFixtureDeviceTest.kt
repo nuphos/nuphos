@@ -45,7 +45,6 @@ class PullRefreshFixtureDeviceTest {
     private lateinit var store: AgentStore
     private lateinit var app: NuphosApplication
     private lateinit var fixtureAuth: AuthSession
-    private val searching = androidx.compose.runtime.mutableStateOf(false)
     private var savedAccess: Any? = null
     private var savedAuth: Any? = null
     private var savedAuthToken: String? = null
@@ -175,7 +174,7 @@ class PullRefreshFixtureDeviceTest {
                                 composable("history") {
                                     androidx.compose.foundation.layout.Column {
                                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
-                                            AgentPage(searching.value, { searching.value = it }, nav)
+                                            AgentPage(nav)
                                         }
                                     }
                                 }
@@ -278,23 +277,21 @@ class PullRefreshFixtureDeviceTest {
         shot("resume-inflight-light")
     }
 
-    @Test fun returningFromDetailRefreshesCurrentSearchWithFixedSelectors() {
+    @Test fun returningFromDetailRefreshesWithFixedSelectors() {
         render()
-        compose.runOnIdle { store.updateSearch("needle") }
-        Thread.sleep(350); settled()
         compose.runOnIdle { navController.navigate("fixture-detail") }
         waitText("Synthetic detail")
         val reads = historyReads()
-        historyTitle = "Remote search result"
+        historyTitle = "Remote result"
         compose.runOnIdle { navController.popBackStack() }
-        waitText("Remote search result"); settled()
+        waitText("Remote result"); settled()
         assertEquals(reads + 1, historyReads())
         val last = requests.last(::isHistory)
         assertEquals("activity", last.url.queryParameter("sort"))
-        assertEquals("needle", last.url.queryParameter("search"))
+        assertNull(last.url.queryParameter("search"))
         assertEquals("mine", last.url.queryParameter("scope"))
         assertEquals("exclude", last.url.queryParameter("archived"))
-        shot("return-search-light")
+        shot("return-light")
     }
 
     @Test fun actualGestureRefreshesHistoryAndFailureCanRetry() {
@@ -317,25 +314,11 @@ class PullRefreshFixtureDeviceTest {
         assertNull(store.phaseError)
     }
 
-    @Test fun emptyAndSearchStillAcceptGestureAndKeepSearch() {
+    @Test fun emptyStillAcceptsGesture() {
         emptyHistory = true; entries = "[]"; render()
         waitText("No tasks yet"); assertCentered("No tasks yet"); shot("empty-light")
-        var reads = historyReads()
+        val reads = historyReads()
         pull(); compose.waitUntil(5_000) { historyReads() > reads }; settled()
-        compose.runOnIdle { searching.value = true }
-        compose.onNodeWithText("Search tasks").performTextInput("needle")
-        hideKeyboard()
-        waitText("No matches")
-        // Let the debounced search finish before measuring a manual refresh.
-        Thread.sleep(350); compose.waitForIdle()
-        reads = historyReads(); pull()
-        compose.waitUntil(5_000) { historyReads() > reads }; settled()
-        shot("search-light")
-        assertEquals("needle", store.search)
-        val last = requests.last(::isHistory)
-        assertEquals("needle", last.url.queryParameter("search"))
-        assertEquals("mine", last.url.queryParameter("scope"))
-        assertEquals("exclude", last.url.queryParameter("archived"))
     }
 
     @Test fun repeatedRefreshAndPaginationAreBlockedAndLateWorkspaceResultIsRejected() {

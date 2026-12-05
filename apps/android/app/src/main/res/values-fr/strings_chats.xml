@@ -28,7 +28,6 @@
     <string name="chats_file_open">Ouvrir %1$s</string>
     <string name="chats_file_save">Enregistrer %1$s</string>
     <string name="chats_ok">OK</string>
-    <string name="chats_search_bots">Rechercher des Bots</string>
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Nouveau Bot</string>

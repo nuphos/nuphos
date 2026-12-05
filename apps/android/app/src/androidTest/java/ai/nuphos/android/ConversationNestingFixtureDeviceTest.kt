@@ -120,7 +120,7 @@ class ConversationNestingFixtureDeviceTest {
                 NuphosTheme { androidx.compose.material3.Surface(Modifier.fillMaxSize().systemBarsPadding()) { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     val nav = rememberNavController()
                     NavHost(nav, startDestination = "history") {
-                        composable("history") { AgentPage(false, {}, nav) }
+                        composable("history") { AgentPage(nav) }
                         composable("conversation/{sessionId}") { back ->
                             androidx.compose.material3.Text("Opened synthetic ${back.arguments!!.getString("sessionId")!!}")
                         }
