@@ -12,7 +12,6 @@ import { askSteps, credentialsSelected } from './fixture-ask.mjs'
 import { answerChannel } from './fixture-channel.mjs'
 import { scriptedPlan, scriptedUpdates } from './fixture-commands.mjs'
 import { fileLink } from './fixture-file-link.mjs'
-import { filePreview } from './fixture-file-preview.mjs'
 import { answerPermission, askPermission } from './fixture-permission.mjs'
 import { hop, inherit, startThread } from './fixture-hop.mjs'
 import {
@@ -171,7 +170,6 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   if (text.includes('E2E_PERMISSION')) await permission(sessionId, marker)
   scriptedUpdates({ send, sessionId, text })
   fileLink({ send, sessionId, text })
-  filePreview({ send, sessionId, text })
   visualize({ send, sessionId, text })
   scriptedPlan({ send, sessionId, text })
   if (text.includes('E2E_CALL')) await callNamed({ log, send, sessionId, text })
