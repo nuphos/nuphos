@@ -112,6 +112,9 @@ export const LOCAL_NORMALIZE = {
   codebuddy: normalizeCodebuddyUsage,
 } as const
 
+/** Providers whose usage is read on the device; the hosted probe would read Claude's files instead. */
+const DEVICE_ONLY = new Set(['antigravity', 'hermes', 'dsh', 'pi'])
+
 export const isHostedLocalOnly = (instance: RuntimeInstance) =>
   (instance.kind !== 'local' && instance.provider in LOCAL_NORMALIZE) ||
-  (instance.provider === 'antigravity' && !instance.local)
+  (DEVICE_ONLY.has(instance.provider) && !instance.local)

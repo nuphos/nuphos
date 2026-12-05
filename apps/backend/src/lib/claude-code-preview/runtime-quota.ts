@@ -4,6 +4,7 @@ import { runtimeLabel } from './runtime-provider'
 import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
 import { normalizeGrokUsage } from './runtime-quota-grok'
 import { recordRuntimeQuotaSample } from './runtime-quota-history'
+import { isHostedLocalOnly, LOCAL_NORMALIZE } from './runtime-quota-local'
 import { probeRuntimeQuota } from './runtime-quota-probe'
 import { unavailable } from './runtime-quota-shape'
 import {
@@ -37,6 +38,7 @@ const NORMALIZE = {
   'claude-code': normalizeClaudeUsage,
   codex: normalizeCodexUsage,
   grok: normalizeGrokUsage,
+  ...LOCAL_NORMALIZE,
   hermes: normalizeHermesUsage,
   dsh: normalizeOpenCodeGoUsage,
   pi: normalizePiUsage,
@@ -141,9 +143,6 @@ function localQuota(instance: RuntimeInstance, deps: RuntimeQuotaDeps): RuntimeQ
   return quota
 }
 
-/** Providers whose usage is read on the device; the hosted probe would read Claude's files instead. */
-const DEVICE_ONLY = new Set(['antigravity', 'hermes', 'dsh', 'pi'])
-
 const cache = new Map<string, { expires: number; result: Promise<RuntimeQuota> }>()
 
 /** `signIn` names the agent's latest completed sign-in. A new one changes what the
@@ -160,7 +159,7 @@ export function fetchRuntimeQuota(
   // hold: an agent re-enabled a moment ago must not read as disabled for the
   // length of a cache entry.
   // No quota to report: OpenCode has none of its own, and these are read only on a computer.
-  if (!(instance.provider in NORMALIZE) || (DEVICE_ONLY.has(instance.provider) && !instance.local))
+  if (!(instance.provider in NORMALIZE) || isHostedLocalOnly(instance))
     return Promise.resolve(
       unavailable(
         instance,
