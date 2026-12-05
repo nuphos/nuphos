@@ -150,7 +150,7 @@ jobs:
           status=0
           # In English whatever the Mac's own language, which a new simulator would take.
           xcodebuild test -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
-            -testLanguage en -testRegion US -parallel-testing-enabled NO "${only[@]}" \
+            -testLanguage en -testRegion US -parallel-testing-enabled NO -test-iterations 3 "${only[@]}" \
             -resultBundlePath "$RUNNER_TEMP/ui.xcresult" > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || status=$?
           xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/ui.xcresult" > "$RUNNER_TEMP/tests.json"
           grep -E "^Test Case .*(passed|failed)|TEST (FAILED|SUCCEEDED)" "$RUNNER_TEMP/xcodebuild.log" || true
