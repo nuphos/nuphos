@@ -33,5 +33,6 @@ final class UnlistedChatLinkUITests: XCTestCase {
         XCTAssertTrue(botChat.exists, "The linked Bot chat did not open as a chat")
         XCTAssertTrue(app.collectionViews["chat.transcript"].cells.firstMatch.waitForExistence(timeout: 30),
                       "The linked chat did not load")
+        shoot("2-chat-opened")
     }
 }
