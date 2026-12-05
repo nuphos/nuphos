@@ -106,7 +106,7 @@ export async function pendingTurnDefaults(
   session: TeamSession,
   attachment: QueuedAttachment | null,
 ): Promise<RuntimeDefaults | undefined> {
-  // Before a queued pick reaches the session: a blocked model must never get to the runtime.
+  // Before the turn runs: a blocked model is refused, though the session may already hold its defaults.
   await assertTurnModelAllowed(session, turnDefaults(session, attachment)?.model)
 
   return turnDefaults(
