@@ -1,6 +1,6 @@
 import { api } from '../../../api'
 
-import { plannedLocalProvider, usableRuntime, waitForLocalStarter } from './starterSelection'
+import { localStarterDevice, usableRuntime, waitForLocalStarter } from './starterSelection'
 
 import type { StarterRuntime } from './starterSelection'
 import type { AgentDevice } from '../../../api/device-types'
@@ -20,24 +20,19 @@ export class ClaimFailure extends Error {}
  * one, else OpenCode on the free computer, waited for in the background. When
  * this computer has one but Nuphos does not see it usable yet, this waits a
  * few seconds and then fails, so Retry shows instead of the Bot quietly
- * landing on the Box. Nothing when this backend has no Boxes.
+ * landing on the Box.
  */
 export async function starterRuntime(
   teamId: string,
   cancelled: () => boolean,
-): Promise<StarterRuntime | undefined> {
-  const state = await api.localRuntimeGetState().catch(() => null)
-  // Off in a development window on Nuphos Cloud, which never registers this computer there.
-  const deviceId = state?.detectionDisabled ? undefined : state?.deviceId
+): Promise<StarterRuntime> {
+  const deviceId = localStarterDevice(await api.localRuntimeGetState().catch(() => null))
 
-  if (deviceId && plannedLocalProvider((provider) => state?.agents[provider].cli)) {
+  if (deviceId) {
     return waitForLocalStarter(() => api.atlasListRuntimeInstances(teamId), deviceId, {
       cancelled,
     })
   }
-
-  // A backend without Boxes has no free computer to wait for: onboarding ends without a Bot.
-  if ((await api.boxListDevices({ teamId })).boxAvailable !== true) return undefined
 
   return { runtimeId: await waitForOpenCode(teamId, cancelled), agentRuntime: 'opencode' }
 }

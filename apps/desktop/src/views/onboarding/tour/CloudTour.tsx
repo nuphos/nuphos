@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 
 import { t } from '../../../i18n'
-import { useBoxAvailable } from '../../settings/useAgentDevices'
+import { useAgentDevices } from '../../settings/useAgentDevices'
 
 import { AppDemoPage } from './AppDemoPage'
 import { FirstBotPage } from './FirstBotPage'
@@ -34,7 +34,9 @@ export function CloudTour({
   onFinish: (teamId: string, channelId?: string) => void
 }) {
   const reduce = useReducedMotion() ?? false
-  const boxAvailable = useBoxAvailable()
+  const devices = useAgentDevices(() => 0).list
+  // Until the list loads, or when it fails, Boxes may still be there: offer them as before.
+  const boxAvailable = devices ? devices.boxAvailable === true : true
   const [page, setPage] = useState(0)
   const [picks, setPicks] = useState<TourTool[]>([])
   const [started, setStarted] = useState(false)

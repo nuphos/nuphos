@@ -26,7 +26,7 @@ let teams = 0
 let runtimes = 0
 const bots: { teamId: string; runtimeId: string; name: string }[] = []
 let botResults: (() => Promise<string>)[] = []
-let starter: typeof RUNTIME | undefined = RUNTIME
+let local: unknown = null
 
 mock.module('./claimComputer', () => ({
   resolveOwnTeam: async () => {
@@ -37,7 +37,7 @@ mock.module('./claimComputer', () => ({
   starterRuntime: async () => {
     runtimes += 1
 
-    return starter
+    return RUNTIME
   },
 }))
 mock.module('./createStarterBot', () => ({
@@ -54,8 +54,7 @@ mock.module('./TourLayout', () => ({
     createElement('section', null, props.title, props.art, props.note, props.actions),
 }))
 mock.module('./ClaimParts', () => ({ FacePicker: () => null }))
-// No signed-in Claude Code, Codex or Grok Build on this computer.
-mock.module('../../../hooks/useLocalRuntimeState', () => ({ useLocalRuntimeState: () => null }))
+mock.module('../../../hooks/useLocalRuntimeState', () => ({ useLocalRuntimeState: () => local }))
 
 const { FirstBotPage } = await import('./FirstBotPage')
 const { createRoot } = await import('react-dom/client')
@@ -102,7 +101,8 @@ function reset() {
   runtimes = 0
   bots.length = 0
   botResults = []
-  starter = RUNTIME
+  // No signed-in Claude Code, Codex or Grok Build on this computer.
+  local = null
 }
 
 test('Create makes one Bot with the suggested name and opens its chat', async () => {
@@ -193,15 +193,34 @@ test('leaving the page while it sets up does not finish onboarding', async () =>
 
 test('with no Boxes on this backend and nothing on this computer, it goes on to the team without a Bot', async () => {
   reset()
-  starter = undefined
   const page = await render({ boxAvailable: false })
 
   try {
     assert.equal(page.button().textContent, 'Continue to your team')
     await page.submit()
+    assert.equal(runtimes, 0, 'no free computer was waited for')
     assert.deepEqual(bots, [])
     assert.deepEqual(page.finished, [[TEAM, undefined]])
     assert.doesNotMatch(page.text(), /Could not finish/)
+  } finally {
+    await page.unmount()
+  }
+})
+
+test('with no Boxes on this backend, a signed-in Claude Code on this computer still makes the Bot', async () => {
+  reset()
+  local = {
+    deviceId: 'device-here',
+    agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } },
+  }
+  const page = await render({ boxAvailable: false })
+
+  try {
+    assert.equal(page.button().textContent, 'Create')
+    await page.submit()
+    assert.equal(runtimes, 1)
+    assert.equal(bots.length, 1)
+    assert.equal(page.finished.length, 1)
   } finally {
     await page.unmount()
   }

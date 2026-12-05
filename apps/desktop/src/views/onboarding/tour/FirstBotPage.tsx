@@ -9,7 +9,7 @@ import { FacePicker } from './ClaimParts'
 import { createStarterBot, defaultBotName } from './createStarterBot'
 import { faceSrc, randomFace } from './faces'
 import { useSequence } from './sequence'
-import { plannedLocalProvider } from './starterSelection'
+import { localStarterDevice } from './starterSelection'
 import { TourLayout } from './TourLayout'
 
 import type { StarterRuntime } from './starterSelection'
@@ -45,6 +45,9 @@ export function FirstBotPage({
   const team = useRef<string | undefined>(undefined)
   const runtime = useRef<StarterRuntime | undefined>(undefined)
   const suggested = defaultBotName(face)
+  const local = useLocalRuntimeState()
+  // What the button says and what Create does both follow this one value.
+  const startsBot = boxAvailable || localStarterDevice(local) !== undefined
 
   useEffect(() => {
     // StrictMode mounts twice in development; the second mount is the live one.
@@ -63,13 +66,13 @@ export function FirstBotPage({
     onStarted()
     try {
       team.current ??= await resolveOwnTeam(onCreateWorkspace)
-      runtime.current ??= await starterRuntime(team.current, () => cancelled.current)
 
-      if (!runtime.current) {
+      if (!startsBot) {
         if (!cancelled.current) onFinish(team.current)
 
         return
       }
+      runtime.current ??= await starterRuntime(team.current, () => cancelled.current)
       const channelId = await createStarterBot({
         teamId: team.current,
         runtime: runtime.current,
@@ -86,10 +89,7 @@ export function FirstBotPage({
     }
   }
 
-  const local = useLocalRuntimeState()
-  const startsHere =
-    !local?.detectionDisabled && plannedLocalProvider((provider) => local?.agents[provider].cli)
-  const startLabel = boxAvailable || startsHere ? t('Create') : t('Continue to your team')
+  const startLabel = startsBot ? t('Create') : t('Continue to your team')
   const idleLabel = error ? t('Retry') : startLabel
   const submitLabel = creating ? t('Setting up your Bot…') : idleLabel
 

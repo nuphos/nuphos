@@ -11,7 +11,6 @@ const SECOND = 1_000
 let boxes: () => AgentDevice[] = () => []
 let runtimes: () => RuntimeInstance[] = () => []
 let failList: () => boolean = () => false
-let boxAvailable = true
 let polls = 0
 
 mock.module('../../../api', () => ({
@@ -23,15 +22,13 @@ mock.module('../../../api', () => ({
       if (now > 3_600 * SECOND) throw new Error('still waiting after an hour')
       if (failList()) throw new Error('backend unreachable')
 
-      return { devices: boxes(), boxAvailable }
+      return { devices: boxes() }
     },
     atlasListRuntimeInstances: async () => runtimes(),
-    // No signed-in Claude Code, Codex or Grok Build on this computer.
-    localRuntimeGetState: async () => null,
   },
 }))
 
-const { ClaimFailure, starterRuntime, waitForOpenCode } = await import('./claimComputer')
+const { ClaimFailure, waitForOpenCode } = await import('./claimComputer')
 
 // A clock that each poll's sleep moves on, so minutes of waiting take no time.
 let now = 0
@@ -42,7 +39,6 @@ beforeEach(() => {
   now = 0
   polls = 0
   failList = () => false
-  boxAvailable = true
   Date.now = () => now
   globalThis.setTimeout = ((resolve: () => void, ms = 0) => {
     now += ms
@@ -134,22 +130,4 @@ test('leaving the page stops the wait', async () => {
     (error: unknown) => error instanceof DOMException && error.name === 'AbortError',
   )
   assert.ok(now < 300 * SECOND)
-})
-
-test('with nothing on this computer, the first Bot waits for OpenCode on the free computer', async () => {
-  boxes = () => [box('box-1', 'Computer 1', 'running')]
-  runtimes = () => [openCode('box-1')]
-
-  assert.deepEqual(await starterRuntime(TEAM, never), {
-    runtimeId: 'opencode@box-1',
-    agentRuntime: 'opencode',
-  })
-})
-
-test('a backend without Boxes has no free computer to wait for', async () => {
-  boxAvailable = false
-  boxes = () => []
-
-  assert.equal(await starterRuntime(TEAM, never), undefined)
-  assert.equal(now, 0, 'nothing was waited for')
 })
