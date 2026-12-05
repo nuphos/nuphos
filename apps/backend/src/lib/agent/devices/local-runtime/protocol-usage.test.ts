@@ -142,10 +142,17 @@ test('a computer names its account only by a 20-hex key, never anything else', (
 })
 
 test.each([
-  ['Hermes', 'hermes', { provider: 'codex', plan: 'plus', windows: [{ label: 'Weekly', used_percent: 37, resets_at: null }] }],
-  ['DeepSeek Harness', 'dsh', { usage: { weekly: { percent: 37, resetsAt: '2026-12-08T00:00:00Z' } } }],
-  ['Pi', 'pi', { via: 'anthropic', usage: { seven_day: { utilization: 37, resets_at: null } } }],
-])('%s usage survives the presence schema', (_name, agent, usage) => {
+  [
+    'hermes',
+    {
+      provider: 'codex',
+      plan: 'plus',
+      windows: [{ label: 'Weekly', used_percent: 37, resets_at: null }],
+    },
+  ],
+  ['dsh', { usage: { weekly: { percent: 37, resetsAt: '2026-12-08T00:00:00Z' } } }],
+  ['pi', { via: 'anthropic', usage: { seven_day: { utilization: 37, resets_at: null } } }],
+])('%s usage survives the presence schema', (agent, usage) => {
   const parsed = localRuntimeStatusSchema.parse({
     agents: { [agent]: { cli: { installed: true, loggedIn: true }, usage } },
   })
