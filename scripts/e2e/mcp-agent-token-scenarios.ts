@@ -82,6 +82,13 @@ export const mcpAgentTokenScenarios: Scenario[] = [
       })
 
       must(widen.isError === true, 'full_access to be refused')
+      const elsewhere = await tool('nuphos_ask', {
+        prompt: 'x',
+        team_id: stack.teamId,
+        runtime_id: 'local',
+      })
+
+      must(elsewhere.isError === true, 'runtime_id to be refused')
       const update = await tool('nuphos_update_credentials', {
         session_id: inside,
         team_id: stack.teamId,
