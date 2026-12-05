@@ -29,10 +29,7 @@ export function definedTests(source) {
 
 const testName = (test) => test.split('/').at(-1).replace(/\(\)$/, '')
 
-/**
- * `added`: the test functions (`testName`) this pull request's own diff adds. `defined`: the test
- * functions its checkout has, when known.
- */
+/** `added`: tests the pull request's own diff adds. `defined`: tests its checkout has, if known. */
 export function compare(branch, main, added = new Set(), defined) {
   const newFailures = []
   const stillFailing = []
