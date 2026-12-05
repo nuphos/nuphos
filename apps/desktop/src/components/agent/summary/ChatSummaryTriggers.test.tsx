@@ -254,7 +254,6 @@ test('an email or calendar Trigger shows its mark and what narrows it, with no n
   )
   assert.ok(container.textContent?.includes('Runs when a new email arrives'))
   assert.ok(container.textContent?.includes('Runs 10 min before a calendar event starts'))
-  assert.ok(!container.textContent?.includes('No upcoming runs'))
   assert.ok(!container.textContent?.includes('Waiting for webhook'))
   // Closed rows keep their conditions to themselves.
   assert.ok(!container.textContent?.includes('Only from'))

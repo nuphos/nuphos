@@ -106,7 +106,7 @@ export function TriggerCard({
             className="mt-0.5 text-[12.5px] leading-snug text-secondary"
             title={sourceScheduleRule(trigger)}
           >
-            {viewerSchedule(trigger).text}
+            {viewerSchedule(trigger)}
           </p>
         </div>
         <Switch

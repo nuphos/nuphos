@@ -55,15 +55,6 @@ function nextRunDate(instant: Date, timeZone: string): string {
   })
 }
 
-export type ViewerSchedule = {
-  /** The line under a trigger's name. */
-  text: string
-  /** That line without the date, for a row that pins the date beside it instead of truncating it. */
-  rule: string
-  /** The next run's date, set only where the rule itself does not say when it runs. */
-  nextRun?: string
-}
-
 /**
  * How a trigger's schedule reads to whoever is looking at it.
  *
@@ -80,7 +71,7 @@ export function viewerSchedule(
   trigger: DisplaySchedule,
   timeZone = viewerTimeZone(),
   now = new Date(),
-): ViewerSchedule {
+): string {
   const expression = trigger.cronExpression?.trim()
   // The recurrence on the viewer's clock, or the rule in its own zone when it has none.
   const rule = triggerSchedule(trigger, timeZone, now)
@@ -91,14 +82,14 @@ export function viewerSchedule(
     !expression ||
     describesLocalRecurrence(expression)
   )
-    return { text: rule, rule }
+    return rule
   // A rule with no run left, such as a February 30th, keeps its rule and promises nothing.
   const next = nextOccurrencesAfter(expression, now, 1, trigger.timeZone || 'UTC').at(0)
 
-  if (!next) return { text: rule, rule }
+  if (!next) return rule
   const nextRun = nextRunDate(next, timeZone)
 
-  return { text: `${rule} · ${t('Next: {time}', { time: nextRun })}`, rule, nextRun }
+  return `${rule} · ${t('Next: {time}', { time: nextRun })}`
 }
 
 export function sourceScheduleRule(trigger: DisplaySchedule): string {
