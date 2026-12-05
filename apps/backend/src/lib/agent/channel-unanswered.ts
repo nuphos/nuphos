@@ -54,7 +54,12 @@ export async function remindUnanswered(
       })
     })
   // One reminder per sender, however many of its messages woke the turn.
-  const bySender = new Map(woke.map((m) => [m.metadata?.sourceSessionId, m] as const).reverse())
+  const bySender = new Map(
+    woke
+      .filter((m) => m.source === 'agent.thread' && !m.id.startsWith('task-report-'))
+      .map((m) => [m.metadata?.sourceSessionId, m] as const)
+      .reverse(),
+  )
 
   for (const message of bySender.values())
     await remindUnreported(agent, message, start).catch((error: unknown) => {
