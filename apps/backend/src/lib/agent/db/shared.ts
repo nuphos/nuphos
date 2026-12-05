@@ -2,8 +2,9 @@ import { db } from '@/lib/db'
 import { tokenTeamFilter } from '@/lib/identity/token-team-scope'
 
 import type { SessionResource } from '../session-resources'
-import type { CredentialAllFlags, GeneralAccess } from './access'
+import type { GeneralAccess } from './access'
 import type { ArchiveChange } from './archive-log'
+import type { AgentCredentialAccess } from './credential-access'
 import type { ChannelFields } from './channels'
 import type { ConversationTaskState } from '../task-state'
 import type { SettingsChange } from './settings-history'
@@ -14,7 +15,6 @@ import type { AgentTokenUsageSummary } from '@/lib/agent/token-usage'
 import type { RuntimeDefaults } from '@/lib/claude-code-preview/openab-acp-session'
 import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 import type { SessionConfigOption } from '@/lib/claude-code-preview/session-config-options'
-import type { PersonalCredentialProvider } from '@/models/personal-credentials'
 import type { Collection, ObjectId } from 'mongodb'
 
 export type BackgroundWorkLoss = 'session_lost' | 'unreachable'
@@ -182,50 +182,7 @@ export type AgentClientMeta = {
   userAgent?: string
 }
 
-export type AgentCredentialAccess = {
-  awsRoleIds: string[]
-  gcpServiceAccountIds: string[]
-  linodeAccountIds: string[]
-  hetznerAccountIds: string[]
-  tencentAccountIds?: string[]
-  aliyunAccountIds?: string[]
-  volcengineAccountIds?: string[]
-  azureAccountIds?: string[]
-  huaweiAccountIds?: string[]
-  onpremClusterIds?: string[] // optional: older docs predate on-prem relay clusters
-  betterStackIntegrationIds: string[]
-  uptimeKumaInstanceIds: string[]
-  // Optional for docs written before Linear joined the session-isolation tier.
-  linearWorkspaceIds?: string[]
-  jiraSiteIds: string[]
-  asanaAccountIds: string[]
-  // Optional for docs written before Sentry joined the session-isolation tier.
-  sentryAccountIds?: string[]
-  tailscaleClientIds: string[]
-  zeaburIds: string[]
-  vantaIntegrationIds: string[]
-  secureframeIntegrationIds: string[]
-  // Optional for docs written before Resend joined the session-isolation tier.
-  resendIntegrationIds?: string[]
-  trelloIntegrationIds?: string[]
-  posthogIntegrationIds?: string[]
-  plaudAccountIds?: string[]
-  // Optional for docs written before these left self-discovery for selection.
-  githubInstallationIds?: string[]
-  gitlabBindingIds?: string[]
-  grafanaInstanceIds?: string[]
-  sonarqubeIntegrationIds?: string[]
-  notionIntegrationIds?: string[]
-  upstashAccountIds?: string[]
-  cloudflareAccountIds?: string[]
-  instaboxAccountIds?: string[]
-  // Optional for docs older than device selection; devices are user-owned, never team-shared.
-  deviceIds?: string[]
-  teamIdentity?: ('github' | 'linear')[] // act as the team, not a member's Personal Credential
-  personalCredentialIds?: PersonalCredentialProvider[] // the owner's own, with no team binding
-  updatedAt: Date
-  updatedBy: string
-} & CredentialAllFlags
+export type { AgentCredentialAccess } from './credential-access'
 
 export type AgentMessage = {
   _id?: ObjectId

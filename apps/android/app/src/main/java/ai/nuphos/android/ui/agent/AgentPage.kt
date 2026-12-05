@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.runtime.saveable.rememberSaveable
 import ai.nuphos.android.session.ConversationNesting
+import ai.nuphos.android.session.ArchivedList
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -90,7 +91,6 @@ import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.chat.ChatComposer
 import ai.nuphos.android.ui.components.NuphosAvatar
-import ai.nuphos.android.ui.components.SearchField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -98,8 +98,6 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgentPage(
-    searching: Boolean,
-    onSearchingChange: (Boolean) -> Unit,
     nav: NavHostController,
     showComposer: Boolean = true,
     selectedSessionId: String? = null,
@@ -124,7 +122,7 @@ fun AgentPage(
     val authGeneration = auth.generation
     val rowInteractions = remember(store, revision, consentRevision, authGeneration, team?.id) { ConversationRowInteractions() }
     val rowOrder = store.conversations.map { it.sessionId to it.parentSessionId }
-    LaunchedEffect(rowOrder, store.search) { rowInteractions.dismiss() }
+    LaunchedEffect(rowOrder) { rowInteractions.dismiss() }
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) rowInteractions.dismiss() }
     var archiveTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
     var renameTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
@@ -207,22 +205,18 @@ fun AgentPage(
     }
 
     Column(Modifier.fillMaxSize().dismissRowActionsOnOutsidePress(rowInteractions)) {
-        if (searching) {
-            SearchField(
-                value = store.search,
-                onValueChange = store::updateSearch,
-                placeholder = stringResource(R.string.search_chats),
-                onCancel = {
-                    store.updateSearch("")
-                    onSearchingChange(false)
-                },
-            )
-        }
         if (store.phase == AgentStore.Phase.Loaded && store.phaseError != null) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.agent_refresh_failed), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_retry_history)) }
             }
+        }
+        val showsArchived = ArchivedList.showsEntry(store.archived, store.archivedFailed)
+        var showArchived by rememberSaveable { mutableStateOf(false) }
+        val openArchived = { showArchived = true }
+        if (showArchived) ArchivedSheet(onDismiss = { showArchived = false }) { row ->
+            showArchived = false
+            nav.navigate("conversation/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
         }
         PullToRefreshBox(
             isRefreshing = store.isRefreshing && !showInitialLoading,
@@ -248,16 +242,17 @@ fun AgentPage(
                     ) }
                 }
                 // With any task, the list stays, as on iOS.
-                store.hasRuntimes == false && store.conversations.isEmpty() && store.search.isEmpty() -> {
+                store.hasRuntimes == false && store.conversations.isEmpty() -> {
                     RefreshableHistoryState { FirstRuntimePrompt() }
                 }
                 store.conversations.isEmpty() -> {
                     RefreshableHistoryState { EmptyState(
                         icon = Icons.Outlined.ChatBubbleOutline,
-                        title = stringResource(if (store.search.isNotEmpty()) R.string.no_matches else R.string.no_chats),
-                        body = stringResource(if (store.search.isNotEmpty()) R.string.agent_no_search_matches
-                            else if (showComposer) R.string.no_chats_body
-                            else R.string.agent_start_task_beside),
+                        title = stringResource(R.string.no_chats),
+                        body = stringResource(if (showComposer) R.string.no_chats_body else R.string.agent_start_task_beside),
+                        footer = if (showsArchived) {
+                            { ArchivedRow(openArchived, Modifier.padding(top = 16.dp), centered = true) }
+                        } else null,
                     ) }
                 }
                 else -> {
@@ -305,6 +300,8 @@ fun AgentPage(
                                 }
                             }
                         }
+                        // Last, below Load more: archived rows are not part of the pages above.
+                        if (showsArchived) item(key = "tasks:archived") { ArchivedRow(openArchived, Modifier.fillMaxWidth()) }
                     }
                 }
             }
@@ -493,6 +490,7 @@ fun EmptyState(
     body: String,
     action: String? = null,
     onAction: (() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
@@ -507,6 +505,7 @@ fun EmptyState(
         if (action != null && onAction != null) {
             Button(onClick = onAction, modifier = Modifier.padding(top = 16.dp)) { Text(action) }
         }
+        footer?.invoke()
     }
 }
 
@@ -546,7 +545,12 @@ internal fun RuntimeChoiceSheet(setup: ai.nuphos.android.session.RuntimeSetupSto
 }
 
 @Composable
-fun NewTaskComposer(nav: NavHostController, bottomPadding: Dp, onSubmitted: () -> Unit) {
+fun NewTaskComposer(
+    nav: NavHostController,
+    bottomPadding: Dp,
+    onSubmitted: () -> Unit,
+    sendRequest: ai.nuphos.android.ui.chat.SendRequest? = null,
+) {
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
     val auth = ai.nuphos.android.ui.LocalAuthSession.current
@@ -619,6 +623,7 @@ fun NewTaskComposer(nav: NavHostController, bottomPadding: Dp, onSubmitted: () -
         agent = selection,
         agentEnabled = setup != null && auth.aiAllowed,
         onChooseAgent = { setupVisible = true },
+        sendRequest = sendRequest,
     )
 }
 

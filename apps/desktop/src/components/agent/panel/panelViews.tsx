@@ -8,6 +8,7 @@ import { runtimeIsExecuting, runtimeAllows } from '../../../lib/runtimeExecution
 import { cardAsides } from '../../../views/inbox/dismissQuestion'
 import { cardAnswers } from '../../../views/inbox/useInbox'
 import { PermissionResumeContext } from '../permissionResumeContext'
+import { VisualizePromptContext, useLocalPromptSeed } from '../visualize/visualizePromptContext'
 
 import { ChatColumn } from './ChatColumn'
 import { Composer } from './Composer'
@@ -76,8 +77,8 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
   const questions = c.openQuestions
   const [composer, setComposer] = useState<HTMLDivElement | null>(null)
   const { agentMenu, turnSwitch } = useTurnFailureActions(c, runtimeControl)
-  // A card answers while its conversation has an open question, whatever the composer replies to.
-  const canReply = activeTab !== null && !activeTab.readOnly && Boolean(questions?.length)
+  // Whether a card is still open is the record's to say (cardAnswerState), whatever the composer replies to.
+  const canReply = activeTab !== null && !activeTab.readOnly
   // The fork needs the chat stored on the server; each message is then gated on its author.
   const editableSessionId =
     activeTab && !activeTab.readOnly && !activeTab.unsaved ? activeTab.sessionId : undefined
@@ -89,6 +90,12 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
     [activeMessages, currentUserId, foreignChat],
   )
   const turnRetry = useFailedTurnRetry(activeTab, currentUserId, foreignChat, sendInActive)
+  // Visualizations and follow-up chips seed this conversation's own composer.
+  const prompt = useLocalPromptSeed(
+    pendingPromptReady,
+    onPromptConsumed,
+    Boolean(activeTab && !activeTab.readOnly),
+  )
   // Every message in the transcript receives these handlers. Stable identities
   // keep the messages memoized when this page renders again — opening the dock,
   // a background refresh — instead of rendering the whole transcript each time.
@@ -148,7 +155,6 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
       <PermissionResumeContext.Provider value={resumePermissionTurn}>
         <AuthorizationActionContext.Provider value={authorizationContextValue}>
           <div
-            data-chat-pane
             className={clsx(
               'relative grid min-h-0 flex-1 grid-cols-1',
               c.hideTranscript ? 'grid-rows-[0_auto]' : 'grid-rows-[1fr_auto]',
@@ -184,26 +190,28 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
               >
                 <TurnSwitchAgentContext.Provider value={turnSwitch}>
                   <TurnRetryContext.Provider value={turnRetry}>
-                    <RetainedConversations
-                      tabs={c.tabs}
-                      shown={shown}
-                      visible={c.visible && c.showingConversationPage}
-                      teamId={teamId}
-                      isTeamAdmin={isTeamAdmin}
-                      currentUrl={url}
-                      sidebar={isSidebarMode}
-                      composer={composer}
-                      onLoadEarlier={(tabId) => void loadEarlierMessages(tabId)}
-                      onMessageFeedback={handleMessageFeedback}
-                      // Only show docking where a sidebar host exists.
-                      onDockToSidebar={
-                        variant === 'page' && onDockToSidebar ? dockCurrentSession : undefined
-                      }
-                      activePlanCanAct={activePlanCanAct}
-                      onOpenNuphosLink={onOpenNuphosLink}
-                      onOpenAgentSettings={onOpenAgentSettings}
-                      onEditMessage={editMessage}
-                    />
+                    <VisualizePromptContext.Provider value={prompt.actions}>
+                      <RetainedConversations
+                        tabs={c.tabs}
+                        shown={shown}
+                        visible={c.visible && c.showingConversationPage}
+                        teamId={teamId}
+                        isTeamAdmin={isTeamAdmin}
+                        currentUrl={url}
+                        sidebar={isSidebarMode}
+                        composer={composer}
+                        onLoadEarlier={(tabId) => void loadEarlierMessages(tabId)}
+                        onMessageFeedback={handleMessageFeedback}
+                        // Only show docking where a sidebar host exists.
+                        onDockToSidebar={
+                          variant === 'page' && onDockToSidebar ? dockCurrentSession : undefined
+                        }
+                        activePlanCanAct={activePlanCanAct}
+                        onOpenNuphosLink={onOpenNuphosLink}
+                        onOpenAgentSettings={onOpenAgentSettings}
+                        onEditMessage={editMessage}
+                      />
+                    </VisualizePromptContext.Provider>
                   </TurnRetryContext.Provider>
                 </TurnSwitchAgentContext.Provider>
               </ConnectCardContext.Provider>
@@ -231,8 +239,8 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
                         agentMenu={agentMenu}
                         modelSession={modelSession}
                         bypassControl={bypassControl}
-                        pendingSeed={pendingPromptReady}
-                        onSeedConsumed={onPromptConsumed}
+                        pendingSeed={prompt.seed}
+                        onSeedConsumed={prompt.consumed}
                         sidebar={isSidebarMode}
                         dropRegisterRef={conversationDropRef}
                         draftKey={composerDraftKey(teamId, c.composerDraftId ?? shown.sessionId)}
@@ -264,8 +272,8 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
                       agentMenu={agentMenu}
                       modelSession={modelSession}
                       bypassControl={bypassControl}
-                      pendingSeed={pendingPromptReady}
-                      onSeedConsumed={onPromptConsumed}
+                      pendingSeed={prompt.seed}
+                      onSeedConsumed={prompt.consumed}
                       sidebar={isSidebarMode}
                       dropRegisterRef={conversationDropRef}
                       draftKey={composerDraftKey(teamId, c.composerDraftId ?? shown.sessionId)}

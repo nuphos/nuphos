@@ -51,7 +51,7 @@ export type WorkspaceActions = {
   toggleDock: () => void
   openTab: (tab: WorkspaceTabState, options?: OpenTabOptions) => void
   /** Opens a tab in a conversation's own dock without bringing it on screen. */
-  openTabInSession: (sessionId: string, tab: WorkspaceTabState) => void
+  openTabInSession: (sessionId: string, tab: WorkspaceTabState, options?: OpenTabOptions) => void
   activateTab: (tabId: string) => void
   /** Mounts a conversation's tab without showing it, as a phone watching it needs its page. */
   mountTab: (sessionId: string, tabId: string) => void
@@ -140,13 +140,8 @@ export function createWorkspaceStore(
     toggleDock: () =>
       inCurrentSession({ type: 'setDockOpen', open: !selectCurrentBucket(state).dockOpen }),
     openTab: (tab, options) => inCurrentSession({ type: 'openTab', tab, options }),
-    openTabInSession: (sessionId, tab) =>
-      dispatch({
-        type: 'openTab',
-        sessionKey: sessionKeyOf(sessionId),
-        tab,
-        options: { openDock: true },
-      }),
+    openTabInSession: (sessionId, tab, options = { openDock: true }) =>
+      dispatch({ type: 'openTab', sessionKey: sessionKeyOf(sessionId), tab, options }),
     activateTab: (tabId) => inCurrentSession({ type: 'activateTab', tabId }),
     mountTab: (sessionId, tabId) =>
       dispatch({ type: 'mountTab', sessionKey: sessionKeyOf(sessionId), tabId }),

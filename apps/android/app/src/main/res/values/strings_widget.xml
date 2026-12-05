@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_bot_name">Bot</string>
+    <string name="widget_bots_name">Bots</string>
+    <string name="widget_bot_description">A Bot\'s latest post. Shows the Bot that needs you, or pick one.</string>
+    <string name="widget_bots_description">Your Bots\' latest posts, the ones that need you first.</string>
+    <string name="widget_bot_pick_hint">Leave empty to show the Bot that needs you.</string>
+    <string name="widget_bots_pick_hint">Leave empty to show the Bots that need you first.</string>
+    <string name="widget_caught_up">All caught up</string>
+    <string name="widget_bot_not_found">Bot not found</string>
+    <string name="widget_pick_another">Touch and hold to pick another Bot.</string>
+    <string name="widget_no_bots">No Bots yet</string>
+    <string name="widget_create_bot">Create a Bot in Nuphos to see its latest posts here.</string>
+    <string name="widget_sign_in">Sign in to Nuphos</string>
+    <string name="widget_signed_out_message">Your Bots and their latest posts show up here.</string>
+    <string name="widget_working">Working…</string>
+    <string name="widget_new_post">New post</string>
+    <string name="widget_no_new_posts">No new posts</string>
+    <string name="widget_no_posts_yet">No posts yet</string>
+</resources>

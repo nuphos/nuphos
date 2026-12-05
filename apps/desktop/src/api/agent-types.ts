@@ -141,8 +141,8 @@ export type AgentConversation = {
   /** Someone asked who can sign this conversation's agent in; their message waits for it. */
   signInRequest?: AgentSignInRequest
   /** The newest message, for the row's preview: raw markdown cut short, empty for files only.
-   *  `from` names its sender in a group chat, unless it was the viewer. */
-  lastMessage?: { text: string; from?: string }
+   *  `from` names its sender in a group chat, unless it was the viewer; `mine`: the viewer sent it. */
+  lastMessage?: { text: string; from?: string; mine?: true }
 }
 
 export type AgentSignInRequest = {
@@ -161,7 +161,7 @@ export type AgentConversationActivitySource = {
 
 /** How a trigger fired, recorded per run so a schedule, a provider webhook and
  *  a Run-now press are distinguishable in the Trigger's run list. */
-export type AgentTriggerRunKind = 'scheduled' | 'webhook' | 'manual'
+export type AgentTriggerRunKind = 'scheduled' | 'webhook' | 'event' | 'manual'
 
 export type AgentConversationTriggerRun = {
   id: string
@@ -244,6 +244,8 @@ export type AgentMessageMetadata = {
   mentions?: AgentMessageMention[]
   /** A channel's wake notice: the newest post it brought. */
   channelPost?: AgentChannelPost
+  /** Triggers a Bot was set up with, created paused. */
+  createdTriggers?: { id: string; name: string }[]
 }
 
 export type AgentPersistedMessage = {

@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
 import { parseInstance, readInstances, writeInstances } from './agent-instances.ts'
@@ -7,7 +7,8 @@ import { defaultAgentRequest } from './default-agent.ts'
 import { userDir } from './controller-types.ts'
 import { deleteInstanceSecrets, instanceControllerDeps, signOutInstance } from './instance-deps.ts'
 import { instanceStates, instanceStatus, publicMetadata } from './instance-entries.ts'
-import { watchVaultAgents } from './vault-instances.ts'
+import { isVaultMethod, vaultRequest } from './vault-requests.ts'
+import { movedVaultRef } from './vault-token.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { AgentInstanceRecord } from './agent-instances.ts'
@@ -16,7 +17,6 @@ import type { DefaultAgentControl } from './default-agent.ts'
 import type { CliInstall } from './instance-deps.ts'
 import type { Controller, Entry } from './instance-entries.ts'
 import type { RunningRuntime } from './openab-process.ts'
-import type { VaultToken } from './vault-token.ts'
 
 /** A sign-in left unfinished this long is abandoned: its login has long expired. */
 export const PENDING_TTL_MS = 20 * 60_000
@@ -35,7 +35,7 @@ export type InstanceControllersOptions = DefaultAgentControl & {
  */
 export class InstanceControllers {
   readonly entries = new Map<string, Entry>()
-  private readonly deps: LocalRuntimeControllerDeps
+  readonly deps: LocalRuntimeControllerDeps
   private readonly create: (
     deps: LocalRuntimeControllerDeps,
     provider: LocalAgentProvider,
@@ -43,10 +43,9 @@ export class InstanceControllers {
   private readonly changed: () => void
   private readonly now: () => number
   private readonly removeCredential: (env: NodeJS.ProcessEnv) => Promise<void>
-  private readonly defaults: DefaultAgentControl
+  readonly defaults: DefaultAgentControl
   private userId: string | null = null
-  private watch?: NodeJS.Timeout
-  private readonly instanceDir = (id: string) => path.join(this.deps.dataDir(), 'instances', id)
+  readonly instanceDir = (id: string) => path.join(this.deps.dataDir(), 'instances', id)
   constructor(
     deps: LocalRuntimeControllerDeps,
     create: InstanceControllers['create'],
@@ -58,18 +57,18 @@ export class InstanceControllers {
     this.changed = changed
     this.now = options.now ?? Date.now
     this.removeCredential = options.removeCredential ?? deleteClaudeKeychainEntry
-    this.defaults = options
+    this.defaults = { ...options, changed }
   }
 
   async load(userId: string | null): Promise<void> {
-    clearInterval(this.watch)
     for (const entry of this.entries.values()) clearTimeout(entry.expiry)
     this.entries.clear()
     this.userId = userId
     if (!userId) return
-    for (const metadata of readInstances(userDir(this.deps.dataDir(), userId)))
-      this.add(metadata, userId)
-    this.watch = await watchVaultAgents(this, this.deps.vaultTokens, userId)
+    const records = readInstances(userDir(this.deps.dataDir(), userId))
+
+    for (const record of records) this.add(movedVaultRef(record, this.instanceDir, userId), userId)
+    if (records.some(({ vault }) => vault)) this.persist(userId)
     await Promise.all(
       [...this.entries.values()].map(({ controller }) => controller.setUser(userId)),
     )
@@ -81,7 +80,6 @@ export class InstanceControllers {
   }
 
   async shutdown(): Promise<unknown> {
-    clearInterval(this.watch)
     for (const entry of this.entries.values()) clearTimeout(entry.expiry)
 
     return Promise.all([...this.entries.values()].map(({ controller }) => controller.shutdown()))
@@ -119,13 +117,13 @@ export class InstanceControllers {
   }
 
   /** `install`: set for an agent being added, whose missing CLI this computer installs. */
-  add(metadata: AgentInstanceRecord, userId: string, install?: CliInstall, vault?: VaultToken) {
+  add(metadata: AgentInstanceRecord, userId: string, install?: CliInstall) {
     const dir = this.instanceDir(metadata.instanceId)
     const controller = this.create(
-      instanceControllerDeps(this.deps, dir, userId, this.changed, { install, vault }),
+      instanceControllerDeps(this.deps, dir, userId, this.changed, install),
       metadata.provider,
     )
-    const entry: Entry = { metadata, controller, install, vault }
+    const entry: Entry = { metadata, controller, install }
 
     this.entries.set(metadata.instanceId, entry)
     this.expireLater(entry)
@@ -133,11 +131,10 @@ export class InstanceControllers {
     return entry
   }
 
-  /** A shared token's agent is not stored: what is shared now decides it on each start. */
-  private persist(userId: string, added: AgentInstanceRecord[] = []): void {
+  persist(userId: string, added: AgentInstanceRecord[] = []): void {
     writeInstances(
       userDir(this.deps.dataDir(), userId),
-      [...this.entries.values()].flatMap((e) => (e.vault ? [] : [e.metadata])).concat(added),
+      [...this.entries.values()].map((e) => e.metadata).concat(added),
     )
   }
 
@@ -157,18 +154,15 @@ export class InstanceControllers {
         void entry.controller
           .refresh(false)
           .then(() => this.settle(entry, true))
-          .catch(() => {
-            /* Retried on the next refresh or start. */
-          })
+          .catch(() => {}) // Retried on the next refresh or start.
       },
       Math.max(0, delay),
     )
     entry.expiry.unref?.()
   }
 
-  /** Signed in: the agent is kept. Otherwise a final check removes it (a legacy record
-   *  whose login cannot be read is kept rather than guessed away). */
-  private async settle(entry: Entry, final: boolean): Promise<boolean> {
+  /** Signed in: kept. Otherwise a final check removes it, unless its legacy login is unreadable. */
+  async settle(entry: Entry, final: boolean): Promise<boolean> {
     const userId = this.userId
 
     if (!userId || this.entries.get(entry.metadata.instanceId) !== entry) return false
@@ -178,7 +172,9 @@ export class InstanceControllers {
     if (loggedIn === true) {
       if (entry.metadata.state !== 'ready') {
         clearTimeout(entry.expiry)
-        entry.metadata = { ...publicMetadata(entry.metadata), state: 'ready' }
+        const { createdAt: _created, ...kept } = entry.metadata
+
+        entry.metadata = { ...kept, state: 'ready' }
         this.persist(userId)
         this.changed()
       }
@@ -211,7 +207,9 @@ export class InstanceControllers {
 
       await deleteInstanceSecrets(this.deps, dir, userId, provider, this.removeCredential)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      // Async: an agent's directory can hold hundreds of thousands of files, and a sync delete
+      // would stop this host from answering its tunnel until the backend drops it.
+      await rm(dir, { recursive: true, force: true })
     }
   }
 
@@ -263,9 +261,10 @@ export class InstanceControllers {
     const named = method === 'remove' || method === 'commit' || method === 'reset'
 
     // The computer's own agent is named by its provider, an added one by its instance id.
-    if (named && body.instanceId === undefined)
+    if ((named || method === 'install') && body.instanceId === undefined)
       return defaultAgentRequest(this.deps, userId, method, body.provider, this.defaults)
     if (named || method === 'restart') return this.instanceRequest(method, body.instanceId, userId)
+    if (isVaultMethod(method)) return vaultRequest(this, method, request, userId)
     if (method === 'list')
       return {
         instances: [...this.entries.values()].map(({ metadata }) => publicMetadata(metadata)),

@@ -4,8 +4,11 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { useDb } from '@/lib/test/doubles/db'
 
+import { presenceAlertDeps } from './presence-alerts'
+
 import type { LocalRuntimeStatus } from './local-runtime/protocol'
 import type * as dbActual from '@/lib/db'
+import type { ComputerChange } from '@/lib/push/computer-alerts'
 
 type Doc = Record<string, unknown>
 
@@ -422,8 +425,14 @@ describe('an agent that signs out', () => {
     warn.mock.calls
       .map(([line]) => JSON.parse(String(line)) as Doc)
       .filter((line) => line.event === 'agent.runtime.signed_out')
+  const alerted: { userIds: string[]; change: ComputerChange }[] = []
+  const notify = presenceAlertDeps.notify
 
   beforeEach(async () => {
+    alerted.length = 0
+    presenceAlertDeps.notify = (userIds, change) => {
+      alerted.push({ userIds, change })
+    }
     devices.docs = []
     others.docs = [
       { runtimeId: `local_u1_mac-1_codex_${work}` },
@@ -437,6 +446,7 @@ describe('an agent that signs out', () => {
   })
   afterEach(() => {
     warn.mockRestore()
+    presenceAlertDeps.notify = notify
   })
 
   test('is logged once, with the conversations still on it', async () => {
@@ -474,5 +484,36 @@ describe('an agent that signs out', () => {
     await recordDeviceAgents('u1', 'mac-1', report(true))
 
     expect(signedOut()).toEqual([])
+    expect(alerted).toEqual([])
+  })
+
+  test('alerts the owner once, naming the agent and what waits on it', async () => {
+    await recordDeviceAgents('u1', 'mac-1', report(false))
+    await recordDeviceAgents('u1', 'mac-1', report(false))
+
+    expect(alerted).toEqual([
+      {
+        userIds: ['u1'],
+        change: {
+          deviceId: 'mac-1',
+          state: `signed_out:local_u1_mac-1_codex_${work}`,
+          title: 'Codex is signed out on Yuanlin’s MacBook Pro',
+          body: "2 conversations on it can't run until you sign it in again on that computer.",
+        },
+      },
+    ])
+  })
+
+  // Both logins expire while a laptop sleeps, so the first report after it wakes carries both.
+  test('alerts for each agent that signed out in one report', async () => {
+    await recordDeviceAgents('u1', 'mac-1', {
+      ...report(false),
+      agents: { 'claude-code': { cli: { installed: true, loggedIn: false } } },
+    } as unknown as LocalRuntimeStatus)
+
+    expect(alerted.map(({ change }) => [change.state, change.title])).toEqual([
+      ['signed_out:local_u1_mac-1', 'Claude Code is signed out on Yuanlin’s MacBook Pro'],
+      [`signed_out:local_u1_mac-1_codex_${work}`, 'Codex is signed out on Yuanlin’s MacBook Pro'],
+    ])
   })
 })

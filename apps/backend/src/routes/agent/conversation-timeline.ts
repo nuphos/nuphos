@@ -2,10 +2,13 @@ import type { ConversationOwner } from './conversation-view'
 import type { ConversationTimelineEvent } from '@/lib/agent/db/timeline-events'
 import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 
-/** `bot_changed` is a record for whoever investigates, not a line in the transcript. */
-type ShownEvent = Exclude<ConversationTimelineEvent, { kind: 'bot_changed' }>
+/**
+ * `bot_changed` is a record for whoever investigates, `agent_reply_failed` one for waking an agent
+ * again; neither is a line in the transcript.
+ */
+type ShownEvent = Exclude<ConversationTimelineEvent, { kind: 'bot_changed' | 'agent_reply_failed' }>
 const isShown = (event: ConversationTimelineEvent): event is ShownEvent =>
-  event.kind !== 'bot_changed'
+  event.kind !== 'bot_changed' && event.kind !== 'agent_reply_failed'
 
 type Person = { id: string; name: string; avatarURL: string }
 type Runtime = { label: string; provider?: OpenAbProvider }
@@ -40,26 +43,13 @@ export function serializeTimelineEvents(
   return events.filter(isShown).map((event) => {
     const at = event.at.toISOString()
 
-    // No one did this: the channel's loop guard did.
+    // No one did this: the channel's old loop guard did. Kept for chats from before #5454.
     if (event.kind === 'agents_paused')
       return {
         kind: event.kind,
         at,
         turns: event.turns,
         text: `Agents paused after ${String(event.turns)} replies to each other. They pick up again when someone posts.`,
-      }
-    if (event.kind === 'agent_reply_failed')
-      return {
-        kind: event.kind,
-        at,
-        text: event.reason
-          ? `${event.agentName} couldn’t reply: ${event.reason}`
-          : `${event.agentName} couldn’t reply.`,
-        // What a client needs to offer the fix: Retry, Switch agent, and when usage returns.
-        ...(event.agentId ? { agentId: event.agentId } : {}),
-        cause: event.cause ?? 'other',
-        ...(event.resetsAt ? { resetsAt: event.resetsAt } : {}),
-        ...(event.verifyUrl ? { verifyUrl: event.verifyUrl } : {}),
       }
     const actor = person(event.actorId)
 

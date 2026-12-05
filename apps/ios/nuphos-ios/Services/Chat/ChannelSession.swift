@@ -20,6 +20,11 @@ final class ChannelSession {
     private(set) var events: [AgentConversationDetail.TimelineEvent] = []
     private(set) var agents: [ChannelAgent] = []
     private(set) var loaded = false
+    /// Reads since the chat was opened, or the app came back to it.
+    private var reads = 0
+    /// Whether new posts arrive on screen: not those the first read finds, which were
+    /// posted while the chat was closed and show as if they had been there all along.
+    var animatesArrivals: Bool { reads > 1 }
     private(set) var loadError: String?
     private(set) var readOnly = false
     /// Posts shown at once, until the chat returns them under the same id.
@@ -41,6 +46,8 @@ final class ChannelSession {
     /// The post the next one answers, quoted above the composer.
     var replying: ChannelReply?
     var sendError: String?
+    /// A passing word over the chat, as Desktop's toast: who could not be added to a new group chat.
+    var notice: String?
     /// In a Bot's chat: the open questions of the Bot and of every agent under it.
     let questions: OpenQuestions
     /// The signed-in person: whose posts sit on the right.
@@ -78,6 +85,7 @@ final class ChannelSession {
     /// The server pushes which conversations changed (#3906), so the chat is read the moment it
     /// does and polls only while that stream is down. Its questions are polled either way.
     func poll() async {
+        reads = 0
         let (wakes, wake) = AsyncStream.makeStream(of: Wake.self)
         let ticker = Task {
             while !Task.isCancelled {
@@ -155,7 +163,11 @@ final class ChannelSession {
             }
             if changed {
                 let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
+                // A post this device sent replaces its sending row with its files read, so they
+                // never drop out and come back; the rest show first and read theirs after.
+                await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
                 apply(read, agents: try await listed)
+                reads += 1
             } else {
                 let people = try await listed
                 if people != agents { agents = people }
@@ -202,6 +214,22 @@ final class ChannelSession {
             // Any other failed read stays out, so the next refresh, or the card itself, tries again.
             for await (id, ready) in group { if let ready { files[id] = ready } }
         }
+        // The files this device just sent stay on it as their copies, so their cards draw
+        // from the device rather than waiting on a link. A group keeps the order they went up in.
+        for post in posts {
+            guard let upload = sendingUploads[post.id] else { continue }
+            let sent = post.uploads.flatMap { files[$0.groupId] ?? [] }
+            for (attachment, file) in zip(upload.attachments, sent) where attachment.uploadName == file.fileName {
+                let local = TransferFiles.path(file)
+                guard !FileManager.default.fileExists(atPath: local.path) else { continue }
+                try? FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+                switch attachment.kind {
+                case .image(let data): try? data.write(to: local)
+                // A link, not a copy: a long video costs nothing before the post shows.
+                case .file(let url): try? FileManager.default.linkItem(at: url, to: local)
+                }
+            }
+        }
     }
 
     /// A file posted here, with fresh links, for anyone who can read the chat.
@@ -244,41 +272,128 @@ final class ChannelSession {
     // MARK: - Posting
 
     /// Shown at once; files upload first, then the post goes out with their group.
-    func send(_ submission: ComposerSubmission) {
+    struct BoxWake {
+        let runtimeId: String
+    }
+
+    /// How often, and how many times, a waking computer is asked whether it is up: about 90 s.
+    /// Variables only so `tests/ChannelWakeTests.swift` can shorten them.
+    static var wakeCheckInterval: Duration = .seconds(2)
+    static var wakeChecks = 45
+
+    private(set) var wakingPostId: String?
+    private(set) var wakeFailed = false
+    private var waitingPost: (id: String, text: String, reply: ChannelReply?, box: BoxWake)?
+
+    func send(_ submission: ComposerSubmission, waking box: BoxWake? = nil) {
+        guard waitingPost == nil else { return }
         let text = submission.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !submission.attachments.isEmpty else { return }
         let reply = replying
         replying = nil
-        let key = ([reply?.id ?? "", text] + submission.attachments.map(\.name)).joined(separator: "\n")
-        let id = retry?.key == key ? retry!.id : UUID().uuidString.lowercased()
-        retry = (key, id)
+        let id = postID(text: text, reply: reply, attachments: submission.attachments)
         sending.append(ChannelPost(
             id: id, senderId: viewerId ?? "", isAgent: false, name: me?.name ?? "You", avatar: me?.avatar,
             text: text, sentAt: .now, replyTo: reply, sending: true))
         let upload = submission.attachments.isEmpty ? nil : SendingUpload(attachments: submission.attachments)
         sendingUploads[id] = upload
         lastSubmittedRowID = "post.\(id)"
+        if let box {
+            waitingPost = (id, text, reply, box)
+            retryBoxWake()
+        } else {
+            submit(id: id, text: text, reply: reply, submission: submission)
+        }
+    }
+
+    func retryBoxWake() {
+        guard wakingPostId == nil, let post = waitingPost else { return }
+        wakingPostId = post.id
+        wakeFailed = false
+        Task {
+            defer { wakingPostId = nil }
+            do {
+                struct Status: Decodable { let online: Bool }
+                let path = "teams/\(teamId)/agent-runtimes/\(post.box.runtimeId)/status"
+                do {
+                    let status: Status = try await WorkspaceAPI.request(
+                        path, query: [URLQueryItem(name: "wake", value: "1")], token: token)
+                    if status.online {
+                        waitingPost = nil
+                        submit(id: post.id, text: post.text, reply: post.reply, submission: nil)
+                        return
+                    }
+                } catch AgentChatAPI.Conflict.runtimeOffline {
+                    // A waking computer can still report offline until its runtime reconnects.
+                }
+                for _ in 0..<Self.wakeChecks {
+                    try await Task.sleep(for: Self.wakeCheckInterval)
+                    let current: Status? = try? await WorkspaceAPI.request(path, token: token)
+                    if current?.online == true {
+                        waitingPost = nil
+                        submit(id: post.id, text: post.text, reply: post.reply, submission: nil)
+                        return
+                    }
+                }
+                wakeFailed = true
+            } catch {
+                wakeFailed = true
+            }
+        }
+    }
+
+    /// The share extension's one post (#5732): returns once the chat has it, or throws.
+    /// `check` is its sign-in, run before the upload, before the post, and between them.
+    func post(_ submission: ComposerSubmission, check: @escaping () throws -> Void) async throws {
+        let text = submission.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let upload = submission.attachments.isEmpty ? nil : SendingUpload(attachments: submission.attachments)
+        let id = postID(text: text, reply: nil, attachments: submission.attachments)
+        try await deliver(id: id, text: text, reply: nil, upload: upload, check: check)
+    }
+
+    /// A post sent again unchanged keeps its id, so the server takes it once.
+    private func postID(text: String, reply: ChannelReply?, attachments: [ComposerAttachment]) -> String {
+        let key = ([reply?.id ?? "", text] + attachments.map(\.name)).joined(separator: "\n")
+        let id = retry?.key == key ? retry!.id : UUID().uuidString.lowercased()
+        retry = (key, id)
+        return id
+    }
+
+    private func submit(id: String, text: String, reply: ChannelReply?, submission: ComposerSubmission?) {
+        let upload = sendingUploads[id]
         Task {
             do {
-                var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
-                if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
-                if let upload {
-                    let group = try await WorkspaceAPI.upload(
-                        token: token, team: teamId, attachments: upload.attachments, progress: upload.progress)
-                    body["upload"] = .string(group.groupId)
-                }
-                _ = try await AgentChatAPI.send(
-                    "POST", "agent/conversations/\(channelId)/channel-messages",
-                    query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue.object(body))
-                retry = nil
+                try await deliver(id: id, text: text, reply: reply, upload: upload)
                 await refresh(force: true)
             } catch {
                 sending.removeAll { $0.id == id }
                 sendingUploads[id] = nil
                 sendError = error.localizedDescription
-                unsent = submission
+                unsent = submission ?? ComposerSubmission(text: text, attachments: upload?.attachments ?? [])
                 replying = reply
             }
+        }
+    }
+
+    private func deliver(id: String, text: String, reply: ChannelReply?, upload: SendingUpload?,
+                         check: (() throws -> Void)? = nil) async throws {
+        var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
+        if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
+        if let upload {
+            let group = try await SubmissionAdmission.prepare(check: check) {
+                try await WorkspaceAPI.upload(
+                    token: token, team: teamId, attachments: upload.attachments, progress: upload.progress)
+            }
+            body["upload"] = .string(group.groupId)
+        }
+        try Task.checkCancellation()
+        try check?()
+        _ = try await AgentChatAPI.send(
+            "POST", "agent/conversations/\(channelId)/channel-messages",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue.object(body))
+        retry = nil
+        if let botId {
+            BotShareSuggestions.donate(botId: botId, name: title, provider: faces.first { $0.id == botId }?.agent?.provider, token: token)
         }
     }
 
@@ -306,19 +421,5 @@ final class ChannelSession {
             "DELETE", "agent/conversations/\(channelId)/agents/\(agentId)",
             query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue?.none)
         agents.removeAll { $0.sessionId == agentId }
-    }
-
-    /// Retry after an agent could not reply: it reads again what it has not read yet.
-    func wake(agent agentId: String) {
-        Task {
-            do {
-                _ = try await AgentChatAPI.send(
-                    "POST", "agent/conversations/\(channelId)/agents/\(agentId)/wake",
-                    query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: JSONValue?.none)
-                await refresh(force: true)
-            } catch {
-                sendError = error.localizedDescription
-            }
-        }
     }
 }

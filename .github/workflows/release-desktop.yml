@@ -26,6 +26,19 @@ jobs:
       contents: read
       actions: read
 
+  # The full CI suite, the same as nightly, on the commit being released: nothing is
+  # built or published from a commit that fails it.
+  ci:
+    needs: provenance
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.provenance.outputs.sha }}
+      no_cache: true
+    permissions:
+      contents: read
+      pull-requests: read
+      attestations: read
+
   validate:
     needs: provenance
     runs-on: ubuntu-latest
@@ -52,7 +65,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: [provenance, validate]
+    needs: [provenance, validate, ci]
     environment: desktop-release
     permissions:
       contents: read
@@ -97,12 +110,9 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # Attested openab from openab-cache.yml on main; otherwise the next step compiles it.
-      - uses: ./.github/actions/openab-binaries
+      # A release uses no cache, so this compiles openab from source.
       - name: Stage local runtime
         env:
           TARGETS: ${{ matrix.targets }}

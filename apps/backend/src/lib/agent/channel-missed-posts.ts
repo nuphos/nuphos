@@ -1,4 +1,5 @@
 // A post an agent never got while it was away reaches it once it is back.
+import { authRefusedRuntimes } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { logError } from '@/lib/observability'
 
 import { notifyAgent } from './channel-chat'
@@ -21,15 +22,26 @@ export function wakeOnRuntime(teamId: string, endpoint: TeamRuntimeEndpoint): Pr
 
 /**
  * The agents `filter` picks can run again (their computer is back): each one a
- * person's post in a channel never reached is woken for it, as the post would
- * have. Its place in the channel already records what it missed. Never throws.
+ * post in a channel never reached is woken for it, as the post would have. Its
+ * place in the channel already records what it missed. One whose sign-in was refused cannot
+ * run: its refused turn left the post unread, so waking it on each reconnect only failed again,
+ * until it signs in or a turn there succeeds. Never throws.
  */
 export async function wakeMissedPosts(filter: Record<string, unknown>): Promise<void> {
   try {
-    const agents = await agentConversations()
-      .find({ ...filter, archivedAt: { $exists: false } }, { projection: { sessionId: 1 } })
+    const found = await agentConversations()
+      .find(
+        { ...filter, archivedAt: { $exists: false } },
+        { projection: { sessionId: 1, teamId: 1, runtimeId: 1 } },
+      )
       .limit(500)
       .toArray()
+    const refused = new Set<string>()
+
+    for (const teamId of new Set(found.flatMap(({ teamId }) => teamId ?? [])))
+      for (const runtimeId of await authRefusedRuntimes(teamId))
+        refused.add(`${teamId}/${runtimeId}`)
+    const agents = found.filter(({ teamId, runtimeId }) => !refused.has(`${teamId}/${runtimeId}`))
 
     const channels = await agentConversations()
       .find({
@@ -48,10 +60,13 @@ export async function wakeMissedPosts(filter: Record<string, unknown>): Promise<
         // the next wake and does not hold back the others (#4831).
         try {
           const { messages } = await readChannelMessages(channel, sessionId, channel.userId, true)
+          const fromPerson = messages.some((message) => message.sender?.type === 'user')
 
-          // Agents' posts past the turn budget wait for a person, as they do online.
-          if (messages.some((message) => message.sender?.type === 'user'))
-            await notifyAgent({ ...channel, teamId: channel.teamId }, sessionId, false)
+          // Every post wakes the other agents online (#5454), so one it missed does too. Agents'
+          // posts alone wait for its running turn to end, as online, and its waiting notice keeps
+          // every reconnect to one wake.
+          if (fromPerson || messages.some((message) => message.sender?.type === 'agent'))
+            await notifyAgent({ ...channel, teamId: channel.teamId }, sessionId, !fromPerson)
         } catch (error) {
           logError('agent.channel.missed_wake_failed', error, {
             channel_id: channel.sessionId,

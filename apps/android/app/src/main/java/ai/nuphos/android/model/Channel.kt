@@ -75,6 +75,8 @@ data class ChannelPost(
     val runtime: String? = null,
     /** A record Nuphos left in the chat (an answer to a question, a new owner): a muted line, not a post. */
     val isRecord: Boolean = false,
+    /** The question card a person answered from the Inbox with this post (`answeredIn: "inbox"`), as on iOS. */
+    val inboxRequest: String? = null,
 ) {
     fun isMine(viewerId: String?): Boolean = !isAgent && viewerId != null && senderId == viewerId
 
@@ -110,7 +112,8 @@ data class ChannelPost(
             }
             return ChannelPost(message.id, senderId, type == "agent", name,
                 SenderAvatar.trusted(sender["avatarURL"]?.stringValue), text, display.uploads, downloads, sentAt, replyTo = replyTo, runtime = sender["agentRuntime"]?.stringValue,
-                isRecord = record)
+                isRecord = record,
+                inboxRequest = metadata["requestId"]?.stringValue?.takeIf { metadata["answeredIn"]?.stringValue == "inbox" && it.isNotEmpty() })
         }
 
         /** The posts still on their way: the chat has not returned them yet. */
@@ -140,14 +143,14 @@ data class ChannelPost(
                 }
                 val first = timed || index == 0 || posts[index - 1].senderId != post.senderId
                 rows += Timed(at, rows.size, ChannelItem.Post(post, first))
+                // "Answered in Inbox" goes under the last post of one card's answers, as on Desktop and iOS.
+                post.inboxRequest?.let { request ->
+                    if (posts.getOrNull(index + 1)?.inboxRequest != request) rows += Timed(at, rows.size, ChannelItem.AnsweredInInbox(post))
+                }
             }
-            val lastPost = posts.mapNotNull { it.sentAt }.maxOrNull() ?: Instant.MIN
             events.forEach { event ->
                 val key = "paused.${event.at.toEpochMilli()}"
                 if (event.kind == "agents_paused") rows += Timed(event.at, rows.size, ChannelItem.Paused(key, event.text))
-                // Only the newest line offers the fix: anything after it moved past it.
-                if (event.kind == "agent_reply_failed")
-                    rows += Timed(event.at, rows.size, ChannelItem.ReplyFailed(key, event, event == events.last() && event.at >= lastPost))
             }
             // A question sits where it was asked, as on Desktop.
             questions.forEach { question ->
@@ -170,10 +173,10 @@ sealed class ChannelItem {
     data class Time(override val key: String, val at: Instant) : ChannelItem()
     /** A line from the chat itself: its loop guard paused agents. */
     data class Paused(override val key: String, val text: String) : ChannelItem()
+    /** "Answered in Inbox", under the last post of a person's answers to one question card. */
+    data class AnsweredInInbox(val post: ChannelPost) : ChannelItem() { override val key get() = "answered.${post.id}" }
     /** A record Nuphos left in the chat: an answer to a question, or a new owner. */
     data class Record(override val key: String, val text: String) : ChannelItem()
-    /** An agent could not reply: why, and, on the newest line, the fix. */
-    data class ReplyFailed(override val key: String, val event: AgentConversationDetail.TimelineEvent, val actionable: Boolean) : ChannelItem()
     /** Agents in a turn right now. */
     data class Typing(val agents: List<ChannelAgent>) : ChannelItem() { override val key get() = "typing" }
     /** In a Bot's chat: a question the Bot or an agent under it waits on. */

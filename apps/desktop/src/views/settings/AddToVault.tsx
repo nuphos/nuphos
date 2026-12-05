@@ -31,6 +31,7 @@ export function useAddToVault(device: AgentDevice, teamId: string) {
   }
 
   return {
+    open: () => setOpen(true),
     menuItem: <MenuItem onClick={() => setOpen(true)}>{t('Add to Vault…')}</MenuItem>,
     dialog: (
       <ConfirmDialog

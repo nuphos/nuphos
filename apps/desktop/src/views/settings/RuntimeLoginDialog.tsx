@@ -22,7 +22,13 @@ export function RuntimeLoginActions({
   onClose: () => void
 }) {
   return (
-    <div className="flex justify-end gap-2 px-5 py-3">
+    <div className="flex gap-2 px-5 py-3">
+      {state.back && (
+        <Button size="sm" variant="secondary" onClick={state.back}>
+          {t('Back')}
+        </Button>
+      )}
+      <span className="flex-1" />
       <Button size="sm" variant="secondary" disabled={state.closing} onClick={onClose}>
         {state.failed || !state.login ? t('Close') : t('Cancel sign-in')}
       </Button>
@@ -82,6 +88,7 @@ export function RuntimeLoginDialog({
       toast.success(t('API key removed'), instance.label)
       onClose(false)
     },
+    current ?? null,
   )
   // Focus starts in the sign-in, not on the page behind it (or the step before it).
   const body = useRef<HTMLDivElement>(null)
@@ -109,9 +116,14 @@ export function RuntimeLoginDialog({
         aria-live="polite"
       >
         <RuntimeLoginBody
+          teamId={teamId}
           instance={instance}
           state={state}
           {...(current ? { current } : {})}
+          onVault={() => {
+            toast.success(t('{name} is now signed in.', { name: instance.label }))
+            onClose(true)
+          }}
           onSignOut={async (next) => {
             switching.current = next
             try {

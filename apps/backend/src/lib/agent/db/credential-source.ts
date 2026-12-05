@@ -6,7 +6,7 @@ import type { AgentConversation } from './shared'
 
 type Link = Pick<AgentConversation, 'sessionId' | 'userId' | 'teamId' | 'parentSessionId'>
 export type CredentialSource = Link &
-  Pick<AgentConversation, 'credentialAccess' | 'metadata' | 'kind' | 'avatar'>
+  Pick<AgentConversation, 'credentialAccess' | 'metadata' | 'agentRuntime' | 'kind' | 'avatar'>
 
 const projection = {
   sessionId: 1,
@@ -14,6 +14,7 @@ const projection = {
   teamId: 1,
   parentSessionId: 1,
   credentialAccess: 1,
+  agentRuntime: 1,
   'metadata.source': 1,
   kind: 1,
   avatar: 1,

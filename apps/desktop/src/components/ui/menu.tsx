@@ -68,7 +68,7 @@ type MenuContentProps = {
 
 /**
  * Portal + Positioner + Popup in one. Defaults match the existing dropdowns:
- * 6px offset, start-aligned, `z-[1000]`, rounded surface with a soft shadow.
+ * 6px offset, start-aligned, `z-floating`, rounded surface with a soft shadow.
  */
 export const MenuContent = React.forwardRef<HTMLDivElement, MenuContentProps>(function MenuContent(
   {
@@ -93,7 +93,7 @@ export const MenuContent = React.forwardRef<HTMLDivElement, MenuContentProps>(fu
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         anchor={anchor}
-        className={clsx('z-[1000]', positionerClassName)}
+        className={clsx('z-floating', positionerClassName)}
       >
         <MenuPrimitive.Popup
           ref={ref}
@@ -139,7 +139,7 @@ export const MenuPanel = React.forwardRef<
         sideOffset={sideOffset}
         collisionAvoidance={{ side: 'none', align: 'shift' }}
         collisionPadding={12}
-        className="z-[1000]"
+        className="z-floating"
       >
         <MenuPrimitive.Popup
           ref={ref}

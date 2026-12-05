@@ -139,10 +139,11 @@ export function reportedAgents(status: LocalRuntimeStatus | undefined): Register
 }
 
 /** What a status report changes that is worth writing at once: the agents it registers,
- *  and any agent being added, which streams and its sign-in find while it installs. */
+ *  and any agent being added or installed, which streams and its sign-in find while it installs. */
 export function reportedAgentsKey(status: LocalRuntimeStatus): string {
   return JSON.stringify([
     reportedAgents(status),
+    Object.entries(status.agents).map(([provider, agent]) => [provider, agent?.cli.installing]),
     status.instances?.map((agent) => [agent.instanceId, agent.state, agent.cli.installing]),
   ])
 }

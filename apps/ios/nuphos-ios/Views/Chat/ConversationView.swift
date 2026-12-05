@@ -7,7 +7,6 @@ struct ConversationView: View {
     /// First message for a brand-new chat, sent once the view appears.
     var initialPrompt: ComposerSubmission?
     var onArchived: (() -> Void)?
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
     /// Top-level page that presented this chat, used by navigation diagnostics.
     var sourcePage = HomePage.agent.rawValue
 
@@ -451,7 +450,6 @@ struct ConversationView: View {
                     }
                 ),
                 voiceTeamId: session.teamId,
-                temporaryDirectory: temporaryDirectory,
                 onSend: { session.send($0) },
                 onStop: { session.stop() }
             ) {
@@ -821,7 +819,7 @@ struct TimestampLabel: View {
     let date: Date
 
     var body: some View {
-        Text(ChatTime.label(for: date))
+        (Date.now.timeIntervalSince(date) < 60 ? Text("Just now") : Text(ChatTime.label(for: date)))
             .font(Theme.Text.caption)
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity)

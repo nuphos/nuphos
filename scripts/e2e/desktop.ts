@@ -2,17 +2,35 @@
 // way `bun run dev` starts them so they keep a profile of their own, and driven over the
 // DevTools port the main process opens for ATLAS_DEV_CDP_PORT.
 import { once } from 'node:events'
-import { mkdirSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
+import { delimiter, join, resolve } from 'node:path'
 
 import { chromium } from 'playwright-core'
 
 import { AZURE_STAND_IN_PORT } from './agent-provider-stubs.ts'
-import { artifacts, freePorts, logPath, spawn, stop, until } from './processes.ts'
+import { artifacts, bin, freePorts, home, logPath, spawn, stop, until } from './processes.ts'
 
 import type { Page } from 'playwright-core'
 
+/** The Desktop's PATH: a folder holding only the node this run uses, so no agent CLI installed
+ *  beside it on this computer is found and run in place of a fixture (#5599). */
+function fixturePath(): string {
+  const node = (process.env.PATH ?? '')
+    .split(delimiter)
+    .map((dir) => join(dir, 'node'))
+    .find((file) => existsSync(file))
+
+  if (!node) throw new Error('No node on PATH')
+  mkdirSync(bin, { recursive: true })
+  rmSync(join(bin, 'node'), { force: true })
+  symlinkSync(realpathSync(node), join(bin, 'node'))
+
+  return [bin, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter)
+}
+
 const DESKTOP_DIR = resolve(import.meta.dirname, '../../apps/desktop')
+// Run straight from the app's own packages, which need nothing on PATH but node.
+const BIN = join(DESKTOP_DIR, 'node_modules', '.bin')
 
 /** `profile` is the app's own data directory; delete it once the app has exited.
  * `traceNextScenario` traces the next scenario, dropping the last one's trace;
@@ -46,6 +64,8 @@ export async function startDesktop(
   mkdirSync(signIn, { recursive: true })
 
   const profileEnv = {
+    HOME: home,
+    PATH: fixturePath(),
     ...env,
     NUPHOS_API_URL: apiUrl,
     // Lets the window keep the modules it fetched, so a scenario's reload costs no
@@ -55,12 +75,14 @@ export async function startDesktop(
     NUPHOS_CLI_CONFIG: join(signIn, 'cli.yaml'),
     // A name of its own gives the app a profile of its own, away from any installed app's.
     ATLAS_DEV_SUFFIX: suffix ?? `e2e-${String(cdpPort)}`,
+    // Saving one file from a chat skips the save dialog and lands here.
+    NUPHOS_E2E_SAVE_DIR: join(artifacts, 'saved'),
     // Adding an agent installs fixture-claude.mjs, never a vendor's CLI.
     NUPHOS_E2E_AGENT_INSTALLER: resolve(import.meta.dirname, 'fixture-install.sh'),
     // Every Azure OpenAI resource is agent-provider-stubs.ts's, on loopback.
     NUPHOS_E2E_AZURE_ORIGIN: `http://127.0.0.1:${String(AZURE_STAND_IN_PORT)}`,
   }
-  const child = spawn(name, ['pnpm', 'exec', 'vite', '--port', String(vitePort), '--strictPort'], {
+  const child = spawn(name, [join(BIN, 'vite'), '--port', String(vitePort), '--strictPort'], {
     cwd: DESKTOP_DIR,
     env: { ...profileEnv, ATLAS_DEV_CDP_PORT: String(cdpPort) },
   })
@@ -111,7 +133,7 @@ export async function startDesktop(
       // The same profile takes the app's single-instance lock, so this one hands `url` over.
       const second = spawn(
         `${name}-deep-link`,
-        ['pnpm', 'exec', 'electron', '.', '--no-sandbox', url],
+        [join(BIN, 'electron'), '.', '--no-sandbox', url],
         // vite gives the first one VITE_DEV_SERVER_URL, without which it takes the installed app's profile.
         {
           cwd: DESKTOP_DIR,

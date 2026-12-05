@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { syncQueued } from './queuedAutoSend.ts'
 import { computeStatus } from './status.ts'
 
 import type { Message, Tab } from './model.ts'
@@ -135,8 +136,42 @@ test('a refused turn the usage limit holds is left to the queue strip', () => {
     phase: 'failed',
     actions: { send: true, cancel: false, steer: false },
   }
-  assert.equal(computeStatus(current, message)?.label, 'Request failed')
   assert.equal(computeStatus({ ...current, queueHeld: {} }, message), null)
+})
+// #5430: the refused message was taken back, so its refusal is about nothing left.
+const refused = {
+  schemaVersion: 2,
+  state: 'idle' as const,
+  phase: 'failed',
+  label: 'Request failed',
+  lastOutcome: { result: null, error: { message: 'Out of usage' } },
+  actions: { send: true, cancel: false, steer: false },
+  epoch: 'e',
+  revision: 1,
+}
+
+function takenBack(): Tab {
+  return {
+    ...syncQueued({ ...tab('unused'), queueHeld: {} }, [], undefined, refused),
+    runtimeState: refused,
+  }
+}
+test('a refusal whose held message was taken back shows no failed request', () => {
+  assert.equal(computeStatus(takenBack(), message), null)
+})
+test('a failed request nothing explains still shows, as a failure in the background does', () => {
+  assert.equal(
+    computeStatus({ ...tab('unused'), runtimeState: refused }, message)?.label,
+    'Request failed',
+  )
+})
+test('the next failed request shows even after an earlier one was taken back', () => {
+  const next = { ...refused, lastOutcome: { result: null, error: { message: 'boom' } } }
+
+  assert.equal(
+    computeStatus({ ...takenBack(), runtimeState: next }, message)?.label,
+    'Request failed',
+  )
 })
 test('a stop asked for here says so before the runtime does, until the turn ends', () => {
   const current = { ...tab('Running a command…'), phase: 'stopping' } as Tab

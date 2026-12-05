@@ -79,11 +79,12 @@ export async function addComputerToVault(
     throw new AppError(409, 'runtime_offline', 'The computer did not answer. Open it, then retry.')
   const publicKey = outcome.result.stdout.trim()
 
+  // The CLI on its PATH, not Desktop: its Desktop can be up to date while that CLI is old or missing.
   if (outcome.result.exitCode !== 0 || !X25519_PUBLIC_KEY.test(publicKey))
     throw new AppError(
       409,
       'vault_keygen_failed',
-      'The computer could not make a vault key. Update Nuphos on it, then retry.',
+      'The computer could not make a vault key with `nuphos vault keygen`. Install or update the Nuphos CLI on it, then retry.',
     )
 
   return deps.addVaultDevice(actorId, deviceName(computer), publicKey, linkOf(computer))
@@ -130,10 +131,11 @@ export async function getVaultItemForComputer(userId: string, computer: Computer
 }
 
 /**
- * Whose vaults share an item with this computer: each owner who approved a device linked to
- * it and wrapped the item's key for that device. Who and their name only, never the item.
+ * Whose vaults this computer is in (an approved device linked to it), and every item they
+ * shared with it (an item key wrapped for that device). The item's name and its owner only,
+ * never the item: the computer opens each one itself to tell what it holds.
  */
-export async function vaultOwnersSharingWithComputer(computer: Computer, name: string) {
+export async function vaultItemsSharedWithComputer(computer: Computer) {
   const linked = await devices()
     .find({
       state: 'enrolled',
@@ -143,18 +145,21 @@ export async function vaultOwnersSharingWithComputer(computer: Computer, name: s
     .toArray()
   const shared = linked.length
     ? await items()
-        .find({ name, userId: { $in: linked.map((device) => device.userId) } })
+        .find(
+          { userId: { $in: linked.map((device) => device.userId) } },
+          { projection: { userId: 1, name: 1, 'keys.deviceId': 1 } },
+        )
         .toArray()
     : []
-  const owners = shared
-    .filter((item) =>
-      linked.some(
-        (device) =>
-          device.userId === item.userId && item.keys.some((key) => key.deviceId === device._id),
-      ),
-    )
-    .map((item) => item.userId)
-  const ids = owners.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id))
+  const found = shared.filter((item) =>
+    linked.some(
+      (device) =>
+        device.userId === item.userId && item.keys.some((key) => key.deviceId === device._id),
+    ),
+  )
+  const ids = [...new Set(found.map((item) => item.userId))]
+    .filter((id) => ObjectId.isValid(id))
+    .map((id) => new ObjectId(id))
   const names = new Map(
     (
       await users()
@@ -163,5 +168,12 @@ export async function vaultOwnersSharingWithComputer(computer: Computer, name: s
     ).map((user) => [user._id.toHexString(), user.name]),
   )
 
-  return owners.map((userId) => ({ userId, name: names.get(userId) ?? '' }))
+  return {
+    vaults: [...new Set(linked.map((device) => device.userId))],
+    items: found.map((item) => ({
+      userId: item.userId,
+      name: names.get(item.userId) ?? '',
+      item: item.name,
+    })),
+  }
 }

@@ -129,7 +129,8 @@ fun ConversationScreen(
     // A chat named by a link before the list knew it: show it as a chat once its detail says so.
     if (session.isChannel) {
         ai.nuphos.android.ui.chats.ChannelScreen(sessionId = sessionId, onBack = onBack, onLink = rememberLinkHandler(nav),
-            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
+            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
+            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
         return
     }
     val auth = LocalAuthSession.current
@@ -189,7 +190,7 @@ fun ConversationScreen(
         store.pendingPrompt = null
         if (fresh && prompt != null) {
             session.send(prompt)
-        } else if (!session.loaded) {
+        } else if (session.needsLoad) {
             session.load()
         }
     }
@@ -239,8 +240,10 @@ fun ConversationScreen(
     val openLink = rememberLinkHandler(nav)
 
     var showTriggers by remember(sessionId) { mutableStateOf(false) }
+    // A Trigger's Edit starts a message to the agent; the composer below picks it up.
+    var triggerEditDraft by remember(sessionId) { mutableStateOf<String?>(null) }
     if (showTriggers && auth.token != null) {
-        ConversationTriggersSheet(auth.token!!, session.teamId, sessionId) { showTriggers = false }
+        ConversationTriggersSheet(auth.token!!, session.teamId, sessionId, onEdit = { triggerEditDraft = it }) { showTriggers = false }
     }
     var showSummary by remember(session, selectedTeamId) { mutableStateOf(false) }
     val summaryToken = auth.token
@@ -262,6 +265,8 @@ fun ConversationScreen(
         )
     }
     val chatCanvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
+    var desktop by remember(session, store.workspaceRevision) { mutableStateOf(false) }
+    ai.nuphos.android.desktop.ConversationDesktopLayout(session, store, desktop, onClose = { desktop = false }) {
     Scaffold(
         containerColor = chatCanvas,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -297,7 +302,8 @@ fun ConversationScreen(
                             Icon(painterResource(R.drawable.ic_task_summary), stringResource(R.string.chat_summary_open))
                         }
                     }
-                    ConversationMenu(session, store, onBack, onChooseRuntime = { showAgent = true })
+                    ConversationMenu(session, store, onBack, onOpenDesktop = { desktop = true }, onOpenConversation = rememberLinkHandler(nav),
+                        onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } }, onChooseRuntime = { showAgent = true })
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = chatCanvas),
             )
@@ -415,6 +421,17 @@ fun ConversationScreen(
                             draftApp.incomingShares.drop(draft.key)
                             draft.write("")
                         }
+                    }
+                    LaunchedEffect(triggerEditDraft, draft) {
+                        val text = triggerEditDraft ?: return@LaunchedEffect
+                        if (draft != null) runCatching {
+                            // Put the request in front of what the person already typed instead of dropping it.
+                            val existing = draftApp.incomingShares.text(draft.key) ?: draft.text
+                            val merged = if (existing.startsWith(text)) existing else text + existing.trimStart()
+                            draftApp.incomingShares.writeText(draft.key, merged)
+                            draft.write(merged)
+                        }
+                        triggerEditDraft = null
                     }
                     val quotas = ai.nuphos.android.ui.agent.rememberRuntimeQuotas(draftAuth.token, session.teamId)
                     if (showAgent && draftAuth.token != null && draftAuth.aiAllowed) {
@@ -545,6 +562,8 @@ fun ConversationScreen(
                 }
             }
         }
+    }
+
     }
 
     toolDetail?.let { part ->
@@ -708,12 +727,13 @@ private fun ChatRowView(
     }
 }
 
-/** What the turn is doing. A band of light moves across it while it's live, as on iOS. */
+/** What the turn is doing. A band of light moves across it while it's live, as on iOS. A Bot's chat says its work on it too. */
 @Composable
-private fun ActivityText(text: String, live: Boolean) {
+internal fun ActivityText(text: String, live: Boolean, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
     val style = MaterialTheme.typography.bodySmall
     val base = MaterialTheme.colorScheme.onSurfaceVariant
-    if (!live) { Text(text, style = style, color = base); return }
+    val overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+    if (!live) { Text(text, modifier, style = style, color = base, maxLines = maxLines, overflow = overflow); return }
     val highlight = MaterialTheme.colorScheme.onSurface
     // Read only while drawing, so the band repaints each frame without recomposing the row.
     val band = rememberInfiniteTransition(label = "activity").animateFloat(
@@ -722,7 +742,7 @@ private fun ActivityText(text: String, live: Boolean) {
             androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing)),
         label = "activity-band",
     )
-    Text(text, color = base, style = style, modifier = Modifier.testTag("activity-live")
+    Text(text, color = base, style = style, maxLines = maxLines, overflow = overflow, modifier = modifier.testTag("activity-live")
         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()

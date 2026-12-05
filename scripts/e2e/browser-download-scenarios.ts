@@ -2,13 +2,12 @@
 // The person sees it too: a notice in the tab's window says it started and where it went.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { homedir } from 'node:os'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, dirname, join } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
-import { artifacts, until } from './processes.ts'
+import { artifacts, home, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
 import type { AddressInfo } from 'node:net'
@@ -138,7 +137,6 @@ export const browserDownloadScenarios: Scenario[] = [
 
         // The Downloads folder itself, which on a Linux runner with none set up is the home folder.
         const folder = dirname(path)
-        const home = homedir()
         const shown = folder.startsWith(home) ? `~${folder.slice(home.length)}` : folder
 
         const notice = await noticeOf(page, `Downloaded ${name}`)

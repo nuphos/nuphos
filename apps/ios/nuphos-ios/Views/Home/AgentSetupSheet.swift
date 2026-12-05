@@ -66,7 +66,7 @@ struct AgentSetupView: View {
                 if busy {
                     ProgressView()
                 } else if needsCode {
-                    Button("Continue") { submitCode() }.glassProminentButton().disabled(trimmedCode.isEmpty)
+                    Button("Continue") { submitCode() }.glassProminentButton()
                 } else if connected {
                     Button("Done") { finish(runtime) }.glassProminentButton()
                 }
@@ -159,11 +159,11 @@ struct AgentSetupView: View {
                 if needsCode {
                     Section {
                         HStack {
-                            TextField(runtime.provider == .antigravity ? "http://127.0.0.1…" : "Authorization code", text: $code)
+                            TextField("Authorization code", text: $code)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .submitLabel(.continue)
-                                .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                                .onSubmit(submitCode)
                             PasteButton(payloadType: String.self) { values in
                                 guard let value = values.first else { return }
                                 Task { @MainActor in code = value; submitCode() }
@@ -172,11 +172,9 @@ struct AgentSetupView: View {
                             .buttonBorderShape(.circle)
                         }
                     } header: {
-                        Text(runtime.provider == .antigravity ? "Redirect Address" : "Authorization Code")
+                        Text("Authorization Code")
                     } footer: {
-                        Text(runtime.provider == .antigravity
-                            ? "After signing in, your browser opens a page that won't load. Copy its full address and paste it here."
-                            : "After signing in, copy the code shown on the page and paste it here.")
+                        Text("After signing in, copy the code shown on the page and paste it here.")
                     }
                 } else {
                     Section { HStack { Spacer(); ProgressView("Waiting for \(runtime.providerName)…"); Spacer() } }
@@ -242,7 +240,7 @@ struct AgentSetupView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.continue)
-                .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                .onSubmit(submitCode)
             } header: {
                 Text(step.message ?? "")
             } footer: {
@@ -269,7 +267,7 @@ struct AgentSetupView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.continue)
-                        .onSubmit { if !trimmedCode.isEmpty { submitCode() } }
+                        .onSubmit(submitCode)
                 } header: {
                     Text(paste == "address" ? "Redirect Address" : "Authorization Code")
                 } footer: {
@@ -337,7 +335,8 @@ struct AgentSetupView: View {
     }
 
     private func submitCode() {
-        guard let token = auth.token, let login, !trimmedCode.isEmpty else { return }
+        guard !trimmedCode.isEmpty else { error = String(localized: "Fill in the field above, then tap Continue."); return }
+        guard let token = auth.token, let login else { return }
         busy = true; error = nil
         Task {
             defer { busy = false }

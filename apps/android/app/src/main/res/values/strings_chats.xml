@@ -27,7 +27,6 @@
     <string name="chats_file_open">Open %1$s</string>
     <string name="chats_file_save">Save %1$s</string>
     <string name="chats_ok">OK</string>
-    <string name="chats_search_bots">Search bots</string>
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">New Bot</string>
@@ -36,6 +35,12 @@
     <string name="chats_archive_bot">Archive Bot</string>
     <string name="chats_more_actions">More actions</string>
     <string name="chats_is_typing">%1$s is typing</string>
+    <string name="chats_is_thinking">%1$s is thinking</string>
+    <string name="chats_working_two">%1$s and %2$s are working…</string>
+    <plurals name="chats_working_others">
+        <item quantity="one">%1$s, %2$s and %3$d other are working…</item>
+        <item quantity="other">%1$s, %2$s and %3$d others are working…</item>
+    </plurals>
     <string name="chats_unread_posts">unread posts</string>
     <string name="chats_opening">opening</string>
     <string name="chats_untitled_chat">Untitled chat</string>
@@ -49,12 +54,9 @@
     <string name="chats_scroll_to_latest">Scroll to latest</string>
     <string name="chats_post_actions">Post actions</string>
     <string name="chats_select_text">Select Text</string>
+    <string name="chats_answered_in_inbox">Answered in Inbox</string>
     <string name="chats_reply">Reply</string>
     <string name="chats_copy">Copy</string>
-    <string name="chats_usage_resets">Usage %1$s.</string>
-    <string name="chats_verify_with_anthropic">Verify with Anthropic</string>
-    <string name="chats_switch_runtime">Switch runtime</string>
-    <string name="chats_retry">Retry</string>
     <string name="chats_send_failed_title">Couldn\'t send the message</string>
     <string name="chats_message_placeholder">Message %1$s</string>
     <string name="chats_replying_to">Replying to %1$s</string>
@@ -98,4 +100,14 @@
     <string name="chats_members_remove_failed">Couldn’t remove them</string>
     <string name="chats_members_load_failed">Couldn’t load the members</string>
     <string name="chats_members_retry">Retry</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">New Group Chat</string>
+    <string name="chats_new_group_name">Name (optional)</string>
+    <string name="chats_new_group_name_note">Without a name, the chat is called by the people in it.</string>
+    <string name="chats_new_group_search">Search teammates and Bots</string>
+    <string name="chats_new_group_alone_title">It’s just you for now</string>
+    <string name="chats_new_group_alone_body">No one else is in %1$s and you have no Bots yet. Create the chat now and add people or Bots later from Members.</string>
+    <string name="chats_new_group_failed_title">Couldn’t create the group chat</string>
+    <string name="chats_new_group_failed_body">%1$s Nothing was created; your name and picks are kept, so you can try again.</string>
+    <string name="chats_new_group_partial">Some people or Bots couldn’t be added. Add them from Members.</string>
 </resources>

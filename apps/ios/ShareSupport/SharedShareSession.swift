@@ -5,10 +5,8 @@ import Security
 /// lives only in a provisioned Keychain access group shared by these two targets.
 enum SharedShareSession {
     struct Context: Codable, Equatable, Sendable {
+        /// The team whose Bots a share goes to.
         var teamID: String
-        var runtimeID: String?
-        var credentials: JSONValue?
-        var permissionMode: String
     }
     struct Record: Codable, Sendable {
         var loginID: UUID

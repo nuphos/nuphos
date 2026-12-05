@@ -17,6 +17,7 @@ import { useDecisionKeys } from './useDecisionKeys'
 import { useDecisionSubmit as useSubmit } from './useDecisionSubmit'
 
 import type { DecisionQuestion } from './decisionFormModel'
+import type { CardAnswerState } from './replyTarget'
 import type { ReactNode } from 'react'
 
 /**
@@ -26,7 +27,8 @@ import type { ReactNode } from 'react'
  * and "Dismiss" to withdraw it unanswered, all one row of the same pill
  * (`DecisionOptions`). A multi-select or several questions pick their options and
  * send them at once with Send, in one footer after Snooze and Dismiss. The answer
- * wakes the agent that asked; no message is sent. Once answered, the options go.
+ * wakes the agent that asked; no message is sent. Once answered, the options go;
+ * while they can't be chosen, the card says why.
  */
 export function ChoiceCard({
   toolCallId,
@@ -36,7 +38,7 @@ export function ChoiceCard({
   options,
   multiSelect,
   questions,
-  canAct,
+  state,
   selectOnly,
 }: {
   toolCallId: string
@@ -48,8 +50,8 @@ export function ChoiceCard({
   multiSelect?: boolean
   /** Related questions answered together; `question` is their headline. */
   questions?: DecisionQuestion[]
-  /** The viewer may answer this question. */
-  canAct: boolean
+  /** Whether the viewer may answer this question now, and if not, why. */
+  state: CardAnswerState
   /** Still open, and only selecting what it names answers it: no option or words, which the server refuses. */
   selectOnly?: boolean
 }) {
@@ -59,6 +61,7 @@ export function ChoiceCard({
   const card = { toolCallId, question, options }
   const { chosen, failed, submit } = useSubmit(ctx, card, recorded)
   const [dismissed, setDismissed] = useState<'no' | 'sending' | 'yes'>('no')
+  const canAct = state === 'open'
   const interactive = Boolean(ctx?.answer) && canAct && !chosen && dismissed !== 'yes'
   const answers = interactive && !selectOnly
   // A credential takes words only beside its options, never as its value (#4029).
@@ -114,7 +117,12 @@ export function ChoiceCard({
         {question}
       </DecisionTitle>
       <DecisionBody text={ownBody(body, questions)} full={ctx?.fullBody} />
-      <AnswerStatus recorded={recorded} failed={failed} dismissed={dismissed === 'yes'} />
+      <AnswerStatus
+        recorded={recorded}
+        failed={failed}
+        dismissed={dismissed === 'yes'}
+        state={chosen ? 'open' : state}
+      />
       {!chosen &&
         (selectOnly ? (
           <SelectToAnswer>{asides}</SelectToAnswer>
@@ -152,15 +160,17 @@ function SelectToAnswer({ children }: { children: ReactNode }) {
   )
 }
 
-/** What answered the card, that it was dismissed, or that its answer was not taken. */
+/** What answered the card, that it was dismissed, that its answer was not taken, or why it can't be answered. */
 function AnswerStatus({
   recorded,
   failed,
   dismissed,
+  state,
 }: {
   recorded: string | undefined
   failed: boolean
   dismissed: boolean
+  state: CardAnswerState
 }) {
   if (recorded)
     return (
@@ -176,9 +186,25 @@ function AnswerStatus({
       </div>
     )
 
-  return failed ? (
-    <div className="mt-2 text-[12px] text-status-danger">{t('Could not send your answer')}</div>
-  ) : null
+  if (failed)
+    return (
+      <div className="mt-2 text-[12px] text-status-danger">{t('Could not send your answer')}</div>
+    )
+
+  return <WhyNotOpen state={state} className="mt-2" />
+}
+
+/** Why a card can't be acted on in this state; nothing when it can be or is still loading. */
+export function WhyNotOpen({ state, className }: { state: CardAnswerState; className?: string }) {
+  const why = {
+    open: null,
+    loading: null,
+    // The record keeps no trace of how it closed: answered elsewhere, or withdrawn.
+    closed: t('This question is no longer open. It was answered elsewhere or withdrawn.'),
+    offline: t('You can read this question here but not answer it.'),
+  }[state]
+
+  return why ? <div className={clsx('text-[12.5px] text-secondary', className)}>{why}</div> : null
 }
 
 /**

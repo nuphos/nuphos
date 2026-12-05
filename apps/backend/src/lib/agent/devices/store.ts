@@ -73,13 +73,11 @@ export const agentDevices = (): Collection<AgentDevice> =>
   db().collection<AgentDevice>('agent_devices')
 
 export async function setupAgentDeviceIndexes(): Promise<void> {
-  const collection = agentDevices()
-
-  await collection.createIndex(
+  await agentDevices().createIndex(
     { userId: 1, deviceId: 1 },
     { unique: true, name: 'agent_device_user_device_unique' },
   )
-  await collection.createIndex(
+  await agentDevices().createIndex(
     { credentialHash: 1 },
     {
       unique: true,
@@ -87,6 +85,7 @@ export async function setupAgentDeviceIndexes(): Promise<void> {
       name: 'agent_device_credential_unique',
     },
   )
+  await agentDevices().createIndex({ 'box.teamId': 1 }, { name: 'agent_device_box_team' })
 }
 
 /**

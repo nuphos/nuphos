@@ -1,7 +1,6 @@
 import { MongoError, ObjectId } from 'mongodb'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db/shared'
-import { upsertCachedTeam } from '@/lib/agent/directory'
 import { agentMemories, teamMemories } from '@/lib/agent/memory-native/store/shared'
 import { plans } from '@/lib/agent/plans/collections'
 import { skillRecords } from '@/lib/agent/skill-store/metadata'
@@ -147,8 +146,6 @@ export async function importTeam(archive: ValidatedArchive, actorId: string, sel
 
     if (!committedTeam) throw new Error('Committed import team is unavailable')
     const mapped = mapTeam(committedTeam)
-
-    upsertCachedTeam(mapped)
 
     return {
       team: { ...mapped, role: 'ADMINISTRATOR' as const, isOwner: true },

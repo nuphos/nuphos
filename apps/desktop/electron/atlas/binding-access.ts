@@ -6,6 +6,9 @@ import type { BindingAccess, Team } from './teams'
 const COLLECTIONS = new Set([
   'asana-accounts',
   'cloudflare-accounts',
+  'figma-integrations',
+  'supabase-integrations',
+  'vercel-integrations',
   'github-installations',
   'gitlab-bindings',
   'grafana-instances',

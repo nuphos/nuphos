@@ -29,7 +29,6 @@ export function BotImportDialog({
   const [error, setError] = useState('')
   const [result, setResult] = useState(false)
   const selected = runtimes.newConversationRuntime
-  const destination = selected?.label ?? t('Choose a runtime')
   const server = new URL(window.api.apiUrlSync()).host
 
   const run = async (action: () => Promise<void>) => {
@@ -102,14 +101,12 @@ export function BotImportDialog({
         )}
         {!preview && (
           <BotImportGuide
+            teamId={teamId}
             busy={busy}
-            selectedId={selected?.id}
-            runtimeInstances={runtimes.runtimeInstances}
+            runtimes={runtimes}
             server={server}
-            destination={destination}
             onSave={() => void run(() => api.agentSaveGrokExportSkill())}
             onChoose={() => void choose()}
-            onRuntimeChange={runtimes.selectConversationRuntime}
           />
         )}
         {preview && !result && (

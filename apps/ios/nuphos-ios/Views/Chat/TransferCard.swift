@@ -1,4 +1,3 @@
-import AVFoundation
 import QuickLook
 import SwiftUI
 
@@ -55,12 +54,12 @@ struct TransferCard: View {
 
     var body: some View {
         VStack(alignment: fromUser ? .trailing : .leading, spacing: 8) {
-            if media.count == 1, let lone = media.first, lone.isImage {
+            if thumbnails.count == 1, let lone = thumbnails.first, lone.isImage {
                 openButton(lone, lone: true)
-            } else if !media.isEmpty {
-                let columns = Array(repeating: GridItem(.fixed(84), spacing: 6), count: min(media.count, 3))
+            } else if !thumbnails.isEmpty {
+                let columns = Array(repeating: GridItem(.fixed(84), spacing: 6), count: min(thumbnails.count, 3))
                 LazyVGrid(columns: columns, spacing: 6) {
-                    ForEach(media) { file in openButton(file) }
+                    ForEach(thumbnails) { file in openButton(file) }
                 }
                 .fixedSize()
             }
@@ -108,7 +107,10 @@ struct TransferCard: View {
     }
 
     private var media: [TransferDownloadGroup.File] { files.filter { $0.isImage || $0.isVideo } }
-    private var others: [TransferDownloadGroup.File] { files.filter { !$0.isImage && !$0.isVideo } }
+    /// Images and videos with a link show as thumbnails; without one, as a chip
+    /// with their name, which a thumbnail's square has no room for.
+    private var thumbnails: [TransferDownloadGroup.File] { media.filter { $0.downloadUrl.flatMap(URL.init(string:)) != nil } }
+    private var others: [TransferDownloadGroup.File] { files.filter { !thumbnails.contains($0) } }
 
     /// The lone image's widest and tallest.
     private static let loneSide: CGFloat = 260
@@ -122,7 +124,7 @@ struct TransferCard: View {
 
     @ViewBuilder
     private func label(_ file: TransferDownloadGroup.File, lone: Bool = false) -> some View {
-        if lone, file.downloadUrl.flatMap(URL.init(string:)) != nil {
+        if lone {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             FitWithin(side: Self.loneSide) {
                 CopiedImage(file: file) { image in
@@ -138,7 +140,9 @@ struct TransferCard: View {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             Group {
                 if file.isVideo {
-                    VideoFrame(url: url)
+                    // A video this device just sent draws from its copy at once; others decode from the link.
+                    let copy = TransferFiles.path(file)
+                    VideoFrame(url: FileManager.default.fileExists(atPath: copy.path) ? copy : url)
                 } else {
                     CopiedImage(file: file) { image in
                         image.resizable().scaledToFill()
@@ -158,11 +162,7 @@ struct TransferCard: View {
                 if opening == file.id {
                     ProgressView()
                 } else if file.isVideo {
-                    LucideIcon("play")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white)
-                        .frame(width: 28, height: 28)
-                        .background(.black.opacity(0.6), in: Circle())
+                    PlayGlyph()
                 }
             }
         } else {
@@ -262,27 +262,5 @@ private struct CopiedImage<Content: View, Placeholder: View>: View {
             if let image = phase.image { content(image) } else { placeholder() }
         }
         .task(id: file.id) { copy = try? await TransferFiles.localCopies(of: [file], tapped: file) { [file] }[file.id] }
-    }
-}
-
-/// A video's first frame, read from the stream without downloading the file.
-/// Black until it decodes, or if it can't.
-private struct VideoFrame: View {
-    let url: URL
-    @State private var frame: CGImage?
-
-    var body: some View {
-        ZStack {
-            Color.black
-            if let frame { Image(decorative: frame, scale: 1).resizable().scaledToFill() }
-        }
-        // Its link is renewed before it runs out; a frame already read stays.
-        .task(id: url) {
-            guard frame == nil else { return }
-            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-            generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 252, height: 252)
-            frame = try? await generator.image(at: .zero).image
-        }
     }
 }

@@ -10,6 +10,7 @@ struct AgentPage: View {
     /// The chat shown beside (or, when compact, on top of) the list.
     @Binding var openChat: OpenChat?
     @Binding var showNewBot: Bool
+    var insetSelection = false
 
     /// Whether the keyboard on screen is this page's composer's.
     @State private var ownsKeyboard = false
@@ -31,14 +32,12 @@ struct AgentPage: View {
 
     /// A chat to show, with the prompt a new one starts with. Keyed by
     /// session id, so the list highlights its row once it is listed.
-    struct OpenChat: Identifiable, Hashable {
+    struct OpenChat: Identifiable {
         /// An agent's conversation, or else a chat.
         var session: ChatSession?
         var prompt: ComposerSubmission?
         var channel: ChannelSession?
         var id: String { channel?.channelId ?? session?.sessionId ?? "" }
-        static func == (a: OpenChat, b: OpenChat) -> Bool { a.id == b.id }
-        func hash(into hasher: inout Hasher) { hasher.combine(id) }
     }
 
     var body: some View {
@@ -187,9 +186,12 @@ struct AgentPage: View {
     /// reported over the list, and trying again opens the chat (#1738).
     private func openBotChat(_ botId: String) async {
         do {
-            if let channel = try await store.botChannel(botId: botId) { openChat = OpenChat(channel: channel) }
+            if let channel = try await store.botChannel(botId: botId) {
+                openChat = OpenChat(channel: channel)
+                store.unread.readAll(team: channel.teamId, session: botId)
+            }
         } catch {
-            store.rowActionFailure = .init(title: "Couldn't open chat", message: error.localizedDescription) {
+            store.rowActionFailure = .init(title: String(localized: "Couldn't open chat"), message: error.localizedDescription) {
                 await openBotChat(botId)
             }
         }
@@ -223,11 +225,13 @@ struct AgentPage: View {
             // content the bar paints an opaque system-black edge.
             ScrollView {
                 VStack(spacing: 0) {
+                    // Centred on the whole page, as the Inbox's states are.
                     status
-                        .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
+                        .containerRelativeFrame(.vertical)
                 }
             }
-            .background(Theme.surface)
+            // The canvas, as the Inbox's empty state.
+            .background(Theme.canvas)
             .onAppear { titleCollapsed = false }
         }
     }
@@ -263,17 +267,19 @@ struct AgentPage: View {
                 .tint(Theme.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded where store.listedConversations.isEmpty:
-            ContentUnavailableView {
-                Label(store.search.isEmpty ? "No tasks yet" : "No matches", image: "lucide-message-circle")
-            } description: {
-                if !store.search.isEmpty { Text("No tasks match your search.") }
-            } actions: {
+            PageEmptyState(image: "home-tab-tasks",
+                           title: store.search.isEmpty ? "No tasks yet" : "No matches",
+                           message: store.search.isEmpty
+                               ? "Tasks you start, and the ones your Bots start, show up here. Tap + to start one."
+                               : "No tasks match your search.",
+                           identifier: "tasks.empty") {
                 // With no live Tasks the list, and its Archived row, is gone.
                 if page != .chats, store.search.isEmpty, !store.archived.isEmpty || store.archivedFailed {
                     Button { showArchived = true } label: {
                         Label { Text("Archived") } icon: { LucideIcon("archive") }
                             .font(Theme.Text.label.weight(.medium))
                             .foregroundStyle(Theme.muted)
+                            .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
                 }
@@ -334,7 +340,20 @@ struct AgentPage: View {
                 }
                 // A custom row background hides the system selection
                 // highlight, so the open chat's row draws its own.
-                .listRowBackground(openChat?.id == conversation.sessionId ? Theme.muted.opacity(0.12) : Color.clear)
+                .listRowBackground(Group {
+                    if openChat?.id == conversation.sessionId {
+                        if insetSelection {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Theme.muted.opacity(0.12))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 2)
+                        } else {
+                            Theme.muted.opacity(0.12)
+                        }
+                    } else {
+                        Color.clear
+                    }
+                })
                 // The state gutter starts at the screen's edge; the row's own metrics place the rest.
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 16))
                 .listSectionSeparator(.hidden, edges: .top)
@@ -542,8 +561,25 @@ struct AgentPage: View {
         }
         .listRowSeparator(.hidden)
         .scrollContentBackground(.hidden)
-        .background(Theme.surface)
+        // Bots always lists, so its "+" can make the first one: an empty one says so, as the Inbox does.
+        .overlay { if botsEmpty { botsEmptyState } }
+        .background(botsEmpty ? Theme.canvas : Theme.surface)
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var botsEmpty: Bool {
+        page == .chats && store.nestedBots.isEmpty && (store.pins.isEmpty || !store.search.isEmpty)
+    }
+
+    private var botsEmptyState: some View {
+        PageEmptyState(image: "home-tab-bots",
+                       title: store.search.isEmpty ? "No Bots yet" : "No matches",
+                       message: store.search.isEmpty
+                           ? "A Bot is a teammate you chat with and hand work to. Tap + to make your first one."
+                           : "No Bots match your search.",
+                       identifier: "bots.empty")
+            // The list under it still takes the pull to refresh.
+            .allowsHitTesting(false)
     }
 }
 
@@ -619,13 +655,9 @@ struct NewChatComposer: View {
     var autoFocus = false
     @Environment(AgentStore.self) private var store
     @Binding var openChat: AgentPage.OpenChat?
-    var initialContent: ComposerSubmission? = nil
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
-    var admissionCheck: (() throws -> Void)? = nil
     @State private var draft = ""
     @State private var admissionError: String?
     @State private var failedSubmission: ComposerSubmission?
-    @State private var importedContent = false
     @State private var focusRequest = 0
 
     private var draftTeam: String { store.selectedTeam?.id ?? "" }
@@ -644,11 +676,9 @@ struct NewChatComposer: View {
                 await store.loadMentionableSessions(teamId: draftTeam)
                 await devices
             }
-        ), voiceTeamId: draftTeam.isEmpty ? nil : draftTeam, initialAttachments: initialContent?.attachments ?? [], temporaryDirectory: temporaryDirectory, focusRequest: focusRequest, onSend: { submission in
+        ), voiceTeamId: draftTeam.isEmpty ? nil : draftTeam, focusRequest: focusRequest, onSend: { submission in
             do {
-                try admissionCheck?()
                 guard let session = store.newSession() else { throw SharedShareSession.Failure.workspace }
-                session.admissionCheck = admissionCheck
                 endEditing()
                 openChat = AgentPage.OpenChat(session: session, prompt: submission)
             } catch {
@@ -664,16 +694,13 @@ struct NewChatComposer: View {
             focusRequest += 1
         }
         .onAppear {
-            if let initialContent, !importedContent {
-                importedContent = true
-                draft = initialContent.text
-            } else if initialContent == nil, draft.isEmpty { draft = ComposerDrafts.text(team: draftTeam, session: "new", identity: store.token) }
+            if draft.isEmpty { draft = ComposerDrafts.text(team: draftTeam, session: "new", identity: store.token) }
         }
         .onChange(of: store.selectedTeam?.id) { old, new in
-            if initialContent == nil { draft = ComposerDrafts.switchTeam(visible: draft, session: "new", from: old ?? "", to: new ?? "", identity: store.token) }
+            draft = ComposerDrafts.switchTeam(visible: draft, session: "new", from: old ?? "", to: new ?? "", identity: store.token)
         }
         .onChange(of: draft) { _, text in
-            if initialContent == nil { ComposerDrafts.set(text, team: draftTeam, session: "new", identity: store.token) }
+            ComposerDrafts.set(text, team: draftTeam, session: "new", identity: store.token)
         }
         .alert("Couldn't send", isPresented: Binding(get: { admissionError != nil }, set: { if !$0 { admissionError = nil } })) {
             Button("OK", role: .cancel) { admissionError = nil }

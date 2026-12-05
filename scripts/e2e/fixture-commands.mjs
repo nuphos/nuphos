@@ -9,6 +9,72 @@ export function scriptedUpdates({ send, sessionId, text }) {
   const trigger = /E2E_TRIGGER_CARD:([\da-f]{24})/.exec(text)?.[1]
 
   if (trigger) triggerCard({ send, sessionId, trigger })
+  if (text.includes('E2E_STEP:')) workSteps({ send, sessionId, text })
+  if (text.includes('E2E_PLAIN_STEP')) plainStep({ send, sessionId, text })
+}
+
+const describedSteps = (text) => [...text.matchAll(/E2E_STEP:([^|]+)\|/g)]
+// A chat reads its Bot's state every AGENT_SESSIONS_POLL_MS (4 s), so a step shorter
+// than that may pass between two readings and never reach the bubble. Every step here,
+// and the quiet after it, outlasts that reading.
+const STEP_RUNS = 6_000
+const stepStarts = (index) => 4_000 + index * 12_000
+
+// `E2E_PLAIN_STEP` (#5087): a call the runtime does not describe, started after the
+// described ones have finished, so the chat's line is seen keeping the sentence the
+// call before it said rather than dropping back to thinking.
+function plainStep({ send, sessionId, text }) {
+  const toolCallId = randomUUID()
+
+  setTimeout(
+    () =>
+      send({
+        method: 'session/update',
+        params: {
+          sessionId,
+          update: {
+            toolCallId,
+            sessionUpdate: 'tool_call',
+            title: 'Edit',
+            kind: 'edit',
+            status: 'in_progress',
+            rawInput: { file_path: 'apps/desktop/src/components/channels/ChannelTyping.tsx' },
+          },
+        },
+      }),
+    stepStarts(describedSteps(text).length) + STEP_RUNS,
+  )
+}
+
+// `E2E_STEP:<words>|` (#5087): MCP calls that say what they are for, one per part, each
+// running a while and ending before the next starts. Timed, so a held turn shows them pass.
+function workSteps({ send, sessionId, text }) {
+  for (const [index, match] of describedSteps(text).entries()) {
+    const toolCallId = randomUUID()
+    const update = (fields, at) =>
+      setTimeout(
+        () =>
+          send({
+            method: 'session/update',
+            params: { sessionId, update: { toolCallId, ...fields } },
+          }),
+        at,
+      )
+    const started = stepStarts(index)
+
+    update(
+      {
+        sessionUpdate: 'tool_call',
+        title: 'mcp__nuphos-tools__channel_read',
+        kind: 'other',
+        status: 'in_progress',
+        rawInput: { description: match[1].trim() },
+      },
+      started,
+    )
+    // Over before the next one starts: in that quiet the words it said stand.
+    update({ sessionUpdate: 'tool_call_update', status: 'completed' }, started + STEP_RUNS)
+  }
 }
 
 // E2E_TRIGGER_CARD:<id>: the agent changes that Trigger with the triggers skill's script,

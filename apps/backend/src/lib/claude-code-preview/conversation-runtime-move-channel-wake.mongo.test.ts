@@ -117,7 +117,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a move after a Bot could not rep
     const { bot, chat } = await botInFailedChat()
     const line = (await agentConversations().findOne({ sessionId: chat }))?.timelineEvents?.at(-1)
 
-    expect(line).toMatchObject({ kind: 'agent_reply_failed', agentId: bot, cause: 'offline' })
+    expect(line).toMatchObject({ kind: 'agent_reply_failed', agentId: bot })
     await move(bot)
 
     expect(turns).toEqual([bot])

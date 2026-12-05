@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { fcmMessage, isDeadFcmToken } from './fcm'
+import { fcmComputerAlertMessage, fcmMessage, isDeadFcmToken } from './fcm'
 
 import type { FcmRequest } from './fcm'
 
@@ -105,6 +105,30 @@ describe('the identity Android draws', () => {
       'taskProvider',
     )
   })
+})
+
+// #5529: an alert Android has already posted is replaced only by the same collapse ID, as on iOS.
+test('a computer alert carries its collapse ID in data, not only in collapse_key', () => {
+  const change = { deviceId: 'mac-1', title: 'Codex signed out', body: 'Sign in again' }
+  const signedOut = fcmComputerAlertMessage(
+    'opaque',
+    'account',
+    change,
+    'computer:mac-1:signed_out:codex',
+  )
+
+  expect(signedOut.message.data).toEqual({
+    accountId: 'account',
+    kind: 'computer',
+    computerId: 'mac-1',
+    collapseId: 'computer:mac-1:signed_out:codex',
+    title: 'Codex signed out',
+    body: 'Sign in again',
+  })
+  expect(signedOut.message.android.collapse_key).toBe('computer:mac-1:signed_out:codex')
+  expect(
+    fcmComputerAlertMessage('opaque', 'account', change, 'computer:mac-1').message.data,
+  ).toMatchObject({ collapseId: 'computer:mac-1' })
 })
 
 test('only the FCM UNREGISTERED error invalidates the registration', () => {

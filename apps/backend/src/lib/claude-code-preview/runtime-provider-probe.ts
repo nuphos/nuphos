@@ -43,6 +43,7 @@ export async function probeExternalRuntimeProvider(
     if (adapterVersion?.startsWith('dsh@')) return 'dsh'
     if (adapterVersion?.startsWith('pi-acp@')) return 'pi'
     if (adapterVersion?.startsWith('cursor@')) return 'cursor'
+    if (adapterVersion?.startsWith('codebuddy@')) return 'codebuddy'
 
     return undefined
   } catch {

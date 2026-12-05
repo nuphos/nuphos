@@ -88,11 +88,16 @@ export function isTurnProgressUpdate(params: unknown): boolean {
 
   if (!update || typeof update !== 'object') return false
 
-  const { sessionUpdate, content, messageId } = update as {
+  const { sessionUpdate, content, messageId, _meta } = update as {
     sessionUpdate?: unknown
     content?: { text?: unknown }
     messageId?: unknown
+    _meta?: { codex?: { error?: { willRetry?: unknown } } }
   }
+
+  // Codex retrying a model request (such as a model at capacity) is the provider
+  // answering, not silence; Codex ends the turn with its own error when it gives up.
+  if (sessionUpdate === 'session_info_update') return _meta?.codex?.error?.willRetry === true
 
   return (
     TURN_PROGRESS_UPDATES.has(String(sessionUpdate)) && !isAdapterWarning(content?.text, messageId)

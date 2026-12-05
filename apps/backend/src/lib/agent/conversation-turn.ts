@@ -9,7 +9,7 @@ import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 import { channelIdOf, remindUnanswered, withChannelPosts } from './channel-wake'
 import { agentMessages, getConversationBySessionId } from './db'
 import { systemSender } from './message-metadata'
-import { buildPendingUserMessage, hasPendingUserMessage } from './pending-messages'
+import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pending-messages'
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 import { recordFailedFires } from './trigger-failed-runs'
@@ -35,9 +35,8 @@ type ConversationTurn = {
   locale: string
   /** The Trigger fire this turn answers, when it came from one. */
   trigger?: ConversationTriggerRun
-  /** The question this message answers, when it carries a person's answer to one. */
-  answers?: NonNullable<PendingUserMessage['answers']>
-}
+  // `answers`: the question this message answers, when it carries a person's answer to one.
+} & Pick<PendingUserMessage, 'answers' | 'speaksIn'>
 
 type TurnArgs = [
   data: ConversationTurn,
@@ -78,6 +77,7 @@ export async function startConversationTurn(
     ...buildPendingUserMessage({ renderedText, metadata, source, actorUserId: data.userId }),
     id: data.messageId,
     ...(data.answers ? { answers: data.answers } : {}),
+    ...(data.speaksIn ? { speaksIn: data.speaksIn } : {}),
   }
   const claim = await turnRunner.claimAgentRunOrEnqueue({
     userId: data.userId,
@@ -117,7 +117,7 @@ export async function runTurn(
 ): Promise<string | undefined> {
   let taken = pending
   let started = false
-  let unmarkRead: (() => Promise<void>) | undefined
+  let unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined
 
   try {
     pending = await liveTriggerMessages(data.targetSessionId, pending)
@@ -131,7 +131,7 @@ export async function runTurn(
       data.userId,
       pending.filter((message) => !history.answered.has(message.id)),
     )
-    const [head, ...rest] = fresh
+    const [head] = fresh
 
     taken = fresh
     if (!head) return
@@ -163,7 +163,7 @@ export async function runTurn(
         // 'user' adds no Full Access default: a thread took its parent's mode at creation.
         origin: source === 'agent.resource' ? 'trigger' : 'user',
         // The channels this turn answers, where a question was answered too: they show it typing.
-        channelIds: fresh.flatMap((m) => channelIdOf(m) ?? m.answers?.channelId ?? []),
+        channelIds: fresh.flatMap((m) => channelIdOf(m) ?? speaksInOf(m) ?? []),
         ...(fresh.every((message) => channelIdOf(message)) ? { channelWoken: true } : {}),
         clientResendsRefusal: true,
         // An answer keeps its own wait, with its question (#3055).
@@ -177,17 +177,17 @@ export async function runTurn(
         const limited = outOfUsageUntilReset(error) && !fresh.some((message) => message.answers)
         // Only an unbroken run of offline tries counts; out of usage waits for its reset.
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
-        const requeued = { ...head, offlineSince }
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
+        const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
+        const requeued = first && { ...first, offlineSince }
 
         if (!offline && !draining && !limited && !refusedForNow(error)) throw error
         taken = []
-        await unmarkRead?.()
         await requeueTurnQueue(data.userId, data.targetSessionId, rest, requeued, usage)
-        // A channel that woke it says why, once per post, however often it retries.
+        // A channel it is asked again in says why, once per post, however often it retries.
         if (limited)
-          for (const channelId of new Set(fresh.flatMap((m) => channelIdOf(m) ?? [])))
-            await noteReplyFailed(channelId, data.targetSessionId, error)
+          for (const id of new Set(rest.concat(first ?? []).flatMap((m) => channelIdOf(m) ?? [])))
+            await noteReplyFailed(id, data.targetSessionId, error)
 
         return null
       })
@@ -214,15 +214,15 @@ export async function runTurn(
 
 async function reportIfRestarted(
   data: DeliveredTo,
-  messages: readonly PendingUserMessage[],
-  unmarkRead: (() => Promise<void>) | undefined,
+  messages: PendingUserMessage[],
+  unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined,
 ): Promise<void> {
   try {
     if (!(await runtimeRestarted(data))) return
-    // A wake or a Trigger's fire it cut off has nobody to tell (#5370): it is queued again.
-    await unmarkRead?.()
+    // A wake or a Trigger's fire it cut off has nobody to tell (#5370): it is queued again,
+    // unless the wake's chat has the answer it posted before the restart (#5554).
     const unanswered = (m: PendingUserMessage) => channelIdOf(m) ?? triggerIdOf(m)
-    const [head, ...rest] = messages.filter(unanswered)
+    const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(unanswered)
 
     await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
     // The runtime took the turn, so an answer in it was delivered: it stays answered (#5109).

@@ -185,7 +185,11 @@ data class InputRequest(
     val questions: List<DecisionQuestion>? = null,
     /** ISO time its owner snoozed it until: out of their Inbox till then, still open where it was asked. */
     val snoozedUntil: String? = null,
+    val desktop: ComputerDesktop? = null,
 )
+
+@Serializable
+data class ComputerDesktop(val deviceId: String, val display: Int, val title: String)
 
 /** One input of a card that asks for a web form's details: its file name and what the person reads. */
 @Serializable
@@ -273,14 +277,6 @@ data class AgentConversationDetail(
         @Serializable(with = InstantAsStringSerializer::class) val at: Instant,
         val text: String,
         val kind: String? = null,
-        /** `agent_reply_failed`: the agent that could not reply, for Retry and Switch agent. */
-        val agentId: String? = null,
-        /** `agent_reply_failed`: `usage_limit`, `auth` or `offline` when the agent itself was the cause, else `other`. */
-        val cause: String? = null,
-        /** `agent_reply_failed`: when an agent out of usage gets it back. */
-        @Serializable(with = InstantAsStringSerializer::class) val resetsAt: Instant? = null,
-        /** `agent_reply_failed`: where the account's holder verifies it, when its provider holds it until they do. */
-        val verifyUrl: String? = null,
     )
     @Serializable
     data class ActiveRun(

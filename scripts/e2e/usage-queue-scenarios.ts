@@ -141,6 +141,10 @@ export const usageQueueScenarios: Scenario[] = [
           })
         // Taken back, it stops waiting for an agent that is out of usage.
         await page.getByRole('button', { name: 'Take back' }).click()
+        // #5430: nor does the refused launch show as a failed request once nothing holds it.
+        await new Promise((resolve) => setTimeout(resolve, 6_000))
+        if (await page.getByText('Request failed').isVisible())
+          throw new Error('A queued message taken back after a refusal shows as a failed request')
       } finally {
         rmSync(release, { force: true })
       }
@@ -184,8 +188,12 @@ export const usageQueueScenarios: Scenario[] = [
         throw new Error('A turn the usage limit stopped while compacting shows as a failed request')
       const takeBack = page.getByRole('button', { name: 'Take back' })
 
-      // From the back: taking the held message back first would let the next one start.
-      while ((await takeBack.count()) > 0) await takeBack.last().click()
+      // From the back: taking the held message back first would let the next one start. Wait
+      // for each to leave the strip, or the next click lands on it again and gets a 404.
+      for (let left = await takeBack.count(); left > 0; left--) {
+        await takeBack.last().click()
+        await until('the message to leave the queue', async () => (await takeBack.count()) < left)
+      }
     },
   },
 ]

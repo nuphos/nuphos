@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { client } from './binding-access-scenarios.ts'
 import { artifacts } from './processes.ts'
 import { newTask, openRow, send } from './ui.ts'
+import { xlsxPreviewScenarios } from './xlsx-preview-scenarios.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -54,6 +55,9 @@ function expireAndCite(stack: Stack, marker: string, refused: string, deleted: s
 }
 
 export const replyFileScenarios: Scenario[] = [
+  // The XLSX scenarios reload, which reopens the last conversation. They run first, because
+  // the scenario below leaves open a conversation whose cited transfers are deleted on purpose.
+  ...xlsxPreviewScenarios,
   {
     name: 'files a reply cites read as expired past their lifetime, with no Retry',
     // Both groups are refused on purpose: one expired (410), one deleted (404).

@@ -49,6 +49,9 @@ export const options: AgentCredentialOptions = {
   upstashAccounts: [],
   posthogIntegrations: [],
   plaudAccounts: [],
+  figmaIntegrations: [],
+  supabaseIntegrations: [],
+  vercelIntegrations: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
 }

@@ -1,11 +1,11 @@
 // Adding Claude Code to a computer that does not have it installs it, then signs it in (#3244).
 // The installer is fixture-install.sh, so no vendor's CLI is downloaded.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, hostname } from 'node:os'
+import { hostname } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { client, joinAsAdmin, must } from './binding-access-scenarios.ts'
-import { artifacts, until } from './processes.ts'
+import { artifacts, home, until } from './processes.ts'
 import { startSecondComputer } from './second-computer.ts'
 import { fixtureBundle } from './tunnel-scenarios.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'
@@ -40,6 +40,10 @@ async function shot(page: Page, name: string) {
 
 /** Claude's authorize page is never opened: its code is typed in, as the person pastes it. */
 async function pasteCode(page: Page, name: string) {
+  // Claude Code offers its account, an API key or a Vault token first.
+  await page
+    .getByRole('button', { name: /^Claude account with subscription/u })
+    .click({ timeout: 60_000 })
   const code = page.getByPlaceholder('Paste code')
 
   await code.waitFor({ timeout: 60_000 })
@@ -149,14 +153,14 @@ export const installScenarios: Scenario[] = [
     name: "this computer's Claude Code from the Claude app runs the app's new copy after it updates, and Install brings back a deleted one",
     expected: /"event":"agent\.chat\.(?:request\.error|run\.error_frame_appended)"/,
     run: async (page) => {
-      const cli = join(homedir(), '.local', 'bin', 'claude')
+      const cli = join(home, '.local', 'bin', 'claude')
 
       if (!readFileSync(cli, 'utf8').includes('fixture-install.sh')) {
         console.log(`SKIP ${cli} is not the fixture`)
 
         return
       }
-      const app = join(homedir(), '.config', 'Claude', 'claude-code')
+      const app = join(home, '.config', 'Claude', 'claude-code')
       const ran = join(app, 'ran-2.1.1')
       const copy = (version: string, script: string) => {
         mkdirSync(join(app, version), { recursive: true })
@@ -209,7 +213,7 @@ export const installScenarios: Scenario[] = [
       )
 
       // Nothing left: Desktop finds no copy, and its installer, which Install runs, brings it back.
-      rmSync(join(homedir(), '.config', 'Claude'), { recursive: true })
+      rmSync(join(home, '.config', 'Claude'), { recursive: true })
       await found(null)
       await page.evaluate(() => window.api.localRuntimeInstallAgent('claude-code'))
       await until(

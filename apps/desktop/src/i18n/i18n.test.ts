@@ -81,5 +81,7 @@ test('matchLocale maps system languages to supported locales', () => {
   assert.equal(matchLocale('ja-JP'), 'ja')
   assert.equal(matchLocale('es-419'), 'es')
   assert.equal(matchLocale('id-ID'), 'id')
-  assert.equal(matchLocale('fr-FR'), undefined)
+  assert.equal(matchLocale('fr-FR'), 'fr')
+  assert.equal(matchLocale('fr-CA'), 'fr')
+  assert.equal(matchLocale('de-DE'), undefined)
 })

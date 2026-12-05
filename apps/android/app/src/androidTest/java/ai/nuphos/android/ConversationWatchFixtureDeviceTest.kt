@@ -171,7 +171,7 @@ class ConversationWatchFixtureDeviceTest {
                 NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") { androidx.compose.material3.Surface(Modifier.fillMaxSize().systemBarsPadding()) { CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     val nav = rememberNavController()
                     NavHost(nav, startDestination = "history") {
-                        composable("history") { AgentPage(false, {}, nav) }
+                        composable("history") { AgentPage(nav) }
                         composable("conversation/{sessionId}") { back ->
                             val sessionId = back.arguments!!.getString("sessionId")!!
                             if (taskSummaryFixture) {
@@ -182,7 +182,7 @@ class ConversationWatchFixtureDeviceTest {
                             androidx.compose.runtime.LaunchedEffect(session) { session.load() }
                             androidx.compose.foundation.layout.Column {
                                 androidx.compose.material3.Text("Synthetic shared conversation")
-                                ai.nuphos.android.ui.chat.ConversationMenu(session, store, {})
+                                ai.nuphos.android.ui.chat.ConversationMenu(session, store, {}, onOpenDesktop = {}, onOpenConversation = {}, onOpenConnectors = {})
                             }
                         }
                     }

@@ -55,10 +55,11 @@ for (const key of Object.getOwnPropertyNames(dom))
 browser.Event = dom.Event
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
-const calls: { saved: unknown[][]; removed: string[]; logins: number } = {
+const calls: { saved: unknown[][]; removed: string[]; logins: number; created: unknown[][] } = {
   saved: [],
   removed: [],
   logins: 0,
+  created: [],
 }
 let saveError: Error | null = null
 
@@ -73,12 +74,14 @@ Object.assign(dom, {
     boxRemoveAgent: async (_deviceId: string, _teamId: string, instanceId: string) => {
       calls.removed.push(instanceId)
     },
-    boxCreateAgent: async () => ({
-      runtimeId: 'rt1',
-      instanceId: 'i1',
-      provider: 'cursor',
-      label: 'Cursor',
-    }),
+    boxCreateAgent: async (...args: unknown[]) => {
+      calls.created.push(args)
+
+      // The computer's own Antigravity is no added runtime, so the backend answers no instance.
+      return args[2] === 'antigravity'
+        ? { runtimeId: 'local_u1_d1_antigravity', provider: 'antigravity', label: 'Antigravity' }
+        : { runtimeId: 'rt1', instanceId: 'i1', provider: 'cursor', label: 'Cursor' }
+    },
     // OpenCode's free models, or a runtime already signed in, finish with no prompt.
     atlasStartRuntimeLogin: async () => {
       calls.logins += 1
@@ -254,12 +257,54 @@ test('a Codex or Claude Code here saves its own provider too; Azure is not one o
       } as unknown as Parameters<typeof BoxAgentSetup>[0]),
     ),
   )
-  const options = [...container.querySelectorAll('select[aria-label="Provider"] option')].map(
-    (option) => (option as HTMLOptionElement).value,
+  const options = new Set(
+    [...container.querySelectorAll('select[aria-label="Provider"] option')].map(
+      (option) => (option as HTMLOptionElement).value,
+    ),
   )
 
-  assert.ok(options.includes('openai'))
-  assert.ok(!options.includes('azure'))
+  assert.ok(options.has('openai'))
+  assert.ok(!options.has('azure'))
   await act(() => root.unmount())
   container.remove()
+})
+
+test('Antigravity has no name to choose: the computer installs its own and signs it in at once', async () => {
+  const container = dom.document.createElement('div') as unknown as HTMLElement
+  const root = createRoot(container)
+  const done: (string | null)[] = []
+
+  dom.document.body.append(container as never)
+  calls.created = []
+  calls.removed = []
+  calls.logins = 0
+  try {
+    await act(async () => {
+      root.render(
+        createElement(BoxAgentSetup, {
+          teamId: 't1',
+          device: { deviceId: 'd1', ownerUserId: 'u1', label: 'Atlas Studio' },
+          provider: 'antigravity',
+          agents: [],
+          onDone: (runtimeId: string | null) => done.push(runtimeId),
+        } as unknown as Parameters<typeof BoxAgentSetup>[0]),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    assert.deepEqual(calls.created, [['d1', 't1', 'antigravity', undefined]])
+    assert.equal(container.querySelector('form'), null, 'Antigravity asks for a name it ignores')
+    assert.equal(calls.logins, 1)
+    assert.match(container.textContent ?? '', /Antigravity is ready on Atlas Studio/)
+    const button = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Done')
+
+    assert.ok(button)
+    await act(() => button.click())
+    assert.deepEqual(done, ['local_u1_d1_antigravity'])
+    // It is the computer's own: there is no added runtime to remove.
+    assert.deepEqual(calls.removed, [])
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+  }
 })

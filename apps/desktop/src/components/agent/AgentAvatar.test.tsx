@@ -5,8 +5,11 @@ import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import type { CSSProperties } from 'react'
+
 mock.module('./BotAvatarImage', () => ({
-  BotAvatarImage: ({ file }: { file: string }) => createElement('img', { src: file }),
+  BotAvatarImage: ({ file, style }: { file: string; style: CSSProperties }) =>
+    createElement('img', { src: file, style }),
 }))
 const { AgentAvatar } = await import('./AgentAvatar')
 
@@ -70,13 +73,31 @@ test('an uploaded photo is not given a background', async () => {
 async function badge(size: number) {
   const html = await render({ provider: 'claude', size })
 
-  return /bottom-0 right-0[^>]*style="width: (\d+)px; height: \1px/.exec(html)?.[1]
+  return /data-runtime-badge[^>]*style="width: (\d+)px; height: \1px/.exec(html)?.[1]
 }
 
-test('the runtime badge keeps to about a third of a large face, and its old sizes below', async () => {
-  assert.equal(await badge(24), '9')
-  assert.equal(await badge(28), '12')
-  assert.equal(await badge(36), '12')
-  assert.equal(await badge(56), '19')
-  assert.equal(await badge(72), '24')
+test('the runtime badge keeps to about a third of a large face, and stays legible on small faces', async () => {
+  assert.equal(await badge(24), '11')
+  assert.equal(await badge(28), '14')
+  assert.equal(await badge(36), '14')
+  assert.equal(await badge(56), '21')
+  assert.equal(await badge(72), '26')
+})
+
+test('the runtime badge sits on the circle edge for characters and photos', async () => {
+  for (const avatar of ['07-ada', 'https://lh3.googleusercontent.com/a/photo']) {
+    const html = await render({ avatar, provider: 'claude', size: 28 })
+    const position = /data-runtime-badge[^>]*right: (-?[\d.]+)px; bottom: \1px/.exec(html)
+
+    assert.ok(position, html)
+    assert.ok(Math.abs(Number(position[1]) - (7 - 28 / Math.sqrt(8))) < 0.001)
+  }
+})
+
+test('a cluster face (no badge) keeps the disc within its slot and insets the artwork', async () => {
+  const html = await render({ showBadge: false, provider: 'claude', size: 18 })
+
+  assert.match(html, /data-avatar-background[^>]*width: 18px; height: 18px/)
+  assert.match(html, /<img[^>]*scale: 0\.84/)
+  assert.doesNotMatch(html, /data-runtime-badge/)
 })

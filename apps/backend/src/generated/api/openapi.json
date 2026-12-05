@@ -513,6 +513,81 @@
                       },
                       "default": []
                     },
+                    "figmaIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "supabaseIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "vercelIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "handle": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "handle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "resendIntegrations": {
                       "type": "array",
                       "items": {
@@ -571,6 +646,32 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "mcpServers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "default": []
                     }
                   },
                   "required": [
@@ -794,6 +895,30 @@
                         },
                         "default": []
                       },
+                      "figmaIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
+                      "supabaseIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
+                      "vercelIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
                       "githubInstallationIds": {
                         "type": "array",
                         "items": {
@@ -880,6 +1005,13 @@
                           "minLength": 1
                         },
                         "default": []
+                      },
+                      "mcpServerIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        }
                       },
                       "allCredentials": {
                         "type": "boolean"
@@ -1037,6 +1169,27 @@
                             "pattern": "^[a-f0-9]{24}$"
                           }
                         },
+                        "figmaIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "supabaseIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "vercelIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
                         "githubInstallationIds": {
                           "type": "array",
                           "items": {
@@ -1121,6 +1274,13 @@
                           "items": {
                             "type": "string",
                             "minLength": 1
+                          }
+                        },
+                        "mcpServerIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
                           }
                         },
                         "allCredentials": {
@@ -1617,6 +1777,81 @@
                           },
                           "default": []
                         },
+                        "figmaIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "supabaseIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "vercelIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "handle"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "resendIntegrations": {
                           "type": "array",
                           "items": {
@@ -1675,6 +1910,32 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "mcpServers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "default": []
                         }
                       },
                       "required": [
@@ -16103,7 +16364,7 @@
           "Feedback"
         ],
         "summary": "Report a Nuphos bug or request a feature",
-        "description": "Public, unauthenticated. Any person or agent that hits a problem using Nuphos, or misses a capability, can file it here. Reports are recorded for the Nuphos team to triage by hand. Rate limited per client; 429 means retry later.",
+        "description": "Public, unauthenticated. Any person or agent that hits a problem using Nuphos, or misses a capability, can file it here. Reports are stored for triage. Deployments may notify a webhook with the saved report ID. Rate limited per client; 429 means retry later.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16489,7 +16750,7 @@
                               },
                               "triggerType": {
                                 "type": "string",
-                                "description": "`cron` or `webhook`."
+                                "description": "`cron`, `webhook` or `composio`."
                               },
                               "cronExpression": {
                                 "type": "string"
@@ -16542,7 +16803,7 @@
                               },
                               "triggerType": {
                                 "type": "string",
-                                "description": "`cron` or `webhook`."
+                                "description": "`cron`, `webhook` or `composio`."
                               },
                               "cronExpression": {
                                 "type": "string"

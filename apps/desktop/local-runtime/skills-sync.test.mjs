@@ -17,6 +17,9 @@ import { test } from 'node:test'
 import { patchDesktopAdapter, patchDesktopShim } from './adapter-patches.mjs'
 import { nuphosLocalSyncSkills } from './skills-sync.mjs'
 
+// The adapter inlines these beside the sync, which calls them by name.
+Object.assign(globalThis, await import('./skills-plugin.mjs'), await import('./skills-reload.mjs'))
+
 const params = {
   _meta: {
     claudeCode: {
@@ -367,6 +370,7 @@ test('a wrapper goes with its session’s process, or with the next session afte
       '--input-type=module',
       '-e',
       `globalThis.fetch = () => Promise.reject(new Error('offline'))
+      Object.assign(globalThis, await import(${JSON.stringify(new URL('./skills-plugin.mjs', import.meta.url).href)}))
       const { nuphosLocalSyncSkills } = await import(${JSON.stringify(new URL('./skills-sync.mjs', import.meta.url).href)})
       const opened = ${JSON.stringify(params)}
       await nuphosLocalSyncSkills(opened, { workspace: ${JSON.stringify(workspace)}, sessionHome: ${JSON.stringify(sessionHome)} })

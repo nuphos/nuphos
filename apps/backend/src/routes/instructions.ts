@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
 
 import { getConversationBySessionId } from '@/lib/agent/db'
+import { conversationTurnInFlight } from '@/lib/agent/run-admission'
+import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { AppError } from '@/lib/errors'
 import { createInstructionSchema, updateInstructionSchema } from '@/lib/instructions/schema'
 import {
@@ -25,6 +27,16 @@ function actorOf(c: Context<{ Variables: InstructionsVariables }>): InstructionA
   return { teamId: c.get('teamId'), userId: c.get('userId'), role: c.get('teamRole') }
 }
 
+/** A turn of the conversation runs, here or on another replica, whoever or whatever started it. */
+async function turnRunning(sessionId: string): Promise<boolean> {
+  if (conversationTurnInFlight(sessionId)) return true
+  const conversation = await getConversationBySessionId(sessionId)
+
+  return Boolean(
+    conversation && (await getActiveAgentRunForSession(conversation.userId, sessionId)),
+  )
+}
+
 // Runtime writes are allowed only while a turn is live; with no turn this
 // fails closed.
 const refuseIdleConversationWrites: MiddlewareHandler<{
@@ -33,9 +45,7 @@ const refuseIdleConversationWrites: MiddlewareHandler<{
   const agent = c.get('conversationAgent')
 
   if (agent) {
-    const conversation = await getConversationBySessionId(agent.sessionId)
-
-    if (!conversation?.claudeCodePreviewContext?.activeTurnKey) {
+    if (!(await turnRunning(agent.sessionId))) {
       throw new AppError(
         403,
         'instructions_active_turn_required',

@@ -1,12 +1,15 @@
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 
+import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
+
 import {
   envValue,
   executable,
   forgetWindowsStorePackages,
   powershellPath,
 } from './agent-cli-apps.ts'
+import { LOCAL_AGENT_NAMES, WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -14,16 +17,18 @@ const INSTALL_TIMEOUT_MS = 10 * 60_000
 
 type Command = { file: string; args: string[]; shell?: boolean }
 
-/** Every agent Nuphos can install: all but Antigravity, which comes only as a desktop app. */
+/** Every agent Nuphos can install. */
 export const INSTALLABLE = [
   'claude-code',
   'codex',
+  'antigravity',
   'pi',
   'grok',
   'hermes',
   'opencode',
   'dsh',
   'cursor',
+  'codebuddy',
 ] as const
 
 type Installable = (typeof INSTALLABLE)[number]
@@ -35,6 +40,7 @@ const NPM_PACKAGE = {
   opencode: 'opencode-ai',
   // Every release so far is a prerelease, which a bare name never matches.
   dsh: '@deepseek-ai/dsh@latest',
+  codebuddy: '@tencent-ai/codebuddy-code',
 }
 
 /** The vendors whose own script installs their CLI: macOS and Linux, then Windows if it runs there. */
@@ -44,6 +50,11 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
     'irm https://claude.ai/install.ps1 | iex',
   ],
   grok: ['curl -fsSL https://x.ai/cli/install.sh | bash', 'irm https://x.ai/cli/install.ps1 | iex'],
+  // https://antigravity.google/docs/getting-started
+  antigravity: [
+    'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+    'irm https://antigravity.google/cli/install.ps1 | iex',
+  ],
   hermes: [
     'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive',
     '& ([scriptblock]::Create((irm https://hermes-agent.nousresearch.com/install.ps1))) -NonInteractive',
@@ -83,14 +94,12 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
     }
   }
 
+  // CodeBuddy's npm command is a .cmd there, which the shim cannot start without a shell.
+  if (windows && WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)) return null
   const npm = onPath('npm', env)
   const pkg = NPM_PACKAGE[provider as keyof typeof NPM_PACKAGE]
 
-  // A .cmd runs only through cmd.exe, which splits an unquoted path such as C:\Program Files.
-  if (npm)
-    return npm.endsWith('.cmd')
-      ? { file: `"${npm}"`, args: ['install', '-g', pkg], shell: true }
-      : { file: npm, args: ['install', '-g', pkg] }
+  if (npm) return cmdShell(npm, ['install', '-g', pkg])
   // Without Node.js, Windows gets Codex from the ChatGPT app, which ships codex.exe.
   const winget = windows && provider === 'codex' ? onPath('winget', env) : null
 
@@ -124,8 +133,8 @@ export function installAgentCli(
   if (!command)
     return Promise.reject(
       new Error(
-        provider === 'cursor'
-          ? 'Cursor runs as a local runtime on macOS and Linux.'
+        process.platform === 'win32' && WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)
+          ? `${LOCAL_AGENT_NAMES[provider]} runs as a local runtime on macOS and Linux.`
           : 'Install Node.js from https://nodejs.org there, then try again.',
       ),
     )

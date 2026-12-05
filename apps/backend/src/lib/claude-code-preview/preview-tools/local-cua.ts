@@ -1,4 +1,4 @@
-// `local_cua` drives Computer Use on the owner's Mac from any runtime: a tool of
+// `local_cua` drives Computer Use on the owner's computer from any runtime: a tool of
 // the Cua Driver that Nuphos Desktop and the CLI bundle, or JavaScript in the
 // Codex App's own `cua_repl` where that App is installed. Desktop relays one
 // call per device tunnel stream, the way `local_exec` relays a command. A
@@ -50,20 +50,20 @@ const cuaTool: DeviceTool = {
   },
   errorReason: 'computer_use_error',
   noDevice:
-    'No local device is usable in this conversation. Either no Mac is selected in its credential selector, or the selected one is offline: Nuphos Desktop must be open and signed in on it, with local exec allowed. list_credentials shows which.',
+    'No local device is usable in this conversation. Either no computer is selected in its credential selector, or the selected one is offline: Nuphos Desktop must be open and signed in on it, with local exec allowed. list_credentials shows which.',
   unsupported:
-    'The device disconnected or does not support Computer Use (it needs Nuphos Desktop or the Nuphos CLI on macOS).',
+    'The device disconnected or does not support Computer Use (it needs Nuphos Desktop on a Mac or a Windows computer, or the Nuphos CLI on a Mac).',
 }
 
 const definition = {
   name: 'local_cua',
   description:
-    "Control native apps and browsers on the user's Mac with Computer Use: read UI state, take screenshots, click, type. " +
+    "Control native apps and browsers on the user's Mac or Windows computer with Computer Use: read UI state, take screenshots, click, type. " +
     'Pass `tool` and `arguments` to call one tool of the Cua Driver built into Nuphos on that device. ' +
     'Start with `get_guide` (no arguments) for the workflow and tool list, then e.g. `list_apps`, `get_window_state` {pid, window_id}, `click`, `type_text`, `press_key`; `run_steps` batches several actions in one call. ' +
     "Pass `code` instead only to run JavaScript in the ChatGPT/Codex App's `cua_repl` when that App is installed there; start with `await cua.getState()`, whose result documents its API. " +
     'It needs the same access to the device as local_exec. ' +
-    'macOS asks the user once to grant Nuphos Screen Recording and Accessibility; an approval the user denies returns an error. ' +
+    'On a Mac, macOS asks the user once to grant Nuphos Screen Recording and Accessibility; an approval the user denies returns an error. ' +
     'A Nuphos too old to bundle the Cua Driver answers a `tool` call as if no code was given (usually that Computer Use is not installed) or cannot serve it at all; then ask the user to update Nuphos. ' +
     'Prefer local_exec, a CLI, or an API when one can do the job, and your own native Computer Use tool when you have one; use this only for work that needs the GUI.',
   inputSchema: {

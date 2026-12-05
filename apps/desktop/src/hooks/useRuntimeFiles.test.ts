@@ -9,8 +9,17 @@ let effect: (() => (() => void) | undefined) | undefined
 let calls: string[] = []
 let listed: string[] = []
 let errorToasts = 0
-let resolveConversation = async () => ({ runtimeId: 'runtime', runtimeLabel: 'Local' })
-let list = async () => ({ entries: [], truncated: false })
+
+type Conversation = {
+  runtimeId: string
+  runtimeLabel: string
+  faces?: { id: string; name: string; agent?: object }[]
+}
+let resolveConversation: (id: string) => Promise<Conversation> = async (_id) => ({
+  runtimeId: 'runtime',
+  runtimeLabel: 'Local',
+})
+let list = async (_runtimeId?: string) => ({ entries: [], truncated: false })
 let read = async () => ({ name: 'report.txt', data: 'aGk=', size: 2 })
 let transfer = async () => ({
   groupId: 'g',
@@ -29,21 +38,21 @@ const tooLarge = () =>
 mock.module('../api.ts', {
   namedExports: {
     api: {
-      agentGetConversation: () => {
+      agentGetConversation: (id: string) => {
         calls.push('source')
 
-        return resolveConversation()
+        return resolveConversation(id)
       },
       atlasListRuntimeFiles: (
         _teamId: string,
-        _runtimeId: string,
+        runtimeId: string,
         _sessionId: string,
         path: string,
       ) => {
         calls.push('list')
         listed.push(path)
 
-        return list()
+        return list(runtimeId)
       },
       atlasReadRuntimeFile: () => {
         calls.push('read')
@@ -301,7 +310,47 @@ test('refresh during preview reloads the visible file and ignores the older resp
   await settle()
   assert.deepEqual(render(true, 1).preview, { text: 'new' })
   assert.equal(render(true, 1).loading, false)
-  assert.deepEqual(calls, ['source', 'list', 'read', 'read'])
+  assert.deepEqual(calls, ['source', 'list', 'source', 'read', 'source', 'read'])
+})
+
+test("a Bot's chat reads files from the Bot's own session and computer", async () => {
+  reset()
+  resolveConversation = async (id) =>
+    id === 'session'
+      ? { runtimeId: '', runtimeLabel: '', faces: [{ id: 'bot', name: 'Bot', agent: {} }] }
+      : { runtimeId: 'bot-computer', runtimeLabel: 'New computer' }
+  render()
+  await settle()
+  const source = render().source
+
+  assert.equal(source?.sessionId, 'bot')
+  assert.equal(source?.runtimeId, 'bot-computer')
+  assert.deepEqual(calls, ['source', 'source', 'list'])
+})
+
+test('an open tab follows a Bot moved off its offline computer on retry', async () => {
+  reset()
+  let computer = 'old-computer'
+
+  resolveConversation = async (id) =>
+    id === 'session'
+      ? { runtimeId: '', runtimeLabel: '', faces: [{ id: 'bot', name: 'Bot', agent: {} }] }
+      : { runtimeId: computer, runtimeLabel: computer }
+  list = async (runtimeId) => {
+    if (runtimeId === 'old-computer') throw new Error('offline')
+
+    return { entries: [{ name: 'notes.txt', kind: 'file' as const }], truncated: false }
+  }
+  render()
+  await settle()
+  assert.equal(render().source?.runtimeId, 'old-computer')
+  assert.equal(render().directory, null)
+  computer = 'new-computer'
+  render().refresh()
+  render()
+  await settle()
+  assert.equal(render().source?.runtimeId, 'new-computer')
+  assert.deepEqual(render().directory?.entries, [{ name: 'notes.txt', kind: 'file' }])
 })
 
 test('failed source lookup and missing runtime can retry without remounting', async () => {
@@ -341,7 +390,7 @@ test('failed root listing can refresh or retry on tab activation', async () => {
   render(true)
   await settle()
   assert.deepEqual(render().directory, { entries: [], truncated: false })
-  assert.deepEqual(calls, ['source', 'list', 'list', 'list'])
+  assert.deepEqual(calls, ['source', 'list', 'source', 'list', 'source', 'list'])
 })
 
 test('a video plays from the transfer store without trying the inline read', async () => {
@@ -353,7 +402,7 @@ test('a video plays from the transfer store without trying the inline read', asy
   await settle()
   assert.equal(render().media?.kind, 'video')
   assert.equal(render().media?.url, 'https://store/clip')
-  assert.deepEqual(calls, ['source', 'list', 'transfer'])
+  assert.deepEqual(calls, ['source', 'list', 'source', 'transfer'])
 })
 
 test('an image too large to read inline is transferred; other large files offer download', async () => {
@@ -372,7 +421,7 @@ test('an image too large to read inline is transferred; other large files offer 
   await settle()
   assert.equal(render().media, undefined)
   assert.equal(render().tooLarge, true)
-  assert.deepEqual(calls, ['source', 'list', 'read', 'transfer', 'read'])
+  assert.deepEqual(calls, ['source', 'list', 'source', 'read', 'transfer', 'source', 'read'])
 })
 
 test('media over the transfer store limit says so instead of offering download', async () => {

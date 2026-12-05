@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { antigravityStatus } from '../../../../runtime/image/antigravity-status.mjs'
+import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 
 import { readAccountKey } from './agent-account.ts'
 import { appManagedCli, homeOf } from './agent-cli-apps.ts'
@@ -61,11 +62,13 @@ export function run(
   env: NodeJS.ProcessEnv,
   strict = false,
 ): Promise<string> {
+  const command = cmdShell(file, args)
+
   return new Promise((resolve, reject) => {
     execFile(
-      file,
-      args,
-      { env, timeout: PROBE_TIMEOUT_MS, shell: file.endsWith('.cmd') },
+      command.file,
+      command.args,
+      { env, timeout: PROBE_TIMEOUT_MS, shell: command.shell },
       (error, stdout, stderr) => {
         const output = `${stdout}${stderr}`
 

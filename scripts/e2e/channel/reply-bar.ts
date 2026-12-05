@@ -13,9 +13,9 @@ const TALL = 'every line of this note wraps, so the post is several lines tall. 
 const layout = (page: Page, post: string) =>
   page.evaluate((post) => {
     const front = (el: Element) => !el.closest('[inert]') && (el as HTMLElement).offsetParent
-    const scroller = [...document.querySelectorAll<HTMLElement>('.header-edge.selectable')].find(
-      front,
-    )!
+    const scroller = [
+      ...document.querySelectorAll<HTMLElement>('.header-edge .overflow-y-auto.selectable'),
+    ].find(front)!
     const target = [...scroller.querySelectorAll('.group\\/post')].findLast((el) =>
       el.textContent?.includes(post),
     )
@@ -31,8 +31,8 @@ const layout = (page: Page, post: string) =>
 
     return {
       fromBottom: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight,
-      // The dots stay in the DOM, folded away, once the turn ends: only open ones count.
-      working: scroller.querySelector('[data-open="true"] .t-typing-dot') !== null,
+      // The line stays in the DOM, folded away, once the turn ends: only an open one counts.
+      working: scroller.querySelector('[role="status"][data-open="true"]') !== null,
       scroller: box(scroller)!,
       post: box(target)!,
       bar: box(bar),
@@ -110,9 +110,9 @@ const scenario: Scenario = {
     // Scrolled up, a post's end just above the composer: the bar floats over the chat,
     // which runs on under it to the composer, with no edge at the bar's top.
     await page.evaluate(() => {
-      const scroller = [...document.querySelectorAll<HTMLElement>('.header-edge.selectable')].find(
-        (el) => !el.closest('[inert]') && el.offsetParent,
-      )!
+      const scroller = [
+        ...document.querySelectorAll<HTMLElement>('.header-edge .overflow-y-auto.selectable'),
+      ].find((el) => !el.closest('[inert]') && el.offsetParent)!
       const post = [...scroller.querySelectorAll('.group\\/post')].findLast((el) =>
         el.textContent?.includes('Reply bar 5:'),
       )!

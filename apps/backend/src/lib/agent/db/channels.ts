@@ -5,7 +5,6 @@ import { parseMessageMetadata } from '../message-metadata'
 import { fenceUntrusted } from '../untrusted-content'
 
 import { canReply, readableConversationScope } from './access'
-import { chatName } from './archive'
 import { assertBot } from './bot-membership'
 import { fromOwner, readNote } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
@@ -13,8 +12,6 @@ import { agentConversations, agentMessages } from './shared'
 
 import type { AgentConversation } from './shared'
 import type { MessageMetadata } from '../message-metadata'
-
-export { chatName }
 
 /** A channel holds people and Bot sessions; it runs no agent of its own. */
 export type ChannelFields = {
@@ -36,8 +33,6 @@ export type ChannelFields = {
   agentRemindedIndex?: Record<string, number>
   /** Each other member's read marker, by user id, like the owner's `readSeq`. */
   memberReadSeq?: Record<string, number>
-  /** Turns agents have woken each other for since the last person spoke. */
-  agentTurns?: number
   /** On an agent: the channels it posted in this turn, woken once when the turn ends. */
   channelWakes?: string[]
   /** People @mentioned here, or invited `by` someone, who have not posted since: their entry. */
@@ -121,7 +116,7 @@ function channelUploadIds(parts: readonly unknown[] | undefined): string[] {
 }
 
 // A turn's worth of reading. An agent new to the channel starts at its latest page.
-const READ_PAGE = 50
+export const READ_PAGE = 50
 
 /**
  * What the agent has not read yet, oldest first, and moves its cursor past it.
@@ -240,7 +235,7 @@ export async function listChannelMentions(teamId: string, viewerId: string) {
         {
           channelId: channel.sessionId,
           kind: isChannel(channel) ? 'channel' : 'agent',
-          title: chatName(channel),
+          title: channel.title ?? '',
           messageId: mention.messageId,
           at: mention.at.toISOString(),
           invited: Boolean(mention.by),

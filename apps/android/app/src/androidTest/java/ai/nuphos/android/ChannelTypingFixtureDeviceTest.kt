@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -48,6 +49,8 @@ class ChannelTypingFixtureDeviceTest {
     @Volatile private var messages = 1
     @Volatile private var running = false
     @Volatile private var answering = "chat-a"
+    /** Extra fields of the agent's runtime state, as its running tools or a pending request. */
+    @Volatile private var step = ""
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
     private lateinit var tokens: TokenStore
@@ -64,7 +67,7 @@ class ChannelTypingFixtureDeviceTest {
     }
     /** The agent is asked directly, so being past the first page of the agent list makes no difference. */
     private fun agent(): String {
-        val run = if (running) ""","activeRun":{"streamId":"run-1"},"runtimeState":{"state":"active","schemaVersion":2,"phase":"working","channelIds":["$answering"]}""" else ""
+        val run = if (running) ""","activeRun":{"streamId":"run-1"},"runtimeState":{"state":"active","schemaVersion":2,"phase":"working","channelIds":["$answering"]$step}""" else ""
         return """{"sessionId":"agent-ops","title":"Release ops","isOwner":true,"messages":[]$run}"""
     }
 
@@ -120,7 +123,7 @@ class ChannelTypingFixtureDeviceTest {
 
     private fun render() {
         compose.setContent {
-            NuphosTheme {
+            NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
                 }
@@ -128,7 +131,15 @@ class ChannelTypingFixtureDeviceTest {
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Post 1").fetchSemanticsNodes().isNotEmpty() }
     }
-    private val dots = hasContentDescription("Release ops is typing")
+    private val dark = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true"
+    /** Evidence for review: the whole chat with the line, in the theme the run asked for. */
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(compose.activity.getExternalFilesDir(null), "$name-${if (dark) "dark" else "light"}.png").outputStream()
+            .use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private val dots = hasContentDescription("Release ops is thinking")
     private fun showing() = compose.onAllNodes(dots).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun dotsFollowATurnThatStartsWhileTheChatIsOpen() {
@@ -140,6 +151,25 @@ class ChannelTypingFixtureDeviceTest {
         messages = 2
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Post 2").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(showing())
+    }
+
+    @Test fun theLineSaysTheRunningStepAndHoldsItThroughSilentOnes() {
+        running = true
+        render()
+        compose.waitUntil(8_000) { showing() }
+        compose.onNode(dots).assertTextEquals("Thinking…")
+        step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the  release\nnotes"}]"""
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Drafting the release notes").fetchSemanticsNodes().isNotEmpty() }
+        capture("channel-work-line")
+        // A step that describes nothing leaves the last words standing.
+        step = ""","tools":[{"id":"t1","status":"completed","description":"Drafting the release notes"},{"id":"t2","status":"running","title":"Bash"}]"""
+        val checked = checks.get()
+        compose.waitUntil(8_000) { checks.get() > checked + 1 }
+        compose.waitForIdle()
+        compose.onNode(dots).assertTextEquals("Drafting the release notes")
+        // A turn held on a question runs no step: its card answers, and the line goes.
+        step = ""","requests":[{"id":"q1","kind":"question"}]"""
+        compose.waitUntil(8_000) { !showing() }
     }
 
     @Test fun theReplyArrivesAsTheDotsEndNeverAfter() {

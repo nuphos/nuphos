@@ -1,7 +1,8 @@
 //! `nuphos vault`: the user's secrets, encrypted on their own devices. Each
 //! device holds an X25519 key in the OS credential store. An item is sealed
 //! with a random AES-256-GCM key, and that key is wrapped with HPKE (RFC 9180)
-//! for every enrolled device, so Nuphos keeps only ciphertext.
+//! for each enrolled device the item is shared with, so Nuphos keeps only
+//! ciphertext.
 
 use std::io::{IsTerminal, Read, Write};
 

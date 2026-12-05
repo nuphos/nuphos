@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { feedbackRequestSchema } from '@/lib/api/feedback'
-import { consumeFeedbackRateLimit, saveFeedbackReport } from '@/lib/feedback'
+import { consumeFeedbackRateLimit, notifyFeedbackCreated, saveFeedbackReport } from '@/lib/feedback'
 import { clientIp } from '@/lib/request-origin'
 import { zv } from '@/lib/validate'
 
@@ -25,7 +25,11 @@ export function createFeedbackRoutes(dependencies: Dependencies) {
     if (result === 'limited') return c.json({ error: 'rate_limited' }, 429)
     if (result === 'unavailable') return c.json({ error: 'limiter_unavailable' }, 503)
 
-    return c.json(await dependencies.save(c.req.valid('json'), ip))
+    const saved = await dependencies.save(c.req.valid('json'), ip)
+
+    await notifyFeedbackCreated(saved.id)
+
+    return c.json(saved)
   })
 
   return routes
