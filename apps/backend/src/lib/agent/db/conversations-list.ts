@@ -1,7 +1,8 @@
 import { readableByFilter } from './access'
 import { withoutBotWork } from './bot-work'
 import { after, decodeCursor, encodeCursor } from './conversations-cursor'
-import { attentionInputRequests, OPEN_INPUT_REQUEST_FILTER } from './pending-decision'
+import { attentionRows } from './one-card-per-desktop'
+import { OPEN_INPUT_REQUEST_FILTER } from './pending-decision'
 import { agentConversations, escapeRegExp } from './shared'
 
 import type { AgentConversation } from './shared'
@@ -197,7 +198,6 @@ export async function getConversations(
   const hasMore = conversations.length > limit
 
   if (hasMore) conversations.pop()
-
   const last = conversations[conversations.length - 1]
   const lastTime = last && sortedBy(last)
   const nextCursor = hasMore && last && lastTime ? encodeCursor(lastTime, last._id) : null
@@ -208,7 +208,7 @@ export async function getConversations(
   return {
     conversations:
       options.pendingDecision && !options.includeOnboarding
-        ? conversations.map((row) => ({ ...row, inputRequests: attentionInputRequests(row) }))
+        ? attentionRows(conversations)
         : conversations,
     parents,
     nextCursor,
