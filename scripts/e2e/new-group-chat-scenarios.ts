@@ -114,14 +114,11 @@ export const newGroupChatScenarios: Scenario[] = [
       const dialog = await openDialog(page)
 
       await dialog.getByRole('textbox', { name: 'Group chat name' }).fill(CROWD)
-      await dialog.getByRole('textbox', { name: 'Search teammates' }).fill('crowd-')
-      const pickable = dialog.locator('button[aria-pressed]')
+      // Picking clears the search and the grid re-lists everyone, so take the first one not yet picked.
+      const next = dialog.locator('button[aria-pressed="false"][title*="crowd-"]')
 
-      await until(
-        'every crowd teammate to be listed',
-        async () => (await pickable.count()) >= crowd,
-      )
-      for (let index = 0; index < crowd; index++) await pickable.nth(index).click()
+      await until('every crowd teammate to be listed', async () => (await next.count()) >= crowd)
+      for (let index = 0; index < crowd; index++) await next.first().click()
       await dialog.getByRole('button', { name: 'Create' }).click()
       await dialog.waitFor({ state: 'detached' })
       await rowOf(page, CROWD).waitFor({ timeout: 30_000 })
