@@ -92,7 +92,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const added = addedTests(readFileSync(process.env.PR_DIFF, 'utf8'))
   const tests = new URL('../apps/ios/UITests/', import.meta.url)
   const defined = definedTests(
-    readdirSync(tests)
+    readdirSync(tests, { recursive: true })
       .filter((file) => file.endsWith('.swift'))
       .map((file) => readFileSync(new URL(file, tests), 'utf8'))
       .join('\n'),
