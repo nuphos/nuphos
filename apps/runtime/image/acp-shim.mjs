@@ -68,6 +68,10 @@ export const PROVIDERS = {
     }),
     // Appended to Grok's own system prompt.
     instruct: (meta, text) => ({ ...meta, rules: text }),
+    // Grok answers before it connects a session's MCP servers. It reports the connecting
+    // (also on a load whose servers changed) and then that they have all settled.
+    mcpConnecting: '_x.ai/mcp/init_progress',
+    mcpReady: '_x.ai/mcp_initialized',
   },
   antigravity: {
     name: 'Antigravity',
@@ -319,6 +323,8 @@ export function runShim({
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
   readOpenCodeRefusal = openCodeRefusal,
+  // How long a prompt waits for its session's MCP servers (spec.mcpReady).
+  mcpReadyMs = 20_000,
   // Where a turn the agent has gone quiet in is described, and after how long (#4521).
   log = (line) => process.stderr.write(`acp-shim: ${line}\n`),
   stallLogMs = 300_000,
@@ -350,6 +356,24 @@ export function runShim({
   const heard = new Map()
   const activityVersion = new Map()
   const sessionDirectories = new Map()
+  // Prompts held, by session, while the agent connects the session's MCP servers.
+  const mcpWaiting = new Map()
+  const mcpWait = (sessionId) => {
+    if (mcpWaiting.has(sessionId)) return
+    const timer = setTimeout(() => mcpRelease(sessionId), mcpReadyMs)
+    timer.unref?.()
+    mcpWaiting.set(sessionId, { prompts: [], timer })
+  }
+  const mcpRelease = (sessionId) => {
+    const waiting = mcpWaiting.get(sessionId)
+    if (!waiting) return
+    clearTimeout(waiting.timer)
+    mcpWaiting.delete(sessionId)
+    for (const prompt of waiting.prompts)
+      handle(prompt).catch((error) =>
+        write({ jsonrpc: '2.0', id: prompt.id, error: { code: -32603, message: error.message } }),
+      )
+  }
   // The last frames each way and the open tool calls, structure only, for a turn that stalls.
   const frames = []
   const tools = new Map()
@@ -488,6 +512,10 @@ export function runShim({
       activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
     }
     const kind = message.params?.update?.sessionUpdate
+    if (sessionId && spec.mcpReady && message.method === spec.mcpReady) mcpRelease(sessionId)
+    if (sessionId && spec.mcpConnecting && message.method === spec.mcpConnecting) {
+      if (message.params.connected < message.params.total) mcpWait(sessionId)
+    }
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
@@ -687,6 +715,8 @@ export function runShim({
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
+      // A new session's first prompt can come before the agent reports it is connecting.
+      if (spec.mcpReady && !params.sessionId && params.mcpServers.length) mcpWait(sessionId)
       if (text && !spec.instruct) pendingInstructions.set(sessionId, text)
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),
@@ -748,8 +778,11 @@ export function runShim({
       for (const waiting of queued.get(sessionId) ?? [])
         write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
       queued.delete(sessionId)
+      for (const waiting of mcpWaiting.get(sessionId)?.prompts.splice(0) ?? [])
+        write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
     }
     if (message.method !== 'session/prompt') return send(message)
+    if (mcpWaiting.has(sessionId)) return void mcpWaiting.get(sessionId).prompts.push(message)
     if (spec.serialPrompts && prompting(sessionId)) {
       if (!queued.has(sessionId)) queued.set(sessionId, [])
       return void queued.get(sessionId).push(message)
