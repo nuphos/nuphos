@@ -8,6 +8,7 @@ import {
   getReadableConversation,
   upsertConversationShell,
 } from '@/lib/agent/db'
+import { mayAddChannelAgent } from '@/lib/agent/db/bot-guests'
 import { listChannelAgents } from '@/lib/agent/db/channel-agents'
 import {
   addChannelAgent,
@@ -25,6 +26,7 @@ import { postChannelMessage } from '@/lib/agent/channel-chat'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
+import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
 
 import { buildConversationOwnerMap } from './conversation-view'
@@ -112,6 +114,13 @@ channelRoutes.post('/channels', async (c) => {
   return c.json({ sessionId }, 201)
 })
 
+// Teammates and the Bots a chat can bring in: their public ones and all of the viewer's (#5683).
+channelRoutes.get('/team-directory', async (c) => {
+  const teamId = await requireTeam(c)
+
+  return c.json({ members: await teamDirectory(teamId, c.get('userId'), c.req.query('q') ?? '') })
+})
+
 // The Inbox's channel entries: posts that @mention the viewer, until they reply there.
 channelRoutes.get('/channels/mentions', async (c) => {
   const teamId = await requireTeam(c)
@@ -151,8 +160,8 @@ channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
   )
 })
 
-// Adding an agent is its owner's word that everyone here may talk to it, so
-// only its owner can, from inside the channel. Approvals stay with the owner.
+// Adding an agent is its owner's word that everyone here may talk to it, so only its
+// owner can, or anyone when its owner made it public. Approvals stay with the owner.
 channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
@@ -164,10 +173,10 @@ channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
 
   if (typeof agentSessionId !== 'string' || !agentSessionId)
     throw new AppError(400, 'invalid_request', 'sessionId must name the agent’s conversation')
-  if (!(await ownsChannelAgent(agentSessionId, userId, teamId)))
-    throw new AppError(403, 'forbidden', 'Only its owner can add this agent')
+  if (!(await mayAddChannelAgent(agentSessionId, userId, teamId)))
+    throw new AppError(403, 'forbidden', 'Only its owner can add this private Bot')
 
-  const channel = await addChannelAgent(channelId, agentSessionId)
+  const channel = await addChannelAgent(channelId, agentSessionId, userId)
 
   await greetFromTask(userId, teamId, agentSessionId, channel)
 

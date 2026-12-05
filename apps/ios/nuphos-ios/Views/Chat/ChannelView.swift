@@ -15,8 +15,11 @@ struct ChannelView: View {
     /// After the viewer leaves the chat from its members.
     var onLeft: () -> Void = {}
     @State private var canOpenTask = false
-    /// The Bot's details, opened from its name (#2983).
-    @State private var detailsOpen = false
+    /// The Bot whose details show, opened from its name (#2983): this chat's own,
+    /// or one of yours tapped in a group chat, on its post or among the members.
+    @State private var shownBot: ChatSession?
+    /// A Bot tapped among the members: its details open once they have closed.
+    @State private var memberBot: String?
     @State private var botSession: ChatSession?
     @State private var draft = ""
     /// The agents typing: those in a turn, as of the last read of this chat. See `inTurn`.
@@ -76,22 +79,42 @@ struct ChannelView: View {
 
     /// A Bot's chat opens its details; a group chat lists its Bots.
     private func openDetails() {
-        if channel.botId != nil { detailsOpen = botSession != nil } else { membersOpen = channel.loaded }
+        if channel.botId != nil { shownBot = botSession } else { membersOpen = channel.loaded }
+    }
+
+    /// One of your Bots in this chat opens its details, as Desktop opens it from
+    /// its post; nil for anyone else's, whose Task is not yours to open.
+    private func openBot(_ id: String) -> (() -> Void)? {
+        guard owns(id) else { return nil }
+        return { shownBot = id == channel.botId ? botSession : session(of: id, title: channel.agents.first { $0.sessionId == id }?.title ?? "") }
+    }
+
+    /// From the Bot's row when the list has it, so its details show what it runs
+    /// before the Bot's own read lands, and if that read fails.
+    private func session(of id: String, title: String) -> ChatSession {
+        store.bots.first { $0.sessionId == id }.map(store.session(for:))
+            ?? store.session(sessionId: id, title: title, teamId: channel.teamId)
     }
 
     /// The Bot's details: its card, then what its own Task's summary lists.
     private func details(of bot: ChatSession) -> some View {
+        let agent = channel.agents.first { $0.sessionId == bot.sessionId }
+        let title = agent?.title ?? channel.title
+        let faces = agent.map { [ChatFace(id: $0.sessionId, name: $0.title, avatarURL: nil,
+                                          agent: .init(avatar: $0.avatar, avatarBackground: $0.avatarBackground, provider: $0.provider))] } ?? channel.faces
+        // A group chat's Bot opens only when it is yours, and so is its Task.
+        let openable = bot.sessionId != channel.botId || canOpenTask
         let lead = VStack(spacing: 16) {
-            BotDetailsCard(channel: channel, openTask: canOpenTask ? { open(bot.sessionId, title: channel.title) } : nil)
+            BotDetailsCard(faces: faces, title: title, openTask: openable ? { open(bot.sessionId, title: title) } : nil)
             BotRuntimeCard(bot: bot) { runtime in
                 Task {
                     do { try await bot.move(to: runtime); await store.reload() }
                     catch { switchError = error.localizedDescription }
                 }
             }
-            BotInstructionsCard(botId: bot.sessionId) { url in detailsOpen = false; open(link: url) }
+            BotInstructionsCard(botId: bot.sessionId) { url in shownBot = nil; open(link: url) }
         }
-        return AgentSummaryPanel(session: bot, close: { detailsOpen = false }, archive: {}, lead: AnyView(lead)) { task in
+        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead)) { task in
             open(task.sessionId, title: task.displayTitle)
         }
         .environment(store)
@@ -99,7 +122,7 @@ struct ChannelView: View {
 
     /// Opens a Task over this chat, so Back returns here.
     private func open(_ task: String, title: String) {
-        detailsOpen = false
+        shownBot = nil
         openTask(task, title)
     }
 
@@ -145,14 +168,14 @@ struct ChannelView: View {
             transcript
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.chatCanvas)
-            if sizeClass == .regular, detailsOpen, let botSession {
+            if sizeClass == .regular, let shownBot {
                 Divider()
-                details(of: botSession).frame(width: 340)
+                details(of: shownBot).frame(width: 340)
             }
         }
-            .sheet(isPresented: Binding(get: { sizeClass != .regular && detailsOpen }, set: { detailsOpen = $0 })) {
-                if let botSession {
-                    details(of: botSession).presentationDetents([.large]).presentationDragIndicator(.visible)
+            .sheet(isPresented: Binding(get: { sizeClass != .regular && shownBot != nil }, set: { if !$0 { shownBot = nil } })) {
+                if let shownBot {
+                    details(of: shownBot).presentationDetents([.large]).presentationDragIndicator(.visible)
                 }
             }
             .navigationTitle(channel.title)
@@ -171,12 +194,7 @@ struct ChannelView: View {
                 canOpenTask = false
                 // Made before the details open: a sheet shown in the same update that
                 // sets what its content reads comes up empty.
-                // From the Bot's row when the list has it, so its details show what it runs
-                // before the Bot's own read lands, and if that read fails.
-                botSession = channel.botId.map { id in
-                    store.bots.first { $0.sessionId == id }.map(store.session(for:))
-                        ?? store.session(sessionId: id, title: channel.title, teamId: channel.teamId)
-                }
+                botSession = channel.botId.map { session(of: $0, title: channel.title) }
                 guard let bot = channel.botId else { return }
                 await botSession?.load()
                 guard !Task.isCancelled, channel.botId == bot else { return }
@@ -195,9 +213,13 @@ struct ChannelView: View {
                 await store.loadAgentDevices(metrics: false)
             }
             .desktop($desktop)
-            .sheet(isPresented: $membersOpen) {
+            .sheet(isPresented: $membersOpen, onDismiss: {
+                // One sheet at a time: a Bot tapped among the members opens once they have gone.
+                if let id = memberBot { memberBot = nil; openBot(id)?() }
+            }) {
                 // Tall enough for every row, with the chat still showing above it.
-                ChannelMembersSheet(channel: channel, onLeft: onLeft).presentationDetents([.fraction(0.85), .large])
+                ChannelMembersSheet(channel: channel, onLeft: onLeft, onOpenBot: { memberBot = $0 })
+                    .presentationDetents([.fraction(0.85), .large])
             }
             .sheet(isPresented: Binding(get: { switchingBot != nil }, set: { if !$0 { switchingBot = nil } })) {
                 RuntimePickerSheet(session: switchingBot) { runtime in
@@ -469,6 +491,7 @@ struct ChannelView: View {
                     ChannelPostRow(post: post, first: first && post.senderId != channel.botId, mine: post.isMine(viewerId: channel.viewerId),
                                    upload: channel.sendingUploads[post.id], channel: channel,
                                    onLink: open(link:),
+                                   onOpenBot: post.isAgent ? openBot(post.senderId) : nil,
                                    flashed: flashed == post.id,
                                    onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
                                    onQuote: show)
@@ -610,6 +633,8 @@ private struct ChannelPostRow: View {
     /// here, not passed in, so a group read after the row was drawn shows.
     let channel: ChannelSession
     let onLink: (URL) -> Void
+    /// The sender's face and name open its details: one of your Bots.
+    let onOpenBot: (() -> Void)?
     /// Briefly highlighted: a quote of it was tapped.
     var flashed = false
     /// The long-press menu and VoiceOver reply with it; nil where the viewer cannot post.
@@ -691,7 +716,16 @@ private struct ChannelPostRow: View {
         .accessibilityIdentifier("channel.quote")
     }
 
+    @ViewBuilder
     private var header: some View {
+        if let onOpenBot {
+            Button(action: onOpenBot) { sender }.buttonStyle(.plain).accessibilityIdentifier("channel.sender.\(post.senderId)")
+        } else {
+            sender
+        }
+    }
+
+    private var sender: some View {
         HStack(spacing: 6) {
             if post.isAgent {
                 AgentAvatar(agentId: post.senderId, runtime: post.runtime, size: Self.avatar)

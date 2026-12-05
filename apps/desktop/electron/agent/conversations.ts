@@ -1,8 +1,8 @@
 import type { ConversationMoveCheck } from '../../src/api/agent-types'
 import type { AgentProvider } from '../../src/types/runtime'
-import { AtlasHttpError, callJson, teamQuery } from './http'
-import { importInChunks } from './transcript-import'
-import { storedMessageCountFromDetails } from './transcript-window'
+import { AtlasHttpError, callJson, teamQuery } from './http.ts'
+import { importInChunks } from './transcript-import.ts'
+import { storedMessageCountFromDetails } from './transcript-window.ts'
 
 import type {
   AgentConversationCredentialsResponse,
@@ -153,9 +153,13 @@ export async function syncConversationTranscript(args: {
   }[]
   baseIndex?: number
   import?: boolean
+  workspace?: { kind: 'folder'; path: string }
+  permissionMode?: 'auto' | 'bypass'
 }): Promise<void> {
-  const put = (messages: typeof args.messages, baseIndex: number | undefined) =>
-    callJson<{ ok: boolean; skipped?: string; messageCount?: number }>(
+  const put = (messages: typeof args.messages, baseIndex: number | undefined) => {
+    const firstChunk = !baseIndex || baseIndex <= 0
+
+    return callJson<{ ok: boolean; skipped?: string; messageCount?: number }>(
       'PUT',
       `/agent/conversations/${encodeURIComponent(args.sessionId)}/transcript${teamQuery(args.teamId)}`,
       {
@@ -165,8 +169,11 @@ export async function syncConversationTranscript(args: {
         messages,
         baseIndex: baseIndex && baseIndex > 0 ? baseIndex : undefined,
         import: args.import,
+        ...(firstChunk && args.workspace ? { workspace: args.workspace } : {}),
+        ...(firstChunk && args.permissionMode ? { permissionMode: args.permissionMode } : {}),
       },
     )
+  }
 
   // An import has no stored prefix to window against: it goes in chunks.
   if (args.import) return importInChunks(args.messages, put)

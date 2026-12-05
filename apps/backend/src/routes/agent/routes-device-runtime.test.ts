@@ -199,6 +199,61 @@ describe('device runtime tunnel route', () => {
     desktop.close()
   })
 
+  test('a computer that dozes off seconds after connecting wakes no agent; one that stays does, once', async () => {
+    const changes: boolean[] = []
+    let steady = 0
+    const host = serve(
+      'owner',
+      deps({
+        holder: {
+          ...deps().holder,
+          heartbeatMs: 20,
+          idleTimeoutMs: 100,
+          connectionChanged: (_userId, _deviceId, online) => changes.push(online),
+          connectionSteady: () => steady++,
+        },
+      }),
+    )
+    const connect = async (answers: boolean) => {
+      const desktop = new WebSocket(`ws://${host}/agent/devices/d1/runtime-tunnel`)
+
+      desktop.addEventListener('message', (event) => {
+        if (answers && (JSON.parse(String(event.data)) as { t: string }).t === 'ping')
+          desktop.send(JSON.stringify({ t: 'pong' }))
+      })
+      await waitFor<void>((resolve) => {
+        desktop.addEventListener('open', () => {
+          resolve()
+        })
+      })
+      desktop.send(JSON.stringify({ t: 'pong' }))
+
+      return desktop
+    }
+
+    // A dark wake: the tunnel opens and speaks once, then the computer sleeps again.
+    const dozing = await connect(false)
+
+    await waitFor<void>((resolve) => {
+      dozing.addEventListener('close', () => {
+        resolve()
+      })
+    })
+    expect(changes).toEqual([true, false])
+    expect(steady).toBe(0)
+
+    const awake = await connect(true)
+
+    await waitFor<void>((resolve) => {
+      const poll = () => (steady > 0 ? resolve() : setTimeout(poll, 5))
+
+      poll()
+    })
+    await Bun.sleep(100)
+    expect(steady).toBe(1)
+    awake.close()
+  })
+
   test('the app holding a tunnel is recorded on its presence, for an old one to be told apart', async () => {
     const host = serve('owner')
     const desktop = new WebSocket(`ws://${host}/agent/devices/d1/runtime-tunnel`, {
