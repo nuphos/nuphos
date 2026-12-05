@@ -97,4 +97,24 @@ export const botPersonalConnectScenarios: Scenario[] = [
       }
     },
   },
+  {
+    // #5969: naming the chat made it a group, which hid the Bot's open question cards.
+    name: "a Bot's open Connect card stays in its owner's chat once the chat is named",
+    run: async (page, stack) => {
+      inDatabase(
+        stack,
+        `const bot = await db.collection('agent_conversations').findOne({ title: process.argv[2], kind: { $ne: 'channel' } })
+        await db.collection('agent_conversations').updateOne(
+          { kind: 'channel', agentSessionIds: [bot.sessionId], archivedAt: { $exists: false } },
+          { $set: { title: 'Support triage' } },
+        )`,
+        BOT,
+      )
+      await page.getByRole('tab', { name: 'Tasks' }).click()
+      await page.getByRole('tab', { name: /^Bots/ }).click()
+      await page.locator('[data-sidebar-row]').filter({ hasText: 'Support triage' }).first().click()
+      await button(page, 'Connect').waitFor()
+      await shoot(page, 'bot-gmail-named-chat')
+    },
+  },
 ]
