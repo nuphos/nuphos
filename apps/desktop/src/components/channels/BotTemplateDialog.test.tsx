@@ -17,7 +17,20 @@ let applies: Step[] = []
 let recorded = [{ kind: 'bot', state: 'pending' }]
 const chosen: { runtimeId: string; copyId: string }[] = []
 
-const runtime = (id: string) => ({ id, provider: 'claude', label: id, status: 'active' })
+// Whether the first runtime sits on a paused instabox Box, and the calls in the order they came.
+let paused = false
+const calls: string[] = []
+
+const runtime = (id: string) => ({
+  id,
+  provider: 'claude',
+  label: id,
+  status: 'active',
+  local:
+    paused && id === 'first'
+      ? { online: false, deviceLabel: 'Box', box: { provider: 'instabox' } }
+      : undefined,
+})
 const preview = (items: { kind: string; state: string; error?: string }[]) => ({
   id: 'preview',
   running: false,
@@ -37,8 +50,14 @@ mock.module('../../api', () => ({
   api: {
     agentChooseBotImport: (target: Target, copyId: string) => {
       chosen.push({ runtimeId: target.runtimeId, copyId })
+      calls.push('choose')
 
       return next(chooses)
+    },
+    atlasGetRuntimeInstanceStatus: (_team: string, id: string, wake: boolean) => {
+      calls.push(`status ${id} ${wake ? 'wake' : ''}`.trim())
+
+      return Promise.resolve({ online: true })
     },
     agentApplyBotImport: () =>
       next(applies).then((result) => {
@@ -129,12 +148,14 @@ beforeEach(async () => {
   applies = []
   recorded = [{ kind: 'bot', state: 'pending' }]
   chosen.length = 0
+  calls.length = 0
   const values = {
     window: dom,
     document: dom.document,
     HTMLElement: dom.HTMLElement,
     Element: dom.Element,
     Node: dom.Node,
+    Event: dom.Event,
     IS_REACT_ACT_ENVIRONMENT: true,
   }
   const originals = Object.keys(values).map(
@@ -225,4 +246,18 @@ test('an apply that dies before recording its Bot stays on the runtime', async (
 
   await add()
   assert.equal(locked(), true)
+})
+
+test('adding to a paused Box resumes it before the template is staged', async () => {
+  paused = true
+  await pick('first') // renders again, now with the paused Box
+  chooses = [() => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }]))]
+  applies = [() => Promise.reject(new Error('stop here'))]
+
+  try {
+    await add()
+  } finally {
+    paused = false
+  }
+  assert.deepEqual(calls, ['status first wake', 'choose'])
 })

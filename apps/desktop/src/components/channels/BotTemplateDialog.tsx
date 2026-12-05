@@ -13,6 +13,7 @@ import { Button } from '../ui/button'
 
 import { ipcErrorMessage, useBotTemplates } from './botTemplates'
 import { loadChannelAhead } from './useChannel'
+import { resumeForImport } from './useImportZip'
 
 import type { BotImportTarget } from '../../api/bot-import-types'
 
@@ -65,6 +66,9 @@ export function BotTemplateDialog({
     setError('')
     try {
       const { copyId, target } = operation
+
+      // The picker lists a paused Box: importing to it resumes it first.
+      if (selected) await resumeForImport(teamId, selected)?.ready()
       const preview = await api.agentChooseBotImport(target, copyId, template)
 
       // From here a Bot may exist even if nothing records it yet, so every later failure,

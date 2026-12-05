@@ -14,9 +14,9 @@ const POLLS = 90
 /**
  * Importing to a paused Box resumes it, as a send does in Bot chat: the resume is asked for
  * now (the same `wake` request sign-in uses), so the Box comes up while the ZIP is picked, and
- * `ready` waits for it. Null for any other agent.
+ * `ready` waits for it. Null for any other agent. The Bot template dialog resumes the same way.
  */
-function resumeForImport(teamId: string, runtime: RuntimeInstance) {
+export function resumeForImport(teamId: string, runtime: RuntimeInstance) {
   const box = pausedBoxLabel(runtime.local)
 
   if (box === null) return null
