@@ -68,6 +68,9 @@ export const PROVIDERS = {
     }),
     // Appended to Grok's own system prompt.
     instruct: (meta, text) => ({ ...meta, rules: text }),
+    // Grok connects a session's MCP servers after it answers session/new, and a prompt sent
+    // before they are up runs without their tools. This notice says they have all settled.
+    mcpReady: '_x.ai/mcp_initialized',
   },
   antigravity: {
     name: 'Antigravity',
@@ -319,6 +322,8 @@ export function runShim({
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
   readOpenCodeRefusal = openCodeRefusal,
+  // How long a session's first prompt waits for its MCP servers (spec.mcpReady).
+  mcpReadyMs = 20_000,
   // Where a turn the agent has gone quiet in is described, and after how long (#4521).
   log = (line) => process.stderr.write(`acp-shim: ${line}\n`),
   stallLogMs = 300_000,
@@ -350,6 +355,42 @@ export function runShim({
   const heard = new Map()
   const activityVersion = new Map()
   const sessionDirectories = new Map()
+  // Prompts held while a session's MCP servers connect, and how many readiness notices each
+  // session still owes: one per new session and per load or resume with MCP servers. A notice
+  // names no opening, so a timed-out one still counts and cannot release a later opening.
+  const mcpWaiting = new Map()
+  const mcpOwed = new Map()
+  // How many openings of each session the agent has yet to answer.
+  const mcpOpening = new Map()
+  const mcpOwe = (sessionId, change) => {
+    const owed = (mcpOwed.get(sessionId) ?? 0) + change
+    if (owed) mcpOwed.set(sessionId, owed)
+    else mcpOwed.delete(sessionId)
+    if (owed <= 0) mcpReleased(sessionId)
+  }
+  const mcpReleased = (sessionId, opened) => {
+    const waiting = mcpWaiting.get(sessionId)
+    if (!waiting || (opened && waiting !== opened) || mcpOpening.has(sessionId)) return
+    clearTimeout(waiting.timer)
+    mcpWaiting.delete(sessionId)
+    for (const prompt of waiting.prompts.splice(0))
+      handle(prompt).catch((error) =>
+        write({ jsonrpc: '2.0', id: prompt.id, error: { code: -32603, message: error.message } }),
+      )
+  }
+  // An opening without MCP servers waits for nothing.
+  const mcpOpened = (sessionId, connects) => {
+    if (mcpOpening.has(sessionId)) return
+    if (connects && mcpOwed.get(sessionId) > 0) mcpWait(sessionId)
+    else mcpReleased(sessionId)
+  }
+  const mcpWait = (sessionId) => {
+    const waiting = mcpWaiting.get(sessionId) ?? { prompts: [] }
+    clearTimeout(waiting.timer)
+    waiting.timer = setTimeout(() => mcpReleased(sessionId, waiting), mcpReadyMs)
+    waiting.timer.unref?.()
+    mcpWaiting.set(sessionId, waiting)
+  }
   // The last frames each way and the open tool calls, structure only, for a turn that stalls.
   const frames = []
   const tools = new Map()
@@ -488,6 +529,15 @@ export function runShim({
       activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
     }
     const kind = message.params?.update?.sessionUpdate
+    if (spec.mcpReady && message.method === spec.mcpReady && sessionId) {
+      // Before the agent answers a new session, the notice is that opening's own.
+      if (
+        mcpOwed.get(sessionId) > 0 ||
+        opening.has(sessionId) ||
+        !sessionDirectories.has(sessionId)
+      )
+        mcpOwe(sessionId, -1)
+    }
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
@@ -681,12 +731,32 @@ export function runShim({
     }
     spec.mcpServers?.(agentEnvironment, params.mcpServers)
     if (params.sessionId) opening.add(params.sessionId)
+    const connects = Boolean(spec.mcpReady) && params.mcpServers.length > 0
+    if (params.sessionId)
+      mcpOpening.set(params.sessionId, (mcpOpening.get(params.sessionId) ?? 0) + 1)
+    // Opened again: its prompts wait, with no deadline until the agent answers this opening.
+    if (connects && params.sessionId)
+      mcpOwed.set(params.sessionId, (mcpOwed.get(params.sessionId) ?? 0) + 1)
+    if (params.sessionId && (connects || mcpWaiting.has(params.sessionId))) {
+      const waiting = mcpWaiting.get(params.sessionId) ?? { prompts: [] }
+      clearTimeout(waiting.timer)
+      mcpWaiting.set(params.sessionId, waiting)
+    }
     transforms.set(message.id, async (reply) => {
       opening.delete(params.sessionId)
+      if (params.sessionId && mcpOpening.get(params.sessionId) > 1)
+        mcpOpening.set(params.sessionId, mcpOpening.get(params.sessionId) - 1)
+      else mcpOpening.delete(params.sessionId)
+      if (reply.error && connects && params.sessionId) mcpOwe(params.sessionId, -1)
+      if (reply.error && params.sessionId)
+        mcpOpened(params.sessionId, mcpWaiting.has(params.sessionId))
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
+      // A session opened again keeps the prompts still waiting for it, in order.
+      if (spec.mcpReady && !params.sessionId) mcpOwe(sessionId, 1)
+      mcpOpened(sessionId, connects)
       if (text && !spec.instruct) pendingInstructions.set(sessionId, text)
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),
@@ -748,8 +818,11 @@ export function runShim({
       for (const waiting of queued.get(sessionId) ?? [])
         write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
       queued.delete(sessionId)
+      for (const waiting of mcpWaiting.get(sessionId)?.prompts.splice(0) ?? [])
+        write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
     }
     if (message.method !== 'session/prompt') return send(message)
+    if (mcpWaiting.has(sessionId)) return void mcpWaiting.get(sessionId).prompts.push(message)
     if (spec.serialPrompts && prompting(sessionId)) {
       if (!queued.has(sessionId)) queued.set(sessionId, [])
       return void queued.get(sessionId).push(message)
