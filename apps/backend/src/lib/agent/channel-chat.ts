@@ -9,6 +9,7 @@ import { channelNoticeSender, steerQueuedNotice, steerRunningTurn } from './chan
 import { noteReplyFailed } from './reply-failed'
 import { replyQuote } from './channel-reply'
 import { slackPost } from './channel-slack-post'
+import { guestOf } from './db/bot-guests'
 import { isChannel } from './db/channels'
 import { bumpConversationActivity } from './db/read-state'
 import { clearReplyFailed } from './db/participants'
@@ -187,6 +188,8 @@ export async function notifyAgent(
     return
   // An agent runs as its owner, so it goes quiet once its owner leaves the team.
   if (!(await getTeamMembership(agent.userId, channel.teamId))) return
+  // Brought in by a teammate, without its owner, it answers only while public (#5683).
+  if (!agent.public && guestOf(channel, agent.sessionId, agent.userId)) return
   // The title is a member's words, so it travels only in the metadata.
   const metadata = channelNoticeSender(channel.teamId, channel, wakeName(channel))
 
