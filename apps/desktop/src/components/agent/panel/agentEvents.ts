@@ -1,12 +1,12 @@
 import { t } from '../../../i18n/index.ts'
 import { noteInputRequestFrame } from '../../../lib/inputRequestRefresh.ts'
 import { rememberTerminalRuntimeStream } from '../../../lib/runtimeWakeup'
-import { toast } from '../../ui/toast'
 
 import { applyStreamEvent } from './agentEventsApply'
 import { handleSseControlFrame } from './agentEventsSse'
-import { adoptSideStream, dispatchedDraft, takeSideSend, withoutQueued } from './queuedAutoSend'
+import { adoptSideStream, dispatchedDraft, failQueued, takeSideSend } from './queuedAutoSend'
 import { provesStored } from './sessionActions'
+import { normalizeAgentError } from './stall'
 import { observeTurnUnread } from './turnUnread'
 
 import type { PanelCtx } from './ctx'
@@ -32,24 +32,23 @@ export type AgentEventCtx = Pick<
  * A message sent while the tab showed another turn waits in the queue strip.
  * If the server started it at once instead, the tab follows its stream.
  */
-function followSideSend(
+export function followSideSend(
   ctx: Pick<AgentEventCtx, 'tabsRef' | 'setTabs'>,
   streamId: string,
-  evType: string | undefined,
+  ev: Record<string, unknown>,
 ) {
+  const evType = ev.type as string | undefined
   const tabId = takeSideSend(streamId)
 
   if (!tabId || !evType || evType === 'queued' || evType === 'end') return
   const draft = dispatchedDraft(streamId)
 
-  // Not queued: the strip must not show what the server does not hold.
+  // Not queued: the message stays in the strip with why, to be sent again (#5951).
   if (SIDE_SEND_FAILED.has(evType)) {
+    const reason = sideSendFailure(ev)
+
     ctx.setTabs((tabs) =>
-      tabs.map((t) => (t.id === tabId && draft ? withoutQueued(t, draft.id) : t)),
-    )
-    toast.error(
-      t('Your message was not sent'),
-      draft ? t('“{text}” — send it again.', { text: draft.text.slice(0, 120) }) : undefined,
+      tabs.map((t) => (t.id === tabId && draft ? failQueued(t, draft.id, reason) : t)),
     )
 
     return
@@ -65,12 +64,20 @@ function followSideSend(
 // Events that end a side send without the server holding its message.
 const SIDE_SEND_FAILED = new Set(['runtime-not-ready', 'error', 'aborted', 'agent-setup-required'])
 
+export function sideSendFailure(ev: Record<string, unknown>): string {
+  if (ev.type === 'error' && typeof ev.error === 'string') return normalizeAgentError(ev.error)
+  if (ev.type === 'agent-setup-required' && typeof ev.message === 'string') return ev.message
+  if (ev.type === 'runtime-not-ready') return t("The runtime isn't ready yet")
+
+  return t('Your message was not sent')
+}
+
 export function handleAgentEvent(ctx: AgentEventCtx, streamId: string, event: unknown) {
   const { tabsRef, setTabs, streamOwnersRef, textBuffersRef, syncTimersRef, handleEndEvent } = ctx
   const ev = event as Record<string, unknown>
   const evType = ev.type as string | undefined
 
-  if (!tabsRef.current.some((t) => t.streamId === streamId)) followSideSend(ctx, streamId, evType)
+  if (!tabsRef.current.some((t) => t.streamId === streamId)) followSideSend(ctx, streamId, ev)
   const owner = tabsRef.current.find((t) => t.streamId === streamId)
 
   if (owner) {

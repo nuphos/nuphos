@@ -7,10 +7,10 @@ import { toast } from '../../ui/toast.ts'
 import { makeAttachmentTurn } from './attachments.ts'
 import { supersedePendingApprovals, finalizeIncompleteTools } from './clientTools.ts'
 import {
+  failQueued,
   rememberDispatchedDraft,
   rememberSideSend,
   showQueued,
-  withoutQueued,
 } from './queuedAutoSend.ts'
 import { INTERRUPTED_TOOL_MESSAGE, newAgentStreamId } from './stall.ts'
 import { getAgentLocale } from './textUtils.ts'
@@ -199,8 +199,7 @@ export async function runDispatchTurn(
     void (forkImports.get(tabId) ?? Promise.resolve())
       .then(() => startTurn([...current.messages.filter((m) => m.id !== messageId), userMsg]))
       .catch((err: unknown) => {
-        setTabs((prev) => prev.map((t) => (t.id === tabId ? withoutQueued(t, messageId) : t)))
-        toast.apiError(t('Could not send your message'), err)
+        setTabs((prev) => prev.map((t) => (t.id === tabId ? failQueued(t, messageId, err) : t)))
       })
 
     return
