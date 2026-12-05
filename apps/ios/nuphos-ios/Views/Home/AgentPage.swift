@@ -218,7 +218,7 @@ struct AgentPage: View {
         let before = openChat?.id
         openingLink = target.sessionId
         Task {
-            let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: target.teamId, sessionId: target.sessionId)
+            let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: target.teamId, sessionId: target.sessionId, displayed: false)
             defer { if openingLink == target.sessionId { openingLink = nil } }
             // Another link or chat may have opened while this read was on its way.
             guard openingLink == target.sessionId, openChat?.id == before else { return }
