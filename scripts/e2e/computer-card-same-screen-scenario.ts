@@ -104,7 +104,7 @@ export const computerCardSameScreenScenario: Scenario = {
 
       await until('both Tasks to be told their question was answered', async () =>
         sessions.every((id) =>
-          agentLog(stack).some((entry) => entry.sessionId === id && entry.event === 'answered'),
+          agentLog(stack).some((entry) => entry.sessionId === id && entry.answered),
         ),
       )
       must((await listed()).length === 0, 'no card to be left in the Inbox')

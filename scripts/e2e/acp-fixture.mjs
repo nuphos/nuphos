@@ -118,8 +118,6 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   refuse(text, outOfUsage && process.env.E2E_AGENT !== 'second', { send, sessionId })
   // Nuphos tells the agent when a person dismisses its question.
   if (text.includes('was dismissed by')) log({ sessionId, marker, event: 'dismissed' })
-  if (/^Your question \(requestId \S+\) was answered\./m.test(text))
-    log({ sessionId, marker, event: 'answered' })
   if (text.includes('E2E_DELEGATE') && !text.includes(CHILD)) {
     await delegate(sessionId, text.includes('E2E_DELEGATE_FAST'))
   }
