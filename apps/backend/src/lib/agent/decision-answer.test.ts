@@ -87,6 +87,15 @@ const ask = (extra: Record<string, unknown> = {}, conversation: Record<string, u
       },
     ],
   }) as never
+const computer = (id: string) => ({
+  id,
+  category: 'computer',
+  question: 'Sign in',
+  options: ['I’m done', 'Skip'],
+  desktop: { deviceId: 'mac', display: 0, title: 'Mac' },
+  status: 'open',
+  askedAt: new Date(),
+})
 const actor = { id: 'owner', displayName: 'Yuanlin' }
 const teammate = { id: 'u2', displayName: 'Sam' }
 
@@ -495,4 +504,25 @@ test('a hold reads in seconds, minutes or hours', async () => {
   expect(heldFor(185_000)).toBe('3m 5s')
   expect(heldFor(3_725_000)).toBe('1h 2m')
   expect(heldFor(-10)).toBe('0s')
+})
+
+test("answering a computer card answers the same screen's card in the owner's other Tasks", async () => {
+  ownerChats = [
+    { sessionId: 'second', userId: 'owner', title: 'Second', inputRequests: [computer('c2')] },
+  ]
+
+  await answerDecision({
+    conversation: ask({ ...computer('c1') }),
+    requestId: 'c1',
+    answer: { choices: ['Skip'] },
+    actor,
+    teamId: 't1',
+  })
+
+  expect(turns.map((turn) => turn.session).sort((a, b) => a.localeCompare(b))).toEqual([
+    'bot',
+    'second',
+  ])
+  expect(turns.every((turn) => turn.text.includes('- Sign in → Skip'))).toBe(true)
+  ownerChats = []
 })
