@@ -195,6 +195,7 @@ export function renderTeamToolPages(ctx: ScopeRenderContext): React.ReactNode | 
         onCount={onCount}
         onLoading={onLoading}
         onOpenAgentChat={onOpenAgentChat}
+        onOpenConversation={onOpenConversation}
         openDashboardId={nuphosDashboard?.dashboardId ?? null}
         viewRange={nuphosDashboard?.viewRange}
         onDashboardOpened={setNuphosDashboard}

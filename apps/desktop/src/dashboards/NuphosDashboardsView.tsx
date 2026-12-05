@@ -27,6 +27,8 @@ type Props = {
   onCount?: (n: number) => void
   onLoading?: (loading: boolean) => void
   onOpenAgentChat: OpenAgentChat
+  /** Opens a conversation in this window, such as the Bot chat a panel is asked about in. */
+  onOpenConversation?: (sessionId: string) => void
   /** Open dashboard drill-down (breadcrumb + URL own it, like Architecture's
    *  openDiagramId). Null renders the dashboard list page. */
   openDashboardId?: string | null
@@ -47,6 +49,7 @@ export function NuphosDashboardsView({
   onCount,
   onLoading,
   onOpenAgentChat,
+  onOpenConversation,
   openDashboardId,
   onDashboardOpened,
   onDashboardsChange,
@@ -223,6 +226,7 @@ export function NuphosDashboardsView({
       />
 
       <DashboardCanvas
+        teamId={teamId}
         detail={detail}
         detailError={detailError}
         loading={loading}
@@ -233,6 +237,7 @@ export function NuphosDashboardsView({
         editingLayout={editingLayout}
         dragFromRef={dragFrom}
         onOpenAgentChat={onOpenAgentChat}
+        onOpenConversation={onOpenConversation}
         openPanelAssistant={openPanelAssistant}
         onDashboardOpened={onDashboardOpened}
         loadDetail={loadDetail}
