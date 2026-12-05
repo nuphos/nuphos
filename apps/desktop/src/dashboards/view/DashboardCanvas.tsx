@@ -9,6 +9,7 @@ import type { NuphosDashboardDetail, DashboardPanel, OpenAgentChat } from '../sc
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 
 type Props = {
+  teamId: string
   detail: NuphosDashboardDetail | null
   detailError: boolean
   loading: boolean
@@ -33,6 +34,7 @@ type Props = {
 }
 
 export function DashboardCanvas({
+  teamId,
   detail,
   detailError,
   loading,
@@ -54,7 +56,7 @@ export function DashboardCanvas({
   setPanelToDelete,
   setAlertPanel,
 }: Props) {
-  const askBot = useAskBot(detail?.dashboard.teamId ?? '', selectedId, onOpenConversation)
+  const askBot = useAskBot(teamId, selectedId, onOpenConversation)
   const aboutPanel = (p: DashboardPanel) =>
     `About the panel "${p.title}" (panel ID "${p.id}") on dashboard ID "${selectedId}": `
 

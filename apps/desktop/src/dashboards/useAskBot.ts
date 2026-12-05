@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 
 import { openBotChannel } from '../components/channels/botChannel'
 import { seedChannelComposer } from '../components/channels/channelSeed'
-import { useAgentSessions } from '../components/sidebar/agentSessions'
+import { agentSessionsQuery } from '../components/sidebar/agentSessions'
 import { setSidebarMode } from '../components/sidebar/sidebarModeStore'
+import { AGENT_SESSIONS_POLL_MS } from '../components/sidebar/state'
 import { useStableCallback } from '../hooks/useStableCallback'
 import { isBotRow, useAgentAvatarPicks } from '../lib/agentAvatarChoices'
 
@@ -15,14 +17,19 @@ import type { AskBotChoices } from './AskBotMenuItems'
 /**
  * The Bots a dashboard's panels can be asked about, and the ask itself: it opens
  * the Bot's chat with `prompt` in its composer, unsent, and remembers the Bot
- * for this dashboard. No menu until the Bots load, or without a way to open a chat.
+ * for this dashboard. No menu until the Bots load, or without a team or a way to open a chat.
  */
 export function useAskBot(
   teamId: string,
   dashboardId: string,
   onOpenConversation: ((sessionId: string) => void) | undefined,
 ) {
-  const { data: rows } = useAgentSessions(teamId)
+  // The listing is team-scoped: without a team the backend refuses it.
+  const { data: rows } = useQuery({
+    ...agentSessionsQuery(teamId),
+    enabled: teamId !== '',
+    refetchInterval: AGENT_SESSIONS_POLL_MS,
+  })
   const picks = useAgentAvatarPicks()
   const [picked, setPicked] = useState<{ dashboardId: string; botId: string } | null>(null)
   const rememberedId = picked?.dashboardId === dashboardId ? picked.botId : readAskBot(dashboardId)

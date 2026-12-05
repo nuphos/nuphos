@@ -226,6 +226,7 @@ export function NuphosDashboardsView({
       />
 
       <DashboardCanvas
+        teamId={teamId}
         detail={detail}
         detailError={detailError}
         loading={loading}
