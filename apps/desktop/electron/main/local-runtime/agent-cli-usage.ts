@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import path from 'node:path'
 
 import { GROK_BILLING } from '../../../../backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
@@ -10,8 +10,6 @@ import type { LocalAgentProvider } from './providers.ts'
 
 const USAGE_TIMEOUT_MS = 10_000
 const MAX_USAGE_CHARS = 200_000
-// agy takes several seconds just to start.
-const ANTIGRAVITY_TIMEOUT_MS = 30_000
 
 type UsageRequest = { url: string; headers: Record<string, string> }
 
@@ -97,27 +95,6 @@ process.stdout.write(JSON.stringify(await grokBilling(process.env.NUPHOS_AGENT_E
   })
 }
 
-/** Antigravity answers its own `/usage` without opening a conversation or spending
- *  quota. Closed stdin keeps a signed-out CLI from waiting for a sign-in code. */
-function readAntigravityUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      env.NUPHOS_AGENT_EXECUTABLE || 'agy',
-      ['-p', '/usage', '--output-format', 'json'],
-      { env, timeout: ANTIGRAVITY_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS },
-      (error, stdout) => {
-        try {
-          resolve(error ? undefined : (JSON.parse(stdout) as unknown))
-        } catch {
-          resolve(undefined)
-        }
-      },
-    )
-
-    child.stdin?.end()
-  })
-}
-
 /** Asks the provider what is left of this computer's own account. It runs here,
  *  not in Nuphos, because the credential is here — and because the rate limit it
  *  spends is this person's, not a shared one. Every failure reports nothing:
@@ -128,7 +105,6 @@ export async function readAgentUsage(
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
   if (provider === 'grok') return readGrokUsage(env)
-  if (provider === 'antigravity') return readAntigravityUsage(env)
   const request = await usageRequest(provider, env)
 
   if (!request) return
