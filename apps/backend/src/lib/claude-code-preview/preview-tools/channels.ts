@@ -4,36 +4,29 @@ import { z } from 'zod'
 
 import { agentFileParts, resolveChannelFiles } from '@/lib/agent/channel-attachments'
 import { postAsAgent } from '@/lib/agent/channel-chat'
-import {
-  agentConversations,
-  getConversationBySessionId,
-  upsertConversationShell,
-} from '@/lib/agent/db'
-import { assertBot, speakingBot } from '@/lib/agent/db/bot-membership'
-import {
-  addChannelAgent,
-  isChannel,
-  ownsChannelAgent,
-  readChannelMessages,
-} from '@/lib/agent/db/channels'
+import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
+import { speakingBot } from '@/lib/agent/db/bot-membership'
+import { addChannelAgent, readChannelMessages } from '@/lib/agent/db/channels'
 import { inviteToConversation } from '@/lib/agent/mentions'
-import { getTeamMembers, getTeamMembership } from '@/lib/identity'
-import { toolError, toolResult } from '@/lib/mcp/protocol'
+import { toolError } from '@/lib/mcp/protocol'
 
 import { placeOnConversationRuntime } from '../session-execution-state'
 
 import { toolInputJsonSchema } from './ai-sdk-adapter'
+import {
+  addableBots,
+  answer,
+  assertOwnersWord,
+  channelId,
+  label,
+  memberChannel,
+  owner,
+  teammates,
+} from './channel-members'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
-const label = z
-  .string()
-  .trim()
-  .min(1)
-  .max(200)
-  .describe('Short step label in the conversation language.')
-const channelId = z.string().uuid().describe('The channelId from the channel wake-up.')
 const read = z.object({ label, channelId }).strict()
 const post = z
   .object({
@@ -65,14 +58,16 @@ const create = z
     name: z.string().trim().min(1).max(200).describe('Channel name, shown in the sidebar.'),
     people: z
       .array(z.string().trim().min(1))
-      .min(1)
       .max(20)
+      .optional()
       .describe('Team members to invite, by user id or email.'),
     agents: z
       .array(z.string().min(1))
       .max(20)
       .optional()
-      .describe('Other agent sessions to add. Each must belong to this conversation’s owner.'),
+      .describe(
+        'Bots to add, by sessionId from team_directory: the owner’s own, or a teammate’s public Bot.',
+      ),
     message: z
       .string()
       .trim()
@@ -82,32 +77,9 @@ const create = z
       .describe('Your first message in the channel, e.g. why you opened it.'),
   })
   .strict()
-
-/** A channel this conversation is in, in its team. Anything else reads as absent. */
-async function memberChannel(ctx: PreviewToolContext, id: string) {
-  const channel = await getConversationBySessionId(id)
-
-  if (
-    !channel ||
-    !isChannel(channel) ||
-    channel.teamId !== ctx.teamId ||
-    !channel.agentSessionIds?.includes(ctx.sessionId)
-  )
-    throw new Error('This conversation is not in that channel.')
-
-  return { channel, self: await owner(ctx) }
-}
-
-/** The agent acts as its owner, who must still be on the team. */
-async function owner(ctx: PreviewToolContext) {
-  const self = await getConversationBySessionId(ctx.sessionId)
-
-  if (!self || !(await getTeamMembership(self.userId, ctx.teamId)))
-    throw new Error('This agent’s owner is no longer on the team.')
-
-  return self
-}
-
+  .refine((input) => (input.people?.length ?? 0) + (input.agents?.length ?? 0) > 0, {
+    message: 'Invite at least one person or Bot.',
+  })
 const FILES_NOTE =
   'Files posted with a message are already on this runtime at the paths listed with it: open them with your own tools.'
 
@@ -158,27 +130,11 @@ async function withFiles(
  */
 async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof create>) {
   const self = await owner(ctx)
-  const members = await getTeamMembers(ctx.teamId)
-  const people = input.people.map((wanted) =>
-    members.find(
-      (member) => member.id === wanted || member.email.toLowerCase() === wanted.toLowerCase(),
-    ),
-  )
-  const unknown = input.people.filter((_, index) => !people[index])
 
-  if (unknown.length > 0)
-    throw new Error(
-      `Not a member of this team: ${unknown.join(', ')}. Only teammates can be invited.`,
-    )
+  await assertOwnersWord(ctx, self)
+  const people = await teammates(ctx, input.people)
   const speaker = await speakingBot(self)
-  const agents = [...new Set(input.agents ?? [])].filter((id) => id !== speaker.sessionId)
-
-  for (const id of agents) {
-    const owned = await ownsChannelAgent(id, self.userId, ctx.teamId).catch(() => false)
-
-    if (!owned) throw new Error(`Agent ${id} is not one of this owner’s conversations.`)
-    await assertBot(id)
-  }
+  const agents = await addableBots(ctx, self.userId, input.agents ?? [], speaker.sessionId)
   const sessionId = randomUUID()
 
   await upsertConversationShell({
@@ -191,11 +147,9 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   })
   // Named, it is a group: with only its owner and one Bot it would be the Bot's own chat.
   await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
-  for (const id of [speaker.sessionId, ...agents]) await addChannelAgent(sessionId, id)
+  for (const id of [speaker.sessionId, ...agents]) await addChannelAgent(sessionId, id, self.userId)
   // The owner is already in their own channel.
-  const invitees = people.flatMap((member) =>
-    member && member.id !== self.userId ? [member.id] : [],
-  )
+  const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
   const channel = await inviteToConversation(ctx.teamId, sessionId, self.userId, invitees)
 
   if (channel && input.message) await postAsAgent(sessionId, speaker, input.message)
@@ -204,16 +158,9 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
     channelId: sessionId,
     posted: Boolean(channel && input.message),
     url: `/teams/${ctx.teamId}/agent/${sessionId}`,
-    people: people.flatMap((member) => (member ? [{ id: member.id, name: member.name }] : [])),
+    people: people.map((member) => ({ id: member.id, name: member.name })),
     agents: [speaker.sessionId, ...agents],
   }
-}
-
-// A refusal is the answer the agent needs, so it gets the reason.
-function answer(work: Promise<unknown>) {
-  return work.then(toolResult, (error: unknown) =>
-    toolError(error instanceof Error ? error.message : String(error)),
-  )
 }
 
 export function channelToolModule(): PreviewToolModule {
@@ -252,7 +199,9 @@ export function channelToolModule(): PreviewToolModule {
           'into it, with you in it as a member. Use it when the user asks you to start a ' +
           'channel or chat with people, or when work needs several teammates (or agents) to ' +
           'talk together; for a one-person question use request_user_decision instead. Only ' +
-          'team members can be invited; agents you add must be the owner’s Bots. A chat holds ' +
+          'team members can be invited; Bots you add must be the owner’s or a teammate’s ' +
+          'public Bot (find them with team_directory). With only a Bot in `agents` and no ' +
+          'people, it is a direct chat between you and that Bot. A chat holds ' +
           'people and Bots: a Task is not a member, the Bot above it joins for it. Pass ' +
           '`message` to post your opening words; then reply with channel_post when woken.',
         inputSchema: toolInputJsonSchema(create),
