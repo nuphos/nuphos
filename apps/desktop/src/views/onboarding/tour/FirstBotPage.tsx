@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '../../../components/ui/button'
+import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 
 import { resolveOwnTeam, starterRuntime } from './claimComputer'
@@ -8,6 +9,7 @@ import { FacePicker } from './ClaimParts'
 import { createStarterBot, defaultBotName } from './createStarterBot'
 import { faceSrc, randomFace } from './faces'
 import { useSequence } from './sequence'
+import { localStarterDevice } from './starterSelection'
 import { TourLayout } from './TourLayout'
 
 import type { StarterRuntime } from './starterSelection'
@@ -17,19 +19,22 @@ import type { AtlasTeam } from '../../../types'
 /**
  * A face and a name for the first Bot. Create picks where it runs without
  * saying so: this computer's signed-in Claude Code or Codex, else the computer
- * from Nuphos, waited for behind the same "setting up" state.
+ * from Nuphos, waited for behind the same "setting up" state. With neither, it
+ * goes on to the team without a Bot.
  */
 export function FirstBotPage({
+  boxAvailable,
   picks,
   onCreateWorkspace,
   onStarted,
   onFinish,
 }: {
+  boxAvailable: boolean
   picks: readonly TourTool[]
   onCreateWorkspace: (name: string) => Promise<AtlasTeam>
   /** Create was pressed; the team may exist from here on. */
   onStarted: () => void
-  onFinish: (teamId: string, channelId: string) => void
+  onFinish: (teamId: string, channelId?: string) => void
 }) {
   const { revealed } = useSequence(() => [[0.3, () => {}]])
   const [face, setFace] = useState(randomFace)
@@ -40,6 +45,9 @@ export function FirstBotPage({
   const team = useRef<string | undefined>(undefined)
   const runtime = useRef<StarterRuntime | undefined>(undefined)
   const suggested = defaultBotName(face)
+  const local = useLocalRuntimeState()
+  // What the button says and what Create does both follow this one value.
+  const startsBot = boxAvailable || localStarterDevice(local) !== undefined
 
   useEffect(() => {
     // StrictMode mounts twice in development; the second mount is the live one.
@@ -58,6 +66,12 @@ export function FirstBotPage({
     onStarted()
     try {
       team.current ??= await resolveOwnTeam(onCreateWorkspace)
+
+      if (!startsBot) {
+        if (!cancelled.current) onFinish(team.current)
+
+        return
+      }
       runtime.current ??= await starterRuntime(team.current, () => cancelled.current)
       const channelId = await createStarterBot({
         teamId: team.current,
@@ -75,7 +89,8 @@ export function FirstBotPage({
     }
   }
 
-  const idleLabel = error ? t('Retry') : t('Create')
+  const startLabel = startsBot ? t('Create') : t('Continue to your team')
+  const idleLabel = error ? t('Retry') : startLabel
   const submitLabel = creating ? t('Setting up your Bot…') : idleLabel
 
   return (

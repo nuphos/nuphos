@@ -91,7 +91,6 @@ import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.chat.ChatComposer
 import ai.nuphos.android.ui.components.NuphosAvatar
-import ai.nuphos.android.ui.components.SearchField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -99,8 +98,6 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgentPage(
-    searching: Boolean,
-    onSearchingChange: (Boolean) -> Unit,
     nav: NavHostController,
     showComposer: Boolean = true,
     selectedSessionId: String? = null,
@@ -125,7 +122,7 @@ fun AgentPage(
     val authGeneration = auth.generation
     val rowInteractions = remember(store, revision, consentRevision, authGeneration, team?.id) { ConversationRowInteractions() }
     val rowOrder = store.conversations.map { it.sessionId to it.parentSessionId }
-    LaunchedEffect(rowOrder, store.search) { rowInteractions.dismiss() }
+    LaunchedEffect(rowOrder) { rowInteractions.dismiss() }
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) rowInteractions.dismiss() }
     var archiveTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
     var renameTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
@@ -208,17 +205,6 @@ fun AgentPage(
     }
 
     Column(Modifier.fillMaxSize().dismissRowActionsOnOutsidePress(rowInteractions)) {
-        if (searching) {
-            SearchField(
-                value = store.search,
-                onValueChange = store::updateSearch,
-                placeholder = stringResource(R.string.search_chats),
-                onCancel = {
-                    store.updateSearch("")
-                    onSearchingChange(false)
-                },
-            )
-        }
         if (store.phase == AgentStore.Phase.Loaded && store.phaseError != null) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.agent_refresh_failed), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -256,18 +242,15 @@ fun AgentPage(
                     ) }
                 }
                 // With any task, the list stays, as on iOS.
-                store.hasRuntimes == false && store.conversations.isEmpty() && store.search.isEmpty() -> {
+                store.hasRuntimes == false && store.conversations.isEmpty() -> {
                     RefreshableHistoryState { FirstRuntimePrompt() }
                 }
                 store.conversations.isEmpty() -> {
                     RefreshableHistoryState { EmptyState(
                         icon = Icons.Outlined.ChatBubbleOutline,
-                        title = stringResource(if (store.search.isNotEmpty()) R.string.no_matches else R.string.no_chats),
-                        body = stringResource(if (store.search.isNotEmpty()) R.string.agent_no_search_matches
-                            else if (showComposer) R.string.no_chats_body
-                            else R.string.agent_start_task_beside),
-                        // A search has no archived rows to offer, as on iOS.
-                        footer = if (store.search.isEmpty() && showsArchived) {
+                        title = stringResource(R.string.no_chats),
+                        body = stringResource(if (showComposer) R.string.no_chats_body else R.string.agent_start_task_beside),
+                        footer = if (showsArchived) {
                             { ArchivedRow(openArchived, Modifier.padding(top = 16.dp), centered = true) }
                         } else null,
                     ) }

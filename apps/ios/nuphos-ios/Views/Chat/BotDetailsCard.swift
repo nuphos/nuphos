@@ -3,14 +3,15 @@ import SwiftUI
 /// The card that leads a Bot's details, as Desktop's Bot details panel has it
 /// (#2983): its face, name, and the way into the Bot's own Task.
 struct BotDetailsCard: View {
-    let channel: ChannelSession
+    let faces: [ChatFace]
+    let title: String
     /// Nil when the viewer cannot open the Bot's own Task.
     let openTask: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 8) {
-            ChatIcon(faces: channel.faces, title: channel.title, size: 64)
-            Text(channel.title).font(.system(.headline, weight: .semibold)).foregroundStyle(Theme.heading).lineLimit(2)
+            ChatIcon(faces: faces, title: title, size: 64)
+            Text(title).font(.system(.headline, weight: .semibold)).foregroundStyle(Theme.heading).lineLimit(2)
             if let openTask {
                 Button(action: openTask) {
                     Label { Text("Task") } icon: { LucideIcon("clipboard-list", size: 14) }

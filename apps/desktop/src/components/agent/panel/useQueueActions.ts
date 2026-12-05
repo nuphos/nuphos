@@ -41,28 +41,35 @@ export function useQueueActions({
     async (tabId: string, queuedId: string) => {
       const tab = tabsRef.current.find((candidate) => candidate.id === tabId)
 
-      if (!tab) return
+      if (!tab) return false
       const item = tab.queued?.find((candidate) => candidate.id === queuedId)
 
-      rememberTakenBack(queuedId)
       setTabs((previous) =>
         previous.map((candidate) =>
           candidate.id === tabId ? withoutQueued(candidate, queuedId) : candidate,
         ),
       )
-      await api.agentUnqueueMessage(tab.sessionId, queuedId, teamId).catch((error: unknown) => {
-        // A 404 means its turn started or it is gone; anything else, it still waits,
-        // and later reads show it again even when this tab no longer holds it.
-        if (parseAtlasError(error).code === 'not_found') return
-        forgetTakenBack(queuedId)
-        if (!item) return
-        setTabs((previous) =>
-          previous.map((candidate) =>
-            candidate.id === tabId ? showQueued(candidate, item) : candidate,
-          ),
-        )
-        toast.apiError(t('Could not take the message back'), error)
-      })
+      rememberTakenBack(queuedId)
+
+      return api
+        .agentUnqueueMessage(tab.sessionId, queuedId, teamId)
+        .then(() => true)
+        .catch((error: unknown) => {
+          // A 404 means its turn started or it is gone; anything else, it still waits,
+          // and later reads show it again even when this tab no longer holds it.
+          if (parseAtlasError(error).code === 'not_found') return true
+          forgetTakenBack(queuedId)
+          if (item) {
+            setTabs((previous) =>
+              previous.map((candidate) =>
+                candidate.id === tabId ? showQueued(candidate, item) : candidate,
+              ),
+            )
+          }
+          toast.apiError(t('Could not take the message back'), error)
+
+          return false
+        })
     },
     [tabsRef, setTabs, teamId],
   )

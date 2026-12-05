@@ -185,3 +185,46 @@ test('only Claude Code starts with the token its directory names, while it is sh
   assert.equal(started['claude-code']?.NUPHOS_VAULT_SOCKET, undefined)
   assert.deepEqual(await deps.probeCli('claude-code', {}, undefined), present)
 })
+
+test('a Vault token reports usage from its own windows, other cases keep the default reader', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'vault-usage-'))
+  const realFetch = globalThis.fetch
+  let auth: string | undefined
+
+  globalThis.fetch = ((_url: unknown, init?: RequestInit) => {
+    auth = (init?.headers as Record<string, string>).authorization
+
+    return Promise.resolve(
+      new Response('{}', {
+        headers: {
+          'anthropic-ratelimit-unified-5h-utilization': '0.5',
+          'anthropic-ratelimit-unified-5h-reset': '1796000000',
+        },
+      }),
+    )
+  }) as typeof fetch
+  try {
+    const deps = withVaultToken(
+      {
+        dataDir: () => root,
+        readUsage: () => Promise.resolve('default'),
+        vault: {
+          list: () => Promise.resolve({ vaults: [], items: [] }),
+          read: () => Promise.resolve('sk-ant-oat01-fictional'),
+        },
+      } as unknown as LocalRuntimeControllerDeps,
+      () => 'u1',
+    )
+
+    assert.equal(await deps.readUsage('claude-code', {}), 'default')
+    writeVaultRef(path.join(root, 'users', 'u1'), { owner: 'alice', item: 'claude' })
+    assert.equal(await deps.readUsage('codex', {}), 'default')
+    assert.deepEqual(await deps.readUsage('claude-code', {}), {
+      five_hour: { utilization: 50, resets_at: '2026-11-30T00:53:20.000Z' },
+    })
+    assert.equal(auth, 'Bearer sk-ant-oat01-fictional')
+  } finally {
+    globalThis.fetch = realFetch
+    rmSync(root, { recursive: true, force: true })
+  }
+})

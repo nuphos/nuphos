@@ -28,7 +28,7 @@ export function useQueueSync({
   const sessionId = activeTab?.unsaved ? undefined : activeTab?.sessionId
   const busy = Boolean(activeTab?.streaming) || runtimeTurnActive(activeTab?.runtimeState)
   const transcript = activeTab?.messages
-  const waiting = Boolean(activeTab?.queued?.length || activeTab?.queueHeld)
+  const waiting = Boolean(activeTab?.queued?.some((item) => !item.failed) || activeTab?.queueHeld)
 
   const runtime = activeTab?.runtimeState
   const failure = failureOf(runtime)

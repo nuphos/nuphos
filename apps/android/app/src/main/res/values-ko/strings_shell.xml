@@ -3,17 +3,13 @@
     <string name="shell_close">닫기</string>
     <string name="shell_save">저장</string>
     <string name="shell_retry">다시 시도</string>
-    <string name="shell_search">검색</string>
     <string name="shell_profile">프로필</string>
     <string name="shell_page_bots">봇</string>
     <string name="shell_page_inbox">받은 편지함</string>
-    <string name="shell_page_runtimes">런타임</string>
     <string name="shell_page_connectors">커넥터</string>
     <string name="shell_page_unavailable">페이지를 사용할 수 없음</string>
     <string name="shell_page_gone">이 페이지는 더 이상 모바일 앱에서 제공되지 않습니다.</string>
     <string name="shell_back_to_tasks">작업으로 돌아가기</string>
-    <string name="shell_expanded">펼쳐짐</string>
-    <string name="shell_collapsed">접힘</string>
     <string name="shell_inbox_badge">받은 편지함에 %1$d개</string>
     <string name="shell_start_new_task">새 작업 시작</string>
     <string name="shell_choose_workspace">시작하려면 팀을 선택하거나 설정하세요.</string>

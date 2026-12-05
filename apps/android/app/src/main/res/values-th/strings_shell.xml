@@ -3,17 +3,13 @@
     <string name="shell_close">ปิด</string>
     <string name="shell_save">บันทึก</string>
     <string name="shell_retry">ลองอีกครั้ง</string>
-    <string name="shell_search">ค้นหา</string>
     <string name="shell_profile">โปรไฟล์</string>
     <string name="shell_page_bots">บอท</string>
     <string name="shell_page_inbox">กล่องข้อความ</string>
-    <string name="shell_page_runtimes">รันไทม์</string>
     <string name="shell_page_connectors">ตัวเชื่อมต่อ</string>
     <string name="shell_page_unavailable">ไม่มีหน้านี้</string>
     <string name="shell_page_gone">หน้านี้ไม่มีในแอปมือถือแล้ว</string>
     <string name="shell_back_to_tasks">กลับไปที่งาน</string>
-    <string name="shell_expanded">ขยายอยู่</string>
-    <string name="shell_collapsed">ยุบอยู่</string>
     <string name="shell_inbox_badge">%1$d รายการในกล่องข้อความ</string>
     <string name="shell_start_new_task">เริ่มงานใหม่</string>
     <string name="shell_choose_workspace">เลือกหรือตั้งค่าทีมเพื่อเริ่มต้นใช้งาน</string>

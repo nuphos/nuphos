@@ -16,7 +16,7 @@ const usageWindowSchema = z
   .nullable()
   .catch(null)
 
-export const localUsageSchema = z.object({
+const subscriptionUsageSchema = z.object({
   five_hour: usageWindowSchema.optional(),
   seven_day: usageWindowSchema.optional(),
   seven_day_opus: usageWindowSchema.optional(),
@@ -30,4 +30,71 @@ export const localUsageSchema = z.object({
     .nullable()
     .optional(),
   credits: codexCreditsSchema,
+  // Grok's ACP billing.
+  config: z
+    .object({
+      creditUsagePercent: z.number().optional(),
+      currentPeriod: z
+        .object({ type: z.string().max(60).optional(), end: z.string().max(60).optional() })
+        .optional(),
+    })
+    .optional()
+    .catch(undefined),
+  // Cursor's dashboard.
+  billingCycleEnd: z
+    .union([z.string().max(20), z.number()])
+    .optional()
+    .catch(undefined),
+  planUsage: z.object({ totalPercentUsed: z.number().optional() }).optional().catch(undefined),
+  // CodeBuddy's billing summary.
+  data: z
+    .object({
+      Packages: z
+        .array(
+          z.object({
+            CycleTotalCapacity: z.union([z.string().max(40), z.number()]).optional(),
+            CycleRemainCapacity: z.union([z.string().max(40), z.number()]).optional(),
+            CapacityUnit: z.string().max(20).optional(),
+          }),
+        )
+        .max(100)
+        .optional(),
+      SubscriptionPackageName: z.string().max(60).optional(),
+    })
+    .optional()
+    .catch(undefined),
+})
+
+/** OpenCode Go's three windows, which DeepSeek Harness reads. */
+const openCodeGoWindowSchema = z
+  .object({ percent: z.number(), resetsAt: z.string().max(60).nullable().optional() })
+  .optional()
+  .catch(undefined)
+
+const openCodeGoUsageSchema = z
+  .object({
+    rolling: openCodeGoWindowSchema,
+    weekly: openCodeGoWindowSchema,
+    monthly: openCodeGoWindowSchema,
+  })
+  .refine((usage) => Boolean(usage.rolling ?? usage.weekly ?? usage.monthly))
+
+/** What each agent relays. Claude and Codex send their own body; Hermes sends the
+ *  `windows` of `hermes usage --json`; DeepSeek Harness nests OpenCode Go's windows
+ *  and Pi nests the body of the subscription it is signed in to, under `usage`. */
+export const localUsageSchema = subscriptionUsageSchema.extend({
+  provider: z.string().max(60).optional(),
+  plan: z.string().max(60).nullable().optional(),
+  windows: z
+    .array(
+      z.object({
+        label: z.string().max(60),
+        used_percent: z.number().nullable(),
+        resets_at: z.string().max(60).nullable().optional(),
+      }),
+    )
+    .max(10)
+    .optional(),
+  via: z.string().max(60).optional(),
+  usage: z.union([openCodeGoUsageSchema, subscriptionUsageSchema]).optional(),
 })

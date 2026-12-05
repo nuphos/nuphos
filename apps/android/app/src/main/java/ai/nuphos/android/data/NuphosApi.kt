@@ -81,7 +81,6 @@ object NuphosApi {
         cursor: String? = null,
         limit: Int = 30,
         scope: ConversationScope = ConversationScope.Mine,
-        search: String? = null,
         includeArchived: Boolean = false,
         channels: Boolean = false,
         bots: Boolean = false,
@@ -89,7 +88,7 @@ object NuphosApi {
         includeOnboarding: Boolean = false,
         archived: Boolean = false,
     ): AgentConversationsPage {
-        val query = conversationQuery(teamId, cursor, limit, scope, search, includeArchived, channels, bots, pendingDecision, includeOnboarding, archived)
+        val query = conversationQuery(teamId, cursor, limit, scope, includeArchived, channels, bots, pendingDecision, includeOnboarding, archived)
         return get("agent/conversations", token, query, timeoutSeconds = 20)
     }
 
@@ -98,7 +97,6 @@ object NuphosApi {
         cursor: String? = null,
         limit: Int = 30,
         scope: ConversationScope = ConversationScope.Mine,
-        search: String? = null,
         includeArchived: Boolean = false,
         channels: Boolean = false,
         bots: Boolean = false,
@@ -114,7 +112,6 @@ object NuphosApi {
             add("sort" to if (archived) "archived" else "activity")
             add("scope" to scope.raw)
             if (cursor != null) add("cursor" to cursor)
-            if (!search.isNullOrEmpty()) add("search" to search)
             if (!includeArchived && !archived) add("archived" to "exclude")
             // Chats are their own listing: the server never mixes them with agents.
             if (channels) add("kind" to "channel")

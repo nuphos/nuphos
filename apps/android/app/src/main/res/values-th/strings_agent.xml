@@ -20,7 +20,6 @@
     <string name="agent_watch_failed">อัปเดตการติดตามไม่สำเร็จ</string>
     <string name="agent_refresh_failed">รีเฟรชงานไม่สำเร็จ กำลังแสดงประวัติที่โหลดล่าสุด</string>
     <string name="agent_retry_history">โหลดประวัติอีกครั้ง</string>
-    <string name="agent_no_search_matches">ไม่มีงานที่ตรงกับการค้นหา</string>
     <string name="agent_start_task_beside">เริ่มงานในแผงข้างรายการนี้</string>
     <string name="agent_load_more_tasks">โหลดงานเพิ่มเติม</string>
     <string name="agent_load_more">โหลดเพิ่มเติม</string>

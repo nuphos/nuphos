@@ -124,7 +124,7 @@ try {
 
   await post(
     dm,
-    `Make a room E2E_CALL channel_create ${JSON.stringify({ label: 'Make a room', name: 'E2E bot room', people: [owner], message: 'Fictional bot post in its room' })}`,
+    `Make a room E2E_CALL channel_create ${JSON.stringify({ label: 'Make a room', name: 'E2E bot room', people: [owner] })}`,
   )
   await until('the Bot room', async () => (await listed()).some((c) => c.title === 'E2E bot room'))
   const room = (await listed()).find((c) => c.title === 'E2E bot room')?.sessionId ?? ''
