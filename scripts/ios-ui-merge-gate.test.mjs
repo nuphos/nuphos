@@ -55,6 +55,7 @@ test('an approval of a pull request without an iOS UI change lets it in', () => 
 
 test('it waits while the approval has not decided whether the suite runs', () => {
   assert.equal(verdict([scope(1, 'in_progress', null)]).outcome, 'wait')
+  assert.equal(verdict([scope(1, 'completed', 'success')]).outcome, 'wait')
 })
 
 test('a head no approval ran on, only comments, stays out', () => {

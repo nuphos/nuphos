@@ -22,7 +22,8 @@ export function verdict(jobs) {
       reason: `The iOS UI tests are still running in run ${running.run}. Queue it again once they pass.`,
     }
   }
-  if (scope.some((job) => job.status !== 'completed'))
+  // Each run lists its suite job, skipped or not, soon after its scope job ends.
+  if (scope.some((job) => job.status !== 'completed') || ui.length < scope.length)
     return {
       outcome: 'wait',
       reason: 'The approval has not decided yet whether the iOS UI tests run.',

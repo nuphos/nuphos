@@ -1774,7 +1774,8 @@ jobs:
   # nightly and before a release, needs every job to pass.
   # The queue does not run the iOS UI suite, which takes hours of a scarce Mac. It reads the
   # result of the run the pull request's approval started (ios-ui.yml), so a pull request whose
-  # run is still going or failed does not merge.
+  # run is still going or failed does not merge. A batched group's ref names only its last pull
+  # request; each earlier one is checked by the gate of its own entry, which fails it in seconds.
   ios-ui-gate:
     name: iOS UI tests passed
     if: github.event_name == 'merge_group'
