@@ -27,6 +27,8 @@ export type AgentInputRequest = {
   providers?: string[]
   credentials?: { provider: 'personal'; id: PersonalCredentialProvider }[]
   planId?: string
+  /** The tool call a Desktop-listed `tool-approval` row allows or denies; the server never sends one. */
+  toolCallId?: string
   /** The desktop a `computer` request hands over. */
   desktop?: ComputerDesktop
   askedAt: string

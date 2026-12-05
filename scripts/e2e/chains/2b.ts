@@ -1,4 +1,5 @@
 // Chain 2b (#5893): one CI runner, on one stack and one Desktop app, in this order.
+import { approvalInboxScenario } from '../approval-inbox-scenario.ts'
 import { approvalFeedbackScenarios } from '../approval-feedback-scenarios.ts'
 import { botImportModeScenarios } from '../bot-import-mode-scenarios.ts'
 import { botImportRuntimeScenarios } from '../bot-import-runtime-scenarios.ts'
@@ -33,6 +34,7 @@ chain('2b', [
   ...mcpScenarios,
   ...skillScenarios,
   ...approvalFeedbackScenarios,
+  approvalInboxScenario,
   threadModeScenario,
   ...botFoldScenarios,
   ...sidebarPageScenarios,
