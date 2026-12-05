@@ -500,6 +500,18 @@ test('normalizes the windows Hermes reports, one series per provider and label',
       { id: 'openai-codex-weekly', usedPercent: 100, resetsAt: null },
     ],
   })
+  expect(
+    normalizeHermesUsage(
+      hermes,
+      {
+        windows: [
+          { label: 'Weekly', used_percent: null },
+          { label: 'Daily', used_percent: 5 },
+        ],
+      },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'daily', usedPercent: 5 }])
   expect(normalizeHermesUsage(hermes, { windows: [] }, fetchedAt).available).toBe(false)
   expect(normalizeHermesUsage(hermes, 'nope', fetchedAt).available).toBe(false)
 })

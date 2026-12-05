@@ -31,14 +31,18 @@ const hermesSchema = z
     windows: z.array(
       z.object({
         label: z.string(),
-        used_percent: z.number(),
+        used_percent: z.number().nullable(),
         resets_at: z.string().nullable().optional(),
       }),
     ),
   })
   .passthrough()
 
-const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/gu, '-')
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/gu, '-')
+    .replaceAll(/^-|-$/gu, '')
 
 export function normalizeHermesUsage(
   instance: RuntimeInstance,
@@ -50,12 +54,16 @@ export function normalizeHermesUsage(
   if (!parsed.success) return unavailable(instance, fetchedAt, 'Unrecognized usage response')
   // The provider is part of the id: the history keeps one series per id, and a
   // different provider's "Weekly" is not the same series.
-  const windows = parsed.data.windows.map((window) => ({
-    id: slug(`${parsed.data.provider ?? ''} ${window.label}`),
-    label: window.label,
-    usedPercent: clampPercent(window.used_percent),
-    resetsAt: window.resets_at ?? null,
-  }))
+  const windows = parsed.data.windows.flatMap((window) =>
+    window.used_percent === null
+      ? []
+      : {
+          id: slug(`${parsed.data.provider ?? ''} ${window.label}`),
+          label: window.label,
+          usedPercent: clampPercent(window.used_percent),
+          resetsAt: window.resets_at ?? null,
+        },
+  )
 
   return quotaOf(instance, fetchedAt, windows, parsed.data.plan)
 }

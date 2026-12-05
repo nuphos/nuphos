@@ -26,7 +26,8 @@ const codexWindow = z
   .object({
     used_percent: z.number().optional(),
     limit_window_seconds: z.number().optional(),
-    reset_after_seconds: z.number().optional(),
+    // An absurd value would throw in toISOString; read it as no reset time.
+    reset_after_seconds: z.number().min(0).max(31_536_000).optional().catch(undefined),
   })
   .nullable()
   .optional()
