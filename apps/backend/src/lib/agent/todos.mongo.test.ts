@@ -1,7 +1,7 @@
 // A Task's to-do list against a real MongoDB: the open filter and the per-Task scope of done are
 // query semantics a fake collection would only echo. Runs when TEST_MONGODB_URI is set.
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { ObjectId } from 'mongodb'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import { Collection, ObjectId } from 'mongodb'
 
 import { withPageContext } from '@/lib/claude-code-preview/preview-prompt'
 import { closeDb, connectDb } from '@/lib/db'
@@ -39,6 +39,23 @@ const seed = async (count: number) => {
   await todos().insertMany(notes)
 
   return notes.map((note) => `- ${note._id.toHexString()} (<1h): ${note.title}`)
+}
+
+// db().collection() builds a new Collection per call, so the failure is injected on the class,
+// and only for the named collection; every other call runs the real driver.
+const failOn = (method: 'insertOne' | 'updateOne', collection: string) => {
+  const original = Reflect.get(Collection.prototype, method) as (
+    ...args: unknown[]
+  ) => Promise<unknown>
+
+  return spyOn(Collection.prototype, method).mockImplementation(function (
+    this: Collection,
+    ...args: unknown[]
+  ) {
+    if (this.collectionName === collection) return Promise.reject(new Error(`${method} failed`))
+
+    return original.apply(this, args) as never
+  } as never)
 }
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
@@ -129,6 +146,35 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Task to-do list', () => {
       'dueAt must be in the future',
     )
     expect(await todos().countDocuments({ taskId })).toBe(before)
+  })
+
+  test('a note that cannot be written leaves no live alarm behind', async () => {
+    const title = 'insert fails'
+    const insert = failOn('insertOne', 'agent_todos')
+
+    try {
+      await expect(run(taskId, { action: 'add', title })).rejects.toThrow('insertOne failed')
+    } finally {
+      insert.mockRestore()
+    }
+    expect(await todos().countDocuments({ taskId, title })).toBe(0)
+    const alarm = await reminders().findOne({ sessionId: taskId, text: { $regex: title } })
+
+    expect(alarm?.status).toBe('cancelled')
+  })
+
+  test('a failed cleanup does not hide why the note was not written', async () => {
+    const title = 'insert and cleanup fail'
+    const insert = failOn('insertOne', 'agent_todos')
+    const update = failOn('updateOne', 'agent_reminders')
+
+    try {
+      await expect(run(taskId, { action: 'add', title })).rejects.toThrow('insertOne failed')
+    } finally {
+      insert.mockRestore()
+      update.mockRestore()
+    }
+    expect(await todos().countDocuments({ taskId, title })).toBe(0)
   })
 
   test("another Task cannot close this one's to-do, and done does not repeat", async () => {

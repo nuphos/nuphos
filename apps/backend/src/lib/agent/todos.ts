@@ -156,10 +156,12 @@ export function createTodoTools(
             try {
               await todos().insertOne(todo)
             } catch (error) {
-              await reminders().updateOne(
-                { _id: reminder._id, status: 'pending', attempts: 0 },
-                { $set: { status: 'cancelled' } },
-              )
+              await reminders()
+                .updateOne(
+                  { _id: reminder._id, status: 'pending', attempts: 0 },
+                  { $set: { status: 'cancelled' } },
+                )
+                .catch(() => null)
               throw error
             }
 
