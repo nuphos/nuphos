@@ -1255,6 +1255,7 @@
   "Could not make a join command": "ไม่สามารถสร้างคำสั่งเข้าร่วม",
   "Could not move dashboard": "ไม่สามารถย้ายแดชบอร์ดได้",
   "Could not move skill": "ย้ายทักษะไม่ได้",
+  "Could not move the message": "ไม่สามารถย้ายข้อความ",
   "Could not move this Bot": "ไม่สามารถย้ายบอทนี้",
   "Could not move this task": "ไม่สามารถย้ายงานนี้",
   "Could not open billing": "ไม่สามารถเปิดการเรียกเก็บเงิน",
