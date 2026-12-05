@@ -5,8 +5,10 @@ import path from 'node:path'
 import { GROK_BILLING } from '../../../../backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
 
 import { homeOf } from './agent-cli-apps.ts'
+import { codebuddyUsageRequest, cursorUsageRequest } from './agent-cli-usage-sign-in.ts'
 import { readClaudeCredential, readJson } from './agent-cli.ts'
 
+import type { UsageRequest } from './agent-cli-usage-sign-in.ts'
 import type { LocalAgentProvider } from './providers.ts'
 
 const USAGE_TIMEOUT_MS = 10_000
@@ -15,8 +17,6 @@ const MAX_USAGE_CHARS = 200_000
 const ANTIGRAVITY_TIMEOUT_MS = 30_000
 // Hermes starts Python and reads its own credential pool before it answers.
 const HERMES_TIMEOUT_MS = 20_000
-
-type UsageRequest = { url: string; headers: Record<string, string> }
 
 async function codexUsageRequest(
   home: string,
@@ -193,6 +193,8 @@ function usageRequest(
 
   if (provider === 'codex') return codexUsageRequest(home, env)
   if (provider === 'claude-code') return claudeUsageRequest(home, env)
+  if (provider === 'cursor') return cursorUsageRequest(home)
+  if (provider === 'codebuddy') return codebuddyUsageRequest(home)
 
   return Promise.resolve(null)
 }
@@ -268,6 +270,7 @@ async function fetchUsage(request: UsageRequest | null): Promise<unknown> {
   if (!request) return
   try {
     const response = await fetch(request.url, {
+      ...(request.post ? { method: 'POST', body: '{}' } : {}),
       headers: request.headers,
       signal: AbortSignal.timeout(USAGE_TIMEOUT_MS),
     })
