@@ -56,7 +56,7 @@ export type RuntimeDirectory = {
 }
 
 export function parseRuntimeDirectory(output: string): RuntimeDirectory {
-  if (output.length > 750_000) throw unavailable()
+  if (output.length > RUNTIME_FILE_OUTPUT_MAX) throw unavailable()
   let result: RuntimeDirectory & { error?: string }
 
   try {
