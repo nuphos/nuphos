@@ -21,7 +21,7 @@ export const approvalInboxScenario: Scenario = {
       agentRuntime: 'claude-code',
     })
 
-    must(made.status === 200, `the Bot, got ${made.status} ${made.text}`)
+    must(made.status === 201, `the Bot, got ${made.status} ${made.text}`)
     const sessionId = (made.body as { sessionId: string }).sessionId
     const asking = await api('PUT', '/agent/auto-mode/bypass', { sessionId, bypass: false })
 
