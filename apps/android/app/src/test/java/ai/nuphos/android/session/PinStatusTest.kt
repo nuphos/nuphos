@@ -9,6 +9,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PinStatusTest {
+    @Test fun onlyWaitingAndUnreadWearADot() {
+        assertTrue(PinStatus.Waiting.showsDot)
+        assertTrue(PinStatus.Unread.showsDot)
+        assertFalse(PinStatus.Running.showsDot)
+    }
     private val bot = AgentConversation("bot", avatar = "07-ada", agentRuntime = "codex", unread = JsonValue.Bool(true))
     @Test fun directTaskQuestionWinsOverRunningBotAndUnreadReply() {
         val running = bot.copy(runtimeState = JsonValue.parse("""{"state":"active","phase":"working"}"""))
