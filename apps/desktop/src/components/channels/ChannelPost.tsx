@@ -124,6 +124,8 @@ export function ChannelMessage({
     reactTo && (
       <AddReactionButton target={reactTo} message={message} className={reactButton(side)} />
     )
+  // The buttons beside a bubble sit in this room, so none sticks out of the transcript.
+  const room = <div className={clsx('shrink-0', reactTo ? 'w-16' : 'w-7')} />
   const post = {
     'data-post-id': message.id,
     title: exactTime(at),
@@ -139,7 +141,7 @@ export function ChannelMessage({
       <div className="group/post flex w-full items-start justify-end gap-2.5 [container-type:inline-size]">
         {/* With text the button rides the bubble; this keeps its room in the row. */}
         {!text && react()}
-        {onReply && (text ? <div className="w-7 shrink-0" /> : <ReplyButton onReply={onReply} />)}
+        {onReply && (text ? room : <ReplyButton onReply={onReply} />)}
         <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-end gap-1 rounded-2xl">
           {!text && quote}
           {files}
@@ -251,7 +253,7 @@ export function ChannelMessage({
           {chips}
           {answered}
         </div>
-        {onReply && (text ? <div className="w-7 shrink-0" /> : <ReplyButton onReply={onReply} />)}
+        {onReply && (text ? room : <ReplyButton onReply={onReply} />)}
         {!text && react()}
       </div>
       {triggers}
