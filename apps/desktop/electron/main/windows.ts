@@ -12,6 +12,7 @@ import { guardFrames } from './frame-guards'
 import { openExternal } from './open-external'
 import { initSidebarGestures } from './sidebar-gestures'
 import { sidebarShortcutAction } from './sidebar-shortcuts'
+import { closeLastWindowToTray } from './tray'
 import {
   isAppQuitting,
   lastClosedWindow,
@@ -188,13 +189,7 @@ export function createWindow(
     if (isDev) console.log('[nuphos-dev] electron window opened')
   })
   win.on('focus', () => rememberAppWindowFocus(win))
-  // A Mac app outlives its last window, so closing that one hides it: the agents' browser tabs in
-  // its dock, and their sign-ins, live on, and clicking the app in the Dock shows it again.
-  win.on('close', (event) => {
-    if (process.platform !== 'darwin' || isAppQuitting() || appWindows.size > 1) return
-    event.preventDefault()
-    win.hide()
-  })
+  closeLastWindowToTray(win, () => !isAppQuitting() && appWindows.size < 2, showMainWindow)
   win.on('closed', () => forgetAppWindow(win))
 
   win.webContents.setWindowOpenHandler(({ url }) => {
