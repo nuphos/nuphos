@@ -1,6 +1,7 @@
 // An archived Task's home on its computer goes with its Triggers, and only that Task's (#4265,
 // #4354); one moved to another agent on that computer keeps it (#5465). All fictional, on a stack of
 // its own: restarting its backend for the sweep touches no other scenario.
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   chmodSync,
@@ -201,6 +202,23 @@ try {
   // home is there first, so only removing it can pass.
   for (const { home } of [target, child, control, offline, moved])
     must(existsSync(home), `${home} to exist`)
+  // A process a turn left running, as a dev server or an agent's children: archiving ends the
+  // archived Task's, not another Task's.
+  const leftover = (home: string) => {
+    const proc = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 600_000)'], {
+      env: { HOME: home, PATH: process.env.PATH ?? '' },
+      detached: true,
+      stdio: 'ignore',
+    })
+
+    proc.unref()
+
+    return proc
+  }
+  const ended = (proc: ReturnType<typeof leftover>) =>
+    proc.exitCode !== null || proc.signalCode !== null
+  const archivedLeftover = leftover(target.home)
+  const otherLeftover = leftover(control.home)
   // Work done on Claude Code, then the Task moves to Codex on the same computer (#5465).
   mkdirSync(join(moved.home, 'project'), { recursive: true })
   writeFileSync(work, 'hours of work\n')
@@ -228,6 +246,7 @@ try {
     async () =>
       !existsSync(target.home) &&
       !existsSync(child.home) &&
+      ended(archivedLeftover) &&
       Boolean(reclaimedAt(stack, target)) &&
       // The moved Task's queue is drained after the archived one's.
       inDatabase(stack.mongoUri, MOVED_QUEUE, moved.sessionId) === '0',
@@ -235,6 +254,9 @@ try {
   )
   must(Boolean(reclaimedAt(stack, target)), 'the archived Task to be marked reclaimed')
   must(existsSync(control.home), "the other Task's home on that computer to be kept")
+  must(!ended(otherLeftover), "the other Task's running process to be left alone")
+  otherLeftover.kill()
+  console.log('PASS archiving ends what the Task left running, and only that Task')
   must(existsSync(work), 'a Task moved to Codex on the same computer to keep its home and work')
   must(!reclaimedAt(stack, control), 'the Task still in use not to be marked reclaimed')
   must(existsSync(offline.home), 'the home on the computer that is off to be kept')
