@@ -6,7 +6,13 @@ import { t } from '../../../i18n/index.ts'
 import { runtimeAllows } from '../../../lib/runtimeExecution'
 import { toast } from '../../ui/toast'
 
-import { forgetTakenBack, rememberTakenBack, showQueued, withoutQueued } from './queuedAutoSend'
+import {
+  forgetTakenBack,
+  movedUp,
+  rememberTakenBack,
+  showQueued,
+  withoutQueued,
+} from './queuedAutoSend'
 
 import type { PanelCtx } from './ctx'
 
@@ -67,5 +73,30 @@ export function useQueueActions({
     [tabsRef, setTabs, teamId],
   )
 
-  return { steerQueued, removeQueued }
+  // Run a waiting message before the one ahead of it. The server swaps their places
+  // in the queue; if it refuses, the strip shows the order it had.
+  const moveQueuedUp = useCallback(
+    async (tabId: string, queuedId: string) => {
+      const tab = tabsRef.current.find((candidate) => candidate.id === tabId)
+      const queued = tab?.queued ?? []
+      const ahead = queued[queued.findIndex((item) => item.id === queuedId) - 1]
+
+      if (!tab || !ahead) return
+      const swap = (id: string) =>
+        setTabs((previous) =>
+          previous.map((candidate) =>
+            candidate.id === tabId ? movedUp(candidate, id) : candidate,
+          ),
+        )
+
+      swap(queuedId)
+      await api.agentReorderQueue(tab.sessionId, [queuedId, ahead.id], teamId).catch((error) => {
+        swap(ahead.id)
+        toast.apiError(t('Could not move the message'), error)
+      })
+    },
+    [tabsRef, setTabs, teamId],
+  )
+
+  return { steerQueued, removeQueued, moveQueuedUp }
 }

@@ -24,6 +24,19 @@ export async function listConversationQueue(
   )
 }
 
+/** Run the sender's own waiting messages in this order, in the places they hold. */
+export async function reorderQueue(
+  sessionId: string,
+  ids: string[],
+  teamId?: string,
+): Promise<{ ok: boolean }> {
+  return callJson<{ ok: boolean }>(
+    'PUT',
+    `/agent/conversations/${encodeURIComponent(sessionId)}/queue/order${teamQuery(teamId)}`,
+    { ids },
+  )
+}
+
 /** Take a waiting message back from the session queue (sender only); 404 once it started. */
 export async function unqueueMessage(
   sessionId: string,

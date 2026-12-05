@@ -164,6 +164,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     messageId: string,
     teamId?: string,
   ): Promise<{ ok: boolean; text: string }>
+  agentReorderQueue(sessionId: string, ids: string[], teamId?: string): Promise<{ ok: boolean }>
   agentSlackPickup(
     sessionId: string,
     teamId?: string,

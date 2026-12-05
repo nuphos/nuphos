@@ -1,4 +1,4 @@
-import { Ban, CornerDownRight, Hourglass, ListPlus, LoaderCircle, X } from 'lucide-react'
+import { ArrowUp, Ban, CornerDownRight, Hourglass, ListPlus, LoaderCircle, X } from 'lucide-react'
 
 import { t } from '../../../i18n'
 
@@ -8,17 +8,19 @@ import type { QueuedMessage } from './model'
 
 // This person's messages waiting in the session queue, in the order they run.
 // Rendered between the conversation and the composer so the user can see what
-// runs next and take back anything they no longer want. A usage hold on messages
+// runs next, run one sooner, and take back anything they no longer want. A usage hold on messages
 // from someone else (an agent or a Trigger) shows its status line alone.
 export function QueuedStrip({
   items,
   onRemove,
+  onMoveUp,
   onSteer,
   canSteer = false,
   approval,
 }: {
   items: QueuedMessage[]
   onRemove: (queuedId: string) => void
+  onMoveUp: (queuedId: string) => void
   onSteer: (queuedId: string) => void
   canSteer?: boolean
   /** On a teammate's computer shared at "Ask me first": these wait for its owner, or were
@@ -75,6 +77,17 @@ export function QueuedStrip({
                   )}
                 </div>
               </div>
+              {index > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onMoveUp(item.id)}
+                  className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-state-hover hover:text-main"
+                  title={t('Move up')}
+                  aria-label={t('Move up')}
+                >
+                  <ArrowUp className="h-3 w-3" strokeWidth={2.2} />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onSteer(item.id)}
