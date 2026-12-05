@@ -20,7 +20,6 @@
     <string name="agent_watch_failed">No se pudo actualizar el seguimiento</string>
     <string name="agent_refresh_failed">No se pudieron actualizar las tareas. Se muestra el último historial cargado.</string>
     <string name="agent_retry_history">Reintentar historial</string>
-    <string name="agent_no_search_matches">Ninguna tarea coincide con tu búsqueda.</string>
     <string name="agent_start_task_beside">Empieza una tarea en el panel junto a esta lista.</string>
     <string name="agent_load_more_tasks">Cargar más tareas</string>
     <string name="agent_load_more">Cargar más</string>

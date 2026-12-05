@@ -26,7 +26,6 @@
     <string name="chats_file_open">%1$s を開く</string>
     <string name="chats_file_save">%1$s を保存</string>
     <string name="chats_ok">OK</string>
-    <string name="chats_search_bots">ボットを検索</string>
     <string name="chats_bots">ボット</string>
     <string name="chats_bot">ボット</string>
     <string name="chats_new_bot">新しいボット</string>

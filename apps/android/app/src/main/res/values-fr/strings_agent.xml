@@ -20,7 +20,6 @@
     <string name="agent_watch_failed">Échec de la mise à jour du suivi</string>
     <string name="agent_refresh_failed">Impossible d’actualiser les tâches. Affichage du dernier historique chargé.</string>
     <string name="agent_retry_history">Recharger l’historique</string>
-    <string name="agent_no_search_matches">Aucune tâche ne correspond à votre recherche.</string>
     <string name="agent_start_task_beside">Lancez une tâche dans le panneau à côté de cette liste.</string>
     <string name="agent_load_more_tasks">Charger plus de tâches</string>
     <string name="agent_load_more">Charger plus</string>

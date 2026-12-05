@@ -48,6 +48,7 @@ final class AIConsentUITests: XCTestCase {
             ("th", "th_TH", "ยอมรับและดำเนินการต่อ"),
             ("id", "id_ID", "Setuju dan lanjutkan"),
             ("es", "es_ES", "Aceptar y continuar"),
+            ("fr", "fr_FR", "Accepter et continuer"),
         ]
         for (language, locale, agree) in buttons {
             let app = XCUIApplication()

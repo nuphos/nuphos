@@ -20,7 +20,6 @@
     <string name="agent_watch_failed">無法更新關注狀態</string>
     <string name="agent_refresh_failed">無法重新整理任務，目前顯示上次載入的紀錄。</string>
     <string name="agent_retry_history">重新載入紀錄</string>
-    <string name="agent_no_search_matches">沒有符合搜尋的任務。</string>
     <string name="agent_start_task_beside">在此清單旁的窗格中開始任務。</string>
     <string name="agent_load_more_tasks">載入更多任務</string>
     <string name="agent_load_more">載入更多</string>

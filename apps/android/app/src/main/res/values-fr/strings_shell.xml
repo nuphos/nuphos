@@ -3,17 +3,13 @@
     <string name="shell_close">Fermer</string>
     <string name="shell_save">Enregistrer</string>
     <string name="shell_retry">Réessayer</string>
-    <string name="shell_search">Rechercher</string>
     <string name="shell_profile">Profil</string>
     <string name="shell_page_bots">Bots</string>
     <string name="shell_page_inbox">Boîte de réception</string>
-    <string name="shell_page_runtimes">Environnements d’exécution</string>
     <string name="shell_page_connectors">Connecteurs</string>
     <string name="shell_page_unavailable">Page indisponible</string>
     <string name="shell_page_gone">Cette page n’est plus disponible dans l’app mobile.</string>
     <string name="shell_back_to_tasks">Retour aux tâches</string>
-    <string name="shell_expanded">Développé</string>
-    <string name="shell_collapsed">Réduit</string>
     <string name="shell_inbox_badge">%1$d dans la boîte de réception</string>
     <string name="shell_start_new_task">Démarrer une nouvelle tâche</string>
     <string name="shell_choose_workspace">Choisissez ou configurez une équipe pour commencer.</string>

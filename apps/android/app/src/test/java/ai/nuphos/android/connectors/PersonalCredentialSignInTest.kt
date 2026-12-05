@@ -77,6 +77,34 @@ class PersonalCredentialSignInTest {
         assertNull(store.personalOutcome)
     }
 
+    /** #5900: a question's card runs the whole sign-in and takes its outcome for itself. */
+    @Test fun aCardSignsInFromStartToEnd() = runTest {
+        val opened = mutableListOf<String>()
+        val result = store.connectPersonal("gmail", "team1") { url ->
+            opened += url
+            // Back from the browser with the return, as Home hands it to the store.
+            store.handlePersonalCallback("nuphos://personal-credential?provider=gmail&state=s1&code=c1")
+        }
+        assertEquals(PersonalSignIn.Saved, result)
+        assertEquals(listOf("https://accounts.example/o/oauth2/auth?x=1"), opened)
+        assertTrue(calls.contains("POST personal-credentials/gmail/complete {code=c1,state=s1}"))
+        assertNull(store.personalOutcome)
+        assertNull(store.connectingPersonal)
+    }
+
+    @Test fun aCardSignInClosedWithoutAReturnEndsQuietly() = runTest {
+        assertEquals(PersonalSignIn.Cancelled, store.connectPersonal("gmail", "team1") {})
+        assertFalse(calls.any { it.contains("/complete") })
+        assertNull(store.personalPending)
+        assertNull(store.personalOutcome)
+    }
+
+    @Test fun aCardSignInThatCannotStartSaysWhy() = runTest {
+        startFails = true
+        assertTrue(store.connectPersonal("gmail", "team1") { error("not opened") } is PersonalSignIn.Failed)
+        assertNull(store.personalOutcome)
+    }
+
     @Test fun theSignInIsStoredWhileTheBrowserIsUp() = runTest {
         store.startPersonal("gmail", "team1")
         assertEquals(PersonalPending("team1", "gmail", "s1", 601_000), saved.value)

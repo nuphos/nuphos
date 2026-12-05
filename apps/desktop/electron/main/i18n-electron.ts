@@ -22,6 +22,7 @@ const loaders: Record<Exclude<Locale, 'en'>, Loader> = {
   th: () => import('../../src/i18n/locales/th.json'),
   id: () => import('../../src/i18n/locales/id.json'),
   es: () => import('../../src/i18n/locales/es.json'),
+  fr: () => import('../../src/i18n/locales/fr.json'),
 }
 
 const localeFile = () => join(app.getPath('userData'), 'locale.json')

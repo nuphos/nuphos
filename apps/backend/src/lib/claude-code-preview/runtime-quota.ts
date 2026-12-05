@@ -1,6 +1,7 @@
 import { logError } from '@/lib/observability'
 
 import { runtimeLabel } from './runtime-provider'
+import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
 import { normalizeGrokUsage } from './runtime-quota-grok'
 import { recordRuntimeQuotaSample } from './runtime-quota-history'
 import { probeRuntimeQuota } from './runtime-quota-probe'
@@ -32,6 +33,7 @@ const PROVIDER_HOLD_MS = 600_000
 const RETRY_HOLD_MS = 30_000
 
 const NORMALIZE = {
+  antigravity: normalizeAntigravityUsage,
   'claude-code': normalizeClaudeUsage,
   codex: normalizeCodexUsage,
   grok: normalizeGrokUsage,
@@ -154,8 +156,8 @@ export function fetchRuntimeQuota(
   // Answered from the instance alone, so there is nothing to ask and nothing to
   // hold: an agent re-enabled a moment ago must not read as disabled for the
   // length of a cache entry.
-  // Antigravity reports no usage to a client, only an exhausted quota.
-  if (!(instance.provider in NORMALIZE))
+  // No quota to report: OpenCode has none of its own, and Antigravity is read only on a computer.
+  if (!(instance.provider in NORMALIZE) || (instance.provider === 'antigravity' && !instance.local))
     return Promise.resolve(
       unavailable(
         instance,

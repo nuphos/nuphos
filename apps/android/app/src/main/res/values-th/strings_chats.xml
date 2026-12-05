@@ -26,7 +26,6 @@
     <string name="chats_file_open">เปิด %1$s</string>
     <string name="chats_file_save">บันทึก %1$s</string>
     <string name="chats_ok">ตกลง</string>
-    <string name="chats_search_bots">ค้นหาบอท</string>
     <string name="chats_bots">บอท</string>
     <string name="chats_bot">บอท</string>
     <string name="chats_new_bot">บอทใหม่</string>

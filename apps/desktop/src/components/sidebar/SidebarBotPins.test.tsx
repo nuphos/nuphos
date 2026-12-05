@@ -191,6 +191,24 @@ test('an unread pinned Bot says its newest message in a bubble instead of the do
   })
 })
 
+test('a pinned Bot whose chat types shows the typing dots in its bubble, as its row would', async () => {
+  await withDom(
+    pins({
+      ...bot,
+      dot: 'unread',
+      preview: 'Deploy finished',
+      typing: true,
+    }),
+    (container) => {
+      const face = container.querySelector('[data-bot-pin-key]')
+
+      assert.ok(face?.querySelector('[role=status][aria-label="Thinking…"]'))
+      assert.ok(!face?.textContent?.includes('Deploy finished'))
+      assert.equal(face?.querySelector('[role=img]'), null)
+    },
+  )
+})
+
 test('a waiting pinned Bot leads its bubble with the attention dot', async () => {
   await withDom(pins({ ...bot, dot: 'waiting', preview: 'Which region?' }), (container) => {
     const face = container.querySelector('[data-bot-pin-key]')

@@ -20,7 +20,6 @@
     <string name="agent_watch_failed">Gagal memperbarui pantauan</string>
     <string name="agent_refresh_failed">Tidak dapat memuat ulang tugas. Menampilkan riwayat terakhir yang dimuat.</string>
     <string name="agent_retry_history">Muat ulang riwayat</string>
-    <string name="agent_no_search_matches">Tidak ada tugas yang cocok dengan pencarian.</string>
     <string name="agent_start_task_beside">Mulai tugas di panel di samping daftar ini.</string>
     <string name="agent_load_more_tasks">Muat tugas lainnya</string>
     <string name="agent_load_more">Muat lagi</string>
