@@ -81,6 +81,7 @@ try {
   const b = await fresh('b')
   const c = await fresh('c')
   const d = await fresh('d')
+  const e = await fresh('e')
 
   // 1. The Bot does the work and confirms: delivered, by one turn.
   const done = await schedule(a, 'Write the report E2E_ACK_WORK:done E2E_DELIVERY:done')
@@ -162,6 +163,53 @@ try {
     (await turnsFor(d, silent)) === 1 && (await state(silent)).attempts === 1,
   )
   check('its owner gets exactly one notice', (await noticeCount(d, silent)) === 1)
+
+  // 5. #5944: a note the Bot writes sets its own alarm, which wakes the Bot; crossing it off cancels it.
+  const noted = async (title: string, dueAt: string, marker: string) => {
+    const before = agentLog(stack).filter((entry) => entry.name === 'todos').length
+    const args = JSON.stringify({ label: 'note', action: 'add', title, dueAt })
+
+    await say(e, `E2E_CALL todos ${args} E2E_DELIVERY:${marker}`)
+    await until(
+      `${marker} to add the note`,
+      async () => agentLog(stack).filter((entry) => entry.name === 'todos').length > before,
+    )
+    const id = /([0-9a-f]{24})/.exec(
+      JSON.stringify(agentLog(stack).findLast((entry) => entry.name === 'todos')?.result),
+    )?.[1]
+    const alarm = await reminders.findOne({ dedupeKey: `todo-${String(id)}` })
+
+    must(Boolean(id && alarm), `the note and its alarm, got ${String(id)} ${JSON.stringify(alarm)}`)
+
+    return { id: String(id), alarm: alarm!._id.toHexString() }
+  }
+  const ring = await noted('Chase the review E2E_ACK_WORK:done', inSeconds(20), 'note-add')
+
+  check('adding a note sets its alarm', (await state(ring.alarm)).status === 'pending')
+  await until(
+    'the alarm to wake the Bot and be confirmed',
+    async () => (await state(ring.alarm)).status === 'delivered',
+    150_000,
+  )
+  check('the alarm woke the Bot as exactly one turn', (await turnsFor(e, ring.alarm)) === 1)
+  check(
+    'the woken turn names the note',
+    (await transcript(e)).some((row) =>
+      row.includes(`Alarm for note ${ring.id}: Chase the review`),
+    ),
+  )
+
+  const later = await noted('Check back tomorrow', inSeconds(3600), 'note-later')
+
+  await say(
+    e,
+    `E2E_CALL todos ${JSON.stringify({ label: 'note', action: 'done', id: later.id })} E2E_DELIVERY:note-done`,
+  )
+  await until(
+    'crossing the note off to cancel its alarm',
+    async () => (await state(later.alarm)).status === 'cancelled',
+  )
+  check('crossing a note off cancels its alarm', true)
   await mongo.close()
 } catch (error) {
   failed = true
