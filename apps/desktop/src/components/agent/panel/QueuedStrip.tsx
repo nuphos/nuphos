@@ -1,27 +1,24 @@
-import { ArrowUp, Ban, CornerDownRight, Hourglass, ListPlus, LoaderCircle, X } from 'lucide-react'
+import { Ban, CornerDownRight, Hourglass, ListPlus, LoaderCircle, X } from 'lucide-react'
 
 import { t } from '../../../i18n'
 
-import { sendingDraftIds } from './queuedAutoSend'
 import { fileNameFromPath } from './textUtils'
 
 import type { QueuedMessage } from './model'
 
 // This person's messages waiting in the session queue, in the order they run.
 // Rendered between the conversation and the composer so the user can see what
-// runs next, run one sooner, and take back anything they no longer want. A usage hold on messages
+// runs next and take back anything they no longer want. A usage hold on messages
 // from someone else (an agent or a Trigger) shows its status line alone.
 export function QueuedStrip({
   items,
   onRemove,
-  onMoveUp,
   onSteer,
   canSteer = false,
   approval,
 }: {
   items: QueuedMessage[]
   onRemove: (queuedId: string) => void
-  onMoveUp: (queuedId: string) => void
   onSteer: (queuedId: string) => void
   canSteer?: boolean
   /** On a teammate's computer shared at "Ask me first": these wait for its owner, or were
@@ -30,8 +27,6 @@ export function QueuedStrip({
   approval?: { status: 'pending' | 'denied'; text: string } | null
 }) {
   if (items.length === 0 && !approval) return null
-  // A message being sent is no longer in the queue, so it cannot change places.
-  const sending = sendingDraftIds()
 
   return (
     <div className="flex flex-col gap-2 pb-2 pt-3">
@@ -80,17 +75,6 @@ export function QueuedStrip({
                   )}
                 </div>
               </div>
-              {index > 0 && !sending.has(item.id) && !sending.has(items[index - 1]!.id) && (
-                <button
-                  type="button"
-                  onClick={() => onMoveUp(item.id)}
-                  className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-state-hover hover:text-main"
-                  title={t('Move up')}
-                  aria-label={t('Move up')}
-                >
-                  <ArrowUp className="h-3 w-3" strokeWidth={2.2} />
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => onSteer(item.id)}

@@ -11,7 +11,6 @@ const strip = (items: { id: string; text: string; filePaths: string[] }[]) =>
       items={items}
       approval={{ status: 'pending', text: 'Out of usage. These run when usage resets.' }}
       onRemove={() => {}}
-      onMoveUp={() => {}}
       onSteer={() => {}}
     />,
   )
@@ -35,20 +34,7 @@ test('the strip lists my held messages under its status line', () => {
 
 test('nothing renders with no messages and no status', () => {
   assert.equal(
-    renderToStaticMarkup(
-      <QueuedStrip items={[]} onRemove={() => {}} onMoveUp={() => {}} onSteer={() => {}} />,
-    ),
+    renderToStaticMarkup(<QueuedStrip items={[]} onRemove={() => {}} onSteer={() => {}} />),
     '',
   )
-})
-
-test('every message but the first can move up', () => {
-  const markup = strip([
-    { id: 'q1', text: 'Check the deploy', filePaths: [] },
-    { id: 'q2', text: 'Then the logs', filePaths: [] },
-    { id: 'q3', text: 'Then the alerts', filePaths: [] },
-  ])
-
-  assert.equal(markup.match(/aria-label="Move up"/g)?.length, 2)
-  assert.ok(markup.indexOf('Move up') > markup.indexOf('Check the deploy'))
 })
