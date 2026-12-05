@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { guestSomewhere, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
-import { assertBot } from '@/lib/agent/db/bot-membership'
+import { assertBot, speakingBot } from '@/lib/agent/db/bot-membership'
 import { isChannel } from '@/lib/agent/db/channels'
 import { getActiveAgentRunForSession, knownRunChannels } from '@/lib/agent/run-store'
 import { getTeamMembers, getTeamMembership } from '@/lib/identity'
@@ -31,6 +31,26 @@ export async function memberChannel(ctx: PreviewToolContext, id: string) {
     throw new Error('This conversation is not in that channel.')
 
   return { channel, self: await owner(ctx) }
+}
+
+/**
+ * A channel this conversation posts in, and who speaks there: itself as a Bot, else the Bot
+ * above it, as a Task opens a chat in its Bot's place. That Bot must be in the channel.
+ */
+export async function speakerIn(ctx: PreviewToolContext, id: string) {
+  const self = await owner(ctx)
+  const speaker = await speakingBot(self).catch(() => self)
+  const channel = await getConversationBySessionId(id)
+
+  if (
+    !channel ||
+    !isChannel(channel) ||
+    channel.teamId !== ctx.teamId ||
+    !channel.agentSessionIds?.includes(speaker.sessionId)
+  )
+    throw new Error('This conversation is not in that channel.')
+
+  return { channel, self, speaker }
 }
 
 /** The agent acts as its owner, who must still be on the team. */
