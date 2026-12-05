@@ -87,31 +87,27 @@ export async function bumpConversationActivity(sessionId: string, userId: string
   ])
 }
 
-type MentionEntry = { messageId?: unknown; by?: unknown }
-
 /**
- * A reader caught up with all activity here has seen the @mention that brought
- * them, so its Inbox entry goes as a post's does (#5812). An invite (`by`) stays:
- * it is not a message to read. Only the entry seen is dropped, never a newer one.
+ * A read sent for the conversation on screen means its reader has seen the
+ * @mention that brought them, so its Inbox entry goes as a post's does (#5812).
+ * Anyone who may read the conversation, not only whoever keeps a marker in it:
+ * a teammate in someone's shared Task has no marker of their own. An invite
+ * (`by`) stays: it is not a message to read.
  */
-async function clearSeenMention(
+async function clearReadMention(
   sessionId: string,
-  ownerId: string,
-  conversation: Readonly<Record<string, unknown>>,
   userId: string,
+  teamId: string | undefined,
 ): Promise<void> {
-  const entry = (conversation.mentions as Record<string, MentionEntry> | undefined)?.[userId]
+  const entry = `mentions.${userId}`
 
-  if (!entry || entry.by !== undefined || typeof entry.messageId !== 'string') return
-  if (conversationReadState(conversation, userId).unread) return
   await agentConversations().updateOne(
-    {
-      sessionId,
-      userId: ownerId,
-      [`mentions.${userId}.messageId`]: entry.messageId,
-      [`mentions.${userId}.by`]: { $exists: false },
-    },
-    { $unset: { [`mentions.${userId}`]: '' } },
+    readableConversationScope(
+      { sessionId, [entry]: { $exists: true }, [`${entry}.by`]: { $exists: false } },
+      userId,
+      teamId,
+    ),
+    { $unset: { [entry]: '' } },
   )
 }
 
@@ -119,7 +115,7 @@ async function clearSeenMention(
  * The owner's, or a channel member's own. The requested marker is clamped to the activity
  * the server has recorded and merged with `$max`, so a late or replayed
  * request can neither skip ahead of real activity nor move the marker back.
- * Reaching the latest activity also clears the reader's @mention entry here.
+ * Any reader's @mention entry here is cleared first, even one without a marker.
  */
 export async function markConversationRead(
   sessionId: string,
@@ -127,13 +123,8 @@ export async function markConversationRead(
   teamId: string | undefined,
   requestedSeq: number,
 ): Promise<ConversationReadState | null> {
-  const projection = {
-    userId: 1,
-    activitySeq: 1,
-    readSeq: 1,
-    memberReadSeq: 1,
-    [`mentions.${userId}`]: 1,
-  }
+  await clearReadMention(sessionId, userId, teamId)
+  const projection = { userId: 1, activitySeq: 1, readSeq: 1, memberReadSeq: 1 }
   const current =
     (await agentConversations().findOne(withTeamScope({ sessionId, userId }, teamId), {
       projection,
@@ -150,8 +141,6 @@ export async function markConversationRead(
     { $max: { [readField(current, userId)]: target } },
     { returnDocument: 'after', projection },
   )
-
-  await clearSeenMention(sessionId, current.userId, updated ?? current, userId)
 
   return conversationReadState(updated ?? current, userId)
 }
