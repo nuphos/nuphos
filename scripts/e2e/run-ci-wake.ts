@@ -182,7 +182,9 @@ try {
     )
   const from = backendLines()
 
+  // A new push runs new check runs: a wake is named by the runs it settles on.
   head = 'd'.repeat(40)
+  checkRuns = [run(3, 'Backend', 'completed'), run(4, 'Desktop', 'completed')]
   await suiteDone(randomUUID())
   const linked = async () =>
     (await db.collection('agent_conversations').findOne({ sessionId: id }))?.linkedResources
