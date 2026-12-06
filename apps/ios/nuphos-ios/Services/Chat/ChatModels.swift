@@ -382,9 +382,8 @@ enum ChatPart: Equatable, Sendable {
         }
 
         /// Native runtimes may name the call with its display label, so recognize the decision input.
-        var isProviderIntegrationRequest: Bool {
+        var isIntegrationRequest: Bool {
             input?["category"]?.stringValue == "integration" && input?["question"]?.stringValue != nil
-                && input?["credentials"] == nil
         }
 
         /// A question Desktop draws as its question card, never as a tool row. The app answers

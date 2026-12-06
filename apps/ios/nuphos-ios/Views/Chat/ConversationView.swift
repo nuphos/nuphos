@@ -543,6 +543,8 @@ struct ConversationView: View {
         case .tool(_, let messageId, let part, let canDecide):
             if part.secretRequest != nil {
                 SecretCard(part: part, reply: session.reply(after: messageId), session: session)
+            } else if part.isIntegrationRequest, !session.isAnswered(part) {
+                IntegrationActions(part: part, session: session)
             } else if let reference = ThreadReference(part) {
                 AgentThreadBadge(reference: reference, teamId: session.teamId, agents: referencedAgents, onLink: open(link:))
             } else if let card = ToolCard(part) {

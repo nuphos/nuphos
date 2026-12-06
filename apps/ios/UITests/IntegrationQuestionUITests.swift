@@ -32,13 +32,11 @@ final class IntegrationQuestionUITests: XCTestCase {
             "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/push-a"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
-        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Request a Trello connection")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 10))
-        entry.tap()
-        XCTAssertTrue(app.staticTexts["Connect Trello for this conversation?"].waitForExistence(timeout: 5))
+        // An open question is a card in the chat itself, with no row to open first.
+        XCTAssertTrue(app.staticTexts["Connect Trello for this conversation?"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["integration.openConnectors"].exists)
         let detail = XCTAttachment(screenshot: app.screenshot())
-        detail.name = "Integration question · fixture · light"
+        detail.name = "Integration question card in the chat · fixture · light"
         detail.lifetime = .keepAlways
         add(detail)
         app.buttons["integration.chooseCredentials"].tap()
