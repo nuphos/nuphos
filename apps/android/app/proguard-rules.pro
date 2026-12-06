@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# WorkManager (pulled in by Glance) opens its Room database by reflection on the generated no-arg
+# constructor. Room's own rule keeps the class but not its members, so R8 would remove it.
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
