@@ -40,6 +40,8 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
 
   await botRow.waitFor({ timeout: 30_000 })
   await botRow.click()
+  // Repro for #6138: once the Bot's row previews the note, the page shows it twice.
+  await botRow.getByText('A fictional note to reply to', { exact: true }).waitFor()
   await page.getByText('A fictional note to reply to', { exact: true }).waitFor()
   const online = await laptopOnline(stack, { diskPercent: 91 })
   const originalSize = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
