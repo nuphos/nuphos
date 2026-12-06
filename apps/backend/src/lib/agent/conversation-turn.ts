@@ -221,14 +221,14 @@ async function reportIfRestarted(
 ): Promise<void> {
   try {
     if (!(await runtimeRestarted(data))) return
-    const unanswered = requeuedAfter(ranTools)
-    const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(unanswered)
+    const again = await requeuedAfter(messages, ranTools)
+    const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(again)
 
     await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
     // The runtime took the turn, so an answer in it was delivered: it stays answered (#5109).
     await reportUndelivered(
       data,
-      messages.filter((m) => !unanswered(m) && !m.answers),
+      messages.filter((m) => !again(m) && !m.answers),
       LOST_TURN,
     )
   } catch (error) {

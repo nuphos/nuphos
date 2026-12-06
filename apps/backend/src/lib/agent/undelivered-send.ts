@@ -10,7 +10,7 @@ import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages } from './db'
 import { reopenInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
-import { triggerIdOf } from './trigger-missed-runs'
+import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
 
 import type { InputRequest } from './db/pending-decision'
 import type { PendingUserMessage } from './pending-messages'
@@ -161,10 +161,14 @@ export async function keepUndelivered(
 }
 
 /**
- * The messages a restart that cut off a turn leaves for the queue to send again, since a wake or a
- * Trigger's fire has nobody to tell (#5370). A wake whose chat has the answer it posted before the
- * restart is not among them (#5554), nor is a fire that already ran a tool, which sending again
- * would run a second time (#6001): that fire is dropped.
+ * Tells which of the messages a restart that cut off a turn the queue sends again, since a wake or
+ * a Trigger's fire has nobody to tell (#5370). A wake whose chat has the answer it posted before
+ * the restart is not among them (#5554), nor is a fire that already ran a tool, which sending
+ * again would run a second time (#6001): that fire is dropped, and the owner hears of it once.
  */
-export const requeuedAfter = (ranTools: boolean) => (message: PendingUserMessage) =>
-  channelIdOf(message) ?? (!ranTools && triggerIdOf(message))
+export async function requeuedAfter(messages: readonly PendingUserMessage[], ranTools: boolean) {
+  if (ranTools) await recordFiresDropped(messages)
+
+  return (message: PendingUserMessage) =>
+    channelIdOf(message) ?? (ranTools ? undefined : triggerIdOf(message))
+}

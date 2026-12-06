@@ -38,6 +38,8 @@ const conversation = {
 /** Whether the runtime's prompt writes a file before its connection drops. */
 let ranTool = true
 let prompts = 0
+/** The fires the Trigger shows as missed. */
+const missed: Date[] = []
 /** What the turn stored in the transcript. */
 const persisted: { role: string; parts: unknown[] }[][] = []
 
@@ -61,7 +63,11 @@ useDb({
       findOne: async () => (name === 'agent_triggers' ? { _id: TRIGGER } : null),
       find: () => cursor(),
       updateOne: async () => ({ matchedCount: 1, modifiedCount: 1 }),
-      findOneAndUpdate: async () => null,
+      findOneAndUpdate: async (_filter: unknown, update: { $set?: { missedRunAt?: Date } }) => {
+        if (update.$set?.missedRunAt) missed.push(update.$set.missedRunAt)
+
+        return null
+      },
     }),
   })) as unknown as typeof dbActual.db,
 })
@@ -130,6 +136,7 @@ const queued = async () => (await listPendingUserMessages('owner', 'task')).map(
 
 beforeEach(() => {
   prompts = 0
+  missed.length = 0
   persisted.length = 0
   reattachRestarted()
 })
@@ -148,6 +155,8 @@ test('a Trigger fire whose turn already wrote a file is not queued again after a
   )
   // Running it again would write the file a second time.
   expect(await queued()).toEqual([])
+  // The Trigger shows it as missed, so its owner hears of it and the next good run clears it.
+  expect(missed).toHaveLength(1)
 })
 
 // #5370: a fire cut off before it produced anything still runs again.
@@ -157,4 +166,5 @@ test('a Trigger fire a restart cut off before any output goes back to the queue'
   expect(await fire()).toBe('connection-lost')
   expect(prompts).toBe(1)
   expect(await queued()).toEqual(['fire'])
+  expect(missed).toEqual([])
 })
