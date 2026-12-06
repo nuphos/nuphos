@@ -21,11 +21,18 @@ import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.session.PersonalSignIn
 import ai.nuphos.android.ui.chats.cardReplies
 import ai.nuphos.android.ui.chats.isLongBody
+import ai.nuphos.android.ui.chats.ownCredentialName
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
 class BotQuestionsTest {
+    @Test fun anOwnCredentialCardNamesTheProviderNotItsId() {
+        // The names the onboarding tour shows, as iOS `OnboardingConnectors`; an id the table lacks stays as sent.
+        assertEquals(listOf("GitHub", "Linear", "Gmail", "Google Drive", "Google Calendar", "future-provider"),
+            listOf("github", "linear", "gmail", "google-drive", "google-calendar", "future-provider").map(::ownCredentialName))
+    }
+
     @Test fun setupPreferencesStayInChat() {
         val bot = AgentConversation(sessionId = "setup", title = "Setup", isOwner = true, botOnboarding = "active",
             inputRequests = listOf(InputRequest("purpose", "preference", "What should I own?", null, null)))
