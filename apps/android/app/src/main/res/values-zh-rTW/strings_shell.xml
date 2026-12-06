@@ -19,8 +19,6 @@
     <string name="shell_link_retry">無法開啟此 Agent。請再試一次連結。</string>
     <string name="shell_link_offline">無法開啟此 Agent。請檢查網路連線，然後再試一次連結。</string>
     <string name="shell_server_settings">伺服器設定</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · 伺服器設定</string>
-    <string name="shell_server_custom_settings">%1$s · 伺服器設定</string>
     <string name="shell_server_body">使用 Nuphos Cloud，或輸入自架後端的 HTTPS 位址。</string>
     <string name="shell_server_address">伺服器位址</string>
     <string name="shell_use_nuphos_cloud">使用 Nuphos Cloud</string>

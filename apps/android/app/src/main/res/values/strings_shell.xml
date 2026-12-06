@@ -22,8 +22,6 @@
 
     <!-- Login -->
     <string name="shell_server_settings">Server settings</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · Server settings</string>
-    <string name="shell_server_custom_settings">%1$s · Server settings</string>
     <string name="shell_server_body">Use Nuphos Cloud, or enter the HTTPS address of your self-hosted backend.</string>
     <string name="shell_server_address">Server address</string>
     <string name="shell_use_nuphos_cloud">Use Nuphos Cloud</string>

@@ -19,8 +19,6 @@
     <string name="shell_link_retry">이 에이전트를 열 수 없습니다. 링크를 다시 시도하세요.</string>
     <string name="shell_link_offline">이 에이전트를 열 수 없습니다. 연결을 확인한 후 링크를 다시 시도하세요.</string>
     <string name="shell_server_settings">서버 설정</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · 서버 설정</string>
-    <string name="shell_server_custom_settings">%1$s · 서버 설정</string>
     <string name="shell_server_body">Nuphos Cloud를 사용하거나 셀프 호스팅 백엔드의 HTTPS 주소를 입력하세요.</string>
     <string name="shell_server_address">서버 주소</string>
     <string name="shell_use_nuphos_cloud">Nuphos Cloud 사용</string>

@@ -40,7 +40,7 @@ class LoginProvidersFixtureDeviceTest {
     }
     @After fun cleanup() { inst.runOnMainSync { auth.signOut() }; store.clear() }
 
-    private fun render(load: () -> List<NuphosWeb.Provider>) {
+    private fun render(load: () -> NuphosWeb.SocialOptions) {
         compose.setContent {
             NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("darkTheme") == "true") {
                 CompositionLocalProvider(LocalAuthSession provides auth) {
@@ -53,11 +53,14 @@ class LoginProvidersFixtureDeviceTest {
     }
 
     @Test fun offeredProvidersAreSeparateButtonsInIosOrder() {
-        render { NuphosWeb.providers("google,apple") }
+        render { NuphosWeb.options("google,apple,oidc", "Acme SSO") }
         // Unclipped positions: on a small screen Google sits below the fold, where its clipped bounds are empty.
         val apple = compose.onNodeWithText("Continue with Apple").assertIsEnabled().fetchSemanticsNode().positionInRoot
         val google = compose.onNodeWithText("Continue with Google").assertIsEnabled().fetchSemanticsNode().positionInRoot
         assertTrue(apple.y < google.y)
+        // A self-hosted server names its OIDC sign-in, which follows Apple and Google.
+        val sso = compose.onNodeWithText("Continue with Acme SSO").assertIsEnabled().fetchSemanticsNode().positionInRoot
+        assertTrue(google.y < sso.y)
         compose.onNodeWithText("or").assertExists()
         compose.onNodeWithText("Retry sign-in options").assertDoesNotExist()
         compose.onNodeWithText("Continue with Google or Apple").assertDoesNotExist()
@@ -72,16 +75,31 @@ class LoginProvidersFixtureDeviceTest {
     }
 
     @Test fun unavailableSocialSignInShowsNoProviderButtonsOrRetry() {
-        render { emptyList() }
+        render { NuphosWeb.SocialOptions(emptyList()) }
         compose.onNodeWithText("Continue with Google").assertDoesNotExist()
         compose.onNodeWithText("Continue with Apple").assertDoesNotExist()
         compose.onNodeWithText("Retry sign-in options").assertDoesNotExist()
         compose.onNodeWithText("Continue").assertExists()
     }
 
+    @Test fun optionsLoadShowsProgressUntilTheyArrive() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        compose.setContent {
+            NuphosTheme {
+                CompositionLocalProvider(LocalAuthSession provides auth) {
+                    LoginScreen(loadProviders = { gate.await(); NuphosWeb.options("google", null) })
+                }
+            }
+        }
+        compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo)).assertExists()
+        compose.onNodeWithText("Continue with Google").assertDoesNotExist()
+        gate.complete(Unit)
+        compose.waitUntil { compose.onAllNodesWithText("Continue with Google").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun failedDiscoveryKeepsEmailAndOffersRetry() {
         var fail = true
-        render { if (fail) throw IOException("synthetic") else NuphosWeb.providers(null) }
+        render { if (fail) throw IOException("synthetic") else NuphosWeb.options(null, null) }
         compose.onNodeWithText("Retry sign-in options").assertIsEnabled()
         compose.onNodeWithText("Continue with Google").assertDoesNotExist()
         compose.onNodeWithText("Email address").performTextInput("fixture@example.com")

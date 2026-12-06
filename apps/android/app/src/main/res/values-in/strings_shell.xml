@@ -19,8 +19,6 @@
     <string name="shell_link_retry">Kami tidak dapat membuka agen ini. Coba tautan itu lagi.</string>
     <string name="shell_link_offline">Kami tidak dapat membuka agen ini. Periksa koneksi Anda lalu coba tautan itu lagi.</string>
     <string name="shell_server_settings">Pengaturan server</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · Pengaturan server</string>
-    <string name="shell_server_custom_settings">%1$s · Pengaturan server</string>
     <string name="shell_server_body">Gunakan Nuphos Cloud, atau masukkan alamat HTTPS backend self-hosted Anda.</string>
     <string name="shell_server_address">Alamat server</string>
     <string name="shell_use_nuphos_cloud">Gunakan Nuphos Cloud</string>

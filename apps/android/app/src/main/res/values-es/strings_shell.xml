@@ -19,8 +19,6 @@
     <string name="shell_link_retry">No pudimos abrir este agente. Vuelve a probar el enlace.</string>
     <string name="shell_link_offline">No pudimos abrir este agente. Comprueba tu conexión y vuelve a probar el enlace.</string>
     <string name="shell_server_settings">Configuración del servidor</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · Configuración del servidor</string>
-    <string name="shell_server_custom_settings">%1$s · Configuración del servidor</string>
     <string name="shell_server_body">Usa Nuphos Cloud o introduce la dirección HTTPS de tu backend autoalojado.</string>
     <string name="shell_server_address">Dirección del servidor</string>
     <string name="shell_use_nuphos_cloud">Usar Nuphos Cloud</string>

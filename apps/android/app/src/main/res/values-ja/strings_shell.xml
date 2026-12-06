@@ -19,8 +19,6 @@
     <string name="shell_link_retry">このエージェントを開けませんでした。もう一度リンクをお試しください。</string>
     <string name="shell_link_offline">このエージェントを開けませんでした。接続を確認して、もう一度リンクをお試しください。</string>
     <string name="shell_server_settings">サーバー設定</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · サーバー設定</string>
-    <string name="shell_server_custom_settings">%1$s · サーバー設定</string>
     <string name="shell_server_body">Nuphos Cloud を使うか、セルフホストのバックエンドの HTTPS アドレスを入力してください。</string>
     <string name="shell_server_address">サーバーアドレス</string>
     <string name="shell_use_nuphos_cloud">Nuphos Cloud を使用</string>
