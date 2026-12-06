@@ -233,10 +233,11 @@ private val languages = listOf(
 private fun LanguageMenu() {
     val context = LocalContext.current
     val current = OnboardingLanguage.code(LocalConfiguration.current.locales[0])
+    val label = stringResource(R.string.welcome_language)
     var open by remember { mutableStateOf(false) }
     Box {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
-            TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 44.dp).semantics { contentDescription = context.getString(R.string.welcome_language) },
+            TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 44.dp).semantics { contentDescription = label },
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
                 Icon(Icons.Outlined.Language, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
