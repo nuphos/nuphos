@@ -24,7 +24,7 @@ export function useSteering({
 }) {
   /**
    * `queuedId` names a message waiting in the server queue: the server takes
-   * it off the queue to steer it and keeps it queued if the steer is refused.
+   * it off the queue once the runtime accepts the steer, and keeps it queued if refused.
    */
   const sendSteering = useCallback(
     async (tabId: string, text: string, filePaths: string[] = [], queuedId?: string) => {
@@ -89,10 +89,7 @@ export function useSteering({
           ),
         )
       } catch (error) {
-        // The server could not put it back: it is in no queue, so send it as a message.
-        const lost = parseAtlasError(error).code === 'queued_message_lost'
-
-        if (queuedId && !lost) {
+        if (queuedId) {
           markSteering(false)
           toast.apiError(t('Could not send into the running turn; it is still in the queue'), error)
 

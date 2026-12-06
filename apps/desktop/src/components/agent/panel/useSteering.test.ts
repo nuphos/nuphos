@@ -4,15 +4,7 @@ import { before, mock, test } from 'node:test'
 import type { Message, Tab } from './model.ts'
 
 let steer: () => Promise<{ messageId: string; text: string }>
-let sendSteering: (
-  tabId: string,
-  text: string,
-  filePaths?: string[],
-  queuedId?: string,
-) => Promise<void>
-let atlasError: { code?: string } = {}
-let fallback: (text: string) => Promise<void> = async () =>
-  assert.fail('a delivered steer must not fall back to a message')
+let sendSteering: (tabId: string, text: string) => Promise<void>
 const tabsRef: { current: Tab[] } = { current: [] }
 const setTabs = (next: Tab[] | ((tabs: Tab[]) => Tab[])) => {
   tabsRef.current = typeof next === 'function' ? next(tabsRef.current) : next
@@ -25,7 +17,7 @@ before(async () => {
   mock.module('../../../api.ts', {
     namedExports: { api: { agentSteerConversation: () => steer() } },
   })
-  mock.module('../../../api/errors.ts', { namedExports: { parseAtlasError: () => atlasError } })
+  mock.module('../../../api/errors.ts', { namedExports: { parseAtlasError: () => ({}) } })
   mock.module('../../../i18n/index.ts', { namedExports: { t: (text: string) => text } })
   mock.module('../../ui/toast.ts', { namedExports: { toast: { apiError: () => undefined } } })
   const { useSteering } = await import('./useSteering.ts')
@@ -35,7 +27,7 @@ before(async () => {
     setTabs,
     teamId: 'team',
     currentUser: null,
-    fallback: (_tabId: string, text: string) => fallback(text),
+    fallback: async () => assert.fail('a delivered steer must not fall back to a message'),
   } as unknown as Parameters<typeof useSteering>[0])
 })
 
@@ -82,27 +74,5 @@ test('a steer stays visible when the stream is resumed while it is in flight', a
   await steerWhile((t) => ({ ...t, streamId: 'stream-2' }))
 
   assert.ok(shown(current()).includes('also check the logs'))
-  assert.deepEqual(current().queued, [])
-})
-
-test('a waiting message the server lost is sent again as a message', async () => {
-  const sentAgain: string[] = []
-
-  tabsRef.current = [
-    {
-      ...tab('stream-1', [user('first')]),
-      queued: [{ id: 'q1', text: 'also check the logs', filePaths: [] }],
-    } as Tab,
-  ]
-  steer = async () => {
-    throw new Error('refused')
-  }
-  atlasError = { code: 'queued_message_lost' }
-  fallback = async (text) => {
-    sentAgain.push(text)
-  }
-  await sendSteering('tab', 'also check the logs', [], 'q1')
-
-  assert.deepEqual(sentAgain, ['also check the logs'])
   assert.deepEqual(current().queued, [])
 })

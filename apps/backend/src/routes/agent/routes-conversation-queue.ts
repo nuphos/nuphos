@@ -66,8 +66,8 @@ agent.get('/conversations/:sessionId/queue', async (c) => {
 
 const TAKEABLE = new Set(['app', 'mcp'])
 
-/** Takes the sender's own waiting message off the queue, so nothing else can run it. */
-export async function takeOwnQueued(
+/** The sender's own waiting message, still queued. */
+export async function ownQueued(
   conversation: { userId: string; sessionId: string },
   userId: string,
   messageId: string,
@@ -78,6 +78,17 @@ export async function takeOwnQueued(
   // A message sent through the app or an MCP client is its sender's to take back.
   if (!TAKEABLE.has(message.source) || (message.actorUserId ?? conversation.userId) !== userId)
     throw new AppError(403, 'not_sender', 'Only the person who sent a message can take it back')
+
+  return message
+}
+
+/** Takes the sender's own waiting message off the queue, so nothing else can run it. */
+export async function takeOwnQueued(
+  conversation: { userId: string; sessionId: string },
+  userId: string,
+  messageId: string,
+) {
+  const message = await ownQueued(conversation, userId, messageId)
   const removed = await removePendingUserMessage(
     conversation.userId,
     conversation.sessionId,

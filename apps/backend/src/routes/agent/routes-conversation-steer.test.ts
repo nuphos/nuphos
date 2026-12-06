@@ -22,6 +22,8 @@ const teamId = 'aaaaaaaaaaaaaaaaaaaaaaaa'
 const userId = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 const conversation = { sessionId: 'steer-1', userId, teamId, title: 'Chat' }
 let waiting: Record<string, unknown>[] = []
+const removed: string[] = []
+let refuse = false
 const pulled: unknown[] = []
 
 useIdentity({
@@ -31,13 +33,22 @@ useIdentity({
 useAgentDb({ getReadableConversation: async () => conversation })
 useConversationComputer({ canReplyIn: async () => true })
 useAgentRunStore({ getActiveAgentRunForSession: async () => null })
-const executionState = {
+useSessionExecutionState({
   conversationExecutionState: async () => ({ state: 'active', actions: { steer: true } }),
-  steerConversationRuntime: async (_conversation: unknown, steer: { text: string }) => steer.text,
-}
-const installExecution = useSessionExecutionState(executionState)
-const installQueue = usePendingQueue({ listPendingUserMessages: async () => waiting })
-usePendingMessages({ removePendingUserMessage: async () => true })
+  steerConversationRuntime: async (_conversation, steer) => {
+    if (refuse) throw new AppError(409, 'runtime_steering_unavailable', 'No running turn')
+
+    return steer.text
+  },
+})
+usePendingQueue({ listPendingUserMessages: async () => waiting })
+usePendingMessages({
+  removePendingUserMessage: async (_userId, _sessionId, id) => {
+    removed.push(id)
+
+    return true
+  },
+})
 useDb({
   db: () => ({
     collection: () => ({
@@ -61,6 +72,8 @@ const steer = (body: Record<string, unknown>) =>
 beforeEach(() => {
   waiting = []
   pulled.length = 0
+  removed.length = 0
+  refuse = false
 })
 
 test('a waiting decision answer steered in resolves its request', async () => {
@@ -88,22 +101,18 @@ test('a steer typed straight in, not taken from the queue, resolves no request',
   expect(pulled).toEqual([])
 })
 
-test('a refused steer that cannot put the waiting message back says it is lost', async () => {
-  waiting = [{ id: 'q1', source: 'app', actorUserId: userId, renderedText: 'also this' }]
-  installExecution({
-    ...executionState,
-    steerConversationRuntime: async () => {
-      throw new AppError(409, 'runtime_steering_unavailable', 'No running turn')
-    },
-  })
-  installQueue({
-    listPendingUserMessages: async () => waiting,
-    requeuePendingAtHead: async () => false,
-  })
+test('a waiting message leaves the queue once its steer is accepted', async () => {
+  waiting = [{ id: 'q1', source: 'app', actorUserId: userId }]
+  await steer({ text: 'also this', queuedId: 'q1' })
+
+  expect(removed).toEqual(['q1'])
+})
+
+test('a refused steer leaves the waiting message queued', async () => {
+  waiting = [{ id: 'q1', source: 'app', actorUserId: userId }]
+  refuse = true
   const res = await steer({ text: 'also this', queuedId: 'q1' })
 
   expect(res.status).toBe(409)
-  expect(await res.json()).toMatchObject({
-    error: { code: 'queued_message_lost', details: { text: 'also this' } },
-  })
+  expect(removed).toEqual([])
 })
