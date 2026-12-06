@@ -585,7 +585,7 @@ final class InboxUITests: XCTestCase {
         app = launch(page: "agent")
         app.tabBars.buttons["Inbox"].firstMatch.tap()
         openQuestion("Connect your Gmail so I can summarize your mail.")
-        let own = app.buttons["Use your own gmail"]
+        let own = app.buttons["Use your own Gmail"]
         XCTAssertTrue(own.waitForExistence(timeout: 10), "The own-Gmail question does not offer the member's credential")
         own.tap()
 

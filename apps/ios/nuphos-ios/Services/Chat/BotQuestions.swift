@@ -50,6 +50,11 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
         return refs.map(\.id)
     }
 
+    /// `personalCredentials` by the names the Connectors page shows ("Gmail and Google Drive"); an id it does not list stays as is.
+    var personalCredentialNames: String? {
+        personalCredentials.map { $0.map { OnboardingConnectors.tool($0)?.title ?? $0 }.joined(separator: " and ") }
+    }
+
     /// The one-tap answers, possibly none, beside Dismiss; nil for a form, a secret or a connection,
     /// each answered in its own way. Every other open question is answered here, never elsewhere.
     var options: [String]? {
