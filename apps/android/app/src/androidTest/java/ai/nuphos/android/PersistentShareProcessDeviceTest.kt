@@ -138,6 +138,7 @@ class PersistentShareProcessDeviceTest {
                 path.endsWith("/connectors") -> "{}"
                 path == "/agent/plans" -> """{"plans":[],"hasMore":false}"""
                 path == "/agent/auto-mode/bypass" -> """{"bypass":false}"""
+                path == "/invitations" -> """{"invitations":[]}"""
                 else -> {
                     unexpected += "${request.method} $path"
                     throw IOException("Unexpected synthetic request")
@@ -251,7 +252,9 @@ class PersistentShareProcessDeviceTest {
     private fun newKey() = key().copy(destination = ai.nuphos.android.session.ComposerDrafts.Destination.NewChat)
     private fun ordinaryKey() = key().copy(destination = ai.nuphos.android.session.ComposerDrafts.Destination.Chat("ordinary-untouched"))
     private val sharedText = "Synthetic shared note https://example.com/share-fixture"
-    private val mergedText = "Existing synthetic draft\n\n$sharedText"
+    // The ordinary draft typed before the process died lives in memory only, like iOS, so the restored
+    // share stands alone. IncomingShareFixtureDeviceTest covers merging into a draft in the same process.
+    private val mergedText = sharedText
     private fun open(existing: Boolean = false) {
         val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (existing) { intent.action = Intent.ACTION_VIEW; intent.data = Uri.parse("https://nuphos.ai/teams/$a/agent/fixture-chat") }
@@ -457,7 +460,7 @@ class PersistentShareProcessDeviceTest {
             }
             "verifyLegacy" -> {
                 assertFalse(java.io.File(app.filesDir, "incoming-share-attachments").exists())
-                assertTrue(app.getSharedPreferences(ai.nuphos.android.data.ComposerDraftPreferences.NAME, Context.MODE_PRIVATE).all.isEmpty())
+                assertTrue(app.getSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES, Context.MODE_PRIVATE).all.isEmpty())
                 open()
                 awaitText("Fixture first")
                 // Text drafts live in memory only, like iOS; nothing from the earlier process comes back.

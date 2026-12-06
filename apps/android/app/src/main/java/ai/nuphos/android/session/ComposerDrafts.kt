@@ -7,6 +7,10 @@ import androidx.compose.runtime.mutableStateMapOf
  * (ComposerDrafts.swift) they live in memory only: kept while the process runs, never written to disk.
  */
 class ComposerDrafts {
+    companion object {
+        /** The preferences file earlier versions saved drafts in. Startup deletes it; backup rules still exclude it. */
+        const val LEGACY_PREFERENCES = "nuphos.composer-drafts"
+    }
     sealed interface Destination {
         data object NewChat : Destination
         data class Chat(val sessionId: String) : Destination

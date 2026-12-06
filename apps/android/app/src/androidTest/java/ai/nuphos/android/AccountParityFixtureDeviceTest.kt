@@ -297,7 +297,7 @@ class AccountParityFixtureDeviceTest {
         assertNull(app.tokenStore.read())
         assertEquals("No draft may survive a missing or rejected login", "", orphan.text)
         assertFalse(orphan.write("late private text"))
-        assertTrue("Drafts are never written to disk", app.getSharedPreferences(ai.nuphos.android.data.ComposerDraftPreferences.NAME, Context.MODE_PRIVATE).all.isEmpty())
+        assertTrue("Drafts are never written to disk", app.getSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES, Context.MODE_PRIVATE).all.isEmpty())
     }
 
     @Test fun restoredAcceptedConsentNeverShowsTheNoticeWhileRemoteReadIsPending() {
