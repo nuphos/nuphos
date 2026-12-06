@@ -1,19 +1,22 @@
 import { execFile, spawn } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { GROK_BILLING } from '../../../../backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
 
 import { homeOf } from './agent-cli-apps.ts'
+import { codebuddyUsageRequest, cursorUsageRequest } from './agent-cli-usage-sign-in.ts'
 import { readClaudeCredential, readJson } from './agent-cli.ts'
 
+import type { UsageRequest } from './agent-cli-usage-sign-in.ts'
 import type { LocalAgentProvider } from './providers.ts'
 
 const USAGE_TIMEOUT_MS = 10_000
 const MAX_USAGE_CHARS = 200_000
 // agy takes several seconds just to start.
 const ANTIGRAVITY_TIMEOUT_MS = 30_000
-
-type UsageRequest = { url: string; headers: Record<string, string> }
+// Hermes starts Python and reads its own credential pool before it answers.
+const HERMES_TIMEOUT_MS = 20_000
 
 async function codexUsageRequest(
   home: string,
@@ -23,13 +26,16 @@ async function codexUsageRequest(
   const tokens = auth?.tokens as { access_token?: unknown; account_id?: unknown } | undefined
 
   if (typeof tokens?.access_token !== 'string' || !tokens.access_token) return null
-  const account = typeof tokens.account_id === 'string' ? tokens.account_id : ''
 
+  return codexRequest(tokens.access_token, tokens.account_id)
+}
+
+function codexRequest(token: string, account: unknown): UsageRequest {
   return {
     url: 'https://chatgpt.com/backend-api/wham/usage',
     headers: {
-      authorization: `Bearer ${tokens.access_token}`,
-      ...(account ? { 'chatgpt-account-id': account } : {}),
+      authorization: `Bearer ${token}`,
+      ...(typeof account === 'string' && account ? { 'chatgpt-account-id': account } : {}),
     },
   }
 }
@@ -43,12 +49,13 @@ async function claudeUsageRequest(
 
   if (typeof oauth?.accessToken !== 'string' || !oauth.accessToken) return null
 
+  return anthropicRequest(oauth.accessToken)
+}
+
+function anthropicRequest(token: string): UsageRequest {
   return {
     url: 'https://api.anthropic.com/api/oauth/usage',
-    headers: {
-      authorization: `Bearer ${oauth.accessToken}`,
-      'anthropic-beta': 'oauth-2025-04-20',
-    },
+    headers: { authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' },
   }
 }
 
@@ -97,14 +104,19 @@ export async function readClaudeTokenUsage(token: string): Promise<unknown> {
   }
 }
 
-/** Antigravity answers its own `/usage` without opening a conversation or spending
- *  quota. Closed stdin keeps a signed-out CLI from waiting for a sign-in code. */
-function readAntigravityUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
+/** A CLI that prints one JSON document for what it is asked; any failure reports nothing.
+ *  Stdin is closed so a signed-out CLI cannot wait for a sign-in code. */
+function readCliJson(
+  command: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  timeout: number,
+): Promise<unknown> {
   return new Promise((resolve) => {
     const child = execFile(
-      env.NUPHOS_AGENT_EXECUTABLE || 'agy',
-      ['-p', '/usage', '--output-format', 'json'],
-      { env, timeout: ANTIGRAVITY_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS },
+      command,
+      args,
+      { env, timeout, maxBuffer: MAX_USAGE_CHARS, windowsHide: true },
       (error, stdout) => {
         try {
           resolve(error ? undefined : (JSON.parse(stdout) as unknown))
@@ -116,6 +128,47 @@ function readAntigravityUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
 
     child.stdin?.end()
   })
+}
+
+/** DeepSeek Harness has a quota only on an OpenCode Go key, whose usage endpoint reports
+ *  rolling, weekly and monthly percent used. A DeepSeek key or account is a money balance. */
+async function readDshUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
+  const file = path.join(homeOf(env), '.dsh', '.credentials.yaml')
+  // Takes the value verbatim, so a trailing `# comment` would end up in the key.
+  const line = (await readFile(file, 'utf8').catch(() => ''))
+    .split('\n')
+    .map((text) => text.trim())
+    .find((text) => text.startsWith('OPENCODE_API_KEY:'))
+  const key = line
+    ?.slice('OPENCODE_API_KEY:'.length)
+    .trim()
+    .replaceAll(/^["']|["']$/gu, '')
+
+  return fetchUsage(
+    key
+      ? { url: 'https://opencode.ai/zen/go/v1/usage', headers: { authorization: `Bearer ${key}` } }
+      : null,
+  )
+}
+
+/** Pi reads the subscription its default provider is signed in to; a key or any other
+ *  provider has no quota to read. */
+async function readPiUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
+  const agentDir = path.join(homeOf(env), '.pi', 'agent')
+  const provider = (await readJson(path.join(agentDir, 'settings.json')))?.defaultProvider
+  const credential = (await readJson(path.join(agentDir, 'auth.json')))?.[String(provider)] as
+    { type?: unknown; access?: unknown; accountId?: unknown } | undefined
+
+  if (credential?.type !== 'oauth' || typeof credential.access !== 'string') return
+  const request =
+    provider === 'anthropic'
+      ? anthropicRequest(credential.access)
+      : provider === 'openai-codex'
+        ? codexRequest(credential.access, credential.accountId)
+        : null
+  const usage = await fetchUsage(request)
+
+  return usage === undefined ? undefined : { via: provider, usage }
 }
 
 /** The one-year token `claude-login.mjs --long-lived` stores, while it has not lapsed. */
@@ -140,6 +193,8 @@ function usageRequest(
 
   if (provider === 'codex') return codexUsageRequest(home, env)
   if (provider === 'claude-code') return claudeUsageRequest(home, env)
+  if (provider === 'cursor') return cursorUsageRequest(home)
+  if (provider === 'codebuddy') return codebuddyUsageRequest(home)
 
   return Promise.resolve(null)
 }
@@ -185,18 +240,37 @@ export async function readAgentUsage(
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
   if (provider === 'grok') return readGrokUsage(env)
-  if (provider === 'antigravity') return readAntigravityUsage(env)
+  if (provider === 'antigravity')
+    return readCliJson(
+      env.NUPHOS_AGENT_EXECUTABLE || 'agy',
+      ['-p', '/usage', '--output-format', 'json'],
+      env,
+      ANTIGRAVITY_TIMEOUT_MS,
+    )
+  if (provider === 'hermes')
+    return readCliJson(
+      env.NUPHOS_AGENT_EXECUTABLE || 'hermes',
+      ['usage', '--json'],
+      env,
+      HERMES_TIMEOUT_MS,
+    )
+  if (provider === 'dsh') return readDshUsage(env)
+  if (provider === 'pi') return readPiUsage(env)
   if (provider === 'claude-code') {
     // It wins over the ordinary login, as it does for the agent.
     const token = await longLivedToken(env)
 
     if (token) return readClaudeTokenUsage(token)
   }
-  const request = await usageRequest(provider, env)
 
+  return fetchUsage(await usageRequest(provider, env))
+}
+
+async function fetchUsage(request: UsageRequest | null): Promise<unknown> {
   if (!request) return
   try {
     const response = await fetch(request.url, {
+      ...(request.post ? { method: 'POST', body: '{}' } : {}),
       headers: request.headers,
       signal: AbortSignal.timeout(USAGE_TIMEOUT_MS),
     })

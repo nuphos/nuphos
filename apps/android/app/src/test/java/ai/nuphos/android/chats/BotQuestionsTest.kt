@@ -146,8 +146,12 @@ class BotQuestionsTest {
         var failAnswer = false
         var faces = """[{"id":"bot-1","name":"Release Lead","agent":{"avatar":"05"}}]"""
         var group = false
-        override suspend fun detail(tail: Int): AgentConversationDetail =
-            Http.json.decodeFromString("""{"kind":"channel","title":"Release Lead","faces":$faces,"group":$group,"messages":[]}""")
+        /** What the backend names when it asks this Bot's questions here. */
+        var questionsBot: String? = "bot-1"
+        override suspend fun detail(tail: Int): AgentConversationDetail {
+            val asked = questionsBot?.let { ""","questionsBotId":"$it"""" }.orEmpty()
+            return Http.json.decodeFromString("""{"kind":"channel","title":"Release Lead","faces":$faces,"group":$group$asked,"messages":[]}""")
+        }
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String) = TransferDownloadGroup(groupId, "2099-01-01T00:00:00Z", emptyList())
         override suspend fun upload(attachments: List<ComposerAttachment>) = "group"
@@ -443,6 +447,7 @@ class BotQuestionsTest {
         val transport = FakeTransport().apply {
             pending = listing
             faces = """[{"id":"u2","name":"Sam"},{"id":"u3","name":"Kim"}]"""
+            questionsBot = null
         }
         val session = ChannelSession("team", "chat-group", "Group", transport)
         session.refresh(force = true)
@@ -451,12 +456,22 @@ class BotQuestionsTest {
     }
 
     @Test fun aGroupChatWithOnlyABotIsNotTheBotsChat() = runTest {
-        val transport = FakeTransport().apply { pending = listing; group = true }
+        val transport = FakeTransport().apply { pending = listing; group = true; questionsBot = null }
         val session = ChannelSession("team", "chat-group", "Group", transport)
         session.refresh(force = true)
         session.refreshQuestions()
         assertNull(session.botId)
         assertTrue(session.questions.isEmpty())
+    }
+
+    /** #5969: the backend asks a Bot's questions in its owner's named chat with it, so they show there. */
+    @Test fun aNamedChatTheBackendAsksABotsQuestionsInShowsThem() = runTest {
+        val transport = FakeTransport().apply { pending = listing; group = true }
+        val session = ChannelSession("team", "chat-cto", "CTO", transport)
+        session.refresh(force = true)
+        session.refreshQuestions()
+        assertNull(session.botId)
+        assertEquals(listOf("q-docs", "q-canary", "q-bot").sorted(), session.questions.map { it.request.id }.sorted())
     }
 
     @Test fun theInboxListsEveryOwnQuestionOnceAndAnswersIt() = runTest {

@@ -207,6 +207,28 @@ describe('agents in a channel', () => {
     ).toBe(403)
   })
 
+  test('anyone who can post brings in a teammate’s public Bot (#5683)', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('teammate-public', TEAMMATE, { public: true })
+    const response = await send('POST', `/conversations/${channelId}/agents`, {
+      sessionId: 'teammate-public',
+    })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ agents: [{ sessionId: 'teammate-public' }] })
+    // A guest here: its owner is not in this chat, so it answers only while public.
+    expect((await agentConversations().findOne({ sessionId: channelId }))?.guestAgentIds).toEqual([
+      'teammate-public',
+    ])
+    // Made private again, it is its owner's to bring in once more.
+    await seedAgent('teammate-private', TEAMMATE)
+    expect(
+      (await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'teammate-private' }))
+        .status,
+    ).toBe(403)
+  })
+
   test('a member who can post brings in their own agent', async () => {
     const channelId = await createChannel()
 

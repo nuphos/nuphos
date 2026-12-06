@@ -14,6 +14,7 @@ import { wakeMissedPosts, wakeOnRuntime } from './channel-missed-posts'
 import { setupAgentIndexes } from './db/events'
 import { agentConversations, agentMessages } from './db/shared'
 import { deliverWaitingAnswersOn, onDevice } from './deliver-waiting-answers'
+import { settleSignInRequests } from './sign-in-settle'
 
 const TEAM = new ObjectId().toHexString()
 const OWNER = new ObjectId().toHexString()
@@ -317,6 +318,22 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
     woken.length = 0
     await forgetAuthRefusal(TEAM, AIR)
     await reconnect()
+
+    expect(woken).toEqual(SIGNED_OUT)
+  })
+
+  // Signing in again is the moment the Bots can answer, so it wakes them for what they missed,
+  // without waiting for the computer's next reconnect (#5915).
+  test('a completed sign-in wakes the runtime’s Bots for what they missed, at once', async () => {
+    await wakeOnRuntime(TEAM, {
+      runtimeId: AIR,
+      url: 'nuphos-device://runtime',
+      authKey: 'transport',
+      local: { userId: OWNER, deviceId: 'air' },
+    })
+    woken.length = 0
+    await settleSignInRequests(TEAM, AIR)
+    for (let i = 0; i < 20 && woken.length < SIGNED_OUT.length; i++) await Bun.sleep(50)
 
     expect(woken).toEqual(SIGNED_OUT)
   })

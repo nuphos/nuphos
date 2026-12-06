@@ -7,7 +7,15 @@ import { before, mock, test } from 'node:test'
 import type { agentApi as AgentApi } from './api-agent.ts'
 import type { cloudOpsApi as CloudOpsApi } from './api-cloud-ops.ts'
 
-const invoked: { channel: string; args: { messages: { id: string }[]; baseIndex?: number } }[] = []
+const invoked: {
+  channel: string
+  args: {
+    messages: { id: string }[]
+    baseIndex?: number
+    workspace?: { kind: 'folder'; path: string }
+    permissionMode?: 'auto' | 'bypass'
+  }
+}[] = []
 let cloudOpsApi: typeof CloudOpsApi
 let agentApi: typeof AgentApi
 
@@ -60,6 +68,8 @@ test('transcript sync carries only the tail, an import goes whole', async () => 
     title: 't',
     messages: transcript,
     import: true,
+    workspace: { kind: 'folder', path: '/Users/dev/project' },
+    permissionMode: 'bypass',
   })
 
   assert.deepEqual(
@@ -68,4 +78,6 @@ test('transcript sync carries only the tail, an import goes whole', async () => 
   )
   assert.equal(invoked[0]?.args.baseIndex, 198)
   assert.equal(invoked[1]?.args.messages.length, 200)
+  assert.deepEqual(invoked[1]?.args.workspace, { kind: 'folder', path: '/Users/dev/project' })
+  assert.equal(invoked[1]?.args.permissionMode, 'bypass')
 })

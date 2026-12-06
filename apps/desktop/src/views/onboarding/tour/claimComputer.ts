@@ -1,6 +1,6 @@
 import { api } from '../../../api'
 
-import { plannedLocalProvider, usableRuntime, waitForLocalStarter } from './starterSelection'
+import { localStarterDevice, usableRuntime, waitForLocalStarter } from './starterSelection'
 
 import type { StarterRuntime } from './starterSelection'
 import type { AgentDevice } from '../../../api/device-types'
@@ -26,11 +26,9 @@ export async function starterRuntime(
   teamId: string,
   cancelled: () => boolean,
 ): Promise<StarterRuntime> {
-  const state = await api.localRuntimeGetState().catch(() => null)
-  // Off in a development window on Nuphos Cloud, which never registers this computer there.
-  const deviceId = state?.detectionDisabled ? undefined : state?.deviceId
+  const deviceId = localStarterDevice(await api.localRuntimeGetState().catch(() => null))
 
-  if (deviceId && plannedLocalProvider((provider) => state?.agents[provider].cli)) {
+  if (deviceId) {
     return waitForLocalStarter(() => api.atlasListRuntimeInstances(teamId), deviceId, {
       cancelled,
     })

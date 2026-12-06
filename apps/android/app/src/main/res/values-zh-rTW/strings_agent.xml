@@ -81,6 +81,7 @@
     <string name="agent_selected_runtime_named">已選取 %1$s</string>
     <string name="agent_use_runtime_named">使用 %1$s</string>
     <string name="agent_computer_offline">電腦已離線</string>
+    <string name="agent_signed_out">已登出</string>
     <string name="agent_sign_in_required">需要登入</string>
     <string name="agent_details_for">%1$s 的詳細資料</string>
     <string name="agent_selected_runtime">已選取的執行環境</string>

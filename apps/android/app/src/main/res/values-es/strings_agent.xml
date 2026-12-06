@@ -84,7 +84,8 @@
     <string name="agent_selected_runtime_named">%1$s seleccionado</string>
     <string name="agent_use_runtime_named">Usar %1$s</string>
     <string name="agent_computer_offline">Computadora sin conexión</string>
-    <string name="agent_sign_in_required">Se requiere iniciar sesión</string>
+    <string name="agent_signed_out">Sesión cerrada</string>
+    <string name="agent_sign_in_required">Requiere inicio de sesión</string>
     <string name="agent_details_for">Detalles de %1$s</string>
     <string name="agent_selected_runtime">Entorno de ejecución seleccionado</string>
     <string name="agent_meter_usage">Uso de %1$s</string>
