@@ -355,7 +355,7 @@ struct ChannelView: View {
                         if let bot = channel.botId, canOpenTask,
                            store.bots.first(where: { $0.sessionId == bot })?.messageCount ?? 0 > 0 {
                             Button { open(bot, title: channel.title) } label: {
-                                Label("Earlier history is in this Bot's Task", image: "lucide-clipboard-list")
+                                Label("See earlier messages with \(channel.title)", image: "lucide-clipboard-list")
                             }
                             .accessibilityIdentifier("chat.empty.history")
                         }
