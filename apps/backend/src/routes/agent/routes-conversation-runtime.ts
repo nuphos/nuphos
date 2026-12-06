@@ -123,11 +123,15 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
     throw error
   })
 
-  if (claimed) await removePendingUserMessage(conversation.userId, sessionId, claimed.id)
+  const removed =
+    claimed && (await removePendingUserMessage(conversation.userId, sessionId, claimed.id))
   const answers = claimed?.chat?.decisionReplyTo
 
+  // Someone else took it first, as a turn of its own: that turn resolves its request.
+  if (claimed && !removed)
+    logEvent('warn', 'agent.steer.queued_message_taken', { session_id: sessionId })
   // A waiting answer steered in has reached the agent: no turn of its own will resolve it.
-  if (claimed && answers) await resolveInputRequest(sessionId, conversation.userId, answers)
+  else if (claimed && answers) await resolveInputRequest(sessionId, conversation.userId, answers)
 
   return c.json({
     ok: true,
