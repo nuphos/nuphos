@@ -91,10 +91,7 @@ export function BotImportDialog({
             className="flex items-start gap-3 rounded-lg border border-status-danger p-3"
           >
             <div className="min-w-0 flex-1">
-              {readFailed && (
-                <p className="font-medium text-status-danger">{t("Couldn't read the ZIP")}</p>
-              )}
-              <p className={readFailed ? 'text-secondary' : 'text-status-danger'}>{error}</p>
+              <p className="text-status-danger">{error}</p>
             </div>
             {readFailed && (
               <Button

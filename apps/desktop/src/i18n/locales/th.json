@@ -1401,7 +1401,6 @@
   "Couldn't load the permission proposal: {error}": "โหลดข้อเสนอสิทธิ์ไม่สำเร็จ: {error}",
   "Couldn't load this pod's containers.": "โหลดคอนเทนเนอร์ของ Pod นี้ไม่สำเร็จ",
   "Couldn't reach billing. Try again later.": "ไม่สามารถติดต่อระบบเรียกเก็บเงิน ลองอีกครั้งภายหลัง",
-  "Couldn't read the ZIP": "อ่านไฟล์ ZIP ไม่ได้",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permission that the SA does have — granted to {email}.": "ไม่สามารถอ่านนโยบาย IAM ของโปรเจกต์นี้ได้ (SA ไม่มีสิทธิ์ {permission}) ตรวจพบสิทธิ์ {n} รายการที่ SA มีอยู่จริง — มอบให้กับ {email}",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permissions that the SA does have — granted to {email}.": "ไม่สามารถอ่านนโยบาย IAM ของโปรเจกต์นี้ได้ (SA ไม่มีสิทธิ์ {permission}) ตรวจพบสิทธิ์ {n} รายการที่ SA มีอยู่จริง — มอบให้กับ {email}",
   "Couldn't read token policies (token lacks User Details: Read)": "ไม่สามารถอ่านนโยบายของโทเค็นได้ (โทเค็นไม่มีสิทธิ์ User Details: Read)",

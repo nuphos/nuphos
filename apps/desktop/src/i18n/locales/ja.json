@@ -1401,7 +1401,6 @@
   "Couldn't load the permission proposal: {error}": "権限の提案を読み込めませんでした：{error}",
   "Couldn't load this pod's containers.": "この Pod のコンテナを読み込めませんでした。",
   "Couldn't reach billing. Try again later.": "請求サービスに接続できませんでした。しばらくしてからもう一度お試しください。",
-  "Couldn't read the ZIP": "ZIP を読み取れませんでした",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permission that the SA does have — granted to {email}.": "このプロジェクトの IAM ポリシーを読み取れませんでした（SA に {permission} がありません）。SA が実際に持っている権限を {n} 件確認しました（付与先：{email}）。",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permissions that the SA does have — granted to {email}.": "このプロジェクトの IAM ポリシーを読み取れませんでした（SA に {permission} がありません）。SA が実際に持っている権限を {n} 件確認しました（付与先：{email}）。",
   "Couldn't read token policies (token lacks User Details: Read)": "トークンのポリシーを読み取れませんでした（トークンに User Details: Read がありません）",

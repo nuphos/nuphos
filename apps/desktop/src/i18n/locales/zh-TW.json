@@ -1401,7 +1401,6 @@
   "Couldn't load the permission proposal: {error}": "無法載入權限提案：{error}",
   "Couldn't load this pod's containers.": "無法載入此 Pod 的容器。",
   "Couldn't reach billing. Try again later.": "無法連線至帳單服務，請稍後再試。",
-  "Couldn't read the ZIP": "無法讀取這個 ZIP",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permission that the SA does have — granted to {email}.": "無法讀取此專案的 IAM 原則（SA 缺少 {permission}）。已探測到 SA 確實擁有的 {n} 項權限，授予對象為 {email}。",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permissions that the SA does have — granted to {email}.": "無法讀取此專案的 IAM 原則（SA 缺少 {permission}）。已探測到 SA 確實擁有的 {n} 項權限，授予對象為 {email}。",
   "Couldn't read token policies (token lacks User Details: Read)": "無法讀取權杖原則（權杖缺少 User Details: Read）",

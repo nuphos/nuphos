@@ -1401,7 +1401,6 @@
   "Couldn't load the permission proposal: {error}": "Impossible de charger la proposition d’autorisations : {error}",
   "Couldn't load this pod's containers.": "Impossible de charger les conteneurs de ce pod.",
   "Couldn't reach billing. Try again later.": "Impossible d’accéder à la facturation. Réessayez plus tard.",
-  "Couldn't read the ZIP": "Impossible de lire le ZIP",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permission that the SA does have — granted to {email}.": "Impossible de lire la politique IAM de ce projet (il manque {permission} au SA). {n} autorisation testée dont le SA dispose bien, accordée à {email}.",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permissions that the SA does have — granted to {email}.": "Impossible de lire la politique IAM de ce projet (il manque {permission} au SA). {n} autorisations testées dont le SA dispose bien, accordées à {email}.",
   "Couldn't read token policies (token lacks User Details: Read)": "Impossible de lire les politiques du token (il manque User Details: Read au token)",

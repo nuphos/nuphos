@@ -1401,7 +1401,6 @@
   "Couldn't load the permission proposal: {error}": "권한 제안을 불러올 수 없습니다: {error}",
   "Couldn't load this pod's containers.": "이 Pod의 컨테이너를 불러올 수 없습니다.",
   "Couldn't reach billing. Try again later.": "결제 서비스에 연결할 수 없습니다. 나중에 다시 시도하세요.",
-  "Couldn't read the ZIP": "ZIP을 읽을 수 없습니다",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permission that the SA does have — granted to {email}.": "이 프로젝트의 IAM 정책을 읽을 수 없습니다(SA에 {permission} 권한 없음). SA가 실제로 보유한 권한 {n}개를 확인했습니다. 부여 대상: {email}.",
   "Couldn't read this project's IAM policy (the SA lacks {permission}). Probed {n} permissions that the SA does have — granted to {email}.": "이 프로젝트의 IAM 정책을 읽을 수 없습니다(SA에 {permission} 권한 없음). SA가 실제로 보유한 권한 {n}개를 확인했습니다. 부여 대상: {email}.",
   "Couldn't read token policies (token lacks User Details: Read)": "토큰 정책을 읽을 수 없습니다(토큰에 User Details: Read 권한 없음)",
