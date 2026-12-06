@@ -495,12 +495,16 @@ fn load_error_text(err: &JsonRpcError) -> String {
 /// Escalating kill for a hung agent's process group: wait 10s after the
 /// session/cancel attempt, SIGTERM, wait 2s, SIGKILL. Mirrors
 /// `AcpConnection::kill_process_group`, which cannot run here because the
-/// hung task never drops its connection Arc.
-async fn kill_pgid_after_grace(pgid: Option<i32>) {
+/// hung task never drops its connection Arc. `still_needed` is checked after the first wait: a
+/// connection dropped meanwhile has already killed and reaped its group, whose pgid may be reused.
+async fn kill_pgid_after_grace(pgid: Option<i32>, still_needed: impl Fn() -> bool) {
     let Some(pgid) = pgid.filter(|p| *p > 0) else {
         return;
     };
     tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+    if !still_needed() {
+        return;
+    }
     #[cfg(unix)]
     {
         unsafe {
@@ -1800,8 +1804,9 @@ impl SessionPool {
     }
 
     /// Reset a session: cancel any in-flight operation, remove the active connection,
-    /// and clear all suspended state. The ACP process will be killed once the last
-    /// Arc reference is dropped (after streaming finishes). The next message will
+    /// and clear all suspended state. The ACP process is killed when the last Arc reference
+    /// drops; a turn still streaming holds one, so its process group is killed after a grace.
+    /// The next message will
     /// trigger a fresh `get_or_create` with a new ACP session.
     pub async fn reset_session(&self, thread_id: &str) -> Result<()> {
         // Send session/cancel via the lock-free stdin handle first.
@@ -1817,7 +1822,16 @@ impl SessionPool {
         }
 
         let mut state = self.state.write().await;
-        let had_active = state.active.remove(thread_id).is_some();
+        let removed = state.active.remove(thread_id);
+        let had_active = removed.is_some();
+        // A turn still streaming holds the connection, so nothing drops it to end the agent: an
+        // agent that ignores the cancel would work on, with whatever it started. A turn that ends
+        // within the grace drops the connection, which ends the agent itself, so the kill only
+        // goes ahead if the connection is still held when the grace is over.
+        if let Some(conn) = removed.map(|conn| Arc::downgrade(&conn)) {
+            let pgid = state.pgids.get(thread_id).copied();
+            tokio::spawn(kill_pgid_after_grace(pgid, move || conn.strong_count() > 0));
+        }
         // Everything else a reset clears is exactly what hung eviction clears, including the rule
         // that the creating gate survives. Call the one implementation rather than keeping a second
         // copy of the list: the copies are what let the two drift, and the gate rule is precisely
@@ -1913,7 +1927,7 @@ impl SessionPool {
                                 )
                                 .await;
                             }
-                            kill_pgid_after_grace(pgid).await;
+                            kill_pgid_after_grace(pgid, || true).await;
                         });
                         hung.push((key, conn_handle));
                     }
@@ -2038,11 +2052,35 @@ fn meta_working_dir(meta: Option<&serde_json::Value>) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
+    /// A turn that ends within the grace has dropped its connection, which ended and reaped the
+    /// agent's group; the delayed kill must then signal nothing, as that pgid may be reused.
+    #[cfg(target_os = "linux")]
+    #[tokio::test(start_paused = true)]
+    async fn delayed_kill_signals_nothing_once_the_connection_is_gone() {
+        use std::os::unix::process::CommandExt;
+        let mut child = std::process::Command::new("sleep")
+            .arg("60")
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let pgid = child.id() as i32;
+        kill_pgid_after_grace(Some(pgid), || false).await;
+        // Real time: a killed child needs a moment to become waitable, and tokio's clock is paused.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(child.try_wait().unwrap().is_none(), "the group was signalled");
+        kill_pgid_after_grace(Some(pgid), || true).await;
+        assert_eq!(
+            std::os::unix::process::ExitStatusExt::signal(&child.wait().unwrap()),
+            Some(libc::SIGTERM),
+            "the group was not killed"
+        );
+    }
+
     use super::{
         better_candidate, candidate_awaiting_permission, candidate_in_flight, candidate_relaying,
         classify_hung, classify_idle, env_changed, get_or_insert_gate, mcp_declaration_changed,
         meta_working_dir, purge_session_entries, relay_is_streaming, remove_if_same_handle,
-        PoolState, AGENT_RELAY_GRACE_SECS,
+        kill_pgid_after_grace, PoolState, AGENT_RELAY_GRACE_SECS,
     };
     use crate::acp::connection::SessionActivity;
     use crate::acp::protocol::JsonRpcError;
