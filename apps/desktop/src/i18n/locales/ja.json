@@ -5263,6 +5263,7 @@
   "Turn stopped.": "ターンを停止しました。",
   "Turn timed out.": "ターンがタイムアウトしました。",
   "Turn {n}: {title}": "ターン {n}：{title}",
+  "Turning this off removes the Bot from teammates’ group chats and it stops replying in their direct chats.": "オフにすると、Bot はチームメイトのグループチャットから外れ、ダイレクトチャットでも返信しなくなります。",
   "Turns from Bots and tasks and shared-skill mutations appear here as activity occurs.": "ボットやタスクのターンや共有スキルの変更は、発生するとここに表示されます。",
   "Two-factor authentication": "二要素認証",
   "Two-factor authentication is off": "二要素認証をオフにしました",

@@ -38,8 +38,8 @@ export const channelsApi = {
       public?: boolean
     },
   ) => ipcRenderer.invoke('agent:createBot', teamId, bot),
-  agentGetTeamDirectory: (teamId: string, query?: string) =>
-    ipcRenderer.invoke('agent:getTeamDirectory', teamId, query),
+  agentGetTeamDirectory: (teamId: string) =>
+    ipcRenderer.invoke('agent:getTeamDirectory', teamId),
   agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
     ipcRenderer.invoke('agent:setBotPublic', sessionId, teamId, isPublic),
   agentListBotGuestChats: (botId: string, teamId: string) =>

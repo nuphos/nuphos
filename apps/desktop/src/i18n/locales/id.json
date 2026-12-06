@@ -5263,6 +5263,7 @@
   "Turn stopped.": "Giliran dihentikan.",
   "Turn timed out.": "Giliran melewati batas waktu.",
   "Turn {n}: {title}": "Giliran {n}: {title}",
+  "Turning this off removes the Bot from teammates’ group chats and it stops replying in their direct chats.": "Jika dimatikan, Bot keluar dari obrolan grup rekan tim dan berhenti membalas di obrolan langsung mereka.",
   "Turns from Bots and tasks and shared-skill mutations appear here as activity occurs.": "Giliran dari Bot dan tugas serta perubahan skill bersama muncul di sini saat aktivitas terjadi.",
   "Two-factor authentication": "Autentikasi dua faktor",
   "Two-factor authentication is off": "Autentikasi dua faktor nonaktif",

@@ -5263,6 +5263,7 @@
   "Turn stopped.": "หยุดรอบนี้แล้ว",
   "Turn timed out.": "รอบนี้หมดเวลา",
   "Turn {n}: {title}": "รอบที่ {n}: {title}",
+  "Turning this off removes the Bot from teammates’ group chats and it stops replying in their direct chats.": "เมื่อปิด Bot จะออกจากแชทกลุ่มของเพื่อนร่วมทีมและหยุดตอบในแชทส่วนตัวของพวกเขา",
   "Turns from Bots and tasks and shared-skill mutations appear here as activity occurs.": "เทิร์นจากบอทและงาน และการเปลี่ยนแปลงทักษะที่ใช้ร่วมกันจะแสดงที่นี่เมื่อมีกิจกรรมเกิดขึ้น",
   "Two-factor authentication": "การยืนยันตัวตนแบบสองขั้นตอน",
   "Two-factor authentication is off": "ปิดการยืนยันตัวตนแบบสองขั้นตอนแล้ว",

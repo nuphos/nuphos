@@ -5263,6 +5263,7 @@
   "Turn stopped.": "本轮已停止。",
   "Turn timed out.": "本轮已超时。",
   "Turn {n}: {title}": "第 {n} 轮：{title}",
+  "Turning this off removes the Bot from teammates’ group chats and it stops replying in their direct chats.": "关闭后，这个 Bot 会离开队友的群聊，并在他们的私聊中不再回复。",
   "Turns from Bots and tasks and shared-skill mutations appear here as activity occurs.": "Bot 和任务的回合以及共享技能的变更会在发生时显示在这里。",
   "Two-factor authentication": "双重验证",
   "Two-factor authentication is off": "已关闭双重验证",

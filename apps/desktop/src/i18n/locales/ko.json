@@ -5263,6 +5263,7 @@
   "Turn stopped.": "턴이 중지되었습니다.",
   "Turn timed out.": "턴 시간이 초과되었습니다.",
   "Turn {n}: {title}": "턴 {n}: {title}",
+  "Turning this off removes the Bot from teammates’ group chats and it stops replying in their direct chats.": "끄면 Bot이 팀원의 그룹 채팅에서 나가고 개별 채팅에서도 더는 응답하지 않습니다.",
   "Turns from Bots and tasks and shared-skill mutations appear here as activity occurs.": "봇과 작업의 턴과 공유 스킬 변경 내역이 발생하는 대로 여기에 표시됩니다.",
   "Two-factor authentication": "2단계 인증",
   "Two-factor authentication is off": "2단계 인증을 껐습니다",

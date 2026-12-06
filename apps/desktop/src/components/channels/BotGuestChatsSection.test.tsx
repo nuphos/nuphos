@@ -7,7 +7,7 @@ import { act, createElement } from 'react'
 
 import type { BotGuestChat } from '../../api/bot-directory-types'
 
-const user = { id: 'u1', name: 'Alice', email: 'a@x.dev', avatarURL: null }
+const user = { id: 'u1', name: 'Alice', email: 'a@x.dev', avatarURL: '' }
 let chats: BotGuestChat[] = []
 
 mock.module('../../lib/query/team', () => ({
@@ -61,13 +61,20 @@ async function render(owned: boolean) {
 
 test('shows teammates’ chats to the owner, group chats by title', async () => {
   chats = [
-    { sessionId: 'c1', group: false, title: null, user, lastActiveAt: null, archived: false },
+    {
+      sessionId: 'c1',
+      group: false,
+      title: '',
+      user,
+      lastActiveAt: '2026-01-01T00:00:00Z',
+      archived: false,
+    },
     {
       sessionId: 'c2',
       group: true,
       title: 'Launch room',
       user,
-      lastActiveAt: null,
+      lastActiveAt: '2026-01-01T00:00:00Z',
       archived: false,
     },
   ]

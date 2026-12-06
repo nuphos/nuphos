@@ -29,6 +29,9 @@ export function PublicBotField({
       <p id={descriptionId} className="pl-6 text-[12px] leading-relaxed text-tertiary">
         {t(
           'Teammates can find this Bot and add it to their chats, where it works with your access.',
+        )}{' '}
+        {t(
+          'Turning this off removes the Bot from teammates’ group chats and it stops replying in their direct chats.',
         )}
       </p>
     </div>

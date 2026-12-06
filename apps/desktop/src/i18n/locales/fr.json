@@ -5263,6 +5263,7 @@
   "Turn stopped.": "Tour arrêté.",
   "Turn timed out.": "Le délai du tour a expiré.",
   "Turn {n}: {title}": "Tour {n} : {title}",
+  "Turning this off removes the Bot from teammates’ group chats and it stops replying in their direct chats.": "Si vous le désactivez, le Bot quitte les discussions de groupe de vos coéquipiers et ne répond plus dans leurs discussions directes.",
   "Turns from Bots and tasks and shared-skill mutations appear here as activity occurs.": "Les tours des Bots et des tâches ainsi que les modifications des compétences partagées apparaissent ici au fil de l’activité.",
   "Two-factor authentication": "Double authentification",
   "Two-factor authentication is off": "La double authentification est désactivée",

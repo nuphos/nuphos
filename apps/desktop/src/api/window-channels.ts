@@ -48,7 +48,7 @@ export type WindowChannelsApi = {
       public?: boolean
     },
   ): Promise<{ sessionId: string; title: string; avatar: string; avatarBackground?: string }>
-  agentGetTeamDirectory(teamId: string, query?: string): Promise<{ members: TeamDirectoryMember[] }>
+  agentGetTeamDirectory(teamId: string): Promise<{ members: TeamDirectoryMember[] }>
   agentSetBotPublic(
     sessionId: string,
     teamId: string,

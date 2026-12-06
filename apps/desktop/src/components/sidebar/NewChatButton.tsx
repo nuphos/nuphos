@@ -187,7 +187,7 @@ function NewBotForm({
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [coordinate, setCoordinate] = useState(false)
-  // Teammates may add a new Bot to their chats unless its maker says otherwise.
+  // A new Bot is private until its maker makes it public.
   const [isPublic, setIsPublic] = useState(false)
   const [createdBot, setCreatedBot] = useState<{
     sessionId: string

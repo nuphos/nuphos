@@ -135,11 +135,8 @@ export function startBotOnboarding(
 /** The team's people and the Bots the viewer may bring into a chat: their public ones and the viewer's own (#5683). */
 export async function getTeamDirectory(
   teamId: string,
-  query = '',
 ): Promise<{ members: TeamDirectoryMember[] }> {
-  const search = query ? `&q=${encodeURIComponent(query)}` : ''
-
-  return callJson('GET', `/agent/team-directory${teamQuery(teamId)}${search}`)
+  return callJson('GET', `/agent/team-directory${teamQuery(teamId)}`)
 }
 
 /** The owner makes a Bot public, or private again. */
