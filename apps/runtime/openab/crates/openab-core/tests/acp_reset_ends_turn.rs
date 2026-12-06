@@ -126,7 +126,8 @@ async fn resetting_an_idle_session_ends_the_agent_at_once() {
     );
 }
 
-/// Stop asks the agent to cancel; one that ignores it must not keep working for good.
+/// Stop asks the agent to cancel; one that ignores it must not keep working for good, even when
+/// the caller keeps repeating Stop until the turn ends, as the host's does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stop_the_agent_ignores_ends_it_after_a_grace() {
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -153,6 +154,7 @@ async fn a_stop_the_agent_ignores_ends_it_after_a_grace() {
     pool.cancel_session("acp:session").await.expect("stop");
     pool.cleanup_idle(3600).await;
     tokio::time::sleep(Duration::from_secs(5)).await;
+    pool.cancel_session("acp:session").await.expect("stop again");
     pool.cleanup_idle(3600).await;
     assert!(
         alive(&agent) && alive(&tool),
@@ -161,6 +163,7 @@ async fn a_stop_the_agent_ignores_ends_it_after_a_grace() {
 
     let deadline = std::time::Instant::now() + Duration::from_secs(70);
     while (alive(&agent) || alive(&tool)) && std::time::Instant::now() < deadline {
+        pool.cancel_session("acp:session").await.ok();
         pool.cleanup_idle(3600).await;
         tokio::time::sleep(Duration::from_secs(1)).await;
     }

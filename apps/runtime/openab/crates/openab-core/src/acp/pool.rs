@@ -69,6 +69,9 @@ struct PoolState {
     /// When Stop was last asked for a thread, including while its session was
     /// still opening and there was nothing yet to send the cancel to.
     stopped_at: HashMap<String, std::time::Instant>,
+    /// When Stop was first asked during a thread's current turn. A caller that repeats Stop
+    /// moves `stopped_at` on every call, so the grace after an ignored Stop counts from here.
+    stop_began: HashMap<String, std::time::Instant>,
     /// Per-session working directory overrides (from control directives).
     /// thread_key → canonical workspace path.
     session_workdirs: HashMap<String, String>,
@@ -443,6 +446,7 @@ fn purge_session_entries(state: &mut PoolState, key: &str) {
     state.suspended.remove(key);
     state.persisted.remove(key);
     state.stopped_at.remove(key);
+    state.stop_began.remove(key);
     // Do NOT remove the creating gate: it is concurrency control, not session
     // state. Removing it while a holder still owns the old gate Arc would let
     // a concurrent get_or_create mint a fresh gate and run two creations for
@@ -761,6 +765,7 @@ impl SessionPool {
                 suspended,
                 creating: HashMap::new(),
                 stopped_at: HashMap::new(),
+                stop_began: HashMap::new(),
                 session_workdirs,
                 session_mcp_servers: HashMap::new(),
                 session_meta: HashMap::new(),
@@ -1783,9 +1788,15 @@ impl SessionPool {
     pub async fn cancel_session(&self, thread_id: &str) -> Result<()> {
         let (stdin, session_id) = {
             let mut state = self.state.write().await;
-            state
-                .stopped_at
-                .insert(thread_id.to_string(), std::time::Instant::now());
+            let now = std::time::Instant::now();
+            state.stopped_at.insert(thread_id.to_string(), now);
+            let turn_age = state.activity.get(thread_id).map(|activity| activity.age());
+            if let Some(age) = turn_age {
+                let turn_began = now.checked_sub(age).unwrap_or(now);
+                if state.stop_began.get(thread_id).is_none_or(|at| *at < turn_began) {
+                    state.stop_began.insert(thread_id.to_string(), now);
+                }
+            }
             if let Some(activity) = state.activity.get(thread_id) {
                 if activity.in_flight() || activity.execution.snapshot()["state"] == "active" {
                     activity.execution.operation("cancelling");
@@ -1886,7 +1897,7 @@ impl SessionPool {
                 state.activity.clone(),
                 state.cancel_handles.clone(),
                 state.pgids.clone(),
-                state.stopped_at.clone(),
+                state.stop_began.clone(),
             )
         };
 
@@ -2140,6 +2151,7 @@ mod tests {
             persisted: HashMap::new(),
             creating: HashMap::new(),
             stopped_at: HashMap::new(),
+            stop_began: HashMap::new(),
             session_workdirs: HashMap::new(),
             session_mcp_servers: HashMap::new(),
             session_meta: HashMap::new(),
@@ -2870,6 +2882,7 @@ mod tests {
             ]),
             creating: HashMap::from([("hung".to_string(), Arc::new(Mutex::new(())))]),
             stopped_at: HashMap::new(),
+            stop_began: HashMap::new(),
             session_workdirs: HashMap::from([("hung".to_string(), "/tmp/ws".to_string())]),
             session_mcp_servers: HashMap::from([(
                 "hung".to_string(),
