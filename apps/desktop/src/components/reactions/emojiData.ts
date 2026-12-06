@@ -101,6 +101,10 @@ export function emojiLocale(appLocale: Locale): string {
   return LOADERS[appLocale].locale
 }
 
+// The newest emoji the backend takes as a reaction: it checks each against
+// `\p{RGI_Emoji}`, which knows Emoji 17 and not the 18 emojibase already has.
+const NEWEST_ACCEPTED_VERSION = 17
+
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** Emojibase data in the shape the picker takes, as frimousse builds it from its CDN. */
@@ -121,7 +125,7 @@ export function toEmojiData(locale: string, raw: RawEmoji[], messages: RawMessag
       .filter((group) => group.key !== 'component')
       .map((group) => ({ index: group.order, label: capitalize(group.message) })),
     emojis: raw.flatMap((emoji) =>
-      emoji.group === undefined
+      emoji.group === undefined || emoji.version > NEWEST_ACCEPTED_VERSION
         ? []
         : [
             {

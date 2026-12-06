@@ -36,3 +36,25 @@ test('emojibase data is shaped as the picker takes it, without skin tone choices
   assert.equal(thumbs?.countryFlag, undefined)
   assert.ok(data.emojis.length > 1800)
 })
+
+test('the picker offers only emoji the backend accepts as a reaction', () => {
+  // The backend's check, from normalizeReactionEmoji in apps/backend/src/lib/agent/db/message-reactions.ts.
+  const rgi = /^\p{RGI_Emoji}$/v
+  const accepted = (emoji: string) => rgi.test(emoji) || rgi.test(`${emoji}️`)
+  const offered = new Set(
+    toEmojiData(
+      'en',
+      read('emojibase-data/en/data.json'),
+      read('emojibase-data/en/messages.json'),
+    ).emojis.map((emoji) => emoji.emoji),
+  )
+
+  assert.deepEqual(
+    [...offered].filter((emoji) => !accepted(emoji)),
+    [],
+  )
+  // Emoji 18, which the backend refuses, is left out; Emoji 17 stays.
+  for (const emoji of ['🫫', '🫹', '🫺', '🫌', '🫝', '🛙', '🪋', '🪌', '🪍'])
+    assert.ok(!offered.has(emoji), emoji)
+  assert.ok(offered.has('🫪'))
+})
