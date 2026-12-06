@@ -1,4 +1,4 @@
-// #5926: the Grok Bot import asks for no runtime, so "Choose ZIP and preview" never greys out
+// #5926: the Grok Bot import asks for no runtime, so "Choose ZIP…" never greys out
 // because no computer can run, whatever computers the person has.
 import { randomUUID } from 'node:crypto'
 
@@ -38,7 +38,7 @@ export const botImportRuntimeScenarios: Scenario[] = [
         await page.getByRole('menuitem', { name: 'New Bot' }).click()
         await page.getByRole('button', { name: 'Import from Grok Bot…' }).click()
         const dialog = page.getByRole('dialog', { name: 'Import from Grok Bot' })
-        const choose = dialog.getByRole('button', { name: 'Choose ZIP and preview' })
+        const choose = dialog.getByRole('button', { name: 'Choose ZIP…' })
 
         must(
           (await dialog.getByRole('button', { name: /^Runtime: / }).count()) === 0,

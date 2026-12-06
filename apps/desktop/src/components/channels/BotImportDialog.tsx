@@ -1,11 +1,17 @@
+import { MoreHorizontal } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
 import { t } from '../../i18n'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
+import { Switch } from '../ui/Switch'
+import { useBotRuntimeCard } from './BotImportRuntime'
+import { ipcErrorMessage } from './botTemplates'
 import { SetupReview } from './BotImportSetupReview'
 import { BotImportGuide } from './BotImportGuide'
+import { BotImportResults } from './BotImportResults'
 
 import type { BotImportPreview, BotImportTarget } from '../../api/bot-import-types'
 
@@ -27,6 +33,7 @@ export function BotImportDialog({
   const [error, setError] = useState('')
   const [result, setResult] = useState(false)
   const server = new URL(window.api.apiUrlSync()).host
+  const runtime = useBotRuntimeCard(teamId)
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
@@ -34,7 +41,7 @@ export function BotImportDialog({
     try {
       await action()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('Import could not finish. Try again.'))
+      setError(ipcErrorMessage(cause, t('Import could not finish. Try again.')))
     } finally {
       setBusy(false)
     }
@@ -76,27 +83,32 @@ export function BotImportDialog({
           )}
         </p>
         {error && (
-          <p role="alert" className="rounded-lg border border-status-danger p-3 text-status-danger">
-            {error}
-          </p>
-        )}
-        {preview && target && (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                setPreview(await api.agentGetBotImportStatus(target, preview.id))
-                setResult(true)
-              })
-            }
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-status-danger p-3"
           >
-            {t('Refresh import status')}
-          </Button>
+            <div className="min-w-0 flex-1">
+              {!preview && (
+                <p className="font-medium text-status-danger">{t("Couldn't read the ZIP")}</p>
+              )}
+              <p className={preview ? 'text-status-danger' : 'text-secondary'}>{error}</p>
+            </div>
+            {!preview && (
+              <Button
+                variant="secondary"
+                disabled={busy || runtime.blocked}
+                onClick={() => void choose()}
+              >
+                {t('Try again')}
+              </Button>
+            )}
+          </div>
         )}
         {!preview && (
           <BotImportGuide
             busy={busy}
+            blocked={runtime.blocked}
+            runtime={runtime.card}
             server={server}
             onSave={() => void run(() => api.agentSaveGrokExportSkill())}
             onChoose={() => void choose()}
@@ -106,9 +118,6 @@ export function BotImportDialog({
           <>
             <div className="rounded-lg border border-line-control p-3">
               <p className="font-medium">{t('Review before importing')}</p>
-              <p className="text-secondary">
-                {server} · {target?.runtimeId}
-              </p>
               <p className="text-xs text-tertiary">
                 {t(
                   'Previously completed items are kept. Retry finishes incomplete items; creating another copy is a separate choice.',
@@ -137,8 +146,14 @@ export function BotImportDialog({
                     />
                   )}
                   <p className="text-secondary">
-                    {bot.skills.length} {t('skills')} · {bot.memories.length} {t('memories')} ·{' '}
-                    {bot.files.length} {t('files')}
+                    {[
+                      [bot.skills.length, t('skills')],
+                      [bot.memories.length, t('memories')],
+                      [bot.files.length, t('files')],
+                    ]
+                      .filter(([count]) => count !== 0)
+                      .map(([count, label]) => `${String(count)} ${String(label)}`)
+                      .join(' · ') || t('Instructions only')}
                   </p>
                   {bot.skills.length > 0 && (
                     <p className="text-xs text-tertiary">
@@ -184,97 +199,75 @@ export function BotImportDialog({
                 </SetupReview>
               ))}
             </div>
-            <label className="flex items-start gap-2 rounded-lg border border-line-control p-3">
-              <input
-                type="checkbox"
-                checked={enableSchedules}
-                onChange={(event) => setEnableSchedules(event.target.checked)}
-                disabled={busy}
-              />
-              <span>
-                {t(
-                  'I confirm: enable the supported schedules marked active in this preview. They can run automatically on the destination runtime. Leave unchecked to create schedules disabled.',
-                )}
-              </span>
-            </label>
-            <div className="flex flex-wrap gap-2">
+            {[...preview.manifest.bots, ...preview.manifest.chats].some(
+              (setup) => setup.schedules.length > 0,
+            ) && (
+              <div className="flex items-start gap-3 rounded-lg border border-line-control p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{t('Turn on schedules')}</p>
+                  <p className="text-secondary">
+                    {t(
+                      'Schedules marked active in this preview can run on their own. Left off, they are created disabled.',
+                    )}
+                  </p>
+                </div>
+                <Switch
+                  checked={enableSchedules}
+                  onChange={setEnableSchedules}
+                  disabled={busy}
+                  label={t('Turn on schedules')}
+                />
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2">
+              <Menu>
+                <MenuTrigger
+                  aria-label={t('More actions')}
+                  disabled={busy}
+                  render={<Button variant="ghost" size="icon-sm" />}
+                >
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </MenuTrigger>
+                <MenuContent>
+                  <MenuItem
+                    onClick={() => {
+                      setPreview(null)
+                      setTarget(null)
+                    }}
+                  >
+                    {t('Choose another file')}
+                  </MenuItem>
+                  <MenuItem onClick={() => void choose(true)}>{t('Create another copy…')}</MenuItem>
+                </MenuContent>
+              </Menu>
               <Button
                 disabled={busy || botKeys.length + chatKeys.length === 0}
                 onClick={() => void apply()}
               >
-                {busy ? t('Importing…') : t('Import selected')}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  setPreview(null)
-                  setTarget(null)
-                }}
-              >
-                {t('Choose another file')}
-              </Button>
-              <Button variant="ghost" disabled={busy} onClick={() => void choose(true)}>
-                {t('Create another copy…')}
+                {busy
+                  ? t('Importing…')
+                  : t('Import {n} selected', { n: botKeys.length + chatKeys.length })}
               </Button>
             </div>
           </>
         )}
         {preview && result && (
-          <>
-            <h3 className="font-medium">{t('Import results')}</h3>
-            {preview.running && (
-              <p className="text-secondary">
-                {t('Import is still running. Refresh to see the latest results.')}
-              </p>
-            )}
-            <div className="max-h-[50vh] space-y-3 overflow-y-auto">
-              {preview.items
-                .filter((item) => (item.kind === 'bot' ? botKeys : chatKeys).includes(item.key))
-                .map((item) => (
-                  <section
-                    key={`${item.kind}:${item.key}`}
-                    className="space-y-1 rounded-lg border border-line-control p-3"
-                  >
-                    <p className="font-medium">
-                      {
-                        preview.manifest[item.kind === 'bot' ? 'bots' : 'chats'].find(
-                          (setup) => setup.key === item.key,
-                        )?.name
-                      }{' '}
-                      · {item.state === 'applied' ? t('Created') : t('Needs attention')}
-                    </p>
-                    {item.error && <p className="text-status-danger">{item.error}</p>}
-                    {item.warnings.map((warning, index) => (
-                      <p className="text-secondary" key={index}>
-                        {warning}
-                      </p>
-                    ))}
-                    {item.state === 'applied' && (
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          onClose()
-                          onOpen(item.privateChatId ?? item.sessionId)
-                        }}
-                      >
-                        {t('Open')}
-                      </Button>
-                    )}
-                  </section>
-                ))}
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                disabled={busy || preview.running}
-                onClick={() => void apply()}
-              >
-                {t('Retry incomplete items')}
-              </Button>
-              <Button onClick={onClose}>{t('Done')}</Button>
-            </div>
-          </>
+          <BotImportResults
+            preview={preview}
+            keys={{ bot: botKeys, chat: chatKeys }}
+            busy={busy}
+            onRefresh={() =>
+              void run(async () => {
+                if (target) setPreview(await api.agentGetBotImportStatus(target, preview.id))
+              })
+            }
+            onRetry={() => void apply()}
+            onOpen={(id) => {
+              onClose()
+              onOpen(id)
+            }}
+            onDone={onClose}
+          />
         )}
       </div>
     </Modal>

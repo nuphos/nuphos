@@ -50,6 +50,10 @@ mock.module('../../api', () => ({
     agentSetConversationAvatar: () => Promise.resolve(),
   },
 }))
+// Where the Bot runs is not what these tests are about.
+mock.module('./BotImportRuntime', () => ({
+  useBotRuntimeCard: () => ({ blocked: false, card: null }),
+}))
 mock.module('./botTemplates', () => ({
   useBotTemplates: () => ({
     data: [

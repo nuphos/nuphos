@@ -9,6 +9,7 @@ import { BotAvatarImage } from '../agent/BotAvatarImage'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
 
+import { useBotRuntimeCard } from './BotImportRuntime'
 import { ipcErrorMessage, useBotTemplates } from './botTemplates'
 import { loadChannelAhead } from './useChannel'
 
@@ -34,6 +35,7 @@ export function BotTemplateDialog({
   const running = useRef(false)
   const templates = useBotTemplates()
   const card = templates.data?.find((entry) => entry.id === template.id)
+  const runtime = useBotRuntimeCard(teamId)
 
   async function add() {
     if (!card || running.current) return
@@ -151,13 +153,14 @@ export function BotTemplateDialog({
                 </p>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-3">
+              {runtime.card}
               {error && (
                 <p role="alert" className="text-status-danger">
                   {error}
                 </p>
               )}
-              <Button disabled={busy} onClick={() => void add()}>
+              <Button disabled={busy || runtime.blocked} onClick={() => void add()}>
                 {buttonLabel}
               </Button>
             </div>
