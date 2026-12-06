@@ -122,7 +122,7 @@ internal fun OnboardingConnectorActions(
     /** Back from the browser: a sign-in still pending once its return had time to arrive was closed without one. */
     suspend fun settlePersonal() {
         lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-        if (withTimeoutOrNull(1500) { snapshotFlow { connectors.personalPending == null }.first { it } } == null) connectors.cancelPersonal()
+        connectors.settlePersonal()
     }
 
     /**

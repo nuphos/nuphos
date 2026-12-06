@@ -45,6 +45,8 @@ class ConnectorsStore(
     var personalPending: PersonalPending? by mutableStateOf(personalStorage?.read()); private set
     /** The last personal sign-in's end, until [consumePersonalOutcome]. */
     var personalOutcome: PersonalOutcome? by mutableStateOf(null); private set
+    /** An unrelated return arrived since [startPersonal]: the sign-in is still up in the browser, not abandoned. */
+    private var personalReturnIgnored = false
     private var personalStarting: String? by mutableStateOf(null)
     private var personalCompleting: String? by mutableStateOf(null)
     /** The provider whose personal sign-in is underway, one at a time as iOS. */
@@ -196,6 +198,7 @@ class ConnectorsStore(
     suspend fun startPersonal(provider: String, teamId: String): String? {
         if (connectingPersonal != null) return null
         personalOutcome = null
+        personalReturnIgnored = false
         personalStarting = provider
         try {
             val response = try {
@@ -225,6 +228,10 @@ class ConnectorsStore(
         val value = clearPersonal() ?: return
         personalOutcome = PersonalOutcome(value.teamId, value.provider, message?.let(PersonalSignIn::Failed) ?: PersonalSignIn.Cancelled)
     }
+    /** Back from the browser: a sign-in still pending once its return had time to arrive was closed without one, unless an unrelated return was ignored meanwhile. */
+    suspend fun settlePersonal() {
+        if (withTimeoutOrNull(1500) { snapshotFlow { personalPending == null }.first { it } } == null && !personalReturnIgnored) cancelPersonal()
+    }
     fun consumePersonalOutcome() { personalOutcome = null }
     /**
      * The member's own sign-in from start to end, as iOS `ConnectorsStore.connectPersonal`, for a
@@ -237,7 +244,7 @@ class ConnectorsStore(
             try { open(url) } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 cancelPersonal(Words(R.string.connectors_browser_failed))
             }
-            if (withTimeoutOrNull(1500) { snapshotFlow { personalPending == null }.first { it } } == null) cancelPersonal()
+            settlePersonal()
             // A return is cleared before its claim ends; its outcome comes after.
             snapshotFlow { connectingPersonal }.first { it == null }
         }
@@ -254,7 +261,7 @@ class ConnectorsStore(
         if (!PersonalCredentialCallback.isUri(uri)) return
         val query = PersonalCredentialCallback.query(uri) ?: return
         val pending = personalPending ?: return
-        if (query["provider"] != pending.provider || query["state"] != pending.state) return
+        if (query["provider"] != pending.provider || query["state"] != pending.state) { personalReturnIgnored = true; return }
         // Consume once before `complete`; a replayed return finds nothing pending.
         val value = clearPersonal() ?: return
         fun end(result: PersonalSignIn) { personalOutcome = PersonalOutcome(value.teamId, value.provider, result) }

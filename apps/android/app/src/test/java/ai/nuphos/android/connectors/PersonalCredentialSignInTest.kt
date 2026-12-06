@@ -53,8 +53,6 @@ class PersonalCredentialSignInTest {
     private fun render(value: JsonValue): String =
         (value as JsonValue.Obj).value.entries.sortedBy { it.key }.joinToString(",", "{", "}") { "${it.key}=${it.value.stringValue}" }
 
-    private fun mismatch() = PersonalSignIn.Failed("The provider came back with a mismatched request. Please try again.")
-
     /** Starts, then the return reaches the store with no screen involved, as Home hands it over. */
     private suspend fun signIn(returnUri: String): PersonalSignIn? {
         assertEquals("https://accounts.example/o/oauth2/auth?x=1", store.startPersonal("gmail", "team1"))
@@ -147,6 +145,21 @@ class PersonalCredentialSignInTest {
         store.handlePersonalCallback("nuphos://personal-credential?provider=gmail&state=s1&code=c1")
         assertEquals(PersonalSignIn.Saved, store.personalOutcome?.result)
         assertEquals(1, calls.count { it.contains("/complete") })
+    }
+
+    @Test fun aSignInStaysUpAfterAnUnrelatedReturnResumedTheApp() = runTest {
+        store.startPersonal("gmail", "team1")
+        store.handlePersonalCallback("nuphos://personal-credential?provider=gmail&state=other&code=x")
+        store.settlePersonal()
+        assertNull(store.personalOutcome)
+        assertEquals("s1", store.personalPending?.state)
+    }
+
+    @Test fun aSignInWithNoReturnAtAllIsCancelledOnceTheAppIsBack() = runTest {
+        store.startPersonal("gmail", "team1")
+        store.settlePersonal()
+        assertEquals(PersonalSignIn.Cancelled, store.personalOutcome?.result)
+        assertNull(store.personalPending)
     }
 
     @Test fun aReturnForAnotherStateIsIgnored() = runTest {

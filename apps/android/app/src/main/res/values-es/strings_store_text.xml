@@ -13,7 +13,6 @@
     <string name="storetext_connectors_auth_other_team">La autorización pertenece a otro equipo o ya no está permitida.</string>
     <string name="storetext_connectors_auth_missing">La autorización volvió, pero falta el conector esperado. Actualiza y revisa los conectores.</string>
     <string name="storetext_connectors_auth_unconfirmed">No se pudo confirmar la autorización. Actualiza y revisa los conectores antes de volver a empezar.</string>
-    <string name="storetext_personal_credential_mismatch">El proveedor devolvió una solicitud que no coincide. Inténtalo de nuevo.</string>
     <string name="storetext_personal_credential_no_code">El proveedor no devolvió ningún código de confirmación. Inténtalo de nuevo.</string>
     <string name="storetext_connectors_linked_slack">Canales de Slack vinculados</string>
     <plurals name="storetext_connectors_linked_channels">
