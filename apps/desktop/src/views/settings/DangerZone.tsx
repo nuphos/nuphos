@@ -46,14 +46,9 @@ export function DangerZone({
           <div className="text-[13px] font-medium text-main">
             {canDelete ? t('Delete team') : t('Leave team')}
           </div>
-          {/* The 30-day retention/recovery copy states the announced policy;
-              the purge job + support recovery/export that back it are not built
-              yet. Keep this wording in sync when that ships. */}
           <div className="mt-0.5 text-[12.5px] leading-relaxed text-tertiary">
             {canDelete
-              ? t(
-                  'Deletes this team for every member. Data is kept for 30 days, then permanently destroyed.',
-                )
+              ? t('Deletes this team for every member.')
               : t("You'll lose access until someone invites you back.")}
           </div>
         </div>
@@ -72,10 +67,9 @@ export function DangerZone({
         title={canDelete ? t('Delete team') : t('Leave team')}
         description={
           canDelete
-            ? t(
-                'Delete {name}? The team is removed for every member. Its data is kept for 30 days, then permanently destroyed — within that window you can contact support to recover or export it.',
-                { name: teamName },
-              )
+            ? t('Delete {name}? The team is removed for every member and they lose access to it.', {
+                name: teamName,
+              })
             : t(
                 "Leave {name}? You'll lose access to this team until someone invites you back. Computers you share here stop being shared, so teammates' chats on them stop working, and the computers you added from Nuphos here go to the team owner.",
                 { name: teamName },
