@@ -976,7 +976,7 @@
   "Confirm your sign-in and the account to connect.": "Konfirmasi login Anda dan akun yang akan dihubungkan.",
   "Connect": "Hubungkan",
   "Connect Claude Code or Codex to start working.": "Hubungkan Claude Code atau Codex untuk mulai bekerja.",
-  "Connect Figma through Composio to read design files, rendered frames and comments. The connection is read-only. Access starts with the authorizing member only.": "Hubungkan Figma melalui Composio untuk membaca file desain, frame yang dirender, dan komentar. Koneksi ini hanya-baca. Awalnya hanya anggota yang memberi otorisasi yang memiliki akses.",
+  "Connect Figma through Composio to read design files, rendered frames and comments, and to write in comment threads. It cannot change the designs themselves. Access starts with the authorizing member only.": "Hubungkan Figma melalui Composio untuk membaca file desain, frame yang dirender, dan komentar, serta menulis di utas komentar. Koneksi ini tidak dapat mengubah desainnya sendiri. Awalnya hanya anggota yang memberi otorisasi yang memiliki akses.",
   "Connect GitHub": "Hubungkan GitHub",
   "Connect Lark first, then add the bot to a group.": "Hubungkan Lark terlebih dahulu, lalu tambahkan bot ke grup.",
   "Connect Nuphos to your code, data, cloud, and everyday tools.": "Hubungkan Nuphos ke kode, data, cloud, dan alat sehari-hari Anda.",
