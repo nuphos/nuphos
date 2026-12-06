@@ -4,24 +4,31 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,8 +44,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +61,7 @@ import ai.nuphos.android.ui.LocalAuthSession
 internal sealed interface ProviderOptions {
     data object Loading : ProviderOptions
     data object Failed : ProviderOptions
-    data class Ready(val providers: List<NuphosWeb.Provider>) : ProviderOptions
+    data class Ready(val options: NuphosWeb.SocialOptions) : ProviderOptions
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -65,7 +70,7 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
     /** Back to the welcome the form came from; without it, adding an account goes back to the current one. */
     onBack: (() -> Unit)? = null,
-    loadProviders: suspend () -> List<NuphosWeb.Provider> = { withContext(Dispatchers.IO) { NuphosWeb.availableProviders() } },
+    loadProviders: suspend () -> NuphosWeb.SocialOptions = { withContext(Dispatchers.IO) { NuphosWeb.availableProviders() } },
 ) {
     val auth = LocalAuthSession.current
     val activity = LocalActivity.current
@@ -85,17 +90,8 @@ fun LoginScreen(
     }
     LaunchedEffect(origin) { refresh() }
     val busy = auth.state is AuthSession.State.SigningIn
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), Color.Transparent),
-                        radius = 900f,
-                    ),
-                ),
-        )
+    val palette = loginPalette()
+    Box(modifier.fillMaxSize().background(palette.canvas)) {
         val challenge = auth.mfaChallenge
         val back = onBack ?: if (auth.addingFrom != null) auth::cancelAddAccount else null
         if (challenge != null) MfaLoginContent(auth) else key(origin) {
@@ -107,49 +103,76 @@ fun LoginScreen(
                 onCancel = auth::cancelCredentialSignIn,
                 onDismissError = auth::dismissSignInError,
                 header = {
-                    Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(painterResource(R.drawable.nuphos_lockup), contentDescription = stringResource(R.string.app_name), modifier = Modifier.height(48.dp))
-                        TextButton(onClick = { showServer = true }, enabled = !busy) {
-                            Text(if (ai.nuphos.android.data.BackendOrigin.isCloud(origin)) stringResource(R.string.shell_server_cloud_settings)
-                                else stringResource(R.string.shell_server_custom_settings, origin))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                        if (auth.savedAccounts.isNotEmpty()) {
-                            Spacer(Modifier.height(16.dp))
-                            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
-                                ai.nuphos.android.ui.profile.SavedAccountsList(auth, allowAdding = false)
+                    Box(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(top = LoginMetrics.ToolbarInset + LoginMetrics.HeaderTop), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(painterResource(R.drawable.nuphos_lockup), contentDescription = stringResource(R.string.app_name), modifier = Modifier.height(LoginMetrics.LogoHeight))
+                            Spacer(Modifier.height(8.dp))
+                            Text(stringResource(R.string.welcome_body), style = LoginText.Subheadline,
+                                color = palette.body, textAlign = TextAlign.Center)
+                            if (auth.savedAccounts.isNotEmpty()) {
+                                Spacer(Modifier.height(LoginMetrics.SectionSpacing))
+                                Surface(shape = RoundedCornerShape(16.dp), color = palette.surface) {
+                                    ai.nuphos.android.ui.profile.SavedAccountsList(auth, allowAdding = false)
+                                }
                             }
                         }
                     }
                 },
                 alternatives = {
                     when (val current = options) {
-                        ProviderOptions.Loading -> Unit
+                        ProviderOptions.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = LoginMetrics.TouchTarget), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = palette.heading)
+                        }
                         ProviderOptions.Failed -> TextButton(onClick = ::refresh, enabled = !busy,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.shell_retry_sign_in_options)) }
-                        is ProviderOptions.Ready -> if (current.providers.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                HorizontalDivider(Modifier.weight(1f))
-                                Text(stringResource(R.string.shell_or), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 12.dp))
-                                HorizontalDivider(Modifier.weight(1f))
+                            colors = ButtonDefaults.textButtonColors(contentColor = palette.label),
+                            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = LoginMetrics.TouchTarget)) {
+                            Text(stringResource(R.string.shell_retry_sign_in_options), style = LoginText.Footnote)
+                        }
+                        is ProviderOptions.Ready -> if (current.options.providers.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(20.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(LoginMetrics.FormSpacing)) {
+                                HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = palette.separator)
+                                Text(stringResource(R.string.shell_or), style = LoginText.Footnote, color = palette.body)
+                                HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = palette.separator)
                             }
-                            current.providers.forEach { provider ->
-                                OutlinedButton(
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { current.options.providers.forEach { provider ->
+                                // As on iOS: filled buttons with the provider's mark; SSO is named by the server.
+                                Button(
                                     onClick = { activity?.let { auth.signIn(it, provider) } },
                                     enabled = !busy && activity != null,
-                                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                                ) { Text(stringResource(R.string.shell_continue_with, provider.title), style = MaterialTheme.typography.titleMedium) }
-                            }
+                                    shape = LoginMetrics.ButtonShape,
+                                    // iOS: the native Apple button is white on dark and black on light; Google and SSO are the ink button.
+                                    colors = if (provider == NuphosWeb.Provider.Apple)
+                                        palette.filledButton(if (palette.dark) Color.White else Color.Black, if (palette.dark) Color.Black else Color.White)
+                                    else palette.filledButton(),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = if (provider == NuphosWeb.Provider.Oidc) LoginMetrics.PrimaryHeight else LoginMetrics.SocialHeight),
+                                ) {
+                                    Icon(when (provider) {
+                                        NuphosWeb.Provider.Apple -> painterResource(R.drawable.login_apple)
+                                        NuphosWeb.Provider.Google -> painterResource(R.drawable.login_google)
+                                        NuphosWeb.Provider.Oidc -> rememberVectorPainter(Icons.Outlined.VpnKey)
+                                    }, contentDescription = null, modifier = Modifier.size(when (provider) {
+                                        NuphosWeb.Provider.Google -> 16.dp
+                                        NuphosWeb.Provider.Oidc -> 20.dp
+                                        NuphosWeb.Provider.Apple -> 18.dp
+                                    }))
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(if (provider == NuphosWeb.Provider.Apple) stringResource(R.string.shell_continue_with_apple)
+                                        else stringResource(R.string.shell_continue_with,
+                                            if (provider == NuphosWeb.Provider.Oidc) current.options.oidcName else provider.title),
+                                        style = if (provider == NuphosWeb.Provider.Apple) LoginText.Button.copy(fontSize = 17.sp, lineHeight = 22.sp) else LoginText.Button)
+                                }
+                            } }
                         }
                     }
                 },
             )
         }
-        if (challenge == null && back != null) IconButton(onClick = back, enabled = !busy, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 8.dp)) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chats_back))
+        if (challenge == null) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = LoginMetrics.ToolbarMargin),
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            if (back != null) LoginToolbarButton(R.drawable.login_chevron_left, stringResource(R.string.chats_back), !busy, back) else Spacer(Modifier)
+            LoginToolbarButton(R.drawable.login_settings, stringResource(R.string.shell_server_settings), !busy, { showServer = true })
         }
         if (showServer && !busy) ServerSettings(origin, auth::selectServer, onDismiss = { showServer = false })
     }

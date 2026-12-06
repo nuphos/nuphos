@@ -22,14 +22,13 @@
 
     <!-- Login -->
     <string name="shell_server_settings">Server settings</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · Server settings</string>
-    <string name="shell_server_custom_settings">%1$s · Server settings</string>
     <string name="shell_server_body">Use Nuphos Cloud, or enter the HTTPS address of your self-hosted backend.</string>
     <string name="shell_server_address">Server address</string>
     <string name="shell_use_nuphos_cloud">Use Nuphos Cloud</string>
     <string name="shell_server_save_failed">Could not save the server. Please try again.</string>
     <string name="shell_retry_sign_in_options">Retry sign-in options</string>
     <string name="shell_or">or</string>
+    <string name="shell_continue_with_apple">Continue with Apple</string>
     <string name="shell_continue_with">Continue with %1$s</string>
     <string name="shell_two_factor_title">Two-factor authentication</string>
     <string name="shell_two_factor_body">Enter the 6-digit code from your authenticator app.</string>
