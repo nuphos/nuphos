@@ -27,10 +27,13 @@ test('Model settings is "Paramètres du modèle" on Desktop and iOS', () => {
   assert.equal(iosFr('Model settings'), 'Paramètres du modèle')
 })
 
-test('a runtime is an "environnement d’exécution" in iOS sentences, as on Android', () => {
+test('a runtime is an "environnement d’exécution" in iOS sentences', () => {
   assert.equal(iosFr('No runtimes'), 'Aucun environnement d’exécution')
   assert.equal(iosFr('Runtime setup'), 'Configuration de l’environnement d’exécution')
-  assert.equal(iosFr('Runtime status unavailable'), 'État de l’environnement d’exécution indisponible')
+  assert.equal(
+    iosFr('Runtime status unavailable'),
+    'État de l’environnement d’exécution indisponible',
+  )
 })
 
 test('"Answer {n} more" reads "Encore {n} à répondre" on Android too', () => {
@@ -38,6 +41,7 @@ test('"Answer {n} more" reads "Encore {n} à répondre" on Android too', () => {
     /<plurals name="chats_question_answer_more">([\s\S]*?)<\/plurals>/,
   )?.[1]
   const items = [...(plurals ?? '').matchAll(/<item quantity="\w+">([^<]*)</g)].map((m) => m[1])
+
   assert.ok(items.length > 0)
   for (const item of items) assert.equal(item, 'Encore %1$d à répondre')
 })
