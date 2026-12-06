@@ -190,6 +190,7 @@
   "GET /agent-sessions/:sessionId/teams/:teamId/mcp": "user",
   "GET /agent-sessions/:sessionId/teams/:teamId/mcp-servers/:serverId": "user",
   "GET /agent-sessions/:sessionId/teams/:teamId/mcp-tools": "user",
+  "GET /agent-sessions/:sessionId/teams/:teamId/personal-credentials/:provider/token": "user",
   "GET /agent-sessions/:sessionId/teams/:teamId/plaud-accounts/:bindingId/credentials": "user",
   "GET /agent-sessions/:sessionId/teams/:teamId/posthog-integrations/:integrationId/credentials": "user",
   "GET /agent-sessions/:sessionId/teams/:teamId/resend-integrations/:integrationId/credentials": "user",
