@@ -4,10 +4,17 @@ import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
-import { mostConstrainedWindow, quotaNote, quotaWindowLine } from '../../lib/runtimeQuota'
+import {
+  mostConstrainedWindow,
+  quotaLeftPercent,
+  quotaNote,
+  quotaWindowLine,
+  quotaWindowTone,
+} from '../../lib/runtimeQuota'
 
 import { agentDisplayName, agentOffline, agentRunsOn } from './agentPresentation'
-import { STATUS_DOT } from './runtimePresentation'
+import { QUOTA_LABEL_CLASS, STATUS_DOT } from './runtimePresentation'
+import { QuotaBar } from './RuntimeUsageBar'
 import { useRuntimeVaultToken } from './vaultTokens'
 import { atLimitHours } from './weeklyPace'
 
@@ -38,7 +45,8 @@ function limitRuns(peak: readonly MetricPoint[]): { left: number; width: number 
   return runs
 }
 
-/** The busiest plan window as a bar, red and marked Limit once used up; every window on hover. */
+/** The busiest plan window as what is left of it, as runtime details shows it, marked Limit
+ *  once used up; every window on hover. */
 function PlanUsed({ quota, vault }: { quota: RuntimeQuota | undefined; vault: boolean }) {
   const worst = mostConstrainedWindow(quota)
 
@@ -58,9 +66,8 @@ function PlanUsed({ quota, vault }: { quota: RuntimeQuota | undefined; vault: bo
       </span>
     )
   }
-  // Rounded down, so only a used-up window reads Limit.
-  const atLimit = worst.usedPercent >= 100
-  const used = atLimit ? 100 : Math.floor(worst.usedPercent)
+  const left = quotaLeftPercent(worst)
+  const tone = quotaWindowTone(worst)
   const now = new Date()
 
   return (
@@ -70,26 +77,14 @@ function PlanUsed({ quota, vault }: { quota: RuntimeQuota | undefined; vault: bo
       }
       className="flex items-center gap-2 text-[11px]"
     >
-      <span
-        role="progressbar"
-        aria-label={t('Plan used now')}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={used}
-        className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-sunken"
-      >
-        <span
-          className={clsx('block h-full rounded-full', atLimit ? 'bg-error' : 'bg-data-1')}
-          style={{ width: `${String(used)}%` }}
-        />
-      </span>
+      <QuotaBar window={worst} label={t('Plan left now')} className="h-1.5 min-w-0 flex-1" />
       <span
         className={clsx(
           'w-9 shrink-0 text-right tabular-nums',
-          atLimit ? 'text-error' : 'text-main',
+          tone === 'ok' ? 'text-main' : QUOTA_LABEL_CLASS[tone],
         )}
       >
-        {atLimit ? t('Limit') : `${String(used)}%`}
+        {tone === 'exhausted' ? t('Limit') : `${String(left)}%`}
       </span>
     </span>
   )

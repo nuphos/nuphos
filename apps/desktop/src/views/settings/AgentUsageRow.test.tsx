@@ -79,11 +79,12 @@ const row = (q: RuntimeQuota, peak?: ReturnType<typeof hours>) =>
     }),
   )
 
-test('the row shows the busiest window used now and no hours at a limit', async () => {
+test('the row shows what is left of the busiest window, as runtime details does', async () => {
   const { text, fill } = await row(quota, hours([20, 40, 87]))
 
-  assert.equal(fill, '87%')
-  assert.match(text, /87%/u)
+  assert.equal(fill, '13%')
+  assert.match(text, /13%/u)
+  assert.doesNotMatch(text, /87%/u)
   assert.match(text, /–$/u)
 })
 
@@ -94,7 +95,7 @@ test('a window just short of its limit is not shown as used up', async () => {
   }
   const { text } = await row(nearly)
 
-  assert.match(text, /99%/u)
+  assert.match(text, /0%/u)
   assert.doesNotMatch(text, /Limit/u)
 })
 
@@ -105,7 +106,7 @@ test('a used-up window reads Limit, and hours at a limit add up', async () => {
   }
   const { text, fill } = await row(usedUp, hours([60, 100, 100, 80, 100]))
 
-  assert.equal(fill, '100%')
+  assert.equal(fill, '0%')
   assert.match(text, /Limit/u)
   assert.match(text, /3 h$/u)
 })

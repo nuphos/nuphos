@@ -12,7 +12,7 @@ import {
 
 import { QUOTA_FILL_CLASS } from './runtimePresentation'
 
-import type { RuntimeQuota } from '../../types/runtime'
+import type { RuntimeQuota, RuntimeQuotaWindow } from '../../types/runtime'
 
 /** Drains like a battery: full when nothing is spent, empty when the tightest
  *  window is used up. When that window resets sits on its right; every
@@ -24,8 +24,6 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
   const window = mostConstrainedWindow(quota)
 
   if (!window) return null
-  const left = quotaLeftPercent(window)
-  const tone = quotaWindowTone(window)
   const reset = formatResetsIn(window.resetsAt)
   const duration = formatResetsDuration(window.resetsAt)
 
@@ -40,21 +38,12 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
       }
     >
       <span className="flex shrink-0 items-center gap-1.5">
-        <span
-          role="progressbar"
-          aria-label={t('Usage remaining')}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={left}
-          aria-valuetext={[quotaSummary(quota), reset].filter(Boolean).join(' · ') || undefined}
-          // A spent window has no fill left to colour, so its track carries the red.
-          className={`h-1.5 w-10 shrink-0 overflow-hidden rounded-full ${tone === 'exhausted' ? 'bg-error/30' : 'bg-surface-sunken'}`}
-        >
-          <span
-            className={`block h-full rounded-full ${QUOTA_FILL_CLASS[tone]}`}
-            style={{ width: `${String(left)}%` }}
-          />
-        </span>
+        <QuotaBar
+          window={window}
+          label={t('Usage remaining')}
+          valueText={[quotaSummary(quota), reset].filter(Boolean).join(' · ') || undefined}
+          className="h-1.5 w-10 shrink-0"
+        />
         {chip ? (
           duration && (
             <span
@@ -69,6 +58,41 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
         )}
       </span>
     </Tooltip>
+  )
+}
+
+/** One usage window as a bar that drains like a battery, coloured by how much
+ *  is spent. Every quota bar draws it, so they all read the same way. */
+export function QuotaBar({
+  window,
+  label,
+  valueText,
+  className,
+}: {
+  window: RuntimeQuotaWindow
+  label: string
+  valueText?: string
+  className: string
+}) {
+  const left = quotaLeftPercent(window)
+  const tone = quotaWindowTone(window)
+
+  return (
+    <span
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={left}
+      aria-valuetext={valueText}
+      // A spent window has no fill left to colour, so its track carries the red.
+      className={`block overflow-hidden rounded-full ${tone === 'exhausted' ? 'bg-error/30' : 'bg-surface-sunken'} ${className}`}
+    >
+      <span
+        className={`block h-full rounded-full ${QUOTA_FILL_CLASS[tone]}`}
+        style={{ width: `${String(left)}%` }}
+      />
+    </span>
   )
 }
 
