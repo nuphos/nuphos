@@ -120,7 +120,7 @@ try {
   instaboxKill.refuse = true
   await until(
     'the sweep to fail to kill the unused Box',
-    () => backendLog().some((line) => line.includes('agent.box.free_delete_failed')),
+    async () => backendLog().some((line) => line.includes('agent.box.free_delete_failed')),
     3 * 60_000,
   )
   must(
