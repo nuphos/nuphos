@@ -263,9 +263,32 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('archiving cleans Task Triggers i
     }
   })
 
-  test('stops the turn a Task is still running', async () => {
+  test('stops the turns of an archived Task and the thread nested under it', async () => {
+    const parent = randomUUID()
+    const child = randomUUID()
+
+    for (const sessionId of [parent, child])
+      await agentConversations().insertOne({
+        sessionId,
+        ...(sessionId === child && { parentSessionId: parent }),
+        userId: owner,
+        teamId: team,
+        title: 'Fictional',
+        firstMessage: '',
+        messageCount: 0,
+        createdAt: now,
+        lastActiveAt: now,
+      })
+    await setConversationArchived(parent, true, { source: 'user' })
+    stopped.length = 0
+    await stopArchivedTurns([parent])
+    expect(stopped).toHaveLength(2)
+    expect(stopped).toEqual(expect.arrayContaining([parent, child]))
+  })
+
+  test('leaves a turn running when the Task is not archived, as when a participant only hid it', async () => {
     stopped.length = 0
     await stopArchivedTurns([control])
-    expect(stopped).toEqual([control])
+    expect(stopped).toEqual([])
   })
 })
