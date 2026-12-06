@@ -60,7 +60,11 @@ export function botChatRows({
     Boolean(chat.channel) &&
     runtimeTypingIn(bot?.runtimeState, chat.key.replace('agent-session:', ''))
   // A question is the Inbox's and a failure the alert mark's: the preview stays the chat's newest post.
-  const status = activity.kind === 'onboarding' ? <BotStatusLine activity={activity} /> : undefined
+  // Setup is said here only until its chat is opened; after that its questions wait in that chat.
+  const status =
+    activity.kind === 'onboarding' && bot?.conversation.botOnboarding === 'pending' ? (
+      <BotStatusLine activity={activity} />
+    ) : undefined
   const previewNode = status ?? (typing ? <TypingPreview /> : undefined)
   // A Bot with no chat yet is listed by its own session, which has no chat faces: its own face.
   const face: ChannelFace[] | undefined =

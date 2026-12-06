@@ -319,6 +319,24 @@ test('a Bot question stays out of the preview, which keeps the newest post, and 
   }
 })
 
+test('a Bot says "Getting started" only until its setup chat is opened', () => {
+  const chat = { ...item(), key: 'chat', channel: true, preview: 'The newest reply' }
+  const previewNode = (botOnboarding: 'pending' | 'active' | 'completed') =>
+    botChatRows({
+      chat,
+      bot: { conversation: { ...conversation, botOnboarding }, runtimeState: undefined },
+      kids: [],
+      faces: [],
+      teamId: 'team-a',
+      unread: false,
+      openId: undefined,
+    })[0]?.previewNode
+
+  assert.notEqual(previewNode('pending'), undefined)
+  assert.equal(previewNode('active'), undefined)
+  assert.equal(previewNode('completed'), undefined)
+})
+
 test('finishing Bot work restores the latest chat post, never its older Task preview', () => {
   const chat = {
     ...item(),

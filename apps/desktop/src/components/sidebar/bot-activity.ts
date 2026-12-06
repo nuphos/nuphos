@@ -1,4 +1,4 @@
-import { attentionInputRequests } from '../../lib/agentInputRequests.ts'
+import { attentionInputRequests, botIsOnboarding } from '../../lib/agentInputRequests.ts'
 import { chatRowIndicator, runtimeTurnActive } from '../../lib/runtimeExecution.ts'
 import { subAgentState } from '../../lib/subAgentState.ts'
 
@@ -25,10 +25,10 @@ export function activityOf(bot: Run | undefined, kids: Run[]): Activity {
   const busy = kids.find((kid) => runtimeTurnActive(kid.runtimeState))
 
   if (busy) return { kind: 'working', run: busy }
-  // A Bot whose setup chat was never opened says so only while nothing runs: a working Bot shows
-  // it works, and once the chat was opened its setup questions wait there, not in the row.
+  // A Bot still in setup says so only while nothing runs: a working Bot shows it works.
   if (
-    bot?.conversation.botOnboarding === 'pending' &&
+    bot &&
+    botIsOnboarding(bot.conversation) &&
     chatRowIndicator(bot.runtimeState, false) !== 'error'
   )
     return { kind: 'onboarding' }
