@@ -1398,7 +1398,9 @@ class ChatSession(
                         if (type == "error") {
                             val code = frame["errorCode"]?.stringValue
                             if (code == "stream_unresumable") endedStreamId = options.streamId
-                            if (code == "stream_unresumable" && sawTurnComplete) return@collect
+                            // The stream is gone, not failed: the server holds what the run did, so the turn ends
+                            // quietly and the transcript is read, as for a run that completed.
+                            if (code == "stream_unresumable" && (sawTurnComplete || isNative)) return@collect
                             // Another turn took the runtime mid-start; the server put the message back at the head of the queue.
                             if (code == "message_queued") { queuedByServer = true; throw Terminal() }
                             lastErrorText = frame["errorText"]?.stringValue ?: Words(R.string.convtext_agent_error)
@@ -1467,6 +1469,11 @@ class ChatSession(
                         }
                         forceFresh = true
                         continue
+                    }
+                    // As with an expired stream frame: the run is gone, not failed, so the turn ends quietly.
+                    isNative && conflict is AgentChatApi.Conflict.StreamNotResumable -> {
+                        endedStreamId = options.streamId
+                        return TurnResult.Completed(sawTurnComplete = true, paused = null)
                     }
                     conflict is AgentChatApi.Conflict.TranscriptOutOfSync && !sendFullTranscript -> {
                         if (conflict.storedMessageCount != null && rebaseTo == null) rebaseTo = conflict.storedMessageCount else sendFullTranscript = true

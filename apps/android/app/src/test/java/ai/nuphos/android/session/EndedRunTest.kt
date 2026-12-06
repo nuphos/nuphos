@@ -17,6 +17,9 @@ import org.junit.Assert.*
  * #5266: a conversation can go on naming a run whose stream is over. Attaching to it once is
  * enough; neither the idle poll nor a reload attaches to it again. A failed attach says
  * nothing about the run, so the poll still attaches to it again.
+ *
+ * A native runtime's stream that drops after live frames and is then gone (an error frame, or 409)
+ * leaves the reply the server stored, not the half the phone saw.
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class EndedRunTest {
@@ -36,6 +39,12 @@ class EndedRunTest {
         "not-resumable" -> flow { throw SseClient.Failure.BadStatus(409, NOT_RESUMABLE, NOT_RESUMABLE) }
         // A failure that says nothing about the run: it may still be live.
         "unavailable" -> if (attach == 1) flow { throw SseClient.Failure.BadStatus(500, FAILURE, FAILURE) } else answer("unresumable", attach)
+        // Live frames and a tool call that never gets its result, then the stream ends without a done
+        // frame; the next attach finds the run gone (`dropped`) or not resumable (`dropped-409`).
+        "dropped", "dropped-409" -> if (attach == 1) sse("""{"type":"start","messageId":"live"}""", """{"type":"start-step"}""",
+            """{"type":"text-start","id":"t"}""", """{"type":"text-delta","id":"t","delta":"Working on it"}""",
+            """{"type":"tool-input-available","toolCallId":"c1","toolName":"Bash","input":{"command":"sleep 1"}}""")
+        else answer(if (kind == "dropped") "unresumable" else "not-resumable", attach)
         "ended" -> sse("""{"type":"start","messageId":"a1"}""", """{"type":"text-start","id":"t"}""",
             """{"type":"text-delta","id":"t","delta":"Stored reply"}""", """{"type":"text-end","id":"t"}""",
             """{"type":"atlas-turn-complete"}""", """{"type":"atlas-stream-done"}""")
@@ -47,6 +56,31 @@ class EndedRunTest {
         readBypass = { _, _ -> false }, aiAllowed = { true },
         readDetail = { _, _, _ -> detail },
         readEvents = { attaches[0] += 1; answer(kind, attaches[0]) })
+
+    // The server holds the run until the second attach, then the finished reply and no run.
+    private fun droppedDetail(attaches: Int) = if (attaches < 2) detail.copy(agentRuntime = "codex", messages = stored.take(1))
+        else detail.copy(agentRuntime = "codex", activeRun = null)
+
+    private fun TestScope.dropped(kind: String, attaches: IntArray) = ChatSession("fixture-ended", "team", kind,
+        readBypass = { _, _ -> false }, aiAllowed = { true },
+        readDetail = { _, _, _ -> droppedDetail(attaches[0]) },
+        readEvents = { attaches[0] += 1; answer(kind, attaches[0]) })
+
+    private suspend fun TestScope.aDroppedRunShowsTheStoredReply(kind: String) {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val attaches = intArrayOf(0)
+        val chat = dropped(kind, attaches)
+        chat.load()
+        advanceTimeBy(20_000); runCurrent()
+        assertEquals("$kind: shows \"${chat.messages.lastOrNull()?.text}\" instead of the stored reply", "Stored reply", chat.messages.lastOrNull()?.text)
+        assertNull("$kind: shows \"${chat.error}\" for a run that finished", chat.error)
+        assertFalse("$kind: the chat still shows the run as live", chat.isStreaming)
+        chat.disposeForConsent()
+    }
+
+    @Test fun aNativeRunWhoseStreamDropsAndIsGoneShowsTheStoredReply() = runTest { aDroppedRunShowsTheStoredReply("dropped") }
+
+    @Test fun aNativeRunWhoseStreamDropsAndIsNotResumableShowsTheStoredReply() = runTest { aDroppedRunShowsTheStoredReply("dropped-409") }
 
     @Test fun aRunThatIsOverIsAttachedToOnce() = runTest {
         for (kind in listOf("unresumable", "not-resumable", "ended")) {
