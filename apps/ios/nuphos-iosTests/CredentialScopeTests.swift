@@ -78,7 +78,39 @@ enum CredentialScopeTests {
         narrowingTurnsAllOff()
         draftWaitsForTheCatalog(withResend)
         draftDropsStaleResults(withResend)
+        allSwitchTicksOnlyItsScope()
+        anAllSelectionReachesLaterCredentials()
         print("Credential scope tests passed")
+    }
+
+    /// The picker's All switch: on ticks every usable row of its own scope and sets only that
+    /// scope's flag; off keeps the ticks.
+    private static func allSwitchTicksOnlyItsScope() {
+        let catalog = CredentialCatalog(json: JSONValue.parse(#"{"devices":[{"deviceId":"m1","label":"M1","available":true}],"awsRoles":[{"roleId":"aws","accountId":"123"}]}"#)!)
+        var selection = CredentialSelection()
+        selection.setAll(true, in: catalog.scoped(to: .credentials), scope: .credentials)
+        #expect(selection.isAll(in: .credentials) && !selection.isAll(in: .devices), "All credentials leaves computers alone")
+        #expect(selection.json["awsRoleIds"]?.arrayValue?.compactMap(\.stringValue) == ["aws"])
+        #expect(selection.json["deviceIds"]?.arrayValue?.isEmpty != false, "no computer was ticked")
+        selection.setAll(false, in: catalog.scoped(to: .credentials), scope: .credentials)
+        #expect(!selection.isAll(in: .credentials) && selection.count(in: .credentials) == 1, "off keeps the ticks")
+        selection.setAll(true, in: catalog.scoped(to: .devices), scope: .devices)
+        #expect(selection.json["allDevices"] == .bool(true) && selection.json["allCredentials"] == nil)
+    }
+
+    /// A stored All covers a credential added after it was stored: the picker shows it ticked, and
+    /// it survives turning All off, as on the desktop.
+    private static func anAllSelectionReachesLaterCredentials() {
+        let team = CredentialCatalog(json: JSONValue.parse(#"{"awsRoles":[{"roleId":"aws","accountId":"1"},{"roleId":"aws2","accountId":"2"}]}"#)!)
+        let later = team.allItems.first { $0.id == "aws2" }!
+        let stored = CredentialSelection(json: JSONValue.parse(#"{"awsRoleIds":["aws"],"allCredentials":true}"#)!)
+        #expect(!stored.contains(later), "Stored, it lists only the first role")
+        var shown = stored.reaching(team)
+        #expect(shown.contains(later), "All reaches a role added later")
+        shown.setAll(false, in: team, scope: .credentials)
+        #expect(shown.json["awsRoleIds"]?.arrayValue?.compactMap(\.stringValue) == ["aws", "aws2"], "Turning All off keeps both")
+        #expect(shown.json["allCredentials"] == nil)
+        #expect(!CredentialSelection(json: JSONValue.parse(#"{"awsRoleIds":["aws"]}"#)!).reaching(team).contains(later), "Without All nothing is added")
     }
 
     /// A new chat starts on All, as the desktop's `defaultCredentialAccess` (#4940): both flags on the
