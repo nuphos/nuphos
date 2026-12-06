@@ -726,6 +726,7 @@ class AgentStore(
             if (!valid()) return false
             require(confirmed.title == validTitle) { "The updated title could not be confirmed. Refresh and try again." }
             conversations = conversations.map { if (it.sessionId == current.sessionId && (it.teamId ?: team) == team) it.copy(title = confirmed.title) else it }
+            bots = bots.map { if (it.sessionId == current.sessionId && (it.teamId ?: team) == team) it.copy(title = confirmed.title) else it }
             sessions[SessionKey(team, current.sessionId)]?.applyConfirmedTitle(validTitle)
             return true
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -741,7 +742,9 @@ class AgentStore(
     private fun currentActionRow(row: AgentConversation): AgentConversation? {
         val team = selectedTeam?.id ?: return null
         if (disposed || !hasAiAccess() || (row.teamId != null && row.teamId != team)) return null
+        // A Bot whose history page isn't loaded yet acts from the Bots listing, as iOS's bot(of:) reads both.
         return conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: team) == team }
+            ?: bots.firstOrNull { it.sessionId == row.sessionId && it.isBot && (it.teamId ?: team) == team }
     }
 
     /** Read fresh server metadata without opening a chat or resuming its active turn. */
@@ -894,7 +897,7 @@ class AgentStore(
 
     suspend fun setWatching(row: AgentConversation) {
         val team = selectedTeam?.id ?: return
-        val current = conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: team) == team } ?: return
+        val current = currentActionRow(row) ?: return
         if (!canWatch(current) || current.watching != row.watching) return
         changeWatching(team, current.sessionId, !requireNotNull(current.watching))
     }
@@ -935,6 +938,7 @@ class AgentStore(
             loadGeneration++
             isLoadingMore = false
             conversations = conversations.map { if (it.sessionId == id && (it.teamId ?: team) == team) it.copy(watching = watching) else it }
+            bots = bots.map { if (it.sessionId == id && (it.teamId ?: team) == team) it.copy(watching = watching) else it }
             val affected = sessions.values.filter { it.teamId == team }.toList()
             affected.forEach { if (it.sessionId == id) it.applyWatching(watching) else it.watchingChangedElsewhere() }
             // The item can be used again while the reads below run.
@@ -970,7 +974,7 @@ class AgentStore(
     suspend fun unlinkParent(row: AgentConversation) {
         val teamId = selectedTeam?.id ?: return
         // Re-resolve the loaded row, rather than trusting a retained menu/confirmation.
-        val current = conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: teamId) == teamId } ?: return
+        val current = currentActionRow(row) ?: return
         if (!canUnlink(current) || current.parentSessionId != row.parentSessionId || unlinkingSessionId != null) return
         val revision = workspaceRevision
         fun isCurrent() = !disposed && hasAiAccess() && workspaceRevision == revision && selectedTeam?.id == teamId
