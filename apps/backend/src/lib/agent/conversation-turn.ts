@@ -197,7 +197,8 @@ export async function runTurn(
       throw new Error('Thread run failed; inspect the target conversation.')
     await recordFiresRan(fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
-    if (outcome.finishReason === 'connection-lost') void reportIfRestarted(data, fresh, unmarkRead)
+    if (outcome.finishReason?.startsWith('connection-lost'))
+      void reportIfRestarted(data, fresh, unmarkRead, outcome.finishReason.endsWith('-after-tools'))
 
     return outcome.finishReason
   } catch (error) {
@@ -216,12 +217,15 @@ async function reportIfRestarted(
   data: DeliveredTo,
   messages: PendingUserMessage[],
   unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined,
+  ranTools: boolean,
 ): Promise<void> {
   try {
     if (!(await runtimeRestarted(data))) return
     // A wake or a Trigger's fire it cut off has nobody to tell (#5370): it is queued again,
-    // unless the wake's chat has the answer it posted before the restart (#5554).
-    const unanswered = (m: PendingUserMessage) => channelIdOf(m) ?? triggerIdOf(m)
+    // unless the wake's chat has the answer it posted before the restart (#5554), or the fire
+    // already ran a tool, which it would run a second time: that one is recorded as failed.
+    const unanswered = (m: PendingUserMessage) =>
+      channelIdOf(m) ?? (ranTools ? undefined : triggerIdOf(m))
     const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(unanswered)
 
     await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
