@@ -288,17 +288,16 @@ class AccountParityFixtureDeviceTest {
     private fun verifyUnauthenticatedRestoreClearsDrafts(rejectToken: Boolean) {
         awaitText("Before you use AI agents")
         compose.waitUntil(8_000) { !app.authSession.consentBusy }
-        val persistence = ai.nuphos.android.data.ComposerDraftPreferences(app)
-        val retired = ai.nuphos.android.session.ComposerDrafts(persistence)
-        retired.bind("retired-fixture", "aaaaaaaaaaaaaaaaaaaaaaaa", ai.nuphos.android.session.ComposerDrafts.Destination.NewChat)!!.write("orphaned private draft")
-        val prefs = app.getSharedPreferences("nuphos.composer-drafts", Context.MODE_PRIVATE)
-        assertTrue(prefs.all.isNotEmpty())
         if (rejectToken) rejectRestoredToken = true else app.tokenStore.clear()
         val restored = AuthSession(app, app.tokenStore).also { extraAuthSessions += it }
+        val orphan = restored.composerDrafts.bind("retired-fixture", "aaaaaaaaaaaaaaaaaaaaaaaa", ai.nuphos.android.session.ComposerDrafts.Destination.NewChat)!!
+        assertTrue(orphan.write("orphaned private draft"))
         compose.runOnIdle { restored.restore() }
         compose.waitUntil(8_000) { restored.state is AuthSession.State.SignedOut }
         assertNull(app.tokenStore.read())
-        assertTrue("No persisted draft may survive a missing or rejected login", prefs.all.isEmpty())
+        assertEquals("No draft may survive a missing or rejected login", "", orphan.text)
+        assertFalse(orphan.write("late private text"))
+        assertTrue("Drafts are never written to disk", app.getSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES, Context.MODE_PRIVATE).all.isEmpty())
     }
 
     @Test fun restoredAcceptedConsentNeverShowsTheNoticeWhileRemoteReadIsPending() {

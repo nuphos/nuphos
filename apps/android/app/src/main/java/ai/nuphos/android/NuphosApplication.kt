@@ -54,10 +54,9 @@ class NuphosApplication : Application() {
         getSharedPreferences("nuphos.backend", MODE_PRIVATE).getString("origin", null)?.let {
             runCatching { ai.nuphos.android.data.BackendOrigin.select(it) }
         }
-        // One-time cleanup of the legacy process-local layout; it had no recoverable metadata.
-        val legacyDraftText = ai.nuphos.android.data.ComposerDraftPreferences(this)
-        shareDraftStore = ai.nuphos.android.data.ShareDraftStore(java.io.File(noBackupFilesDir, "share-drafts-v1"),
-            discardLegacyText = legacyDraftText::erase)
+        // Text drafts live in memory only, like iOS; delete the file earlier versions saved them in.
+        deleteSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES)
+        shareDraftStore = ai.nuphos.android.data.ShareDraftStore(java.io.File(noBackupFilesDir, "share-drafts-v1"))
         incomingShares = ai.nuphos.android.session.IncomingShares(shareDraftStore,
             beforeLoad = { java.io.File(filesDir, "incoming-share-attachments").deleteRecursively() },
             onLegacyErased = { keys -> if (::authSession.isInitialized) authSession.composerDrafts.eraseMemory(keys) })
