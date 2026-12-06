@@ -6159,7 +6159,7 @@
   "{names} can still use {computer}": "{names} todavía puede usar {computer}",
   "{names} can’t use {computer}, so after the move they can only view this conversation.": "{names} no puede usar {computer}, así que tras el traslado solo podrá ver esta conversación.",
   "{names} may have kept the value it already read.": "{names} puede haber guardado el valor que ya leyó.",
-  "{names} reacted with {emoji}": "{names} reaccionó con {emoji}",
+  "{names} reacted with {emoji}": "Reacción con {emoji}: {names}",
   "{name} (organization)": "{name} (organización)",
   "{name} (personal)": "{name} (personal)",
   "{name} (removed)": "{name} (eliminado)",

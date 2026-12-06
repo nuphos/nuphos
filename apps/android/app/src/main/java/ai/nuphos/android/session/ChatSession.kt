@@ -334,7 +334,9 @@ class ChatSession(
     )
     internal fun activateQueue(current: () -> Boolean) { serverQueue.invalidate(); queueCurrent = current }
     internal fun deactivateQueue() { queueCurrent = { false }; serverQueue.invalidate() }
-    val canSubmit get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
+    /** A message the server rejected waits for Retry or Edit first, as on iOS: sending something else would lose it. */
+    val canSubmit get() = rejectedSubmission == null && canSubmitNow
+    private val canSubmitNow get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
     val canCancel get() = permissions.cancel && !cancelRequested && (if (isNative) runtimeObservation?.allows("cancel", RuntimeObservation.now()) == true else isStreaming)
     val runtimeLabel get() = if (isNative) {
         val observation = runtimeObservation
@@ -693,6 +695,26 @@ class ChatSession(
     }
 
     fun clearRejectedSubmission() { rejectedSubmission = null }
+
+    /** Retry only dispatches a new turn: while one is live it would queue the text and leave the bubble behind. */
+    val canRetryRejected get() = rejectedSubmission != null && canSubmitNow &&
+        !(isNative && canEnqueueSteering) && !(!isNative && isStreaming)
+
+    /** Sends the rejected message again, with the id it had. */
+    fun retryRejected() {
+        val rejected = rejectedSubmission?.takeIf { canRetryRejected } ?: return
+        rejectedSubmission = null
+        if (!sendPrepared(rejected)) rejectedSubmission = rejected
+    }
+
+    /** Takes the rejected message back to edit it; its reason goes with it. */
+    fun editRejected(): ComposerSubmission? {
+        val rejected = rejectedSubmission ?: return null
+        rejectedSubmission = null
+        error = null
+        blockedError = null
+        return rejected
+    }
 
     fun removeQueued(index: Int) {
         if (!permissions.writable || (index == 0 && (steeringPending || steeringUnconfirmed))) return

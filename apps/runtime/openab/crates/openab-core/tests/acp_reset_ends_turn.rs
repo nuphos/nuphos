@@ -51,7 +51,7 @@ async fn ended(agent: &Path, tool: &Path, within: Duration) -> bool {
     true
 }
 
-async fn pool_with_session(tmp: &Path) -> std::sync::Arc<SessionPool> {
+async fn pool_with_session(tmp: &Path, hung_secs: u64) -> std::sync::Arc<SessionPool> {
     let script = tmp.join("agent.sh");
     std::fs::write(&script, AGENT).expect("write fake agent");
     {
@@ -70,7 +70,7 @@ async fn pool_with_session(tmp: &Path) -> std::sync::Arc<SessionPool> {
         inherit_env: vec![],
         command_explicit: true,
     };
-    let pool = std::sync::Arc::new(SessionPool::new(config, 1, 60, HashMap::new()));
+    let pool = std::sync::Arc::new(SessionPool::new(config, 1, hung_secs, HashMap::new()));
 
     pool.get_or_create("acp:session", None, &[], None)
         .await
@@ -83,7 +83,7 @@ async fn pool_with_session(tmp: &Path) -> std::sync::Arc<SessionPool> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn resetting_a_working_session_ends_the_agent_and_its_tools() {
     let tmp = tempfile::tempdir().expect("tempdir");
-    let pool = pool_with_session(tmp.path()).await;
+    let pool = pool_with_session(tmp.path(), 60).await;
     // A turn in flight: the connection stays in use for as long as the agent works.
     let turn = {
         let pool = pool.clone();
@@ -114,7 +114,7 @@ async fn resetting_a_working_session_ends_the_agent_and_its_tools() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn resetting_an_idle_session_ends_the_agent_at_once() {
     let tmp = tempfile::tempdir().expect("tempdir");
-    let pool = pool_with_session(tmp.path()).await;
+    let pool = pool_with_session(tmp.path(), 60).await;
     let (agent, tool) = (tmp.path().join("agent.pid"), tmp.path().join("tool.pid"));
 
     assert!(alive(&agent) && alive(&tool), "the agent is up");
@@ -124,4 +124,52 @@ async fn resetting_an_idle_session_ends_the_agent_at_once() {
         ended(&agent, &tool, Duration::from_secs(5)).await,
         "an idle agent ends when its connection drops"
     );
+}
+
+/// Stop asks the agent to cancel; one that ignores it must not keep working for good, even when
+/// the caller keeps repeating Stop until the turn ends, as the host's does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_the_agent_ignores_ends_it_after_a_grace() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    // A hung threshold far off, so only the Stop can end this turn.
+    let pool = pool_with_session(tmp.path(), 3600).await;
+    let turn = {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            pool.with_connection("acp:session", |conn| {
+                let activity = conn.activity_handle();
+                Box::pin(async move {
+                    activity.touch();
+                    activity.set_in_flight(true);
+                    tokio::time::sleep(Duration::from_secs(120)).await;
+                    Ok(())
+                })
+            })
+            .await
+        })
+    };
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let (agent, tool) = (tmp.path().join("agent.pid"), tmp.path().join("tool.pid"));
+
+    pool.cancel_session("acp:session").await.expect("stop");
+    pool.cleanup_idle(3600).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    pool.cancel_session("acp:session").await.expect("stop again");
+    pool.cleanup_idle(3600).await;
+    assert!(
+        alive(&agent) && alive(&tool),
+        "an agent still inside its grace after Stop must be left alone"
+    );
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(70);
+    while (alive(&agent) || alive(&tool)) && std::time::Instant::now() < deadline {
+        pool.cancel_session("acp:session").await.ok();
+        pool.cleanup_idle(3600).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    assert!(
+        !alive(&agent) && !alive(&tool),
+        "an agent that ignores Stop must end, with the process it started"
+    );
+    turn.abort();
 }

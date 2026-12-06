@@ -351,6 +351,20 @@ struct ChannelView: View {
                     if channel.botId != nil {
                         Text("This is where you and \(channel.title) get things done. Talk about what you want help with, and shape how you work together.")
                         Text("You can start by telling \(channel.title) what you would like to do.")
+                        // The Bot's earlier work is in its Task, not in this chat.
+                        if let bot = channel.botId, canOpenTask,
+                           store.bots.first(where: { $0.sessionId == bot })?.messageCount ?? 0 > 0 {
+                            Button { open(bot, title: channel.title) } label: {
+                                HStack(spacing: 8) {
+                                    Label("See earlier messages with \(channel.title)", image: "lucide-clipboard-list")
+                                    Spacer(minLength: 8)
+                                    LucideIcon(systemName: "chevron.right")
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("chat.empty.history")
+                        }
                     } else {
                         Text("Everyone here sees each message and decides for themselves whether to reply, as in any group chat.")
                     }
