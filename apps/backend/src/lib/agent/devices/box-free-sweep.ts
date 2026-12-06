@@ -27,6 +27,8 @@ import { agentDevices } from './store'
 
 const SWEEP_MS = 60_000
 const DELETE_SWEEP_MS = 3_600_000
+/** How long the sweep keeps starting deletions under a team's start lease, which lasts 60s. */
+const LEASE_USE_MS = 30_000
 /** At most this many deletions an hour, so a backlog goes in small batches, oldest first. */
 const DELETES_PER_SWEEP = 10
 const DAY_MS = 86_400_000
@@ -160,7 +162,11 @@ const defaultDeleteDeps: FreeDeleteDeps = {
       ({ state }) => isRunning(state),
     ),
   ranVcpuHours: teamVcpuHours,
-  lease: withStartLease,
+  // A team with no document cannot resume a Box, and the lease needs one.
+  lease: async (teamId, fn) =>
+    (await teams().countDocuments({ _id: new ObjectId(teamId) }, { limit: 1 }))
+      ? withStartLease(teamId, fn)
+      : fn(),
   kill: killBox,
   delete: deleteBox,
 }
@@ -199,9 +205,12 @@ export async function deleteUnstartedFreeBoxes(
       // The reads above are from the start of the run; a resume since then holds or has held
       // this lease, so checked again under it, a Box being started is never deleted.
       await deps.lease(teamId, async () => {
+        // The lease lasts a minute; Boxes past this wait for the next run.
+        const stopAt = Date.now() + LEASE_USE_MS
+
         if (!(await unused(teamId))) return
         for (const { userId, deviceId } of boxes) {
-          if (left-- <= 0) return
+          if (Date.now() > stopAt || left-- <= 0) return
           try {
             // Killed first: a machine left running would still count against the team, and with
             // its row gone nothing would retry, so the team could never get a Box again.
