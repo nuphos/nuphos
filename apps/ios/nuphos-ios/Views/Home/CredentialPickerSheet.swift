@@ -13,6 +13,20 @@ struct CredentialPickerSheet: View {
     private var symbol: String { scope == .devices ? "laptopcomputer" : "key" }
     private var catalog: CredentialCatalog? { store.credentialCatalog?.scoped(to: scope).answering(providers) }
 
+    private func allSwitch(in catalog: CredentialCatalog) -> some View {
+        Section {
+            Toggle(scope == .devices ? "All computers" : "All credentials", isOn: Binding(
+                get: { selection.isAll(in: scope) },
+                set: { selection.setAll($0, in: catalog, scope: scope) }
+            ))
+            .font(.system(size: 15))
+            .foregroundStyle(Theme.heading)
+        } footer: {
+            Text(scope == .devices ? "Includes computers added later." : "Includes credentials added later.")
+        }
+        .listRowBackground(Theme.surface)
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -21,6 +35,8 @@ struct CredentialPickerSheet: View {
                         ContentUnavailableView(scope == .devices ? "No computers connected" : "No credentials connected", systemImage: symbol, description: Text(scope == .devices ? "Connect a computer to your team in Nuphos to use it here." : "Connect cloud accounts and integrations in Nuphos to use them here."))
                     } else {
                         List {
+                            // An integration question picks one credential to connect: no All there.
+                            if providers == nil { allSwitch(in: catalog) }
                             ForEach(catalog.sections, id: \.provider.id) { section in
                                 Section {
                                     ForEach(section.items.filter { !$0.offline || selection.contains($0) }) { item in

@@ -222,6 +222,15 @@ struct CredentialSelection: Equatable, Sendable {
         allDevices = true
     }
 
+    func isAll(in scope: CredentialScope) -> Bool { scope == .devices ? allDevices : allCredentials }
+
+    /// The All switch: on, every usable row of the scope is ticked and later ones are covered;
+    /// off, the ticks stay as they are.
+    mutating func setAll(_ on: Bool, in catalog: CredentialCatalog, scope: CredentialScope) {
+        if on { selectAll(in: catalog) }
+        if scope == .devices { allDevices = on } else { allCredentials = on }
+    }
+
     func containsAll(in catalog: CredentialCatalog) -> Bool {
         let usable = catalog.allItems.filter(\.selectable)
         return !usable.isEmpty && usable.allSatisfy(contains)
