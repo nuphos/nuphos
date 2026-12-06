@@ -4,9 +4,10 @@ import { dirname, join } from 'node:path'
 
 import { agentEvents, agentLog } from './agent-log.ts'
 import { updateBot } from './bot-access-db.ts'
+import { details } from './bot-details-narrow.ts'
 import { botSubtaskModelScenarios } from './bot-subtask-model-scenarios.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, send, transcriptPost } from './ui.ts'
+import { newTask, send, setBotDetails, transcriptPost } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -70,6 +71,23 @@ export const botUnreadScenarios: Scenario[] = [
       // On the same agent: the runtime scenarios expect the second one unused.
       await send(page, 'Hand this off E2E_SUBTASK E2E_DELIVERY:bot-handoff')
       await transcriptPost(page, 'POSTED E2E_DELIVERY:bot-handoff').waitFor()
+      // #6058: in the Bot's own chat, the Bot's name and face in a post open its details too.
+      const handoff = page.locator('.group\\/post:visible', {
+        has: page.getByText('POSTED E2E_DELIVERY:bot-handoff', { exact: true }),
+      })
+
+      for (const [button, which] of [
+        [handoff.getByRole('button', { name: 'E2E Bot', exact: true }), 'name'],
+        [handoff.locator('button[tabindex="-1"]'), 'face'],
+      ] as const) {
+        await setBotDetails(page, false)
+        await button.click()
+        await details(page).getByText('E2E Bot', { exact: true }).first().waitFor()
+        await page.waitForTimeout(600)
+        await shot(page, `bot-chat-bot-details-${which}`)
+      }
+
+      await setBotDetails(page, false)
       await until('the sub-Task to reply', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:bot-kid'),
       )
