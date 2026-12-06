@@ -54,7 +54,13 @@ export function ChannelTitlebar({
     >
       {leading}
       <div className="titlebar-drag flex min-w-0 flex-1 self-stretch items-center gap-2 overflow-hidden text-[13px] font-medium text-secondary">
-        <ChannelHeading teamId={teamId} chat={chat} title={title} visible={visible} />
+        <ChannelHeading
+          teamId={teamId}
+          chat={chat}
+          title={title}
+          visible={visible}
+          slackLinked={Boolean(detail?.slackThread)}
+        />
         <BotStatusPill
           teamId={teamId}
           botId={bot}

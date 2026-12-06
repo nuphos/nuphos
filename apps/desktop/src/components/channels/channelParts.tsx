@@ -10,6 +10,7 @@ import { Button } from '../ui/button'
 import { IconButton } from '../ui/icon-button'
 
 import { ChatIconSize } from './chatIconSize'
+import { groupPhotoSrc } from './groupPhotoSrc'
 
 import type { AgentMessageReply, ChannelFace } from '../../api'
 
@@ -29,6 +30,7 @@ const CHAT_CLUSTER = [
  */
 export function ChatIcon({
   faces,
+  groupPhoto,
   title,
   size: given = 22,
   sidebar: inSidebar = false,
@@ -36,6 +38,7 @@ export function ChatIcon({
   className,
 }: {
   faces?: ChannelFace[]
+  groupPhoto?: string
   title: string
   size?: number
   /** The size a face takes in the sidebar. */
@@ -50,6 +53,12 @@ export function ChatIcon({
   const size = override ?? (sidebar ? 36 : given)
   const members = (faces ?? []).slice(0, CHAT_CLUSTER.length)
 
+  const photo = groupPhotoSrc(groupPhoto)
+
+  if (photo)
+    return (
+      <Avatar src={photo} name={title} size={size} className={clsx('rounded-full', className)} />
+    )
   if (!members[0])
     return <Avatar name={title} size={size} className={clsx('rounded-full', className)} />
   if (members.length === 1)
@@ -110,17 +119,19 @@ function ringCuts(count: number, index: number, scale: number) {
 /** A chat's face in its header; until the chat loads, a quiet circle holds its place, not a "?". */
 export function ChatHeaderIcon({
   faces,
+  groupPhoto,
   title,
   loading,
 }: {
   faces?: ChannelFace[]
+  groupPhoto?: string
   title: string
   loading: boolean
 }) {
   if (loading)
     return <span aria-hidden="true" className="size-[22px] shrink-0 rounded-full bg-state-hover" />
 
-  return <ChatIcon faces={faces} title={title} size={22} />
+  return <ChatIcon faces={faces} groupPhoto={groupPhoto} title={title} size={22} />
 }
 
 // Bots keep their runtime badge wherever their face appears.

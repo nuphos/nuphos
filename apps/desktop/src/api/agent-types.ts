@@ -83,6 +83,7 @@ export type AgentConversation = {
   kind?: 'channel'
   /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
   group?: true
+  groupPhoto?: string
   faces?: ChannelFace[]
   /** A channel's agents, as their session ids. */
   agentSessionIds?: string[]
