@@ -83,8 +83,13 @@ export async function runtimeRestarted(data: {
 }): Promise<boolean> {
   const session = sessionsByConversation.get(`${data.teamId}:${data.targetSessionId}`)
 
-  // False also means superseded or shutting down; only a session back on the air says anything.
-  if (!session?.reattached || !(await session.reattached)) return false
+  if (!session?.reattached) return false
+  // A reattach that gave up lost the turn as surely as a restart (#5543).
+  const back = await session.reattached.catch(() => 'gave up' as const)
+
+  if (back === 'gave up') return true
+  // False means superseded or shutting down; only a session back on the air says anything.
+  if (!back) return false
   const { state, lastOutcome } = await session.client.getSessionExecutionState(
     session.openabSessionId,
   )
@@ -125,7 +130,7 @@ export async function noteLostTurn(data: {
 }
 
 export const LOST_TURN =
-  'was cut off: the runtime restarted during that turn, which may have stopped partway or finished just before.'
+  'was cut off: the runtime restarted or could not be reached again during that turn, which may have stopped partway or finished just before.'
 
 /**
  * Keeps a message that will not run: a channel's wake notice as that channel's

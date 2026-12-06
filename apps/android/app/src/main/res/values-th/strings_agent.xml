@@ -81,6 +81,7 @@
     <string name="agent_selected_runtime_named">เลือก %1$s อยู่</string>
     <string name="agent_use_runtime_named">ใช้ %1$s</string>
     <string name="agent_computer_offline">คอมพิวเตอร์ออฟไลน์</string>
+    <string name="agent_signed_out">ออกจากระบบแล้ว</string>
     <string name="agent_sign_in_required">ต้องลงชื่อเข้าใช้</string>
     <string name="agent_details_for">รายละเอียดของ %1$s</string>
     <string name="agent_selected_runtime">รันไทม์ที่เลือก</string>

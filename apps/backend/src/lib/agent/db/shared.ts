@@ -70,6 +70,8 @@ export type AgentConversation = ConversationTaskState & {
   avatar?: string
   /** The tint a Bot's character sits on, e.g. `sky`. Absent = none. */
   avatarBackground?: string
+  /** A Bot any teammate may find and bring into a chat. Absent = private, as Bots made before #5683 are. */
+  public?: boolean
   botTemplate?: {
     templateId: string
     version: string

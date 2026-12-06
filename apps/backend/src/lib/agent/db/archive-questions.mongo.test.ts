@@ -92,12 +92,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('archiving withdraws questions ab
       messageCount: 1,
       inputRequests: [question('chat-only', [chat])],
     })
-    await seed(chat, {
-      kind: 'channel',
-      title: '',
-      agentSessionIds: [bot],
-      participantIds: [userId],
-    })
+    await seed(chat, { kind: 'channel', agentSessionIds: [bot], participantIds: [userId] })
 
     await leaveChats(bot, userId)
     const kept = await agentConversations().findOne({ sessionId: bot })

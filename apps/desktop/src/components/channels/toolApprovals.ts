@@ -7,6 +7,10 @@ export type PendingToolApproval = {
   waitId: string
   toolCallId: string
   title: string
+  /** What the agent said the call is for. */
+  description: string
+  /** What the call was given, as the Task panel's Input shows it. */
+  input?: unknown
   /** When it was asked, epoch milliseconds. */
   at: number
 }
@@ -22,11 +26,19 @@ export function pendingToolApprovals(
 
   return (runtimeState?.requests ?? [])
     .filter(isToolApproval)
-    .map((request) => ({
-      waitId: request.waitId,
-      toolCallId: request.ref!,
-      title: tools.find((tool) => tool.id === request.ref)?.title?.trim() ?? '',
-      at: request.createdAt,
-    }))
+    .map((request) => {
+      const tool = tools.find((candidate) => candidate.id === request.ref)
+      const input = request.toolCall?.input
+      const said = (input as { description?: unknown } | null | undefined)?.description
+
+      return {
+        waitId: request.waitId,
+        toolCallId: request.ref!,
+        title: (request.toolCall?.title ?? tool?.title)?.trim() ?? '',
+        description: (tool?.description ?? (typeof said === 'string' ? said : ''))?.trim() ?? '',
+        input,
+        at: request.createdAt,
+      }
+    })
     .sort((a, b) => a.at - b.at)
 }

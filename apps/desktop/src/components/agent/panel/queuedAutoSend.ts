@@ -1,3 +1,4 @@
+import { parseAtlasError } from '../../../api/errors.ts'
 import { t } from '../../../i18n/index.ts'
 import { failureOf, runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
 import { formatResetsDuration } from '../../../lib/runtimeQuota.ts'
@@ -80,8 +81,18 @@ export function syncQueued(
   const local = new Map((tab.queued ?? []).map((item) => [item.id, item]))
   const waiting = server
     .filter((item) => item.mine && !takenBack.has(item.id))
-    .map((item) => local.get(item.id) ?? { id: item.id, text: item.text, filePaths: [] })
+    .map((item) => {
+      // The server holds it, so it was sent after all (a request that threw can still arrive).
+      const { failed: _failed, ...waits } = local.get(item.id) ?? {
+        id: item.id,
+        text: item.text,
+        filePaths: [],
+      }
+
+      return waits
+    })
   const known = new Set(waiting.map((item) => item.id))
+  const inTranscript = new Set(tab.messages.map((message) => message.id))
   // What still waits did not run, so it is not in the transcript (#5430). A turn
   // that took the head keeps it listed until the agent answers, unless the usage
   // limit holds it; nothing behind the head has started.
@@ -97,7 +108,11 @@ export function syncQueued(
     withdrawnFailure: tab.queueHeld && !held ? failureOf(runtime) : tab.withdrawnFailure,
     queued: [
       ...waiting,
-      ...(tab.queued ?? []).filter((item) => sending.has(item.id) && !known.has(item.id)),
+      ...(tab.queued ?? []).filter(
+        (item) =>
+          (sending.has(item.id) || (item.failed && !inTranscript.has(item.id))) &&
+          !known.has(item.id),
+      ),
     ],
   }
 }
@@ -202,8 +217,18 @@ export function canStopTurn(
   return (
     runtimeAllows(tab.runtimeState, 'cancel') ||
     tab.streaming ||
-    (!tab.queueHeld && waitingMessages(tab).length > 0)
+    (!tab.queueHeld && waitingMessages(tab).some((item) => !item.failed))
   )
+}
+
+/** A message the server never took: it stays in the strip with why. */
+export function failQueued(tab: Tab, queuedId: string, why: unknown): Tab {
+  const failed = parseAtlasError(why).message
+
+  return {
+    ...tab,
+    queued: tab.queued?.map((item) => (item.id === queuedId ? { ...item, failed } : item)),
+  }
 }
 
 export function withoutQueued(tab: Tab, queuedId: string): Tab {

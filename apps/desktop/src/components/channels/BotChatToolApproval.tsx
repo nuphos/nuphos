@@ -5,6 +5,8 @@ import { api } from '../../api'
 import { t } from '../../i18n'
 import { Button } from '../ui/button'
 
+import { ToolApprovalDetails } from './ToolApprovalDetails'
+
 import type { PendingToolApproval } from './toolApprovals'
 
 /**
@@ -48,6 +50,7 @@ export function BotChatToolApproval({
             : t('Authorization required')}
         </span>
       </div>
+      <ToolApprovalDetails description={approval.description} input={approval.input} />
       {failed && (
         <div className="mt-1.5 text-[12px] text-status-danger">
           {t('Could not send your answer')}

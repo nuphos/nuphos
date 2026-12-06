@@ -8,6 +8,8 @@ const decided: unknown[][] = []
 let refuse = false
 
 mock.module('../../api', () => ({
+  isNetworkError: () => false,
+  isSessionRejected: () => false,
   api: {
     agentDecideToolApproval: (...args: unknown[]) => {
       decided.push(args)
@@ -47,7 +49,14 @@ test('the owner allows or denies a waiting tool call from the Bot chat', async (
           key: waitId,
           teamId: 'team',
           botId: 'bot',
-          approval: { waitId, toolCallId: 'call-1', title: 'kubectl delete pod web', at: 1 },
+          approval: {
+            waitId,
+            toolCallId: 'call-1',
+            title: 'Bash',
+            description: 'Remove the web pod',
+            input: { command: 'kubectl delete pod web' },
+            at: 1,
+          },
         }),
       ),
     )
@@ -55,6 +64,8 @@ test('the owner allows or denies a waiting tool call from the Bot chat', async (
 
   try {
     await render('w1')
+    assert.match(container.textContent ?? '', /Bash/)
+    assert.match(container.textContent ?? '', /Remove the web pod/)
     assert.match(container.textContent ?? '', /kubectl delete pod web/)
     await act(async () => buttons()[0]!.click())
     assert.deepEqual(decided, [['bot', 'call-1', 'team', 'allow']])

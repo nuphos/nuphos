@@ -20,6 +20,7 @@ export function BotRuntimeSection({
   runtime,
   listed,
   owned,
+  readable,
 }: {
   teamId: string
   bot: string
@@ -28,9 +29,13 @@ export function BotRuntimeSection({
   /** The sidebar's row of the Bot, for what a teammate reads. */
   listed: { agentRuntime?: AgentProvider; runtimeId?: string; runtimeLabel?: string } | undefined
   owned: boolean
+  /** Whether the viewer may read the Bot's own settings; the server hides them from other group members. */
+  readable: boolean
 }) {
   const model = useSessionConfig(
-    { sessionId: bot, teamId, runtimeId: runtime?.value?.id ?? listed?.runtimeId },
+    readable
+      ? { sessionId: bot, teamId, runtimeId: runtime?.value?.id ?? listed?.runtimeId }
+      : undefined,
     false,
   )
   const provider = runtime?.value?.provider ?? listed?.agentRuntime

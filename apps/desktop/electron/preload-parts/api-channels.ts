@@ -2,6 +2,7 @@ import { ipcRenderer } from 'electron'
 
 import type {
   BotImportSelection,
+  BotImportStart,
   BotImportTarget,
   StarterBotOptions,
 } from '../../src/api/bot-import-types'
@@ -12,7 +13,7 @@ export const channelsApi = {
   agentPreviewStarterBot: (target: BotImportTarget, options: StarterBotOptions) =>
     ipcRenderer.invoke('agent:previewStarterBot', target, options),
   agentChooseBotImport: (
-    target: BotImportTarget,
+    target: BotImportStart,
     newCopy?: boolean | string,
     template?: { id: string; version: string },
   ) => ipcRenderer.invoke('agent:chooseBotImport', target, newCopy, template),

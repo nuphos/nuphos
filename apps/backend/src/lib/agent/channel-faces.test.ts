@@ -165,24 +165,14 @@ describe('a single Bot keeps its chat identity when people reply', () => {
     )
   })
 
-  test("a Bot's own chat is named after the Bot and is no group", async () => {
-    const own = { ...channel, title: '', participantIds: [], agentSessionIds: ['a1'] }
-    const field = await channelFacesField(own, 'me', people)
+  test("a Bot's own chat is named after the Bot, over a name it stored", async () => {
+    const own = { ...channel, title: 'Old name', participantIds: [], agentSessionIds: ['a1'] }
 
-    expect(field.title).toBe('Writer')
-    expect(field).not.toHaveProperty('group')
-  })
-
-  test('a named chat with one Bot keeps its name and is a group, marked or not', async () => {
-    // Chats named before the group mark existed have none.
-    const named = { ...channel, title: 'Plain room', participantIds: [], agentSessionIds: ['a1'] }
-
-    for (const chat of [named, { ...named, group: true as const }]) {
-      const field = await channelFacesField(chat, 'me', people)
-
-      expect(field).not.toHaveProperty('title')
-      expect(field.group).toBe(true)
-    }
+    expect((await channelFacesField(own, 'me', people)).title).toBe('Writer')
+    // A group that began with one Bot keeps the name someone gave it.
+    expect(
+      (await channelFacesField({ ...own, group: true as const }, 'me', people)).title,
+    ).toBeUndefined()
   })
 
   test('the collaborator also sees the Bot first when its owner replies', async () => {

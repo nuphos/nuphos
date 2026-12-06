@@ -9,8 +9,8 @@ Every trigger belongs to one existing conversation (`targetSessionId`), and
 each cron, webhook or event fire is delivered into it. There is no team-wide trigger
 list: whoever can read that conversation can see its triggers, and only the
 conversation's owner can change them. Triggers are not one-shot
-reminders; for that, see [One-time alarm](#one-time-alarm). Use the canonical
-API through the bundled script; do not call `trigger_*` bound tools.
+reminders. Use the canonical API through the bundled script; do
+not call `trigger_*` bound tools.
 
 ```bash
 SCRIPT=skills/triggers/scripts/trigger-api.sh
@@ -68,30 +68,6 @@ PATCH accepts `name`, `messageTemplate`, `enabled`, `cronExpression`,
 `timeZone`, `minIntervalSeconds` and `expiresAt`. A new `expiresAt` must be a
 future ISO timestamp; `null` removes the expiry. A Trigger the hourly sweep
 already turned off stays off until you also send `{ "enabled": true }`.
-
-## One-time alarm
-
-To wake this conversation once at a time you choose, for example to look at a
-`todos` note again, schedule work for yourself instead of creating a Trigger.
-It runs once, holds no Trigger slot and leaves nothing behind:
-
-```bash
-API=skills/_runtime/scripts/nuphos-api.sh
-bash "$API" POST "/teams/$TEAM/agent-reminders" @/tmp/alarm.json
-bash "$API" DELETE "/teams/$TEAM/agent-reminders/$ALARM"   # cancel before it rings
-```
-
-```json
-{
-  "kind": "task",
-  "text": "Alarm for note <todo id>: <title>. Act on it, cross it off, or set the next alarm.",
-  "dueAt": "2026-12-04T09:00:00Z",
-  "dedupeKey": "alarm-<todo id>-2026-12-04T09:00Z"
-}
-```
-
-The turn it wakes carries a confirmation call: send `{"outcome":"done"}` once you
-have dealt with the note. Your own alarms need no confirmation from the user.
 
 A webhook trigger can also carry `payloadFilters`, so deliveries you do not care
 about start no turn. Each rule is `{ "path": "action", "in": [...] }` and/or

@@ -67,13 +67,13 @@ const DETAIL_NOTICE = /(?:^|\n)Internal error\n> (?:Error running remote compact
 /**
  * The SDK's `USAGE_LIMIT_ERROR_PREFIXES`, Claude Code's `<model> requires usage credits.`, Codex's
  * (curly apostrophe), Anthropic's hold, OpenCode's free tier (1.x as the runtime relays it, 2.x
- * in its own error).
+ * in its own error), and a spent OpenRouter key (`Key limit exceeded (total limit)`).
  */
 const CLAUDE_USAGE_LIMIT =
-  /^(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|(?:The model provider refused the request: )?Free usage limit reached\b)/u
-/** A credential the CLI can no longer use: Claude's `Failed to authenticate: …`, Codex's refusals and 401s. */
+  /^(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|(?:The model provider refused the request: )?(?:Free usage limit reached|Key limit exceeded)\b)/u
+/** A credential the CLI can no longer use: Claude's `Failed to authenticate: …`, Codex's refusals and 401s, a provider key disabled or revoked (403). */
 const CLAUDE_AUTH_FAILED =
-  /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b)/u
+  /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b)/u
 const isProductStateNotice = (n: string) => CLAUDE_USAGE_LIMIT.test(n) || CLAUDE_AUTH_FAILED.test(n)
 
 /** The agent's own reason: after `Internal error: `, or a usage/sign-in notice on a `> ` line. */

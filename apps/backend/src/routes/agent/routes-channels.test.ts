@@ -151,6 +151,14 @@ describe('creating a channel', () => {
     ).toBeUndefined()
   })
 
+  test('a named chat is marked a group, with or without the flag', async () => {
+    const named = (await (await send('POST', '/channels', { title: 'Plain room' })).json()) as {
+      sessionId: string
+    }
+
+    expect((await agentConversations().findOne({ sessionId: named.sessionId }))?.group).toBe(true)
+  })
+
   test('needs a short title, if any, and a team the caller belongs to', async () => {
     expect((await send('POST', '/channels', { title: 'x'.repeat(201) })).status).toBe(400)
     viewer = 'outsider'
@@ -203,6 +211,28 @@ describe('agents in a channel', () => {
     await seedAgent('teammate-agent', TEAMMATE, { participantIds: [OWNER], managerIds: [OWNER] })
     expect(
       (await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'teammate-agent' }))
+        .status,
+    ).toBe(403)
+  })
+
+  test('anyone who can post brings in a teammate’s public Bot (#5683)', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('teammate-public', TEAMMATE, { public: true })
+    const response = await send('POST', `/conversations/${channelId}/agents`, {
+      sessionId: 'teammate-public',
+    })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ agents: [{ sessionId: 'teammate-public' }] })
+    // A guest here: its owner is not in this chat, so it answers only while public.
+    expect((await agentConversations().findOne({ sessionId: channelId }))?.guestAgentIds).toEqual([
+      'teammate-public',
+    ])
+    // Made private again, it is its owner's to bring in once more.
+    await seedAgent('teammate-private', TEAMMATE)
+    expect(
+      (await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'teammate-private' }))
         .status,
     ).toBe(403)
   })

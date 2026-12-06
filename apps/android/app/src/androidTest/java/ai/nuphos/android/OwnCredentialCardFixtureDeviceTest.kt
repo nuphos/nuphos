@@ -85,10 +85,11 @@ class OwnCredentialCardFixtureDeviceTest {
     private fun body(request: Request) = request.body?.let { Buffer().also(it::writeTo).readUtf8() }.orEmpty()
 
     /** The Bot's chat, with one open question asking for the member's own Gmail until a save answers it. */
-    private class Transport : ChannelSession.Transport {
+    private class Transport(private val named: Boolean = false) : ChannelSession.Transport {
         val saved = CopyOnWriteArrayList<JsonValue>()
         override suspend fun detail(tail: Int): AgentConversationDetail = Http.json.decodeFromString(
-            """{"kind":"channel","title":"Mail Helper","faces":[{"id":"bot-mail","name":"Mail Helper","agent":{"avatar":"07"}}],"messages":[]}""")
+            """{"kind":"channel","title":"${if (named) "Support triage" else "Mail Helper"}","faces":[{"id":"bot-mail","name":"Mail Helper","agent":{"avatar":"07"}}],""" +
+                (if (named) """"group":true,"questionsBotId":"bot-mail",""" else "") + """"messages":[]}""")
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup = error("No files in this fixture")
         override suspend fun upload(attachments: List<ai.nuphos.android.model.ComposerAttachment>): String = error("Not posting in this fixture")
@@ -147,24 +148,7 @@ class OwnCredentialCardFixtureDeviceTest {
         val session = ChannelSession(team.id, "bot-mail", "Mail Helper", transport)
         val connectors = ConnectorsStore(ConnectorApi(token))
         runBlocking { session.refresh(force = true); session.refreshQuestions(); connectors.select(team) }
-        compose.runOnIdle {
-            AiAccess.activate(token); AiAccess.grant(token)
-            store = AgentStore(token, compose.activity)
-            store.acceptMemberships(listOf(team), team.id)
-            shown = compose.activity
-            launch = Intent(compose.activity.intent)
-            compose.activity.setContent {
-                PersonalCredentialReturns(connectors) // as Home does
-                CompositionLocalProvider(LocalAgentStore provides store, LocalConnectorsStore provides connectors) {
-                    NuphosTheme(darkTheme = false) {
-                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                            ChannelTranscript(session, ChannelPost.items(session.posts, session.events, emptyList(), session.questions),
-                                viewerId = "me", onLink = {})
-                        }
-                    }
-                }
-            }
-        }
+        show(session, connectors)
         val asked = "Connect your Gmail so I can read your latest emails."
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(asked)).fetchSemanticsNodes().isNotEmpty() }
         capture("own-gmail-1-card")
@@ -184,6 +168,37 @@ class OwnCredentialCardFixtureDeviceTest {
         assertEquals(listOf("gmail"), transport.saved.single()["personalCredentialIds"]?.arrayValue?.mapNotNull { it.stringValue })
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(asked)).fetchSemanticsNodes().isEmpty() }
         capture("own-gmail-3-answered")
+    }
+
+    private fun show(session: ChannelSession, connectors: ConnectorsStore) {
+        compose.runOnIdle {
+            AiAccess.activate(token); AiAccess.grant(token)
+            store = AgentStore(token, compose.activity)
+            store.acceptMemberships(listOf(team), team.id)
+            shown = compose.activity
+            launch = Intent(compose.activity.intent)
+            compose.activity.setContent {
+                PersonalCredentialReturns(connectors) // as Home does
+                CompositionLocalProvider(LocalAgentStore provides store, LocalConnectorsStore provides connectors) {
+                    NuphosTheme(darkTheme = false) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            ChannelTranscript(session, ChannelPost.items(session.posts, session.events, emptyList(), session.questions),
+                                viewerId = "me", onLink = {})
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A titled chat is a group to every client, yet the backend still asks the Bot's questions in it. */
+    @Test fun aNamedChatTheBackendAsksABotsQuestionsInShowsTheCard() {
+        val session = ChannelSession(team.id, "bot-mail", "Support triage", Transport(named = true))
+        val connectors = ConnectorsStore(ConnectorApi(token))
+        runBlocking { session.refresh(force = true); session.refreshQuestions(); connectors.select(team) }
+        show(session, connectors)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Connect your Gmail so I can read your latest emails.")).fetchSemanticsNodes().isNotEmpty() }
+        capture("named-chat-bot-question")
     }
 
     /** The browser's redirect back to the app, through the manifest and MainActivity. */
