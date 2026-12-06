@@ -110,7 +110,7 @@ botImportRoutes.post('/bot-imports/preview', (c) =>
     await checkImportDestination(owner)
     const bytes = await readBoundedBody(new Response(c.req.raw.body), BUNDLE_LIMITS.uploadBytes)
 
-    if (!bytes) throw new AppError(413, 'import_size_limit', 'Choose a ZIP smaller than 100 MiB')
+    if (!bytes) throw new AppError(413, 'import_size_limit', 'Choose a ZIP smaller than 100 MB')
     const copy = c.req.query('copyId') ?? ''
 
     if (copy && !z.string().uuid().safeParse(copy).success)
