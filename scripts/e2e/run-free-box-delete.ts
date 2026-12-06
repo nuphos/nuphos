@@ -1,13 +1,13 @@
-// `bun scripts/e2e/run-free-box-delete.ts`: with BOX_FREE_DELETE_AFTER_DAYS set, the free Box sweep
-// deletes a free Box nobody started for that many days and keeps one that ran (#6122). Only the
-// database and the instabox stub can make a Box old and paused, so each is written there.
+// `bun scripts/e2e/run-free-box-delete.ts`: with BOX_FREE_DELETE_AFTER_DAYS set, the sweep deletes
+// a free Box nobody started for that many days, keeps one that ran (#6122), and keeps the row of
+// one whose machine will not die until a later run kills it (#6149). Data is seeded directly.
 import { execFileSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
 import { backendLog } from './backend-log.ts'
 import { must } from './binding-access-scenarios.ts'
-import { instaboxMachines } from './instabox-stub.ts'
+import { instaboxKill, instaboxMachines } from './instabox-stub.ts'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
@@ -115,7 +115,28 @@ try {
   const onPlan = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { plan: true })
   const running = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { running: true })
 
-  // The sweep runs each minute; without Redis every replica's claim succeeds.
+  // The sweep runs each minute; without Redis every replica's claim succeeds. The stub first
+  // refuses kills, as instabox does with an expired key (#3733).
+  instaboxKill.refuse = true
+  await until(
+    'the sweep to fail to kill the unused Box',
+    () => backendLog().some((line) => line.includes('agent.box.free_delete_failed')),
+    3 * 60_000,
+  )
+  must(
+    remaining(stack.mongoUri, [unused]).length === 1,
+    'the unused Box to keep its row while its machine runs',
+  )
+  must(
+    [...instaboxMachines.values()].some((machine) => machine.metadata?.deviceId === unused),
+    'the unused Box to keep its machine',
+  )
+  must(
+    !backendLog().some((line) => line.includes('agent.box.free_deleted')),
+    'no free_deleted event while the kill fails',
+  )
+
+  instaboxKill.refuse = false
   await until(
     'the unused free Box to be deleted',
     async () => !remaining(stack.mongoUri, [unused]).length,
@@ -132,7 +153,11 @@ try {
     deleted.length === 1 && deleted[0].includes(unused),
     'one free_deleted event, for the unused Box',
   )
-  console.log('PASS a free Box nobody started for 7 days is deleted; one that ran is kept')
+  must(
+    ![...instaboxMachines.values()].some((machine) => machine.metadata?.deviceId === unused),
+    'the machine of the unused Box to be gone',
+  )
+  console.log('PASS an unused free Box is deleted once its machine is killed; one that ran is kept')
 } catch (error) {
   failed = true
   console.error(error)

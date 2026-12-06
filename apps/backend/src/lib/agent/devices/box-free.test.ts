@@ -194,6 +194,7 @@ function deleteDeps(over: Partial<FreeDeleteDeps> = {}) {
 
         return Promise.resolve(teamId === 'ran' ? 0.5 : 0)
       },
+      kill: () => Promise.resolve(),
       delete: (_userId: string, deviceId: string) => {
         deleted.push(deviceId)
 
@@ -283,6 +284,24 @@ describe('free Box deletion', () => {
     })
 
     await deleteUnstartedFreeBoxes(now, d)
+    expect(events).toEqual(['agent.box.free_delete_failed', 'agent.box.free_deleted'])
+  })
+
+  test('a Box whose machine instabox would not kill keeps its row for the next run', async () => {
+    const { deps: d, deleted } = deleteDeps({
+      created: () =>
+        Promise.resolve([
+          { teamId: 'a', userId: 'u1', deviceId: 'a-box' },
+          { teamId: 'b', userId: 'u2', deviceId: 'b-box' },
+        ]),
+      subscribed: () => Promise.resolve(new Set()),
+      running: () => Promise.resolve([]),
+      kill: (_userId: string, deviceId: string) =>
+        deviceId === 'a-box' ? Promise.reject(new Error('API key expired')) : Promise.resolve(),
+    })
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(deleted).toEqual(['b-box'])
     expect(events).toEqual(['agent.box.free_delete_failed', 'agent.box.free_deleted'])
   })
 })

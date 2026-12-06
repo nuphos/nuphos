@@ -17,7 +17,7 @@ import { claimRun } from '@/lib/redis'
 
 import { deleteBox } from './box-delete'
 import { IDLE_PAUSE_MS, freeAllowance, monthVcpuHours, teamVcpuHours } from './box-free'
-import { pauseBox } from './box-instabox'
+import { killBox, pauseBox } from './box-instabox'
 import { QUICK_TIMEOUT_MS, connection } from './box-instabox-client'
 import { noteBoxUsage } from './box-usage-history'
 import { isRunning } from './box-vcpu'
@@ -127,6 +127,8 @@ export type FreeDeleteDeps = {
   subscribed: FreeSweepDeps['subscribed']
   running: FreeSweepDeps['running']
   ranVcpuHours: typeof teamVcpuHours
+  /** Kills the Box's machine; throws when instabox refuses, so the row stays for the next run. */
+  kill: (userId: string, deviceId: string) => Promise<void>
   delete: (userId: string, deviceId: string) => Promise<unknown>
 }
 
@@ -149,6 +151,7 @@ const defaultDeleteDeps: FreeDeleteDeps = {
   subscribed: subscribedTeams,
   running: runningBoxes,
   ranVcpuHours: teamVcpuHours,
+  kill: killBox,
   delete: deleteBox,
 }
 
@@ -180,6 +183,9 @@ export async function deleteUnstartedFreeBoxes(
     for (const { userId, deviceId } of boxes) {
       if (left-- <= 0) return
       try {
+        // Killed first: a machine left running would still count against the team, and with
+        // its row gone nothing would retry, so the team could never get a Box again.
+        await deps.kill(userId, deviceId)
         await deps.delete(userId, deviceId)
         logEvent('info', 'agent.box.free_deleted', { team_id: teamId, device_id: deviceId, days })
       } catch (error) {
