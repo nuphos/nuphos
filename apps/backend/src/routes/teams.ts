@@ -48,7 +48,7 @@ import { linodeAccountsRoutes } from '@/routes/linode-accounts'
 import { monitoringRoutes } from '@/routes/monitoring'
 import { onpremClustersRoutes } from '@/routes/onprem-clusters'
 import { permissionGrantProposalsRoutes } from '@/routes/permission-grant-proposals'
-import { composioRoutes, personalCredentialTokenRoutes } from '@/routes/personal-credentials'
+import { composioRoutes, personalCredentialTokenRoutes } from '@/routes/personal-credential-handout'
 import { plaudAccountsRoutes } from '@/routes/plaud-accounts'
 import { posthogIntegrationsRoutes } from '@/routes/posthog-integrations'
 import { runtimeFallbackRoutes } from '@/routes/runtime-fallback'
@@ -63,6 +63,7 @@ import { teamConnectorsRoutes } from '@/routes/team-connectors'
 import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints'
 import { teamSkillsRoutes } from '@/routes/team-skills'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
+import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
 import {
   registerClaudeCodeRuntimeRoutes,
   registerExternalRuntimeRoute,
@@ -72,10 +73,9 @@ import {
   requireUserOrConversationAuth,
 } from '@/routes/teams/conversation-auth'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
-import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
-import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
+import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamsRootRoutes } from '@/routes/teams/root'
 import { registerTokenConnectorRoutes } from '@/routes/teams/token-connector-routes'
 import { tencentAccountsRoutes } from '@/routes/tencent-accounts'

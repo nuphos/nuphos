@@ -7,7 +7,7 @@ import { resendScoped, sentryScoped } from '@/routes/agent-sessions/resend-sentr
 import { supabaseScoped } from '@/routes/agent-sessions/supabase'
 import { trelloScoped } from '@/routes/agent-sessions/trello'
 import { vercelScoped } from '@/routes/agent-sessions/vercel'
-import { personalCredentialTokenRoutes } from '@/routes/personal-credentials'
+import { personalCredentialTokenRoutes } from '@/routes/personal-credential-handout'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
