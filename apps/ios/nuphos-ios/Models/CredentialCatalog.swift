@@ -52,6 +52,7 @@ struct CredentialCatalog: Equatable, Sendable {
         .init(optionsKey: "tencentAccounts", selectionKey: "tencentAccountIds", title: "Tencent Cloud", logo: "logo-tencent", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleArn"]),
         .init(optionsKey: "aliyunAccounts", selectionKey: "aliyunAccountIds", title: "Alibaba Cloud", logo: "logo-aliyun", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleArn"]),
         .init(optionsKey: "volcengineAccounts", selectionKey: "volcengineAccountIds", title: "Volcengine", logo: "logo-volcengine", idKey: "accountId", labelKeys: ["label"], detailKeys: ["roleTrn"]),
+        .init(optionsKey: "huaweiAccounts", selectionKey: "huaweiAccountIds", title: "Huawei Cloud", logo: "logo-huawei", idKey: "accountId", labelKeys: ["label"], detailKeys: ["domainId"]),
         .init(optionsKey: "zeaburProviders", selectionKey: "zeaburIds", title: "Zeabur", logo: "logo-zeabur", idKey: "zeaburId", labelKeys: ["name"], detailKeys: ["kind"]),
         .init(optionsKey: "onpremClusters", selectionKey: "onpremClusterIds", title: "Clusters", logo: "logo-kubernetes", idKey: "clusterId", labelKeys: ["label"], detailKeys: ["contextName"]),
         .init(optionsKey: "tailscaleClients", selectionKey: "tailscaleClientIds", title: "Tailscale", logo: "logo-tailscale", idKey: "clientId", labelKeys: ["label"], detailKeys: ["oauthClientId"]),

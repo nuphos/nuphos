@@ -33,6 +33,13 @@ enum CredentialScopeTests {
         #expect(Set(team.answering(["github"]).allItems.map(\.id)) == ["github", "166"])
         #expect(team.answering(["play-console"]).isEmpty)
         #expect(team.answering(nil).allItems.count == 5)
+        // Huawei Cloud accounts are listed, selectable and answer a question asking for `huawei` (#6120).
+        let huawei = CredentialCatalog(json: JSONValue.parse(#"{"huaweiAccounts":[{"accountId":"hw","label":"Acme","domainId":"d1","idpId":"nuphos"}]}"#)!)
+        #expect(huawei.allItems.map(\.id) == ["hw"] && huawei.allItems.first?.label == "Acme")
+        #expect(huawei.answering(["huawei"]).allItems.map(\.id) == ["hw"])
+        var hw = CredentialSelection()
+        hw.selectAll(in: huawei)
+        #expect(hw.json["huaweiAccountIds"]?.arrayValue?.compactMap(\.stringValue) == ["hw"])
         var gcp = CredentialSelection()
         gcp.selectAll(in: team.answering(["gcp"]))
         #expect(gcp.json["gcpServiceAccountIds"]?.arrayValue?.compactMap(\.stringValue) == ["gcp"] && gcp.count == 1)
