@@ -10,7 +10,6 @@
     <string name="search_plans">플랜 검색</string>
     <string name="filter_chats">작업 필터</string>
     <string name="filter_plans">플랜 필터</string>
-    <string name="my_chats">내 작업</string>
     <string name="team_chats">팀 작업</string>
     <string name="show_dismissed">닫은 항목 표시</string>
     <string name="ask_nuphos">Nuphos에게 무엇이든 물어보세요…</string>

@@ -10,7 +10,6 @@
     <string name="search_plans">搜尋計畫</string>
     <string name="filter_chats">篩選任務</string>
     <string name="filter_plans">篩選計畫</string>
-    <string name="my_chats">我的任務</string>
     <string name="team_chats">團隊任務</string>
     <string name="show_dismissed">顯示已略過的項目</string>
     <string name="ask_nuphos">問 Nuphos 任何事…</string>

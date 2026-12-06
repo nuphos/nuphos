@@ -377,8 +377,7 @@ class AccountParityFixtureDeviceTest {
         fun openChat(title: String) {
             if (compose.onAllNodesWithTag("new-task-cancel").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("new-task-cancel").performClick()
             // On the small API 33 screen, expanded text and the IME can cover a row.
-            val collapse = compose.onAllNodesWithContentDescription(app.getString(R.string.composer_collapse))
-            if (collapse.fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()) collapse.onFirst().performClick()
+            compose.runOnIdle { compose.activity.currentFocus?.clearFocus() }
             compose.runOnIdle { compose.activity.window.insetsController?.hide(android.view.WindowInsets.Type.ime()) }
             compose.waitUntil(8_000) { compose.onAllNodesWithText(title, useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().performClick()

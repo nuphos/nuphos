@@ -73,6 +73,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import ai.nuphos.android.ui.theme.IosText
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.ui.semantics.Role
 import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -316,18 +318,22 @@ fun ChannelScreen(
         }
         // Keyed by session: a new workspace, account or consent gets a new composer scope, and the
         // old one's in-flight upload is cancelled with it.
-        if (session.loaded && session.loadError == null && !session.readOnly) key(session) {
+        // The composer is always there, as on iOS (ChannelView.swift:383-395, 461): while the chat loads,
+        // or when it is read-only, it is shown with Send turned off rather than hidden.
+        key(session) {
+            val writable = session.loaded && session.loadError == null && !session.readOnly
             // A Bot whose computer is offline: the strip a Task shows, with its Switch for the Bot's owner.
-            ChannelAgent.offlineStrip(session.agents, session.botId)?.let { text ->
+            if (writable) ChannelAgent.offlineStrip(session.agents, session.botId)?.let { text ->
                 val own = session.agents.any { it.sessionId == bot?.sessionId && it.ownerId == viewerId }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("offline-strip"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    // iOS `HintRow`: a footnote in the muted colour.
+                    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = IosText.footnote)
                     if (own && auth.aiAllowed) ai.nuphos.android.ui.chat.SwitchRuntimeButton { switching = true }
                 }
             }
-            session.replying?.let { ReplyChip(it) { session.replying = null } }
-            if (onboarding != null && onboarding.teamId == session.teamId && onboarding.connectorKeys.isNotEmpty()) {
+            if (writable) session.replying?.let { ReplyChip(it) { session.replying = null } }
+            if (writable && onboarding != null && onboarding.teamId == session.teamId && onboarding.connectorKeys.isNotEmpty()) {
                 val scope = rememberCoroutineScope()
                 OnboardingConnectorActions(onboarding, store, checkNotNull(ai.nuphos.android.ui.LocalConnectorsStore.current), auth.token.orEmpty()) { submission ->
                     val user = auth.user
@@ -339,7 +345,7 @@ fun ChannelScreen(
                     })
                 }
             }
-            ChannelComposer(session)
+            ChannelComposer(session, writable)
         }
         }
     }
@@ -849,7 +855,7 @@ internal fun TypingDots(modifier: Modifier = Modifier) {
 
 /** The conversation composer, posting to the chat: photos, files, paste and dictation work as there. */
 @Composable
-private fun ChannelComposer(session: ChannelSession) {
+private fun ChannelComposer(session: ChannelSession, writable: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
@@ -882,7 +888,7 @@ private fun ChannelComposer(session: ChannelSession) {
             session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed,
                 posted = { bot?.let { ai.nuphos.android.session.BotShareShortcuts.push(context, it, session.teamId, session.channelId, scope, allowed) } })
         },
-        canSubmit = auth.aiAllowed && store.selectedTeam?.id == session.teamId,
+        canSubmit = writable && auth.aiAllowed && store.selectedTeam?.id == session.teamId,
         // As in a Task: `@` offers the viewer's other Bots and tasks, as their links.
         mentions = if (store.selectedTeam?.id != session.teamId) null else remember(store, session.teamId, session.botId) {
             ai.nuphos.android.ui.chat.SessionMentionSource(session.teamId, session.botId) {
@@ -902,16 +908,25 @@ private fun ChannelComposer(session: ChannelSession) {
     )
 }
 
-/** The post the next one answers, above the composer; × cancels. */
+/**
+ * The post the next one answers, above the composer, as iOS `ReplyChip` (ChannelView.swift:891-919):
+ * who in the body colour, then the quote on up to two lines in the muted one, both in `caption`; × cancels.
+ */
 @Composable
 internal fun ReplyChip(reply: ChannelReply, onCancel: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp).clip(RoundedCornerShape(14.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 12.dp).testTag("channel-reply-chip"),
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(NuphosRadius.card)
+        .background(colors.surfaceContainerHigh).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).testTag("channel-reply-chip"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(quoted(stringResource(R.string.chats_replying_to, reply.authorName), reply.text), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, stringResource(R.string.chats_cancel_reply), Modifier.size(18.dp)) }
+        Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(12.dp), tint = colors.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.chats_replying_to, reply.authorName), style = IosText.caption, fontWeight = FontWeight.Medium,
+                color = colors.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(reply.text, style = IosText.caption, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("channel-reply-chip-text"))
+        }
+        Icon(Icons.Outlined.Cancel, stringResource(R.string.chats_cancel_reply),
+            Modifier.size(17.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onCancel), tint = colors.onSurfaceVariant)
     }
 }
 

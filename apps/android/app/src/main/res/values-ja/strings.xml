@@ -10,7 +10,6 @@
     <string name="search_plans">プランを検索</string>
     <string name="filter_chats">タスクを絞り込む</string>
     <string name="filter_plans">プランを絞り込む</string>
-    <string name="my_chats">自分のタスク</string>
     <string name="team_chats">チームのタスク</string>
     <string name="show_dismissed">非表示にした項目を表示</string>
     <string name="ask_nuphos">Nuphos に何でも聞いてください…</string>
