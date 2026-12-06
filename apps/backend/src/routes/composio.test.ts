@@ -3,8 +3,8 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import * as composioClient from '@/lib/composio'
 import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
+import * as composioClient from '@/lib/composio'
 import { AppError } from '@/lib/errors'
 import { composioToolProvider } from '@/lib/personal-credentials/composio'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -14,11 +14,8 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
-import {
-  composioRoutes,
-  personalCredentialRoutes,
-  personalCredentialTokenRoutes,
-} from './personal-credentials'
+import { composioRoutes, personalCredentialTokenRoutes } from './personal-credential-handout'
+import { personalCredentialRoutes } from './personal-credentials'
 
 import type { EncryptedSecret } from '@/lib/byos/secrets'
 import type { AuthVariables } from '@/middleware/auth'
@@ -393,10 +390,10 @@ describe('connecting through Composio', () => {
 let selected: string[] = []
 
 useAgentDb({
-  getConversationBySessionId: (async () => ({
+  getConversationBySessionId: async () => ({
     userId: 'owner',
     credentialAccess: { personalCredentialIds: selected },
-  })) as never,
+  }),
 })
 
 describe('agents running tools through Composio', () => {
