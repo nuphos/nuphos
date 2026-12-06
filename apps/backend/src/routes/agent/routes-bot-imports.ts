@@ -18,6 +18,8 @@ import {
 } from '@/lib/agent/bot-import/store'
 import { readBoundedBody } from '@/lib/agent/inbound-files'
 import { getBuiltinSkillsDirectory } from '@/lib/agent/skill-store/inject'
+import { resolveNewConversationRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
+import { listRuntimeInstances } from '@/lib/claude-code-preview/runtime-catalog'
 import { isOpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { assertRuntimeFileImportSupported } from '@/lib/claude-code-preview/runtime-file-import-capability'
 import { AppError } from '@/lib/errors'
@@ -33,15 +35,63 @@ export const botImportRoutes = new Hono<{ Variables: AuthVariables }>()
 // Mounted at /agent beside the main agent router: a '*' middleware would gate every /agent route.
 botImportRoutes.use('/bot-imports/*', requireAuth)
 
-async function ownerOf(c: Context<{ Variables: AuthVariables }>): Promise<ImportOwner> {
+/**
+ * The runtime a new Bot would take, else any active one, even a paused Box: the import only
+ * records it, and a Bot's first turn wakes it. Nothing is asked of the person.
+ */
+async function importRuntime(teamId: string, userId: string) {
+  let refusal: Error | undefined
+  let teamProvider: string | undefined
+
+  try {
+    const chosen = await resolveNewConversationRuntime(teamId, userId)
+
+    if (chosen.runtimeId) return { runtimeId: chosen.runtimeId, agentRuntime: chosen.agentRuntime }
+    // No id: a ready team agent runs it, so it comes before the caller's own computers.
+    teamProvider = chosen.agentRuntime
+  } catch (err) {
+    refusal = err instanceof Error ? err : new Error(String(err))
+  }
+  // Only what the caller owns or added: a teammate's or a shared computer never takes the import.
+  const active = (await listRuntimeInstances(teamId, userId)).filter(
+    (instance) => instance.status === 'active',
+  )
+  const own = active.filter(
+    (instance) =>
+      instance.kind !== 'local' ||
+      (!instance.local?.shared &&
+        (instance.local?.addedBy?.userId ?? instance.local?.ownerUserId) === userId),
+  )
+  const instance =
+    own.find((c) => c.kind !== 'local' && c.provider === teamProvider) ??
+    own.find((c) => c.local?.box) ??
+    own[0]
+
+  // A workspace with no runtime of its own still says so, as a new Bot does.
+  if (!instance && refusal) throw refusal
+
+  return instance && { runtimeId: instance.id, agentRuntime: instance.provider }
+}
+
+/** A preview names no runtime and takes the one a new Bot would; every later call repeats the preview's. */
+async function ownerOf(
+  c: Context<{ Variables: AuthVariables }>,
+  options: { defaultRuntime?: boolean } = {},
+): Promise<ImportOwner> {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
   const runtimeId = c.req.query('runtimeId') ?? ''
   const agentRuntime = c.req.query('agentRuntime')
+  const userId = c.get('userId')
 
+  if (teamId && !runtimeId && !agentRuntime && options.defaultRuntime) {
+    const target = await importRuntime(teamId, userId)
+
+    if (target) return { userId, teamId, ...target }
+  }
   if (!teamId || !runtimeId || runtimeId.length > 500 || !isOpenAbProvider(agentRuntime))
     throw new AppError(400, 'invalid_import_target', 'Choose a workspace and an accessible agent')
 
-  return { userId: c.get('userId'), teamId, runtimeId, agentRuntime }
+  return { userId, teamId, runtimeId, agentRuntime }
 }
 
 botImportRoutes.get('/bot-imports/export-skill', async (c) => {
@@ -55,7 +105,7 @@ botImportRoutes.get('/bot-imports/export-skill', async (c) => {
 
 botImportRoutes.post('/bot-imports/preview', (c) =>
   withBotImportAdmission(async () => {
-    const owner = await ownerOf(c)
+    const owner = await ownerOf(c, { defaultRuntime: true })
 
     await checkImportDestination(owner)
     const bytes = await readBoundedBody(new Response(c.req.raw.body), BUNDLE_LIMITS.uploadBytes)

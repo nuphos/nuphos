@@ -37,18 +37,17 @@ export type Links = {
 
 /**
  * One post: yours on the right in a bubble a shade apart, everyone else's on
- * the left in one filled bubble, agent or person alike. The first post of a run carries the avatar and name; an agent's open its session.
+ * the left in one filled bubble, agent or person alike. The first post of a run carries the avatar and name; an agent's open its Bot details.
  */
 export function ChannelMessage({
   message,
   at,
   first,
   fresh,
-  ownAgent,
   viewerId,
   teamId,
   links,
-  onOpenSession,
+  onOpenBot,
   onMenu,
   onReply,
   answeredInInbox,
@@ -59,13 +58,12 @@ export function ChannelMessage({
   first: boolean
   /** Arrived while the channel was open: it springs in. */
   fresh: boolean
-  /** The viewer's own agent: its face and name open its session. */
-  ownAgent: boolean
   viewerId: string
   teamId: string
   /** The same link handling as a conversation's messages: Nuphos links open in the app. */
   links: Links
-  onOpenSession: (sessionId: string) => void
+  /** An agent's face and name open its Bot details. */
+  onOpenBot: (botId: string) => void
   /** Right-click: the post's menu, unless text is selected to copy. */
   onMenu?: (event: ReactMouseEvent) => void
   /** Replies to the post from the button beside it on hover; absent where the viewer cannot. */
@@ -83,7 +81,8 @@ export function ChannelMessage({
   if (!metadata || !speaksInChannel(metadata.sender) || (!text && !posted.any)) return null
   const { sender } = metadata
   const agentId = sender.type === 'agent' ? (metadata.sourceSessionId ?? sender.id) : null
-  const open = agentId && ownAgent ? () => onOpenSession(agentId) : null
+  // `sender.id` is the Bot; `sourceSessionId` may be a Task it posted through.
+  const open = agentId ? () => onOpenBot(sender.id) : null
   // A live visualization takes the column's full width, as wide as the longest
   // text bubble, instead of shrinking the bubble to its words.
   const wide = Boolean(agentId) && hasVisualizeFence(text)
@@ -179,7 +178,7 @@ export function ChannelMessage({
         <div className="w-[33px] shrink-0">
           {first &&
             (agentId ? (
-              // Your own agent's face and name open its session.
+              // An agent's face and name open its Bot details.
               open ? (
                 <button type="button" tabIndex={-1} onClick={open} className="rounded-full">
                   <AgentAvatar agentId={agentId} provider={sender.agentRuntime} size={33} />
@@ -208,7 +207,7 @@ export function ChannelMessage({
               {open ? (
                 <button
                   type="button"
-                  title={t('Open session')}
+                  title={t('Bot details')}
                   onClick={open}
                   className="truncate font-medium text-secondary hover:underline"
                 >

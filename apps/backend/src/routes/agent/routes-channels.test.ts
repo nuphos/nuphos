@@ -151,6 +151,14 @@ describe('creating a channel', () => {
     ).toBeUndefined()
   })
 
+  test('a named chat is marked a group, with or without the flag', async () => {
+    const named = (await (await send('POST', '/channels', { title: 'Plain room' })).json()) as {
+      sessionId: string
+    }
+
+    expect((await agentConversations().findOne({ sessionId: named.sessionId }))?.group).toBe(true)
+  })
+
   test('needs a short title, if any, and a team the caller belongs to', async () => {
     expect((await send('POST', '/channels', { title: 'x'.repeat(201) })).status).toBe(400)
     viewer = 'outsider'
