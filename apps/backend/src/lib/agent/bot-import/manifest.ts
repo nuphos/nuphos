@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const BUNDLE_LIMITS = {
-  uploadBytes: 100 * 1024 * 1024,
+  uploadBytes: 100_000_000,
   expandedBytes: 500 * 1024 * 1024,
   fileBytes: 25 * 1024 * 1024,
   manifestBytes: 5 * 1024 * 1024,
