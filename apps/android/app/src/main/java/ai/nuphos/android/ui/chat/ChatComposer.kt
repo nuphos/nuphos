@@ -70,6 +70,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Stop
@@ -95,6 +96,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,6 +107,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -135,6 +139,7 @@ import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.agent.AgentChip
 import java.io.ByteArrayOutputStream
+import ai.nuphos.android.ui.chats.VideoFrames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1132,7 +1137,20 @@ private val RemoveBadgeHitOverhang = (RemoveBadgeHitSize - RemoveBadgeSize) / 2 
 private fun AttachmentThumbnail(attachment: ComposerAttachment) {
     Box(Modifier.size(64.dp)) {
         val retainedImage = (attachment.kind as? ComposerAttachment.Kind.RetainedFile)?.takeIf { it.image }
-        if (retainedImage != null) {
+        // A video shows as its posted tile will, as on iOS: its first frame under a play glyph.
+        // The frame is read off the main thread; until then, or if it can't be read, the tile stays black.
+        val video = (attachment.kind as? ComposerAttachment.Kind.RetainedFile)?.takeIf { it.mime.startsWith("video/") }
+        val frame by produceState<ImageBitmap?>(null, video) {
+            value = video?.let { withContext(Dispatchers.IO) { VideoFrames.first(it.source.file, { error("Local video only") }, 256) } }
+        }
+        if (video != null) {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black).testTag("composer-video"), contentAlignment = Alignment.Center) {
+                frame?.let { Image(it, contentDescription = attachment.name, modifier = Modifier.size(64.dp).testTag("composer-video-frame"), contentScale = ContentScale.Crop) }
+                Box(Modifier.size(28.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
+                }
+            }
+        } else if (retainedImage != null) {
             coil3.compose.AsyncImage(model = retainedImage.source.file, contentDescription = attachment.name,
                 modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
         } else when (val kind = attachment.kind) {
