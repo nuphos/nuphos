@@ -147,12 +147,18 @@ export function BotImportDialog({
                   )}
                   <p className="text-secondary">
                     {[
-                      [bot.skills.length, t('skills')],
-                      [bot.memories.length, t('memories')],
-                      [bot.files.length, t('files')],
+                      bot.skills.length === 1
+                        ? t('1 skill')
+                        : bot.skills.length && t('{count} skills', { count: bot.skills.length }),
+                      bot.memories.length === 1
+                        ? t('1 memory')
+                        : bot.memories.length &&
+                          t('{count} memories', { count: bot.memories.length }),
+                      bot.files.length === 1
+                        ? t('1 file')
+                        : bot.files.length && t('{count} files', { count: bot.files.length }),
                     ]
-                      .filter(([count]) => count !== 0)
-                      .map(([count, label]) => `${String(count)} ${String(label)}`)
+                      .filter(Boolean)
                       .join(' · ') || t('Instructions only')}
                   </p>
                   {bot.skills.length > 0 && (

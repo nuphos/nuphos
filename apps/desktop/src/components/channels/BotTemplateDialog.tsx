@@ -153,7 +153,7 @@ export function BotTemplateDialog({
                 </p>
               )}
             </div>
-            <div className="space-y-3">
+            <div className="space-y-5">
               {runtime.card}
               {error && (
                 <p role="alert" className="text-status-danger">
