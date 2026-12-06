@@ -132,8 +132,9 @@ fun SignedOutEntry() {
             )
             is SignedOutGate.Screen.SignIn -> {
                 // The form came after the welcome: Back returns to it.
-                if (current.backToWelcome) BackHandler { auth.dismissSignInError(); signingIn = false }
-                LoginScreen()
+                val backToWelcome = { auth.dismissSignInError(); signingIn = false }
+                if (current.backToWelcome) BackHandler(onBack = backToWelcome)
+                LoginScreen(onBack = if (current.backToWelcome) backToWelcome else null)
             }
         }
     }
