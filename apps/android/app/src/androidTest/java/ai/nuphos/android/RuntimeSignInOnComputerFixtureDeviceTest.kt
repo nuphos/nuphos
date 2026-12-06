@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,6 +51,8 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
     private lateinit var original: OkHttpClient
     private var savedAccess: Any? = null
     private val starts = AtomicInteger()
+    /** The backend's quota for both runtimes; empty unless a test says Claude Code there needs a sign-in. */
+    @Volatile private var quotas = """{"quotas":[]}"""
 
     @Suppress("UNCHECKED_CAST") private fun access() = AiAccess::class.java.getDeclaredField("state")
         .also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
@@ -75,7 +78,7 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
                      "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","online":true,"signedIn":false}},
                     {"id":"teammate-runtime","provider":"claude-code","label":"Claude Code in Teammate Mac","status":"active","kind":"local",
                      "local":{"deviceId":"teammate-mac","deviceLabel":"Teammate Mac","online":true,"signedIn":false}}]}"""
-                path.endsWith("/agent-runtimes/quota") -> 200 to """{"quotas":[]}"""
+                path.endsWith("/agent-runtimes/quota") -> 200 to quotas
                 // Neither computer is a Box: one the viewer owns, one a teammate lets them use.
                 path.endsWith("/agent/devices") -> 200 to """{"devices":[
                     {"deviceId":"own-mac","label":"Synthetic Mac","online":true,"access":"owner"},
@@ -117,15 +120,43 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
     }
 
-    private fun openRuntime(id: String) {
+    private val dark = mutableStateOf(false)
+
+    private fun showRuntimes(id: String) {
         compose.setContent {
-            NuphosTheme(darkTheme = false) {
+            NuphosTheme(darkTheme = dark.value) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) { RuntimesPage() }
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-row-$id").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun openRuntime(id: String) {
+        showRuntimes(id)
         shot("runtimes-list")
         compose.onNodeWithTag("runtime-row-$id").performScrollTo().performClick()
+    }
+
+    private val signInRequired = """{"quotas":[
+        {"runtimeId":"own-runtime","available":false,"reason":"Sign in required"},
+        {"runtimeId":"teammate-runtime","available":false,"reason":"Sign in required"}]}"""
+
+    /** As on iOS (#5881): the row says "Signed out", and under it "Sign in required" when the quota says so. */
+    @Test fun aSignedOutRowSaysSignedOutAndSignInRequired() {
+        quotas = signInRequired
+        showRuntimes("teammate-runtime")
+        for (theme in listOf("light", "dark")) {
+            dark.value = theme == "dark"
+            for (id in listOf("own-runtime", "teammate-runtime")) {
+                compose.waitUntil(10_000) {
+                    compose.onAllNodes(hasTestTag("runtime-row-$id") and hasText("Sign in required")).fetchSemanticsNodes().isNotEmpty()
+                }
+                val row = compose.onNodeWithTag("runtime-row-$id").performScrollTo()
+                row.assert(hasText("Signed out"))
+                row.assert(hasText("Sign in required"))
+            }
+            shot("signed-out-rows-$theme")
+        }
     }
 
     @Test fun aSignedOutRuntimeOnYourComputerSignsInFromThePhone() {

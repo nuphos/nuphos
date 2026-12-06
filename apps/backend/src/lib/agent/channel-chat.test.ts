@@ -50,7 +50,29 @@ const TEAM = 'team'
 let memory = portabilityDb()
 let wakes: Parameters<TurnRunner['claimAgentRunOrEnqueue']>[0][] = []
 
-useDb({ db: (() => memory) as unknown as typeof dbActual.db })
+// Fails the lookup for a Bot's post in a channel, which tells whether a cut-off turn answered there.
+let replyLookupFails = false
+
+useDb({
+  db: (() => ({
+    ...memory,
+    collection: (name: string) => {
+      const collection = memory.collection(name)
+
+      if (name !== 'agent_messages') return collection
+
+      return {
+        ...collection,
+        findOne: async (...args: Parameters<typeof collection.findOne>) => {
+          if (replyLookupFails && 'metadata.sender.id' in args[0])
+            throw new Error('Reply lookup unavailable')
+
+          return collection.findOne(...args)
+        },
+      }
+    },
+  })) as unknown as typeof dbActual.db,
+})
 // The in-memory store has no bulkWrite, so the append writes each row itself.
 const installAgentDb = useAgentDb({
   appendConversationMessages: async ({ sessionId, userId, messages }) => {
@@ -196,6 +218,7 @@ const wokenSessions = () => wakes.map((wake) => wake.sessionId).sort((a, b) => a
 
 beforeEach(async () => {
   memory = portabilityDb()
+  replyLookupFails = false
   wakes = []
   posts = 0
   running = new Map()
@@ -506,6 +529,24 @@ describe('waking a channel’s agents', () => {
     expect(
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
     ).toMatchObject([{ uploads: ['g1'] }])
+  })
+
+  test('channel_read names each post for message_react, and shows no reactions or rating', async () => {
+    await postChannelMessage(await channel(), { id: 'post-1', text: 'ship it?', metadata: person })
+    await agentMessages().updateOne(
+      { messageId: 'post-1' },
+      {
+        $set: {
+          reactions: [{ emoji: '👍', by: { type: 'user', id: 'x', name: 'X' }, at: new Date() }],
+          feedback: { rating: 'up', userId: 'x', updatedAt: new Date() },
+        },
+      },
+    )
+    const [read] = (await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')).messages
+
+    expect(read).toMatchObject({ messageId: 'post-1' })
+    expect(read).not.toHaveProperty('reactions')
+    expect(read).not.toHaveProperty('feedback')
   })
 
   test('a resent message is neither stored, announced nor unread again', async () => {
@@ -1094,6 +1135,26 @@ describe('reading a channel', () => {
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(2)
   })
 
+  test('a refused wake turn is queued again when looking for its answer fails', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { agentSessionIds: ['agent-a'], 'agentReadIndex.agent-a': -1 } },
+    )
+    await say('needs a reply')
+    const pending = await listPendingUserMessages('agent-a-owner', 'agent-a')
+
+    await wakeTurn(async () => {
+      replyLookupFails = true
+      throw new AppError(409, 'runtime_not_accepting_message', 'Busy.')
+    })
+
+    expect(pending).toHaveLength(1)
+    expect((await listPendingUserMessages('agent-a-owner', 'agent-a')).map((m) => m.id)).toEqual(
+      pending.map((m) => m.id),
+    )
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
+  })
+
   test("an agent's own posts are not unread, so they never push others' off the page", async () => {
     await agentConversations().updateOne(
       { sessionId: 'channel' },
@@ -1109,6 +1170,18 @@ describe('reading a channel', () => {
     expect(
       (await readChannelMessages(await channel(), 'agent-b', 'agent-b-owner')).messages,
     ).toHaveLength(50)
+  })
+
+  test('a Bot reads what its Task posted in its name, not its own posts', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { 'agentReadIndex.agent-a': -1 } },
+    )
+    await say('from itself', agentSpeaker('agent-a'))
+    await say('from its Task', { ...agentSpeaker('agent-a'), sourceSessionId: 'task-a' })
+    const page = await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')
+
+    expect(indexes(page)).toEqual([1])
   })
 
   test('says when there is more to read', async () => {
@@ -1505,6 +1578,19 @@ describe('a channel wake cut off by a runtime restart', () => {
 
     expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
+  })
+
+  test('is asked again when looking for the Bot’s answer fails', async () => {
+    await say('anyone there?')
+    const pending = await listPendingUserMessages('agent-a-owner', 'agent-a')
+
+    replyLookupFails = true
+    await cutOff(pending)
+
+    expect((await channel()).agentReadIndex?.['agent-a']).toBe(-1)
+    expect((await listPendingUserMessages('agent-a-owner', 'agent-a')).map((m) => m.id)).toEqual(
+      pending.map((m) => m.id),
+    )
   })
 
   test('a Trigger fire in the same turn is queued again when the Bot answered the channel', async () => {

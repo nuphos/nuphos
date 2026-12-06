@@ -527,7 +527,7 @@ struct ChannelView: View {
                 BotQuestionCard(
                     question: question,
                     // The Bot's own questions are this chat's; only an agent under it is named.
-                    showsFrom: question.sessionId != channel.botId,
+                    showsFrom: question.sessionId != channel.questionsBotId,
                     onOpen: { open(link: question.link(team: channel.teamId)) },
                     teamId: channel.teamId,
                     questions: channel.questions,

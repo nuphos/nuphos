@@ -5,6 +5,7 @@ import { parseMessageMetadata } from '../message-metadata'
 import { fenceUntrusted } from '../untrusted-content'
 
 import { canReply, readableConversationScope } from './access'
+import { chatName } from './archive'
 import { guestOf } from './bot-guests'
 import { fromOwner, readNote } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
@@ -12,6 +13,8 @@ import { agentConversations, agentMessages } from './shared'
 
 import type { AgentConversation } from './shared'
 import type { MessageMetadata } from '../message-metadata'
+
+export { chatName }
 
 /** A channel holds people and Bot sessions; it runs no agent of its own. */
 export type ChannelFields = {
@@ -141,7 +144,16 @@ export async function readChannelMessages(
       userId: channel.userId,
       index: { $gt: after },
       // Its own posts are not news to it, and must not push others' off the page.
-      'metadata.sender.id': { $ne: agentSessionId },
+      // What a Task wrote in its name is, since it did not write that itself.
+      $or: [
+        { 'metadata.sender.id': { $ne: agentSessionId } },
+        {
+          $nor: [
+            { 'metadata.sourceSessionId': agentSessionId },
+            { 'metadata.sourceSessionId': { $exists: false } },
+          ],
+        },
+      ],
       // Nor is an answer to a question card: the agent that asked was given it as it was given.
       'metadata.requestId': { $exists: false },
     })
@@ -164,6 +176,8 @@ export async function readChannelMessages(
 
       return {
         index: doc.index,
+        // What message_react names the post by.
+        messageId: doc.messageId,
         sender: metadata
           ? {
               type: metadata.sender.type,
@@ -237,7 +251,7 @@ export async function listChannelMentions(teamId: string, viewerId: string) {
         {
           channelId: channel.sessionId,
           kind: isChannel(channel) ? 'channel' : 'agent',
-          title: channel.title ?? '',
+          title: chatName(channel),
           messageId: mention.messageId,
           at: mention.at.toISOString(),
           invited: Boolean(mention.by),

@@ -1335,6 +1335,14 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+      # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
+      # this step writes a fictional one and removes it again.
+      - name: Check R8 keeps WorkManager's database
+        working-directory: apps/android
+        run: |
+          printf '%s' '{"project_info":{"project_number":"123456789012","project_id":"ci-fictional","storage_bucket":"ci-fictional.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef","android_client_info":{"package_name":"ai.nuphos.android"}},"oauth_client":[],"api_key":[{"current_key":"AIzaFictionalKeyForCiOnly00000000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > app/google-services.json
+          ./gradlew --no-daemon :app:verifyReleaseKeepsWorkDatabase
+          rm app/google-services.json
 
   # The emulator run is the longest job here, so the merge queue and releases skip it: a pull
   # request that changes Android and the nightly run cover it.
@@ -1809,11 +1817,18 @@ jobs:
           REF: ${{ github.event.merge_group.head_ref }}
         run: |
           pr=$(sed -nE 's#.*/pr-([0-9]+)-[0-9a-f]+$#\1#p' <<< "$REF")
+          # A fork's approval run waits for a maintainer and lists no jobs, so a pull request that
+          # changes none of the files the suite watches (`paths` in ios-ui.yml) passes here.
+          paths=$(sed -nE "s/^ *paths='(.+)'$/\1/p" .github/workflows/ios-ui.yml)
+          files=$(gh api --paginate "repos/$GH_REPO/pulls/$pr/files" --jq '.[].filename')
+          if ! grep -qE "$paths" <<< "$files"; then
+            echo "No iOS UI change in #$pr."; exit 0
+          fi
           sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
           # An approval decides within seconds whether the suite runs.
           for _ in $(seq 30); do
             for run in $(gh api "repos/$GH_REPO/actions/workflows/ios-ui.yml/runs?head_sha=$sha&event=pull_request_review&per_page=100" --jq '.workflow_runs[].id'); do
-              gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq ".jobs[] | {run: $run, name, status, conclusion}"
+              gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq "if .jobs == [] then {run: $run} else .jobs[] | {run: $run, name, status, conclusion} end"
             done > "$RUNNER_TEMP/jobs.jsonl"
             status=0
             node scripts/ios-ui-merge-gate.mjs < "$RUNNER_TEMP/jobs.jsonl" || status=$?

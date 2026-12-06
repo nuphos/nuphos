@@ -21,6 +21,7 @@ import {
   label,
   memberChannel,
   owner,
+  speakerIn,
   teammates,
 } from './channel-members'
 
@@ -68,13 +69,6 @@ const create = z
       .describe(
         'Bots to add, by sessionId from team_directory: the owner’s own, or a teammate’s public Bot.',
       ),
-    message: z
-      .string()
-      .trim()
-      .min(1)
-      .max(20_000)
-      .optional()
-      .describe('Your first message in the channel, e.g. why you opened it.'),
   })
   .strict()
   .refine((input) => (input.people?.length ?? 0) + (input.agents?.length ?? 0) > 0, {
@@ -150,13 +144,11 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   for (const id of [speaker.sessionId, ...agents]) await addChannelAgent(sessionId, id, self.userId)
   // The owner is already in their own channel.
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
-  const channel = await inviteToConversation(ctx.teamId, sessionId, self.userId, invitees)
 
-  if (channel && input.message) await postAsAgent(sessionId, speaker, input.message)
+  await inviteToConversation(ctx.teamId, sessionId, self.userId, invitees)
 
   return {
     channelId: sessionId,
-    posted: Boolean(channel && input.message),
     url: `/teams/${ctx.teamId}/agent/${sessionId}`,
     people: people.map((member) => ({ id: member.id, name: member.name })),
     agents: [speaker.sessionId, ...agents],
@@ -179,7 +171,7 @@ export function channelToolModule(): PreviewToolModule {
       {
         name: 'channel_post',
         description:
-          'Post a message as yourself in a Nuphos channel this conversation is in, with files ' +
+          'Post a message as yourself in a Nuphos channel this conversation is in (a Task posts as the Bot above it, in a chat that Bot is in), with files ' +
           'you pushed attached as download cards. This is the only way you speak in a channel, ' +
           'including in a turn the channel woke: nothing you write in this conversation is ' +
           'posted for you, and people there do not see your own chat. Write like a person in a ' +
@@ -202,8 +194,8 @@ export function channelToolModule(): PreviewToolModule {
           'team members can be invited; Bots you add must be the owner’s or a teammate’s ' +
           'public Bot (find them with team_directory). With only a Bot in `agents` and no ' +
           'people, it is a direct chat between you and that Bot. A chat holds ' +
-          'people and Bots: a Task is not a member, the Bot above it joins for it. Pass ' +
-          '`message` to post your opening words; then reply with channel_post when woken.',
+          'people and Bots: a Task is not a member, the Bot above it joins for it. Post your ' +
+          'opening words with channel_post, and reply with it when woken.',
         inputSchema: toolInputJsonSchema(create),
       },
     ],
@@ -230,8 +222,11 @@ export function channelToolModule(): PreviewToolModule {
         const { channelId: id, text, files = [], replyTo } = parsed.data
 
         return answer(
-          memberChannel(ctx, id).then(async ({ self }) => {
-            await postAsAgent(id, self, text, await agentFileParts(self, files), replyTo)
+          speakerIn(ctx, id).then(async ({ self, speaker }) => {
+            // The files are the ones this session pushed, whoever it speaks as.
+            const parts = await agentFileParts(self, files)
+
+            await postAsAgent(id, speaker, text, parts, replyTo, undefined, self.sessionId)
 
             return { posted: true, channelId: id, files: files.length }
           }),

@@ -55,7 +55,7 @@ function open(channelId: string, messages = posts) {
           agents={[]}
           viewerId="u1"
           teamId="t"
-          onOpenSession={() => {}}
+          onOpenBot={() => {}}
           channelId={id}
         />,
       ),

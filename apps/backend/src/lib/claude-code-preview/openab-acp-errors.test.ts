@@ -191,6 +191,20 @@ describe('turnFailureCause', () => {
     )
   })
 
+  test('a spent provider key is the agent out of usage, a disabled one a sign-in to repair', () => {
+    const spent = wrapped(
+      'The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00',
+    )
+    const disabled = wrapped(
+      'The model provider refused the request: 403 Forbidden, Authorization failed',
+    )
+
+    expect(turnFailureCause(spent)).toBe('usage_limit')
+    expect(outOfUsageUntilReset(spent)).toBe(true)
+    expect(turnFailureCause(disabled)).toBe('auth')
+    expect(isRuntimeAuthRequired(disabled)).toBe(true)
+  })
+
   test('OpenCode 2.x’s own free usage limit error is the agent out of usage', () => {
     // OpenCode 2.4.2's ACP reply to session/prompt, which the runtime forwards unchanged.
     const notice =

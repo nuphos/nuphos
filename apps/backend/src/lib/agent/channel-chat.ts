@@ -10,7 +10,7 @@ import { noteReplyFailed } from './reply-failed'
 import { replyQuote } from './channel-reply'
 import { slackPost } from './channel-slack-post'
 import { guestOf } from './db/bot-guests'
-import { isChannel } from './db/channels'
+import { chatName, isChannel } from './db/channels'
 import { bumpConversationActivity } from './db/read-state'
 import { clearReplyFailed } from './db/participants'
 import { agentConversations } from './db/shared'
@@ -124,6 +124,8 @@ export async function postAsAgent(
   replyTo?: number,
   /** The Bot token a script posted with, kept for audit. */
   cliTokenId?: string,
+  /** The Task that wrote the post in the Bot's name. */
+  via?: string,
 ): Promise<string | undefined> {
   const channel = await getConversationBySessionId(channelId)
 
@@ -154,7 +156,7 @@ export async function postAsAgent(
           ...(agent.agentRuntime ? { agentRuntime: agent.agentRuntime } : {}),
         },
         source: 'agent.thread',
-        sourceSessionId: agent.sessionId,
+        sourceSessionId: via ?? agent.sessionId,
         sentAt: new Date().toISOString(),
         ...(shown ? { replyTo: quote } : {}),
         ...(createdTriggers.length > 0 ? { createdTriggers } : {}),
@@ -208,7 +210,7 @@ export async function notifyAgent(
 export const wakeName = (channel: AgentConversation) =>
   channel.external === 'slack'
     ? `Slack #${(channel.title ?? '').replace(/^#/, '')}`
-    : channel.title || 'Nuphos channel'
+    : chatName(channel) || 'Nuphos channel'
 
 /** Starts the notice's turn, or queues it: the id of a queued notice. */
 async function startNotice(

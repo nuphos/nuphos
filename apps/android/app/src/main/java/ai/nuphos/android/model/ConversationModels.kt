@@ -263,6 +263,8 @@ data class AgentConversationDetail(
     /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
     val group: Boolean? = null,
     val avatar: String? = null,
+    /** The Bot whose questions the backend asks in this chat, for its owner, named chat or not. */
+    val questionsBotId: String? = null,
 ) {
     val isChannel: Boolean get() = kind == "channel"
 
@@ -301,6 +303,33 @@ enum class HistoryTime {
             val months = days / 30
             if (months < 12) return plural(R.plurals.convtext_age_months, months)
             return plural(R.plurals.convtext_age_years, months / 12)
+        }
+
+        /**
+         * A list row's stamp, as Messages dates a chat (and as iOS's `HistoryTime.stamp`): the time today,
+         * then Yesterday, the weekday within the week, and a short date after that.
+         */
+        fun stamp(
+            instant: Instant,
+            now: Instant = Instant.now(),
+            zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+            locale: java.util.Locale = java.util.Locale.getDefault(),
+        ): String {
+            val date = instant.atZone(zone).toLocalDate()
+            val days = java.time.temporal.ChronoUnit.DAYS.between(date, now.atZone(zone).toLocalDate())
+            return when {
+                days <= 0 -> java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+                    .withLocale(locale).withZone(zone).format(instant)
+                days == 1L -> Words(R.string.convtext_yesterday)
+                days < 7 -> java.time.format.DateTimeFormatter.ofPattern("EEEE", locale).format(date)
+                else -> {
+                    // The locale's short date, with the year cut to two digits.
+                    val pattern = java.time.format.DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                        java.time.format.FormatStyle.SHORT, null, java.time.chrono.IsoChronology.INSTANCE, locale,
+                    ).replace(Regex("y+"), "yy")
+                    java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(date)
+                }
+            }
         }
 
         private fun plural(id: Int, n: Int) = Words.plural(id, n, n)

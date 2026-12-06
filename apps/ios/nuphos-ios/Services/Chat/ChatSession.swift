@@ -1321,7 +1321,9 @@ final class ChatSession {
                     if type == "error" {
                         let code = frame["errorCode"]?.stringValue
                         if code == "stream_unresumable" { endedStreamId = options.streamId }
-                        if code == "stream_unresumable", sawTurnComplete { continue }
+                        // The stream is gone, not failed: the server holds what the run did, so the turn ends
+                        // quietly and the transcript is read, as for a run that completed.
+                        if code == "stream_unresumable", sawTurnComplete || isNativeRuntime { continue }
                         lastErrorText = frame["errorText"]?.stringValue ?? "The agent hit an error."
                         // A signed-out or out-of-usage agent runtime is not transient:
                         // every fresh retry re-hits the same refusal, so fail with the
@@ -1416,6 +1418,10 @@ final class ChatSession {
                     rejectUnadmittedSubmission(options.submission)
                     await adoptServerTranscript()
                     return .failed("This task changed elsewhere and was reloaded. Retry to send your message.")
+                // As with an expired stream frame: the run is gone, not failed, so the turn ends quietly.
+                case .streamNotResumable where isNativeRuntime:
+                    endedStreamId = options.streamId
+                    return .completed(sawTurnComplete: true, paused: nil)
                 default:
                     if case .streamNotResumable = conflict { endedStreamId = options.streamId }
                     // Only a send the server refused, never one it queued or already runs.

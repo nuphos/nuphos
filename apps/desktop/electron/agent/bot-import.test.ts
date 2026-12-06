@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, before, mock, test } from 'node:test'
 
 let chooseBotImport: typeof import('./bot-import.ts').chooseBotImport
 const target = { teamId: 'team', runtimeId: 'runtime-1', agentRuntime: 'claude-code' as const }
 const template = { id: 'starter', version: '1' }
+let picked = ''
+const dialog = {
+  showOpenDialog: () => Promise.resolve({ canceled: false, filePaths: [picked] }),
+}
 
 before(async () => {
-  mock.module('electron', { namedExports: { dialog: {}, app: {} } })
+  mock.module('electron', { namedExports: { dialog, app: {} } })
   mock.module('../account-request.ts', {
     namedExports: { accountSignal: () => {}, stillCurrent: () => {} },
   })
@@ -54,4 +61,22 @@ test("shows the server's own reason when it sends one", async () => {
   await assert.rejects(() => chooseBotImport(target, false, template), {
     message: 'The export is invalid',
   })
+})
+
+test('a picked ZIP over 100 MB is refused, and one of exactly 100 MB is sent', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'bot-import-'))
+
+  try {
+    picked = join(dir, 'export.zip')
+    await writeFile(picked, '')
+    await truncate(picked, 100_000_001)
+    await assert.rejects(() => chooseBotImport(target, false), /Choose a ZIP smaller than 100 MB/u)
+    await truncate(picked, 100_000_000)
+    answer(
+      Response.json({ error: { code: 'invalid_bot_bundle', message: 'sent' } }, { status: 400 }),
+    )
+    await assert.rejects(() => chooseBotImport(target, false), /sent/u)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

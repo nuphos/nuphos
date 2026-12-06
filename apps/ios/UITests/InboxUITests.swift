@@ -66,6 +66,16 @@ final class InboxUITests: XCTestCase {
         XCTAssertNil(body["answeredIn"], "An answer in the chat says it was given in the Inbox")
     }
 
+    /// #5969: a named chat the backend asks a Bot's questions in shows them, as its push says.
+    func testANamedBotChatShowsTheBotsQuestion() throws {
+        let ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)], named: true)
+        shot("named-bot-chat")
+        app.buttons["Ship it"].firstMatch.tap()
+        let body = try answerBody(session: "bot-release", request: "q-deploy")
+        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+    }
+
     /// The body of the answer the app sent for a question, once it has gone.
     private func answerBody(session: String, request: String) throws -> [String: Any] {
         try sentBody("POST /agent/conversations/\(session)/decisions/\(request)/answer")
@@ -507,10 +517,14 @@ final class InboxUITests: XCTestCase {
     }
 
     /// Opens the release chat as a Bot's 1:1, where the Bot's questions and those under it show.
-    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?", extra: [String] = []) throws {
+    /// `named`: its owner named it, so it is a group to every client, yet the backend still asks the Bot's questions there.
+    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?", extra: [String] = [],
+                             named: Bool = false) throws {
         var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-release"] as? [String: Any])
         var body = try XCTUnwrap(detail["body"] as? [String: Any])
         body["faces"] = [["id": "bot-release", "name": "Release Lead", "agent": ["avatar": "05"]]]
+        body["questionsBotId"] = "bot-release"
+        if named { body["group"] = true }
         detail["body"] = body
         responses["GET /agent/conversations/chat-release"] = detail
         try listQuestions(listing)

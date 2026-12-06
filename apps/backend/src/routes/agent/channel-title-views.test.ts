@@ -123,8 +123,8 @@ async function botChat(title: string) {
   } as never)
 }
 
-test("an Inbox entry in a Bot's chat is called after the Bot", async () => {
-  await botChat('')
+test("an Inbox entry in a Bot's chat is called after the Bot, over a name the chat stored", async () => {
+  await botChat('Old name')
   const response = await app.request(`/agent/channels/mentions?teamId=${teamId}`, {
     headers: { authorization: 'Bearer test-token' },
   })
@@ -133,19 +133,6 @@ test("an Inbox entry in a Bot's chat is called after the Bot", async () => {
   }
 
   expect(mentions.find((mention) => mention.channelId === 'bot-chat')?.title).toBe('Writer')
-})
-
-test('an Inbox entry in a named chat with one Bot is called by its name', async () => {
-  // Named before the group mark existed, so it has none: a group chat, not the Bot's.
-  await botChat('Plain room')
-  const response = await app.request(`/agent/channels/mentions?teamId=${teamId}`, {
-    headers: { authorization: 'Bearer test-token' },
-  })
-  const { mentions } = (await response.json()) as {
-    mentions: { channelId: string; title: string }[]
-  }
-
-  expect(mentions.find((mention) => mention.channelId === 'bot-chat')?.title).toBe('Plain room')
 })
 
 test("renaming a Bot's chat renames the Bot, and the chat stores no name", async () => {

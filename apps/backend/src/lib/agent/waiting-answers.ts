@@ -19,6 +19,8 @@ export type WaitingAnswer = {
   /** When an agent out of usage gets it back, when its reading says. */
   resetsAt?: string
   at: Date
+  /** Set while a trigger is delivering it; the entry leaves the list only once the turn took it. */
+  deliveringAt?: Date
   message: PendingUserMessage & { answers: InputRequest }
 }
 
@@ -27,6 +29,8 @@ export async function keepWaitingAnswer(
   message: WaitingAnswer['message'],
   cause: WaitingAnswer['cause'],
   resetsAt?: string,
+  /** The claim to release; without it, whichever claim holds the entry. */
+  claim?: Date,
 ): Promise<void> {
   const requestId = message.answers.id
   const entry: WaitingAnswer = {
@@ -37,10 +41,29 @@ export async function keepWaitingAnswer(
     message,
   }
 
-  await agentConversations().updateOne(
-    { sessionId, 'waitingAnswers.requestId': { $ne: requestId } },
-    { $push: { waitingAnswers: entry } },
+  // An entry still being delivered is released, with the cause that just failed it.
+  const released = await agentConversations().updateOne(
+    {
+      sessionId,
+      waitingAnswers: {
+        $elemMatch: { requestId, deliveringAt: claim ?? { $exists: true } },
+      },
+    },
+    {
+      $set: {
+        'waitingAnswers.$.cause': cause,
+        'waitingAnswers.$.at': entry.at,
+        ...(resetsAt ? { 'waitingAnswers.$.resetsAt': resetsAt } : {}),
+      },
+      $unset: { 'waitingAnswers.$.deliveringAt': '' },
+    },
   )
+
+  if (!released.modifiedCount)
+    await agentConversations().updateOne(
+      { sessionId, 'waitingAnswers.requestId': { $ne: requestId } },
+      { $push: { waitingAnswers: entry } },
+    )
   if (resetsAt) {
     const { enqueueAnswerDelivery } = await import('./thread-queue')
 
