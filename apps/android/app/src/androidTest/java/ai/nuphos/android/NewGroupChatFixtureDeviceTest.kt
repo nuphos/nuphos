@@ -285,8 +285,11 @@ class NewGroupChatFixtureDeviceTest {
         createFailures = 1
         render()
         openSheet()
+        // REPRO: the scroll to the row lands before the keyboard has finished opening.
+        compose.onNodeWithTag("new-group-list").performScrollToNode(hasText("Lena Park"))
         compose.onNodeWithTag("new-group-name").performTextInput("Launch room")
-        pick("Lena Park")
+        compose.waitForIdle(); Thread.sleep(2_000); compose.waitForIdle()
+        inSheet("Lena Park").performClick()
         compose.onNodeWithTag("new-group-create").performClick()
         reach("No failure was shown") { compose.onAllNodesWithText(text(R.string.chats_new_group_failed_title)) }
         compose.onNodeWithText("Chat limit reached", substring = true).assertIsDisplayed()
