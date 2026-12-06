@@ -23,8 +23,9 @@
     <string name="shell_server_address">Alamat server</string>
     <string name="shell_use_nuphos_cloud">Gunakan Nuphos Cloud</string>
     <string name="shell_server_save_failed">Tidak dapat menyimpan server. Coba lagi.</string>
-    <string name="shell_retry_sign_in_options">Coba lagi opsi masuk</string>
+    <string name="shell_retry_sign_in_options">Coba muat opsi masuk lagi</string>
     <string name="shell_or">atau</string>
+    <string name="shell_continue_with_apple">Lanjutkan dengan Apple</string>
     <string name="shell_continue_with">Lanjutkan dengan %1$s</string>
     <string name="shell_two_factor_title">Autentikasi dua faktor</string>
     <string name="shell_two_factor_body">Masukkan kode 6 digit dari aplikasi autentikator Anda.</string>
@@ -42,7 +43,7 @@
     <string name="shell_resend_code_in">Kirim ulang kode dalam %1$d dtk</string>
     <string name="shell_resend_code">Kirim ulang kode</string>
     <string name="shell_code_expired">Kode kedaluwarsa. Minta kode baru.</string>
-    <string name="shell_code_expires">Kode akan kedaluwarsa dalam 10 menit.</string>
+    <string name="shell_code_expires">Kode kedaluwarsa dalam 10 menit.</string>
     <string name="shell_please_wait">Harap tunggu…</string>
     <string name="shell_continue">Lanjutkan</string>
     <string name="shell_email_address">Alamat email</string>
@@ -61,7 +62,7 @@
     <string name="shell_auth_photo_failed">Kami tidak dapat memperbarui foto Anda.</string>
     <string name="shell_auth_username_taken">Nama pengguna itu sudah dipakai. Pilih yang lain.</string>
     <string name="shell_auth_profile_failed">Kami tidak dapat menyimpan profil Anda.</string>
-    <string name="shell_auth_unreachable">Kami tidak dapat menjangkau Nuphos. Periksa koneksi Anda lalu coba lagi.</string>
+    <string name="shell_auth_unreachable">Kami tidak dapat menjangkau Nuphos. Periksa koneksi Anda dan coba lagi.</string>
     <string name="shell_auth_account_expired">Sesi akun ini telah kedaluwarsa. Masuk lagi.</string>
     <string name="shell_auth_window_failed">Kami tidak dapat membuka jendela masuk. Coba lagi.</string>
     <string name="shell_auth_secure_incomplete">Proses masuk aman tidak selesai. Periksa koneksi Anda lalu coba lagi.</string>
@@ -107,7 +108,7 @@
     <string name="shell_watch_refresh_failed">Tidak dapat memuat ulang status pantauan. Coba lagi.</string>
     <string name="shell_watch_saved_refresh_failed">Perubahan pantauan tersimpan, tetapi status tidak dapat dimuat ulang. Muat ulang lalu coba lagi.</string>
     <string name="shell_watch_update_failed">Tidak dapat memperbarui status pantauan. Muat ulang lalu coba lagi.</string>
-    <string name="shell_session_expired">Sesi Anda telah berakhir. Masuk lagi.</string>
+    <string name="shell_session_expired">Sesi Anda telah kedaluwarsa. Masuk lagi.</string>
     <string name="shell_unlink_forbidden">Tugas ini tidak tersedia atau Anda tidak lagi memiliki izin untuk melepas tautannya.</string>
     <string name="shell_unlink_failed">Tidak dapat melepas tautan agen. Coba lagi.</string>
     <string name="shell_task_list_interrupted">Pemuatan ulang daftar tugas terputus. Coba lagi.</string>

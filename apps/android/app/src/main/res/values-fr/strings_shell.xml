@@ -25,6 +25,7 @@
     <string name="shell_server_save_failed">Impossible d’enregistrer le serveur. Veuillez réessayer.</string>
     <string name="shell_retry_sign_in_options">Recharger les options de connexion</string>
     <string name="shell_or">ou</string>
+    <string name="shell_continue_with_apple">Continuer avec Apple</string>
     <string name="shell_continue_with">Continuer avec %1$s</string>
     <string name="shell_two_factor_title">Double authentification</string>
     <string name="shell_two_factor_body">Saisissez le code à 6 chiffres de votre application d’authentification.</string>
@@ -63,7 +64,7 @@
     <string name="shell_auth_profile_failed">Nous n’avons pas pu enregistrer votre profil.</string>
     <string name="shell_auth_unreachable">Impossible de joindre Nuphos. Vérifiez votre connexion et réessayez.</string>
     <string name="shell_auth_account_expired">La session de ce compte a expiré. Reconnectez-vous.</string>
-    <string name="shell_auth_window_failed">Nous n’avons pas pu ouvrir la fenêtre de connexion. Veuillez réessayer.</string>
+    <string name="shell_auth_window_failed">Impossible d’ouvrir la fenêtre de connexion. Veuillez réessayer.</string>
     <string name="shell_auth_secure_incomplete">La connexion sécurisée n’a pas abouti. Vérifiez votre connexion et réessayez.</string>
     <string name="shell_auth_wrong_password">L’e-mail ou le mot de passe est incorrect.</string>
     <string name="shell_auth_code_expired">Code incorrect ou expiré. Demandez un nouveau code si nécessaire.</string>

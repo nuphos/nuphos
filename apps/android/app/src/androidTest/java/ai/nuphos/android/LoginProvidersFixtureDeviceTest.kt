@@ -85,6 +85,17 @@ class LoginProvidersFixtureDeviceTest {
         assertEquals(48f, heightDp("Continue with Acme SSO"), 0.5f)
     }
 
+    /** iOS toolbar: 44 point circular glass buttons, 16 from the edges; the gear is the settings button. */
+    @Test fun toolbarSettingsButtonIsA44PointCircleAtTheTrailingEdge() {
+        render { NuphosWeb.options("google", null) }
+        val density = inst.targetContext.resources.displayMetrics.density
+        val node = compose.onNodeWithContentDescription("Server settings").assertExists().fetchSemanticsNode()
+        assertEquals(44f, node.size.width / density, 0.5f)
+        assertEquals(44f, node.size.height / density, 0.5f)
+        val rootWidth = compose.onRoot().fetchSemanticsNode().size.width
+        assertEquals(16f, (rootWidth - node.positionInRoot.x - node.size.width) / density, 0.5f)
+    }
+
     @Test fun unavailableSocialSignInShowsNoProviderButtonsOrRetry() {
         render { NuphosWeb.SocialOptions(emptyList()) }
         compose.onNodeWithText("Continue with Google").assertDoesNotExist()

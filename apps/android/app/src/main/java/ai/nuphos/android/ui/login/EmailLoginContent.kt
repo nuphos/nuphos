@@ -2,6 +2,7 @@ package ai.nuphos.android.ui.login
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +21,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -30,6 +35,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -130,23 +136,24 @@ internal fun EmailLoginContent(
         if (!waiting && !expired && code.length == 6) { clearFeedback(); onSubmit(sentEmail, code) }
     }
 
+    val palette = loginPalette()
     if (codeScreen) {
         BackHandler { leaveCodeScreen() }
-        Column(modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+        Column(modifier.fillMaxSize().background(palette.canvas).systemBarsPadding().imePadding()) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(
                 Modifier.widthIn(max = LoginMetrics.ContentMaxWidth).fillMaxWidth().padding(LoginMetrics.SectionSpacing),
                 verticalArrangement = Arrangement.spacedBy(LoginMetrics.SectionSpacing),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(LoginMetrics.LabelSpacing)) {
-                    Text(stringResource(R.string.shell_check_email), style = LoginText.Title, color = MaterialTheme.colorScheme.onBackground)
-                    Text(stringResource(R.string.shell_code_sent_to), style = LoginText.Body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.shell_check_email), style = LoginText.Title, color = palette.heading)
+                    Text(stringResource(R.string.shell_code_sent_to), style = LoginText.Body, color = palette.body)
                     val differentEmail = stringResource(R.string.shell_use_different_email)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(sentEmail, style = LoginText.BodyMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f, fill = false))
+                        Text(sentEmail, style = LoginText.BodyMedium, color = palette.heading, modifier = Modifier.weight(1f, fill = false))
                         TextButton(onClick = { leaveCodeScreen() }, enabled = !sending,
                             contentPadding = PaddingValues(horizontal = 8.dp),
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
+                            colors = ButtonDefaults.textButtonColors(contentColor = palette.label),
                             modifier = Modifier.heightIn(min = LoginMetrics.TouchTarget).semantics { contentDescription = differentEmail }) {
                             Text(stringResource(R.string.shell_change), style = LoginText.Subheadline)
                         }
@@ -158,14 +165,14 @@ internal fun EmailLoginContent(
                     code = it; if (shownError != null) clearFeedback()
                     if (completed) submitCode()
                 }
-                shownError?.let { Text(it, style = LoginText.Subheadline, color = MaterialTheme.colorScheme.error) }
+                shownError?.let { Text(it, style = LoginText.Subheadline, color = palette.red) }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val body = MaterialTheme.colorScheme.onSurfaceVariant
+                    val body = palette.body
                     Text(stringResource(R.string.shell_no_code), style = LoginText.Footnote, color = body)
                     if (seconds > 0) Text(stringResource(R.string.shell_resend_code_in, seconds), style = LoginText.Footnote,
                         color = body, modifier = Modifier.heightIn(min = LoginMetrics.TouchTarget).wrapContentHeight(Alignment.CenterVertically))
                     else TextButton(onClick = { send() }, enabled = !waiting, modifier = Modifier.heightIn(min = LoginMetrics.TouchTarget),
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onBackground)) {
+                        colors = ButtonDefaults.textButtonColors(contentColor = palette.label)) {
                         Text(stringResource(R.string.shell_resend_code), style = LoginText.Footnote.copy(fontWeight = FontWeight.SemiBold))
                     }
                     Text(if (expired) stringResource(R.string.shell_code_expired) else stringResource(R.string.shell_code_expires),
@@ -173,7 +180,7 @@ internal fun EmailLoginContent(
                 }
             }
             }
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = LoginMetrics.SectionSpacing, vertical = 12.dp)) {
+            Box(Modifier.fillMaxWidth().background(palette.canvas).padding(horizontal = LoginMetrics.SectionSpacing, vertical = 12.dp)) {
                 PrimaryAction(if (waiting) stringResource(R.string.shell_please_wait) else stringResource(R.string.sign_in),
                     enabled = !waiting && !expired && code.length == 6, waiting = waiting, onClick = { submitCode() })
             }
@@ -191,7 +198,7 @@ internal fun EmailLoginContent(
         onPasswordSubmit(cleanEmail, credential)
     }
     // As on iOS, the content is at least as tall as the screen: the header stays on top and the form sits at the bottom.
-    BoxWithConstraints(modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(modifier.fillMaxSize().background(palette.canvas).systemBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = LoginMetrics.ContentMaxWidth).fillMaxWidth().verticalScroll(rememberScrollState())
             .heightIn(min = maxHeight).padding(LoginMetrics.SectionSpacing),
             verticalArrangement = Arrangement.SpaceBetween) {
@@ -211,12 +218,12 @@ internal fun EmailLoginContent(
                     PrimaryAction(stringResource(if (waiting) R.string.shell_please_wait else if (usePassword) R.string.sign_in else R.string.shell_continue),
                         enabled = !waiting && if (usePassword) passwordReady else validEmail && (seconds == 0 || sentEmail == cleanEmail),
                         waiting = waiting, onClick = { if (usePassword) submitPassword() else continueWithEmail() })
-                    shownError?.let { Text(it, style = LoginText.Footnote, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+                    shownError?.let { Text(it, style = LoginText.Footnote, color = palette.red, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
                     if (!usePassword && seconds > 0 && sentEmail != cleanEmail)
-                        Text(stringResource(R.string.shell_request_code_in, seconds), style = LoginText.Footnote,
+                        Text(stringResource(R.string.shell_request_code_in, seconds), style = LoginText.Footnote, color = palette.body,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     TextButton(onClick = { usePassword = !usePassword; password = ""; clearFeedback() }, enabled = !waiting,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                        colors = ButtonDefaults.textButtonColors(contentColor = palette.body),
                         modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = LoginMetrics.TouchTarget)) {
                         Text(stringResource(if (usePassword) R.string.shell_use_email_code else R.string.shell_use_password), style = LoginText.Subheadline)
                     }
@@ -226,19 +233,21 @@ internal fun EmailLoginContent(
                 val privacy = stringResource(R.string.shell_privacy_policy)
                 // One sentence with two link slots, so each language can place them where it needs.
                 val agreement = stringResource(R.string.shell_terms_agreement, "\u0000", "\u0001")
+                // iOS tints the links with the heading colour and draws no underline.
+                val linkStyle = TextLinkStyles(SpanStyle(color = palette.heading, textDecoration = TextDecoration.None))
                 Text(buildAnnotatedString {
                     agreement.forEach { c ->
                         when (c) {
-                            '\u0000' -> withLink(LinkAnnotation.Clickable("terms") { uri.openUri("https://nuphos.ai/terms") }) {
-                                withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(terms) }
+                            '\u0000' -> withLink(LinkAnnotation.Clickable("terms", linkStyle) { uri.openUri("https://nuphos.ai/terms") }) {
+                                withStyle(SpanStyle(color = palette.heading)) { append(terms) }
                             }
-                            '\u0001' -> withLink(LinkAnnotation.Clickable("privacy") { uri.openUri("https://nuphos.ai/privacy") }) {
-                                withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(privacy) }
+                            '\u0001' -> withLink(LinkAnnotation.Clickable("privacy", linkStyle) { uri.openUri("https://nuphos.ai/privacy") }) {
+                                withStyle(SpanStyle(color = palette.heading)) { append(privacy) }
                             }
                             else -> append(c)
                         }
                     }
-                }, style = LoginText.Footnote, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                }, style = LoginText.Footnote, color = palette.body,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -253,7 +262,8 @@ private fun LoginField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     focus: FocusRequester? = null,
 ) {
-    val ink = MaterialTheme.colorScheme.onSurface
+    val palette = loginPalette()
+    val ink = palette.label
     BasicTextField(value, onValueChange, enabled = enabled, singleLine = true,
         textStyle = LoginText.Body.copy(color = ink), cursorBrush = SolidColor(ink),
         visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
@@ -263,9 +273,9 @@ private fun LoginField(
             Column(verticalArrangement = Arrangement.spacedBy(LoginMetrics.LabelSpacing)) {
                 Text(label, style = LoginText.SubheadlineMedium, color = ink)
                 Box(Modifier.fillMaxWidth().heightIn(min = LoginMetrics.FieldMinHeight).testTag("login-field")
-                    .background(MaterialTheme.colorScheme.surface, LoginMetrics.FieldShape)
+                    .background(palette.surface, LoginMetrics.FieldShape)
                     .padding(horizontal = LoginMetrics.FieldPadding), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(label, style = LoginText.Body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (value.isEmpty()) Text(label, style = LoginText.Body, color = palette.placeholder,
                         modifier = Modifier.clearAndSetSemantics {})
                     inner()
                 }
@@ -276,9 +286,9 @@ private fun LoginField(
 /** The filled action iOS calls `DesignPrimaryButtonStyle`: ink, 10 point corners, 48 point tall, a spinner while it waits. */
 @Composable
 private fun PrimaryAction(text: String, enabled: Boolean, waiting: Boolean, onClick: () -> Unit) {
+    val palette = loginPalette()
     Button(onClick = onClick, enabled = enabled, shape = LoginMetrics.ButtonShape,
-        colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        colors = palette.filledButton(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = LoginMetrics.PrimaryHeight)) {
         if (waiting) {
@@ -294,6 +304,7 @@ private fun PrimaryAction(text: String, enabled: Boolean, waiting: Boolean, onCl
 private fun VerificationCodeField(code: String, isError: Boolean, enabled: Boolean, onChange: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     val fieldLabel = stringResource(R.string.shell_email_code_field)
+    val palette = loginPalette()
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     BasicTextField(
@@ -311,15 +322,15 @@ private fun VerificationCodeField(code: String, isError: Boolean, enabled: Boole
                     repeat(6) { index ->
                         val active = focused && index == code.length.coerceAtMost(5)
                         val color = when {
-                            isError -> MaterialTheme.colorScheme.error
-                            active -> MaterialTheme.colorScheme.onSurface
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                            isError -> palette.red
+                            active -> palette.heading
+                            else -> palette.body.copy(alpha = 0.35f)
                         }
                         Box(Modifier.weight(1f).height(LoginMetrics.CodeCellHeight)
-                            .background(MaterialTheme.colorScheme.surface, LoginMetrics.FieldShape)
+                            .background(palette.surface, LoginMetrics.FieldShape)
                             .border(if (active || isError) 2.dp else 1.dp, color, LoginMetrics.FieldShape),
                             contentAlignment = Alignment.Center) {
-                            Text(code.getOrNull(index)?.toString().orEmpty(), style = LoginText.CodeDigit, maxLines = 1)
+                            Text(code.getOrNull(index)?.toString().orEmpty(), style = LoginText.CodeDigit, color = palette.label, maxLines = 1)
                         }
                     }
                 }
@@ -355,6 +366,46 @@ internal object LoginMetrics {
     val LogoHeight = 40.dp
     /** iOS pads the header 24 below the content's own 24 and the 44 point toolbar that holds the gear; the content already pads 24. */
     val HeaderTop = 24.dp
+    /** The navigation bar the header sits under: 44 point glass buttons, 16 from the edges. */
+    val ToolbarButton = 44.dp
+    val ToolbarMargin = 16.dp
+    val ToolbarIcon = 16.dp
+    /** Below the 44 point buttons and above the header's own 24: measured on an iPhone (mascot top 106 below the status bar), where the source sets no value. */
+    val ToolbarInset = 62.dp
+}
+
+/** `Theme.swift`'s Nuphos Design System colours, light and dark, so the sign-in form shows the same fills and inks as iOS. */
+internal class LoginPalette(
+    val dark: Boolean,
+    val canvas: Color, val surface: Color, val sunken: Color, val heading: Color, val body: Color, val muted: Color,
+) {
+    /** SwiftUI's `.primary`, the colour of a bare `Text`. */
+    val label: Color = if (dark) Color.White else Color.Black
+    val placeholder: Color = if (dark) Color(0x4DEBEBF5) else Color(0x4D3C3C43)
+    val separator: Color = if (dark) Color(0x29EBEBF5) else Color(0x2E3C3C43)
+    val red: Color = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
+    /** `DesignPrimaryButtonStyle`: heading ink with a surface label, `sunken` with a muted one when off. */
+    @Composable fun filledButton(container: Color = heading, content: Color = surface) = ButtonDefaults.buttonColors(
+        containerColor = container, contentColor = content, disabledContainerColor = sunken, disabledContentColor = body)
+}
+
+@Composable
+internal fun loginPalette(): LoginPalette = if (MaterialTheme.colorScheme.background.luminance() < 0.5f)
+    LoginPalette(true, Color(0xFF141312), Color(0xFF1A1917), Color(0xFF272624), Color(0xFFF2F0EC), Color(0xFFB8B4AD), Color(0xFFA09C95))
+else LoginPalette(false, Color(0xFFF5F4F2), Color(0xFFFCFBF9), Color(0xFFEEECE8), Color(0xFF1C1A17), Color(0xFF5C5852), Color(0xFF69645D))
+
+/** A toolbar button as iOS draws it: a 44 point glass circle holding a 16 point Lucide icon. */
+@Composable
+internal fun LoginToolbarButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = loginPalette()
+    Box(modifier.size(LoginMetrics.ToolbarButton)
+        .background(if (palette.dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.05f), CircleShape)
+        .border(0.5.dp, palette.label.copy(alpha = 0.08f), CircleShape)
+        .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(LoginMetrics.ToolbarIcon),
+            tint = if (enabled) palette.heading else palette.heading.copy(alpha = 0.4f))
+    }
 }
 
 /** iOS's system text styles at their default size (subheadline 15, footnote 13, callout 16, body 17, title 28, title2 22). */
