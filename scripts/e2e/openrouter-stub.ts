@@ -11,7 +11,10 @@ globalThis.fetch = Object.assign(
     if (!url.startsWith('https://openrouter.ai/api/v1/keys')) return realFetch(input, init)
     if (init?.method === 'POST')
       return Promise.resolve(
-        Response.json({ key: `sk-or-e2e-${crypto.randomUUID()}`, data: { hash: crypto.randomUUID() } }),
+        Response.json({
+          key: `sk-or-e2e-${crypto.randomUUID()}`,
+          data: { hash: crypto.randomUUID() },
+        }),
       )
 
     return Promise.resolve(Response.json({ data: {} }))

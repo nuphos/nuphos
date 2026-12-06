@@ -13,6 +13,9 @@ import { startStack } from './stack.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const DAY_MS = 86_400_000
+// This instabox never answers a Box's idle pause or install, which the SDK gives up on after
+// about a minute each; only then does the host start and join.
+const JOIN_WAIT_MS = 5 * 60_000
 const tunnels: WebSocket[] = []
 let failed = false
 
@@ -88,6 +91,17 @@ try {
     return 0
   }
 
+  /** Once the Box has joined, so its setup, and any OpenRouter key it was to get, is done. */
+  const joined = (label: string, deviceId: string) =>
+    until(
+      label,
+      async () =>
+        backendLog().some(
+          (line) => line.includes('agent.box.provisioned') && line.includes(deviceId),
+        ),
+      JOIN_WAIT_MS,
+    )
+
   /** A new account with its first team, once that team's free Box has joined. */
   const newUser = async (name: string) => {
     const email = `e2e-free-box-reissue-${name}-${String(Date.now())}@example.com`
@@ -105,13 +119,8 @@ try {
     must(team.status < 300, `the workspace to be made, got ${team.text}`)
     const teamId = (team.body as { team: { id: string } }).team.id
 
-    await until(`${name}'s free Box to join`, async () => {
-      const [box] = teamBoxes(stack.mongoUri, teamId)
-
-      return backendLog().some(
-        (line) => line.includes('agent.box.provisioned') && line.includes(box?.deviceId ?? '-'),
-      )
-    })
+    await until(`${name}'s free Box`, async () => teamBoxes(stack.mongoUri, teamId).length === 1)
+    await joined(`${name}'s free Box to join`, teamBoxes(stack.mongoUri, teamId)[0].deviceId)
     const [box] = teamBoxes(stack.mongoUri, teamId)
 
     return { as, teamId, box }
@@ -119,9 +128,9 @@ try {
   const removeBoxes = (teamId: string) =>
     mongo(stack.mongoUri, `await devices.deleteMany({ 'box.teamId': args[0] })`, teamId)
 
-  const reissued = await newUser('reissued')
-  const ownComputer = await newUser('own-computer')
-  const onPlan = await newUser('plan')
+  const [reissued, ownComputer, onPlan] = await Promise.all(
+    ['reissued', 'own-computer', 'plan'].map(newUser),
+  )
 
   must(Boolean(reissued.box.keyHash), 'the first free Box to carry the OpenRouter gift')
 
@@ -165,6 +174,7 @@ try {
     async () => teamBoxes(stack.mongoUri, reissued.teamId).length === 1,
     60_000,
   )
+  await joined('the new Box to join', teamBoxes(stack.mongoUri, reissued.teamId)[0].deviceId)
   const [second] = teamBoxes(stack.mongoUri, reissued.teamId)
 
   must(second.deviceId !== reissued.box.deviceId, 'a new Box, not the deleted one')
@@ -195,7 +205,9 @@ try {
     deleted.length === 1 && deleted[0].includes(reissued.box.deviceId),
     'one free_deleted event, for the first Box',
   )
-  console.log('PASS the sweep deletes an unused free Box; it comes back once, without a key, and stays')
+  console.log(
+    'PASS the sweep deletes an unused free Box; it comes back once, without a key, and stays',
+  )
 } catch (error) {
   failed = true
   console.error(error)
