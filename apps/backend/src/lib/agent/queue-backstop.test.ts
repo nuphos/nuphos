@@ -116,7 +116,8 @@ describe.skipIf(!client)('queue backstop cost per tick', () => {
 
   test('only one replica sweeps the shared index per tick', async () => {
     await sweepQueuedSessions('0')
-    await quiet()
+    // This tick starts the waiting queue, whose own check must land before the count.
+    await untilStarted()
     commands.length = 0
     // Another replica's tick inside the same 2 s.
     await sweepQueuedSessions('0')
