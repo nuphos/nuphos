@@ -47,7 +47,6 @@ class ConnectorsStore(
     var personalOutcome: PersonalOutcome? by mutableStateOf(null); private set
     private var personalStarting: String? by mutableStateOf(null)
     private var personalCompleting: String? by mutableStateOf(null)
-    private val retiredPersonalStates = linkedSetOf<String>()
     /** The provider whose personal sign-in is underway, one at a time as iOS. */
     val connectingPersonal: String? get() = personalStarting ?: personalPending?.provider ?: personalCompleting
     var team: Team? by mutableStateOf(null); private set
@@ -217,8 +216,6 @@ class ConnectorsStore(
     }
     private fun clearPersonal(): PersonalPending? {
         val value = personalPending ?: return null
-        retiredPersonalStates.add(value.state)
-        while (retiredPersonalStates.size > 32) retiredPersonalStates.remove(retiredPersonalStates.first())
         personalPending = null
         personalStorage?.write(null)
         return value
@@ -249,24 +246,20 @@ class ConnectorsStore(
         return outcome.result
     }
     /**
-     * The personal sign-in's return, from the Activity whichever screen is up: it must name the
-     * pending provider and state, then `complete` claims the staged grant with its one-time code. A
-     * return for a sign-in already ended is ignored.
+     * The personal sign-in's return, from the Activity whichever screen is up: a return that does not
+     * name the pending provider and state is ignored and leaves the sign-in pending; a matching one
+     * ends it, and `complete` claims the staged grant with its one-time code.
      */
     suspend fun handlePersonalCallback(uri: String) {
         if (!PersonalCredentialCallback.isUri(uri)) return
-        val query = PersonalCredentialCallback.query(uri)
-        if (query?.get("state") in retiredPersonalStates) return
-        // Consume once before `complete`; a replayed return cannot claim again.
+        val query = PersonalCredentialCallback.query(uri) ?: return
+        val pending = personalPending ?: return
+        if (query["provider"] != pending.provider || query["state"] != pending.state) return
+        // Consume once before `complete`; a replayed return finds nothing pending.
         val value = clearPersonal() ?: return
         fun end(result: PersonalSignIn) { personalOutcome = PersonalOutcome(value.teamId, value.provider, result) }
-        if (query == null) return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch)))
-        // The provider's refusal, or the callback's own error code, in the app's words: the return
-        // carries no state, so its text is not the app's to show.
+        // The provider's refusal, or the callback's own error code, in the app's words.
         query["error"]?.let { return end(PersonalSignIn.Failed(Words(personalErrorText(it)))) }
-        if (query["provider"] != value.provider || query["state"] != value.state) {
-            return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_mismatch)))
-        }
         val code = query["code"]?.takeIf(String::isNotEmpty) ?: return end(PersonalSignIn.Failed(Words(R.string.storetext_personal_credential_no_code)))
         personalCompleting = value.provider
         try {
