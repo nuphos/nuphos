@@ -126,13 +126,6 @@ fun ConversationScreen(
         if (fresh) store.session(sessionId, newTaskTitle)
         else conversation?.let { store.session(it) } ?: store.session(sessionId, taskTitle)
     }
-    // A chat named by a link before the list knew it: show it as a chat once its detail says so.
-    if (session.isChannel) {
-        ai.nuphos.android.ui.chats.ChannelScreen(sessionId = sessionId, onBack = onBack, onLink = rememberLinkHandler(nav),
-            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
-            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
-        return
-    }
     val auth = LocalAuthSession.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
