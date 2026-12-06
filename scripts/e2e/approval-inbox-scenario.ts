@@ -59,6 +59,8 @@ export const approvalInboxScenario: Scenario = {
     )
     await row.waitFor({ state: 'detached' })
     await page.getByRole('tab', { name: /^Bots/ }).click()
+    await page.locator('[data-sidebar-row]').filter({ hasText: NAME }).first().click()
+    await page.locator(`[aria-placeholder="Message ${NAME}"]`).waitFor()
     await send(page, `Run it again. E2E_PERMISSION_TITLED ${denied}`)
     await page.getByRole('tab', { name: 'Inbox' }).click()
     await row.waitFor({ state: 'visible', timeout: 60_000 })
