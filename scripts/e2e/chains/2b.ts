@@ -5,7 +5,6 @@ import { botImportModeScenarios } from '../bot-import-mode-scenarios.ts'
 import { botImportRuntimeScenarios } from '../bot-import-runtime-scenarios.ts'
 import { chain } from '../chain.ts'
 import { cliBrowserScenarios } from '../cli-browser-scenarios.ts'
-import { computerScenarios } from '../computer-scenarios.ts'
 import { fallbackScenarios } from '../fallback-scenarios.ts'
 import { formScenario } from '../form-scenario.ts'
 import { installScenarios } from '../install-scenarios.ts'
@@ -26,9 +25,7 @@ import { tunnelScenarios } from '../tunnel-scenarios.ts'
 
 chain('2b', [
   ...signInScenarios,
-  // The laptop the turns below run on.
-  ...computerScenarios,
-  // Before the laptop's turns: a new Task over MCP starts where the last Task ran.
+  // computerScenarios run in chain 2 only (#6183).
   ...mcpAgentTokenScenarios,
   ...outdatedTurnScenarios,
   ...mcpScenarios,
