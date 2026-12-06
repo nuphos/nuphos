@@ -80,7 +80,7 @@ enum BotWidgetFeed {
     /// The widget never writes it: the app's own rule stays the one that does.
     static func snapshot(
         session: SharedShareSession.Record? = try? SharedShareSession.read(), get: Get = live,
-        file: () -> BotWidgetSnapshot? = BotWidgetSnapshot.load
+        file: () -> BotWidgetSnapshot? = { BotWidgetSnapshot.load() }
     ) async -> BotWidgetSnapshot? {
         if let session, let bots = await fetch(session: session, get: get) { return BotWidgetSnapshot(bots: bots) }
         return file()

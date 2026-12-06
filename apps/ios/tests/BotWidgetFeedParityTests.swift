@@ -21,7 +21,7 @@ enum BotWidgetFeedParityTests {
             let app = try decoder.decode(AgentConversation.self, from: data)
             let row = try decoder.decode(BotWidgetFeed.Row.self, from: data)
             precondition(app.isBot == row.isBot && app.botId == row.botId && app.isWaiting == row.isWaiting
-                && app.isChannel == row.isChannel && app.displayTitle.isEmpty == row.name.isEmpty, json)
+                && app.isChannel == row.isChannel && (row.name.isEmpty || row.name == app.displayTitle), json)
         }
         print("BotWidgetFeedParityTests passed")
     }
