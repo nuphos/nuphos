@@ -18,11 +18,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,13 +69,7 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     var twoFactor by remember(user.id) { mutableStateOf(TwoFactorResume.take(context)) }
     var withdraw by remember(user.id) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null, containerColor = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart).testTag("account-sheet-close")) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.done))
-            }
-            Text(stringResource(R.string.account), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("account-sheet-title"))
-        }
+    PushedPage(stringResource(R.string.account), onDismiss, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
         ProfileContent(
             canWithdraw = auth.aiAllowed,
             consentBusy = auth.consentBusy,
@@ -95,6 +87,16 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
                 ProfileAction(stringResource(R.string.account_connectors), disclosure = true, icon = R.drawable.account_connectors,
                     onClick = { showingConnectors = true })
             }) else null,
+            privacySettings = {
+                val app = context.applicationContext as NuphosApplication
+                val usageLabel = stringResource(R.string.profile_usage_data)
+                Row(Modifier.fillMaxWidth().heightIn(min = RowMinHeight).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(usageLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Switch(checked = app.sendUsageData, onCheckedChange = app::updateSendUsageData,
+                        modifier = Modifier.testTag("account-usage-data").semantics { contentDescription = usageLabel })
+                }
+            },
             appearanceSettings = {
                 val app = context.applicationContext as NuphosApplication
                 val avatarsLabel = stringResource(R.string.account_bot_avatars)
@@ -114,21 +116,13 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
         )
     }
     if (showingConnectors && showIntegrations && auth.aiAllowed) {
-        ModalBottomSheet(onDismissRequest = { showingConnectors = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.account_connectors),
-                    modifier = Modifier.weight(1f).testTag("account-connectors-title"),
-                    style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { showingConnectors = false }) { Text(stringResource(R.string.done)) }
-            }
+        PushedPage(stringResource(R.string.account_connectors), { showingConnectors = false },
+            titleTag = "account-connectors-title") {
             ai.nuphos.android.ui.connectors.ConnectorsPage()
         }
     }
     if (choosingWorkspace && workspacePicker != null) {
-        ModalBottomSheet(onDismissRequest = { choosingWorkspace = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.background) {
+        PushedPage(stringResource(R.string.profile_workspace), { choosingWorkspace = false }) {
             workspacePicker { choosingWorkspace = false }
         }
     }
@@ -166,6 +160,7 @@ internal fun ProfileContent(
     onWithdraw: () -> Unit,
     onDeletion: () -> Unit,
     onAppIcon: () -> Unit = {},
+    privacySettings: (@Composable () -> Unit)? = null,
     voiceSettings: @Composable () -> Unit,
     workspaceSettings: (@Composable () -> Unit)? = null,
     onComputerNotifications: (() -> Unit)? = null,
@@ -217,12 +212,19 @@ internal fun ProfileContent(
             }
             ProfileGroup(
                 stringResource(R.string.profile_group_privacy),
-                footer = if (canWithdraw) null else stringResource(R.string.profile_ai_sharing_off),
+                footer = if (privacySettings != null) stringResource(R.string.profile_usage_data_help) else null,
             ) {
-                ProfileAction(stringResource(R.string.profile_privacy_policy), onClick = onPrivacy)
-                if (canWithdraw) {
+                if (privacySettings != null) {
+                    privacySettings()
                     ProfileDivider()
+                }
+                ProfileAction(stringResource(R.string.profile_privacy_policy), onClick = onPrivacy)
+                ProfileDivider()
+                if (canWithdraw) {
                     ProfileAction(stringResource(R.string.profile_withdraw_action), enabled = !consentBusy, onClick = onWithdraw)
+                } else {
+                    Text(stringResource(R.string.profile_ai_sharing_off), style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = RowMinHeight).padding(horizontal = 16.dp, vertical = 14.dp))
                 }
                 consentError?.let {
                     Text(it, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)

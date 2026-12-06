@@ -91,21 +91,10 @@ internal fun CurrentAppIcon(modifier: Modifier) {
     }
 }
 
-/** As iOS `AppIconPicker`: its own page with an adaptive grid (min 64, spacing 16, 14 radius, 2.5 selection ring). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** As iOS `AppIconPicker`: its own pushed page with an adaptive grid (min 64, spacing 16, 14 radius, 2.5 selection ring). */
 @Composable
 internal fun AppIconSheet(onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        dragHandle = null, containerColor = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.done))
-            }
-            Text(stringResource(R.string.profile_group_app_icon), style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.testTag("app-icon-title"))
-        }
-        AppIconPicker()
-    }
+    PushedPage(stringResource(R.string.profile_group_app_icon), onDismiss, titleTag = "app-icon-title") { AppIconPicker() }
 }
 
 @Composable

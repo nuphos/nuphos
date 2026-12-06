@@ -128,4 +128,6 @@
     </plurals>
     <string name="account_danger_zone">Zona de peligro</string>
     <string name="account_delete_account">Eliminar cuenta</string>
+    <string name="profile_usage_data">Enviar datos de uso</string>
+    <string name="profile_usage_data_help">Los datos de uso le muestran a Nuphos qué funciones se usan, nunca lo que escribes. Solo se envían mientras usas Nuphos Cloud. Este ajuste se guarda en este dispositivo.</string>
 </resources>

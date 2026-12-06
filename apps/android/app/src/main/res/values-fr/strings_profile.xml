@@ -130,4 +130,6 @@
     </plurals>
     <string name="account_danger_zone">Zone de danger</string>
     <string name="account_delete_account">Supprimer le compte</string>
+    <string name="profile_usage_data">Envoyer les données d’utilisation</string>
+    <string name="profile_usage_data_help">Les données d’utilisation indiquent à Nuphos quelles fonctions sont utilisées, jamais ce que vous écrivez. Elles ne sont envoyées que lorsque vous utilisez Nuphos Cloud. Ce réglage est enregistré sur cet appareil.</string>
 </resources>

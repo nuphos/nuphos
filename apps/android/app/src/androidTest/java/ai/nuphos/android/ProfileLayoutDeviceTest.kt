@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,13 @@ class ProfileLayoutDeviceTest {
                             onDevices = { calls += "devices" }, onTwoFactor = { calls += "twoFactor" }, onPrivacy = { calls += "privacy" },
                             onWithdraw = { calls += "withdraw" }, onDeletion = { calls += "delete" },
                             onAppIcon = { calls += "app-icon" },
+                            privacySettings = {
+                                var on by remember { mutableStateOf(true) }
+                                Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("Send usage data", Modifier.weight(1f))
+                                    Switch(on, { on = it; calls += "usage:$it" }, Modifier.testTag("account-usage-data"))
+                                }
+                            },
                             voiceSettings = {
                                 OutlinedTextField("Synthetic transcription prompt", {}, label = { Text("Transcription prompt") }, modifier = Modifier.fillMaxWidth())
                                 Text("Recordings are sent to OpenAI and billed to your OpenAI account.")
@@ -55,7 +63,6 @@ class ProfileLayoutDeviceTest {
         capture("profile-top")
         // No identity header, no inline editable fields and no standalone Sign out: as iOS.
         for (gone in listOf("Edit profile", "Sign out", "Synthetic Profile", "NAME", "EMAIL")) compose.onNodeWithText(gone).assertDoesNotExist()
-        // A verticalScroll column lays every group out, so offscreen groups still have a position.
         val order = listOf("Account", "Voice input", "Appearance", "Privacy", "Danger zone")
         assertEquals(order, order.sortedBy { name -> compose.onNodeWithTag("profile-group-$name").fetchSemanticsNode().boundsInRoot.top })
         for ((labelText, call) in listOf("Signed-in devices" to "devices", "Two-factor authentication" to "twoFactor", "App icon" to "app-icon", "Privacy policy" to "privacy", "Withdraw AI sharing consent" to "withdraw", "Delete account" to "delete")) {
@@ -64,6 +71,21 @@ class ProfileLayoutDeviceTest {
         }
         assertEquals(listOf("devices", "twoFactor", "app-icon", "privacy", "withdraw", "delete"), calls)
         capture("profile-bottom")
+    }
+    @Test fun usageDataSwitchSitsFirstInPrivacyAndToggles() {
+        render()
+        val top = { text: String -> compose.onNodeWithText(text).performScrollTo().fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("Send usage data") < top("Privacy policy"))
+        compose.onNodeWithTag("account-usage-data").performScrollTo().assertIsOn().performClick().assertIsOff()
+        assertEquals(listOf("usage:false"), calls)
+    }
+    @Test fun pushedPageShowsInlineTitleAndBackReturns() {
+        var open by mutableStateOf(true)
+        compose.setContent { NuphosTheme { if (open) ai.nuphos.android.ui.profile.PushedPage("Signed-in devices", { open = false }) { Text("Body") } } }
+        compose.onNodeWithTag("account-page-title").assertTextEquals("Signed-in devices")
+        compose.onNodeWithText("Body").assertIsDisplayed()
+        compose.onNodeWithTag("account-page-back").performClick()
+        compose.onNodeWithTag("account-page-title").assertDoesNotExist()
     }
     @Test fun appIconPickerSwitchesTheLauncherEntry() {
         compose.setContent { NuphosTheme { Surface(Modifier.fillMaxSize()) { ai.nuphos.android.ui.profile.AppIconPicker() } } }

@@ -126,4 +126,6 @@
     </plurals>
     <string name="account_danger_zone">โซนอันตราย</string>
     <string name="account_delete_account">ลบบัญชี</string>
+    <string name="profile_usage_data">ส่งข้อมูลการใช้งาน</string>
+    <string name="profile_usage_data_help">ข้อมูลการใช้งานบอก Nuphos ว่ามีการใช้ฟีเจอร์ใดบ้าง โดยไม่รวมสิ่งที่คุณเขียน และจะส่งเฉพาะขณะที่คุณใช้ Nuphos Cloud การตั้งค่านี้บันทึกไว้ในอุปกรณ์เครื่องนี้</string>
 </resources>

@@ -126,4 +126,6 @@
     </plurals>
     <string name="account_danger_zone">Zona berbahaya</string>
     <string name="account_delete_account">Hapus akun</string>
+    <string name="profile_usage_data">Kirim data penggunaan</string>
+    <string name="profile_usage_data_help">Data penggunaan menunjukkan kepada Nuphos fitur mana yang dipakai, bukan apa yang Anda tulis. Data hanya dikirim saat Anda memakai Nuphos Cloud. Pengaturan ini disimpan di perangkat ini.</string>
 </resources>

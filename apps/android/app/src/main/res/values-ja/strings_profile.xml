@@ -126,4 +126,6 @@
     </plurals>
     <string name="account_danger_zone">危険な操作</string>
     <string name="account_delete_account">アカウントを削除</string>
+    <string name="profile_usage_data">利用状況データを送信</string>
+    <string name="profile_usage_data_help">利用状況データは、どの機能が使われているかを Nuphos に伝えるもので、入力した内容は含まれません。Nuphos Cloud の使用中にのみ送信されます。この設定はこのデバイスに保存されます。</string>
 </resources>

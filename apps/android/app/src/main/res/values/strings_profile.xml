@@ -135,4 +135,6 @@
     </plurals>
     <string name="account_danger_zone">Danger zone</string>
     <string name="account_delete_account">Delete account</string>
+    <string name="profile_usage_data">Send usage data</string>
+    <string name="profile_usage_data_help">Usage data shows Nuphos which features are used, never what you write. It is sent only while you use Nuphos Cloud. This setting is saved on this device.</string>
 </resources>
