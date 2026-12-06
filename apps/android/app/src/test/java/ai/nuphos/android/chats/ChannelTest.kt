@@ -242,6 +242,103 @@ class ChannelTest {
         /** The team's change stream; none, as on a backend without it, unless a test sets one. */
         var pushes: (suspend (opened: () -> Unit, changed: (String) -> Unit) -> Boolean)? = null
         override suspend fun changes(opened: () -> Unit, changed: (String) -> Unit) = pushes?.invoke(opened, changed) ?: false
+        /** Each status check: which runtime, and whether it asked to wake it. */
+        val statusChecks = mutableListOf<Pair<String, Boolean>>()
+        /** The computer is up from the check after this many. */
+        var onlineAfter = Int.MAX_VALUE
+        var wakeConflict: Exception? = null
+        override suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean {
+            statusChecks += runtimeId to wake
+            if (wake) wakeConflict?.let { throw it }
+            return statusChecks.size > onlineAfter
+        }
+    }
+
+    @Test fun aPostToAPausedComputerWaitsUntilItIsUpThenGoesOut() = runTest {
+        val transport = FakeTransport().apply { onlineAfter = 2 }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        assertTrue(session.send(ComposerSubmission("Ship it"), "me", "Me", null, this, waking = ChannelSession.BoxWake("local_rt")) { "client-1" })
+        // Shown at once, under "Starting computer…", and not posted while the computer is down.
+        assertEquals(listOf("client-1"), session.sending.map { it.id })
+        assertEquals("client-1", session.wakingPostId); assertEquals("client-1", session.waitingPostId)
+        testScheduler.runCurrent()
+        assertTrue(transport.posts.isEmpty())
+        assertFalse("One post waits at a time", session.send(ComposerSubmission("Another"), "me", "Me", null, this))
+        testScheduler.advanceUntilIdle()
+        // The first check wakes it; the rest only ask, every 2 s.
+        assertEquals(listOf("local_rt" to true, "local_rt" to false, "local_rt" to false), transport.statusChecks)
+        assertEquals("Ship it", transport.posts.single().first)
+        assertNull(session.wakingPostId); assertNull(session.waitingPostId); assertFalse(session.wakeFailed)
+        assertTrue(session.sending.isEmpty())
+    }
+
+    @Test fun aComputerThatStaysDownFailsAfterAbout90sAndRetryWakesItAgain() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val start = testScheduler.currentTime
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, this, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(1 + 45, transport.statusChecks.size)
+        assertEquals(90_000L, testScheduler.currentTime - start)
+        assertTrue(session.wakeFailed); assertNull(session.wakingPostId)
+        // The post stays, held, with Retry over it; nothing was posted.
+        assertEquals("client-1", session.waitingPostId); assertEquals(listOf("client-1"), session.sending.map { it.id })
+        assertTrue(transport.posts.isEmpty())
+        transport.onlineAfter = transport.statusChecks.size
+        session.retryBoxWake()
+        assertFalse(session.wakeFailed); assertEquals("client-1", session.wakingPostId)
+        testScheduler.advanceUntilIdle()
+        assertEquals("local_rt" to true, transport.statusChecks[46])
+        assertEquals("client-1", transport.posts.single().second)
+        assertFalse(session.wakeFailed); assertNull(session.waitingPostId)
+    }
+
+    @Test fun aWakingComputerStillReportingOfflineIsAskedAgain() = runTest {
+        val transport = FakeTransport().apply { onlineAfter = 1; wakeConflict = ai.nuphos.android.data.AgentChatApi.Conflict.RuntimeBlocked("runtime_offline") }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, this, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, transport.statusChecks.size)
+        assertEquals("Ship it", transport.posts.single().first)
+        assertFalse(session.wakeFailed)
+    }
+
+    @Test fun anyOtherWakeErrorFailsAtOnce() = runTest {
+        val transport = FakeTransport().apply { wakeConflict = NuphosApi.Failure.Http(403, "Forbidden") }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, this, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, transport.statusChecks.size)
+        assertTrue(session.wakeFailed); assertTrue(transport.posts.isEmpty())
+    }
+
+    @Test fun leavingWhileTheComputerWakesNeverPostsLater() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val composer = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, composer, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceTimeBy(5_000)
+        composer.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        transport.onlineAfter = 0
+        testScheduler.advanceUntilIdle()
+        assertTrue(transport.posts.isEmpty()); assertTrue(session.sending.isEmpty())
+        assertNull(session.wakingPostId); assertNull(session.waitingPostId); assertFalse(session.wakeFailed)
+        // The chat takes a new post again.
+        assertTrue(session.send(ComposerSubmission("Again"), "me", "Me", null, this) { "client-2" })
+    }
+
+    @Test fun aPostWithoutAPausedComputerNeverAsksForIt() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, this) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertTrue(transport.statusChecks.isEmpty()); assertEquals(1, transport.posts.size)
     }
 
     /**

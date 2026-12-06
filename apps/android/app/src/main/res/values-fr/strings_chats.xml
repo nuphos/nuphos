@@ -111,4 +111,7 @@
     <string name="chats_new_group_failed_title">Impossible de créer le chat de groupe</string>
     <string name="chats_new_group_failed_body">%1$s Rien n’a été créé ; votre nom et vos sélections sont conservés, vous pouvez donc réessayer.</string>
     <string name="chats_new_group_partial">Certaines personnes ou certains Bots n’ont pas pu être ajoutés. Ajoutez-les depuis Membres.</string>
+    <string name="chats_wake_starting">Démarrage de l’ordinateur…</string>
+    <string name="chats_wake_paused">En pause</string>
+    <string name="chats_wake_failed">Impossible de réveiller l’ordinateur.</string>
 </resources>
