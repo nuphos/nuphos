@@ -171,7 +171,13 @@ agent.patch('/conversations/:sessionId/archive', async (c) => {
     ))
 
   if (!moved) throw new AppError(404, 'not_found', 'Conversation not found')
-  if (body.archived) await cleanUpArchived(moved.sessionIds)
+  // Only a person's archive stops the turns: an agent that archives its own Task, or the one
+  // above it, is still running the turn that made the call.
+  if (body.archived) {
+    await cleanUpArchived(moved.sessionIds, {
+      stopTurns: !c.get('agentRun') && cliToken?.kind !== 'agent',
+    })
+  }
 
   return c.json({ ok: true, archived: body.archived, ...moved })
 })

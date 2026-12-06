@@ -263,9 +263,15 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('archiving cleans Task Triggers i
     }
   })
 
-  test('stops the turn an archived Task is still running', async () => {
+  test('stops the turn an archived Task is still running when a person archived it', async () => {
+    stopped.length = 0
+    await cleanUpArchived([control], { stopTurns: true })
+    expect(stopped).toEqual([control])
+  })
+
+  test('leaves the turn alone when an agent archived its own Task', async () => {
     stopped.length = 0
     await archiveTask(control)
-    expect(stopped).toEqual([control])
+    expect(stopped).toEqual([])
   })
 })

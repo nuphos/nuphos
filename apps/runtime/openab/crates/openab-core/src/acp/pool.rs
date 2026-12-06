@@ -317,12 +317,14 @@ fn warn_force_evicting_hung(
     session_id: Option<&str>,
     age_secs: u64,
     threshold_secs: u64,
+    reason: &str,
 ) {
     warn!(
         thread_id = %crate::redact::redact_session_ids(key),
         session_id = %session_id.map(crate::redact::redact_session_ids).unwrap_or_default(),
         age_secs,
         threshold_secs,
+        reason,
         "force-evicting hung session"
     );
 }
@@ -1909,20 +1911,22 @@ impl SessionPool {
             let conn_handle = Arc::clone(&conn);
             let Ok(conn) = conn.try_lock() else {
                 if let Some(activity) = activity_map.get(&key) {
-                    if classify_hung(
+                    let hung_turn = classify_hung(
                         activity.in_flight(),
                         activity.age(),
                         hung_threshold,
                         activity.prompt_permission_wait_age(),
-                    ) || (activity.in_flight()
-                        && stop_ignored(stopped_map.get(&key).copied(), activity.age()))
-                    {
+                    );
+                    let stop_ignored = activity.in_flight()
+                        && stop_ignored(stopped_map.get(&key).copied(), activity.age());
+                    if hung_turn || stop_ignored {
                         let session_id = cancel_map.get(&key).map(|(_, sid)| sid.clone());
                         warn_force_evicting_hung(
                             &key,
                             session_id.as_deref(),
                             activity.age().as_secs(),
                             self.hung_threshold_secs,
+                            if hung_turn { "hung" } else { "stop ignored" },
                         );
                         // Best-effort session/cancel via the lock-free stdin
                         // handle, detached so a wedged stdin can never block
@@ -1932,6 +1936,7 @@ impl SessionPool {
                         // process group directly or the agent leaks forever (F4).
                         let stdin_handle = cancel_map.get(&key).map(|(stdin, _)| Arc::clone(stdin));
                         let pgid = pgid_map.get(&key).copied();
+                        let still_open = Arc::downgrade(&conn_handle);
                         tokio::spawn(async move {
                             if let (Some(stdin), Some(session_id)) = (stdin_handle, session_id) {
                                 let _ = tokio::time::timeout(
@@ -1954,7 +1959,7 @@ impl SessionPool {
                                 )
                                 .await;
                             }
-                            kill_pgid_after_grace(pgid, || true).await;
+                            kill_pgid_after_grace(pgid, move || still_open.strong_count() > 0).await;
                         });
                         hung.push((key, conn_handle));
                     }
@@ -2832,6 +2837,7 @@ mod tests {
                 Some(&format!("sess_{uuid}")),
                 999,
                 600,
+                "hung",
             );
         });
 

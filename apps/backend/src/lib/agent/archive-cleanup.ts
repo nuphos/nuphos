@@ -109,7 +109,10 @@ const inSessions = (sessionIds?: string[]) => (sessionIds ? { sessionId: { $in: 
  * with them, queued. Whatever fails here stays queued for the sweep, which also
  * reclaims their homes.
  */
-export async function cleanUpArchived(sessionIds: string[]): Promise<void> {
+export async function cleanUpArchived(
+  sessionIds: string[],
+  { stopTurns = false }: { stopTurns?: boolean } = {},
+): Promise<void> {
   const roots = await agentConversations()
     .find(
       { sessionId: { $in: sessionIds } },
@@ -128,7 +131,7 @@ export async function cleanUpArchived(sessionIds: string[]): Promise<void> {
     )
   }
   await retryArchivedTaskTriggers(ids)
-  await stopArchivedTurns(ids)
+  if (stopTurns) await stopArchivedTurns(ids)
 }
 
 /**
