@@ -3,6 +3,7 @@ import { t } from '../../../i18n/index.ts'
 import { isFilePreviewId } from '../../../lib/filePreviews'
 import { toast } from '../../ui/toast'
 
+import { boardFromArtifact } from './artifactBoard'
 import { exportArtifact } from './artifactExport'
 import { artifactFileName, artifactMimeType } from './artifactPayload'
 
@@ -13,6 +14,27 @@ export function fixPrompt(version: ArtifactVersion, errors: string[]): string {
   const subject = errors.length === 1 ? 'this error' : 'these errors'
 
   return `The artifact "${version.title}" (version ${String(version.version)}) reports ${subject} in its preview:\n\n${list}\n\nPlease fix it and show the new version.`
+}
+
+/** Keep the page as a team Board, listed and shared like any other. */
+export async function saveToBoards(
+  create: (teamId: string, input: { title: string; html: string }) => Promise<unknown>,
+  teamId: string,
+  version: ArtifactVersion,
+) {
+  const board = boardFromArtifact(version)
+
+  if (!board) {
+    toast.error(t('This page is too large to save to Boards'))
+
+    return
+  }
+  try {
+    await create(teamId, board)
+    toast.success(t('Saved to Boards'), board.title)
+  } catch (e) {
+    toast.apiError('Failed to save to Boards', e)
+  }
 }
 
 export async function copySource(version: ArtifactVersion) {
