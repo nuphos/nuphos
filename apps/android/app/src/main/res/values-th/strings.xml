@@ -10,7 +10,6 @@
     <string name="search_plans">ค้นหาแผน</string>
     <string name="filter_chats">กรองงาน</string>
     <string name="filter_plans">กรองแผน</string>
-    <string name="my_chats">งานของฉัน</string>
     <string name="team_chats">งานของทีม</string>
     <string name="show_dismissed">แสดงรายการที่ปิดไปแล้ว</string>
     <string name="ask_nuphos">ถาม Nuphos ได้ทุกเรื่อง…</string>

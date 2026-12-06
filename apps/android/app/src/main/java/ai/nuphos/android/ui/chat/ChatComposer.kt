@@ -1,6 +1,17 @@
 package ai.nuphos.android.ui.chat
 
 import ai.nuphos.android.R
+import ai.nuphos.android.ui.theme.IosText
+import androidx.compose.foundation.border
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -93,7 +104,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -111,10 +121,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -283,7 +291,6 @@ fun ChatComposer(
             mentionFailed = listedSessions == null
         }
     }
-    val mentionLoading = listedSessions == null && !mentionFailed
     val mentionRows = if (activeMention == null || mentions == null) emptyList()
     else SessionMention.results(listedSessions.orEmpty(), mentions, activeMention)
     var listedDevices by remember(devices, mentions?.teamId) { mutableStateOf<List<ai.nuphos.android.model.CredentialCatalog.Item>?>(null) }
@@ -300,7 +307,6 @@ fun ChatComposer(
             devicesFailed = listedDevices == null
         }
     }
-    val devicesLoading = listedDevices == null && !devicesFailed
     val deviceRows = listedDevices.orEmpty()
     val attachments = remember(draft, effectiveDraftingEnabled) {
         mutableStateListOf<ComposerAttachment>().apply { if (effectiveDraftingEnabled) draft?.key?.let { addAll(incomingShares.attachments(it)) } }
@@ -320,7 +326,6 @@ fun ChatComposer(
     var showIam by remember { mutableStateOf(false) }
     var showMode by remember { mutableStateOf(false) }
     var collapsedByUser by remember { mutableStateOf(false) }
-    var handleDrag by remember { mutableFloatStateOf(0f) }
     val focusManager = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
     // Only a new request focuses: a chat reopened after a reply starts with a nonzero one.
@@ -336,6 +341,7 @@ fun ChatComposer(
     // Not attached while dictating; then there is nothing to focus.
     LaunchedEffect(focusRequest) { if (focusRequest != firstFocusRequest) runCatching { fieldFocus.requestFocus() } }
     val keyboard = LocalSoftwareKeyboardController.current
+    val haptics = LocalHapticFeedback.current
     val injectedVoice = LocalVoiceServices.current
     val voiceServices = remember(context, injectedVoice) { injectedVoice ?: deviceVoiceServices(context) }
     val latestText by rememberUpdatedState(text)
@@ -587,6 +593,7 @@ fun ChatComposer(
                     else resources.getString(R.string.composer_drafts_update_failed)
             } finally {
                 if (accepted) {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     if (draft != null) draft.submitted(true, submittedText) else localText = ""
                     mentionLinks.clear()
                     if (fieldState.text.toString() == submittedText) fieldState.edit { replace(0, length, "") }
@@ -614,20 +621,13 @@ fun ChatComposer(
         if (hasPayload) send(request) else if (!request.send(ComposerSubmission("", emptyList()))) request.refused()
     }
 
-    fun collapse() {
-        collapsedByUser = true
-        focused = false
-        focusManager.clearFocus()
-        keyboard?.hide()
-        menu = false
-    }
-
     BackHandler(enabled = activeMention != null) {
         dismissedAt = text.lastIndexOf('@')
     }
 
     val colors = MaterialTheme.colorScheme
-    val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
+    // iOS sets the field in `.body` (17) and its placeholder on one line (ChatComposerBar.swift:268-305).
+    val fieldStyle = IosText.body.copy(color = colors.onSurface)
 
     var promptScopeActive by remember(selectionScope) { mutableStateOf(false) }
     DisposableEffect(selectionScope) {
@@ -673,7 +673,8 @@ fun ChatComposer(
     }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("chat-composer-surface")
-            .graphicsLayer { translationY = handleDrag },
+            // A pull down puts the keyboard away, as on iOS (ChatComposerBar.swift:244-249).
+            .pullDownToDismiss(enabled = focused, keepsDragsOnField = hasText) { focusManager.clearFocus(); keyboard?.hide() },
         shape = RoundedCornerShape(24.dp),
         color = colors.surfaceContainerHigh,
         tonalElevation = 3.dp,
@@ -683,78 +684,37 @@ fun ChatComposer(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (activeMention != null && mentions != null) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (devices == null) stringResource(R.string.my_chats) else stringResource(R.string.composer_mention), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { dismissedAt = text.lastIndexOf('@') }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = if (devices == null) stringResource(R.string.composer_dismiss_task_mentions) else stringResource(R.string.composer_dismiss_mentions), modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    Column(Modifier.heightIn(max = 80.dp).verticalScroll(rememberScrollState())) {
-                    if (devices != null && devices.teamId == mentions.teamId) {
-                        Text(stringResource(R.string.composer_computers), style = MaterialTheme.typography.labelSmall)
-                        Text(stringResource(R.string.composer_computers_hint), style = MaterialTheme.typography.labelSmall)
-                        val computers = DeviceMention.results(deviceRows, activeMention, resolvedSelection)
-                        when {
-                            devicesLoading -> Text(stringResource(R.string.composer_loading_computers), style = MaterialTheme.typography.bodySmall)
-                            devicesFailed -> Text(stringResource(R.string.composer_computers_failed), style = MaterialTheme.typography.bodySmall)
-                            computers.isEmpty() -> Text(stringResource(R.string.composer_no_matching_computers), style = MaterialTheme.typography.bodySmall)
-                            else -> computers.forEach { device ->
-                                Column(Modifier.fillMaxWidth().clickable(enabled = !device.unavailable, role = Role.Button) {
-                                    if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
-                                        // Do not insert text on rejected selection; never interpret typed @text as IAM.
-                                        if (devices.pick(device)) {
-                                            val inserted = SessionMention.insert(text, "@" + device.label)
-                                            updateText(inserted)
-                                        } else devicePickFailed = true
-                                    }
-                                }.padding(vertical = 8.dp)) {
-                                    Text(
-                                        when {
-                                            device.unavailable -> stringResource(R.string.composer_device_unavailable, device.label)
-                                            resolvedSelection.contains(device) -> stringResource(R.string.composer_device_selected, device.label)
-                                            else -> device.label
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = if (device.unavailable) colors.onSurfaceVariant else colors.onSurface,
-                                    )
-                                    DeviceMention.identity(device, deviceRows)?.let { identity ->
-                                        Text(identity, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                                    }
-                                }
+            // As on iOS (ChatComposerBar.swift:341-375): the matching computers, then Bots and Tasks, one
+            // line each; no heading, close button or status line, and nothing until there is a match.
+            val mentionComputers = if (activeMention != null && devices != null && mentions != null && devices.teamId == mentions.teamId)
+                DeviceMention.results(deviceRows, activeMention, resolvedSelection).take(3) else emptyList()
+            if (activeMention != null && mentions != null && (mentionComputers.isNotEmpty() || mentionRows.isNotEmpty())) {
+                Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("composer-mentions")) {
+                    mentionComputers.forEach { device ->
+                        // Two computers with one name keep the short id that tells them apart; an offline one stays
+                        // listed but cannot be picked, as before.
+                        MentionRow(device.label, enabled = !device.unavailable, detail = DeviceMention.identity(device, deviceRows), onClick = {
+                            if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
+                                // Do not insert text on rejected selection; never interpret typed @text as IAM.
+                                if (devices!!.pick(device)) updateText(SessionMention.insert(text, "@" + device.label))
+                                else devicePickFailed = true
                             }
-                        }
-                        if (devicePickFailed) Text(stringResource(R.string.composer_computer_pick_failed), style = MaterialTheme.typography.bodySmall)
-                        Text(stringResource(R.string.my_chats), style = MaterialTheme.typography.labelSmall)
+                        }) { Icon(Icons.Outlined.Computer, null, Modifier.size(13.dp), tint = colors.onSurfaceVariant) }
                     }
-                    when {
-                        mentionLoading -> Text(stringResource(R.string.composer_searching_tasks), style = MaterialTheme.typography.bodySmall)
-                        mentionFailed -> Text(stringResource(R.string.composer_search_tasks_failed), style = MaterialTheme.typography.bodySmall)
-                        mentionRows.isEmpty() -> Text(stringResource(R.string.composer_no_matching_tasks), style = MaterialTheme.typography.bodySmall)
-                        else -> mentionRows.forEach { row ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                                    // Recheck the current draft; never insert a result from a replaced query.
-                                    if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
-                                        val name = "@" + row.displayTitle
-                                        mentionLinks[name] = SessionMention.link(mentions.teamId, row.sessionId)
-                                        val inserted = SessionMention.insert(text, name)
-                                        updateText(inserted)
-                                    }
-                                }.padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                AgentAvatar(row.sessionId, row.agentRuntime, 20.dp)
-                                Text(row.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    mentionRows.forEach { row ->
+                        MentionRow(row.displayTitle, onClick = {
+                            // Recheck the current draft; never insert a result from a replaced query.
+                            if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
+                                val name = "@" + row.displayTitle
+                                mentionLinks[name] = SessionMention.link(mentions.teamId, row.sessionId)
+                                updateText(SessionMention.insert(text, name))
                             }
-                        }
-                    }
+                        }) { AgentAvatar(row.sessionId, row.agentRuntime, 20.dp) }
                     }
                 }
             }
+            if (devicePickFailed) Text(stringResource(R.string.composer_computer_pick_failed), style = IosText.footnote,
+                color = colors.error, modifier = Modifier.padding(horizontal = 16.dp))
             if (rejectedSubmission != null) Text(stringResource(R.string.composer_rejected_retained), modifier = Modifier.padding(horizontal = 12.dp))
             if (picking) Text(stringResource(R.string.composer_reading_files), modifier = Modifier.padding(horizontal = 12.dp))
             (pickerError ?: storageError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp)) }
@@ -837,6 +797,16 @@ fun ChatComposer(
                         .then(if (expanded) Modifier.heightIn(max = 192.dp) else Modifier)
                         .padding(vertical = if (expanded) 4.dp else 8.dp)
                         .focusRequester(fieldFocus)
+                        // A hardware Return sends and Shift-Return breaks the line, as on iOS (ComposerReturn.swift:13-15);
+                        // the on-screen keyboard keeps its own Return.
+                        .onPreviewKeyEvent { event ->
+                            val hardware = event.nativeKeyEvent.device?.isVirtual == false
+                            if (!composerReturnSends(event.key, event.isShiftPressed, hardware, fieldState.composition != null)) false
+                            else {
+                                if (event.type == KeyEventType.KeyDown) send()
+                                true
+                            }
+                        }
                         .onFocusChanged { state ->
                             focused = state.isFocused
                             if (state.isFocused) collapsedByUser = false
@@ -858,8 +828,8 @@ fun ChatComposer(
                             if (text.isEmpty()) {
                                 Text(
                                     if (offersQueue) stringResource(R.string.queue_message) else placeholder ?: stringResource(R.string.ask_nuphos),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = if (expanded) 8 else 1,
+                                    style = IosText.body,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     color = colors.onSurfaceVariant,
                                 )
@@ -905,13 +875,14 @@ fun ChatComposer(
                     Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { pickerTarget = selectionScope; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-                        enabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Outlined.Photo, stringResource(R.string.composer_photos))
+                    val attachEnabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active
+                    AttachButton(Icons.Outlined.Photo, stringResource(R.string.composer_photos), attachEnabled) {
+                        pickerTarget = selectionScope; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     }
-                    IconButton(onClick = { pickerTarget = selectionScope; files.launch("*/*") }, enabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active,
-                        modifier = Modifier.size(40.dp)) { Icon(Icons.Outlined.AttachFile, stringResource(R.string.composer_files)) }
-                    IconButton(onClick = {
+                    AttachButton(Icons.Outlined.AttachFile, stringResource(R.string.composer_files), attachEnabled) {
+                        pickerTarget = selectionScope; files.launch("*/*")
+                    }
+                    AttachButton(Icons.Outlined.ContentPaste, stringResource(R.string.composer_paste), attachEnabled) {
                         try {
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             val clip = clipboard.primaryClip
@@ -928,14 +899,12 @@ fun ChatComposer(
                             if (pasted.isNotEmpty()) updateText(text + pasted)
                             if (uris.isNotEmpty()) loadSelection(uris, false, clip)
                         } catch (_: Exception) { pickerError = resources.getString(R.string.composer_paste_failed) }
-                    }, enabled = effectiveDraftingEnabled && !savingSend && !picking && !voice.active, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Outlined.ContentPaste, stringResource(R.string.composer_paste))
                     }
                     Spacer(Modifier.weight(1f))
                     VoiceMic(enabled = effectiveDraftingEnabled && !picking && !voice.active, onClick = ::startVoice)
                     val stoppable = onStop != null && (isStreaming || stopsRuntimeTurn)
                     // With a draft, Stop steps left so the corner keeps sending, as on iOS.
-                    if (stoppable && hasPayload) TrailingButton(isStreaming = true, hasPayload = false, onStop = onStop, onSend = {})
+                    if (stoppable && hasPayload) TrailingButton(isStreaming = true, hasPayload = false, onStop = onStop, onSend = {}, secondary = true)
                     TrailingButton(
                         isStreaming = isStreaming || (stoppable && !hasPayload),
                         hasPayload = hasPayload && canSubmit && !picking && !voice.active,
@@ -991,72 +960,74 @@ fun ChatComposer(
     }
 }
 
+/**
+ * Whether a key sends the draft: Return or keypad Enter from a hardware keyboard, without Shift and
+ * outside an IME composition (iOS ComposerReturn.swift:13-15). Shift-Return and the on-screen
+ * keyboard's Return still break the line.
+ */
+internal fun composerReturnSends(key: Key, shift: Boolean, hardware: Boolean, composing: Boolean): Boolean =
+    (key == Key.Enter || key == Key.NumPadEnter) && hardware && !shift && !composing
+
+/** iOS `mentionRow` (ChatComposerBar.swift:363-378): the icon, then the title in `.subheadline`, 16 by 8 in. */
 @Composable
-private fun ComposerDragHandle(modifier: Modifier = Modifier) {
-    val collapseLabel = stringResource(R.string.composer_collapse)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .semantics {
-                contentDescription = collapseLabel
-                role = Role.Button
-            },
-        contentAlignment = Alignment.Center,
+private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = true, detail: String? = null, icon: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .width(36.dp)
-                .height(5.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)),
-        )
+        icon()
+        Text(title, Modifier.weight(1f, fill = false), style = IosText.subheadline, color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        detail?.let { Text(it, style = IosText.footnote, color = colors.onSurfaceVariant, maxLines = 1) }
     }
 }
 
-private fun Modifier.composerCollapseGesture(
-    onDrag: (Float) -> Unit,
-    onCollapse: () -> Unit,
-): Modifier = pointerInput(Unit) {
-    val threshold = 40.dp.toPx()
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val tracker = VelocityTracker()
-        tracker.addPosition(down.uptimeMillis, down.position)
-        var total = 0f
-        var dragging = false
-        while (true) {
-            val event = awaitPointerEvent()
-            val change = event.changes.firstOrNull() ?: break
-            if (!change.pressed) {
-                if (dragging) {
-                    val velocity = tracker.calculateVelocity().y
-                    if (total > threshold || velocity > 1200f) {
-                        onCollapse()
-                    } else {
-                        onDrag(0f)
-                    }
-                } else {
-                    onCollapse()
+/** iOS `attachButton` (ChatComposerBar.swift:552-557): a 34 circle with a 17 glyph in the body colour. */
+@Composable
+private fun AttachButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(34.dp),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) {
+        Icon(icon, label, Modifier.size(17.dp))
+    }
+}
+
+/**
+ * A downward drag that starts on the composer puts the keyboard away, as iOS does with a 12pt
+ * vertical drag (ChatComposerBar.swift:240-249). While there is text, drags that start on the field
+ * stay with it so it can still scroll and select; this watches without consuming them.
+ */
+private fun Modifier.pullDownToDismiss(enabled: Boolean, keepsDragsOnField: Boolean, onDismiss: () -> Unit): Modifier =
+    if (!enabled) this else pointerInput(keepsDragsOnField) {
+        val threshold = 12.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var dx = 0f
+            var dy = 0f
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                // A drag the field took for its own scrolling or selection is not a dismissal.
+                if (keepsDragsOnField && change.isConsumed) break
+                // Read past a consumption the field made while the draft is empty and its drags are not kept.
+                val delta = change.positionChangeIgnoreConsumed()
+                dx += delta.x
+                dy += delta.y
+                if (dy > threshold && dy > abs(dx)) {
+                    onDismiss()
+                    break
                 }
-                break
-            }
-            val dy = change.positionChange().y
-            tracker.addPosition(change.uptimeMillis, change.position)
-            if (!dragging && abs(total + dy) > viewConfiguration.touchSlop) {
-                dragging = true
-            }
-            if (dragging) {
-                change.consume()
-                total = (total + dy).coerceAtLeast(0f)
-                onDrag(total)
-            } else {
-                total += dy
             }
         }
     }
-}
 
+/**
+ * iOS `trailingButton` and `primaryButton` (ChatComposerBar.swift:580-622): a 34 circle filled in the
+ * heading colour with a surface glyph while there is something to send or a turn to stop, and a 60%
+ * muted one otherwise. A Stop stepped aside for a draft is the muted 18% disc with a heading glyph.
+ */
 @Composable
 private fun TrailingButton(
     isStreaming: Boolean,
@@ -1065,29 +1036,31 @@ private fun TrailingButton(
     onSend: () -> Unit,
     sendQueues: Boolean = false,
     offersQueue: Boolean = false,
+    secondary: Boolean = false,
 ) {
-    if (isStreaming && onStop != null) {
-        FilledIconButton(
-            onClick = onStop,
-            modifier = Modifier.size(36.dp),
-            shape = CircleShape,
-        ) {
-            Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop), modifier = Modifier.size(16.dp))
-        }
-    } else {
-        FilledIconButton(
-            onClick = onSend,
-            enabled = hasPayload,
-            modifier = Modifier.size(36.dp),
-            shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-            ),
-        ) {
-            Icon(if (sendQueues) Icons.Outlined.PlaylistAdd else Icons.Rounded.ArrowUpward, contentDescription = if (offersQueue) stringResource(R.string.composer_queue_message) else stringResource(R.string.send), modifier = Modifier.size(18.dp))
-        }
+    val colors = MaterialTheme.colorScheme
+    val stop = isStreaming && onStop != null
+    val filled = stop || hasPayload
+    val container = when {
+        secondary -> colors.onSurfaceVariant.copy(alpha = 0.18f)
+        filled -> colors.onSurface
+        else -> colors.onSurfaceVariant.copy(alpha = 0.6f)
+    }
+    val content = if (secondary) colors.onSurface else colors.surface
+    FilledIconButton(
+        onClick = if (stop) onStop else onSend,
+        enabled = stop || hasPayload,
+        modifier = Modifier.size(34.dp).testTag(if (stop) "composer-stop" else "composer-send"),
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = container, contentColor = content,
+            disabledContainerColor = container, disabledContentColor = content,
+        ),
+    ) {
+        if (stop) Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop), modifier = Modifier.size(16.dp))
+        else Icon(if (sendQueues) Icons.Outlined.PlaylistAdd else Icons.Rounded.ArrowUpward,
+            contentDescription = if (offersQueue) stringResource(R.string.composer_queue_message) else stringResource(R.string.send),
+            modifier = Modifier.size(18.dp))
     }
 }
 
@@ -1135,7 +1108,8 @@ private val RemoveBadgeHitOverhang = (RemoveBadgeHitSize - RemoveBadgeSize) / 2 
 
 @Composable
 private fun AttachmentThumbnail(attachment: ComposerAttachment) {
-    Box(Modifier.size(64.dp)) {
+    // iOS rings every thumbnail with a hairline (ComposerAttachment.swift:135).
+    Box(Modifier.size(64.dp).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(12.dp))) {
         val retainedImage = (attachment.kind as? ComposerAttachment.Kind.RetainedFile)?.takeIf { it.image }
         // A video shows as its posted tile will, as on iOS: its first frame under a play glyph.
         // The frame is read off the main thread; until then, or if it can't be read, the tile stays black.
