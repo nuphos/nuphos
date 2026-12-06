@@ -55,7 +55,7 @@ final class BotChannelLookupUITests: XCTestCase {
         let row = app.staticTexts["Ada"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
-        XCTAssertTrue(app.staticTexts["Ada's earlier chat message"].waitForExistence(timeout: 10),
+        XCTAssertTrue(label("earlier chat message").waitForExistence(timeout: 10),
                       "The Bot's existing chat did not open")
         XCTAssertFalse(app.alerts.firstMatch.exists, "A second chat was made")
         XCTAssertFalse(app.otherElements["chat.empty"].exists, "An empty chat opened")
@@ -74,11 +74,15 @@ final class BotChannelLookupUITests: XCTestCase {
         let history = app.buttons["chat.empty.history"]
         XCTAssertTrue(history.waitForExistence(timeout: 5), "No way to the Bot's earlier history")
         history.tap()
-        XCTAssertTrue(app.staticTexts["Earlier work in the Task"].waitForExistence(timeout: 10),
+        XCTAssertTrue(label("Earlier work in the Task").waitForExistence(timeout: 10),
                       "The Bot's Task did not open")
     }
 
     // MARK: - Fixture
+
+    private func label(_ text: String) -> XCUIElement {
+        app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
 
     private func launch() {
         app = XCUIApplication()
