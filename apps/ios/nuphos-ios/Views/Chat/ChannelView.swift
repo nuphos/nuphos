@@ -56,11 +56,11 @@ struct ChannelView: View {
     }
 
     /// The Bot this is the 1:1 chat of, when its owner can open its desktop now.
-    private var desktopBot: String? {
-        guard let bot = channel.botId,
-              store.conversations.first(where: { $0.sessionId == bot })?.ownsChat == true,
-              store.observations.value(team: channel.teamId, session: bot)?.canOpenDesktop == true else { return nil }
-        return bot
+    private var desktopBot: String? { channel.botId.flatMap { canOpenDesktop(of: $0) ? $0 : nil } }
+
+    private func canOpenDesktop(of bot: String) -> Bool {
+        store.conversations.first(where: { $0.sessionId == bot })?.ownsChat == true
+            && store.observations.value(team: channel.teamId, session: bot)?.canOpenDesktop == true
     }
 
     /// What the Bot's Tasks are doing, under its name: those the viewer can see.
@@ -103,7 +103,11 @@ struct ChannelView: View {
                                           agent: .init(avatar: $0.avatar, avatarBackground: $0.avatarBackground, provider: $0.provider))] } ?? channel.faces
         let openable = bot.sessionId == channel.botId ? canOpenTask : owns(bot.sessionId)
         let lead = VStack(spacing: 16) {
-            BotDetailsCard(faces: faces, title: title, openTask: openable ? { open(bot.sessionId, title: title) } : nil)
+            BotDetailsCard(faces: faces, title: title, openTask: openable ? { open(bot.sessionId, title: title) } : nil,
+                           openDesktop: canOpenDesktop(of: bot.sessionId) ? {
+                               shownBot = nil
+                               desktop = DesktopSession(teamId: channel.teamId, sessionId: bot.sessionId, token: store.token)
+                           } : nil)
             BotRuntimeCard(bot: bot) { runtime in
                 Task {
                     do { try await bot.move(to: runtime); await store.reload() }
@@ -112,7 +116,7 @@ struct ChannelView: View {
             }
             BotInstructionsCard(botId: bot.sessionId) { url in shownBot = nil; open(link: url) }
         }
-        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead)) { task in
+        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: AnyView(BotAccessCard(bot: bot))) { task in
             open(task.sessionId, title: task.displayTitle)
         }
         .environment(store)

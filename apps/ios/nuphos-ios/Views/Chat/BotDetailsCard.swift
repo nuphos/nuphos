@@ -7,17 +7,28 @@ struct BotDetailsCard: View {
     let title: String
     /// Nil when the viewer cannot open the Bot's own Task.
     let openTask: (() -> Void)?
+    /// Nil unless the Bot's owner can open its desktop now.
+    var openDesktop: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 8) {
             ChatIcon(faces: faces, title: title, size: 64)
             Text(title).font(.system(.headline, weight: .semibold)).foregroundStyle(Theme.heading).lineLimit(2)
-            if let openTask {
-                Button(action: openTask) {
-                    Label { Text("Task") } icon: { LucideIcon("clipboard-list", size: 14) }
+            HStack(spacing: 8) {
+                if let openTask {
+                    Button(action: openTask) {
+                        Label { Text("Task") } icon: { LucideIcon("clipboard-list", size: 14) }
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("bot-task-entry")
                 }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("bot-task-entry")
+                if let openDesktop {
+                    Button(action: openDesktop) {
+                        Label { Text("Desktop") } icon: { LucideIcon("monitor", size: 14) }
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("bot-desktop-entry")
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -35,7 +46,7 @@ struct BotRuntimeCard: View {
     @Environment(AgentStore.self) private var store
 
     var body: some View {
-        SummaryCard("Runtime") {
+        SummaryCard("Runtime", trailing: usage) {
             if bot.ownsChat {
                 NavigationLink {
                     RuntimePicker(session: bot, onMove: onMove, detent: .constant(.large), pushed: true)
@@ -45,17 +56,31 @@ struct BotRuntimeCard: View {
                 row("Runtime", bot.runtimeName(in: store), opens: false) { runtimeMark }
                     .accessibilityIdentifier("bot-details-runtime")
             }
-            NavigationLink {
-                ModelSettingsSheet(session: bot, pushed: true)
-            } label: { row("Model", bot.modelTitle, opens: true) { LucideIcon("cpu", size: 14).foregroundStyle(Theme.body) } }
-            .accessibilityIdentifier("bot-details-model")
+            if bot.ownsChat {
+                NavigationLink {
+                    ModelSettingsSheet(session: bot, pushed: true)
+                } label: { row("Model", bot.modelTitle, opens: true) { LucideIcon("cpu", size: 14).foregroundStyle(Theme.body) } }
+                .accessibilityIdentifier("bot-details-model")
+            } else {
+                row("Model", bot.modelTitle, opens: false) { LucideIcon("cpu", size: 14).foregroundStyle(Theme.body) }
+                    .accessibilityIdentifier("bot-details-model")
+            }
         }
         .buttonStyle(.plain)
         // Again once the Bot's own read settles: a model read that failed with it gets another try.
         .task(id: bot.loaded) {
+            async let quotas: Void = store.loadQuotas()
             await store.loadRuntimes()
             await bot.refreshSessionConfig()
+            await quotas
         }
+    }
+
+    /// What is left of the runtime's usage, as Desktop's Runtime header shows it to the owner.
+    private var usage: AnyView? {
+        guard bot.ownsChat, let id = (bot.runtime ?? store.runtimes.first { $0.id == bot.runtimeId })?.id,
+              let quota = store.quotas[id] else { return nil }
+        return AnyView(QuotaLine(quota: quota))
     }
 
     /// The runtime's own mark, as Desktop and the Task list point to a runtime.
@@ -66,6 +91,65 @@ struct BotRuntimeCard: View {
     private func row(_ title: LocalizedStringKey, _ value: String, opens: Bool, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 12) {
             icon()
+            Text(title).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading)
+            Spacer(minLength: 8)
+            Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+            if opens { LucideIcon("chevron-right", size: 14).foregroundStyle(Theme.muted) }
+        }
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+    }
+}
+
+/// What a Bot may use, as Desktop's Access section has it: its owner opens the pickers, anyone
+/// else reads the counts. The mode is the owner's to see here.
+struct BotAccessCard: View {
+    let bot: ChatSession
+    @Environment(AgentStore.self) private var store
+    @State private var picking: CredentialScope?
+    @State private var showModes = false
+
+    private var selection: CredentialSelection { (bot.credentialAccess ?? CredentialSelection()).reaching(store.credentialCatalog) }
+
+    var body: some View {
+        SummaryCard("Access") {
+            access("Credentials", icon: LucideIcon("shield", size: 14), scope: .credentials, all: selection.allCredentials)
+            access("Computers", icon: LucideIcon("laptop", size: 14), scope: .devices, all: selection.allDevices)
+            if bot.canManage {
+                Button { showModes = true } label: {
+                    row("Permission mode", bot.permissionMode.title, opens: true) {
+                        Image(systemName: bot.permissionMode == .bypass ? "lock.open" : "lock").font(.system(size: 14))
+                    }
+                }
+                .accessibilityIdentifier("bot-details-mode")
+            }
+        }
+        .buttonStyle(.plain)
+        .sheet(item: $picking) { scope in
+            CredentialPickerSheet(selection: Binding(get: { selection }, set: { bot.setCredentials($0) }), scope: scope)
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showModes) {
+            PermissionModeSheet(mode: Binding(get: { bot.permissionMode }, set: { bot.setPermissionMode($0) }))
+        }
+        .task { await store.loadCredentialOptions() }
+    }
+
+    @ViewBuilder
+    private func access(_ title: LocalizedStringKey, icon: some View, scope: CredentialScope, all: Bool) -> some View {
+        let value = all ? String(localized: "All") : "\(selection.count(in: scope))"
+        if bot.canManage {
+            Button { picking = scope } label: { row(title, value, opens: true) { icon } }
+                .accessibilityIdentifier("bot-details-access-\(scope == .devices ? "computers" : "credentials")")
+        } else {
+            row(title, value, opens: false) { icon }
+                .accessibilityIdentifier("bot-details-access-\(scope == .devices ? "computers" : "credentials")")
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ value: String, opens: Bool, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            icon().foregroundStyle(Theme.body)
             Text(title).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading)
             Spacer(minLength: 8)
             Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)

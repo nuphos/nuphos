@@ -4,7 +4,8 @@ import XCTest
 final class BotDetailsRuntimeUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    private func launch(owner: Bool, botRead adjust: (inout [String: Any]) -> Void = { _ in }) throws -> XCUIApplication {
+    private func launch(owner: Bool, botRead adjust: (inout [String: Any]) -> Void = { _ in },
+                        responses extra: (inout [String: Any]) throws -> Void = { _ in }) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -17,6 +18,17 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         let listingBody = try XCTUnwrap(listing["body"] as? [String: Any])
         let rows = try XCTUnwrap(listingBody["conversations"] as? [[String: Any]])
         var bot = rows[1]
+        var listed = rows
+        if !owner {
+            listed[1]["isOwner"] = false
+            listed[1]["canManage"] = false
+            listed[1]["readOnly"] = true
+        }
+        var listingResponse = listing
+        var listingBodyOut = listingBody
+        listingBodyOut["conversations"] = listed
+        listingResponse["body"] = listingBodyOut
+        responses["GET /agent/conversations"] = listingResponse
         bot["messages"] = channelBody["messages"]
         bot["messagesFirstIndex"] = 0
         bot["isOwner"] = owner
@@ -34,6 +46,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
             "options": [["id": "model", "name": "Model", "kind": "model", "currentValue": "sonnet",
                          "options": [["value": "sonnet", "name": "Sonnet"], ["value": "opus", "name": "Opus"]]]],
         ]]
+        try extra(&responses)
         let live = URL.temporaryDirectory.appending(path: "bot-details-runtime-\(UUID()).json")
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         addTeardownBlock { try? FileManager.default.removeItem(at: live) }
@@ -74,27 +87,128 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         let app = try launch(owner: false)
         openDetails(app)
         XCTAssertFalse(app.buttons["bot-details-runtime"].exists, "Only the owner can move the Bot")
-        let model = app.buttons["bot-details-model"]
+        let model = app.descendants(matching: .any)["bot-details-model"].firstMatch
         XCTAssertTrue(model.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 10), "The Bot's model is missing")
         shot("bot-details-ios-member")
+        XCTAssertFalse(app.buttons["bot-details-model"].exists, "The model row of a Bot you can't manage looks tappable")
         model.tap()
-        XCTAssertTrue(app.staticTexts["Only the owner can change model settings."].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Opus"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Opus"].isEnabled)
+        XCTAssertFalse(app.buttons["Opus"].waitForExistence(timeout: 2), "The model row of a Bot you can't manage should not open")
         shot("bot-details-ios-member-model")
+    }
+
+    func testOwnerSeesDesktopUsageAndAccess() throws {
+        let app = try launch(owner: true, responses: { responses in
+            let team = "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes"
+            responses["\(team)/quota"] = ["status": 200, "body": ["quotas": [[
+                "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "claude-code",
+                "fetchedAt": ISO8601DateFormatter().string(from: Date()), "available": true,
+                "windows": [["id": "five_hour", "label": "5-hour", "usedPercent": 38,
+                             "resetsAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(3 * 3600))]],
+            ]]]]
+        })
+        openDetails(app)
+        XCTAssertTrue(app.buttons["bot-task-entry"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["bot-desktop-entry"].exists, "A Bot without a desktop shows the desktop button")
+        let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '62% left'")).firstMatch
+        XCTAssertTrue(usage.waitForExistence(timeout: 10), "No runtime usage bar")
+        let credentials = app.descendants(matching: .any)["bot-details-access-credentials"]
+        XCTAssertTrue(credentials.waitForExistence(timeout: 10), "No Access section")
+        XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-computers"].exists)
+        XCTAssertTrue(app.buttons["bot-details-mode"].exists, "The owner cannot see the permission mode")
+        XCTAssertLessThan(app.descendants(matching: .any)["bot-details-runtime"].frame.minY, credentials.frame.minY)
+        shot("bot-details-ios-owner-aligned")
+    }
+
+    /// What the Bot is waiting on and running shows in its details, as on Desktop.
+    func testBotDetailsShowsWorkSections() throws {
+        let app = try launch(owner: true, responses: { responses in
+            let summary = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appending(path: "tests/fixtures/agent-summary-responses.json")
+            let dock = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: summary)) as? [String: Any])
+            let dockRows = try XCTUnwrap(((dock["GET /agent/conversations"] as? [String: Any])?["body"] as? [String: Any])?["conversations"] as? [[String: Any]])
+            let waiting = try XCTUnwrap(dockRows.first)
+            var listing = try XCTUnwrap(responses["GET /agent/conversations"] as? [String: Any])
+            var body = try XCTUnwrap(listing["body"] as? [String: Any])
+            var rows = try XCTUnwrap(body["conversations"] as? [[String: Any]])
+            let i = try XCTUnwrap(rows.firstIndex { $0["sessionId"] as? String == "bot-plain" })
+            rows[i]["runtimeState"] = waiting["runtimeState"]
+            rows[i]["inputRequests"] = waiting["inputRequests"]
+            var child = rows[i]
+            child["sessionId"] = "task-child"; child["title"] = "Check the release build"
+            child["firstMessage"] = "Check the release build"; child["parentSessionId"] = "bot-plain"
+            child["runtimeState"] = nil; child["inputRequests"] = nil
+            rows.append(child)
+            body["conversations"] = rows
+            listing["body"] = body
+            responses["GET /agent/conversations"] = listing
+            var pending = try XCTUnwrap(dock["GET /agent/conversations?pendingDecision=true"] as? [String: Any])
+            var pendingBody = try XCTUnwrap(pending["body"] as? [String: Any])
+            var pendingRow = rows[i]
+            pendingRow["inputRequests"] = waiting["inputRequests"]
+            pendingBody["conversations"] = [pendingRow]
+            pending["body"] = pendingBody
+            responses["GET /agent/conversations?pendingDecision=true"] = pending
+            // Files are listed for a session the agent has answered in.
+            var read = try XCTUnwrap(responses["GET /agent/conversations/bot-plain"] as? [String: Any])
+            var readBody = try XCTUnwrap(read["body"] as? [String: Any])
+            var messages = try XCTUnwrap(readBody["messages"] as? [[String: Any]])
+            messages[messages.count - 1]["role"] = "assistant"
+            readBody["messages"] = messages
+            read["body"] = readBody
+            responses["GET /agent/conversations/bot-plain"] = read
+            responses["GET /agent-sessions/bot-plain/teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/downloads"] =
+                dock["GET /agent-sessions/dock-a/teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/downloads"]
+        })
+        openDetails(app)
+        let list = app.scrollViews.firstMatch
+        for title in ["Ship the release after checks pass?", "Background tasks", "Sub-tasks", "Files"] {
+            for _ in 0..<5 where !app.staticTexts[title].firstMatch.exists { list.swipeUp() }
+            XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 5), "Bot details has no \(title)")
+        }
+        shot("bot-details-ios-work-sections")
+    }
+
+    /// The Desktop button sits beside Task in the details of a Bot whose runtime has a desktop.
+    func testOwnerOpensDesktopFromBotDetails() throws {
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/bot-desktop-responses.json")
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
+        app.launch()
+        let row = app.staticTexts["Sign-in helper"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15)); row.tap()
+        openDetails(app)
+        let desktop = app.buttons["bot-desktop-entry"]
+        XCTAssertTrue(desktop.waitForExistence(timeout: 10), "The owner has no Desktop button")
+        shot("bot-details-ios-owner-desktop")
+        desktop.tap()
+        XCTAssertTrue(app.buttons["Close desktop"].waitForExistence(timeout: 10), "The desktop viewer did not open")
+    }
+
+    func testMemberSeesReadOnlyAccessAndNoTriggers() throws {
+        let app = try launch(owner: false)
+        openDetails(app)
+        XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-credentials"].waitForExistence(timeout: 10), "No Access section")
+        XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-computers"].exists)
+        XCTAssertFalse(app.buttons["bot-details-access-credentials"].exists, "Access should be read-only")
+        XCTAssertFalse(app.buttons["bot-details-mode"].exists)
+        XCTAssertFalse(app.buttons["bot-desktop-entry"].exists)
+        XCTAssertFalse(app.staticTexts["Triggers"].exists, "Triggers are for people who manage the Bot")
+        XCTAssertFalse(app.buttons["bot-instructions-edit"].exists, "Only the owner edits instructions")
+        shot("bot-details-ios-member-aligned")
     }
 
     /// A Bot whose own read is slow still shows what it runs and its model while that read is on its way.
     func testRuntimeShowsWhileBotLoads() throws {
-        let app = try launch(owner: true) { $0["delayMs"] = 15000 }
+        let app = try launch(owner: true, botRead: { $0["delayMs"] = 15000 })
         openDetails(app)
         let labels = app.descendants(matching: .any).matching(identifier: "bot-details-runtime")
             .allElementsBoundByIndex.map(\.label).joined(separator: " ")
         XCTAssertFalse(labels.contains("Choose runtime"), "The runtime read as unset: \(labels)")
         XCTAssertTrue(labels.contains("Preview Box"), "The Bot's runtime is missing: \(labels)")
-        let model = app.buttons["bot-details-model"]
-        let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Sonnet'"), object: model)
-        XCTAssertEqual(XCTWaiter().wait(for: [picked], timeout: 6), .completed, "The Bot's model did not show while it loads: \(model.label)")
+        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 6), "The Bot's model did not show while it loads")
         XCTAssertFalse(app.buttons["bot-details-runtime"].exists, "The Bot's read landed before the check")
         shot("bot-details-ios-loading")
         XCTAssertTrue(app.buttons["bot-details-runtime"].waitForExistence(timeout: 30), "The owner cannot move the Bot once it has loaded")
@@ -103,15 +217,13 @@ final class BotDetailsRuntimeUITests: XCTestCase {
 
     /// A Bot whose own read fails still shows what it runs and its model.
     func testRuntimeAndModelShowWhenBotReadFails() throws {
-        let app = try launch(owner: true) { $0 = ["status": 500, "body": ["error": "internal"]] }
+        let app = try launch(owner: true, botRead: { $0 = ["status": 500, "body": ["error": "internal"]] })
         openDetails(app)
         shot("bot-details-ios-failed")
         let labels = app.descendants(matching: .any).matching(identifier: "bot-details-runtime")
             .allElementsBoundByIndex.map(\.label).joined(separator: " ")
         XCTAssertTrue(labels.contains("Preview Box"), "The Bot's runtime is missing: \(labels)")
-        let model = app.buttons["bot-details-model"]
-        let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Sonnet'"), object: model)
-        XCTAssertEqual(XCTWaiter().wait(for: [picked], timeout: 15), .completed, "The Bot's model never showed: \(model.label)")
+        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 15), "The Bot's model never showed")
         shot("bot-details-ios-failed-model")
     }
 

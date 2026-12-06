@@ -364,7 +364,7 @@ struct ModelSettingsSheet: View {
 
 /// "62% left · resets in 2h 10m" for the window closest to its limit,
 /// or the reason there's nothing to show.
-private struct QuotaLine: View {
+struct QuotaLine: View {
     let quota: RuntimeQuota
 
     var body: some View {
