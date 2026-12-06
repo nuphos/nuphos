@@ -347,7 +347,7 @@ private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?) {
 
 /** The warning under "Signed out" when the runtime's quota says it needs a sign-in, as iOS's QuotaLine draws it. */
 @Composable
-internal fun RuntimeSignInRequired() {
+private fun RuntimeSignInRequired() {
     val warning = androidx.compose.ui.graphics.Color(0xFFAF601A)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(14.dp), tint = warning)

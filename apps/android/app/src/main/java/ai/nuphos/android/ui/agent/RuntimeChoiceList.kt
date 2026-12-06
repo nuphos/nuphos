@@ -83,13 +83,10 @@ internal fun RuntimeChoiceList(
                                     if (displayName != runtimeProviderName(runtime.provider)) Text(runtimeProviderName(runtime.provider),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     when {
-                                        runtime.status != "active" -> Text(stringResource(R.string.agent_disabled), style = MaterialTheme.typography.bodySmall)
                                         runtime.local?.online == false -> Text(stringResource(R.string.agent_computer_offline), style = MaterialTheme.typography.bodySmall)
-                                        runtime.signedIn == false || quotas[runtime.id]?.needsSignIn == true -> Text(stringResource(R.string.agent_signed_out),
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        runtime.signedIn == false -> Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall)
                                         else -> RuntimeUsage(quotas[runtime.id], compact = true)
                                     }
-                                    if (quotas[runtime.id]?.needsSignIn == true) RuntimeSignInRequired()
                                 }
                                 if (onDetail != null) IconButton(onClick = { onDetail(runtime) }) { Icon(Icons.Outlined.Info, stringResource(R.string.agent_details_for, runtime.label)) }
                                 if (runtime.id == selectedId) Icon(Icons.Outlined.Check, stringResource(R.string.agent_selected_runtime))

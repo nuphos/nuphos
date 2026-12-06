@@ -159,46 +159,6 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         }
     }
 
-    /** The runtime picker's rows say the same two lines. */
-    @Test fun aSignedOutChoiceSaysSignedOutAndSignInRequired() {
-        val runtimes = listOf(
-            ai.nuphos.android.data.AgentRuntime("own-runtime", "antigravity", "Antigravity in Synthetic Mac", "active", "local",
-                signedIn = false, local = ai.nuphos.android.data.RuntimeHost("own-mac", "Synthetic Mac", true)),
-            ai.nuphos.android.data.AgentRuntime("teammate-runtime", "claude-code", "Claude Code in Synthetic Mac", "active", "local",
-                signedIn = false, local = ai.nuphos.android.data.RuntimeHost("own-mac", "Synthetic Mac", true)))
-        val required = runtimes.associate { it.id to ai.nuphos.android.data.RuntimeQuota(it.id, false, "Sign in required") }
-        compose.setContent {
-            NuphosTheme(darkTheme = dark.value) {
-                ai.nuphos.android.ui.agent.RuntimeChoiceList(runtimes, null, required, enabled = true) {}
-            }
-        }
-        for (theme in listOf("light", "dark")) {
-            dark.value = theme == "dark"
-            for (runtime in runtimes) {
-                val row = compose.onNodeWithContentDescription("Use ${runtime.label}")
-                row.assert(hasText("Signed out"))
-                row.assert(hasText("Sign in required"))
-            }
-            shot("signed-out-choices-$theme")
-        }
-    }
-
-    /** A runtime that is not active says "Disabled" in the runtime picker, as on iOS. */
-    @Test fun aDisabledChoiceSaysDisabled() {
-        val runtime = ai.nuphos.android.data.AgentRuntime("disabled-runtime", "codex", "Codex in Synthetic Mac", "disabled", "local",
-            local = ai.nuphos.android.data.RuntimeHost("own-mac", "Synthetic Mac", true))
-        compose.setContent {
-            NuphosTheme(darkTheme = dark.value) {
-                ai.nuphos.android.ui.agent.RuntimeChoiceList(listOf(runtime), null, emptyMap(), enabled = true) {}
-            }
-        }
-        for (theme in listOf("light", "dark")) {
-            dark.value = theme == "dark"
-            compose.onNodeWithContentDescription("Use ${runtime.label}").assert(hasText("Disabled"))
-            shot("disabled-choice-$theme")
-        }
-    }
-
     @Test fun aSignedOutRuntimeOnYourComputerSignsInFromThePhone() {
         openRuntime("own-runtime")
         val start = compose.activity.getString(R.string.agent_start_provider_sign_in)
