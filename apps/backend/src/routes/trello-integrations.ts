@@ -102,9 +102,22 @@ integrationScoped.delete(
   async (c) => {
     const binding = c.get('trelloBinding')
 
-    await disconnectBinding(c, parseObjectId(c.get('teamId'), 'teamId'), 'trelloIntegrations', {
-      id: binding.id,
-    })
+    const pulled = await disconnectBinding(
+      c,
+      parseObjectId(c.get('teamId'), 'teamId'),
+      'trelloIntegrations',
+      { id: binding.id, composioAccountId: binding.composioAccountId },
+    )
+
+    // A reconnect that landed after the binding was read swapped its account: the pull matched
+    // nothing, and the binding it left is the new one, whose account must stay.
+    if (pulled.matchedCount === 0) {
+      throw new AppError(
+        409,
+        'trello_reconnect_conflict',
+        'Trello connection changed while you were disconnecting it. Reload and try again.',
+      )
+    }
     // After the guarded pull, so a disconnect that loses to an access change never deletes the
     // connection the binding still uses. Best effort, like the Asana and Plaud revokes: the
     // binding is already gone, and a failure only leaves an unreferenced Composio account.
