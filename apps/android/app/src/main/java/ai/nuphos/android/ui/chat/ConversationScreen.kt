@@ -359,7 +359,7 @@ fun ConversationScreen(
                                     alwaysTarget = it
                                 },
                                 onOpenTool = { toolDetail = it },
-                                onEditRejected = { editing = session.rejectedSubmission; session.clearRejectedSubmission() },
+                                onEditRejected = { editing = session.editRejected() },
                                 onSwitchRuntime = if (session.canManage) ({ showAgent = true }) else null,
                                 onOpenChannel = { channelId ->
                                     nav.navigate("channel/${android.net.Uri.encode(channelId)}") { launchSingleTop = true }
@@ -727,14 +727,14 @@ private fun ChatRowView(
                 if (switch != null) SwitchRuntimeButton(switch)
             }
         }
-        is ChatRow.Failed -> FailedSubmission(row, session::retryRejected, onEditRejected)
+        is ChatRow.Failed -> FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
         ChatRow.Bottom -> Spacer(Modifier.height(1.dp))
     }
 }
 
 /** A message the server never took, in the transcript with the reason, as on iOS. */
 @Composable
-internal fun FailedSubmission(row: ChatRow.Failed, onRetry: () -> Unit, onEdit: () -> Unit) {
+internal fun FailedSubmission(row: ChatRow.Failed, canRetry: Boolean, onRetry: () -> Unit, onEdit: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.testTag("failed-submission")) {
@@ -742,7 +742,7 @@ internal fun FailedSubmission(row: ChatRow.Failed, onRetry: () -> Unit, onEdit: 
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.failed_message_not_sent), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-            OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("failed-submission-retry")) { Text(stringResource(R.string.failed_turn_retry)) }
+            if (canRetry) OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("failed-submission-retry")) { Text(stringResource(R.string.failed_turn_retry)) }
             TextButton(onClick = onEdit, modifier = Modifier.testTag("failed-submission-edit")) { Text(stringResource(R.string.failed_message_edit)) }
         }
         row.reason?.let { Text(it, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End) }

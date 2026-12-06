@@ -32,7 +32,7 @@ class FailedSubmissionFixtureDeviceTest {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
                         FailedSubmission(
                             ChatRow.Failed("Restart the crashed pods", "The runtime could not take this message."),
-                            { retried++ }, { edited++ },
+                            true, { retried++ }, { edited++ },
                         )
                     }
                 }
