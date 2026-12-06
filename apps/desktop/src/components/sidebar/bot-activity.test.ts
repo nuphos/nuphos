@@ -74,7 +74,7 @@ test('an onboarding question is setup, while a real approval still needs attenti
     inputRequests: asking.inputRequests.map((q) => ({ ...q, category: 'preference' })),
   }
 
-  assert.equal(activityOf(run('bot', idle, fields), []).kind, 'onboarding')
+  assert.equal(activityOf(run('bot', idle, fields), []).kind, 'idle')
   assert.equal(
     activityOf(run('bot', idle, { ...fields, inputRequests: asking.inputRequests }), []).kind,
     'asking',
@@ -86,7 +86,7 @@ test('an onboarding question is setup, while a real approval still needs attenti
 })
 
 test('a Bot in setup shows its work while a turn runs, and its setup only at rest', () => {
-  const setup = { botOnboarding: 'active' }
+  const setup = { botOnboarding: 'pending' }
   const bot = run('bot', turn(), setup)
 
   assert.deepEqual(activityOf(bot, []), { kind: 'working', run: bot })
@@ -94,4 +94,8 @@ test('a Bot in setup shows its work while a turn runs, and its setup only at res
 
   assert.deepEqual(activityOf(run('bot', idle, setup), [kid]), { kind: 'working', run: kid })
   assert.equal(activityOf(run('bot', idle, setup), []).kind, 'onboarding')
+})
+
+test('a Bot whose setup chat was opened and left is idle, not getting started', () => {
+  assert.equal(activityOf(run('bot', idle, { botOnboarding: 'active' }), []).kind, 'idle')
 })
