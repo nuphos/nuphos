@@ -28,7 +28,7 @@ import type { ReactNode } from 'react'
 function senderOf(message: AgentPersistedMessage): string | undefined {
   const metadata = parseMessageMetadata(message.metadata)
 
-  return metadata ? (metadata.sourceSessionId ?? metadata.sender.id) : undefined
+  return metadata?.sender.id
 }
 
 /** A line from the chat itself: its loop guard paused agents. */
