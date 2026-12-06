@@ -111,23 +111,32 @@ export async function noteLostTurn(data: {
   targetSessionId: string
 }): Promise<void> {
   try {
-    if (!(await runtimeRestarted(data))) return
-    await appendConversationMessages({
-      sessionId: data.targetSessionId,
-      userId: data.userId,
-      teamId: data.teamId,
-      messages: [
-        {
-          id: randomUUID(),
-          role: 'user',
-          parts: [{ type: 'text', text: `This message ${LOST_TURN}` }],
-          metadata: systemSender('nuphos', 'Nuphos'),
-        },
-      ],
-    })
+    if (await runtimeRestarted(data)) await sayTurnCutOff(data)
   } catch (error) {
     logError('agent.chat.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }
+}
+
+/** The line a conversation shows when a restart cut off its turn. */
+export async function sayTurnCutOff(data: {
+  userId: string
+  teamId?: string
+  targetSessionId: string
+}): Promise<void> {
+  if (!data.teamId) return
+  await appendConversationMessages({
+    sessionId: data.targetSessionId,
+    userId: data.userId,
+    teamId: data.teamId,
+    messages: [
+      {
+        id: randomUUID(),
+        role: 'user',
+        parts: [{ type: 'text', text: `This message ${LOST_TURN}` }],
+        metadata: systemSender('nuphos', 'Nuphos'),
+      },
+    ],
+  })
 }
 
 export const LOST_TURN =
@@ -157,7 +166,9 @@ export async function keepUndelivered(
     await noteReplyFailed(channelId, data.targetSessionId, error ?? new Error(reason))
   }
   if (message.chat) await keepUndeliveredSend(data, message, `This message ${reason}`)
-  if (message.answers) await reopenUndeliveredAnswer(data, message.answers, reason)
+  // An answer whose turn a restart cut off was read: it stays answered, and the cut is said (#5109).
+  if (message.answers && reason === LOST_TURN) await sayTurnCutOff(data)
+  else if (message.answers) await reopenUndeliveredAnswer(data, message.answers, reason)
 }
 
 /**

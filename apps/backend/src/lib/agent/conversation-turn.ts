@@ -225,10 +225,10 @@ async function reportIfRestarted(
     const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(again)
 
     await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
-    // The runtime took the turn, so an answer in it was delivered: it stays answered (#5109).
+    // An answer in it was delivered: it stays answered (#5109), and is only said to be cut off.
     await reportUndelivered(
       data,
-      messages.filter((m) => !again(m) && !m.answers),
+      messages.filter((m) => !again(m)),
       LOST_TURN,
     )
   } catch (error) {
