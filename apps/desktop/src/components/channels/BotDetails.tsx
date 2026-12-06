@@ -97,6 +97,7 @@ export function ChannelHeading({
   chat,
   title,
   visible,
+  slackLinked = false,
 }: {
   teamId: string
   /** Undefined while the chat loads. */
@@ -111,6 +112,7 @@ export function ChannelHeading({
     | undefined
   title: string
   visible: boolean
+  slackLinked?: boolean
 }) {
   const bot = botOfChannel(chat)
 
@@ -118,7 +120,7 @@ export function ChannelHeading({
 
   return (
     <>
-      {chat?.isOwner ? (
+      {chat?.isOwner && !slackLinked ? (
         <GroupPhotoButton key={chat.sessionId} teamId={teamId} chat={chat} title={title} />
       ) : (
         <ChatHeaderIcon

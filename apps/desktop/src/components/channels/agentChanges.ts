@@ -49,8 +49,8 @@ export function applyChange(
     else connected.delete(teamId)
     for (const changed of watchers) changed()
   }
-  // Older rows beyond the first page also need to catch up after a photo change or reconnect.
-  if (groupPhotoChanged || up === true)
+  // Older rows beyond the first page also need to catch up after a photo change.
+  if (groupPhotoChanged)
     void client.invalidateQueries({ queryKey: queryKeys.agentSessions(teamId) })
 
   // That chat is known to be behind, so it reads it all without asking first (loadChannel).

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { t } from '../../i18n'
 import { queryKeys } from '../../lib/query/keys'
 import { AvatarPicker } from '../../views/settings/AvatarPicker'
@@ -26,7 +26,14 @@ export function GroupPhotoButton({
   const [open, setOpen] = useState(false)
 
   async function save(image: Uint8Array | null) {
-    await api.agentSetGroupPhoto(chat.sessionId, image, teamId)
+    try {
+      await api.agentSetGroupPhoto(chat.sessionId, image, teamId)
+    } catch (error) {
+      const { code, message } = parseAtlasError(error)
+      const fallback = image ? t('Could not save the photo') : t('Could not remove photo')
+
+      throw new Error(code ? message : fallback, { cause: error })
+    }
     setOpen(false)
     await Promise.all([
       refreshChannel(client, teamId, chat.sessionId),
