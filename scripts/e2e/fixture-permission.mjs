@@ -5,6 +5,14 @@ import { randomUUID } from 'node:crypto'
 const asked = new Map()
 let nextRequest = 1_000_000
 
+/** A call a runtime has announced with its title and input, as the Inbox shows it. */
+export const titledCall = {
+  title: 'rm -rf build',
+  kind: 'execute',
+  rawInput: { command: 'rm -rf build', description: 'Clear the build cache' },
+  announce: true,
+}
+
 /** Hands the client's answer to the request waiting on it. */
 export function answerPermission(id, result) {
   asked.get(id)?.(result)

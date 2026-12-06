@@ -48,7 +48,7 @@ export const approvalInboxScenario: Scenario = {
       document.documentElement.classList.add('light')
     })
     await page.getByRole('heading', { name: /^Authorization required/ }).waitFor()
-    const card = await page.locator('[data-tool-approval]').innerText()
+    const card = await page.locator('article[data-tool-approval]').innerText()
 
     must(card.includes('rm -rf build'), `the call's title on the card, got ${card}`)
     must(card.includes('Clear the build cache'), `the call's description on the card, got ${card}`)
