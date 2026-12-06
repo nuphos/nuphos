@@ -390,10 +390,10 @@ describe('connecting through Composio', () => {
 let selected: string[] = []
 
 useAgentDb({
-  getConversationBySessionId: (async () => ({
+  getConversationBySessionId: async () => ({
     userId: 'owner',
     credentialAccess: { personalCredentialIds: selected },
-  })),
+  }),
 })
 
 describe('agents running tools through Composio', () => {

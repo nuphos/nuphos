@@ -7,7 +7,11 @@ import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
 import { getNuphosUserById } from '@/lib/identity'
 import { isTokenRevoked } from '@/lib/internal-token/revocation'
-import { googleCredentialFor, personalGoogleTokenOf, personalOwnToken } from '@/lib/personal-credentials'
+import {
+  googleCredentialFor,
+  personalGoogleTokenOf,
+  personalOwnToken,
+} from '@/lib/personal-credentials'
 import {
   composioToolProvider,
   composioUserId,
