@@ -56,6 +56,8 @@ class NuphosApplication : Application() {
         }
         // One-time cleanup of the legacy process-local layout; it had no recoverable metadata.
         val legacyDraftText = ai.nuphos.android.data.ComposerDraftPreferences(this)
+        // Text drafts live in memory only, like iOS; erase any an earlier version saved.
+        legacyDraftText.clear()
         shareDraftStore = ai.nuphos.android.data.ShareDraftStore(java.io.File(noBackupFilesDir, "share-drafts-v1"),
             discardLegacyText = legacyDraftText::erase)
         incomingShares = ai.nuphos.android.session.IncomingShares(shareDraftStore,

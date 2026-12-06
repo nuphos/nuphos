@@ -107,13 +107,14 @@ service-dependent and are not added to the self-hosted backend by this client.
 
 ### Composer drafts and Agent usage
 
-Text drafts persist in app-private storage, separately for each account, workspace,
-existing conversation, and the new-conversation composer. Sending clears only the
+Text drafts are kept in memory while the app runs, like iOS, separately for each account, workspace,
+existing conversation, and the new-conversation composer. They are never written to disk and do not
+survive the process ending. Sending clears only the
 submitted draft; sign-out, identity replacement and consent withdrawal remove
 that account's drafts. Picker and clipboard attachments remain temporary and are not restored after
 leaving the composer or restarting the process. Shared attachment drafts follow
-the Sharesheet lifecycle described below. Draft preferences are explicitly excluded from cloud backup, device-to-device
-transfer, and legacy full backup by the XML backup rules.
+the Sharesheet lifecycle described below. Earlier versions saved text drafts in preferences; startup erases
+that file, which stays excluded from cloud backup, device-to-device transfer, and legacy full backup by the XML backup rules.
 
 The Agent chip remains visible beside Send. New conversations open the Agent
 picker; existing conversations show their assigned Agent and open its usage details
@@ -544,7 +545,7 @@ restored, never provider URIs or persisted read grants. JPEGs remain file-backed
 and are streamed for upload. Only an explicit Send generates the existing inline
 JPEG wire representation, one file at a time; it is never persisted in metadata. No credentials or tokens are written to this journal.
 The old process-local directory is discarded once on upgrade because it had no
-recoverable metadata; existing text drafts remain compatible.
+recoverable metadata.
 
 Each saved record expires seven days after its last modification, checked at app
 startup. Across all shared drafts and one pending share the limits are 64 draft
