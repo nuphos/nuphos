@@ -31,7 +31,6 @@
     <string name="chats_new_bot">新 Bot</string>
     <string name="chats_empty_title">還沒有 Bot</string>
     <string name="chats_empty_body">Bot 是可以聊天、交辦工作的隊友。點按 + 建立你的第一個 Bot。</string>
-    <string name="chats_archive_bot">封存 Bot</string>
     <string name="chats_more_actions">更多動作</string>
     <string name="chats_is_typing">%1$s 正在輸入</string>
     <string name="chats_is_thinking">%1$s 正在思考</string>

@@ -31,7 +31,6 @@
     <string name="chats_new_bot">新しいボット</string>
     <string name="chats_empty_title">Bot はまだありません</string>
     <string name="chats_empty_body">ボットは、チャットして仕事を任せられるチームメイトです。+ をタップして最初のボットを作成しましょう。</string>
-    <string name="chats_archive_bot">ボットをアーカイブ</string>
     <string name="chats_more_actions">その他の操作</string>
     <string name="chats_is_typing">%1$s が入力中</string>
     <string name="chats_is_thinking">%1$s が考え中</string>

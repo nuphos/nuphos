@@ -31,7 +31,6 @@
     <string name="chats_new_bot">Bot baru</string>
     <string name="chats_empty_title">Belum ada Bot</string>
     <string name="chats_empty_body">Bot adalah rekan tim yang bisa Anda ajak mengobrol dan serahi pekerjaan. Ketuk + untuk membuat yang pertama.</string>
-    <string name="chats_archive_bot">Arsipkan Bot</string>
     <string name="chats_more_actions">Tindakan lainnya</string>
     <string name="chats_is_typing">%1$s sedang mengetik</string>
     <string name="chats_is_thinking">%1$s sedang berpikir</string>

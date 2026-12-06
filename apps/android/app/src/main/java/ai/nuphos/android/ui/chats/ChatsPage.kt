@@ -36,6 +36,7 @@ import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.NuphosAvatar
 import ai.nuphos.android.model.HistoryTime
 import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.agent.dismissRowActionsOnOutsidePress
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -97,6 +98,43 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     var botArchiveTarget by remember(team, store.workspaceRevision) { mutableStateOf<String?>(null) }
     botArchiveTarget?.let { ai.nuphos.android.ui.agent.ArchiveBotDialog(store, it) { botArchiveTarget = null } }
     ai.nuphos.android.ui.agent.BotArchiveIssueDialog(store)
+    // The row actions iOS's Bots page offers (AgentPage.swift rowActions), with the Tasks page's dialogs.
+    var renameTarget by remember(team, store.workspaceRevision) { mutableStateOf<AgentConversation?>(null) }
+    var unlinkFailed by remember(team, store.workspaceRevision) { mutableStateOf<AgentConversation?>(null) }
+    renameTarget?.takeIf { store.canRename(it) }?.let { target ->
+        ai.nuphos.android.ui.agent.RenameConversationDialog(store, target) { renameTarget = null }
+    }
+    if (renameTarget == null) ai.nuphos.android.ui.agent.RowActionErrorDialog(store)
+    ai.nuphos.android.ui.agent.WatchErrorDialog(store)
+    // iOS unlinks at once, and offers Try again when it fails (AgentStore.swift unlinkParent).
+    fun unlink(bot: AgentConversation) {
+        store.clearUnlinkError()
+        scope.launch { store.unlinkParent(bot); if (store.unlinkError != null) unlinkFailed = bot }
+    }
+    unlinkFailed?.let { target ->
+        AlertDialog(onDismissRequest = { unlinkFailed = null; store.clearUnlinkError() },
+            title = { Text(stringResource(R.string.agent_action_failed)) }, text = { Text(store.unlinkError.orEmpty()) },
+            dismissButton = { TextButton(onClick = { unlinkFailed = null; store.clearUnlinkError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { TextButton(onClick = { unlinkFailed = null; unlink(target) }) { Text(stringResource(R.string.try_again)) } })
+    }
+    val labels = BotActionLabels(
+        archive = stringResource(R.string.agent_archive), turnIntoTask = stringResource(R.string.agent_turn_into_task),
+        watch = stringResource(R.string.agent_watch), unwatch = stringResource(R.string.agent_unwatch),
+        rename = stringResource(R.string.agent_rename), unlink = stringResource(R.string.agent_unlink))
+    fun actions(bot: AgentConversation?): List<ai.nuphos.android.ui.agent.ConversationRowAction> =
+        if (bot == null) emptyList() else botRowActions(store, bot, labels,
+            archive = { botArchiveTarget = bot.sessionId },
+            turnIntoTask = { scope.launch { store.setBot(bot, false) } },
+            watch = { scope.launch { store.setWatching(bot) } },
+            rename = { store.clearRowActionError(); renameTarget = bot },
+            unlink = { unlink(bot) })
+    val swipes = remember(team, store.workspaceRevision) { ai.nuphos.android.ui.agent.ConversationRowInteractions() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // As a List does on iOS, scrolling closes an open swipe.
+    LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) swipes.dismiss() }
+    val pinOff = painterResource(R.drawable.bot_pin_off)
+    val pinOn = painterResource(R.drawable.bot_pin)
+    val archiveIcon = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.Archive)
     // A Bot's chat is made on the first tap. The list stays up meanwhile, so a failure has a place to show.
     fun openBot(botId: String) {
         scope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
@@ -126,7 +164,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         CircularProgressIndicator()
     // As iOS's: an empty workspace says what a Bot is, and the top bar's "+" makes the first one.
     } else if (rows.isEmpty() && store.pins.isEmpty()) BotsEmptyState()
-    else LazyColumn(Modifier.fillMaxSize().testTag("chats-list")) {
+    else LazyColumn(Modifier.fillMaxSize().testTag("chats-list").dismissRowActionsOnOutsidePress(swipes), state = listState) {
         if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
             PinShelf(store.pins, status = { pinStatus(it, store.bots + store.conversations) }, enabled = !store.savingPins,
                 onOpen = { row ->
@@ -135,12 +173,25 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                 }, onUnpin = { pin(it, false) })
         }
         items(rows, key = { it.sessionId }) { row ->
-            val botId = if (row.isChannel) row.botId else row.sessionId
-            ChatRow(row, typing = row.botTyping(store::typingIn), selected = row.sessionId == selectedSessionId, opening = store.openingBotId == row.sessionId,
-                pinned = store.isPinned(row), pinEnabled = !store.savingPins, onPin = { pin(row, !store.isPinned(row)) },
-                onArchiveBot = botId?.takeIf { store.canArchiveBot(it) }?.let { { botArchiveTarget = it } }) {
-                if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
-                else openBot(row.sessionId)
+            // As iOS's `acted`: a Bot's chat acts on its Bot; a group chat has no Bot, so only Pin.
+            val bot = (if (row.isChannel) row.botId else row.sessionId)?.let(store::botRow)?.takeIf { it.isBot }
+            val rowActions = actions(bot)
+            val pinned = store.isPinned(row)
+            val pinLabel = pinActionLabel(row, pinned)
+            val archive = rowActions.firstOrNull { it.id == "archive" }
+            BotRowSwipe(row.sessionId,
+                leading = BotSwipeAction("pin", pinLabel, if (pinned) pinOff else pinOn, !store.savingPins) { pin(row, !pinned) },
+                trailing = archive?.let { BotSwipeAction("archive", it.label, archiveIcon, it.enabled, it.invoke) },
+                interactions = swipes,
+                accessibilityActions = listOf<Pair<String, () -> Unit>>(pinLabel to { pin(row, !pinned) }) +
+                    rowActions.filter { it.enabled }.map { it.label to it.invoke }) {
+                ChatRow(row, typing = row.botTyping(store::typingIn), selected = row.sessionId == selectedSessionId, opening = store.openingBotId == row.sessionId,
+                    pinned = pinned, pinEnabled = !store.savingPins, onPin = { pin(row, !pinned) }, actions = rowActions) {
+                    // A tap on any row first closes an open swipe, as on iOS.
+                    if (swipes.revealedId != null) swipes.dismiss()
+                    else if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
+                    else openBot(row.sessionId)
+                }
             }
         }
     }
@@ -152,7 +203,8 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean, opening: Boolean,
-    pinned: Boolean, pinEnabled: Boolean, onPin: () -> Unit, onArchiveBot: (() -> Unit)? = null, onOpen: () -> Unit) {
+    pinned: Boolean, pinEnabled: Boolean, onPin: () -> Unit,
+    actions: List<ai.nuphos.android.ui.agent.ConversationRowAction> = emptyList(), onOpen: () -> Unit) {
     val unread = chat.isChannel && chat.hasUnreadPosts()
     val title = if (chat.isChannel) chat.displayTitleForChat else chat.displayTitle
     val preview = chat.previewLine
@@ -163,9 +215,11 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
     Box { BotPreviewMenu(expanded = menu, onDismissRequest = { menu = false }) {
         BotConversationPreview(chat)
         PinAction(chat, pinned, pinEnabled) { menu = false; onPin() }
-        if (onArchiveBot != null)
-        DropdownMenuItem(text = { Text(stringResource(R.string.chats_archive_bot)) }, leadingIcon = { Icon(Icons.Outlined.Archive, null) },
-            onClick = { menu = false; onArchiveBot?.invoke() })
+        actions.forEach { action ->
+            DropdownMenuItem(text = { Text(action.label) }, leadingIcon = { Icon(action.icon, null) }, enabled = action.enabled,
+                modifier = Modifier.testTag("bot-menu-${action.id}:${chat.sessionId}"),
+                onClick = { menu = false; action.invoke() })
+        }
     }
     // Laid out as iOS's ListRow (ConversationRow.swift): a 26dp state gutter, a 45dp avatar, 13dp to
     // the text, the title line over a preview that always holds two lines, 12dp above and 14.5dp below.
