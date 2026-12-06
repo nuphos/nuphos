@@ -89,7 +89,10 @@ export function useSteering({
           ),
         )
       } catch (error) {
-        if (queuedId) {
+        // The server could not put it back: it is in no queue, so send it as a message.
+        const lost = parseAtlasError(error).code === 'queued_message_lost'
+
+        if (queuedId && !lost) {
           markSteering(false)
           toast.apiError(t('Could not send into the running turn; it is still in the queue'), error)
 

@@ -122,7 +122,15 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
       refused('not_injected', { outcome: runtime.outcome, outcome_reason: runtime.reason })
     }
     if (claimed) {
-      await requeuePendingAtHead(conversation.userId, sessionId, [claimed])
+      if (!(await requeuePendingAtHead(conversation.userId, sessionId, [claimed]))) {
+        // In no queue now: say so, with the text, so the sender can send it again.
+        throw new AppError(
+          409,
+          'queued_message_lost',
+          'The message could not be put back in the queue; send it again',
+          { text: claimed.renderedText },
+        )
+      }
       sessionReleased(conversation.userId, sessionId)
     }
     throw error

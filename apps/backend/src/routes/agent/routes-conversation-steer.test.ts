@@ -12,6 +12,8 @@ import { usePendingMessages } from '@/lib/test/doubles/pending-messages'
 import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 
+import { AppError, errorHandler } from '@/lib/errors'
+
 import { agent } from './router'
 
 import type * as dbActual from '@/lib/db'
@@ -29,11 +31,12 @@ useIdentity({
 useAgentDb({ getReadableConversation: async () => conversation })
 useConversationComputer({ canReplyIn: async () => true })
 useAgentRunStore({ getActiveAgentRunForSession: async () => null })
-useSessionExecutionState({
+const executionState = {
   conversationExecutionState: async () => ({ state: 'active', actions: { steer: true } }),
-  steerConversationRuntime: async (_conversation, steer) => steer.text,
-})
-usePendingQueue({ listPendingUserMessages: async () => waiting })
+  steerConversationRuntime: async (_conversation: unknown, steer: { text: string }) => steer.text,
+}
+const installExecution = useSessionExecutionState(executionState)
+const installQueue = usePendingQueue({ listPendingUserMessages: async () => waiting })
 usePendingMessages({ removePendingUserMessage: async () => true })
 useDb({
   db: () => ({
@@ -47,7 +50,7 @@ useDb({
   }),
 })
 
-const app = new Hono().route('/agent', agent)
+const app = new Hono().route('/agent', agent).onError(errorHandler)
 const steer = (body: Record<string, unknown>) =>
   app.request(`/agent/conversations/steer-1/steer?teamId=${teamId}`, {
     method: 'POST',
@@ -83,4 +86,24 @@ test('a steer typed straight in, not taken from the queue, resolves no request',
 
   expect(res.status).toBe(200)
   expect(pulled).toEqual([])
+})
+
+test('a refused steer that cannot put the waiting message back says it is lost', async () => {
+  waiting = [{ id: 'q1', source: 'app', actorUserId: userId, renderedText: 'also this' }]
+  installExecution({
+    ...executionState,
+    steerConversationRuntime: async () => {
+      throw new AppError(409, 'runtime_steering_unavailable', 'No running turn')
+    },
+  })
+  installQueue({
+    listPendingUserMessages: async () => waiting,
+    requeuePendingAtHead: async () => false,
+  })
+  const res = await steer({ text: 'also this', queuedId: 'q1' })
+
+  expect(res.status).toBe(409)
+  expect(await res.json()).toMatchObject({
+    error: { code: 'queued_message_lost', details: { text: 'also this' } },
+  })
 })

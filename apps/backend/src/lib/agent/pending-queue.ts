@@ -140,15 +140,16 @@ export async function takePendingUserMessages(
 /**
  * Put messages a refused turn took back at the front, in their order. With
  * `waiting`, the first one never left the queue: it is replaced where it waits,
- * and not put back if it was taken back meanwhile.
+ * and not put back if it was taken back meanwhile. False when Redis refused the
+ * write: the messages are then in no queue, and the caller must say so.
  */
 export async function requeuePendingAtHead(
   userId: string,
   sessionId: string,
   messages: readonly PendingUserMessage[],
   waiting = false,
-): Promise<void> {
-  if (messages.length === 0) return
+): Promise<boolean> {
+  if (messages.length === 0) return true
   const key = pendingKey(userId, sessionId)
   const waitingId = waiting ? (messages[0]?.id ?? '') : ''
 
@@ -159,11 +160,11 @@ export async function requeuePendingAtHead(
 
     if (back.length + rest.length > 0) localQueues.set(key, [...back, ...rest])
 
-    return
+    return true
   }
   const raws = messages.map((message) => JSON.stringify(message))
 
-  await tryRedis((c) =>
+  const stored = await tryRedis((c) =>
     c.eval(
       `
         local first = 3
@@ -190,6 +191,8 @@ export async function requeuePendingAtHead(
       ...raws,
     ),
   )
+
+  return stored === 1
 }
 
 /**
