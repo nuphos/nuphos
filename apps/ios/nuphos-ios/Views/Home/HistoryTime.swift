@@ -3,7 +3,12 @@ import Foundation
 /// How long ago a date was, in the app's language: `just now`, then the largest
 /// whole unit from minutes to years (`5 min`, `2 hr`, `3 days` in English).
 enum HistoryTime {
-    static func format(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+    /// The language the rest of the screen is shown in, as `String(localized:)` picks it.
+    static var appLanguage: Locale { Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
+
+    static func format(_ date: Date, now: Date = .now, locale: Locale = appLanguage) -> String {
+        var calendar = Calendar.current
+        calendar.locale = locale
         let formatter = DateComponentsFormatter()
         formatter.calendar = calendar
         formatter.unitsStyle = .short
@@ -20,8 +25,8 @@ enum HistoryTime {
     }
 
     /// `format` as a sentence: `just now`, or `2 hr ago`.
-    static func ago(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
-        let time = format(date, now: now, calendar: calendar)
+    static func ago(_ date: Date, now: Date = .now, locale: Locale = appLanguage) -> String {
+        let time = format(date, now: now, locale: locale)
         return now.timeIntervalSince(date) < 60 ? time : String(localized: "\(time) ago")
     }
 
