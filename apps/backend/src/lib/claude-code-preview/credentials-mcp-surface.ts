@@ -91,10 +91,14 @@ export function credentialsMcpTools(
       const entry = entries.find((item) => item.provider === provider && item.id === id)
 
       if (!entry) {
+        const { unselected } = await listSessionCredentials(agent, teamId)
+        const known = unselected.find((item) => item.provider === provider && item.id === id)
+
         return toolError(
           `No selected credential matches provider=${provider} id=${id}. ` +
-            'Call list_credentials for the current selection; one listed under ' +
-            '`notSelected` must be ticked by the user first.',
+            (known?.hint ??
+              'Call list_credentials for the current selection; one listed under ' +
+                '`notSelected` must be ticked by the user first.'),
         )
       }
 

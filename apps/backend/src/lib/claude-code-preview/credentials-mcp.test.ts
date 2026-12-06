@@ -286,7 +286,8 @@ describe('credentialsMcpTools', () => {
     const fetched = await tools.get_credential!({ provider: 'gcp', id: 'sa-1' })
 
     expect(fetched.isError).toBe(true)
-    expect(fetched.content[0]).toMatchObject({ text: expect.stringContaining('notSelected') })
+    // The error carries the listing's hint, which names the card to ask for.
+    expect(fetched.content[0]).toMatchObject({ text: expect.stringContaining(gcp.hint) })
     listing.unselected = []
   })
 
