@@ -23,6 +23,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,10 +103,10 @@ fun LoginScreen(
                         IconButton(onClick = { showServer = true }, enabled = !busy, modifier = Modifier.align(Alignment.TopEnd)) {
                             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.shell_server_settings))
                         }
-                        Column(Modifier.fillMaxWidth().padding(top = LoginMetrics.HeaderTop, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxWidth().padding(top = LoginMetrics.HeaderTop), horizontalAlignment = Alignment.CenterHorizontally) {
                             Image(painterResource(R.drawable.nuphos_lockup), contentDescription = stringResource(R.string.app_name), modifier = Modifier.height(LoginMetrics.LogoHeight))
                             Spacer(Modifier.height(8.dp))
-                            Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge,
+                            Text(stringResource(R.string.welcome_body), style = LoginText.Subheadline,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                             if (auth.savedAccounts.isNotEmpty()) {
                                 Spacer(Modifier.height(LoginMetrics.SectionSpacing))
@@ -120,16 +122,20 @@ fun LoginScreen(
                 },
                 alternatives = {
                     when (val current = options) {
-                        ProviderOptions.Loading -> CircularProgressIndicator(
-                            Modifier.align(Alignment.CenterHorizontally).size(24.dp), strokeWidth = 2.dp)
+                        ProviderOptions.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = LoginMetrics.TouchTarget), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        }
                         ProviderOptions.Failed -> TextButton(onClick = ::refresh, enabled = !busy,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.shell_retry_sign_in_options)) }
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = LoginMetrics.TouchTarget)) {
+                            Text(stringResource(R.string.shell_retry_sign_in_options), style = LoginText.Footnote)
+                        }
                         is ProviderOptions.Ready -> if (current.options.providers.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                HorizontalDivider(Modifier.weight(1f))
-                                Text(stringResource(R.string.shell_or), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 12.dp))
-                                HorizontalDivider(Modifier.weight(1f))
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(20.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(LoginMetrics.FormSpacing)) {
+                                HorizontalDivider(Modifier.weight(1f), thickness = 1.dp)
+                                Text(stringResource(R.string.shell_or), style = LoginText.Footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                HorizontalDivider(Modifier.weight(1f), thickness = 1.dp)
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { current.options.providers.forEach { provider ->
                                 // As on iOS: filled buttons with the provider's mark; SSO is named by the server.
@@ -137,6 +143,7 @@ fun LoginScreen(
                                     onClick = { activity?.let { auth.signIn(it, provider) } },
                                     enabled = !busy && activity != null,
                                     shape = LoginMetrics.ButtonShape,
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = if (provider == NuphosWeb.Provider.Oidc) LoginMetrics.PrimaryHeight else LoginMetrics.SocialHeight),
                                 ) {
                                     Icon(when (provider) {
@@ -151,7 +158,7 @@ fun LoginScreen(
                                     Spacer(Modifier.width(12.dp))
                                     Text(stringResource(R.string.shell_continue_with,
                                         if (provider == NuphosWeb.Provider.Oidc) current.options.oidcName else provider.title),
-                                        style = MaterialTheme.typography.titleMedium)
+                                        style = LoginText.Button)
                                 }
                             } }
                         }
