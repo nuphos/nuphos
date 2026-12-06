@@ -137,9 +137,12 @@ try {
   )
 
   instaboxKill.refuse = false
+  // The row goes before the event is logged, so wait for both.
   await until(
     'the unused free Box to be deleted',
-    async () => !remaining(stack.mongoUri, [unused]).length,
+    async () =>
+      !remaining(stack.mongoUri, [unused]).length &&
+      backendLog().some((line) => line.includes('agent.box.free_deleted')),
     3 * 60_000,
   )
   must(
