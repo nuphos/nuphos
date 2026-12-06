@@ -74,6 +74,33 @@ class LoginProvidersFixtureDeviceTest {
         }
     }
 
+    /** The Apple label is a string resource like the other login strings, so it follows the in-app language, live. */
+    @Test fun appleLabelFollowsTheAppLanguage() {
+        val labels = listOf(
+            "en" to "Continue with Apple", "zh-Hant" to "透過 Apple 繼續", "zh-Hans" to "使用 Apple 继续", "ja" to "Apple で続ける",
+            "ko" to "Apple로 계속하기", "es" to "Continuar con Apple", "fr" to "Continuer avec Apple",
+            "in" to "Lanjutkan dengan Apple", "th" to "ดำเนินการต่อด้วย Apple",
+        )
+        var tag by androidx.compose.runtime.mutableStateOf(labels.first().first)
+        compose.setContent {
+            val base = androidx.compose.ui.platform.LocalContext.current
+            val localized = androidx.compose.runtime.remember(tag) {
+                val config = android.content.res.Configuration(base.resources.configuration)
+                config.setLocales(android.os.LocaleList.forLanguageTags(tag))
+                base.createConfigurationContext(config)
+            }
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalContext provides localized, LocalAuthSession provides auth) {
+                NuphosTheme(darkTheme = true) { LoginScreen(loadProviders = { loads++; NuphosWeb.options("google,apple", "") }) }
+            }
+        }
+        compose.waitUntil { loads > 0 }
+        for ((code, label) in labels) {
+            tag = code
+            compose.waitForIdle()
+            compose.onNodeWithText(label).assertExists("Apple label for $code")
+        }
+    }
+
     /** iOS `DesignPrimaryButtonStyle`: 48 for the primary and SSO buttons, 44 for Apple and Google. */
     @Test fun buttonHeightsMatchIos() {
         render { NuphosWeb.options("google,apple,oidc", "Acme SSO") }
