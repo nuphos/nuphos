@@ -117,7 +117,11 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
   } catch (error) {
     logError('personal_credential.callback_failed', error, { provider })
 
-    return back({ provider, state, error: error instanceof AppError ? error.code : 'exchange_failed' })
+    return back({
+      provider,
+      state,
+      error: error instanceof AppError ? error.code : 'exchange_failed',
+    })
   }
 })
 
