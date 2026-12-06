@@ -122,6 +122,8 @@ export const agentChannels = {
     agent.listConversationQueue(...args),
   'agent:unqueueMessage': (_e: unknown, ...args: Parameters<typeof agent.unqueueMessage>) =>
     agent.unqueueMessage(...args),
+  'agent:reorderQueue': (_e: unknown, ...args: Parameters<typeof agent.reorderQueue>) =>
+    agent.reorderQueue(...args),
   'agent:slackPickup': (_e: unknown, sessionId: string, teamId?: string) =>
     agent.pickUpConversationInSlack(sessionId, teamId),
   'agent:getConversation': (

@@ -162,6 +162,8 @@ export const agentApi = {
     window.api.agentListQueue(sessionId, teamId),
   agentUnqueueMessage: (sessionId: string, messageId: string, teamId?: string) =>
     window.api.agentUnqueueMessage(sessionId, messageId, teamId),
+  agentReorderQueue: (sessionId: string, ids: string[], teamId?: string) =>
+    window.api.agentReorderQueue(sessionId, ids, teamId),
   agentSlackPickup: (sessionId: string, teamId?: string) =>
     window.api.agentSlackPickup(sessionId, teamId),
   agentGetConversation: async (
