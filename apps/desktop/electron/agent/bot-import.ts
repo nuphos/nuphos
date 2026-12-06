@@ -18,7 +18,7 @@ import type {
   StarterBotOptions,
 } from '../../src/api/bot-import-types.ts'
 
-const limit = 100_000_000
+const limit = 100 * 1024 * 1024
 const query = (target: BotImportTarget) => `?${new URLSearchParams(target).toString()}`
 
 async function chosenBytes() {
@@ -35,7 +35,7 @@ async function chosenBytes() {
   try {
     const stat = await handle.stat()
 
-    if (!stat.isFile() || stat.size > limit) throw new Error('Choose a ZIP smaller than 100 MB')
+    if (!stat.isFile() || stat.size > limit) throw new Error('Choose a ZIP smaller than 100 MiB')
     const stream = handle.createReadStream({ start: 0, end: limit, autoClose: false })
     const chunks: Buffer[] = []
     let bytes = 0
@@ -44,7 +44,7 @@ async function chosenBytes() {
       const data = Buffer.from(chunk as Uint8Array)
 
       bytes += data.length
-      if (bytes > limit) throw new Error('Choose a ZIP smaller than 100 MB')
+      if (bytes > limit) throw new Error('Choose a ZIP smaller than 100 MiB')
       chunks.push(data)
     }
 
