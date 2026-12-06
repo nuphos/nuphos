@@ -97,4 +97,30 @@ export const localUsageSchema = subscriptionUsageSchema.extend({
     .optional(),
   via: z.string().max(60).optional(),
   usage: z.union([openCodeGoUsageSchema, subscriptionUsageSchema]).optional(),
+  // Antigravity's `agy /usage` answer.
+  status: z.string().max(40).optional().catch(undefined),
+  command: z
+    .object({
+      data: z
+        .object({
+          groups: z
+            .array(
+              z.object({
+                buckets: z
+                  .array(
+                    z.object({
+                      id: z.string().max(60).optional(),
+                      remaining_fraction: z.number().optional(),
+                      reset_time: z.string().max(60).nullable().optional(),
+                    }),
+                  )
+                  .max(20),
+              }),
+            )
+            .max(10),
+        })
+        .optional(),
+    })
+    .optional()
+    .catch(undefined),
 })
