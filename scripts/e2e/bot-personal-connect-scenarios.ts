@@ -130,7 +130,7 @@ export const botPersonalConnectScenarios: Scenario[] = [
         await page.getByRole('tab', { name: /^Bots/ }).click()
         await page
           .locator('[data-sidebar-row]')
-          .filter({ hasText: 'Support triage' })
+          .filter({ hasText: BOT })
           .first()
           .click()
         // The card is there whichever state its account is in; the last scenario left Gmail unlinked.
