@@ -128,4 +128,6 @@
         <item quantity="many">%1$d codes de récupération restants</item>
         <item quantity="other">%1$d codes de récupération restants</item>
     </plurals>
+    <string name="account_danger_zone">Zone de danger</string>
+    <string name="account_delete_account">Supprimer le compte</string>
 </resources>

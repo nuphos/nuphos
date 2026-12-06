@@ -124,4 +124,6 @@
     <plurals name="profile_two_factor_recovery_codes_left">
         <item quantity="other">เหลือรหัสกู้คืน %1$d รหัส</item>
     </plurals>
+    <string name="account_danger_zone">โซนอันตราย</string>
+    <string name="account_delete_account">ลบบัญชี</string>
 </resources>

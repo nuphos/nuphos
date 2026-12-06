@@ -8,8 +8,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -78,25 +91,42 @@ internal fun CurrentAppIcon(modifier: Modifier) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** As iOS `AppIconPicker`: its own page with an adaptive grid (min 64, spacing 16, 14 radius, 2.5 selection ring). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AppIconSheet(onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = null, containerColor = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.done))
+            }
+            Text(stringResource(R.string.profile_group_app_icon), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag("app-icon-title"))
+        }
+        AppIconPicker()
+    }
+}
+
 @Composable
 internal fun AppIconPicker() {
     val context = LocalContext.current
     var current by remember { mutableStateOf(currentAppIcon(context)) }
-    FlowRow(
-        Modifier.fillMaxWidth().padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    LazyVerticalGrid(
+        GridCells.Adaptive(64.dp),
+        Modifier.fillMaxWidth().testTag("app-icon-grid"),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        for ((id, layers) in APP_ICONS) {
-            val shape = RoundedCornerShape(16.dp)
+        items(APP_ICONS, key = { it.first }) { (id, layers) ->
             val name = iconName(id)
             Box(
                 Modifier
-                    .size(56.dp)
-                    .border(2.dp, if (current == id) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(18.dp))
-                    .padding(4.dp)
-                    .clip(shape)
+                    .size(64.dp)
+                    .border(2.5.dp, if (current == id) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(17.dp))
+                    .padding(3.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable(role = Role.RadioButton) {
                         current = id
                         setAppIcon(context, id)

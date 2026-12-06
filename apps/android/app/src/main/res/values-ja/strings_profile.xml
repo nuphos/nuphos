@@ -124,4 +124,6 @@
     <plurals name="profile_two_factor_recovery_codes_left">
         <item quantity="other">リカバリーコード残り %1$d 個</item>
     </plurals>
+    <string name="account_danger_zone">危険な操作</string>
+    <string name="account_delete_account">アカウントを削除</string>
 </resources>

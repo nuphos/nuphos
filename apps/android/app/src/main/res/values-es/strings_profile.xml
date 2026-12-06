@@ -126,4 +126,6 @@
         <item quantity="one">Queda %1$d código de recuperación</item>
         <item quantity="other">Quedan %1$d códigos de recuperación</item>
     </plurals>
+    <string name="account_danger_zone">Zona de peligro</string>
+    <string name="account_delete_account">Eliminar cuenta</string>
 </resources>

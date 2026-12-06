@@ -124,4 +124,6 @@
     <plurals name="profile_two_factor_recovery_codes_left">
         <item quantity="other">복구 코드 %1$d개 남음</item>
     </plurals>
+    <string name="account_danger_zone">위험 영역</string>
+    <string name="account_delete_account">계정 삭제</string>
 </resources>

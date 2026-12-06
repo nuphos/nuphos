@@ -124,4 +124,6 @@
     <plurals name="profile_two_factor_recovery_codes_left">
         <item quantity="other">Tersisa %1$d kode pemulihan</item>
     </plurals>
+    <string name="account_danger_zone">Zona berbahaya</string>
+    <string name="account_delete_account">Hapus akun</string>
 </resources>

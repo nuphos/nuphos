@@ -131,4 +131,6 @@
     <string name="profile_deletion_request_note">這會送出申請，不會立即清除你的帳號。處理期間，你仍可繼續使用帳號。重新登入不會取消申請。</string>
     <string name="profile_deletion_saved">你的申請已儲存。不需要另外聯絡客服，刪除流程就會開始。</string>
     <string name="profile_withdraw_body">伺服器確認你的選擇後，這個 App 將不再發起新的 AI 工作。已傳送的資料不會被撤銷，進行中、已排程或在其他裝置上的執行也不會停止。尚未送出的草稿將會清除。</string>
+    <string name="account_danger_zone">危險區域</string>
+    <string name="account_delete_account">刪除帳號</string>
 </resources>
