@@ -31,7 +31,8 @@ try {
   const root = missing ? workspace : await fs.realpath(workspace);
   // Accept both the adapter's virtual /workspace path and the real local path.
   const virtual = '/workspace';
-  const requested = input.path === virtual ? root : input.path.startsWith(virtual + '/') ? path.join(root, input.path.slice(virtual.length + 1)) : path.resolve(root, input.path);
+  if (input.secret === true && (!path.isAbsolute(input.path) || input.path.split(/[\/\\]/).some(part => part === '.' || part === '..'))) throw Error('forbidden_path');
+  let requested = input.path === virtual ? root : input.path.startsWith(virtual + '/') ? path.join(root, input.path.slice(virtual.length + 1)) : path.resolve(root, input.path);
   const within = (dir, candidate) => {
     const relative = path.relative(dir, candidate);
     return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative) ? relative : null;
@@ -58,7 +59,16 @@ try {
   // it. /tmp is a link on macOS, so the directory it resolves to counts as well.
   const tmp = ['/tmp', await fs.realpath('/tmp').catch(() => '/tmp')];
   const savedSecret = candidate => input.secret === true && input.action === 'read' && tmp.some(dir => /^nuphos-secret-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(dir, candidate) ?? ''));
+  // A Desktop's own attachment job keeps them in its workspace instead, beside the turn's attachments.
+  const localSecret = candidate => /^\.nuphos-attachments[\/\\]nuphos-attachments-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(root, candidate) ?? '');
   const inside = candidate => within(root, candidate) !== null || inHome(candidate) || savedSecret(candidate);
+  // Trust only the configured workspace and system temp directory as base aliases.
+  if (input.secret === true) {
+    const workspaceRelative = within(workspace, requested);
+    if (workspaceRelative !== null) requested = path.join(root, workspaceRelative);
+    else if (within(tmp[0], requested) !== null) requested = path.join(tmp[1], within(tmp[0], requested));
+    if (!savedSecret(requested) && !(input.action === 'read' && localSecret(requested))) throw Error('forbidden_path');
+  }
   if (!inside(requested)) throw Error('forbidden_path');
   if (input.action === 'import') {
     if (typeof input.sessionId !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(input.sessionId)) throw Error('invalid_path');
@@ -108,6 +118,7 @@ try {
   }
   const target = await fs.realpath(requested);
   if (!inside(target)) throw Error('forbidden_path');
+  if (input.secret === true && target !== requested) throw Error('forbidden_path');
   const hidden = name => name.startsWith('.') && within(root, target) === null;
   if (input.action === 'list') {
     if (!(await fs.stat(target)).isDirectory()) throw Error('not_a_directory');
