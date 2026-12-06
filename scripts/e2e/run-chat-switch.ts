@@ -163,6 +163,12 @@ async function scenario(page: Page, stack: Stack, proxy: Proxy) {
   await restart(page)
   await open(page, 'task, first open', taskA, { history: ACK_A })
   await focused(page, 'task, first open')
+  // The row's press focus arrives after the page is up, so it needs repeating to show (#5692).
+  for (let i = 0; i < 3; i++) {
+    await restart(page)
+    await open(page, 'task, first open again', taskA, { history: ACK_A })
+    await focused(page, 'task, first open again')
+  }
   await leave(page, taskA.title, ACK_A)
   await open(page, 'task, first open, reply in progress', long, {
     history: 'Long E2E_LONG',
