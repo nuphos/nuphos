@@ -139,9 +139,19 @@ class ChannelTranscriptFixtureDeviceTest {
         // Your own posts carry no name and no avatar.
         compose.onNodeWithText("Bruce Wayne").assertDoesNotExist()
         // Others: a 20 dp avatar left of the name, once per run, the bubble from the same leading edge.
+        // Clark, Diana and Release ops each start one run. The list composes only what fits on the
+        // screen, so each run is scrolled into view and checked on its own.
+        listOf("Clark Kent", "Diana Prince", "Release ops").forEach { name ->
+            compose.onNodeWithTag("channel-transcript").performScrollToNode(hasText(name))
+            val label = compose.onAllNodesWithText(name, useUnmergedTree = true).fetchSemanticsNodes()
+            assertEquals("$name starts one run", 1, label.size)
+            val row = label.single().boundsInRoot
+            val beside = compose.onAllNodesWithTag("channel-avatar", useUnmergedTree = true).fetchSemanticsNodes()
+                .count { kotlin.math.abs(it.boundsInRoot.center.y - row.center.y) < row.height }
+            assertEquals("$name has one avatar beside the name", 1, beside)
+        }
         compose.onNodeWithTag("channel-transcript").performScrollToNode(hasText("Back from lunch. Any update on the build?"))
         val avatars = compose.onAllNodesWithTag("channel-avatar", useUnmergedTree = true).fetchSemanticsNodes()
-        assertEquals("Clark, Diana and Release ops each start one run", 3, avatars.size)
         val density = compose.density
         avatars.forEach { assertEquals(20f, with(density) { it.size.width.toDp().value }, 1f) }
         val diana = compose.onNodeWithText("Diana Prince", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
