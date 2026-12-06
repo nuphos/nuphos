@@ -67,6 +67,8 @@ internal fun SwipeToReply(enabled: Boolean, onReply: () -> Unit, content: @Compo
     val window = LocalWindowInfo.current
     val reply by rememberUpdatedState(onReply)
     var start by remember { mutableFloatStateOf(0f) }
+    // Turned off mid-drag (the post starts sending): the gesture goes with it, so the row springs back here.
+    LaunchedEffect(enabled) { if (!enabled && pull.value != 0f) pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 440f)) }
     Box(Modifier.fillMaxWidth()
         .onGloballyPositioned { start = it.positionInWindow().x }
         .then(if (!enabled) Modifier else Modifier.pointerInput(rtl, pullPx, edgePx) {
@@ -88,13 +90,16 @@ internal fun SwipeToReply(enabled: Boolean, onReply: () -> Unit, content: @Compo
                 }
                 var dx = moved.x * sign
                 var released = false
+                // The last pull this gesture set: the tick compares with it, not with the Animatable, whose snap lands later.
+                var last = 0f
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) { released = true; break }
                     dx += change.positionChange().x * sign
                     change.consume()
                     val next = swipePull(dx, pullPx)
-                    if (next >= pullPx && pull.value < pullPx) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    if (next >= pullPx && last < pullPx) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    last = next
                     scope.launch { pull.snapTo(next) }
                 }
                 if (released && swipePull(dx, pullPx) >= pullPx) reply()
