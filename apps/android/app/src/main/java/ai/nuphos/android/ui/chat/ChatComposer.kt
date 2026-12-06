@@ -278,33 +278,28 @@ fun ChatComposer(
     // What `@` offers is listed whenever the composer is focused, so every
     // `@` opens on it at once and typing only filters it (#3739).
     var listedSessions by remember(mentions) { mutableStateOf<List<ai.nuphos.android.model.AgentConversation>?>(null) }
-    var mentionFailed by remember(mentions) { mutableStateOf(false) }
     LaunchedEffect(mentions, focused) {
         val source = mentions?.takeIf { focused } ?: return@LaunchedEffect
         try {
             listedSessions = source.list()
-            mentionFailed = false
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // A failed refresh keeps what was listed.
-            mentionFailed = listedSessions == null
         }
     }
     val mentionRows = if (activeMention == null || mentions == null) emptyList()
     else SessionMention.results(listedSessions.orEmpty(), mentions, activeMention)
     var listedDevices by remember(devices, mentions?.teamId) { mutableStateOf<List<ai.nuphos.android.model.CredentialCatalog.Item>?>(null) }
-    var devicesFailed by remember(devices, mentions?.teamId) { mutableStateOf(false) }
     var devicePickFailed by remember(activeMention, draft, devices) { mutableStateOf(false) }
     LaunchedEffect(devices, mentions?.teamId, focused) {
         if (!focused || devices == null || devices.teamId != mentions?.teamId) return@LaunchedEffect
         try {
             listedDevices = devices.load()
-            devicesFailed = false
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            devicesFailed = listedDevices == null
+            // A failed refresh keeps what was listed.
         }
     }
     val deviceRows = listedDevices.orEmpty()
@@ -325,7 +320,6 @@ fun ChatComposer(
     var showAgentUsage by remember { mutableStateOf(false) }
     var showIam by remember { mutableStateOf(false) }
     var showMode by remember { mutableStateOf(false) }
-    var collapsedByUser by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
     // Only a new request focuses: a chat reopened after a reply starts with a nonzero one.
@@ -420,7 +414,7 @@ fun ChatComposer(
     }
     val hasText = text.isNotBlank()
     val hasPayload = hasText || attachments.isNotEmpty()
-    val expanded = (focused || hasPayload) && !collapsedByUser
+    val expanded = (focused || hasPayload)
     LaunchedEffect(rejectedSubmission, text.isEmpty(), attachments.isEmpty(), savingSend) {
         if (savingSend) return@LaunchedEffect
         if (rejectedSubmission != null && text.isEmpty() && attachments.isEmpty()) {
@@ -803,13 +797,13 @@ fun ChatComposer(
                             val hardware = event.nativeKeyEvent.device?.isVirtual == false
                             if (!composerReturnSends(event.key, event.isShiftPressed, hardware, fieldState.composition != null)) false
                             else {
-                                if (event.type == KeyEventType.KeyDown) send()
+                                // A held Return sends once, not once per key repeat.
+                                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) send()
                                 true
                             }
                         }
                         .onFocusChanged { state ->
                             focused = state.isFocused
-                            if (state.isFocused) collapsedByUser = false
                         }
                         .semantics {
                             contentDescription = fieldLabel
