@@ -1,6 +1,6 @@
 // `bun scripts/e2e/run-free-box-delete.ts`: with BOX_FREE_DELETE_AFTER_DAYS set, the sweep deletes
-// a free Box nobody started for that many days, keeps one that ran (#6122), and keeps the row of
-// one whose machine will not die until a later run kills it (#6149). Data is seeded directly.
+// a free Box nobody started for that many days, keeps one that ran (#6122), keeps the row of one
+// whose machine will not die (#6149) and one whose team is starting a Box (#6175). Data is seeded.
 import { execFileSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -17,13 +17,14 @@ const DAY_MS = 86_400_000
 const OWNER = '000000000000000000000001'
 let failed = false
 
-/** A free Box made `createdDaysAgo`; its team's usage is `samples` ([days ago, vCPUs]). */
+/** A free Box made `createdDaysAgo`; its team's usage is `samples` ([days ago, vCPUs]). `leased`
+ * teams hold the start lease, as a team resuming a Box does. */
 function freeBox(
   mongoUri: string,
   teamId: string,
   createdDaysAgo: number,
   samples: [number, number][],
-  { running = false, plan = false } = {},
+  { running = false, plan = false, leased = false } = {},
 ) {
   const deviceId = randomUUID()
 
@@ -35,13 +36,16 @@ function freeBox(
   })
   const script = `
     import { MongoClient, ObjectId } from 'mongodb'
-    const [uri, teamId, deviceId, owner, created, samples, plan] = process.argv.slice(1)
+    const [uri, teamId, deviceId, owner, created, samples, plan, leased] = process.argv.slice(1)
     const now = Date.now()
     const ago = (days) => new Date(now - Number(days) * ${String(DAY_MS)})
     const client = await new MongoClient(uri).connect()
     const db = client.db('nuphos_e2e')
-    if (plan === 'true')
-      await db.collection('teams').insertOne({ _id: new ObjectId(teamId), name: 'Plan', boxVcpuLimit: 8 })
+    await db.collection('teams').insertOne({
+      _id: new ObjectId(teamId), name: 'Team',
+      ...(plan === 'true' ? { boxVcpuLimit: 8 } : {}),
+      ...(leased === 'true' ? { boxStartLease: { token: 'resume', until: ago(-1) } } : {}),
+    })
     await db.collection('agent_devices').insertOne({
       userId: owner, deviceId, label: 'Computer 1', platform: 'linux', allowLocalExec: true,
       box: { provider: 'instabox', teamId, createdBy: owner, vcpus: 2, sandboxId: 'nuphos-' + deviceId.slice(0, 8) },
@@ -67,6 +71,7 @@ function freeBox(
       String(createdDaysAgo),
       JSON.stringify(samples),
       String(plan),
+      String(leased),
     ],
     { cwd: BACKEND_DIR, timeout: 10_000 },
   )
@@ -93,6 +98,18 @@ function remaining(mongoUri: string, deviceIds: string[]): string[] {
   ) as string[]
 }
 
+/** Ends the team's start, as the resume finishing does. */
+function release(mongoUri: string, teamId: string) {
+  const script = `
+    import { MongoClient, ObjectId } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    await client.db('nuphos_e2e').collection('teams')
+      .updateOne({ _id: new ObjectId(process.argv[2]) }, { $unset: { boxStartLease: '' } })
+    await client.close()`
+
+  execFileSync('bun', ['-e', script, mongoUri, teamId], { cwd: BACKEND_DIR, timeout: 10_000 })
+}
+
 try {
   console.log(`Artifacts: ${artifacts}`)
   const stack = await startStack({
@@ -114,13 +131,19 @@ try {
   const young = freeBox(stack.mongoUri, team(), 2, [])
   const onPlan = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { plan: true })
   const running = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { running: true })
+  // Older, so the sweep reaches it first; its team is resuming a Box the sweep read as unused.
+  const resumingTeam = team()
+  const resuming = freeBox(stack.mongoUri, resumingTeam, 9, [[9, 0]], { leased: true })
 
   // The sweep runs each minute; without Redis every replica's claim succeeds. The stub first
   // refuses kills, as instabox does with an expired key (#3733).
   instaboxKill.refuse = true
   await until(
     'the sweep to fail to kill the unused Box',
-    async () => backendLog().some((line) => line.includes('agent.box.free_delete_failed')),
+    async () =>
+      backendLog().some(
+        (line) => line.includes('agent.box.free_delete_failed') && line.includes(unused),
+      ),
     3 * 60_000,
   )
   must(
@@ -146,8 +169,8 @@ try {
     3 * 60_000,
   )
   must(
-    remaining(stack.mongoUri, [ranRecently, young, onPlan, running]).length === 4,
-    'the Boxes that ran 3 days ago, were made 2 days ago, are on a plan, or are running to be kept',
+    remaining(stack.mongoUri, [ranRecently, young, onPlan, running, resuming]).length === 5,
+    'the Boxes that ran 3 days ago, were made 2 days ago, are on a plan, are running, or whose team is starting one to be kept',
   )
   const deleted = backendLog().filter((line) => line.includes('agent.box.free_deleted'))
 
@@ -160,7 +183,20 @@ try {
     ![...instaboxMachines.values()].some((machine) => machine.metadata?.deviceId === unused),
     'the machine of the unused Box to be gone',
   )
-  console.log('PASS an unused free Box is deleted once its machine is killed; one that ran is kept')
+
+  release(stack.mongoUri, resumingTeam)
+  await until(
+    'the Box of the team no longer starting one to be deleted',
+    async () =>
+      !remaining(stack.mongoUri, [resuming]).length &&
+      backendLog().some(
+        (line) => line.includes('agent.box.free_deleted') && line.includes(resuming),
+      ),
+    3 * 60_000,
+  )
+  console.log(
+    'PASS an unused free Box is deleted once its machine is killed and its team is not starting one; one that ran is kept',
+  )
 } catch (error) {
   failed = true
   console.error(error)

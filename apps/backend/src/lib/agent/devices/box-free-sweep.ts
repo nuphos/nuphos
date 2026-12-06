@@ -19,6 +19,7 @@ import { deleteBox } from './box-delete'
 import { IDLE_PAUSE_MS, freeAllowance, monthVcpuHours, teamVcpuHours } from './box-free'
 import { killBox, pauseBox } from './box-instabox'
 import { QUICK_TIMEOUT_MS, connection } from './box-instabox-client'
+import { withStartLease } from './box-instabox-limit'
 import { noteBoxUsage } from './box-usage-history'
 import { isRunning } from './box-vcpu'
 import { runtimePresenceStore } from './local-runtime/presence'
@@ -126,7 +127,11 @@ export type FreeDeleteDeps = {
   created: (before: Date) => Promise<FreeBox[]>
   subscribed: FreeSweepDeps['subscribed']
   running: FreeSweepDeps['running']
+  /** Whether one of the team's Boxes is running, read now. */
+  teamRunning: (teamId: string) => Promise<boolean>
   ranVcpuHours: typeof teamVcpuHours
+  /** Runs `fn` holding the team's start lease, which a resume takes too. */
+  lease: <T>(teamId: string, fn: () => Promise<T>) => Promise<T>
   /** Kills the Box's machine; throws when instabox refuses, so the row stays for the next run. */
   kill: (userId: string, deviceId: string) => Promise<void>
   delete: (userId: string, deviceId: string) => Promise<unknown>
@@ -150,7 +155,12 @@ const defaultDeleteDeps: FreeDeleteDeps = {
     ),
   subscribed: subscribedTeams,
   running: runningBoxes,
+  teamRunning: async (teamId) =>
+    (await Sandbox.list({ ...connection(QUICK_TIMEOUT_MS), metadata: { teamId } })).some(
+      ({ state }) => isRunning(state),
+    ),
   ranVcpuHours: teamVcpuHours,
+  lease: withStartLease,
   kill: killBox,
   delete: deleteBox,
 }
@@ -176,21 +186,42 @@ export async function deleteUnstartedFreeBoxes(
   ])
 
   let left = DELETES_PER_SWEEP
+  const unused = async (teamId: string) =>
+    !(await deps.subscribed([teamId])).has(teamId) &&
+    !(await deps.teamRunning(teamId)) &&
+    (await deps.ranVcpuHours(teamId, from, nowMs)) === 0
 
   for (const [teamId, boxes] of byTeam) {
     if (subscribed.has(teamId) || boxes.some((box) => running.has(box.deviceId))) continue
     if ((await deps.ranVcpuHours(teamId, from, nowMs)) > 0) continue
-    for (const { userId, deviceId } of boxes) {
-      if (left-- <= 0) return
-      try {
-        // Killed first: a machine left running would still count against the team, and with
-        // its row gone nothing would retry, so the team could never get a Box again.
-        await deps.kill(userId, deviceId)
-        await deps.delete(userId, deviceId)
-        logEvent('info', 'agent.box.free_deleted', { team_id: teamId, device_id: deviceId, days })
-      } catch (error) {
-        logError('agent.box.free_delete_failed', error, { team_id: teamId, device_id: deviceId })
-      }
+    if (left <= 0) return
+    try {
+      // The reads above are from the start of the run; a resume since then holds or has held
+      // this lease, so checked again under it, a Box being started is never deleted.
+      await deps.lease(teamId, async () => {
+        if (!(await unused(teamId))) return
+        for (const { userId, deviceId } of boxes) {
+          if (left-- <= 0) return
+          try {
+            // Killed first: a machine left running would still count against the team, and with
+            // its row gone nothing would retry, so the team could never get a Box again.
+            await deps.kill(userId, deviceId)
+            await deps.delete(userId, deviceId)
+            logEvent('info', 'agent.box.free_deleted', {
+              team_id: teamId,
+              device_id: deviceId,
+              days,
+            })
+          } catch (error) {
+            logError('agent.box.free_delete_failed', error, {
+              team_id: teamId,
+              device_id: deviceId,
+            })
+          }
+        }
+      })
+    } catch (error) {
+      logError('agent.box.free_delete_failed', error, { team_id: teamId })
     }
   }
 }
