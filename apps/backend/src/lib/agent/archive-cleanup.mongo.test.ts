@@ -5,6 +5,7 @@ import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb, mongo } from '@/lib/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useRunCancel } from '@/lib/test/doubles/run-cancel'
 
 import { cleanUpArchived, retryArchivedTaskTriggers } from './archive-cleanup'
 import { setConversationArchived } from './db/archive'
@@ -14,6 +15,15 @@ import { triggerHistory } from './trigger-history'
 import { createTrigger } from './trigger-service/create'
 
 useIdentity({ getTeamMembership: async () => ({ role: 'ADMINISTRATOR' }) })
+const stopped: string[] = []
+
+useRunCancel({
+  stopConversationTurn: async ({ sessionId }) => {
+    stopped.push(sessionId)
+
+    return 'requested'
+  },
+})
 
 const owner = randomUUID()
 const team = randomUUID()
@@ -251,5 +261,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('archiving cleans Task Triggers i
       if (txn.inTransaction()) await txn.abortTransaction()
       await txn.endSession()
     }
+  })
+
+  test('stops the turn an archived Task is still running', async () => {
+    stopped.length = 0
+    await archiveTask(control)
+    expect(stopped).toEqual([control])
   })
 })

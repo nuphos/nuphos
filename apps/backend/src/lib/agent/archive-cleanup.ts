@@ -128,4 +128,26 @@ export async function cleanUpArchived(sessionIds: string[]): Promise<void> {
     )
   }
   await retryArchivedTaskTriggers(ids)
+  await stopArchivedTurns(ids)
+}
+
+/**
+ * An archived Task has no one left to read its turn, so one still running is stopped: the
+ * runtime ends an agent that does not answer the cancel, and its home is reclaimed after.
+ * Best effort; a runtime that cannot be reached is the sweep's.
+ */
+async function stopArchivedTurns(sessionIds: string[]): Promise<void> {
+  // Lazy so importing the cleanup does not pull in the route graph.
+  const { stopConversationTurn } = await import('@/routes/agent/run-cancel')
+  const conversations = await agentConversations()
+    .find({ sessionId: { $in: sessionIds } })
+    .toArray()
+
+  await Promise.all(
+    conversations.map(async (conversation) =>
+      stopConversationTurn(conversation).catch((error: unknown) => {
+        logError('agent.archive_stop_turn.failed', error, { session_id: conversation.sessionId })
+      }),
+    ),
+  )
 }

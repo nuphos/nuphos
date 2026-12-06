@@ -290,6 +290,19 @@ fn classify_hung(
         && permission_wait_age.is_none_or(|age| age > threshold)
 }
 
+/// How long a turn may take to end after Stop before its agent counts as hung: one that ignores
+/// `session/cancel` would otherwise work on, with whatever it started, until its turn ends.
+const STOP_GRACE_SECS: u64 = 30;
+
+/// True when Stop came after the turn began and the turn is still going once the grace is over.
+/// `turn_age` is the time since the last client prompt, which a later turn resets.
+fn stop_ignored(stopped: Option<std::time::Instant>, turn_age: std::time::Duration) -> bool {
+    stopped.is_some_and(|at| {
+        let since = at.elapsed();
+        since > std::time::Duration::from_secs(STOP_GRACE_SECS) && since < turn_age
+    })
+}
+
 /// Emit the force-evict warning with **both** ids redacted.
 ///
 /// `key` is a pool key `<platform>:<channel_id>` (`acp_<uuid>`) and `session_id` is `sess_<uuid>`;
@@ -1861,7 +1874,7 @@ impl SessionPool {
         let hung_threshold = std::time::Duration::from_secs(self.hung_threshold_secs);
         let relay_grace = std::time::Duration::from_secs(AGENT_RELAY_GRACE_SECS);
 
-        let (snapshot, activity_map, cancel_map, pgid_map) = {
+        let (snapshot, activity_map, cancel_map, pgid_map, stopped_map) = {
             let state = self.state.read().await;
             let snapshot: ActiveSnapshot = state
                 .active
@@ -1873,6 +1886,7 @@ impl SessionPool {
                 state.activity.clone(),
                 state.cancel_handles.clone(),
                 state.pgids.clone(),
+                state.stopped_at.clone(),
             )
         };
 
@@ -1889,7 +1903,9 @@ impl SessionPool {
                         activity.age(),
                         hung_threshold,
                         activity.prompt_permission_wait_age(),
-                    ) {
+                    ) || (activity.in_flight()
+                        && stop_ignored(stopped_map.get(&key).copied(), activity.age()))
+                    {
                         let session_id = cancel_map.get(&key).map(|(_, sid)| sid.clone());
                         warn_force_evicting_hung(
                             &key,
