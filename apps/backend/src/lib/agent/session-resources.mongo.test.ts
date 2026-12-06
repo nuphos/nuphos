@@ -5,6 +5,9 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { agentConversations } from './db/shared'
+import { bindSessionResource } from './session-resources'
+
 import { invalidateInstallationToken } from '@/lib/byos/github'
 import { closeDb, connectDb } from '@/lib/db'
 import { useByosAccount } from '@/lib/test/doubles/byos-account'
@@ -12,8 +15,6 @@ import { useGithubAppAuth } from '@/lib/test/doubles/github-app-auth'
 import { useGithubHttp } from '@/lib/test/doubles/github-http'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
-import { agentConversations } from './db/shared'
-import { bindSessionResource } from './session-resources'
 
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({ findGithubInstallation: async () => ({ installationId: 12 }) })
@@ -51,6 +52,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('linked resources on a real datab
   const arrange = async (finished: number) => {
     const teamId = new ObjectId().toHexString()
     const sessionId = randomUUID()
+
     await agentConversations().insertOne({
       sessionId,
       userId: 'owner',
