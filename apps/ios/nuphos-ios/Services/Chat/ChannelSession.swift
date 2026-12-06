@@ -57,7 +57,7 @@ final class ChannelSession {
     var me: ChatMessage.Sender?
 
     private let token: String
-    private var revision: AgentConversationDetail.ChannelRevision?
+    private(set) var revision: AgentConversationDetail.ChannelRevision?
     /// A resend of the same post reuses its id, so a post that did land is not doubled.
     private var retry: (key: String, id: String)?
 
