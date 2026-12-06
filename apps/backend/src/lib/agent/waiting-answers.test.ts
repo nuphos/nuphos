@@ -7,7 +7,7 @@ import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { systemSender } from './message-metadata'
 import { buildPendingUserMessage } from './pending-messages'
-import { deliverWaitingAnswers } from './deliver-waiting-answers'
+import { deliverWaitingAnswers, forgetDeliveriesInFlight } from './deliver-waiting-answers'
 import { keepWaitingAnswer, waitingNote } from './waiting-answers'
 
 import type { AgentConversation } from './db'
@@ -51,6 +51,7 @@ const answer = (id: string) => ({
   }),
   answers: question(id),
 })
+const flush = () => new Promise((resolve) => setTimeout(resolve, 10))
 const stored = () => memory.rows('agent_conversations')[0] as AgentConversation
 
 beforeEach(() => {
@@ -81,6 +82,7 @@ test('a waiting answer reaches its agent exactly once, however many triggers fir
   await keepWaitingAnswer('s', answer('q2'), 'auth')
   await Promise.all([deliverWaitingAnswers('s'), deliverWaitingAnswers('s')])
   await deliverWaitingAnswers('s')
+  await flush()
 
   expect(turns).toEqual([
     { text: 'Your question (requestId q1) was answered from the Inbox.', answers: 'q1' },
@@ -105,6 +107,7 @@ test('an answer survives the backend stopping mid-delivery, and is delivered aft
   void deliverWaitingAnswers('s')
   await new Promise((resolve) => setTimeout(resolve, 10))
   // "Restart": the answer is still waiting, claimed by the delivery that never finished.
+  forgetDeliveriesInFlight()
   turnMode = 'runs'
   await deliverWaitingAnswers('s')
   expect(turns).toHaveLength(1)
@@ -112,6 +115,7 @@ test('an answer survives the backend stopping mid-delivery, and is delivered aft
 
   stored().waitingAnswers![0]!.deliveringAt = new Date(Date.now() - 10 * 60_000)
   await deliverWaitingAnswers('s')
+  await flush()
   expect(turns).toHaveLength(2)
   expect(stored().waitingAnswers).toEqual([])
 })
@@ -125,6 +129,7 @@ test('a refused delivery releases the claim, so the next trigger retries at once
 
   turnMode = 'runs'
   await deliverWaitingAnswers('s')
+  await flush()
   expect(stored().waitingAnswers).toEqual([])
 })
 

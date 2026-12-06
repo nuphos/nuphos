@@ -25,14 +25,20 @@ export async function closeThreadQueue(): Promise<void> {
 }
 
 /** One delivery of a session's waiting answers when its agent's usage is back. */
-export async function enqueueAnswerDelivery(sessionId: string, requestId: string, at: string) {
+export async function enqueueAnswerDelivery(
+  sessionId: string,
+  requestId: string,
+  at: string,
+  // A claim's lease check is its own job, so it never replaces the reset's.
+  kind: 'answer' | 'lease' = 'answer',
+) {
   if (!redisEnabled()) return
   queue ??= new Queue(AGENT_TRIGGER_QUEUE, { connection: buildBullMQConnection() })
   await queue.add(
     'answer-delivery',
     { sessionId },
     {
-      jobId: `answer-${sessionId}-${requestId}`,
+      jobId: `${kind}-${sessionId}-${requestId}`,
       // A couple of minutes past the reset, so the reading has moved on.
       delay: Math.max(0, Date.parse(at) - Date.now()) + 2 * 60_000,
       removeOnComplete: true,
