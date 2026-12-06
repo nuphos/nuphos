@@ -24,13 +24,6 @@ object FreeComputerClaim {
      */
     const val SLOW_AFTER_MS = 60_000L
 
-    /**
-     * Whether the page calls the start slow and offers Continue into the app, `startingMs` after the
-     * computer started: only while it is neither ready nor failed.
-     */
-    fun slow(startingMs: Long, ready: Boolean, failed: Boolean): Boolean =
-        !ready && !failed && startingMs >= SLOW_AFTER_MS
-
     sealed interface Step {
         /** OpenCode on this Box can be selected: the claim is done. */
         data class Ready(val runtime: AgentRuntime) : Step

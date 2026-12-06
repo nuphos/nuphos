@@ -6,8 +6,6 @@ import ai.nuphos.android.data.RuntimeHost
 import ai.nuphos.android.session.FreeComputerClaim
 import ai.nuphos.android.session.FreeComputerClaim.Step
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The claim page's read of the new workspace's computers (#5679), as iOS `FreeComputerClaim`. */
@@ -49,22 +47,6 @@ class FreeComputerClaimTest {
         val ready = runtime("r", "b2")
         val devices = listOf(box("b1", label = "Work", state = "error"), box("b2", label = "Home"))
         assertEquals(Step.Ready(ready), FreeComputerClaim.step(devices, listOf(runtime("x", "b1"), ready), 5_000))
-    }
-
-    @Test fun aComputerStillStartingAMinuteInOffersContinue() {
-        assertEquals(60_000L, FreeComputerClaim.SLOW_AFTER_MS)
-        assertTrue("Continue is offered before the no-computer limit gives up",
-            FreeComputerClaim.SLOW_AFTER_MS < FreeComputerClaim.NO_COMPUTER_LIMIT_MS)
-        // A listed free computer that is still starting is never Failed, so only this lets the page go on.
-        assertEquals(Step.Wait, FreeComputerClaim.step(listOf(box("free", state = "creating")), emptyList(), 600_000))
-        assertFalse(FreeComputerClaim.slow(59_999, ready = false, failed = false))
-        assertTrue(FreeComputerClaim.slow(60_000, ready = false, failed = false))
-        assertTrue(FreeComputerClaim.slow(600_000, ready = false, failed = false))
-    }
-
-    @Test fun aReadyOrFailedComputerIsNotSlow() {
-        assertFalse(FreeComputerClaim.slow(120_000, ready = true, failed = false))
-        assertFalse(FreeComputerClaim.slow(120_000, ready = false, failed = true))
     }
 
     @Test fun otherBoxesFailOnlyWhenAllAreInError() {

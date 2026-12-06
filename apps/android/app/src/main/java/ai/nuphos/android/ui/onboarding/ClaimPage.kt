@@ -335,9 +335,8 @@ internal fun ClaimPage(
     // Continue goes into the app instead of leaving the page waiting on it.
     LaunchedEffect(starting) {
         if (!starting || token == null) return@LaunchedEffect
-        val started = SystemClock.elapsedRealtime()
         delay(FreeComputerClaim.SLOW_AFTER_MS)
-        if (!FreeComputerClaim.slow(SystemClock.elapsedRealtime() - started, ready, claimError != null)) return@LaunchedEffect
+        if (ready || claimError != null) return@LaunchedEffect
         // iOS's `.animation(_:value: slow)`.
         phase = m(TourMotion.easeInOut(0.3))
         slow = true
