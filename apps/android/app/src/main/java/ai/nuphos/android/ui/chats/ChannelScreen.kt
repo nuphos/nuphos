@@ -24,7 +24,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +49,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
@@ -729,8 +729,13 @@ internal fun bubbleColor(flashed: Boolean, mine: Boolean) = when {
 /** The quoted post as a filled block: its author, then two muted lines, as iOS (ChannelView.swift:713-731). */
 @Composable
 private fun ReplyQuote(reply: ChannelReply, onClick: () -> Unit) {
-    val description = quoted(reply.authorName, reply.text).text
-    Column(Modifier.offset(x = (-4).dp).widthIn(max = 240.dp).clip(RoundedCornerShape(10.dp))
+    val description = "${reply.authorName} ${reply.text}"
+    // iOS `.padding(.horizontal, -4)`: 4 into the bubble's padding on both sides, not only the leading one.
+    Column(Modifier.layout { measurable, constraints ->
+        val bleed = 4.dp.roundToPx()
+        val placeable = measurable.measure(constraints.copy(maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * bleed else constraints.maxWidth))
+        layout((placeable.width - 2 * bleed).coerceAtLeast(0), placeable.height) { placeable.place(-bleed, 0) }
+    }.widthIn(max = 240.dp).clip(RoundedCornerShape(10.dp))
         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)).clickable(onClick = onClick)
         .semantics(mergeDescendants = true) { contentDescription = description }
         .padding(horizontal = 10.dp, vertical = 7.dp).testTag("channel-reply-quote"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
