@@ -7,5 +7,7 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>NuphosSharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)ai.nuphos.ios.shared-auth</string>
 </dict>
 </plist>

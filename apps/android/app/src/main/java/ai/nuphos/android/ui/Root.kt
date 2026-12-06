@@ -31,6 +31,7 @@ import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.PlansStore
 import ai.nuphos.android.ui.home.HomeRoute
 import ai.nuphos.android.ui.login.LoginScreen
+import ai.nuphos.android.ui.login.SignedOutEntry
 import ai.nuphos.android.ui.login.SplashScreen
 import ai.nuphos.android.ui.onboarding.MobileOnboardingEntry
 
@@ -67,7 +68,7 @@ fun NuphosRoot(auth: AuthSession) {
             ) { key ->
                 if (key != destination) SplashScreen() else when (key) {
                     "restoring" -> SplashScreen()
-                    "login" -> LoginScreen()
+                    "login" -> SignedOutEntry()
                     else -> {
                         val user = (auth.state as? AuthSession.State.SignedIn)?.user
                         if (user != null && key == "home" && auth.aiAllowed) {

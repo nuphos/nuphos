@@ -948,6 +948,7 @@
   "PUT /agent/conversations/:sessionId/avatar/image": "user",
   "PUT /agent/conversations/:sessionId/messages/:messageId/reactions/:emoji": "user",
   "PUT /agent/conversations/:sessionId/parent": "user",
+  "PUT /agent/conversations/:sessionId/queue/order": "user",
   "PUT /agent/conversations/:sessionId/transcript": "user",
   "PUT /agent/conversations/:sessionId/watch": "user",
   "PUT /agent/devices": "user",

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_tagline">把你的 AI 订阅带到同一张桌子上，\n和 Bot 一起工作。</string>
+    <string name="welcome_sign_in">登录或创建账号</string>
+    <string name="welcome_own_server">使用你自己的服务器</string>
+    <string name="welcome_art">Bot 坐在长桌旁的插画</string>
+    <string name="welcome_language">语言</string>
+</resources>

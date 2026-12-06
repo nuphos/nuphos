@@ -162,6 +162,8 @@ export const agentApi = {
     window.api.agentListQueue(sessionId, teamId),
   agentUnqueueMessage: (sessionId: string, messageId: string, teamId?: string) =>
     window.api.agentUnqueueMessage(sessionId, messageId, teamId),
+  agentReorderQueue: (sessionId: string, ids: string[], teamId?: string) =>
+    window.api.agentReorderQueue(sessionId, ids, teamId),
   agentSlackPickup: (sessionId: string, teamId?: string) =>
     window.api.agentSlackPickup(sessionId, teamId),
   agentGetConversation: async (
@@ -223,6 +225,13 @@ export const agentApi = {
     comment?: string
     teamId?: string
   }) => window.api.agentSendMessageFeedback(args),
+  agentSetMessageReaction: (args: {
+    sessionId: string
+    messageId: string
+    emoji: string
+    add: boolean
+    teamId?: string
+  }) => window.api.agentSetMessageReaction(args),
   agentListMemories: (
     cursor?: string,
     limit?: number,

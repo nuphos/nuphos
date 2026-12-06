@@ -1,24 +1,23 @@
 import clsx from 'clsx'
-import { AlarmClock, Inbox } from 'lucide-react'
-import { Fragment } from 'react'
+import { Inbox } from 'lucide-react'
 
-import { locale, t } from '../../i18n'
-import { showBotTrigger } from '../../lib/botDetailsPanel'
+import { t } from '../../i18n'
 import { trustedAvatarURL } from '../../lib/avatarUrl'
 import { AgentAvatar } from '../agent/AgentAvatar'
 import { MessageResponse } from '../agent/MessageResponse'
 import { linkMentions } from '../agent/panel/messageMentionText'
 import { parseMessageMetadata } from '../agent/panel/messageMetadata'
 import { ReplyQuote } from '../agent/panel/ReplyQuote'
-import { fill } from '../agent/panel/timelineFill'
-import { Rule } from '../agent/panel/timelineParts'
 import { hasVisualizeFence } from '../agent/visualize/visualizeSandbox'
 import { Avatar } from '../Avatar'
+import { AddReactionButton, ReactionChips } from '../reactions/MessageReactions'
+import { useReactionTarget } from '../reactions/useReactionTarget'
 
 import { ChannelFiles } from './ChannelFiles'
 import { isChannelRecord, speaksInChannel } from './channelSpeakers'
 import { textOf } from './channelReply'
 import { exactTime } from './chatTime'
+import { CreatedTriggersLine } from './CreatedTriggersLine'
 import { DecisionRecord } from './DecisionRecord'
 import { channelFiles } from './postFiles'
 import { ReplyButton } from './ReplyButton'
@@ -71,6 +70,8 @@ export function ChannelMessage({
   /** The last post of an answer given in the Inbox: it says so beneath. */
   answeredInInbox?: boolean
 }) {
+  // Whoever may reply may react, to any post.
+  const reactTo = useReactionTarget(teamId, links.channelId, Boolean(onReply))
   const metadata = parseMessageMetadata(message.metadata)
   const text = textOf(message)
   const posted = channelFiles(message)
@@ -116,6 +117,14 @@ export function ChannelMessage({
       {t('Answered in Inbox')}
     </span>
   )
+  const chips = <ReactionChips target={reactTo} message={message} align={mine ? 'end' : 'start'} />
+  // Beside the reply button on hover, a step further out.
+  const react = (side?: 'left' | 'right') =>
+    reactTo && (
+      <AddReactionButton target={reactTo} message={message} className={reactButton(side)} />
+    )
+  // The buttons beside a bubble sit in this room, so none sticks out of the transcript.
+  const room = <div className={clsx('shrink-0', reactTo ? 'w-16' : 'w-7')} />
   const post = {
     'data-post-id': message.id,
     title: exactTime(at),
@@ -130,7 +139,8 @@ export function ChannelMessage({
     return (
       <div className="group/post flex w-full items-start justify-end gap-2.5 [container-type:inline-size]">
         {/* With text the button rides the bubble; this keeps its room in the row. */}
-        {onReply && (text ? <div className="w-7 shrink-0" /> : <ReplyButton onReply={onReply} />)}
+        {!text && react()}
+        {onReply && (text ? room : <ReplyButton onReply={onReply} />)}
         <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-end gap-1 rounded-2xl">
           {!text && quote}
           {files}
@@ -147,8 +157,10 @@ export function ChannelMessage({
                 {body}
               </div>
               {onReply && <ReplyButton onReply={onReply} side="left" />}
+              {react('left')}
             </div>
           )}
+          {chips}
           {answered}
         </div>
         <div className="w-[33px] shrink-0">
@@ -233,60 +245,25 @@ export function ChannelMessage({
                 {body}
               </div>
               {onReply && <ReplyButton onReply={onReply} side="right" />}
+              {react('right')}
             </div>
           )}
           {shown({ ...posted, uploads: [] })}
+          {chips}
           {answered}
         </div>
-        {onReply && (text ? <div className="w-7 shrink-0" /> : <ReplyButton onReply={onReply} />)}
+        {onReply && (text ? room : <ReplyButton onReply={onReply} />)}
+        {!text && react()}
       </div>
       {triggers}
     </>
   )
 }
 
-/**
- * "Release Notes created ⏰ weekly-draft · Off until you turn them on": the Triggers a Bot
- * was set up with, as a line between posts. A name opens Bot details at that Trigger.
- */
-function CreatedTriggersLine({
-  bot,
-  name,
-  triggers,
-}: {
-  bot: string
-  name: string
-  triggers: { id: string; name: string }[]
-}) {
-  const names = triggers.map((trigger) => (
-    <button
-      key={trigger.id}
-      type="button"
-      onClick={() => showBotTrigger(bot, trigger.id)}
-      className="inline-flex min-w-0 items-center gap-1 rounded font-medium text-secondary hover:text-main hover:underline"
-    >
-      <AlarmClock size={12} aria-hidden className="shrink-0" />
-      <span className="truncate">{trigger.name}</span>
-    </button>
-  ))
-  const listed = new Intl.ListFormat(locale, { type: 'conjunction' })
-    .formatToParts(names.map((_, index) => String(index)))
-    .map((part, index) => (
-      <Fragment key={index}>
-        {part.type === 'element' ? names[Number(part.value)] : part.value}
-      </Fragment>
-    ))
-
-  return (
-    <div className="flex justify-center py-1" data-created-triggers="">
-      <Rule>
-        {fill(t('{bot} created {triggers}'), {
-          bot: <span className="font-medium text-secondary">{name}</span>,
-          triggers: listed,
-        })}
-        <span aria-hidden>·</span>
-        <span className="truncate">{t('Off until you turn them on')}</span>
-      </Rule>
-    </div>
+const reactButton = (side?: 'left' | 'right') =>
+  clsx(
+    'size-7 rounded-full opacity-0 focus-visible:opacity-100 group-hover/post:opacity-100',
+    side ? 'absolute top-1/2 -translate-y-1/2' : 'self-center',
+    side === 'right' && 'left-full ml-[46px]',
+    side === 'left' && 'right-full mr-[46px]',
   )
-}

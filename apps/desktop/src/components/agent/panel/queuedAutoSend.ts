@@ -221,6 +221,20 @@ export function canStopTurn(
   )
 }
 
+/** This message swaps places with the one ahead of it in the strip. */
+export function movedUp(tab: Tab, queuedId: string): Tab {
+  const queued = [...(tab.queued ?? [])]
+  const index = queued.findIndex((item) => item.id === queuedId)
+
+  if (index < 1) return tab
+  const ahead = queued[index - 1]!
+
+  queued[index - 1] = queued[index]!
+  queued[index] = ahead
+
+  return { ...tab, queued }
+}
+
 /** A message the server never took: it stays in the strip with why. */
 export function failQueued(tab: Tab, queuedId: string, why: unknown): Tab {
   const failed = parseAtlasError(why).message

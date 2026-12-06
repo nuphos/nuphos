@@ -157,6 +157,13 @@ export const agentApi = {
     comment?: string
     teamId?: string
   }) => ipcRenderer.invoke('agent:sendMessageFeedback', args),
+  agentSetMessageReaction: (args: {
+    sessionId: string
+    messageId: string
+    emoji: string
+    add: boolean
+    teamId?: string
+  }) => ipcRenderer.invoke('agent:setMessageReaction', args),
   agentListMemories: (
     cursor?: string,
     limit?: number,
