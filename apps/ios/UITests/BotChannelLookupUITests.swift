@@ -73,6 +73,7 @@ final class BotChannelLookupUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["chat.empty"].waitForExistence(timeout: 10))
         let history = app.buttons["chat.empty.history"]
         XCTAssertTrue(history.waitForExistence(timeout: 5), "No way to the Bot's earlier history")
+        shot("empty-chat-with-history-entry")
         history.tap()
         XCTAssertTrue(label("Earlier work in the Task").waitForExistence(timeout: 10),
                       "The Bot's Task did not open")
@@ -82,6 +83,13 @@ final class BotChannelLookupUITests: XCTestCase {
 
     private func label(_ text: String) -> XCUIElement {
         app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private func shot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func launch() {
