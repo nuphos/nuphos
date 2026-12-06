@@ -2032,6 +2032,7 @@
   "Failed to save access": "アクセスを保存できませんでした",
   "Failed to save design": "デザインを保存できませんでした",
   "Failed to save diagram": "構成図を保存できませんでした",
+  "Failed to save to Boards": "ボードに保存できませんでした",
   "Failed to save value": "値を保存できませんでした",
   "Failed to scale deployment.": "Deployment をスケールできませんでした。",
   "Failed to send code": "コードを送信できませんでした",

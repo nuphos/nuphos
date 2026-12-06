@@ -2032,6 +2032,7 @@
   "Failed to save access": "No se pudo guardar el acceso",
   "Failed to save design": "No se pudo guardar el diseño",
   "Failed to save diagram": "No se pudo guardar el diagrama",
+  "Failed to save to Boards": "No se pudo guardar en Tableros",
   "Failed to save value": "No se pudo guardar el valor",
   "Failed to scale deployment.": "No se pudo escalar el Deployment.",
   "Failed to send code": "No se pudo enviar el código",

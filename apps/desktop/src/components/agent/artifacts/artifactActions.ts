@@ -16,24 +16,32 @@ export function fixPrompt(version: ArtifactVersion, errors: string[]): string {
   return `The artifact "${version.title}" (version ${String(version.version)}) reports ${subject} in its preview:\n\n${list}\n\nPlease fix it and show the new version.`
 }
 
-/** Keep the page as a team Board, listed and shared like any other. */
+let savingToBoards = false
+
+/** Keep the page as a team Board, listed and shared like any other. The exported
+ * file is what is stored, so the Board works offline like a download does. */
 export async function saveToBoards(
   create: (teamId: string, input: { title: string; html: string }) => Promise<unknown>,
   teamId: string,
   version: ArtifactVersion,
 ) {
-  const board = boardFromArtifact(version)
-
-  if (!board) {
-    toast.error(t('This page is too large to save to Boards'))
-
-    return
-  }
+  if (savingToBoards) return
+  savingToBoards = true
   try {
+    const file = await exportArtifact(version)
+    const board = boardFromArtifact(version.title, file.content)
+
+    if (!board) {
+      toast.error(t('This page is too large to save to Boards'))
+
+      return
+    }
     await create(teamId, board)
     toast.success(t('Saved to Boards'), board.title)
   } catch (e) {
-    toast.apiError('Failed to save to Boards', e)
+    toast.apiError(t('Failed to save to Boards'), e)
+  } finally {
+    savingToBoards = false
   }
 }
 

@@ -48,10 +48,6 @@ export async function designsCreate(teamId: string, input: unknown): Promise<unk
   return call('POST', `/teams/${teamId}/designs`, input, { retry: false })
 }
 
-export async function boardsCreate(teamId: string, input: unknown): Promise<unknown> {
-  return call('POST', `/teams/${teamId}/boards`, input, { retry: false })
-}
-
 export async function designsReplace(
   teamId: string,
   designId: string,

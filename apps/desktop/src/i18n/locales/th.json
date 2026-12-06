@@ -2032,6 +2032,7 @@
   "Failed to save access": "บันทึกการเข้าถึงไม่สำเร็จ",
   "Failed to save design": "บันทึกดีไซน์ไม่สำเร็จ",
   "Failed to save diagram": "บันทึกไดอะแกรมไม่สำเร็จ",
+  "Failed to save to Boards": "บันทึกลง Boards ไม่สำเร็จ",
   "Failed to save value": "บันทึกค่าไม่สำเร็จ",
   "Failed to scale deployment.": "ปรับสเกล Deployment ไม่สำเร็จ",
   "Failed to send code": "ส่งรหัสไม่สำเร็จ",
