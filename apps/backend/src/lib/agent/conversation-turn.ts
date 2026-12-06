@@ -13,12 +13,12 @@ import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pe
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 import { recordFailedFires } from './trigger-failed-runs'
-import { recordFiresRan, triggerIdOf } from './trigger-missed-runs'
+import { recordFiresRan } from './trigger-missed-runs'
 import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { turnRunner } from './turn-runner'
-import { keepUndelivered, LOST_TURN, runtimeRestarted } from './undelivered-send'
+import { keepUndelivered, LOST_TURN, runtimeRestarted, requeuedAfter } from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTriggerRun } from './conversation-trigger-run'
@@ -198,7 +198,7 @@ export async function runTurn(
     await recordFiresRan(fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
     if (outcome.finishReason?.startsWith('connection-lost'))
-      void reportIfRestarted(data, fresh, unmarkRead, outcome.finishReason.endsWith('-after-tools'))
+      void reportIfRestarted(data, fresh, unmarkRead, outcome.finishReason !== 'connection-lost')
 
     return outcome.finishReason
   } catch (error) {
@@ -221,18 +221,14 @@ async function reportIfRestarted(
 ): Promise<void> {
   try {
     if (!(await runtimeRestarted(data))) return
-    // A wake or a Trigger's fire it cut off has nobody to tell (#5370): it is queued again,
-    // unless the wake's chat has the answer it posted before the restart (#5554), or the fire
-    // already ran a tool, which it would run a second time: that one is recorded as failed.
-    const unanswered = (m: PendingUserMessage) =>
-      channelIdOf(m) ?? (ranTools ? undefined : triggerIdOf(m))
+    const unanswered = requeuedAfter(ranTools)
     const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(unanswered)
 
     await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
     // The runtime took the turn, so an answer in it was delivered: it stays answered (#5109).
     await reportUndelivered(
       data,
-      messages.filter((message) => !unanswered(message) && !message.answers),
+      messages.filter((m) => !unanswered(m) && !m.answers),
       LOST_TURN,
     )
   } catch (error) {
