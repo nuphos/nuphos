@@ -1818,6 +1818,12 @@ impl SessionPool {
 
         let mut state = self.state.write().await;
         let had_active = state.active.remove(thread_id).is_some();
+        // A turn still streaming holds the connection, so nothing drops it to end the agent: an
+        // agent that ignores the cancel would work on, with whatever it started.
+        let pgid = state.pgids.get(thread_id).copied();
+        if had_active {
+            tokio::spawn(kill_pgid_after_grace(pgid));
+        }
         // Everything else a reset clears is exactly what hung eviction clears, including the rule
         // that the creating gate survives. Call the one implementation rather than keeping a second
         // copy of the list: the copies are what let the two drift, and the gate rule is precisely
