@@ -338,7 +338,7 @@ enum ChatRowTests {
 
     @MainActor private static func showsTheReasonOnlyOnTheFailedBubble() {
         let session = ChatSession(token: "token", teamId: "team", sessionId: "unsent")
-        session.error = "The network connection was lost."
+        session.seedErrorForTesting("The network connection was lost.")
         session.failedSubmission = ComposerSubmission(text: "Deploy the API", attachments: [])
         // The bubble carries the reason, so no second error line repeats it.
         let unsent = ChatRow.rows(for: session)
