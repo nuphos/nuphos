@@ -3,7 +3,7 @@ import Testing
 @testable import nuphos_ios
 
 enum ChatRowTests {
-    @Test static func run() {
+    @MainActor @Test static func run() {
         rendersUploadedFilesWithoutTransportInstructions()
         preservesHistoricalImages()
         readsSentAndPersistedTransferUploads()
@@ -29,6 +29,7 @@ enum ChatRowTests {
         anchorsAgentDownloadsToTheirTurn()
         repeatsNoFailureTheTranscriptShows()
         offersRetryOnlyForTheViewersLatestFailure()
+        showsTheReasonOnlyOnTheFailedBubble()
         print("Chat row grouping, reasoning text, run following and tool timing passed")
     }
 
@@ -333,6 +334,21 @@ enum ChatRowTests {
         // Copy reports the headline, the error and its time; a stopped line has none.
         #expect(ChatRow.failureReport(rowId: "interrupted.f.int", in: [asked, failed]) == "Turn failed.\nThe agent could not start.\n2026-01-01T00:00:00.000Z")
         #expect(ChatRow.failureReport(rowId: "interrupted.s.int", in: [asked, stopped]) == nil)
+    }
+
+    @MainActor private static func showsTheReasonOnlyOnTheFailedBubble() {
+        let session = ChatSession(token: "token", teamId: "team", sessionId: "unsent")
+        session.error = "The network connection was lost."
+        session.failedSubmission = ComposerSubmission(text: "Deploy the API", attachments: [])
+        // The bubble carries the reason, so no second error line repeats it.
+        let unsent = ChatRow.rows(for: session)
+        #expect(unsent.contains(.failed))
+        #expect(!unsent.contains { if case .hint(id: "error", _, _) = $0 { true } else { false } })
+        // Without an unsent message the error still shows as its own line.
+        session.failedSubmission = nil
+        let shown = ChatRow.rows(for: session)
+        #expect(!shown.contains(.failed))
+        #expect(shown.contains(.hint(id: "error", text: "The network connection was lost.", isError: true)))
     }
 
     private static func tool(_ id: String, state: ChatPart.ToolPart.State = .outputAvailable) -> ChatPart {
