@@ -181,18 +181,7 @@ export const agentChannels = {
   ) => agent.updateConversationCredentials(args),
   'agent:syncConversationTranscript': (
     _e: unknown,
-    args: {
-      sessionId: string
-      teamId?: string
-      title: string
-      messages: {
-        id: string
-        role: 'user' | 'assistant'
-        parts: unknown[]
-      }[]
-      baseIndex?: number
-      import?: boolean
-    },
+    args: Parameters<typeof agent.syncConversationTranscript>[0],
   ) => agent.syncConversationTranscript(args),
   'agent:deleteConversation': (_e: unknown, sessionId: string, teamId?: string) =>
     agent.deleteConversation(sessionId, teamId),

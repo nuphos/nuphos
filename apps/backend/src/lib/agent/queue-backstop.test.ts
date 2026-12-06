@@ -51,8 +51,15 @@ const { installQueuedTurnStarter, sweepQueuedSessions } = await import('./sessio
 
 const OWNER = 'backstop-owner'
 const CLAIM = 'atlas:agentrun-pending-sweep'
-const flush = () => new Promise((resolve) => setTimeout(resolve, 30))
 const started: string[] = []
+
+// A sweep does not wait for the turns it starts, so wait for the starter, not a fixed
+// time that a slow Redis outlasts.
+async function untilStarted() {
+  for (let i = 0; i < 500 && !started.length; i++) await new Promise((r) => setTimeout(r, 10))
+}
+// Nothing is expected to happen; a short pause lets a wrong command show up.
+const quiet = () => new Promise((resolve) => setTimeout(resolve, 30))
 const count = () =>
   commands.reduce<Record<string, number>>(
     (all, name) => ({ ...all, [name]: (all[name] ?? 0) + 1 }),
@@ -99,7 +106,7 @@ describe.skipIf(!client)('queue backstop cost per tick', () => {
 
   test('a tick reads every indexed queue in one round trip and starts only a waiting one', async () => {
     await sweepQueuedSessions('0')
-    await flush()
+    await untilStarted()
     expect(started).toEqual(['backstop-waiting'])
     // The claim, the index page, one pipeline of 12 queue reads, dropping the gone
     // queue's entry, and the started session's own check before its turn.
@@ -109,11 +116,11 @@ describe.skipIf(!client)('queue backstop cost per tick', () => {
 
   test('only one replica sweeps the shared index per tick', async () => {
     await sweepQueuedSessions('0')
-    await flush()
+    await quiet()
     commands.length = 0
     // Another replica's tick inside the same 2 s.
     await sweepQueuedSessions('0')
-    await flush()
+    await quiet()
     expect(count()).toEqual({ set: 1 })
   })
 
@@ -121,7 +128,7 @@ describe.skipIf(!client)('queue backstop cost per tick', () => {
     await client!.set(CLAIM, 'other-replica', 'PX', 10_000)
     localQueues.set(pendingKey(OWNER, 'backstop-local'), [waiting('kept in memory')])
     await sweepQueuedSessions('0')
-    await flush()
+    await untilStarted()
     expect(started).toEqual(['backstop-local'])
   })
 
@@ -132,7 +139,7 @@ describe.skipIf(!client)('queue backstop cost per tick', () => {
     const next = await sweepQueuedSessions('17')
 
     await sweepQueuedSessions(next)
-    await flush()
+    await untilStarted()
     expect(started).toEqual(['backstop-outage'])
   })
 })

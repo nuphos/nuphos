@@ -18,7 +18,7 @@ const STORED_OUTPUT_TOOLS = new Set([
   'send_message_to_thread',
 ])
 
-function toolNameOf(part: Record<string, unknown>): string | null {
+export function toolNameOf(part: Record<string, unknown>): string | null {
   if (typeof part.toolName === 'string') return part.toolName
   if (typeof part.type === 'string' && part.type.startsWith('tool-')) return part.type.slice(5)
 

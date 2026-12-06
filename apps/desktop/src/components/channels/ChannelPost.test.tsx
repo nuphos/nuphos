@@ -30,11 +30,10 @@ test("a Bot's post is headed by its name alone, never an Agent tag", () => {
       at={0}
       first
       fresh={false}
-      ownAgent
       viewerId="viewer"
       teamId="t"
       links={{ channelId: 'c', renderLink: (_, children) => children }}
-      onOpenSession={() => {}}
+      onOpenBot={() => {}}
     />,
   )
 
@@ -65,11 +64,10 @@ const answer = (viewerId: string, answeredInInbox: boolean) =>
       at={0}
       first
       fresh={false}
-      ownAgent={false}
       viewerId={viewerId}
       teamId="t"
       links={{ channelId: 'c', renderLink: (_, children) => children }}
-      onOpenSession={() => {}}
+      onOpenBot={() => {}}
       answeredInInbox={answeredInInbox}
     />,
   )
@@ -102,11 +100,10 @@ test("a teammate's bubble is filled like a Bot's, not outlined", () => {
         at={0}
         first
         fresh={false}
-        ownAgent={false}
         viewerId="viewer"
         teamId="t"
         links={{ channelId: 'c', renderLink: (_, children) => children }}
-        onOpenSession={() => {}}
+        onOpenBot={() => {}}
       />,
     )
   const bubbleClass = (markup: string) => markup.match(/class="([^"]*rounded-tl-md[^"]*)"/)?.[1]
@@ -170,7 +167,6 @@ const mentioning = (text: string, mentions?: { id: string; displayName: string }
       at={0}
       first
       fresh={false}
-      ownAgent={false}
       viewerId="viewer"
       teamId="t"
       links={{
@@ -178,7 +174,7 @@ const mentioning = (text: string, mentions?: { id: string; displayName: string }
         renderLink: (href, children) => <a href={href}>{children}</a>,
         agentMentions: [{ id: 'agent:bot-1', displayName: '測試助手' }],
       }}
-      onOpenSession={() => {}}
+      onOpenBot={() => {}}
     />,
   )
 

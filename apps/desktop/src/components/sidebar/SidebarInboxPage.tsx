@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 import { t } from '../../i18n'
 import { DismissAllButton } from '../../views/inbox/DismissAllButton'
-import { openQuestion, shownQuestions } from '../../views/inbox/inboxItems'
+import { isToolApprovalRow, openQuestion, shownQuestions } from '../../views/inbox/inboxItems'
 import {
   selectInboxQuestion,
   setInboxSearch,
@@ -53,7 +53,10 @@ export function SidebarInboxPage({
     <div className="sidebar-page-layout flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center px-2.5 pb-1">
         <h3 className={SIDEBAR_GROUP_TITLE_CLASS}>{t('Inbox')}</h3>
-        <DismissAllButton teamId={teamId} questions={rows ?? []} />
+        <DismissAllButton
+          teamId={teamId}
+          questions={(rows ?? []).filter((row) => !isToolApprovalRow(row))}
+        />
       </div>
       {any && (
         <div data-inbox-search className="shrink-0 px-2.5 pb-1.5">

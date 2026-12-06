@@ -2,6 +2,7 @@ import type { ChannelAgent, ChannelMention } from './agent-types.ts'
 import type {
   BotImportPreview,
   BotImportSelection,
+  BotImportStart,
   BotImportTarget,
   BotTemplate,
   StarterBotOptions,
@@ -15,7 +16,7 @@ export type WindowChannelsApi = {
     options: StarterBotOptions,
   ): Promise<BotImportPreview>
   agentChooseBotImport(
-    target: BotImportTarget,
+    target: BotImportStart,
     newCopy?: boolean | string,
     template?: { id: string; version: string },
   ): Promise<BotImportPreview | null>

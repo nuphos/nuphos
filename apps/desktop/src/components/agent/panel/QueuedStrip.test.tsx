@@ -38,3 +38,18 @@ test('nothing renders with no messages and no status', () => {
     '',
   )
 })
+
+test('a message that was not sent shows why and offers Retry instead of steering', () => {
+  const markup = renderToStaticMarkup(
+    <QueuedStrip
+      items={[{ id: 'q1', text: 'Check the deploy', filePaths: [], failed: 'Runtime offline' }]}
+      onRemove={() => {}}
+      onSteer={() => {}}
+      onRetry={() => {}}
+    />,
+  )
+
+  assert.match(markup, /Your message was not sent: Runtime offline/)
+  assert.match(markup, /aria-label="Retry"/)
+  assert.doesNotMatch(markup, /Send into the running turn/)
+})

@@ -81,6 +81,7 @@
     <string name="agent_selected_runtime_named">%1$s dipilih</string>
     <string name="agent_use_runtime_named">Gunakan %1$s</string>
     <string name="agent_computer_offline">Komputer offline</string>
+    <string name="agent_signed_out">Telah keluar</string>
     <string name="agent_sign_in_required">Perlu masuk</string>
     <string name="agent_details_for">Detail untuk %1$s</string>
     <string name="agent_selected_runtime">Runtime yang dipilih</string>

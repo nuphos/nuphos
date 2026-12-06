@@ -111,6 +111,9 @@ class ChannelSession(
     var faces by mutableStateOf<List<ChatFace>>(emptyList())
     /** The Bot this is the 1:1 chat of; null in a group chat, even one with only a Bot in it. */
     var botId by mutableStateOf<String?>(null)
+    /** The Bot whose questions this chat shows: the backend's choice, named chat or not. */
+    var questionsBotId by mutableStateOf<String?>(null)
+        private set
     var stored by mutableStateOf<List<ChannelPost>>(emptyList())
         private set
     var events by mutableStateOf<List<AgentConversationDetail.TimelineEvent>>(emptyList())
@@ -175,9 +178,9 @@ class ChannelSession(
     /** In a Bot's chat: the open questions of the Bot and of every agent under it. */
     val questions: List<BotQuestion> get() = open.list
 
-    /** A Bot's chat reads the pending listing, as Desktop's does; any other chat has none. */
+    /** The chat the backend asks a Bot's questions in reads the pending listing, as Desktop's does; any other has none. */
     suspend fun refreshQuestions() {
-        val bot = botId ?: return
+        val bot = questionsBotId ?: return
         open.refresh { BotQuestions.under(bot, it) }
     }
 
@@ -422,6 +425,7 @@ class ChannelSession(
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces
         botId = detail.botId
+        questionsBotId = detail.questionsBotId ?: detail.botId
         if (fresh) {
             noteActivity(detail)
             revision = stamp(detail)

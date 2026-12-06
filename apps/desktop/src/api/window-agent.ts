@@ -197,6 +197,8 @@ export type WindowAgentApi = AgentDecisionApi & {
     messages: AgentPersistedMessage[]
     baseIndex?: number
     import?: boolean
+    workspace?: { kind: 'folder'; path: string }
+    permissionMode?: 'auto' | 'bypass'
   }): Promise<void>
   agentDeleteConversation(sessionId: string, teamId?: string): Promise<void>
   agentSendMessageFeedback(args: {

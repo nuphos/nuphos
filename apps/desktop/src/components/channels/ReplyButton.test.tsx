@@ -28,11 +28,10 @@ const render = (onReply?: () => void, viewerId = 'viewer') =>
       at={0}
       first
       fresh={false}
-      ownAgent={false}
       viewerId={viewerId}
       teamId="t"
       links={{ channelId: 'c', renderLink: (_, children) => children }}
-      onOpenSession={() => {}}
+      onOpenBot={() => {}}
       onReply={onReply}
     />,
   )

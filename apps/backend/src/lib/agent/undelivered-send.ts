@@ -10,6 +10,7 @@ import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages } from './db'
 import { reopenInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
+import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
 
 import type { InputRequest } from './db/pending-decision'
 import type { PendingUserMessage } from './pending-messages'
@@ -83,8 +84,13 @@ export async function runtimeRestarted(data: {
 }): Promise<boolean> {
   const session = sessionsByConversation.get(`${data.teamId}:${data.targetSessionId}`)
 
-  // False also means superseded or shutting down; only a session back on the air says anything.
-  if (!session?.reattached || !(await session.reattached)) return false
+  if (!session?.reattached) return false
+  // A reattach that gave up lost the turn as surely as a restart (#5543).
+  const back = await session.reattached.catch(() => 'gave up' as const)
+
+  if (back === 'gave up') return true
+  // False means superseded or shutting down; only a session back on the air says anything.
+  if (!back) return false
   const { state, lastOutcome } = await session.client.getSessionExecutionState(
     session.openabSessionId,
   )
@@ -125,7 +131,7 @@ export async function noteLostTurn(data: {
 }
 
 export const LOST_TURN =
-  'was cut off: the runtime restarted during that turn, which may have stopped partway or finished just before.'
+  'was cut off: the runtime restarted or could not be reached again during that turn, which may have stopped partway or finished just before.'
 
 /**
  * Keeps a message that will not run: a channel's wake notice as that channel's
@@ -152,4 +158,17 @@ export async function keepUndelivered(
   }
   if (message.chat) await keepUndeliveredSend(data, message, `This message ${reason}`)
   if (message.answers) await reopenUndeliveredAnswer(data, message.answers, reason)
+}
+
+/**
+ * Tells which of the messages a restart that cut off a turn the queue sends again, since a wake or
+ * a Trigger's fire has nobody to tell (#5370). A wake whose chat has the answer it posted before
+ * the restart is not among them (#5554), nor is a fire that already ran a tool, which sending
+ * again would run a second time (#6001): that fire is dropped, and the owner hears of it once.
+ */
+export async function requeuedAfter(messages: readonly PendingUserMessage[], ranTools: boolean) {
+  if (ranTools) await recordFiresDropped(messages)
+
+  return (message: PendingUserMessage) =>
+    channelIdOf(message) ?? (ranTools ? undefined : triggerIdOf(message))
 }

@@ -45,7 +45,7 @@ test('rejects sibling paths, symlink escapes, directories and oversized files', 
   fixture(async (root) => {
     await writeFile(join(root, 'secret'), 'private')
     await symlink(join(root, 'secret'), join(root, 'conv-session/link'))
-    await writeFile(join(root, 'conv-session/large'), Buffer.alloc(512 * 1024 + 1))
+    await writeFile(join(root, 'conv-session/large'), Buffer.alloc(750 * 1024 + 1))
     assert.equal((await read(join(root, 'conv-session'), '../secret')).error, 'forbidden_path')
     assert.equal((await read(join(root, 'conv-session'), 'link')).error, 'forbidden_path')
     assert.equal((await read(root, 'conv-session/large')).error, 'file_too_large')

@@ -286,6 +286,7 @@ test('"+" on Bots creates a Bot with a name and its derived face, before any mes
       // All, as a new chat starts.
       credentialAccess: expect.objectContaining({ allCredentials: true, allDevices: true }),
       bot: {
+        // Private: a client that never asks for public makes no public Bot (#5683).
         avatar: body.avatar,
         change: {
           kind: 'bot_changed',

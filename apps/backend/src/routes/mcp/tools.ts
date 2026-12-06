@@ -1,6 +1,7 @@
 import { getMyTeams } from '@/lib/identity'
 import { getCapabilities, toolResult } from '@/lib/mcp/protocol'
 import { nuphosAsk } from '@/routes/mcp/ask'
+import { botTools } from '@/routes/mcp/bot-scope'
 import { nuphosCheck } from '@/routes/mcp/check'
 import {
   nuphosArchiveSession,
@@ -32,7 +33,7 @@ async function nuphosListTeams(ctx: McpCallContext): Promise<ToolResult> {
 }
 
 // Bind the tool implementations to the authenticated caller for a single request.
-export function toolsForContext(ctx: McpCallContext): Record<string, ToolHandler> {
+function allTools(ctx: McpCallContext): Record<string, ToolHandler> {
   return {
     nuphos_ask: (args) => nuphosAsk(args, ctx),
     nuphos_check: (args) => nuphosCheck(args, ctx),
@@ -52,4 +53,10 @@ export function toolsForContext(ctx: McpCallContext): Record<string, ToolHandler
     nuphos_webhooks: (args) => nuphosWebhooks(args, ctx),
     nuphos_capabilities: async () => toolResult(getCapabilities()),
   }
+}
+
+export function toolsForContext(ctx: McpCallContext): Record<string, ToolHandler> {
+  const botSessionId = ctx.cliToken?.principal.botSessionId
+
+  return botSessionId ? botTools(allTools(ctx), botSessionId) : allTools(ctx)
 }

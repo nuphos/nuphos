@@ -145,8 +145,11 @@ export async function requeueUnsent(
   return Boolean(queued)
 }
 
-/** Set when the runtime connection dropped mid-turn and the turn was left to it. */
-export type TurnEnd = 'connection-lost' | undefined
+/**
+ * Set when the runtime connection dropped mid-turn and the turn was left to it; `-after-tools`
+ * when the turn had already run a tool, which sending it again would run a second time.
+ */
+export type TurnEnd = 'connection-lost' | 'connection-lost-after-tools' | undefined
 
 export type PreviewRunState = {
   current: () => AgentRun

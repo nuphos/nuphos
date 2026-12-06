@@ -1,5 +1,5 @@
 // #3807: a Bot moved to a computer whose agent had not reported its models was told to send a
-// message first. Its model menu now says the computer has not reported them yet.
+// message first. Its model menu now says the computer is still reporting them.
 import { randomUUID } from 'node:crypto'
 
 import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
@@ -22,7 +22,7 @@ export default {
       await pickRuntime(page, computer, /^Claude Code/)
       await (await settingButton(page, /^Model settings/)).click()
       await page
-        .getByText('This computer hasn’t reported its models yet.', { exact: false })
+        .getByText('Waiting for this computer to report its models…', { exact: false })
         .waitFor()
       await page.screenshot({ path: `${artifacts}/model-reason-unreported.png` })
       await page.keyboard.press('Escape')

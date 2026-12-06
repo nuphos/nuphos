@@ -194,6 +194,10 @@ describe('OpenAB permission bridge', () => {
         sessionId: 'conversation-1',
         kind: 'agent-permission',
         ref: 'tool-dangerous',
+        toolCall: {
+          title: 'Patch MongoDBCommunity',
+          input: { command: 'kubectl patch mongodbcommunity example' },
+        },
       },
     ])
 
