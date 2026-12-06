@@ -151,8 +151,7 @@ function update(doc: Doc, query: Doc, mutation: Doc) {
       value && typeof value === 'object' && '$in' in value
         ? value.$in.includes(entry)
         : value && typeof value === 'object'
-          ? Boolean(entry) &&
-            Object.entries(value).every(([field, wanted]) => (entry as Doc)[field] === wanted)
+          ? Boolean(entry) && matches(entry as Doc, value)
           : entry === value
 
     doc[key] = (doc[key] ?? []).filter((entry: unknown) => !drop(entry))

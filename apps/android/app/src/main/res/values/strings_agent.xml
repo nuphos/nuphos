@@ -94,6 +94,7 @@
     <string name="agent_selected_runtime_named">Selected %1$s</string>
     <string name="agent_use_runtime_named">Use %1$s</string>
     <string name="agent_computer_offline">Computer offline</string>
+    <string name="agent_signed_out">Signed out</string>
     <string name="agent_sign_in_required">Sign in required</string>
     <string name="agent_details_for">Details for %1$s</string>
     <string name="agent_selected_runtime">Selected runtime</string>

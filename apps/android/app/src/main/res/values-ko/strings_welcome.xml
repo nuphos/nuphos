@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_tagline">AI 구독을 한 테이블에 모으고,\n봇과 함께 일하세요.</string>
+    <string name="welcome_sign_in">로그인 또는 계정 만들기</string>
+    <string name="welcome_own_server">내 서버 사용</string>
+    <string name="welcome_art">긴 테이블에 앉아 있는 봇 일러스트</string>
+    <string name="welcome_language">언어</string>
+</resources>

@@ -81,6 +81,7 @@
     <string name="agent_selected_runtime_named">%1$s 선택됨</string>
     <string name="agent_use_runtime_named">%1$s 사용</string>
     <string name="agent_computer_offline">컴퓨터 오프라인</string>
+    <string name="agent_signed_out">로그아웃됨</string>
     <string name="agent_sign_in_required">로그인 필요</string>
     <string name="agent_details_for">%1$s 세부 정보</string>
     <string name="agent_selected_runtime">선택한 런타임</string>

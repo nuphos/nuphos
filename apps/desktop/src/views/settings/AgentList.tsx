@@ -91,7 +91,7 @@ function AgentUsageTable({
             className={`grid ${AGENT_USAGE_COLUMNS} items-end px-3 py-2 text-[11px] text-tertiary`}
           >
             <span>{t('Runtime')}</span>
-            <span>{t('Plan used now')}</span>
+            <span>{t('Plan left')}</span>
             <span className="hidden @3xl:block">
               {t('At limit, last 7 days')}
               {history && (

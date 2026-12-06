@@ -83,6 +83,7 @@
     <string name="onboarding_claim_detail_offer">OpenCode is ready on it, so your Bots can start right away. You can also connect your own computer anytime.</string>
     <string name="onboarding_claim_detail_claimed">Unboxing your computer…</string>
     <string name="onboarding_claim_detail_starting">While it starts, pick a face for your first Bot.</string>
+    <string name="onboarding_claim_detail_slow">You can continue now. Your computer keeps starting in the background.</string>
     <string name="onboarding_claim_detail_ready">Next, give your first Bot a name.</string>
     <string name="onboarding_claim_detail_naming">You can change its face and name anytime.</string>
     <string name="onboarding_claim_detail_created">Your first Bot is on your computer, ready to work.</string>
@@ -103,6 +104,7 @@
     <string name="onboarding_claim_check_allocating">Allocating your computer</string>
     <string name="onboarding_claim_check_installing">Installing OpenCode</string>
     <string name="onboarding_claim_check_connecting">Connecting to Nuphos</string>
+    <string name="onboarding_claim_slow">Taking longer than usual</string>
     <string name="onboarding_claim_ready">Ready</string>
     <string name="onboarding_claim_instabox_body">InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your phone is locked.</string>
     <string name="onboarding_claim_instabox_visit">Visit instabox.sh</string>

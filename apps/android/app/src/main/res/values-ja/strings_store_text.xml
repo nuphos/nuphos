@@ -13,7 +13,6 @@
     <string name="storetext_connectors_auth_other_team">この認証は別のチームのもの、またはもう許可されていません。</string>
     <string name="storetext_connectors_auth_missing">認証から戻りましたが、想定したコネクタが見つかりません。更新してコネクタを確認してください。</string>
     <string name="storetext_connectors_auth_unconfirmed">認証を確認できませんでした。もう一度始める前に、更新してコネクタを確認してください。</string>
-    <string name="storetext_personal_credential_mismatch">プロバイダーから一致しないリクエストが返されました。もう一度お試しください。</string>
     <string name="storetext_personal_credential_no_code">プロバイダーから確認コードが返されませんでした。もう一度お試しください。</string>
     <string name="storetext_connectors_linked_slack">連携済みの Slack チャンネル</string>
     <plurals name="storetext_connectors_linked_channels">

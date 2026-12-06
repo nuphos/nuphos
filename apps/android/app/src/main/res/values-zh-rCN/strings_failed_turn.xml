@@ -6,4 +6,6 @@
     <string name="failed_turn_retry">重试</string>
     <string name="failed_turn_copy">复制</string>
     <string name="failed_turn_copied">已复制</string>
+    <string name="failed_message_not_sent">未发送</string>
+    <string name="failed_message_edit">编辑</string>
 </resources>

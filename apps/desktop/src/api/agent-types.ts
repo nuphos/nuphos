@@ -1,11 +1,12 @@
 import type { AgentCredentialAccess } from './agent-credential-types.ts'
 import type { AgentInputRequest } from './agent-input-request.ts'
 import type { AgentChannelPost, AgentMessageMention, AgentMessageReply } from './mention-types.ts'
+import type { AgentMessageReaction } from './reaction-types.ts'
 import type { SessionResource } from './session-resource-types'
 import type { AgentProvider } from '../types/runtime.ts'
 
 export type { AgentMessageMention, AgentMessageReply, ChannelMention } from './mention-types.ts'
-export type { AgentInputRequest }
+export type { AgentInputRequest, AgentMessageReaction }
 
 /** Someone on a conversation: its owner, or a teammate who joined it. */
 export type AgentConversationPerson = {
@@ -261,6 +262,8 @@ export type AgentPersistedMessage = {
   createdAt?: string
   /** Viewer's stored reaction to this assistant message. */
   feedback?: 'up' | 'down'
+  /** Emoji reactions, grouped by emoji in first-seen order. Apart from `feedback`. */
+  reactions?: AgentMessageReaction[]
 }
 
 export type {
@@ -281,6 +284,8 @@ export type AgentConversationDetail = AgentConversation & {
   timelineEvents?: import('./agent-timeline-types').AgentTimelineEvent[]
   /** The runtime's guess at the next prompt, offered in the composer. */
   promptSuggestion?: string | null
+  /** A chat the backend asks this Bot's questions in, for its owner: they show here. */
+  questionsBotId?: string
 }
 
 export type AgentConversationMessagesPage = {

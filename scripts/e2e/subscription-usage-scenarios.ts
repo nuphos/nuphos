@@ -170,6 +170,24 @@ export const subscriptionUsageScenarios: Scenario[] = [
 
           await row.click()
           await page.getByText(computer.says).first().waitFor({ timeout: 30_000 })
+          // The row lists every window as what is left and when it resets, as the details do.
+          const left = (used: number) => (used >= 100 ? 'Limit' : `${String(100 - used)}%`)
+          const rowText = await row.innerText()
+
+          for (const [name, used] of [
+            ['5-hour', Math.round(computer.used / 2)],
+            ['Weekly', computer.used],
+          ] as const) {
+            if (!new RegExp(`${name}\\s*${left(used)}\\s*resets in`, 'u').test(rowText))
+              throw new Error(
+                `${computer.label} does not list ${name} as ${left(used)}: ${rowText}`,
+              )
+            await page
+              .locator('aside[aria-label]')
+              .getByText(used >= 100 ? 'Limit' : `${left(used)} left`, { exact: true })
+              .first()
+              .waitFor({ timeout: 10_000 })
+          }
           if (computer.name === 'runs-out')
             await page
               .locator('aside[aria-label]')

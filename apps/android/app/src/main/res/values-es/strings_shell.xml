@@ -25,7 +25,6 @@
     <string name="shell_server_address">Dirección del servidor</string>
     <string name="shell_use_nuphos_cloud">Usar Nuphos Cloud</string>
     <string name="shell_server_save_failed">No se pudo guardar el servidor. Inténtalo de nuevo.</string>
-    <string name="shell_cancel_adding_account">Cancelar la adición de la cuenta</string>
     <string name="shell_retry_sign_in_options">Reintentar opciones de inicio de sesión</string>
     <string name="shell_or">o</string>
     <string name="shell_continue_with">Continuar con %1$s</string>

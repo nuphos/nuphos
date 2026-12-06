@@ -1,5 +1,6 @@
 package ai.nuphos.android.session
 
+import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.model.AgentConversation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -30,5 +31,15 @@ class BotShareShortcutsTest {
         assertNull("A chat opens New task", BotShareShortcuts.bot("chat-1", bots))
         assertNull("A Bot of another workspace or account", BotShareShortcuts.bot("bot-gone", bots))
         assertNull(BotShareShortcuts.bot(null, bots))
+    }
+
+    @Test fun aShortcutOpensItsChatOnTheSelectedServer() {
+        val team = "69e989027ab63e8d6a0ffcb6"
+        try {
+            for (origin in listOf(BackendOrigin.DEFAULT, "https://nuphos.example.test:8443")) {
+                BackendOrigin.select(origin)
+                assertEquals(origin, ConversationLink(team, "chat-1"), ConversationLink.parseIncoming(BotShareShortcuts.chatLink(team, "chat-1")))
+            }
+        } finally { BackendOrigin.select(BackendOrigin.DEFAULT) }
     }
 }

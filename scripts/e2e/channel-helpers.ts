@@ -150,8 +150,8 @@ export async function shootChipResets(page: Page) {
   }
 }
 
-/** #3732: the Computers page's row shows the busiest window used, and the weekly chart
- *  and the runtime's details say when the usage resets, in days past a day and in hours under one. */
+/** #3732: the Computers page's row shows what is left of each window, as the details do, and
+ *  the weekly chart and the details say when the usage resets, in days past a day and in hours under one. */
 export async function shootUsageResets(page: Page, computer: string) {
   await openComputers(page)
   const row = page
@@ -160,7 +160,7 @@ export async function shootUsageResets(page: Page, computer: string) {
     .filter({ hasText: computer })
     .first()
 
-  await row.getByText(/^87%$/u).waitFor({ timeout: 30_000 })
+  await row.getByText(/^13%$/u).waitFor({ timeout: 30_000 })
   await row.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${artifacts}/usage-resets-computers-light.png` })
   await row.click()

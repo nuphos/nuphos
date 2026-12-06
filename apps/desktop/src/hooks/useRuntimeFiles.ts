@@ -43,7 +43,7 @@ const MEDIA: [MediaKind, RegExp][] = [
 const mediaKind = (name: string) => MEDIA.find(([, pattern]) => pattern.test(name))?.[0]
 const tooLargeError = (error: unknown) => parseAtlasError(error).code === 'file_too_large'
 
-// The inline read caps at 512 KiB, so media goes through the transfer store:
+// The inline read caps at 750 KiB, so media goes through the transfer store:
 // the runtime uploads it once, and it plays (with seeking) from a presigned
 // URL. A PDF is read whole by the main process, since the viewer needs its
 // type and the store sends no CORS headers for a renderer fetch.

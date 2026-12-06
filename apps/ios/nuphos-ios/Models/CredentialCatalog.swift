@@ -222,6 +222,15 @@ struct CredentialSelection: Equatable, Sendable {
         allDevices = true
     }
 
+    func isAll(in scope: CredentialScope) -> Bool { scope == .devices ? allDevices : allCredentials }
+
+    /// The All switch, as the desktop's `setAll`: every usable row of the scope is ticked either
+    /// way, and on also covers ones added later; off leaves the ticks as they are.
+    mutating func setAll(_ on: Bool, in catalog: CredentialCatalog, scope: CredentialScope) {
+        selectAll(in: catalog)
+        if scope == .devices { allDevices = on } else { allCredentials = on }
+    }
+
     func containsAll(in catalog: CredentialCatalog) -> Bool {
         let usable = catalog.allItems.filter(\.selectable)
         return !usable.isEmpty && usable.allSatisfy(contains)
@@ -272,14 +281,17 @@ struct CredentialSelection: Equatable, Sendable {
         "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
     ]
 
-    /// What a stored selection reaches: each of those kinds it left unset ticked in full, so the
-    /// picker shows what the agent can use and an edit there stores it as a list (#4034).
+    /// What a stored selection reaches: each of those kinds it left unset ticked in full, and every
+    /// usable row of a scope whose All is on, so the picker shows what the agent can use and an
+    /// edit there stores it as a list (#4034).
     func reaching(_ catalog: CredentialCatalog?) -> CredentialSelection {
-        guard let stored, let catalog else { return self }
+        guard let catalog else { return self }
         var copy = self
-        for item in catalog.allItems
-        where Self.teamWideWhenUnset.contains(item.provider.selectionKey) && !stored.contains(item.provider.selectionKey) {
-            copy.ids[item.provider.selectionKey, default: []].insert(item.id)
+        for item in catalog.allItems {
+            let key = item.provider.selectionKey
+            let unset = Self.teamWideWhenUnset.contains(key) && !(stored?.contains(key) ?? true)
+            let all = isAll(in: key == "deviceIds" ? .devices : .credentials) && item.selectable
+            if unset || all { copy.ids[key, default: []].insert(item.id) }
         }
         return copy
     }

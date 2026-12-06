@@ -22,6 +22,8 @@ export type NewBot = {
   title?: string
   avatar?: BotAvatar
   background?: BotAvatarBackground
+  /** Any teammate may find it and bring it into a chat (#5683). Left out, it is private. */
+  public?: boolean
   agentRuntime?: NonNullable<AgentConversation['agentRuntime']>
   runtimeId?: string
   runtimeLabel?: string
@@ -75,6 +77,7 @@ export async function createBot(
     bot: {
       avatar,
       ...(background ? { background } : {}),
+      ...(bot.public ? { public: true } : {}),
       change: botChange({ actorId: userId, ...source }, avatar),
     },
     ...(bot.onboarding || bot.starter ? { instructions: botStarterInstructions(bot.starter) } : {}),
@@ -85,5 +88,11 @@ export async function createBot(
   })
   await initializeSessionBypass(sessionId, userId, bypass)
 
-  return { sessionId, title, avatar, ...(background ? { avatarBackground: background } : {}) }
+  return {
+    sessionId,
+    title,
+    avatar,
+    public: Boolean(bot.public),
+    ...(background ? { avatarBackground: background } : {}),
+  }
 }

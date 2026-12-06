@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 
 import { getConversationBySessionId } from './db'
 import { attentionInputRequests } from './db/pending-decision'
+import { createReminder, reminders } from './reminders'
 import { withLabel } from './tools-skilled/labeling'
 
 /** A note a Task (or Bot, which is a Task) keeps so it does not forget something. Open until `doneAt` is set. */
@@ -96,9 +97,15 @@ export async function turnPending(teamId: string, taskId: string): Promise<strin
 
 const DESCRIPTION =
   'Your notebook for this Task, kept across turns and restarts. Write down anything you would otherwise forget: something you promised, something you are waiting on, something to check later. Cross it off when you no longer need to remember it. ' +
-  'Each note you write also gets an alarm for when you should look at it again, sooner for urgent things and later for things that can wait (triggers skill, One-time alarm). ' +
-  'When it rings, act on the note, cross it off, or set the next alarm. When you cross a note off early, cancel its alarm. ' +
+  'Each note you add gets an alarm at its dueAt that wakes this Task to look at it again: sooner for urgent things, later for things that can wait. ' +
+  'When it rings, act on the note, cross it off, or cross it off and add it again with a later dueAt. Crossing a note off cancels its alarm. ' +
   "Each turn's prompt lists what is still open, oldest first; list shows up to 100."
+
+/** When a note's alarm rings if its writer names no time. */
+const DEFAULT_ALARM_MS = 24 * 3_600_000
+
+/** A note's alarm is found by its key, so the note needs no field for it. */
+const alarmKey = (id: ObjectId) => `todo-${id.toHexString()}`
 
 export function createTodoTools(
   userId: string,
@@ -110,6 +117,12 @@ export function createTodoTools(
     action: z.enum(['add', 'done', 'list']),
     title: z.string().trim().min(1).max(300).optional().describe('For add: what needs doing.'),
     id: z.string().length(24).optional().describe('For done: the to-do id from add or list.'),
+    dueAt: z
+      .string()
+      .optional()
+      .describe(
+        'For add: when its alarm rings, an ISO time with Z or an offset. Default: 24 hours from now.',
+      ),
   }
 
   return {
@@ -117,7 +130,7 @@ export function createTodoTools(
       tool({
         description: DESCRIPTION,
         inputSchema: z.object(shape),
-        execute: async ({ action, title, id }) => {
+        execute: async ({ action, title, id, dueAt }) => {
           if (action === 'add') {
             if (!title) throw new Error('add needs a title.')
             const todo: Todo = {
@@ -129,7 +142,28 @@ export function createTodoTools(
               createdAt: new Date(),
             }
 
-            await todos().insertOne(todo)
+            // The alarm first: a note it cannot be set for is not written.
+            const { reminder } = await createReminder({
+              userId,
+              teamId,
+              callerSessionId: taskId,
+              kind: 'task',
+              text: `Alarm for note ${todo._id.toHexString()}: ${title}. Act on it, cross it off, or cross it off and add it again with a later dueAt.`,
+              dueAt: dueAt ?? new Date(todo.createdAt.getTime() + DEFAULT_ALARM_MS).toISOString(),
+              dedupeKey: alarmKey(todo._id),
+            })
+
+            try {
+              await todos().insertOne(todo)
+            } catch (error) {
+              await reminders()
+                .updateOne(
+                  { _id: reminder._id, status: 'pending', attempts: 0 },
+                  { $set: { status: 'cancelled' } },
+                )
+                .catch(() => null)
+              throw error
+            }
 
             return { id: todo._id.toHexString() }
           }
@@ -141,6 +175,18 @@ export function createTodoTools(
             )
 
             if (matchedCount === 0) throw new Error('No open to-do with that id in this Task.')
+            // An alarm already ringing is left to its own turn.
+            await reminders().updateOne(
+              {
+                userId,
+                teamId,
+                sessionId: taskId,
+                dedupeKey: alarmKey(new ObjectId(id)),
+                status: 'pending',
+                attempts: 0,
+              },
+              { $set: { status: 'cancelled' } },
+            )
 
             return { done: id }
           }

@@ -122,6 +122,8 @@ export const agentChannels = {
     agent.listConversationQueue(...args),
   'agent:unqueueMessage': (_e: unknown, ...args: Parameters<typeof agent.unqueueMessage>) =>
     agent.unqueueMessage(...args),
+  'agent:reorderQueue': (_e: unknown, ...args: Parameters<typeof agent.reorderQueue>) =>
+    agent.reorderQueue(...args),
   'agent:slackPickup': (_e: unknown, sessionId: string, teamId?: string) =>
     agent.pickUpConversationInSlack(sessionId, teamId),
   'agent:getConversation': (
@@ -181,18 +183,7 @@ export const agentChannels = {
   ) => agent.updateConversationCredentials(args),
   'agent:syncConversationTranscript': (
     _e: unknown,
-    args: {
-      sessionId: string
-      teamId?: string
-      title: string
-      messages: {
-        id: string
-        role: 'user' | 'assistant'
-        parts: unknown[]
-      }[]
-      baseIndex?: number
-      import?: boolean
-    },
+    args: Parameters<typeof agent.syncConversationTranscript>[0],
   ) => agent.syncConversationTranscript(args),
   'agent:deleteConversation': (_e: unknown, sessionId: string, teamId?: string) =>
     agent.deleteConversation(sessionId, teamId),
@@ -206,6 +197,10 @@ export const agentChannels = {
       teamId?: string
     },
   ) => agent.sendMessageFeedback(args),
+  'agent:setMessageReaction': (
+    _e: unknown,
+    args: { sessionId: string; messageId: string; emoji: string; add: boolean; teamId?: string },
+  ) => agent.setMessageReaction(args),
   'agent:listMemories': (
     _e: unknown,
     cursor?: string,

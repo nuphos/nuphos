@@ -6,15 +6,14 @@ import { api } from '../../api'
 import { t } from '../../i18n'
 import { queryKeys } from '../../lib/query/keys'
 import { BotAvatarImage } from '../agent/BotAvatarImage'
-import { RuntimeSelector } from '../agent/panel/RuntimeSelector'
-import { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
 
+import { useBotRuntimeCard } from './BotImportRuntime'
 import { ipcErrorMessage, useBotTemplates } from './botTemplates'
 import { loadChannelAhead } from './useChannel'
 
-import type { BotImportTarget } from '../../api/bot-import-types'
+import type { BotImportStart } from '../../api/bot-import-types'
 
 export function BotTemplateDialog({
   teamId,
@@ -28,49 +27,34 @@ export function BotTemplateDialog({
   onOpen: (id: string) => void
 }) {
   const client = useQueryClient()
-  const runtimes = useNewConversationRuntime(teamId)
-  // Starts on the agent a new chat would use, like the composer, unless it is switched off;
-  // the list changes it.
-  const usual = runtimes.newConversationRuntime
-  const [runtimeId, setRuntimeId] = useState<string | null>(null)
-  const selected = runtimes.runtimeInstances.find(
-    (runtime) => runtime.id === (runtimeId ?? (usual?.status === 'active' ? usual.id : undefined)),
-  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   // `staged`: some try staged a preview, after which a Bot may exist before anything records it.
-  const attempt = useRef<{ copyId: string; target: BotImportTarget; staged: boolean } | null>(null)
-  // A retry repeats the first attempt on its runtime, so the choice is locked once tried;
-  // a failure before any try staged a preview created nothing, and unlocks it again.
-  const [locked, setLocked] = useState(false)
+  // A retry repeats the first attempt on the runtime the server placed it on.
+  const attempt = useRef<{ copyId: string; target: BotImportStart; staged: boolean } | null>(null)
   const running = useRef(false)
   const templates = useBotTemplates()
   const card = templates.data?.find((entry) => entry.id === template.id)
+  const runtime = useBotRuntimeCard(teamId)
 
   async function add() {
     if (!card || running.current) return
-    if (!attempt.current && selected) {
-      attempt.current = {
-        copyId: crypto.randomUUID(),
-        target: { teamId, runtimeId: selected.id, agentRuntime: selected.provider },
-        staged: false,
-      }
-      setLocked(true)
-    }
+    attempt.current ??= { copyId: crypto.randomUUID(), target: { teamId }, staged: false }
     const operation = attempt.current
 
-    if (!operation) return
     running.current = true
     setBusy(true)
     setError('')
     try {
-      const { copyId, target } = operation
-      const preview = await api.agentChooseBotImport(target, copyId, template)
+      const preview = await api.agentChooseBotImport(operation.target, operation.copyId, template)
 
       if (!preview) throw new Error(t('Could not load this template.'))
       // From here a Bot may exist even if nothing records it yet, so every later failure,
       // including a retry's, keeps the attempt on this runtime.
       operation.staged = true
+      const target = { teamId, ...preview.target }
+
+      operation.target = target
       const next =
         preview.items.some((item) => item.state === 'applied') || preview.running
           ? preview
@@ -105,11 +89,8 @@ export function BotTemplateDialog({
       onClose()
     } catch (cause) {
       setError(ipcErrorMessage(cause, t('Could not add the Bot. Try again.')))
-      if (!operation.staged) {
-        // No try of this attempt got that far: another runtime can be picked and tried afresh.
-        attempt.current = null
-        setLocked(false)
-      }
+      // No try of this attempt got that far: nothing was created, so the next starts afresh.
+      if (!operation.staged) attempt.current = null
     } finally {
       running.current = false
       setBusy(false)
@@ -172,40 +153,16 @@ export function BotTemplateDialog({
                 </p>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-5">
+              {runtime.card}
               {error && (
                 <p role="alert" className="text-status-danger">
                   {error}
                 </p>
               )}
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-2">
-                <span className="col-span-2 font-medium">
-                  {t('Runtime')} <span className="text-xs text-secondary">({t('Required')})</span>
-                </span>
-                <RuntimeSelector
-                  asField
-                  teamId={teamId}
-                  value={selected ?? null}
-                  options={runtimes.runtimeInstances}
-                  quotas={runtimes.runtimeQuotas}
-                  loading={runtimes.runtimeInstancesLoading}
-                  error={runtimes.runtimeInstancesError}
-                  emptyLabel={t('Choose a runtime')}
-                  selectDisabled={busy || locked}
-                  onSelect={(id) => {
-                    setRuntimeId(id)
-                    setError('')
-                  }}
-                />
-                <Button disabled={busy || (!selected && !locked)} onClick={() => void add()}>
-                  {buttonLabel}
-                </Button>
-                {locked && !busy && error && (
-                  <p className="col-span-2 text-xs text-secondary">
-                    {t('Retry finishes this Bot on the same runtime.')}
-                  </p>
-                )}
-              </div>
+              <Button disabled={busy || runtime.blocked} onClick={() => void add()}>
+                {buttonLabel}
+              </Button>
             </div>
           </>
         ) : templates.isPending ? (

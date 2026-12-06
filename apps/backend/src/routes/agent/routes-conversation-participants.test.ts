@@ -170,6 +170,22 @@ describe('conversation participants API', () => {
     ])
   })
 
+  // A group chat is created, then everyone picked is invited in one request.
+  test('a whole team of more than 20 can be invited at once, and a runaway list is refused', async () => {
+    const crowd = Array.from({ length: 45 }, (_, index) => `crowd-${String(index)}`)
+
+    MEMBERS.push(...crowd)
+    try {
+      expect((await invite(crowd)).status).toBe(200)
+      expect(participantIds()).toEqual([TEAMMATE, ...crowd])
+    } finally {
+      MEMBERS.length = 3
+    }
+    const runaway = Array.from({ length: 201 }, (_, index) => `many-${String(index)}`)
+
+    expect((await invite(runaway)).status).toBe(400)
+  })
+
   // Only someone who was actually absent produces an "invited" line.
   test('re-inviting a participant or the owner records nothing', async () => {
     expect((await invite([TEAMMATE, OWNER])).status).toBe(200)

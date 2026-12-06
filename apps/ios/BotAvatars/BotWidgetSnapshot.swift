@@ -4,8 +4,8 @@ import WidgetKit
 #endif
 
 /// What the Bot widgets show (#5803). The app writes it to the App Group, a push
-/// patches the one Bot it is about, and the widget only reads it: the widget never
-/// calls the API and never holds a token. No file means signed out.
+/// patches the one Bot it is about, and a widget reload lists the Bots itself with the
+/// shared sign-in and shows that instead (`BotWidgetFeed`, #6057), never writing the file. No file means signed out.
 struct BotWidgetSnapshot: Codable, Equatable {
     /// Most important first: a question waits on the viewer, then a turn runs, then a reply is unread.
     enum State: String, Codable, Comparable {

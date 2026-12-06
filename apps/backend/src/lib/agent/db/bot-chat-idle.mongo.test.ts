@@ -32,7 +32,6 @@ const archived = async (sessionId: string) =>
   Boolean((await agentConversations().findOne({ sessionId }))?.archivedAt)
 const chatOf = (bot: string, fields = {}) => ({
   kind: 'channel',
-  title: '',
   agentSessionIds: [bot],
   participantIds: [userId],
   ...fields,
@@ -49,7 +48,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)("an idle Bot's chat", () => {
     const [bot, chat, task, group, channel, taskChat] = [id(), id(), id(), id(), id(), id()]
 
     await seed(bot, { avatar: { emoji: 'x' } })
-    await seed(chat, chatOf(bot, { messageCount: 0 }))
+    // Named before the group mark existed, as a Bot's own chat could be, with history.
+    await seed(chat, chatOf(bot, { title: 'Nuphos FDE', messageCount: 302 }))
     await seed(task)
     await seed(group, chatOf(bot, { group: true }))
     // Not a group chat, and not a Bot's chat either.

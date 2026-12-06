@@ -21,7 +21,7 @@ final class ChatSession {
     private(set) var transportStreaming = false
     /// Status line under the reply while nothing renderable has arrived.
     private(set) var phaseLabel: String?
-    private(set) var error: String?
+    var error: String?
     private(set) var queued: [String] = []
     private(set) var isOwner = false
     /// The owner, or a teammate invited to manage: may switch the mode and the
@@ -73,8 +73,6 @@ final class ChatSession {
     private(set) var timelineEvents: [AgentConversationDetail.TimelineEvent] = []
     /// What each answered question still waits for, by request id, already phrased by the backend.
     private(set) var waitingAnswers: [String: String] = [:]
-    /// The session is a chat, found on loading it from a link.
-    private(set) var isChannel = false
     private(set) var isBot = false
     /// Offered Share: a Task a person opened, as the server decides it.
     private(set) var shareable = false
@@ -191,6 +189,13 @@ final class ChatSession {
     var sendQueues: Bool { isNativeRuntime && !isNew && !allows("send") && !canReply && !canSteer && runtimeMayAcceptLater }
     /// This person's messages waiting in the session queue, in the order they run.
     private(set) var serverQueued: [AgentChatAPI.QueuedMessage] = []
+    /// Bumped when this chat takes a message off the queue, and again when the
+    /// take-back answers: a queue read that started before either answers from
+    /// before the change and is dropped.
+    @ObservationIgnored private var queueRevision = 0
+    /// Take-backs whose DELETE has not answered: the server may not have
+    /// applied them yet, so a queue read that answers meanwhile is dropped.
+    @ObservationIgnored private var takeBacksInFlight = 0
     /// The agent's usage limit holding the queue, as the last read of it said.
     private(set) var queueHold: AgentChatAPI.QueueHold?
     /// Queued messages being steered into the running turn.
@@ -449,8 +454,6 @@ final class ChatSession {
     /// What a read says about the conversation, short of acting on it: the read
     /// itself and the last one kept on this device both show it so.
     private func adopt(_ detail: AgentConversationDetail) {
-        // A link can name a chat; the app shows it as one, not as an agent.
-        isChannel = detail.isChannel
         isBot = detail.avatar != nil && !detail.isChannel
         shareable = detail.shareable ?? !isBot
         baseIndex = detail.messagesFirstIndex ?? 0
@@ -620,8 +623,10 @@ final class ChatSession {
     /// Reads the session queue: drops what the server ran or another device
     /// took back, and shows what still waits after a relaunch.
     func refreshQueue() async {
-        guard isNativeRuntime, !isNew,
-              let queue = try? await AgentChatAPI.queue(token: token, teamId: teamId, sessionId: sessionId) else { return }
+        guard isNativeRuntime, !isNew else { return }
+        let revision = queueRevision
+        guard let queue = try? await AgentChatAPI.queue(token: token, teamId: teamId, sessionId: sessionId),
+              revision == queueRevision, takeBacksInFlight == 0 else { return }
         let mine = queue.messages.filter(\.mine)
         if mine != serverQueued { serverQueued = mine }
         if queue.held != queueHold { queueHold = queue.held }
@@ -632,6 +637,13 @@ final class ChatSession {
     @discardableResult
     func unqueue(_ id: String) async -> Bool {
         guard let index = serverQueued.firstIndex(where: { $0.id == id }) else { return false }
+        queueRevision += 1
+        takeBacksInFlight += 1
+        // A read that started while the DELETE was on its way is dropped too.
+        defer {
+            takeBacksInFlight -= 1
+            queueRevision += 1
+        }
         let item = serverQueued.remove(at: index)
         do {
             try await AgentChatAPI.unqueue(token: token, teamId: teamId, sessionId: sessionId, messageId: id)
@@ -639,7 +651,9 @@ final class ChatSession {
         } catch AgentChatAPI.Conflict.other(_, _, let status) where status == 404 {
             return false
         } catch {
-            serverQueued.insert(item, at: min(index, serverQueued.count))
+            if !serverQueued.contains(where: { $0.id == item.id }) {
+                serverQueued.insert(item, at: min(index, serverQueued.count))
+            }
             self.error = "Couldn't take the message back. \(error.localizedDescription)"
             return false
         }
@@ -654,6 +668,7 @@ final class ChatSession {
         let assistantId = messages.last?.id
         do {
             let messageId = try await AgentChatAPI.steer(token: token, teamId: teamId, sessionId: sessionId, text: item.text, queuedId: id)
+            queueRevision += 1
             serverQueued.removeAll { $0.id == id }
             Analytics.shared.track("agent_message_sent", teamID: teamId, properties: ["mode": "steer"])
             if currentStreamId == streamId, messages.last?.id == assistantId {
@@ -1306,7 +1321,9 @@ final class ChatSession {
                     if type == "error" {
                         let code = frame["errorCode"]?.stringValue
                         if code == "stream_unresumable" { endedStreamId = options.streamId }
-                        if code == "stream_unresumable", sawTurnComplete { continue }
+                        // The stream is gone, not failed: the server holds what the run did, so the turn ends
+                        // quietly and the transcript is read, as for a run that completed.
+                        if code == "stream_unresumable", sawTurnComplete || isNativeRuntime { continue }
                         lastErrorText = frame["errorText"]?.stringValue ?? "The agent hit an error."
                         // A signed-out or out-of-usage agent runtime is not transient:
                         // every fresh retry re-hits the same refusal, so fail with the
@@ -1401,6 +1418,10 @@ final class ChatSession {
                     rejectUnadmittedSubmission(options.submission)
                     await adoptServerTranscript()
                     return .failed("This task changed elsewhere and was reloaded. Retry to send your message.")
+                // As with an expired stream frame: the run is gone, not failed, so the turn ends quietly.
+                case .streamNotResumable where isNativeRuntime:
+                    endedStreamId = options.streamId
+                    return .completed(sawTurnComplete: true, paused: nil)
                 default:
                     if case .streamNotResumable = conflict { endedStreamId = options.streamId }
                     // Only a send the server refused, never one it queued or already runs.

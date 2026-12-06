@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.model.ChatRow
+import ai.nuphos.android.model.ComposerSubmission
 import ai.nuphos.android.model.ChatTime
 import ai.nuphos.android.model.MessageAttribution
 import ai.nuphos.android.session.ChatSession
@@ -184,6 +185,7 @@ fun ConversationScreen(
     var alwaysTarget by remember { mutableStateOf<ChatPart.Tool?>(null) }
     var alwaysRule by remember { mutableStateOf("") }
     var toolDetail by remember { mutableStateOf<ChatPart.Tool?>(null) }
+    var editing by remember(session) { mutableStateOf<ComposerSubmission?>(null) }
 
     LaunchedEffect(session) {
         val prompt = store.pendingPrompt
@@ -357,6 +359,7 @@ fun ConversationScreen(
                                     alwaysTarget = it
                                 },
                                 onOpenTool = { toolDetail = it },
+                                onEditRejected = { editing = session.editRejected() },
                                 onSwitchRuntime = if (session.canManage) ({ showAgent = true }) else null,
                                 onOpenChannel = { channelId ->
                                     nav.navigate("channel/${android.net.Uri.encode(channelId)}") { launchSingleTop = true }
@@ -548,8 +551,8 @@ fun ConversationScreen(
                         onSend = session::send,
                         canSubmit = session.canSubmit && session.uploadDraft == null,
                         sendQueues = session.sendQueues,
-                        rejectedSubmission = session.rejectedSubmission,
-                        onRejectedRestored = session::clearRejectedSubmission,
+                        rejectedSubmission = editing,
+                        onRejectedRestored = { editing = null },
                         onStop = if (session.canCancel) session::stop else null,
                 stopsRuntimeTurn = session.isNative,
                         showControls = session.canManage,
@@ -604,6 +607,7 @@ private fun ChatRowView(
     onOpenTool: (ChatPart.Tool) -> Unit,
     onSwitchRuntime: (() -> Unit)? = null,
     onOpenChannel: ((String) -> Unit)? = null,
+    onEditRejected: () -> Unit = {},
 ) {
     when (row) {
         is ChatRow.Timestamp -> Text(
@@ -723,7 +727,25 @@ private fun ChatRowView(
                 if (switch != null) SwitchRuntimeButton(switch)
             }
         }
+        is ChatRow.Failed -> FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
         ChatRow.Bottom -> Spacer(Modifier.height(1.dp))
+    }
+}
+
+/** A message the server never took, in the transcript with the reason, as on iOS. */
+@Composable
+internal fun FailedSubmission(row: ChatRow.Failed, canRetry: Boolean, onRetry: () -> Unit, onEdit: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.testTag("failed-submission")) {
+            Text(row.text, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.failed_message_not_sent), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+            if (canRetry) OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("failed-submission-retry")) { Text(stringResource(R.string.failed_turn_retry)) }
+            TextButton(onClick = onEdit, modifier = Modifier.testTag("failed-submission-edit")) { Text(stringResource(R.string.failed_message_edit)) }
+        }
+        row.reason?.let { Text(it, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End) }
     }
 }
 

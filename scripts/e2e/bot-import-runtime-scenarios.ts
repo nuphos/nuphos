@@ -1,5 +1,5 @@
-// #5926: the Grok Bot import lists a computer that is offline as such and never takes it, so a
-// pick always sticks and "Choose ZIP and preview" never greys out without a reason.
+// #5926: the Grok Bot import asks for no runtime, so "Choose ZIP…" never greys out
+// because no computer can run, whatever computers the person has.
 import { randomUUID } from 'node:crypto'
 
 import { boxRow, me } from './box-scenarios.ts'
@@ -15,7 +15,7 @@ function must(ok: boolean, message: string) {
 
 export const botImportRuntimeScenarios: Scenario[] = [
   {
-    name: 'the Grok Bot import marks an offline computer and keeps a runtime that can run',
+    name: 'the Grok Bot import asks for no runtime and always offers the ZIP',
     run: async (page, stack) => {
       // One of the person's own computers that has not connected: no presence, so offline.
       const deviceId = randomUUID()
@@ -38,34 +38,16 @@ export const botImportRuntimeScenarios: Scenario[] = [
         await page.getByRole('menuitem', { name: 'New Bot' }).click()
         await page.getByRole('button', { name: 'Import from Grok Bot…' }).click()
         const dialog = page.getByRole('dialog', { name: 'Import from Grok Bot' })
-        const choose = dialog.getByRole('button', { name: 'Choose ZIP and preview' })
-        const runtime = dialog.getByRole('button', { name: /^Runtime: / })
-        const picked = await runtime.getAttribute('aria-label')
+        const choose = dialog.getByRole('button', { name: 'Choose ZIP…' })
 
         must(
-          picked !== 'Runtime: Choose a runtime',
-          'the import to start on a runtime that can run',
+          (await dialog.getByRole('button', { name: /^Runtime: / }).count()) === 0,
+          'the import to ask for no runtime',
         )
-        must(await choose.isEnabled(), 'Choose ZIP to be enabled on a runtime that can run')
-
-        await runtime.click()
-        const row = page.getByRole('menu').getByRole('menuitem').filter({ hasText: OFFLINE })
-
-        await row.waitFor()
-        must((await row.innerText()).includes('Offline'), 'the offline computer to say so')
-        must(
-          (await row.getAttribute('aria-haspopup')) === null,
-          'the offline computer to offer no agent to pick',
-        )
+        must(await choose.isEnabled(), 'Choose ZIP to be enabled with an offline computer around')
         await page.emulateMedia({ colorScheme: 'light' })
-        await page.screenshot({ path: `${artifacts}/bot-import-offline-computer-light.png` })
+        await page.screenshot({ path: `${artifacts}/bot-import-no-runtime-light.png` })
         await page.emulateMedia({ colorScheme: null })
-        await page.keyboard.press('Escape')
-        await page.getByRole('menu').first().waitFor({ state: 'hidden' })
-        must(
-          (await runtime.getAttribute('aria-label')) === picked && (await choose.isEnabled()),
-          'the runtime that can run to stay picked',
-        )
         await dialog.getByRole('button', { name: 'Close modal' }).click()
         await dialog.waitFor({ state: 'hidden' })
       } finally {

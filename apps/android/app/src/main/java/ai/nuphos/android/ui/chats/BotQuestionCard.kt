@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.DecisionQuestion
+import ai.nuphos.android.model.OnboardingConnectors
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.FormEntry
 import androidx.compose.foundation.background
@@ -159,7 +160,7 @@ internal fun BotQuestionCard(
                 else {
                     if (secret != null) AskedSecretCard(question, secret)
                     else {
-                        val own = question.personalCredentials?.map { if (it == "github") "GitHub" else if (it == "linear") "Linear" else it }
+                        val own = question.personalCredentials?.map(::ownCredentialName)
                             ?.foldIndexed("") { index, all, name -> if (index == 0) name else stringResource(R.string.chats_question_credentials_and, all, name) }
                         OutlinedButton(onClick = onConnect, modifier = Modifier.testTag("bot-question-connect")) {
                             Text(own?.let { stringResource(R.string.chats_question_use_own, it) } ?: stringResource(R.string.chats_question_choose_credentials))
@@ -186,6 +187,9 @@ private fun QuestionBody(id: String, text: String, onLink: ((String) -> Unit)?) 
         if (long) TextButton(onClick = { expanded = !expanded }) { Text(stringResource(if (expanded) R.string.chats_show_less else R.string.chats_show_more)) }
     }
 }
+
+/** An own credential's name on its card, as the onboarding tour names it ("Google Drive"); an id the table lacks as sent. */
+internal fun ownCredentialName(id: String): String = OnboardingConnectors.tool(id)?.title ?: id
 
 /** More than about four lines of text, as #2879 cuts the body: shown collapsed until asked for. */
 internal fun isLongBody(text: String): Boolean = text.trim().lines().size > 4 || text.length > 240

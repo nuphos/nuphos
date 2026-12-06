@@ -2,15 +2,7 @@
 // #4354); one moved to another agent on that computer keeps it (#5465). All fictional, on a stack of
 // its own: restarting its backend for the sweep touches no other scenario.
 import { randomUUID } from 'node:crypto'
-import {
-  chmodSync,
-  copyFileSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { nuphosSessionHomeEnv } from '../../apps/runtime/image/session-home.mjs'
@@ -19,6 +11,7 @@ import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, logPath, stopAll, until } from './processes.ts'
 import { startSecondComputer } from './second-computer.ts'
+import { ended, leftover, signedIn, stopLeftovers, withCodex } from './session-home-fixtures.ts'
 import { startStack } from './stack.ts'
 import { fixtureBundle } from './tunnel-scenarios.ts'
 
@@ -62,47 +55,6 @@ function task(
   )
 
   return { sessionId, home }
-}
-
-/** Claude Code installed and signed in on the computer, as fixture-claude.mjs's sign-in leaves it. */
-const signedIn = (ownerId: string) => (home: string, agentHome: string) => {
-  const bin = join(home, '.local', 'bin')
-  const config = join(agentHome, 'users', ownerId, 'claude-home')
-
-  mkdirSync(bin, { recursive: true })
-  copyFileSync(join(import.meta.dirname, 'fixture-claude.mjs'), join(bin, 'claude'))
-  chmodSync(join(bin, 'claude'), 0o755)
-  mkdirSync(config, { recursive: true })
-  writeFileSync(
-    join(config, '.credentials.json'),
-    JSON.stringify({ claudeAiOauth: { accessToken: 'e2e', subscriptionType: 'max' } }),
-  )
-}
-
-/** Codex as well, ahead of any installed where the suite runs, with the owner's login to link. */
-function withCodex(bundle: string, bin: string, prepare: ReturnType<typeof signedIn>) {
-  const manifestPath = join(bundle, 'manifest.json')
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { adapters: object }
-
-  // The fixture agent stands in for Codex too.
-  cpSync(join(bundle, 'adapters', 'claude-code'), join(bundle, 'adapters', 'codex'), {
-    recursive: true,
-  })
-  manifest.adapters = { ...manifest.adapters, codex: { entry: 'agent.mjs', version: 'e2e' } }
-  writeFileSync(manifestPath, JSON.stringify(manifest))
-
-  return {
-    runtimeDir: bundle,
-    env: { PATH: `${bin}:${process.env.PATH ?? ''}` },
-    prepare: (home: string, agentHome: string) => {
-      prepare(home, agentHome)
-      mkdirSync(bin, { recursive: true })
-      mkdirSync(join(home, '.codex'), { recursive: true })
-      copyFileSync(join(import.meta.dirname, 'fixture-codex.mjs'), join(bin, 'codex'))
-      chmodSync(join(bin, 'codex'), 0o755)
-      writeFileSync(join(home, '.codex', 'auth.json'), '{"tokens":{"access_token":"e2e"}}')
-    },
-  }
 }
 
 function reclaimedAt(stack: Stack, { sessionId }: Home): string {
@@ -201,6 +153,11 @@ try {
   // home is there first, so only removing it can pass.
   for (const { home } of [target, child, control, offline, moved])
     must(existsSync(home), `${home} to exist`)
+  // A process a turn left running, as a dev server or an agent's children: archiving ends the
+  // archived Task's, not another Task's.
+  const archivedLeftover = leftover(target.home)
+  const otherLeftover = leftover(control.home)
+
   // Work done on Claude Code, then the Task moves to Codex on the same computer (#5465).
   mkdirSync(join(moved.home, 'project'), { recursive: true })
   writeFileSync(work, 'hours of work\n')
@@ -228,6 +185,7 @@ try {
     async () =>
       !existsSync(target.home) &&
       !existsSync(child.home) &&
+      ended(archivedLeftover) &&
       Boolean(reclaimedAt(stack, target)) &&
       // The moved Task's queue is drained after the archived one's.
       inDatabase(stack.mongoUri, MOVED_QUEUE, moved.sessionId) === '0',
@@ -235,6 +193,8 @@ try {
   )
   must(Boolean(reclaimedAt(stack, target)), 'the archived Task to be marked reclaimed')
   must(existsSync(control.home), "the other Task's home on that computer to be kept")
+  must(!ended(otherLeftover), "the other Task's running process to be left alone")
+  console.log('PASS archiving ends what the Task left running, and only that Task')
   must(existsSync(work), 'a Task moved to Codex on the same computer to keep its home and work')
   must(!reclaimedAt(stack, control), 'the Task still in use not to be marked reclaimed')
   must(existsSync(offline.home), 'the home on the computer that is off to be kept')
@@ -295,6 +255,7 @@ try {
   failed = true
   console.error(error)
 } finally {
+  stopLeftovers()
   await stopAll()
 }
 process.exit(failed ? 1 : 0)

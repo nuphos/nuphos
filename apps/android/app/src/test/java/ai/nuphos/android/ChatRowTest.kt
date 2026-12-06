@@ -33,6 +33,16 @@ class ChatRowTest {
     )
 
     @Test
+    fun aRejectedMessageShowsOnceWithItsReasonInsteadOfTheErrorHint() {
+        val rows = ChatRow.rows(emptyList(), error = "The runtime could not take this message.", failed = "Restart the crashed pods")
+        assertEquals(listOf(ChatRow.Failed("Restart the crashed pods", "The runtime could not take this message.")), rows.filterNot { it is ChatRow.Bottom })
+        assertTrue(rows.none { it is ChatRow.Hint && it.id == "error" })
+        val sent = ChatRow.rows(emptyList(), error = "The runtime could not take this message.")
+        assertTrue(sent.any { it is ChatRow.Hint && it.id == "error" })
+        assertTrue(sent.none { it is ChatRow.Failed })
+    }
+
+    @Test
     fun separateWorkGroupsHaveUniqueStableKeysAndPreserveHistory() {
         val rows = ChatRow.rows(listOf(message()))
         assertEquals("LazyColumn keys must be unique", rows.size, rows.map { it.id }.distinct().size)

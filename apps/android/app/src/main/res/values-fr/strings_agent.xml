@@ -87,6 +87,7 @@
     <string name="agent_selected_runtime_named">%1$s sélectionné</string>
     <string name="agent_use_runtime_named">Utiliser %1$s</string>
     <string name="agent_computer_offline">Ordinateur hors ligne</string>
+    <string name="agent_signed_out">Déconnecté</string>
     <string name="agent_sign_in_required">Connexion requise</string>
     <string name="agent_details_for">Détails de %1$s</string>
     <string name="agent_selected_runtime">Environnement d’exécution sélectionné</string>

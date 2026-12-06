@@ -28,9 +28,9 @@ data class OnboardingBotChat(
 )
 
 /**
- * The language the onboarding speaks, as iOS `OnboardingLanguage`: one of its nine codes. Android
- * has no in-tour language picker, so this is the app's language (the system's, or the one picked for
- * the app in system settings), matched as iOS `effectiveCode` matches the preferred languages.
+ * The language the onboarding speaks, as iOS `OnboardingLanguage`: one of its nine codes. This is the
+ * app's language (the system's, or the one picked on the welcome screen or for the app in system
+ * settings), matched as iOS `effectiveCode` matches the preferred languages.
  */
 object OnboardingLanguage {
     val codes = listOf("en", "zh-Hant", "zh-Hans", "ja", "ko", "th", "id", "es", "fr")

@@ -140,6 +140,8 @@ export const agentApi = {
       parts: unknown[]
     }[]
     import?: boolean
+    workspace?: { kind: 'folder'; path: string }
+    permissionMode?: 'auto' | 'bypass'
   }) =>
     // An import has no stored prefix: it goes whole, in chunks, from main.
     ipcRenderer.invoke(
@@ -155,6 +157,13 @@ export const agentApi = {
     comment?: string
     teamId?: string
   }) => ipcRenderer.invoke('agent:sendMessageFeedback', args),
+  agentSetMessageReaction: (args: {
+    sessionId: string
+    messageId: string
+    emoji: string
+    add: boolean
+    teamId?: string
+  }) => ipcRenderer.invoke('agent:setMessageReaction', args),
   agentListMemories: (
     cursor?: string,
     limit?: number,

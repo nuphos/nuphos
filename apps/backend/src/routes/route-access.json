@@ -9,6 +9,7 @@
   "DELETE /agent/bot-imports/:batchId/stage": "user",
   "DELETE /agent/conversations/:sessionId": "user",
   "DELETE /agent/conversations/:sessionId/agents/:agentSessionId": "user",
+  "DELETE /agent/conversations/:sessionId/messages/:messageId/reactions/:emoji": "user",
   "DELETE /agent/conversations/:sessionId/parent": "user",
   "DELETE /agent/conversations/:sessionId/participants/:userId": "user",
   "DELETE /agent/conversations/:sessionId/queue/:messageId": "user",
@@ -945,7 +946,9 @@
   "PUT /admin/telemetry": "user",
   "PUT /agent/auto-mode/bypass": "user",
   "PUT /agent/conversations/:sessionId/avatar/image": "user",
+  "PUT /agent/conversations/:sessionId/messages/:messageId/reactions/:emoji": "user",
   "PUT /agent/conversations/:sessionId/parent": "user",
+  "PUT /agent/conversations/:sessionId/queue/order": "user",
   "PUT /agent/conversations/:sessionId/transcript": "user",
   "PUT /agent/conversations/:sessionId/watch": "user",
   "PUT /agent/devices": "user",
@@ -1075,5 +1078,9 @@
   "PUT /vault/items/:name": "user",
   "GET /agent/devices/:deviceId/agents/vault-tokens": "user",
   "PUT /agent/devices/:deviceId/agents/vault-token": "user",
-  "PUT /agent/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token": "user"
+  "PUT /agent/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token": "user",
+  "GET /agent/conversations/:sessionId/guest-chats": "user",
+  "GET /agent/conversations/:sessionId/guest-chats/:chatId": "user",
+  "GET /agent/team-directory": "user",
+  "PATCH /agent/conversations/:sessionId/visibility": "user"
 }
