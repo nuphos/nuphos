@@ -21,6 +21,18 @@ final class AllSwitchPickerUITests: XCTestCase {
         XCTAssertTrue(all.exists, "The Computers picker needs an All computers switch")
     }
 
+    /// A conversation stored with All shows the switch on and no list, as on the desktop.
+    func testStoredAllHidesTheList() throws {
+        let app = try launch(stored: ["githubInstallationIds": [], "allCredentials": true])
+        open(app, "Choose Credentials")
+        let all = app.switches["All credentials"]
+        XCTAssertTrue(all.waitForExistence(timeout: 5), "The Credentials picker needs an All credentials switch")
+        XCTAssertEqual(all.value as? String, "1", "A stored All shows on")
+        XCTAssertFalse(app.staticTexts["preview-org"].exists, "All hides the list")
+        XCTAssertFalse(app.buttons["Select all"].exists || app.buttons["Clear all"].exists, "All has nothing to select")
+        keep(app, "Credentials picker, stored All")
+    }
+
     private func open(_ app: XCUIApplication, _ chip: String) {
         let composer = app.textViews.firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
@@ -37,7 +49,7 @@ final class AllSwitchPickerUITests: XCTestCase {
         add(shot)
     }
 
-    private func launch() throws -> XCUIApplication {
+    private func launch(stored: [String: Any]? = nil) throws -> XCUIApplication {
         continueAfterFailure = false
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -45,6 +57,13 @@ final class AllSwitchPickerUITests: XCTestCase {
         let live = FileManager.default.temporaryDirectory.appending(path: "all-switch-\(UUID().uuidString).json")
         addTeardownBlock { try? FileManager.default.removeItem(at: live) }
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        if let stored {
+            var conversation = try XCTUnwrap(responses["GET /agent/conversations/push-a"] as? [String: Any])
+            var body = try XCTUnwrap(conversation["body"] as? [String: Any])
+            body["credentialAccess"] = stored
+            conversation["body"] = body
+            responses["GET /agent/conversations/push-a"] = conversation
+        }
         responses["GET /agent/conversations?kind=channel"] = ["status": 200, "body": ["conversations": []]]
         responses["GET /agent/credential-options"] = ["status": 200, "body": ["options": [
             "githubInstallations": [["installationId": "preview-github", "accountLogin": "preview-org"]],
