@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 
 import { backendLog } from './backend-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
-import { instaboxExec, instaboxMachines } from './instabox-stub.ts'
+import { instaboxExec, instaboxKill, instaboxMachines } from './instabox-stub.ts'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
@@ -84,6 +84,9 @@ try {
     },
   })
 
+  // instabox kills a deleted Box's machine, as in production; one it kept would still be the
+  // team's one free computer, and no Box could be made in its place.
+  instaboxKill.refuse = false
   // Each Box's host joins as soon as it is started, as on a real machine.
   instaboxExec.onRun = (_cmd, envs) => {
     if (envs.NUPHOS_JOIN_TOKEN) void join(stack.apiUrl, envs.NUPHOS_JOIN_TOKEN)
@@ -165,6 +168,10 @@ try {
     async () => !teamBoxes(stack.mongoUri, reissued.teamId).length,
     3 * 60_000,
   )
+  must(
+    ![...instaboxMachines.values()].some((machine) => machine.metadata?.teamId === reissued.teamId),
+    "the deleted Box's machine, disk included, to be gone",
+  )
 
   for (const user of [reissued, ownComputer, onPlan]) {
     must((await user.as('GET', '/teams')).status === 200, 'the teams to be listed')
@@ -181,7 +188,7 @@ try {
   must(second.keyHash === null, 'no OpenRouter key on the Box given back')
   await reissued.as('GET', '/teams')
   await reissued.as('GET', '/teams')
-  // Past two more sweeps: the new Box is young and its team just ran, so it stays.
+  // Past two more sweeps: the new Box is less than 7 days old, so it stays.
   await new Promise((done) => setTimeout(done, 130_000))
   must(
     JSON.stringify(teamBoxes(stack.mongoUri, reissued.teamId)) === JSON.stringify([second]),

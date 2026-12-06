@@ -983,6 +983,9 @@ jobs:
             ${{ runner.temp }}/e2e-ci-wake
             !${{ runner.temp }}/e2e-ci-wake/mongo
             !${{ runner.temp }}/e2e-ci-wake/sign-in
+            ${{ runner.temp }}/e2e-free-box-reissue
+            !${{ runner.temp }}/e2e-free-box-reissue/mongo
+            !${{ runner.temp }}/e2e-free-box-reissue/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
