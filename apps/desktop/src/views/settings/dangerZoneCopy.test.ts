@@ -17,6 +17,7 @@ test('team deletion copy does not promise a purge or recovery', () => {
     const lines = readFileSync(file, 'utf8')
       .split('\n')
       .filter((line) => /delete[sd]? .*team|team is removed/i.test(line))
+
     for (const line of lines) {
       for (const promise of promises) {
         assert.doesNotMatch(line, promise, `${file.pathname}: ${line.trim().slice(0, 120)}`)

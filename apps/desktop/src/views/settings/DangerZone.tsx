@@ -48,7 +48,9 @@ export function DangerZone({
           </div>
           <div className="mt-0.5 text-[12.5px] leading-relaxed text-tertiary">
             {canDelete
-              ? t('Deletes this team for every member.')
+              ? t(
+                  'Deletes this team for every member. Computers added from Nuphos in this team are permanently deleted, with their files.',
+                )
               : t("You'll lose access until someone invites you back.")}
           </div>
         </div>
@@ -67,9 +69,10 @@ export function DangerZone({
         title={canDelete ? t('Delete team') : t('Leave team')}
         description={
           canDelete
-            ? t('Delete {name}? The team is removed for every member and they lose access to it.', {
-                name: teamName,
-              })
+            ? t(
+                'Delete {name}? The team is removed for every member and they lose access to it. Computers added from Nuphos in this team are permanently deleted, with their files.',
+                { name: teamName },
+              )
             : t(
                 "Leave {name}? You'll lose access to this team until someone invites you back. Computers you share here stop being shared, so teammates' chats on them stop working, and the computers you added from Nuphos here go to the team owner.",
                 { name: teamName },
