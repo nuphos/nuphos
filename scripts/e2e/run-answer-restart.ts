@@ -102,10 +102,15 @@ try {
   const said = await mongo
     .db('nuphos_e2e')
     .collection('agent_messages')
-    .countDocuments({ sessionId: id, 'parts.text': { $regex: 'was cut off' } })
+    .countDocuments({
+      sessionId: id,
+      'parts.text': { $regex: 'The turn your answer started was cut off' },
+    })
 
-  console.log(`${said ? 'PASS' : 'FAIL'} the conversation says the answer's turn was cut off`)
-  if (!said) failed = true
+  console.log(
+    `${said === 1 ? 'PASS' : 'FAIL'} the conversation says the answer's turn was cut off, once`,
+  )
+  if (said !== 1) failed = true
   await mongo.close()
 } catch (error) {
   console.error(error)
