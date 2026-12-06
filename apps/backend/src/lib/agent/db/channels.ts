@@ -176,6 +176,8 @@ export async function readChannelMessages(
 
       return {
         index: doc.index,
+        // What message_react names the post by.
+        messageId: doc.messageId,
         sender: metadata
           ? {
               type: metadata.sender.type,

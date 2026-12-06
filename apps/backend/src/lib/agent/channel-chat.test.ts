@@ -531,6 +531,24 @@ describe('waking a channel’s agents', () => {
     ).toMatchObject([{ uploads: ['g1'] }])
   })
 
+  test('channel_read names each post for message_react, and shows no reactions or rating', async () => {
+    await postChannelMessage(await channel(), { id: 'post-1', text: 'ship it?', metadata: person })
+    await agentMessages().updateOne(
+      { messageId: 'post-1' },
+      {
+        $set: {
+          reactions: [{ emoji: '👍', by: { type: 'user', id: 'x', name: 'X' }, at: new Date() }],
+          feedback: { rating: 'up', userId: 'x', updatedAt: new Date() },
+        },
+      },
+    )
+    const [read] = (await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')).messages
+
+    expect(read).toMatchObject({ messageId: 'post-1' })
+    expect(read).not.toHaveProperty('reactions')
+    expect(read).not.toHaveProperty('feedback')
+  })
+
   test('a resent message is neither stored, announced nor unread again', async () => {
     const first = await channel()
 
