@@ -18,6 +18,15 @@ enum HistoryTimeTests {
         // A week back and older, the date with a two-digit year, in the locale's order.
         let old = HistoryTime.stamp(ago(days: 7), now: now)
         #expect(old.contains("26") && !old.contains("2026"), Comment(rawValue: old))
+        // The units follow the calendar's language instead of staying English.
+        var japanese = calendar
+        japanese.locale = Locale(identifier: "ja")
+        let hoursAgo = now.addingTimeInterval(-2 * 3600 - 60)
+        #expect(HistoryTime.format(hoursAgo, now: now, calendar: japanese).contains("時間"))
+        #expect(HistoryTime.format(now.addingTimeInterval(-300), now: now, calendar: japanese).contains("分"))
+        #expect(HistoryTime.format(now.addingTimeInterval(-3 * 86400), now: now, calendar: japanese).contains("日"))
+        // One unit, rounded down: 2 h 59 min is still 2 hours.
+        #expect(HistoryTime.format(now.addingTimeInterval(-3 * 3600 + 60), now: now, calendar: japanese) == HistoryTime.format(hoursAgo, now: now, calendar: japanese))
         print("History time passed")
     }
 }
