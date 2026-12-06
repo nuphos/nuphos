@@ -239,6 +239,21 @@ describe('free Box deletion', () => {
     expect(before?.toISOString()).toBe('2026-11-11T12:00:00.000Z')
   })
 
+  test('deletes at most 10 Boxes a run, in the order listed', async () => {
+    const boxes = Array.from({ length: 12 }, (_, i) => ({
+      teamId: `t${String(i)}`,
+      userId: 'u',
+      deviceId: `box-${String(i)}`,
+    }))
+    const { deps: d, deleted } = deleteDeps({
+      created: () => Promise.resolve(boxes),
+      ranVcpuHours: () => Promise.resolve(0),
+    })
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(deleted).toEqual(boxes.slice(0, 10).map((box) => box.deviceId))
+  })
+
   test('two replicas at once delete a Box once', async () => {
     const { deps: d, deleted } = deleteDeps()
 
