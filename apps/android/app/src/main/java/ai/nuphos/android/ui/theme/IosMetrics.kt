@@ -1,0 +1,28 @@
+package ai.nuphos.android.ui.theme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** iOS `Theme.Radius`, for the pages laid out as iOS lays them out. */
+object NuphosRadius {
+    val button = RoundedCornerShape(10.dp)
+    val card = RoundedCornerShape(14.dp)
+}
+
+/**
+ * The iOS text styles these pages use, at the default Dynamic Type size, so a page that mirrors
+ * iOS reads the same sizes instead of the nearest Material role.
+ */
+object IosText {
+    /** `.headline`: 17 semibold. */
+    val headline = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    /** `.subheadline`: 15. */
+    val subheadline = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
+    /** `.footnote`: 13. */
+    val footnote = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
+    /** `.caption`: 12. */
+    val caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+}

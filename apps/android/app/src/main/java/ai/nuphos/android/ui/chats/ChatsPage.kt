@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,10 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.sp
+import ai.nuphos.android.ui.theme.IosText
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +42,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ai.nuphos.android.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
 /** Whether a chat row has posts the viewer has not read, from the same read state as agents. */
@@ -128,9 +129,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     else if (!store.channelsLoaded && store.botsList.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
     // Without the list's "+", an empty workspace says what a Bot is and offers the first one, as Desktop does.
-    } else if (!showCreateButton && rows.isEmpty() && store.pins.isEmpty()) ai.nuphos.android.ui.agent.EmptyState(
-        Icons.Outlined.SmartToy, stringResource(R.string.chats_first_bot_title), stringResource(R.string.chats_first_bot_body),
-        stringResource(R.string.chats_new_bot), onNewBot)
+    } else if (!showCreateButton && rows.isEmpty() && store.pins.isEmpty()) BotsEmptyState(onNewBot)
     // With the "+", Bots always lists, so it can make the first one.
     else LazyColumn(Modifier.fillMaxSize().testTag("chats-list")) {
         if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
@@ -183,41 +182,91 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
         DropdownMenuItem(text = { Text(stringResource(R.string.chats_archive_bot)) }, leadingIcon = { Icon(Icons.Outlined.Archive, null) },
             onClick = { menu = false; onArchiveBot?.invoke() })
     }
-    ListItem(
-        modifier = Modifier.combinedClickable(enabled = !opening, onClick = onOpen,
-            onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.chats_more_actions))
+    // Laid out as iOS's ListRow (ConversationRow.swift): a 26dp state gutter, a 45dp avatar, 13dp to
+    // the text, the title line over a preview that always holds two lines, 12dp above and 14.5dp below.
+    val heading = MaterialTheme.colorScheme.onSurface
+    val stamp = heading.copy(alpha = 0.28f)
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+            .combinedClickable(enabled = !opening, onClick = onOpen,
+                onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.chats_more_actions))
             .testTag("chat-row:${chat.sessionId}").semantics {
-            contentDescription = listOfNotNull(title, if (typing) typingLabel else preview, unreadLabel.takeIf { unread }, openingLabel.takeIf { opening }).joinToString(", ")
-        },
-        colors = ListItemDefaults.colors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
-        // Flat, as the row was: the expressive default rounds it and reshapes it on press.
-        shapes = RectangleShape.let { ListItemDefaults.shapes(it, it, it, it, it, it) },
-        // As on iOS: the avatar sits centred on a two-line row, with the unread dot in a gutter before it.
-        verticalAlignment = Alignment.CenterVertically,
-        leadingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(18.dp)) {
-                    if (unread) Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface).testTag("chat-unread"))
-                }
-                if (chat.isChannel) ChatIcon(chat.faces.orEmpty(), title, 40.dp)
-                else AgentAvatar(chat.sessionId, chat.agentRuntime, 40.dp)
+                contentDescription = listOfNotNull(title, if (typing) typingLabel else preview, unreadLabel.takeIf { unread }, openingLabel.takeIf { opening }).joinToString(", ")
             }
-        },
-        // As iMessage does: the dots stand in for the newest post until the reply lands. The post gets two lines (#4508).
-        supportingContent = if (typing) ({ TypingDots(Modifier.padding(vertical = 7.dp)) })
-            else preview?.let { { Text(it, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.52f), maxLines = 2, overflow = TextOverflow.Ellipsis) } },
+            // The chevron's glyph ends 16dp from the edge, as on iOS: its icon box carries 7dp of its own.
+            .padding(top = 12.dp, bottom = 14.5.dp, end = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val stamp = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
-            Text(HistoryTime.stamp(chat.lastActiveAt), style = MaterialTheme.typography.labelMedium, color = stamp, maxLines = 1)
-            // The time and the chevron share the name's line, as on iOS.
-            if (opening) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp).testTag("chat-chevron"), tint = stamp)
+        // Held open when empty, so a state never moves the row.
+        Box(Modifier.width(RowGutter), contentAlignment = Alignment.Center) {
+            if (unread) Box(Modifier.size(10.7.dp).clip(CircleShape).background(heading).testTag("chat-unread"))
+        }
+        // Every Bot sits on a disc with a hairline ring, beneath the art and its runtime badge;
+        // a group's faces keep their cluster.
+        val group = (chat.faces?.size ?: 0) >= 2
+        val disc = MaterialTheme.colorScheme.surface
+        val ring = heading.copy(alpha = 0.12f)
+        Box(Modifier.size(RowAvatar).then(if (group) Modifier else Modifier.drawBehind {
+            drawCircle(disc)
+            drawCircle(ring, radius = size.minDimension / 2 - 0.5f, style = androidx.compose.ui.graphics.drawscope.Stroke(1f))
+        }).testTag("chat-avatar"), contentAlignment = Alignment.Center) {
+            if (chat.isChannel) ChatIcon(chat.faces.orEmpty(), title, RowAvatar)
+            else AgentAvatar(chat.sessionId, chat.agentRuntime, RowAvatar)
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).testTag("chat-title"), style = IosText.headline, color = heading,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
+                Text(HistoryTime.stamp(chat.lastActiveAt), style = IosText.footnote.copy(fontFeatureSettings = "tnum"),
+                    color = stamp, maxLines = 1)
+                // The time and the chevron share the name's line, 11.2dp apart as on iOS: the icon box adds 7dp.
+                Box(Modifier.padding(start = 4.dp).size(20.dp), contentAlignment = Alignment.Center) {
+                    if (opening) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = stamp)
+                    else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp).testTag("chat-chevron"), tint = stamp)
+                }
+            }
+            // Two lines held even for a short post, so every row keeps one pitch. As iMessage does, the
+            // dots stand in for the newest post until the reply lands (#4508). With nothing posted yet
+            // the row is the name alone, as iOS's empty preview takes no height.
+            if (typing || !preview.isNullOrEmpty()) Box {
+                Text(if (typing) "" else preview.orEmpty(), style = IosText.subheadline.copy(lineHeight = 22.sp),
+                    color = heading.copy(alpha = 0.52f), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (typing) TypingDots(Modifier.padding(vertical = 7.dp))
+            }
         }
     }
     }
 }
+
+/**
+ * An empty Bots page, laid out as iOS's PageEmptyState: the tab's own icon at 32dp in the muted
+ * colour, a title3 title and a callout message 16dp apart, on the page's canvas.
+ */
+@Composable
+private fun BotsEmptyState(onNewBot: (() -> Unit)?) {
+    val heading = MaterialTheme.colorScheme.onSurface
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp).testTag("bots.empty"),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(R.drawable.home_tab_bots), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.chats_first_bot_title), Modifier.widthIn(max = 400.dp), color = heading,
+            fontSize = 20.sp, lineHeight = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(stringResource(R.string.chats_first_bot_body), Modifier.widthIn(max = 400.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 16.sp, lineHeight = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        // Android keeps its button: iOS points at the top bar's "+" in the message instead.
+        if (onNewBot != null) Button(onClick = onNewBot) { Text(stringResource(R.string.chats_new_bot)) }
+    }
+}
+
+/** iOS `ListRowMetrics`: the state gutter before the avatar, and the avatar. */
+internal val RowGutter = 26.dp
+internal val RowAvatar = 45.dp
 
 /** An unnamed chat is called by its one other member, which is how a Bot's 1:1 chat gets its name. */
 internal val AgentConversation.displayTitleForChat: String
