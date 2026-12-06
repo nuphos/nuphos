@@ -192,8 +192,7 @@ private final class ShareModel {
     var sent = false
     var failed = false
     var ready: Bool { loaded && store != nil && error == nil }
-    /// Not while the Bot list is open: the chosen Bot's name is off screen.
-    var canSend: Bool { bot != nil && !picking && sending == nil && !sent }
+    var canSend: Bool { ShareSendGate.allows(hasBot: bot != nil, picking: picking, sending: sending != nil, sent: sent) }
 
     /// The viewer's Bots, the ones whose chats were active last first.
     var bots: [AgentConversation] {
