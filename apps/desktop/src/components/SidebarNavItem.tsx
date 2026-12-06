@@ -226,7 +226,8 @@ export function SidebarNavItem({
       // A press opens the row's page, which takes the keyboard itself; the row must not take it
       // back when the press lands after the page appeared (#5692).
       onMouseDown={(event) => {
-        if ((event.target as Element).closest('button') === event.currentTarget) event.preventDefault()
+        if ((event.target as Element).closest('button') === event.currentTarget)
+          event.preventDefault()
       }}
       onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
         // Navigate on press, not on release — same reasoning as the tab strip:
