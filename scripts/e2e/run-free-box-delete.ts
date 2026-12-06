@@ -24,7 +24,7 @@ function freeBox(
   teamId: string,
   createdDaysAgo: number,
   samples: [number, number][],
-  { running = false, plan = false, leased = false } = {},
+  { running = false, plan = false, leased = false, teamDoc = true } = {},
 ) {
   const deviceId = randomUUID()
 
@@ -36,12 +36,12 @@ function freeBox(
   })
   const script = `
     import { MongoClient, ObjectId } from 'mongodb'
-    const [uri, teamId, deviceId, owner, created, samples, plan, leased] = process.argv.slice(1)
+    const [uri, teamId, deviceId, owner, created, samples, plan, leased, teamDoc] = process.argv.slice(1)
     const now = Date.now()
     const ago = (days) => new Date(now - Number(days) * ${String(DAY_MS)})
     const client = await new MongoClient(uri).connect()
     const db = client.db('nuphos_e2e')
-    await db.collection('teams').insertOne({
+    if (teamDoc === 'true') await db.collection('teams').insertOne({
       _id: new ObjectId(teamId), name: 'Team',
       ...(plan === 'true' ? { boxVcpuLimit: 8 } : {}),
       ...(leased === 'true' ? { boxStartLease: { token: 'resume', until: ago(-1) } } : {}),
@@ -72,6 +72,7 @@ function freeBox(
       JSON.stringify(samples),
       String(plan),
       String(leased),
+      String(teamDoc),
     ],
     { cwd: BACKEND_DIR, timeout: 10_000 },
   )
@@ -131,6 +132,8 @@ try {
   const young = freeBox(stack.mongoUri, team(), 2, [])
   const onPlan = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { plan: true })
   const running = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { running: true })
+  // Its team was deleted, so nothing can resume it.
+  const orphan = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { teamDoc: false })
   // Older, so the sweep reaches it first; its team is resuming a Box the sweep read as unused.
   const resumingTeam = team()
   const resuming = freeBox(stack.mongoUri, resumingTeam, 9, [[9, 0]], { leased: true })
@@ -164,8 +167,8 @@ try {
   await until(
     'the unused free Box to be deleted',
     async () =>
-      !remaining(stack.mongoUri, [unused]).length &&
-      backendLog().some((line) => line.includes('agent.box.free_deleted')),
+      !remaining(stack.mongoUri, [unused, orphan]).length &&
+      backendLog().filter((line) => line.includes('agent.box.free_deleted')).length === 2,
     3 * 60_000,
   )
   must(
@@ -176,8 +179,9 @@ try {
 
   console.log(deleted.join('\n'))
   must(
-    deleted.length === 1 && deleted[0].includes(unused),
-    'one free_deleted event, for the unused Box',
+    deleted.length === 2 &&
+      [unused, orphan].every((id) => deleted.some((line) => line.includes(id))),
+    'one free_deleted event each, for the unused Box and the one without a team',
   )
   must(
     ![...instaboxMachines.values()].some((machine) => machine.metadata?.deviceId === unused),

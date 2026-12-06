@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
 
 import { config } from '@/config'
 import { useObservability } from '@/lib/test/doubles/observability'
@@ -337,5 +337,29 @@ describe('free Box deletion', () => {
     await deleteUnstartedFreeBoxes(now, d)
     expect(deleted).toEqual(['b-box'])
     expect(events).toEqual(['agent.box.free_delete_failed', 'agent.box.free_deleted'])
+  })
+
+  test('stops starting deletions once the start lease is half gone', async () => {
+    const { deps: d, deleted } = deleteDeps({
+      created: () =>
+        Promise.resolve([
+          { teamId: 'a', userId: 'u1', deviceId: 'a-1' },
+          { teamId: 'a', userId: 'u1', deviceId: 'a-2' },
+        ]),
+      subscribed: () => Promise.resolve(new Set()),
+      running: () => Promise.resolve([]),
+      kill: () => {
+        setSystemTime(new Date(Date.now() + 31_000))
+
+        return Promise.resolve()
+      },
+    })
+
+    try {
+      await deleteUnstartedFreeBoxes(now, d)
+    } finally {
+      setSystemTime()
+    }
+    expect(deleted).toEqual(['a-1'])
   })
 })
