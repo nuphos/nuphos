@@ -14,12 +14,13 @@ import { starterInstructions } from './starter-instructions.ts'
 import type {
   BotImportPreview,
   BotImportSelection,
+  BotImportStart,
   BotImportTarget,
   StarterBotOptions,
 } from '../../src/api/bot-import-types.ts'
 
 const limit = 100 * 1024 * 1024
-const query = (target: BotImportTarget) => `?${new URLSearchParams(target).toString()}`
+const query = (target: BotImportStart) => `?${new URLSearchParams(target).toString()}`
 
 async function chosenBytes() {
   const chosen = await dialog.showOpenDialog({
@@ -55,7 +56,7 @@ async function chosenBytes() {
 }
 
 export async function chooseBotImport(
-  target: BotImportTarget,
+  target: BotImportStart,
   newCopy: boolean | string = false,
   template?: { id: string; version: string },
 ): Promise<BotImportPreview | null> {
@@ -92,7 +93,7 @@ export function previewStarterBot(target: BotImportTarget, options: StarterBotOp
 }
 
 async function previewBotImport(
-  target: BotImportTarget,
+  target: BotImportStart,
   bytes: Uint8Array,
   newCopy: boolean | string,
 ) {
