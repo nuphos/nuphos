@@ -2,14 +2,22 @@ import '@/routes/agent'
 
 import { expect, test } from 'bun:test'
 import { Hono } from 'hono'
+import { Redis } from 'ioredis'
 
+import { config } from '@/config'
 import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
-import { listPendingUserMessages } from '@/lib/agent/pending-queue'
+import {
+  listPendingUserMessages,
+  queueHead,
+  takePendingUserMessages,
+} from '@/lib/agent/pending-queue'
+import { installQueuedTurnStarter, sessionReleased } from '@/lib/agent/session-released'
 import { AppError, errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useRedis } from '@/lib/test/doubles/redis'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 
 import { agent } from './router'
@@ -17,9 +25,24 @@ import { agent } from './router'
 const teamId = 'aaaaaaaaaaaaaaaaaaaaaaaa'
 const userId = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 const conversation = { sessionId: 'flow-1', userId, teamId, title: 'Chat' }
+// With TEST_REDIS_URL (CI sets it) the queue runs on its real Redis Lua scripts.
+const redis = process.env.TEST_REDIS_URL ? new Redis(process.env.TEST_REDIS_URL) : null
+const started: string[] = []
 let turnRunning = true
 const steered: string[] = []
 
+config.redis.enabled = redis !== null
+useRedis({
+  withRedis: (async (op: (client: unknown) => unknown) => (redis ? op(redis) : null)) as never,
+  claimRun: async () => true,
+})
+// The next turn takes what waits at the queue's head, as a turn does.
+installQueuedTurnStarter(async (owner, sessionId) => {
+  const head = queueHead(await listPendingUserMessages(owner, sessionId), owner)
+
+  for (const message of await takePendingUserMessages(owner, sessionId, head))
+    started.push(message.renderedText)
+})
 useIdentity({
   authenticateToken: async () => ({ user: { id: userId } }),
   getTeamMembership: async () => ({ role: 'MEMBER' }),
@@ -75,4 +98,12 @@ test('send now after the turn ended is refused and the message stays queued once
   expect(res.status).toBe(409)
   expect(steered).toEqual(['during the turn'])
   expect(await waiting()).toEqual(['after the turn'])
+  // The turn's release starts it as the next turn; a second release finds nothing left.
+  sessionReleased(userId, 'flow-1')
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  sessionReleased(userId, 'flow-1')
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(started).toEqual(['after the turn'])
+  expect(await waiting()).toEqual([])
+  redis?.disconnect()
 })
