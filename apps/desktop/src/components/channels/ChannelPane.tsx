@@ -77,13 +77,13 @@ export function ChannelPane({
   const [restore, setRestore] = useState<AgentPromptSeed | null>(null)
   const unsent = useRef<{ key: string; id: string } | null>(null)
   const [sending, setSending] = useState<AgentPersistedMessage[]>([])
-  const [named, openBot] = useNamedBot()
   const [replying, setReplying] = useState<AgentMessageReply | null>(null)
   const [composer, setComposer] = useState<HTMLDivElement | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const dropRef = useRef<((dt: DataTransfer) => void) | null>(null)
   const title = chat ? chat.title || t('New Group Chat') : ''
   const bot = botOfChannel(chat)
+  const [named, openBot] = useNamedBot(bot)
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   const preparingFirstReply = runtimeTurnActive(botState)
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
@@ -289,7 +289,7 @@ export function ChannelPane({
         )}
         {!bot && (
           <GroupBotDetails
-            {...{ teamId, user, agents, refresh, bot: named, onOpenSession }}
+            {...{ teamId, user, agents, refresh, named, onOpenSession, onOpenTask }}
             onOpenLink={onOpenNuphosLink}
           />
         )}

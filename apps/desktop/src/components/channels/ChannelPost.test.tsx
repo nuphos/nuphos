@@ -30,7 +30,6 @@ test("a Bot's post is headed by its name alone, never an Agent tag", () => {
       at={0}
       first
       fresh={false}
-      onOpenBot={() => {}}
       viewerId="viewer"
       teamId="t"
       links={{ channelId: 'c', renderLink: (_, children) => children }}
