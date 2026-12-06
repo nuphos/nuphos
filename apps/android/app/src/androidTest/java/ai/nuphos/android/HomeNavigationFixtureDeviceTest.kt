@@ -234,8 +234,8 @@ class HomeNavigationFixtureDeviceTest {
     }
     private var accountConnectorFixture = false
 
-    private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false) {
-        memberships = listOf(a, b)
+    private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false, teams: List<Team> = listOf(a, b)) {
+        memberships = teams
         compose.runOnIdle {
             if (compact) {
                 // Process-local fixture resources only: popup windows must also see fontScale=2.
@@ -244,7 +244,7 @@ class HomeNavigationFixtureDeviceTest {
                 @Suppress("DEPRECATION")
                 app.resources.updateConfiguration(config, metrics)
             }
-            agent = AgentStore(token, app); agent.acceptMemberships(memberships, a.id)
+            agent = AgentStore(token, app); agent.acceptMemberships(memberships, memberships.firstOrNull()?.id)
             auth.composerDrafts.onIdentity(NuphosUser.preview.id)
             plansStore = PlansStore(token)
             val connectors = ConnectorsStore(ConnectorApi(token))
@@ -278,6 +278,7 @@ class HomeNavigationFixtureDeviceTest {
             }
             if (restoration != null) restoration.setContent(content) else compose.setContent(content)
         }
+        if (teams.isEmpty()) return
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-workspace-picker").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("home-workspace-picker").assertIsDisplayed()
     }
@@ -719,6 +720,19 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithContentDescription("Filter tasks").assertDoesNotExist()
         shot("agents-toolbar")
         assertFixedListSelectors(); noWrites()
+    }
+
+    @Test fun withoutATeamNoTabIsNamedAboveTheList() {
+        render(teams = emptyList())
+        waitText(app.getString(ai.nuphos.android.R.string.shell_choose_workspace))
+        // As iOS's home (HomeView.swift `.navigationTitle("")`): the tab's name is only on its tab.
+        for ((route, label) in listOf("chats" to "Bots", "agent" to "Tasks", "inbox" to "Inbox")) {
+            select(route)
+            compose.onNodeWithTag("home-tab-$route").assertIsSelected()
+            compose.onAllNodesWithText(label).assertCountEquals(1)
+            shot("no-team-$route")
+        }
+        noWrites()
     }
 
     @Test fun teamSwitchKeepsTheFixedListSelectors() {

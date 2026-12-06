@@ -495,9 +495,10 @@ fun HomeScreen(
                             )
                             Icon(painterResource(R.drawable.home_toolbar_chevron_down), contentDescription = null, modifier = Modifier.size(18.dp))
                         }
-                    } else {
-                        Text(stringResource(if (unavailablePage) R.string.shell_page_unavailable else current.label))
+                    } else if (unavailablePage) {
+                        Text(stringResource(R.string.shell_page_unavailable))
                     }
+                    // Without a team, no title: iOS names no tab above its list (HomeView.swift `.navigationTitle("")`).
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
                 actions = {
