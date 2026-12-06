@@ -81,14 +81,13 @@ final class AgentStore {
                   kept.revision?.messageCount.map({ $0 != row.messageCount }) == true else { continue }
             catchUps[id] = Task {
                 await kept.refresh(force: true)
-                // Only `poll` cancels one, and it has already removed the entry.
-                if !Task.isCancelled { catchUps[id] = nil }
+                catchUps[id] = nil
             }
         }
     }
 
-    /// Kept chats being read because the list showed them changed, one read at a time per chat;
-    /// the open chat's own poll replaces its read.
+    /// Kept chats being read because the list showed them changed, one read at a time per chat.
+    /// Opening one leaves its read running: it lands as soon as a new read would, or sooner.
     private var catchUps: [String: Task<Void, Never>] = [:]
     /// The chat `poll` reads, which needs no read from the list.
     private var polledChannel: String?
@@ -119,7 +118,6 @@ final class AgentStore {
     func poll(_ channel: ChannelSession?) {
         channelPoll?.cancel()
         polledChannel = channel?.channelId
-        if let id = polledChannel { catchUps.removeValue(forKey: id)?.cancel() }
         channelPoll = channel.map { channel in Task { await channel.poll() } }
     }
 

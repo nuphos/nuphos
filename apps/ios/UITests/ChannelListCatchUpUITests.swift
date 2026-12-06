@@ -18,6 +18,16 @@ final class ChannelListCatchUpUITests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: live) }
 
     func testAPostThePreviewShowsIsThereTheMomentTheChatOpens() throws {
+        try run(chatReadIsSlowFromTheList: false)
+    }
+
+    /// The list read starts a read of the chat that takes 10 s, and the chat opens 3 s into it:
+    /// the post is there when that read lands, 7 s on, not after a new 10 s read made at the tap.
+    func testAReadAlreadyOnItsWayIsNotStartedOverWhenTheChatOpens() throws {
+        try run(chatReadIsSlowFromTheList: true)
+    }
+
+    private func run(chatReadIsSlowFromTheList slowFromList: Bool) throws {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         app.launchArguments = ["-preview-home", "-preview-no-push"]
@@ -50,24 +60,40 @@ final class ChannelListCatchUpUITests: XCTestCase {
                 return row
             }
         }
+        if slowFromList { try delayDetail(10000, in: &responses) }
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         XCTAssertTrue(label(text).waitForExistence(timeout: 15), "The list never showed the new post's preview")
         attach("preview")
 
+        if slowFromList {
+            sleep(3)
+            open()
+            XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 5), "The chat did not open on what it had")
+            XCTAssertTrue(post.waitForExistence(timeout: 6), "The chat started its read over instead of waiting for the one on its way")
+            attach("opened")
+            return
+        }
         // From here a read of the chat takes 8 s: one made when it opens would be too late.
         sleep(2)
         responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
-        var entry = try XCTUnwrap(responses[detail] as? [String: Any])
-        entry["delayMs"] = 8000
-        responses[detail] = entry
+        try delayDetail(8000, in: &responses)
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
 
         open()
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 5), "The chat did not open on what it had")
-        let post = app.collectionViews["chat.transcript"].descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(post.waitForExistence(timeout: 2), "The chat opened without the post its preview showed")
         attach("opened")
+    }
+
+    private var post: XCUIElement {
+        app.collectionViews["chat.transcript"].descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private func delayDetail(_ ms: Int, in responses: inout [String: Any]) throws {
+        var entry = try XCTUnwrap(responses[detail] as? [String: Any])
+        entry["delayMs"] = ms
+        responses[detail] = entry
     }
 
     /// Rewrites how one request is answered from here on.
