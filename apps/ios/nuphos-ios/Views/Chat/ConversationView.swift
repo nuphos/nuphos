@@ -64,6 +64,13 @@ struct ConversationView: View {
             if session.loaded && session.shareable {
                 Button { showShare = true } label: { Label("Share", image: "lucide-user-plus") }
             }
+            // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
+            if !session.isNew, let link = SessionLink.url(teamId: session.teamId, sessionId: session.sessionId) {
+                Button { UIPasteboard.general.string = link.absoluteString } label: { Label("Copy link", image: "lucide-link") }
+                Button { UIPasteboard.general.string = session.sessionId } label: {
+                    Label(session.isBot ? "Copy Bot ID" : "Copy task ID", image: "lucide-copy")
+                }
+            }
             if let watching = session.isWatching {
                 Button {
                     Task {

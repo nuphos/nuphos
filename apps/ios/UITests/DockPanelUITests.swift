@@ -47,6 +47,31 @@ final class DockPanelUITests: XCTestCase {
         }
     }
 
+    /// A regular Task's menu copies its link and ID. The test does not read the clipboard back: from
+    /// the runner process that raises iOS's paste prompt. Saves a screenshot to `NUPHOS_SHOTS` when set.
+    func testTaskOptionsCopiesLinkAndTaskID() {
+        let app = launch()
+        let options = app.buttons["Task options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 10))
+        options.tap()
+        XCTAssertTrue(app.buttons["Work tools"].waitForExistence(timeout: 10))
+        let screenshot = XCUIScreen.main.screenshot()
+        let capture = XCTAttachment(screenshot: screenshot)
+        capture.name = "task-options"
+        capture.lifetime = .keepAlways
+        add(capture)
+        if let dir = ProcessInfo.processInfo.environment["NUPHOS_SHOTS"] {
+            try? screenshot.pngRepresentation.write(to: URL(filePath: dir).appending(path: "task-options.png"))
+        }
+        for item in ["Copy link", "Copy task ID"] {
+            let button = app.descendants(matching: .any).matching(identifier: item).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), item)
+            button.tap()
+            XCTAssertTrue(options.waitForExistence(timeout: 5))
+            options.tap()
+        }
+    }
+
     func testWorkToolsOpensTheMacDockAndItsNewTabPage() {
         let app = launch()
         openWorkTools(app)
