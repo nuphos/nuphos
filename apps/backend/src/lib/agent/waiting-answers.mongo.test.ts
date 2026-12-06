@@ -8,6 +8,7 @@ import { closeDb, connectDb } from '@/lib/db'
 import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
 
 import { agentConversations } from './db/shared'
+import { agentRuns } from './run-admission'
 import { deliverWaitingAnswers, forgetDeliveriesInFlight } from './deliver-waiting-answers'
 import { systemSender } from './message-metadata'
 import { buildPendingUserMessage } from './pending-messages'
@@ -17,13 +18,15 @@ import type { InputRequest } from './db/pending-decision'
 
 let started: string[] = []
 // 'stopped': the process stops while the turn is starting; 'refuses': the turn is refused.
-let mode: 'runs' | 'stopped' | 'refuses' = 'runs'
+let mode: 'runs' | 'stopped' | 'refuses' | 'run-fails' = 'runs'
 
 useConversationTurn({
   startConversationTurn: async (data) => {
     started.push(data.messageId)
     if (mode === 'stopped') return new Promise(() => {})
     if (mode === 'refuses') throw new Error('refused')
+    if (mode === 'run-fails')
+      return { status: 'started', run: Promise.reject(new Error('Thread run failed')) }
 
     return { status: 'started', run: Promise.resolve(undefined) }
   },
@@ -111,5 +114,46 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('waiting answers on a real databa
     await keepWaitingAnswer(sessionId, answer('q1'), 'auth', undefined, new Date(0))
     expect((await waitingOf(sessionId))[0]).toMatchObject({ cause: 'offline' })
     expect((await waitingOf(sessionId))[0]!.deliveringAt).toBeInstanceOf(Date)
+  })
+
+  test('a lapsed claim waits while a turn of the agent runs, then goes out once it ends', async () => {
+    await arrange('q1')
+    mode = 'stopped'
+    void deliverWaitingAnswers(sessionId)
+    await settle()
+    forgetDeliveriesInFlight()
+    mode = 'runs'
+    await agentConversations().updateOne(
+      { sessionId },
+      { $set: { 'waitingAnswers.0.deliveringAt': new Date(Date.now() - 10 * 60_000) } },
+    )
+    agentRuns.set('live', {
+      key: 'live',
+      streamId: 'live',
+      sessionId,
+      userId: 'owner',
+      createdAt: 1,
+      done: false,
+    } as never)
+    await deliverWaitingAnswers(sessionId)
+    expect(started).toHaveLength(1)
+    expect(await waitingOf(sessionId)).toHaveLength(1)
+
+    agentRuns.delete('live')
+    await deliverWaitingAnswers(sessionId)
+    await settle()
+    expect(started).toHaveLength(2)
+    expect(await waitingOf(sessionId)).toEqual([])
+  })
+
+  test('a run that fails for a reason of its own is pulled once and never retried', async () => {
+    await arrange('q1')
+    mode = 'run-fails'
+    await deliverWaitingAnswers(sessionId)
+    await settle()
+    expect(await waitingOf(sessionId)).toEqual([])
+
+    await deliverWaitingAnswers(sessionId)
+    expect(started).toHaveLength(1)
   })
 })

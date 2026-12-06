@@ -31,7 +31,7 @@ export async function enqueueAnswerDelivery(
   at: string,
   // A claim's lease check is its own job, so it never replaces the reset's, and it
   // is due exactly when the lease lapses.
-  kind: 'answer' | 'lease' = 'answer',
+  kind: 'answer' | 'lease' | 'recheck' = 'answer',
 ) {
   if (!redisEnabled()) return
   queue ??= new Queue(AGENT_TRIGGER_QUEUE, { connection: buildBullMQConnection() })
@@ -39,7 +39,8 @@ export async function enqueueAnswerDelivery(
     'answer-delivery',
     { sessionId },
     {
-      jobId: `${kind}-${sessionId}-${requestId}`,
+      // A recheck is queued from the job it follows, so its id carries its time.
+      jobId: `${kind}-${sessionId}-${requestId}${kind === 'recheck' ? `-${Date.parse(at)}` : ''}`,
       // For a reset, a couple of minutes past it, so the reading has moved on.
       delay: Math.max(0, Date.parse(at) - Date.now()) + (kind === 'answer' ? 2 * 60_000 : 0),
       removeOnComplete: true,

@@ -39,7 +39,20 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
       if (inFlight.has(key)) continue
       // A claim whose lease lapsed is still a delivery while a turn of this agent runs, on
       // any replica; only a stopped process leaves no run behind.
-      if (held && (await activeRunForSession(conversation.userId, sessionId))) continue
+      if (held && (await activeRunForSession(conversation.userId, sessionId))) {
+        // Nothing else fires when that run ends, so look again after another lease.
+        const { enqueueAnswerDelivery } = await import('./thread-queue')
+
+        await enqueueAnswerDelivery(
+          sessionId,
+          requestId,
+          new Date(Date.now() + CLAIM_LEASE_MS).toISOString(),
+          'recheck',
+        ).catch((error: unknown) => {
+          logError('agent.waiting_answer.schedule_failed', error, { session_id: sessionId })
+        })
+        continue
+      }
       const deliveringAt = new Date()
       const claimed = await agentConversations().updateOne(
         {
