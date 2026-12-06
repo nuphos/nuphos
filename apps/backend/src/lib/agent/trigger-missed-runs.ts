@@ -245,7 +245,13 @@ export async function recordFiresDropped(messages: readonly Delivered[]): Promis
   for (const message of messages) {
     const id = triggerIdOf(message)
 
-    if (id) await recordDroppedFire(id, new Date(message.receivedAt))
+    if (!id) continue
+    try {
+      await recordDroppedFire(id, new Date(message.receivedAt))
+    } catch (err) {
+      // The requeue of the rest of the batch must not wait on one failed write.
+      logError('agent.trigger.dropped_fire_record_failed', err, { trigger_id: id })
+    }
   }
 }
 
