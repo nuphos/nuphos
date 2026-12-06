@@ -9,10 +9,10 @@ import { trelloConnectLink } from '@/lib/byos/trello'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
-import { errorTelemetryProperties, logError, logEvent } from '@/lib/observability'
+import { logError } from '@/lib/observability'
 import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import {
-  disconnectBinding,
+  disconnectComposioBinding,
   requireCanDisconnect,
   requireTeamRole,
   requireTrelloIntegration,
@@ -100,30 +100,13 @@ integrationScoped.delete(
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('trelloAccess'),
   async (c) => {
-    const binding = c.get('trelloBinding')
-
-    const pulled = await disconnectBinding(
+    await disconnectComposioBinding(
       c,
       parseObjectId(c.get('teamId'), 'teamId'),
       'trelloIntegrations',
-      { id: binding.id, composioAccountId: binding.composioAccountId },
+      c.get('trelloBinding'),
+      { key: 'trello', name: 'Trello' },
     )
-
-    // A reconnect that landed after the binding was read swapped its account: the pull matched
-    // nothing, and the binding it left is the new one, whose account must stay.
-    if (pulled.matchedCount === 0) {
-      throw new AppError(
-        409,
-        'trello_reconnect_conflict',
-        'Trello connection changed while you were disconnecting it. Reload and try again.',
-      )
-    }
-    // After the guarded pull, so a disconnect that loses to an access change never deletes the
-    // connection the binding still uses. Best effort, like the Asana and Plaud revokes: the
-    // binding is already gone, and a failure only leaves an unreferenced Composio account.
-    await deleteComposioAccount(binding.composioAccountId).catch((cause: unknown) => {
-      logEvent('warn', 'trello.disconnect_cleanup_failed', errorTelemetryProperties(cause))
-    })
 
     return c.body(null, 204)
   },
