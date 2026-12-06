@@ -7,9 +7,9 @@ let nextRequest = 1_000_000
 
 /** A call a runtime has announced with its title and input, as the Inbox shows it. */
 export const titledCall = {
-  title: 'rm -rf build',
-  kind: 'execute',
-  rawInput: { command: 'rm -rf build', description: 'Clear the build cache' },
+  title: 'mcp__e2e__clear_build',
+  kind: 'other',
+  rawInput: { description: 'Clear the build cache' },
   announce: true,
 }
 

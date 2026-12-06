@@ -50,7 +50,7 @@ export const approvalInboxScenario: Scenario = {
     await page.getByRole('heading', { name: /^Authorization required/ }).waitFor()
     const card = await page.locator('article[data-tool-approval]').innerText()
 
-    must(card.includes('rm -rf build'), `the call's title on the card, got ${card}`)
+    must(card.includes('mcp__e2e__clear_build'), `the call's title on the card, got ${card}`)
     must(card.includes('Clear the build cache'), `the call's description on the card, got ${card}`)
     await page.screenshot({ path: `${artifacts}/approval-inbox-light.png` })
     await page.getByRole('button', { name: 'Approve once', exact: true }).click()
