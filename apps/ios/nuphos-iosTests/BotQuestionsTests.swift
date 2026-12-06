@@ -365,6 +365,10 @@ enum BotQuestionsTests {
         }
         let own = ask(#"{"id":"q","category":"integration","question":"?","credentials":[{"provider":"personal","id":"github"}]}"#)
         #expect(own.personalCredentials == ["github"] && own.connectable)
+        // The card names the product, as the Connectors page does; an id it does not list stays as is.
+        #expect(own.personalCredentialNames == "GitHub")
+        let google = ask(#"{"id":"q","category":"integration","question":"?","credentials":[{"provider":"personal","id":"gmail"},{"provider":"personal","id":"google-drive"},{"provider":"personal","id":"foo"}]}"#)
+        #expect(google.personalCredentialNames == "Gmail and Google Drive and foo")
         #expect(ask(#"{"id":"q","category":"integration","question":"?","providers":["github"]}"#).connectable)
         // A mix of providers and credentials, or a team credential named, gets no card in the Inbox.
         #expect(!ask(#"{"id":"q","category":"integration","question":"?","providers":["github"],"credentials":[{"provider":"personal","id":"github"}]}"#).connectable)
