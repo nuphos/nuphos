@@ -53,14 +53,7 @@ final class AgentStore {
     func loadChannels() async {
         guard let team = selectedTeam else { return }
         let query = search
-        var rows: [AgentConversation] = []
-        for scope in ["mine", "shared"] {
-            guard let page = try? await NuphosAPI.conversations(
-                token: token, teamId: team.id, limit: 100, search: query, scope: scope, channels: true
-            ) else { return }
-            let seen = Set(rows.map(\.sessionId))
-            rows += page.conversations.filter { !seen.contains($0.sessionId) }
-        }
+        guard let rows = try? await chats(teamId: team.id, search: query) else { return }
         guard let botPage = try? await NuphosAPI.conversations(
             token: token, teamId: team.id, limit: 100, search: query, bots: true
         ) else { return }
@@ -85,6 +78,25 @@ final class AgentStore {
                 if !Task.isCancelled { catchUps[id] = nil }
             }
         }
+    }
+
+    /// Every chat matching `search`, all pages of both listings.
+    private func chats(teamId: String, search: String) async throws -> [AgentConversation] {
+        var rows: [AgentConversation] = []
+        for scope in ["mine", "shared"] {
+            var cursor: String?
+            var cursors: Set<String> = []
+            while true {
+                let page = try await NuphosAPI.conversations(
+                    token: token, teamId: teamId, cursor: cursor, limit: 100, search: search, scope: scope, channels: true
+                )
+                let seen = Set(rows.map(\.sessionId))
+                rows += page.conversations.filter { !seen.contains($0.sessionId) }
+                guard page.hasMore, let next = page.nextCursor, cursors.insert(next).inserted else { break }
+                cursor = next
+            }
+        }
+        return rows
     }
 
     /// Kept chats being read because the list showed them changed, one read at a time per chat;
@@ -440,6 +452,10 @@ final class AgentStore {
         guard let teamId = selectedTeam?.id, !creatingBot else { return nil }
         creatingBot = true
         defer { creatingBot = false }
+        // `channels` follows the search box and may be a partial or stale read: only the whole listing says there is none.
+        if let chat = try await chats(teamId: teamId, search: "").first(where: { $0.botId == botId }) {
+            return channel(for: chat)
+        }
         let scope = workspaceScope
         let id = try await AgentChatAPI.createBotChannel(token: token, teamId: teamId, botId: botId)
         guard scope == workspaceScope else { return nil }
