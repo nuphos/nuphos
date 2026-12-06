@@ -10,12 +10,13 @@ import {
   quotaWindowTone,
 } from '../../lib/runtimeQuota'
 
-import { QUOTA_FILL_CLASS } from './runtimePresentation'
+import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS } from './runtimePresentation'
 
 import type { RuntimeQuota, RuntimeQuotaWindow } from '../../types/runtime'
 
 /** Drains like a battery: full when nothing is spent, empty when the tightest
- *  window is used up. When that window resets sits on its right; every
+ *  window is used up. When that window resets sits on its right, in red once it
+ *  is used up, since an empty bar alone also reads as nearly spent; every
  *  window's figures sit in the tooltip. In the composer chip (`chip`) the
  *  reset is the bare duration, and it is the first thing to go when the
  *  composer narrows, before the model chip drops its effort. Outside a
@@ -26,6 +27,8 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
   if (!window) return null
   const reset = formatResetsIn(window.resetsAt)
   const duration = formatResetsDuration(window.resetsAt)
+  const resetClass =
+    quotaWindowTone(window) === 'exhausted' ? QUOTA_LABEL_CLASS.exhausted : 'text-tertiary'
 
   return (
     <Tooltip
@@ -48,13 +51,13 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
           duration && (
             <span
               aria-hidden
-              className="whitespace-nowrap text-xs tabular-nums text-tertiary @[0px]:hidden @[520px]:inline"
+              className={`whitespace-nowrap text-xs tabular-nums ${resetClass} @[0px]:hidden @[520px]:inline`}
             >
               {duration}
             </span>
           )
         ) : (
-          <ResetsIn resetsAt={window.resetsAt} />
+          <ResetsIn resetsAt={window.resetsAt} className={resetClass} />
         )}
       </span>
     </Tooltip>
@@ -100,7 +103,13 @@ export function QuotaBar({
 const WIDEST_MINUTES = [23 * 60 + 59, 29 * 1440 + 23 * 60]
 
 /** When a usage window resets, as it sits on the right of every usage bar. */
-export function ResetsIn({ resetsAt }: { resetsAt: string | null | undefined }) {
+export function ResetsIn({
+  resetsAt,
+  className = 'text-tertiary',
+}: {
+  resetsAt: string | null | undefined
+  className?: string
+}) {
   // Every reset takes the room of the widest, even an unknown one, so bars stacked above
   // one another end at the same x and the text never moves a bar as it ticks.
   const widest = WIDEST_MINUTES.map((minutes) =>
@@ -108,7 +117,9 @@ export function ResetsIn({ resetsAt }: { resetsAt: string | null | undefined }) 
   )
 
   return (
-    <span className="grid shrink-0 justify-items-end whitespace-nowrap text-xs tabular-nums text-tertiary">
+    <span
+      className={`grid shrink-0 justify-items-end whitespace-nowrap text-xs tabular-nums ${className}`}
+    >
       {widest.map((text) => (
         <span key={text} aria-hidden className="invisible [grid-area:1/1]">
           {text}
