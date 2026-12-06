@@ -59,7 +59,7 @@ test('uses the real binding route to verify and save the connector', async () =>
   expect(result.serviceAccountId).toBeString()
   expect(cloudCalls).toBe(1)
   expect(writes.some((write) => '$push' in write)).toBe(true)
-})
+}, 100) // REPRO #6187: a 100ms budget shows the first test also pays for loading the route module.
 
 test('checks live team membership and administrator role before cloud access', async () => {
   for (const denied of [null, 'EDITOR', 'VIEWER']) {
