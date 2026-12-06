@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
+import { ToolApprovalDetails } from '../../components/channels/ToolApprovalDetails'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 
@@ -53,14 +54,7 @@ export function ToolApprovalCard({
           <ShieldCheck aria-hidden className="mt-1.5 size-5 shrink-0 text-warning" />
           <span className="min-w-0 break-words">{request.question}</span>
         </h1>
-        {request.body && (
-          <p className="mt-2 break-words text-[13px] text-secondary">{request.body}</p>
-        )}
-        {request.command && (
-          <pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-line-control bg-surface-sheet px-3 py-2 font-mono text-[12px] text-secondary">
-            {request.command}
-          </pre>
-        )}
+        <ToolApprovalDetails description={request.body} input={request.input} />
         {failed && (
           <p role="alert" className="mt-2 text-[12px] text-status-danger">
             {t('Could not send your answer')}

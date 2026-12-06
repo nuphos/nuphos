@@ -29,8 +29,8 @@ export type AgentInputRequest = {
   planId?: string
   /** The tool call a Desktop-listed `tool-approval` row allows or denies; the server never sends one. */
   toolCallId?: string
-  /** The command that call runs, when its title does not say it. */
-  command?: string
+  /** What that call was given, shown as in the Task panel. */
+  input?: unknown
   /** The desktop a `computer` request hands over. */
   desktop?: ComputerDesktop
   askedAt: string

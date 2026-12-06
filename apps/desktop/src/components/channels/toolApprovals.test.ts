@@ -21,38 +21,46 @@ test('only tool approvals are listed, the oldest first, titled by their tool cal
         toolCallId: 'call-1',
         title: 'kubectl delete pod web',
         description: '',
-        command: '',
+        input: undefined,
         at: 10,
       },
-      { waitId: 'w2', toolCallId: 'call-2', title: '', description: '', command: '', at: 20 },
+      {
+        waitId: 'w2',
+        toolCallId: 'call-2',
+        title: '',
+        description: '',
+        input: undefined,
+        at: 20,
+      },
     ],
   )
   assert.deepEqual(pendingToolApprovals(undefined), [])
 })
 
-test('a call says what it is for and the command it runs, unless the title already is the command', () => {
+test('a call carries its title and the input it was given, and says what it is for', () => {
   const approvals = pendingToolApprovals({
     state: 'active',
     requests: [
-      { waitId: 'w1', kind: 'agent-permission', ref: 'a', createdAt: 1 },
+      {
+        waitId: 'w1',
+        kind: 'agent-permission',
+        ref: 'a',
+        toolCall: { title: 'Bash', input: { command: 'rm -rf build', description: ' Clear it ' } },
+        createdAt: 1,
+      },
       { waitId: 'w2', kind: 'agent-permission', ref: 'b', createdAt: 2 },
     ],
     tools: [
-      {
-        id: 'a',
-        title: 'Run command',
-        description: ' Clear the build cache ',
-        terminal: { terminalId: 't', command: ' rm -rf build ', status: 'running' },
-      },
-      { id: 'b', title: 'ls', terminal: { terminalId: 't', command: 'ls', status: 'running' } },
+      { id: 'a', title: 'Run command' },
+      { id: 'b', title: 'ls', description: ' Lists files ' },
     ],
   })
 
   assert.deepEqual(
-    approvals.map(({ description, command }) => [description, command]),
+    approvals.map(({ title, description, input }) => [title, description, input]),
     [
-      ['Clear the build cache', 'rm -rf build'],
-      ['', ''],
+      ['Bash', 'Clear it', { command: 'rm -rf build', description: ' Clear it ' }],
+      ['ls', 'Lists files', undefined],
     ],
   )
 })

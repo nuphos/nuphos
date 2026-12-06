@@ -52,6 +52,10 @@ export const approvalInboxScenario: Scenario = {
 
     must(card.includes('mcp__e2e__clear_build'), `the call's title on the card, got ${card}`)
     must(card.includes('Clear the build cache'), `the call's description on the card, got ${card}`)
+    must(
+      card.includes('/srv/app/build') && card.includes('recursive'),
+      `the call's input on the card, got ${card}`,
+    )
     await page.screenshot({ path: `${artifacts}/approval-inbox-light.png` })
     await page.getByRole('button', { name: 'Approve once', exact: true }).click()
     await until('the fixture to run the call', async () =>

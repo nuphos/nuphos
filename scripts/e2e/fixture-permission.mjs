@@ -9,7 +9,7 @@ let nextRequest = 1_000_000
 export const titledCall = {
   title: 'mcp__e2e__clear_build',
   kind: 'other',
-  rawInput: { description: 'Clear the build cache' },
+  rawInput: { description: 'Clear the build cache', path: '/srv/app/build', recursive: true },
   announce: true,
 }
 

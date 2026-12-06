@@ -49,7 +49,7 @@ function toolApprovalRows(
             : t('Authorization required'),
           body: approval.description || undefined,
           toolCallId: approval.toolCallId,
-          command: approval.command || undefined,
+          input: approval.input,
           askedAt: new Date(approval.at).toISOString(),
           status: 'open' as const,
         },

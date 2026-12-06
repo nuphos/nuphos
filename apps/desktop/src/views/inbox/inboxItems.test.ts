@@ -183,10 +183,17 @@ test('a tool call a conversation waits on is a row of its owner, counted, and go
             id: 'call-1',
             title: 'Run command',
             description: 'Clear the build cache',
-            terminal: { terminalId: 't', command: 'rm -rf build', status: 'running' },
           },
         ],
-        requests: [{ waitId: 'w1', kind: 'agent-permission', ref: 'call-1', createdAt: 1 }],
+        requests: [
+          {
+            waitId: 'w1',
+            kind: 'agent-permission',
+            ref: 'call-1',
+            toolCall: { title: 'Run command', input: { command: 'rm -rf build' } },
+            createdAt: 1,
+          },
+        ],
       },
     ],
     ['b', { requests: [{ waitId: 'w2', kind: 'agent-permission', ref: 'call-2', createdAt: 2 }] }],
@@ -200,11 +207,11 @@ test('a tool call a conversation waits on is a row of its owner, counted, and go
       row.request.category,
       row.request.toolCallId,
       row.request.body,
-      row.request.command,
+      row.request.input,
     ]),
     [
       ['approval', undefined, undefined, undefined],
-      ['tool-approval', 'call-1', 'Clear the build cache', 'rm -rf build'],
+      ['tool-approval', 'call-1', 'Clear the build cache', { command: 'rm -rf build' }],
     ],
   )
   assert.equal(inboxCount([owned, shared], new Map(), Date.now(), approvals), 2)

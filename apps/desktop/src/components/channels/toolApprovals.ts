@@ -9,8 +9,8 @@ export type PendingToolApproval = {
   title: string
   /** What the agent said the call is for. */
   description: string
-  /** The command a terminal call runs, when it differs from the title. */
-  command: string
+  /** What the call was given, as the Task panel's Input shows it. */
+  input?: unknown
   /** When it was asked, epoch milliseconds. */
   at: number
 }
@@ -28,15 +28,15 @@ export function pendingToolApprovals(
     .filter(isToolApproval)
     .map((request) => {
       const tool = tools.find((candidate) => candidate.id === request.ref)
-      const title = tool?.title?.trim() ?? ''
-      const command = tool?.terminal?.command?.trim() ?? ''
+      const input = request.toolCall?.input
+      const said = (input as { description?: unknown } | null | undefined)?.description
 
       return {
         waitId: request.waitId,
         toolCallId: request.ref!,
-        title,
-        description: tool?.description?.trim() ?? '',
-        command: command === title ? '' : command,
+        title: (request.toolCall?.title ?? tool?.title)?.trim() ?? '',
+        description: (tool?.description ?? (typeof said === 'string' ? said : ''))?.trim() ?? '',
+        input,
         at: request.createdAt,
       }
     })
