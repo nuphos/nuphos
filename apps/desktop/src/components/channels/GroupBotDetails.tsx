@@ -1,7 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
 import { runtimeStateOf, subscribeRuntimeStates } from '../../lib/agentRuntimeStates'
-import { setBotDetailsOpen } from '../../lib/botDetailsPanel'
 
 import { ownsBot } from './botChannel'
 import { BotDetailsPanel } from './BotDetails'
@@ -33,11 +32,6 @@ export function GroupBotDetails({
   const runtime = useBotRuntimeControl(teamId, bot, owned, user, refresh, { agents })
   const credentials = useBotCredentials(teamId, bot)
 
-  // Opened once the panel below has told the store whether it fits beside the chat.
-  useEffect(() => {
-    if (bot) setBotDetailsOpen(bot, true)
-  }, [named, bot])
-
   if (!bot) return null
 
   return (
@@ -46,6 +40,7 @@ export function GroupBotDetails({
       onOpenTask={owned ? (panel.onOpenTask ?? panel.onOpenSession) : undefined}
       teamId={teamId}
       bot={bot}
+      asked={named}
       title={agents.find((agent) => agent.sessionId === bot)?.title ?? ''}
       agents={agents}
       loading={false}

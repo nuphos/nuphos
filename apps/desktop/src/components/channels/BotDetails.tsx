@@ -138,9 +138,12 @@ export function BotDetailsPanel({
   onEditTrigger,
   credentials,
   runtime,
+  asked,
 }: {
   teamId: string
   bot: string
+  /** Changes each time a post names this Bot: the details open once the width is measured. */
+  asked?: object
   title: string
   agents: ChannelAgent[]
   loading: boolean
@@ -170,9 +173,22 @@ export function BotDetailsPanel({
 
   const open = useBotDetailsOpen(bot)
 
+  const handled = useRef<object>()
+  const settling = useRef(false)
+
   useLayoutEffect(() => {
-    if (narrow !== undefined) setBotDetailsNarrow(bot, narrow)
-  }, [bot, narrow])
+    if (narrow === undefined) return
+    setBotDetailsNarrow(bot, narrow)
+    // The first width may be stale; the measure that follows it in the same frame corrects it.
+    if (asked && (handled.current !== asked || settling.current)) {
+      handled.current = asked
+      settling.current = true
+      setBotDetailsOpen(bot, true)
+      requestAnimationFrame(() => {
+        settling.current = false
+      })
+    }
+  }, [bot, narrow, asked])
   useEffect(() => () => setBotDetailsNarrow(bot, false), [bot])
 
   return (
