@@ -6159,7 +6159,7 @@
   "{names} can still use {computer}": "{names}님은 여전히 {computer}을(를) 사용할 수 있습니다",
   "{names} can’t use {computer}, so after the move they can only view this conversation.": "{names}님은 {computer}을(를) 사용할 수 없어 이동 후에는 이 대화를 보기만 할 수 있습니다.",
   "{names} may have kept the value it already read.": "{names}에 이미 읽은 값이 남아 있을 수 있습니다.",
-  "{names} reacted with {emoji}": "{names}님이 {emoji}(으)로 반응했습니다",
+  "{names} reacted with {emoji}": "{emoji} 반응: {names}",
   "{name} (organization)": "{name}(조직)",
   "{name} (personal)": "{name}(개인)",
   "{name} (removed)": "{name}(제거됨)",
