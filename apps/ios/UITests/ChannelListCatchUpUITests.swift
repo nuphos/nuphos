@@ -27,7 +27,9 @@ final class ChannelListCatchUpUITests: XCTestCase {
         try run(chatReadIsSlowFromTheList: true)
     }
 
-    private func run(chatReadIsSlowFromTheList slowFromList: Bool) throws {
+    /// Opens the chat once, leaves it, and has a post land while it is closed; the list shows its
+    /// preview, which starts the read of the chat that takes `readMs`.
+    private func leaveAndPostWhileAway(readMs: Int) throws -> [String: Any] {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         app.launchArguments = ["-preview-home", "-preview-no-push"]
@@ -60,11 +62,43 @@ final class ChannelListCatchUpUITests: XCTestCase {
                 return row
             }
         }
-        if slowFromList { try delayDetail(10000, in: &responses) }
+        if readMs > 0 { try delayDetail(readMs, in: &responses) }
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         XCTAssertTrue(label(text).waitForExistence(timeout: 15), "The list never showed the new post's preview")
         attach("preview")
+        return responses
+    }
 
+    /// The read the list started, which holds only the first post, lands after a newer post was
+    /// already read: it must not take that post away.
+    func testAnOlderReadOnItsWayDoesNotCoverANewerPost() throws {
+        var responses = try leaveAndPostWhileAway(readMs: 12000)
+        sleep(1)
+        try change(detail, in: &responses) { body in
+            body["messages"] = (body["messages"] as? [Any] ?? []) + [[
+                "id": "m9", "role": "user", "parts": [["type": "text", "text": "Newer post"]],
+                "metadata": ["version": 1, "sender": ["type": "user", "id": "507f1f77bcf86cd799439012", "displayName": "Diana Prince"],
+                             "sentAt": "2026-11-03T09:46:00.000Z"],
+                "createdAt": "2026-11-03T09:46:00.000Z",
+            ]]
+            body["messageCount"] = 9
+            body["activitySeq"] = 9
+        }
+        try delayDetail(0, in: &responses)
+        try JSONSerialization.data(withJSONObject: responses).write(to: live)
+        open()
+        let newer = app.collectionViews["chat.transcript"].descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Newer post")).firstMatch
+        XCTAssertTrue(newer.waitForExistence(timeout: 25), "The newer post never showed")
+        for _ in 0..<14 {
+            usleep(500_000)
+            XCTAssertTrue(newer.exists, "The older read that landed late took the newer post away")
+        }
+        attach("opened")
+    }
+
+    private func run(chatReadIsSlowFromTheList slowFromList: Bool) throws {
+        var responses = try leaveAndPostWhileAway(readMs: slowFromList ? 10000 : 0)
         if slowFromList {
             sleep(3)
             open()
