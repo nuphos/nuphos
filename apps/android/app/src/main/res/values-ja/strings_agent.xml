@@ -81,6 +81,7 @@
     <string name="agent_selected_runtime_named">%1$s を選択中</string>
     <string name="agent_use_runtime_named">%1$s を使用</string>
     <string name="agent_computer_offline">コンピュータ オフライン</string>
+    <string name="agent_signed_out">サインアウト済み</string>
     <string name="agent_sign_in_required">サインインが必要</string>
     <string name="agent_details_for">%1$s の詳細</string>
     <string name="agent_selected_runtime">選択中のランタイム</string>
