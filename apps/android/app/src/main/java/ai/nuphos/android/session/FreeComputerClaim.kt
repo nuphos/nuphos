@@ -17,6 +17,20 @@ object FreeComputerClaim {
     /** Milliseconds the page waits with no Box at all, or on reads that keep failing, before it gives up. */
     const val NO_COMPUTER_LIMIT_MS = 180_000L
 
+    /**
+     * Milliseconds after which a computer that is still starting is called slow: the page offers to
+     * continue into the app while the computer keeps starting on its own. A listed Box that is still
+     * starting never fails, so without this the page would wait on it indefinitely. As iOS `slowAfter`.
+     */
+    const val SLOW_AFTER_MS = 60_000L
+
+    /**
+     * Whether the page calls the start slow and offers Continue into the app, `startingMs` after the
+     * computer started: only while it is neither ready nor failed.
+     */
+    fun slow(startingMs: Long, ready: Boolean, failed: Boolean): Boolean =
+        !ready && !failed && startingMs >= SLOW_AFTER_MS
+
     sealed interface Step {
         /** OpenCode on this Box can be selected: the claim is done. */
         data class Ready(val runtime: AgentRuntime) : Step
