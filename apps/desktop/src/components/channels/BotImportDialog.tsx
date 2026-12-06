@@ -31,16 +31,19 @@ export function BotImportDialog({
   const [enableSchedules, setEnableSchedules] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [readFailed, setReadFailed] = useState(false)
   const [result, setResult] = useState(false)
   const server = new URL(window.api.apiUrlSync()).host
-  const runtime = useBotRuntimeCard(teamId)
+  const runtime = useBotRuntimeCard(teamId, preview?.target.runtimeId)
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, reading = false) => {
     setBusy(true)
     setError('')
+    setReadFailed(false)
     try {
       await action()
     } catch (cause) {
+      setReadFailed(reading)
       setError(ipcErrorMessage(cause, t('Import could not finish. Try again.')))
     } finally {
       setBusy(false)
@@ -58,7 +61,7 @@ export function BotImportDialog({
       setChatKeys(next.selection?.chatKeys ?? next.manifest.chats.map((chat) => chat.key))
       setEnableSchedules(next.selection?.enableSchedules ?? false)
       setResult(next.running || next.items.some((item) => item.state !== 'pending'))
-    })
+    }, true)
 
   const apply = () =>
     run(async () => {
@@ -88,12 +91,12 @@ export function BotImportDialog({
             className="flex items-start gap-3 rounded-lg border border-status-danger p-3"
           >
             <div className="min-w-0 flex-1">
-              {!preview && (
+              {readFailed && (
                 <p className="font-medium text-status-danger">{t("Couldn't read the ZIP")}</p>
               )}
-              <p className={preview ? 'text-status-danger' : 'text-secondary'}>{error}</p>
+              <p className={readFailed ? 'text-secondary' : 'text-status-danger'}>{error}</p>
             </div>
-            {!preview && (
+            {readFailed && (
               <Button
                 variant="secondary"
                 disabled={busy || runtime.blocked}
@@ -124,6 +127,7 @@ export function BotImportDialog({
                 )}
               </p>
             </div>
+            {runtime.card}
             <div className="max-h-[45vh] space-y-3 overflow-y-auto">
               {preview.manifest.bots.map((bot) => (
                 <SetupReview

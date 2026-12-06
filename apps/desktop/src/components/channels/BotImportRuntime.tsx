@@ -8,20 +8,17 @@ import { useNewConversationRuntime } from '../agent/panel/useNewConversationRunt
 import { StatusDot } from '../ui/status-dot'
 
 /**
- * Where a new Bot will run, as a card, and whether there is nowhere at all. A paused or offline
- * computer still takes the Bot: its first message wakes it, so only having none blocks.
+ * Whether there is nowhere to run a Bot at all, and the card for the runtime the server placed an
+ * import on (`targetId`, from its preview). The server picks the runtime, so before that there is
+ * nothing to name. A paused or offline computer still takes the Bot: its first message wakes it.
  */
-export function useBotRuntimeCard(teamId: string) {
-  const {
-    newConversationRuntime,
-    runtimeInstances,
-    runtimeInstancesLoading,
-    runtimeInstancesError,
-  } = useNewConversationRuntime(teamId)
-  const runtime = newConversationRuntime ?? listedAgents(runtimeInstances)[0]
+export function useBotRuntimeCard(teamId: string, targetId?: string) {
+  const { runtimeInstances, runtimeInstancesLoading, runtimeInstancesError } =
+    useNewConversationRuntime(teamId)
+  const runtime = runtimeInstances.find((instance) => instance.id === targetId)
 
   if (runtimeInstancesLoading) return { blocked: true, card: null }
-  if (!runtime) {
+  if (!listedAgents(runtimeInstances).length) {
     if (runtimeInstancesError) return { blocked: false, card: null }
 
     return {
@@ -39,6 +36,7 @@ export function useBotRuntimeCard(teamId: string) {
       ),
     }
   }
+  if (!runtime) return { blocked: false, card: null }
   const { local } = runtime
   const paused = pausedBoxLabel(local) !== null
   const status = paused
