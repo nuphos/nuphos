@@ -110,3 +110,14 @@ test('import auth does not gate sibling /agent routes such as device runtime tun
   expect((await shared.request('/agent/devices/d/runtime-tunnel')).status).toBe(200)
   expect((await shared.request('/agent/bot-imports/export-skill')).status).toBe(401)
 })
+
+test('a ZIP over 100 MB is refused with 413, and one of exactly 100 MB reaches the ZIP check', async () => {
+  const over = await request('preview', 'x'.repeat(100_000_001), 'application/zip')
+  const exact = await request('preview', 'x'.repeat(100_000_000), 'application/zip')
+
+  expect(over.status).toBe(413)
+  expect(await over.json()).toMatchObject({ error: { code: 'import_size_limit' } })
+  expect(exact.status).toBe(400)
+  expect(reads).toBe(0)
+  expect(writes).toBe(0)
+})
