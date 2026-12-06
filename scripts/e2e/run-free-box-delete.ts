@@ -17,28 +17,31 @@ const DAY_MS = 86_400_000
 const OWNER = '000000000000000000000001'
 let failed = false
 
-/** A paused free Box of `teamId`, made `createdDaysAgo`, whose team's usage is `samples` ([days ago, vCPUs]). */
+/** A free Box made `createdDaysAgo`; its team's usage is `samples` ([days ago, vCPUs]). */
 function freeBox(
   mongoUri: string,
   teamId: string,
   createdDaysAgo: number,
   samples: [number, number][],
+  { running = false, plan = false } = {},
 ) {
   const deviceId = randomUUID()
 
   instaboxMachines.set(`nuphos-${deviceId.slice(0, 8)}`, {
     id: `nuphos-${deviceId.slice(0, 8)}`,
-    state: 'suspended',
+    state: running ? 'running' : 'suspended',
     operations: [],
     metadata: { teamId, deviceId, createdBy: OWNER },
   })
   const script = `
-    import { MongoClient } from 'mongodb'
-    const [uri, teamId, deviceId, owner, created, samples] = process.argv.slice(1)
+    import { MongoClient, ObjectId } from 'mongodb'
+    const [uri, teamId, deviceId, owner, created, samples, plan] = process.argv.slice(1)
     const now = Date.now()
     const ago = (days) => new Date(now - Number(days) * ${String(DAY_MS)})
     const client = await new MongoClient(uri).connect()
     const db = client.db('nuphos_e2e')
+    if (plan === 'true')
+      await db.collection('teams').insertOne({ _id: new ObjectId(teamId), name: 'Plan', boxVcpuLimit: 8 })
     await db.collection('agent_devices').insertOne({
       userId: owner, deviceId, label: 'Computer 1', platform: 'linux', allowLocalExec: true,
       box: { provider: 'instabox', teamId, createdBy: owner, vcpus: 2, sandboxId: 'nuphos-' + deviceId.slice(0, 8) },
@@ -63,6 +66,7 @@ function freeBox(
       OWNER,
       String(createdDaysAgo),
       JSON.stringify(samples),
+      String(plan),
     ],
     { cwd: BACKEND_DIR, timeout: 10_000 },
   )
@@ -100,7 +104,7 @@ try {
     },
   })
 
-  // Teams without a plan of their own; each has only its paused free Box.
+  // One Box per team: the unused one goes; the rest are kept for the reason each is named after.
   const team = () => randomBytes(12).toString('hex')
   const unused = freeBox(stack.mongoUri, team(), 8, [[8, 0]])
   const ranRecently = freeBox(stack.mongoUri, team(), 8, [
@@ -108,6 +112,8 @@ try {
     [2.9, 0],
   ])
   const young = freeBox(stack.mongoUri, team(), 2, [])
+  const onPlan = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { plan: true })
+  const running = freeBox(stack.mongoUri, team(), 8, [[8, 0]], { running: true })
 
   // The sweep runs each minute; without Redis every replica's claim succeeds.
   await until(
@@ -116,8 +122,8 @@ try {
     3 * 60_000,
   )
   must(
-    remaining(stack.mongoUri, [ranRecently, young]).length === 2,
-    'the free Box that ran 3 days ago and the one made 2 days ago to be kept',
+    remaining(stack.mongoUri, [ranRecently, young, onPlan, running]).length === 4,
+    'the Boxes that ran 3 days ago, were made 2 days ago, are on a plan, or are running to be kept',
   )
   const deleted = backendLog().filter((line) => line.includes('agent.box.free_deleted'))
 

@@ -93,8 +93,6 @@ export async function sweepFreeBoxes(nowMs = Date.now(), deps = defaultDeps): Pr
   const byTeam = Map.groupBy(await deps.running(), (box) => box.teamId)
   const subscribed = await deps.subscribed([...byTeam.keys()])
 
-  let left = DELETES_PER_SWEEP
-
   for (const [teamId, boxes] of byTeam) {
     if (subscribed.has(teamId)) continue
     // A fresh reading each sweep, so a missed pause or resume does not skew the hours.
