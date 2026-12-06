@@ -537,8 +537,7 @@ class HomeNavigationFixtureDeviceTest {
             shot("account-connector-catalog")
             compose.onNode(hasText(app.getString(R.string.done)) and
                 hasAnyAncestor(hasTestTag("connector-catalog-panel"))).performClick()
-            compose.onNode(hasText(app.getString(R.string.done)) and
-                hasAnySibling(hasTestTag("account-connectors-title"))).performClick()
+            compose.onNodeWithTag("account-page-back").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("account-connectors-title").fetchSemanticsNodes().isEmpty() }
             compose.onNodeWithTag("account-bot-avatars").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(!previous, app.botAvatarsEnabled) }

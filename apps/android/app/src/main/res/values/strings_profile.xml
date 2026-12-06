@@ -21,7 +21,6 @@
     <string name="profile_edit_remove_photo">Remove photo</string>
     <string name="profile_name">Name</string>
     <string name="profile_username">Username</string>
-    <string name="profile_email">Email</string>
     <string name="profile_deletion_title">Delete account</string>
     <string name="profile_deletion_body" tools:ignore="MissingTranslation">We will permanently delete your account and associated personal data within 30 days. Our team will coordinate workspace ownership and shared data. Records required by law and data jointly held by your team may be retained.</string>
     <string name="profile_deletion_request_note" tools:ignore="MissingTranslation">This submits a request. It does not instantly erase your account. You can continue using your account while it is processed. Signing in again does not cancel the request.</string>
@@ -93,7 +92,6 @@
     <string name="profile_group_app_icon">App icon</string>
     <string name="profile_group_privacy">Privacy</string>
     <string name="profile_withdraw_action">Withdraw AI sharing consent</string>
-    <string name="profile_deletion_request_action">Account deletion request</string>
     <string name="profile_ai_sharing_off">AI data sharing is off. Close Account to read the notice.</string>
     <string name="profile_edit_image_unreadable">This image could not be read.</string>
     <string name="profile_edit_photo_failed">We could not update your photo. Please try again.</string>
@@ -124,7 +122,6 @@
     <string name="profile_devices_sign_out_device_confirm">Sign out %1$s?</string>
     <string name="profile_accounts_options">Account options for %1$s</string>
     <string name="profile_two_factor_remove_passkey_body">“%1$s” will no longer work for this account. Enter a code to confirm.</string>
-    <string name="profile_copy_user_id">Copy user ID</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="one">Signed out %1$d other device.</item>
         <item quantity="other">Signed out %1$d other devices.</item>
@@ -133,4 +130,8 @@
         <item quantity="one">%1$d recovery code left</item>
         <item quantity="other">%1$d recovery codes left</item>
     </plurals>
+    <string name="account_danger_zone">Danger zone</string>
+    <string name="account_delete_account">Delete account</string>
+    <string name="profile_usage_data">Send usage data</string>
+    <string name="profile_usage_data_help">This setting is saved on this device. Nuphos for Android does not send usage data yet.</string>
 </resources>

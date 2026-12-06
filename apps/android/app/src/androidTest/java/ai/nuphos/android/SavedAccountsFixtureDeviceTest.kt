@@ -109,6 +109,11 @@ class SavedAccountsFixtureDeviceTest {
         compose.onNodeWithTag("saved-account-synthetic-ada").assertIsSelected()
         compose.onNodeWithText("Add account").assertIsDisplayed()
         shot("profile-after")
+        // As iOS: the active account's options hold Edit profile and a destructive Sign out; other accounts only Sign out.
+        compose.onNodeWithContentDescription("Account options for ${ada.email}").performClick()
+        compose.onNodeWithText("Edit profile").assertIsDisplayed()
+        compose.onNodeWithText("Sign out").assertIsDisplayed()
+        shot("profile-account-menu")
     }
 
     @Test fun accountSheetWithoutTheListLooksAsBefore() {
@@ -121,10 +126,10 @@ class SavedAccountsFixtureDeviceTest {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.systemBarsPadding()) {
                 Text("SYNTHETIC ACCOUNTS · no network")
                 ProfileContent(
-                    user = ada, canWithdraw = true, consentBusy = false, consentError = null,
-                    onEdit = {}, onDevices = {}, onTwoFactor = {}, onPrivacy = {}, onWithdraw = {}, onDeletion = {}, onSignOut = {},
+                    canWithdraw = true, consentBusy = false, consentError = null,
+                    onDevices = {}, onTwoFactor = {}, onPrivacy = {}, onWithdraw = {}, onDeletion = {},
                     voiceSettings = { Text("Voice input") },
-                    accounts = if (withAccounts) ({ SavedAccountsList(auth, allowAdding = true) }) else null,
+                    accounts = if (withAccounts) ({ SavedAccountsList(auth, allowAdding = true, onEditProfile = {}) }) else null,
                 )
             } }
         } } }

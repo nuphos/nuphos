@@ -61,7 +61,7 @@ fun SignedInDevicesSheet(onDismiss: () -> Unit) {
         }
     }
     LaunchedEffect(token, generation) { refresh() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PushedPage(stringResource(R.string.profile_devices_title), onDismiss) {
         SignedInDevicesContent(
             load = load,
             busy = busy,
@@ -107,7 +107,6 @@ internal fun SignedInDevicesContent(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.profile_devices_title), style = MaterialTheme.typography.headlineSmall)
         Text(
             stringResource(R.string.profile_devices_intro),
             style = MaterialTheme.typography.bodyMedium,

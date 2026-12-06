@@ -61,21 +61,21 @@ fun VoiceRecordingBar(input: VoiceInput, canSend: Boolean = false, onSendReady: 
     }
 }
 
+/** Voice input as an Account group row: the group supplies the title and footer. */
 @Composable
-fun VoiceSettingsSection(services: VoiceServices) {
+fun VoiceSettingsField(services: VoiceServices) {
     var prompt by remember { mutableStateOf(runCatching { services.settings.prompt }.getOrDefault(DEFAULT_WHISPER_PROMPT)) }
     var error by remember { mutableStateOf<String?>(null) }
     val saveFailed = stringResource(R.string.shell_voice_prompt_save_failed)
-    Text(stringResource(R.string.shell_voice_input), style = MaterialTheme.typography.titleSmall)
-    Text(stringResource(R.string.shell_voice_subscription))
-    OutlinedTextField(value = prompt, onValueChange = {
+    androidx.compose.material3.TextField(value = prompt, onValueChange = {
         prompt = it
         runCatching { services.settings.prompt = it }.onFailure { error = saveFailed }
-    }, label = { Text(stringResource(R.string.shell_voice_prompt)) }, modifier = Modifier.fillMaxWidth())
+    }, label = { Text(stringResource(R.string.shell_voice_prompt)) }, modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.TextFieldDefaults.colors(focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
     if (prompt != DEFAULT_WHISPER_PROMPT) TextButton(onClick = {
         runCatching { services.settings.prompt = DEFAULT_WHISPER_PROMPT }.onSuccess { prompt = DEFAULT_WHISPER_PROMPT }
             .onFailure { error = saveFailed }
     }) { Text(stringResource(R.string.shell_voice_reset_prompt)) }
-    Text(stringResource(R.string.shell_voice_prompt_help))
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }

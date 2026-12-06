@@ -18,7 +18,6 @@
     <string name="profile_edit_remove_photo">移除相片</string>
     <string name="profile_name">名稱</string>
     <string name="profile_username">使用者名稱</string>
-    <string name="profile_email">電子郵件</string>
     <string name="profile_deletion_title">刪除帳號</string>
     <string name="profile_privacy_policy">隱私權政策</string>
     <string name="profile_deletion_received">已收到申請</string>
@@ -86,7 +85,6 @@
     <string name="profile_group_app_icon">App 圖示</string>
     <string name="profile_group_privacy">隱私權</string>
     <string name="profile_withdraw_action">撤回 AI 共享同意</string>
-    <string name="profile_deletion_request_action">帳號刪除申請</string>
     <string name="profile_ai_sharing_off">AI 資料共享已關閉。關閉「帳號」即可閱讀說明。</string>
     <string name="profile_edit_image_unreadable">無法讀取這張圖片。</string>
     <string name="profile_edit_photo_failed">無法更新你的相片，請再試一次。</string>
@@ -117,7 +115,6 @@
     <string name="profile_devices_sign_out_device_confirm">要登出 %1$s 嗎？</string>
     <string name="profile_accounts_options">%1$s 的帳號選項</string>
     <string name="profile_two_factor_remove_passkey_body">「%1$s」將無法再用於此帳號。請輸入驗證碼以確認。</string>
-    <string name="profile_copy_user_id">複製使用者 ID</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">已登出另外 %1$d 台裝置。</item>
     </plurals>
@@ -131,4 +128,8 @@
     <string name="profile_deletion_request_note">這會送出申請，不會立即清除你的帳號。處理期間，你仍可繼續使用帳號。重新登入不會取消申請。</string>
     <string name="profile_deletion_saved">你的申請已儲存。不需要另外聯絡客服，刪除流程就會開始。</string>
     <string name="profile_withdraw_body">伺服器確認你的選擇後，這個 App 將不再發起新的 AI 工作。已傳送的資料不會被撤銷，進行中、已排程或在其他裝置上的執行也不會停止。尚未送出的草稿將會清除。</string>
+    <string name="account_danger_zone">危險區域</string>
+    <string name="account_delete_account">刪除帳號</string>
+    <string name="profile_usage_data">傳送使用資料</string>
+    <string name="profile_usage_data_help">此設定儲存在這台裝置上。Nuphos Android 版目前不會傳送使用資料。</string>
 </resources>

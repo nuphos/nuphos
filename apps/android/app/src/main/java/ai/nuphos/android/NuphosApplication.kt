@@ -35,8 +35,20 @@ class NuphosApplication : Application() {
         ai.nuphos.android.widget.BotWidgets.changed(this)
     }
 
+    private val privacyPreferences by lazy { getSharedPreferences("nuphos.privacy", MODE_PRIVATE) }
+
+    /** Account › Privacy › Send usage data, as iOS: on unless turned off, kept on this device only. */
+    var sendUsageData by mutableStateOf(true)
+        private set
+
+    fun updateSendUsageData(enabled: Boolean) {
+        sendUsageData = enabled
+        privacyPreferences.edit().putBoolean("sendUsageData", enabled).apply()
+    }
+
     override fun onCreate() {
         super.onCreate()
+        sendUsageData = privacyPreferences.getBoolean("sendUsageData", true)
         botAvatarsEnabled = appearancePreferences.getBoolean("botAvatars", true)
         ai.nuphos.android.model.Words.context = this
         getSharedPreferences("nuphos.backend", MODE_PRIVATE).getString("origin", null)?.let {
