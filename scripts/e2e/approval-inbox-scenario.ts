@@ -42,6 +42,15 @@ export const approvalInboxScenario: Scenario = {
     await page.locator('[data-sidebar-row]').filter({ hasText: NAME }).first().click()
     await page.locator(`[aria-placeholder="Message ${NAME}"]`).waitFor()
     await send(page, `Run a command. E2E_PERMISSION_TITLED ${marker}`)
+    await page.evaluate(() => {
+      document.documentElement.classList.remove('dark')
+      document.documentElement.classList.add('light')
+    })
+    const chatCard = page.locator('[data-decision-card][data-tool-approval]')
+
+    await chatCard.waitFor({ state: 'visible', timeout: 60_000 })
+    must((await chatCard.innerText()).includes('/srv/app/build'), "the call's input in the chat")
+    await page.screenshot({ path: `${artifacts}/approval-bot-chat-light.png` })
     await page.getByRole('tab', { name: 'Inbox' }).click()
     const row = page.locator('[data-inbox-question^="tool-approval:"]').first()
 
