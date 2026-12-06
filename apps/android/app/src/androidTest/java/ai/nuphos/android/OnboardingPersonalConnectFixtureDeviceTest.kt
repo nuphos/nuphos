@@ -237,16 +237,17 @@ class OnboardingPersonalConnectFixtureDeviceTest {
         assertEquals(0, compose.onAllNodes(hasText(failed)).fetchSemanticsNodes().size)
     }
 
-    @Test fun aMismatchedReturnSaysSoAndLeavesConnect() {
+    @Test fun anUnrelatedReturnIsIgnoredAndTheRealOneStillSignsIn() {
         render()
         compose.onNodeWithTag("onboarding.connect.gmail").performClick()
         browserAsked()
         returnToApp("nuphos://personal-credential?provider=gmail&state=someone-else&code=fixture-code")
+        assertFalse(requests.any { it.contains("/complete") })
+        assertEquals("fixture-state", saved.value?.state)
+        returnToApp("nuphos://personal-credential?provider=gmail&state=fixture-state&code=fixture-code")
+        tryShown()
         val failed = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.onboarding_connector_failed)
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText(failed)).fetchSemanticsNodes().isNotEmpty() }
-        val mismatch = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.storetext_personal_credential_mismatch)
-        assertEquals(1, compose.onAllNodes(hasText(mismatch)).fetchSemanticsNodes().size)
-        assertFalse(requests.any { it.contains("/complete") || it.startsWith("PATCH") })
+        assertEquals(0, compose.onAllNodes(hasText(failed)).fetchSemanticsNodes().size)
     }
 
     private fun capture(name: String) {
