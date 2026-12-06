@@ -40,6 +40,23 @@ enum BotWidgetSnapshotTests {
         // The bubble shows the first paragraph as plain text.
         precondition(BotWidgetSnapshot.plain("**Q4 brief** is [ready](https://example.com).\n\nDetails follow.") == "Q4 brief is ready.")
         precondition(BotWidgetSnapshot.plain(String(repeating: "a", count: 400)).count == 280)
+
+        // A push about a thread the Bot dispatched turns that Bot unread and leaves its post alone; a waiting question stays.
+        var dispatched = bot("research", .read, minutesAgo: 10)
+        dispatched.lastMessage = "Earlier reply"
+        dispatched.threadIds = ["thread-1"]
+        let withThread = BotWidgetSnapshot(bots: [dispatched, bot("other", .read, minutesAgo: 20)])
+        let patched = withThread.patched(sessionId: "thread-1", text: "The thread's own reply")
+        precondition(patched?.bots.map(\.state) == [.unread, .read], "\(String(describing: patched?.bots.map(\.state)))")
+        precondition(patched?.bots[0].lastMessage == "Earlier reply")
+        precondition(patched?.bots[0].lastActiveAt == dispatched.lastActiveAt)
+        precondition(withThread.patched(sessionId: "unknown", text: "x") == nil)
+        var asking = dispatched
+        asking.state = .waiting
+        precondition(BotWidgetSnapshot(bots: [asking]).patched(sessionId: "thread-1", text: "x")?.bots[0].state == .waiting)
+        // The Bot's own chat still takes the post.
+        let own = withThread.patched(sessionId: "research", text: "**New** reply")
+        precondition(own?.bots[0].state == .unread && own?.bots[0].lastMessage == "New reply")
         print("Bot widget snapshot passed")
     }
 }

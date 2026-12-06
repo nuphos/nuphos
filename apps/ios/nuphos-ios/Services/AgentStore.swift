@@ -211,11 +211,12 @@ final class AgentStore {
         guard let team = selectedTeam?.id else { return [] }
         return botsList.compactMap { row in
             guard let bot = bot(of: row) else { return nil }
+            let threadIds = threads(of: bot).map(\.sessionId)
             return BotWidgetSnapshot.Bot(
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
                 lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) },
-                state: pinState(row))
+                state: pinState(row), threadIds: threadIds.isEmpty ? nil : threadIds)
         }
     }
 

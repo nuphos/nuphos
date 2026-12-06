@@ -29,6 +29,8 @@ struct BotWidgetSnapshot: Codable, Equatable {
         /// Plain text, first paragraph, at most 280 characters.
         var lastMessage: String?
         var state: State
+        /// What the Bot dispatched itself, which a push may name instead of the Bot.
+        var threadIds: [String]?
 
         var id: String { "\(teamId)/\(sessionId)" }
     }
@@ -77,17 +79,25 @@ struct BotWidgetSnapshot: Codable, Equatable {
     }
 
     /// A push about a Bot or its chat: its newest post, unread, unless a question still waits on it.
+    /// A push about a thread it dispatched only turns the Bot unread, as the app does not show a thread's post on the Bot.
     static func received(sessionId: String, text: String) {
         coordinate(.forMerging) { url in
-            guard var snapshot = load(url),
-                  let index = snapshot.bots.firstIndex(where: { $0.sessionId == sessionId || $0.botId == sessionId }) else { return }
-            snapshot.bots[index].lastMessage = plain(text)
-            if snapshot.bots[index].state != .waiting {
-                snapshot.bots[index].state = .unread
-                snapshot.bots[index].lastActiveAt = .now
-            }
+            guard let snapshot = load(url)?.patched(sessionId: sessionId, text: text) else { return }
             snapshot.save(url)
         }
+    }
+
+    /// The snapshot after a push about `sessionId`, or nil when it names no Bot here.
+    func patched(sessionId: String, text: String) -> BotWidgetSnapshot? {
+        let own = bots.firstIndex { $0.sessionId == sessionId || $0.botId == sessionId }
+        guard let index = own ?? bots.firstIndex(where: { $0.threadIds?.contains(sessionId) == true }) else { return nil }
+        var snapshot = self
+        if own != nil { snapshot.bots[index].lastMessage = Self.plain(text) }
+        if snapshot.bots[index].state != .waiting {
+            snapshot.bots[index].state = .unread
+            if own != nil { snapshot.bots[index].lastActiveAt = .now }
+        }
+        return snapshot
     }
 
     /// Signing out leaves nothing behind for the widget.
