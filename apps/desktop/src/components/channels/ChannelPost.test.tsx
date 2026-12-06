@@ -188,3 +188,28 @@ test('a person keeps a name the chat’s agent shares', () => {
   assert.match(markup, /href="#mention:u2"/)
   assert.doesNotMatch(markup, /agent%3A/)
 })
+
+test('a post shows its reactions under the bubble, apart from any answer', () => {
+  const markup = renderToStaticMarkup(
+    <ChannelMessage
+      message={
+        {
+          ...botPost,
+          reactions: [{ emoji: '👀', by: [{ type: 'user', id: 'u1', name: 'Mei' }] }],
+        } as AgentPersistedMessage
+      }
+      at={0}
+      first
+      fresh={false}
+      viewerId="viewer"
+      teamId="t"
+      links={{ channelId: 'c', renderLink: (_, children) => children }}
+    />,
+  )
+
+  assert.match(markup, /data-reactions=""/)
+  assert.match(markup, /aria-label="Mei reacted with 👀"/)
+  // A viewer who may not reply may not react either: the chip only shows.
+  assert.doesNotMatch(markup, /Add reaction/)
+  assert.match(markup, /disabled=""/)
+})

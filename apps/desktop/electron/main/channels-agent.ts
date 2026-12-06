@@ -197,6 +197,10 @@ export const agentChannels = {
       teamId?: string
     },
   ) => agent.sendMessageFeedback(args),
+  'agent:setMessageReaction': (
+    _e: unknown,
+    args: { sessionId: string; messageId: string; emoji: string; add: boolean; teamId?: string },
+  ) => agent.setMessageReaction(args),
   'agent:listMemories': (
     _e: unknown,
     cursor?: string,
