@@ -40,26 +40,27 @@ export async function watchSwitch(page: Page, row: Locator, texts: Texts, timeou
   return watching
 }
 
-// Every focus move from here on, and the code that made it, for a missed composer focus (#4394).
-// Runs in the window, so it must be self-contained.
+// Every focus move from here on, the pointer events around it, and who called `focus()`, for a
+// missed composer focus (#4394, #5692). Runs in the window, so it must be self-contained.
 function recordFocusMoves() {
   const moves: string[] = []
   const start = performance.now()
+  const note = (text: string) => {
+    if (moves.length < 30) moves.push(`+${String(Math.round(performance.now() - start))}ms ${text}`)
+  }
+  const tag = (element: unknown) =>
+    (element as HTMLElement).outerHTML?.slice(0, 120) ?? String(element)
+  const focus = HTMLElement.prototype.focus
 
   ;(window as unknown as { e2eFocusMoves: string[] }).e2eFocusMoves = moves
-  addEventListener(
-    'focusin',
-    (event) => {
-      if (moves.length >= 20) return
-      const target = event.target as HTMLElement
-      const by = new Error('focus moved').stack?.split('\n').slice(2, 7).join(' < ') ?? ''
+  HTMLElement.prototype.focus = function (this: HTMLElement, ...args) {
+    const by = new Error('focus').stack?.split('\n').slice(2, 6).join(' < ') ?? ''
 
-      moves.push(
-        `+${String(Math.round(event.timeStamp - start))}ms ${target.outerHTML.slice(0, 160)} by ${by}`,
-      )
-    },
-    { capture: true },
-  )
+    note(`focus() on ${tag(this)} by ${by}`)
+    return focus.apply(this, args)
+  }
+  for (const type of ['pointerdown', 'mousedown', 'click', 'focusin', 'focusout'])
+    addEventListener(type, (event) => note(`${type} ${tag(event.target)}`), { capture: true })
 }
 
 // Runs in the window, so it must be self-contained.
