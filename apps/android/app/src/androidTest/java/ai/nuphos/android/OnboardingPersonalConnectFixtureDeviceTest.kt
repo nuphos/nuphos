@@ -184,11 +184,9 @@ class OnboardingPersonalConnectFixtureDeviceTest {
     /** The browser's redirect back to the app, through the manifest and MainActivity. */
     private fun returnToApp(data: String) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
-        app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(data)).setPackage(app.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        // MainActivity (singleTask) takes the return in onNewIntent and keeps it as its intent, which
-        // ActivityScenario no longer matches to the Activity it launched; give it back its launch intent.
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        // REPRO (#6145): the restore runs before onNewIntent, as it does when the delivery is late.
         InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
+        app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(data)).setPackage(app.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun connectGmail(dark: Boolean) {
