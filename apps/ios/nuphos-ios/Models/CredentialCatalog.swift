@@ -1,7 +1,9 @@
 import Foundation
 
-enum CredentialScope {
+enum CredentialScope: Identifiable {
     case credentials, devices
+
+    var id: Self { self }
 
     func includes(_ selectionKey: String) -> Bool {
         (selectionKey == "deviceIds") == (self == .devices)
