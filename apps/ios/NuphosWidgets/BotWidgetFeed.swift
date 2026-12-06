@@ -1,0 +1,117 @@
+import Foundation
+
+/// The widget lists the Bots itself (#6057): a force-quit app and a push without an alert
+/// never write the snapshot. The rule is the Bots page's, from what the lists carry:
+/// unread is the server's read receipt, and a question waits on the Bot or a thread it dispatched.
+enum BotWidgetFeed {
+    /// The fields of a list row the widget needs; `AgentConversation` decodes the same keys.
+    struct Row: Decodable {
+        struct Face: Decodable {
+            struct Agent: Decodable { let avatar: String? }
+            let id: String
+            let agent: Agent?
+        }
+        struct LastMessage: Decodable { let text: String }
+        struct Question: Decodable { let category: String? }
+        struct Run: Decodable {}
+
+        let sessionId: String
+        let teamId: String?
+        let title: String?
+        let firstMessage: String?
+        let kind: String?
+        let group: Bool?
+        let faces: [Face]?
+        let avatar: String?
+        let avatarBackground: String?
+        let agentRuntime: String?
+        let lastActiveAt: Date?
+        let lastMessage: LastMessage?
+        let inputRequests: [Question]?
+        let botOnboarding: String?
+        let activeRun: Run?
+        let activitySeq: Int?
+        let readSeq: Int?
+        let parentSessionId: String?
+        let agentSessionIds: [String]?
+
+        var isChannel: Bool { kind == "channel" }
+        var isBot: Bool { avatar != nil && !isChannel }
+        /// The Bot a 1:1 chat is with: its one other member is an agent with a face.
+        var botId: String? {
+            guard isChannel, group != true, let faces, faces.count == 1, faces[0].agent?.avatar != nil else { return nil }
+            return faces[0].id
+        }
+        var isWaiting: Bool {
+            (inputRequests ?? []).contains { !["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference" }
+        }
+        var isUnread: Bool { (activitySeq ?? 0) > (readSeq ?? 0) }
+        var name: String { [title, firstMessage].compactMap { $0 }.first { !$0.isEmpty } ?? "" }
+    }
+
+    private struct Page: Decodable { let conversations: [Row] }
+
+    /// `channels` are the viewer's chats, `bots` their Bots, `asking` the rows with an open question.
+    static func bots(team: String, channels: [Row], bots: [Row], asking: [Row]) -> [BotWidgetSnapshot.Bot] {
+        let chatted = Set(channels.flatMap { $0.agentSessionIds ?? $0.botId.map { [$0] } ?? [] })
+        let rows = (channels + bots.filter { $0.isBot && !chatted.contains($0.sessionId) })
+            .sorted { ($0.lastActiveAt ?? .distantPast) > ($1.lastActiveAt ?? .distantPast) }
+        return rows.compactMap { row in
+            guard let bot = row.isBot ? row : bots.first(where: { $0.sessionId == row.botId }) else { return nil }
+            let waiting = asking.contains { $0.sessionId == bot.sessionId || $0.parentSessionId == bot.sessionId }
+            let state: BotWidgetSnapshot.State = waiting ? .waiting : bot.activeRun != nil ? .running : row.isUnread ? .unread : .read
+            return BotWidgetSnapshot.Bot(
+                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: bot.name,
+                avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
+                lastActiveAt: row.lastActiveAt ?? .distantPast,
+                lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) }, state: state)
+        }
+    }
+
+    typealias Get = (URLRequest) async -> Data?
+
+    private static func live(_ request: URLRequest) async -> Data? {
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+
+    /// The snapshot as the server has it now, else the one the app and pushes last wrote.
+    /// The widget never writes it: the app's own rule stays the one that does.
+    static func snapshot(
+        session: SharedShareSession.Record? = try? SharedShareSession.read(), get: Get = live,
+        file: () -> BotWidgetSnapshot? = { BotWidgetSnapshot.load() }
+    ) async -> BotWidgetSnapshot? {
+        if let session, let bots = await fetch(session: session, get: get) { return BotWidgetSnapshot(bots: bots) }
+        return file()
+    }
+
+    /// Lists the signed-in viewer's Bots the way the app does. Nil when a list fails.
+    static func fetch(session: SharedShareSession.Record, get: Get = live) async -> [BotWidgetSnapshot.Bot]? {
+        guard let team = session.context?.teamID else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            let fractional = ISO8601DateFormatter()
+            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard let date = fractional.date(from: raw) ?? ISO8601DateFormatter().date(from: raw) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: raw))
+            }
+            return date
+        }
+        func list(_ query: [String: String]) async -> [Row]? {
+            var components = URLComponents(url: session.backend.appending(path: "agent/conversations"), resolvingAgainstBaseURL: false)
+            components?.queryItems = (["teamId": team, "limit": "100", "scope": "mine", "sort": "activity", "archived": "exclude"]
+                .merging(query) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
+            guard let url = components?.url else { return nil }
+            var request = URLRequest(url: url, timeoutInterval: 15)
+            request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
+            guard let data = await get(request) else { return nil }
+            return (try? decoder.decode(Page.self, from: data))?.conversations
+        }
+        guard let mine = await list(["kind": "channel"]), let shared = await list(["kind": "channel", "scope": "shared"]),
+              let bots = await list(["bots": "true"]), let asking = await list(["pendingDecision": "true"]) else { return nil }
+        let seen = Set(mine.map(\.sessionId))
+        return Self.bots(team: team, channels: mine + shared.filter { !seen.contains($0.sessionId) }, bots: bots, asking: asking)
+    }
+}
