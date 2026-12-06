@@ -69,6 +69,9 @@ struct PoolState {
     /// When Stop was last asked for a thread, including while its session was
     /// still opening and there was nothing yet to send the cancel to.
     stopped_at: HashMap<String, std::time::Instant>,
+    /// When Stop was first asked during a thread's current turn. A caller that repeats Stop
+    /// moves `stopped_at` on every call, so the grace after an ignored Stop counts from here.
+    stop_began: HashMap<String, std::time::Instant>,
     /// Per-session working directory overrides (from control directives).
     /// thread_key → canonical workspace path.
     session_workdirs: HashMap<String, String>,
@@ -290,6 +293,19 @@ fn classify_hung(
         && permission_wait_age.is_none_or(|age| age > threshold)
 }
 
+/// How long a turn may take to end after Stop before its agent counts as hung: one that ignores
+/// `session/cancel` would otherwise work on, with whatever it started, until its turn ends.
+const STOP_GRACE_SECS: u64 = 30;
+
+/// True when Stop came after the turn began and the turn is still going once the grace is over.
+/// `turn_age` is the time since the last client prompt, which a later turn resets.
+fn stop_ignored(stopped: Option<std::time::Instant>, turn_age: std::time::Duration) -> bool {
+    stopped.is_some_and(|at| {
+        let since = at.elapsed();
+        since > std::time::Duration::from_secs(STOP_GRACE_SECS) && since < turn_age
+    })
+}
+
 /// Emit the force-evict warning with **both** ids redacted.
 ///
 /// `key` is a pool key `<platform>:<channel_id>` (`acp_<uuid>`) and `session_id` is `sess_<uuid>`;
@@ -301,12 +317,14 @@ fn warn_force_evicting_hung(
     session_id: Option<&str>,
     age_secs: u64,
     threshold_secs: u64,
+    reason: &str,
 ) {
     warn!(
         thread_id = %crate::redact::redact_session_ids(key),
         session_id = %session_id.map(crate::redact::redact_session_ids).unwrap_or_default(),
         age_secs,
         threshold_secs,
+        reason,
         "force-evicting hung session"
     );
 }
@@ -430,6 +448,7 @@ fn purge_session_entries(state: &mut PoolState, key: &str) {
     state.suspended.remove(key);
     state.persisted.remove(key);
     state.stopped_at.remove(key);
+    state.stop_began.remove(key);
     // Do NOT remove the creating gate: it is concurrency control, not session
     // state. Removing it while a holder still owns the old gate Arc would let
     // a concurrent get_or_create mint a fresh gate and run two creations for
@@ -748,6 +767,7 @@ impl SessionPool {
                 suspended,
                 creating: HashMap::new(),
                 stopped_at: HashMap::new(),
+                stop_began: HashMap::new(),
                 session_workdirs,
                 session_mcp_servers: HashMap::new(),
                 session_meta: HashMap::new(),
@@ -1770,9 +1790,15 @@ impl SessionPool {
     pub async fn cancel_session(&self, thread_id: &str) -> Result<()> {
         let (stdin, session_id) = {
             let mut state = self.state.write().await;
-            state
-                .stopped_at
-                .insert(thread_id.to_string(), std::time::Instant::now());
+            let now = std::time::Instant::now();
+            state.stopped_at.insert(thread_id.to_string(), now);
+            let turn_age = state.activity.get(thread_id).map(|activity| activity.age());
+            if let Some(age) = turn_age {
+                let turn_began = now.checked_sub(age).unwrap_or(now);
+                if state.stop_began.get(thread_id).is_none_or(|at| *at < turn_began) {
+                    state.stop_began.insert(thread_id.to_string(), now);
+                }
+            }
             if let Some(activity) = state.activity.get(thread_id) {
                 if activity.in_flight() || activity.execution.snapshot()["state"] == "active" {
                     activity.execution.operation("cancelling");
@@ -1861,7 +1887,7 @@ impl SessionPool {
         let hung_threshold = std::time::Duration::from_secs(self.hung_threshold_secs);
         let relay_grace = std::time::Duration::from_secs(AGENT_RELAY_GRACE_SECS);
 
-        let (snapshot, activity_map, cancel_map, pgid_map) = {
+        let (snapshot, activity_map, cancel_map, pgid_map, stopped_map) = {
             let state = self.state.read().await;
             let snapshot: ActiveSnapshot = state
                 .active
@@ -1873,6 +1899,7 @@ impl SessionPool {
                 state.activity.clone(),
                 state.cancel_handles.clone(),
                 state.pgids.clone(),
+                state.stop_began.clone(),
             )
         };
 
@@ -1884,18 +1911,22 @@ impl SessionPool {
             let conn_handle = Arc::clone(&conn);
             let Ok(conn) = conn.try_lock() else {
                 if let Some(activity) = activity_map.get(&key) {
-                    if classify_hung(
+                    let hung_turn = classify_hung(
                         activity.in_flight(),
                         activity.age(),
                         hung_threshold,
                         activity.prompt_permission_wait_age(),
-                    ) {
+                    );
+                    let stop_ignored = activity.in_flight()
+                        && stop_ignored(stopped_map.get(&key).copied(), activity.age());
+                    if hung_turn || stop_ignored {
                         let session_id = cancel_map.get(&key).map(|(_, sid)| sid.clone());
                         warn_force_evicting_hung(
                             &key,
                             session_id.as_deref(),
                             activity.age().as_secs(),
                             self.hung_threshold_secs,
+                            if hung_turn { "hung" } else { "stop ignored" },
                         );
                         // Best-effort session/cancel via the lock-free stdin
                         // handle, detached so a wedged stdin can never block
@@ -1905,6 +1936,7 @@ impl SessionPool {
                         // process group directly or the agent leaks forever (F4).
                         let stdin_handle = cancel_map.get(&key).map(|(stdin, _)| Arc::clone(stdin));
                         let pgid = pgid_map.get(&key).copied();
+                        let still_open = Arc::downgrade(&conn_handle);
                         tokio::spawn(async move {
                             if let (Some(stdin), Some(session_id)) = (stdin_handle, session_id) {
                                 let _ = tokio::time::timeout(
@@ -1927,7 +1959,7 @@ impl SessionPool {
                                 )
                                 .await;
                             }
-                            kill_pgid_after_grace(pgid, || true).await;
+                            kill_pgid_after_grace(pgid, move || still_open.strong_count() > 0).await;
                         });
                         hung.push((key, conn_handle));
                     }
@@ -2124,6 +2156,7 @@ mod tests {
             persisted: HashMap::new(),
             creating: HashMap::new(),
             stopped_at: HashMap::new(),
+            stop_began: HashMap::new(),
             session_workdirs: HashMap::new(),
             session_mcp_servers: HashMap::new(),
             session_meta: HashMap::new(),
@@ -2804,6 +2837,7 @@ mod tests {
                 Some(&format!("sess_{uuid}")),
                 999,
                 600,
+                "hung",
             );
         });
 
@@ -2854,6 +2888,7 @@ mod tests {
             ]),
             creating: HashMap::from([("hung".to_string(), Arc::new(Mutex::new(())))]),
             stopped_at: HashMap::new(),
+            stop_began: HashMap::new(),
             session_workdirs: HashMap::from([("hung".to_string(), "/tmp/ws".to_string())]),
             session_mcp_servers: HashMap::from([(
                 "hung".to_string(),

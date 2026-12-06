@@ -14,6 +14,13 @@ process.env.MONGODB_URI ??= 'mongodb://localhost:27017'
 const client = process.env.TEST_REDIS_URL ? new Redis(process.env.TEST_REDIS_URL) : null
 const commands: string[] = []
 
+// The doubled Redis answers the whole test process, so a turn another suite left
+// running reads its own queue here too. Only this suite's queues are the tick's cost.
+const foreign = (arg: unknown) =>
+  typeof arg === 'string' &&
+  arg.startsWith('atlas:agentrun-pending:') &&
+  !arg.startsWith(`atlas:agentrun-pending:${OWNER}:`)
+
 function recording<T extends object>(target: T): T {
   const proxy: T = new Proxy(target, {
     get: (object, name) => {
@@ -22,7 +29,7 @@ function recording<T extends object>(target: T): T {
       if (typeof name !== 'string' || typeof value !== 'function') return value
 
       return (...args: unknown[]) => {
-        if (name !== 'exec') commands.push(name)
+        if (name !== 'exec' && !args.some(foreign)) commands.push(name)
         const result: unknown = value.apply(object, args)
 
         if (name === 'pipeline' || name === 'multi') return recording(result as object)

@@ -87,6 +87,25 @@ final class AgentStore {
         }
     }
 
+    /// Every chat, all pages of both listings.
+    private func allChats(teamId: String) async throws -> [AgentConversation] {
+        var rows: [AgentConversation] = []
+        for scope in ["mine", "shared"] {
+            var cursor: String?
+            var cursors: Set<String> = []
+            while true {
+                let page = try await NuphosAPI.conversations(
+                    token: token, teamId: teamId, cursor: cursor, limit: 100, scope: scope, channels: true
+                )
+                let seen = Set(rows.map(\.sessionId))
+                rows += page.conversations.filter { !seen.contains($0.sessionId) }
+                guard page.hasMore, let next = page.nextCursor, cursors.insert(next).inserted else { break }
+                cursor = next
+            }
+        }
+        return rows
+    }
+
     /// Kept chats being read because the list showed them changed, one read at a time per chat;
     /// the open chat's own poll replaces its read.
     private var catchUps: [String: Task<Void, Never>] = [:]
@@ -440,6 +459,10 @@ final class AgentStore {
         guard let teamId = selectedTeam?.id, !creatingBot else { return nil }
         creatingBot = true
         defer { creatingBot = false }
+        // `channels` is the first 100 chats and may be a stale read: only the whole listing says there is none.
+        if let chat = try await allChats(teamId: teamId).first(where: { $0.botId == botId }) {
+            return channel(for: chat)
+        }
         let scope = workspaceScope
         let id = try await AgentChatAPI.createBotChannel(token: token, teamId: teamId, botId: botId)
         guard scope == workspaceScope else { return nil }

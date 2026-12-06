@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { cleanUpArchived } from '@/lib/agent/archive-cleanup'
+import { cleanUpArchived, stopArchivedTurns } from '@/lib/agent/archive-cleanup'
 import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
 import { addedCredentialIds, answerCredentialAsks } from '@/lib/agent/credential-asks'
 import {
@@ -172,6 +172,10 @@ agent.patch('/conversations/:sessionId/archive', async (c) => {
 
   if (!moved) throw new AppError(404, 'not_found', 'Conversation not found')
   if (body.archived) await cleanUpArchived(moved.sessionIds)
+  // Only a person's archive stops the turns: an agent that archives its own Task, or the one
+  // above it, is still running the turn that made the call.
+  if (body.archived && !c.get('agentRun') && cliToken?.kind !== 'agent')
+    await stopArchivedTurns(moved.sessionIds)
 
   return c.json({ ok: true, archived: body.archived, ...moved })
 })

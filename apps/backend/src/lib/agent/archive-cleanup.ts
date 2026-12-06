@@ -104,12 +104,8 @@ export async function retryArchivedHomes(): Promise<void> {
 
 const inSessions = (sessionIds?: string[]) => (sessionIds ? { sessionId: { $in: sessionIds } } : {})
 
-/**
- * Removes the Triggers an archive of these Tasks, and of the threads archived
- * with them, queued. Whatever fails here stays queued for the sweep, which also
- * reclaims their homes.
- */
-export async function cleanUpArchived(sessionIds: string[]): Promise<void> {
+/** The Tasks and the threads nested below them, which an archive of the Tasks took along. */
+async function withDescendants(sessionIds: string[]): Promise<string[]> {
   const roots = await agentConversations()
     .find(
       { sessionId: { $in: sessionIds } },
@@ -127,5 +123,38 @@ export async function cleanUpArchived(sessionIds: string[]): Promise<void> {
       })),
     )
   }
-  await retryArchivedTaskTriggers(ids)
+
+  return ids
+}
+
+/**
+ * Removes the Triggers an archive of these Tasks, and of the threads archived
+ * with them, queued. Whatever fails here stays queued for the sweep, which also
+ * reclaims their homes.
+ */
+export async function cleanUpArchived(sessionIds: string[]): Promise<void> {
+  await retryArchivedTaskTriggers(await withDescendants(sessionIds))
+}
+
+/**
+ * An archived Task has no one left to read its turn, so one still running is stopped: the
+ * runtime ends an agent that does not answer the cancel, and its home is reclaimed after.
+ * Only conversations that are archived: a participant hiding a shared Task from their own
+ * view leaves the owner's unarchived, and its turn running. Best effort; a runtime that
+ * cannot be reached is the sweep's.
+ */
+export async function stopArchivedTurns(sessionIds: string[]): Promise<void> {
+  // Lazy so importing the cleanup does not pull in the route graph.
+  const { stopConversationTurn } = await import('@/routes/agent/run-cancel')
+  const conversations = await agentConversations()
+    .find({ sessionId: { $in: await withDescendants(sessionIds) }, archivedAt: { $exists: true } })
+    .toArray()
+
+  await Promise.all(
+    conversations.map(async (conversation) =>
+      stopConversationTurn(conversation).catch((error: unknown) => {
+        logError('agent.archive_stop_turn.failed', error, { session_id: conversation.sessionId })
+      }),
+    ),
+  )
 }

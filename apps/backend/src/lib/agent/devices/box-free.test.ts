@@ -5,9 +5,9 @@ import { useObservability } from '@/lib/test/doubles/observability'
 import { useRedis } from '@/lib/test/doubles/redis'
 
 import { IDLE_PAUSE_MS, assertFreeAllowance, monthStart, vcpuHours } from './box-free'
-import { sweepFreeBoxes } from './box-free-sweep'
+import { deleteUnstartedFreeBoxes, sweepFreeBoxes } from './box-free-sweep'
 
-import type { FreeSweepDeps } from './box-free-sweep'
+import type { FreeDeleteDeps, FreeSweepDeps } from './box-free-sweep'
 
 const events: string[] = []
 
@@ -167,5 +167,122 @@ describe('free Box sweep', () => {
 
     await sweepFreeBoxes(now, d)
     expect(paused).toEqual([])
+  })
+})
+
+function deleteDeps(over: Partial<FreeDeleteDeps> = {}) {
+  const deleted: string[] = []
+  const windows: [string, number, number][] = []
+
+  return {
+    deleted,
+    windows,
+    deps: {
+      created: () =>
+        Promise.resolve([
+          { teamId: 'unused', userId: 'u1', deviceId: 'unused-box' },
+          { teamId: 'ran', userId: 'u2', deviceId: 'ran-box' },
+          { teamId: 'paid', userId: 'u3', deviceId: 'paid-box' },
+          { teamId: 'starting', userId: 'u4', deviceId: 'starting-box' },
+        ]),
+      subscribed: () => Promise.resolve(new Set(['paid'])),
+      // Started on its own outside Nuphos, so no sample shows it yet.
+      running: () =>
+        Promise.resolve([{ teamId: 'starting', userId: 'u4', deviceId: 'starting-box' }]),
+      ranVcpuHours: (teamId: string, from: number, to: number) => {
+        windows.push([teamId, from, to])
+
+        return Promise.resolve(teamId === 'ran' ? 0.5 : 0)
+      },
+      delete: (_userId: string, deviceId: string) => {
+        deleted.push(deviceId)
+
+        return Promise.resolve()
+      },
+      ...over,
+    } satisfies FreeDeleteDeps,
+  }
+}
+
+describe('free Box deletion', () => {
+  beforeEach(() => {
+    config.box.freeDeleteAfterDays = 7
+  })
+
+  afterEach(() => {
+    delete config.box.freeDeleteAfterDays
+  })
+
+  test('deletes only a free Box that has not run in the window and is not running', async () => {
+    const { deps: d, deleted, windows } = deleteDeps()
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(deleted).toEqual(['unused-box'])
+    expect(events).toEqual(['agent.box.free_deleted'])
+    expect(windows).toEqual([
+      ['unused', now - 7 * 86_400_000, now],
+      ['ran', now - 7 * 86_400_000, now],
+    ])
+  })
+
+  test('lists only Boxes created before the window', async () => {
+    let before: Date | undefined
+    const { deps: d } = deleteDeps({
+      created: (cutoff) => {
+        before = cutoff
+
+        return Promise.resolve([])
+      },
+    })
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(before?.toISOString()).toBe('2026-11-11T12:00:00.000Z')
+  })
+
+  test('deletes at most 10 Boxes a run, in the order listed', async () => {
+    const boxes = Array.from({ length: 12 }, (_, i) => ({
+      teamId: `t${String(i)}`,
+      userId: 'u',
+      deviceId: `box-${String(i)}`,
+    }))
+    const { deps: d, deleted } = deleteDeps({
+      created: () => Promise.resolve(boxes),
+      ranVcpuHours: () => Promise.resolve(0),
+    })
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(deleted).toEqual(boxes.slice(0, 10).map((box) => box.deviceId))
+  })
+
+  test('two replicas at once delete a Box once', async () => {
+    const { deps: d, deleted } = deleteDeps()
+
+    await Promise.all([deleteUnstartedFreeBoxes(now, d), deleteUnstartedFreeBoxes(now, d)])
+    expect(deleted).toEqual(['unused-box'])
+  })
+
+  test('deletes nothing unless the deployment sets the days', async () => {
+    delete config.box.freeDeleteAfterDays
+    const { deps: d, deleted } = deleteDeps()
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(deleted).toEqual([])
+  })
+
+  test('a failed delete is logged and the rest go on', async () => {
+    const { deps: d } = deleteDeps({
+      created: () =>
+        Promise.resolve([
+          { teamId: 'a', userId: 'u1', deviceId: 'a-box' },
+          { teamId: 'b', userId: 'u2', deviceId: 'b-box' },
+        ]),
+      subscribed: () => Promise.resolve(new Set()),
+      running: () => Promise.resolve([]),
+      delete: (_userId: string, deviceId: string) =>
+        deviceId === 'a-box' ? Promise.reject(new Error('still pausing')) : Promise.resolve(),
+    })
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(events).toEqual(['agent.box.free_delete_failed', 'agent.box.free_deleted'])
   })
 })

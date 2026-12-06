@@ -21,7 +21,7 @@ final class ChatSession {
     private(set) var transportStreaming = false
     /// Status line under the reply while nothing renderable has arrived.
     private(set) var phaseLabel: String?
-    private(set) var error: String?
+    var error: String?
     private(set) var queued: [String] = []
     private(set) var isOwner = false
     /// The owner, or a teammate invited to manage: may switch the mode and the
