@@ -694,6 +694,9 @@ class ChatSession(
 
     fun clearRejectedSubmission() { rejectedSubmission = null }
 
+    /** Sends the rejected message again, with the id it had. */
+    fun retryRejected() { rejectedSubmission?.let { sendPrepared(it) } }
+
     fun removeQueued(index: Int) {
         if (!permissions.writable || (index == 0 && (steeringPending || steeringUnconfirmed))) return
         if (index in queued.indices) queued = queued.toMutableList().also { it.removeAt(index) }
