@@ -192,6 +192,8 @@ private final class ShareModel {
     var sent = false
     var failed = false
     var ready: Bool { loaded && store != nil && error == nil }
+    /// Not while the Bot list is open: the chosen Bot's name is off screen.
+    var canSend: Bool { bot != nil && !picking && sending == nil && !sent }
 
     /// The viewer's Bots, the ones whose chats were active last first.
     var bots: [AgentConversation] {
@@ -225,7 +227,7 @@ private final class ShareModel {
     }
 
     func send() {
-        guard let store, let bot, sending == nil, !sent else { return }
+        guard let store, let bot, canSend else { return }
         failed = false
         let body = [note.trimmingCharacters(in: .whitespacesAndNewlines), text].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let submission = ComposerSubmission(text: body, attachments: attachments)
@@ -415,7 +417,7 @@ private struct ShareSheet: View {
     /// What is shared, the note and Send, in one card above the keyboard.
     private var card: some View {
         let shape = RoundedRectangle(cornerRadius: 24)
-        let canSend = model.bot != nil && model.sending == nil
+        let canSend = model.canSend
         return VStack(spacing: 6) {
             HStack(spacing: 12) {
                 thumbnail
