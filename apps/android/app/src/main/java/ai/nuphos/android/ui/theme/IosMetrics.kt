@@ -17,6 +17,8 @@ object NuphosRadius {
  * iOS reads the same sizes instead of the nearest Material role.
  */
 object IosText {
+    /** `.body`: 17. */
+    val body = TextStyle(fontSize = 17.sp, lineHeight = 22.sp)
     /** `.headline`: 17 semibold. */
     val headline = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
     /** `.subheadline`: 15. */
