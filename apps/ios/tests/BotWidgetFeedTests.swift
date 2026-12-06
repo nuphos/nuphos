@@ -59,7 +59,9 @@ enum BotWidgetFeedTests {
 
         // What the timeline shows: the server's list over a stale file, the file only when the list fails or nobody is signed in.
         let staleFile = BotWidgetSnapshot(bots: stale)
-        let shown = await BotWidgetFeed.snapshot(session: session, get: { _ in Data(#"{"conversations":[{"sessionId":"ada","title":"Ada","avatar":"05-rembrandt","activitySeq":2,"readSeq":1}]}"#.utf8) }, file: { staleFile })
+        let shown = await BotWidgetFeed.snapshot(session: session, get: { request in
+            Data((request.url!.query!.contains("bots=true") ? #"{"conversations":[{"sessionId":"ada","title":"Ada","avatar":"05-rembrandt","activitySeq":2,"readSeq":1}]}"# : #"{"conversations":[]}"#).utf8)
+        }, file: { staleFile })
         precondition(shown?.bots.first?.state == .unread, "the widget showed a stale snapshot: \(String(describing: shown?.bots.first?.state))")
         let offline = await BotWidgetFeed.snapshot(session: session, get: { _ in nil }, file: { staleFile })
         precondition(offline == staleFile)
