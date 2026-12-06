@@ -106,7 +106,7 @@ final class AgentStore {
     }
 
     /// Kept chats being read because the list showed them changed, one read at a time per chat.
-    /// Opening one leaves its read running, and its poll starts when that read ends.
+    /// Opening one leaves its read running: a read that lands after a newer one is dropped.
     private var catchUps: [String: Task<Void, Never>] = [:]
     /// The chat `poll` reads, which needs no read from the list.
     private var polledChannel: String?
@@ -137,9 +137,7 @@ final class AgentStore {
     func poll(_ channel: ChannelSession?) {
         channelPoll?.cancel()
         polledChannel = channel?.channelId
-        // The read the list started for this chat finishes first, so an older response never lands over the poll's.
-        let pending = polledChannel.flatMap { catchUps[$0] }
-        channelPoll = channel.map { channel in Task { await pending?.value; await channel.poll() } }
+        channelPoll = channel.map { channel in Task { await channel.poll() } }
     }
 
     /// Follows `session` alone, or nothing when no conversation is open. The one
