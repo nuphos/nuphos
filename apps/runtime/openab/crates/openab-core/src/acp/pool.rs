@@ -2065,9 +2065,15 @@ mod tests {
             .unwrap();
         let pgid = child.id() as i32;
         kill_pgid_after_grace(Some(pgid), || false).await;
+        // Real time: a killed child needs a moment to become waitable, and tokio's clock is paused.
+        std::thread::sleep(std::time::Duration::from_millis(300));
         assert!(child.try_wait().unwrap().is_none(), "the group was signalled");
         kill_pgid_after_grace(Some(pgid), || true).await;
-        child.wait().unwrap();
+        assert_eq!(
+            std::os::unix::process::ExitStatusExt::signal(&child.wait().unwrap()),
+            Some(libc::SIGTERM),
+            "the group was not killed"
+        );
     }
 
     use super::{
