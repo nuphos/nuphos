@@ -139,11 +139,14 @@ export function BotDetailsPanel({
   credentials,
   runtime,
   asked,
+  readable = true,
 }: {
   teamId: string
   bot: string
   /** Changes each time a post names this Bot: the details open once the width is measured. */
   asked?: object
+  /** False where the server hides the Bot's own settings from the viewer: a group chat's other members. */
+  readable?: boolean
   title: string
   agents: ChannelAgent[]
   loading: boolean
@@ -162,7 +165,7 @@ export function BotDetailsPanel({
 }) {
   const frameRef = useRef<HTMLSpanElement>(null)
   const narrow = useNoRoomBeside(frameRef, useChatSummaryDocked(usePaneId()))
-  const bypassControl = useBypassControl(bot)
+  const bypassControl = useBypassControl(readable ? bot : undefined)
   const inputQueue = useSessionInputRequests(bot, teamId)
   // The sidebar's row of the Bot stands in until the chat loads.
   const listed = useAgentSessions(teamId).data?.find((row) => row.sessionId === bot)
@@ -244,6 +247,7 @@ export function BotDetailsPanel({
               runtime={runtime}
               listed={listed}
               owned={owned}
+              readable={readable}
             />
           </>
         }

@@ -30,7 +30,7 @@ export function GroupBotDetails({
   const owned = ownsBot(teamId, bot, user.id, agents)
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   const runtime = useBotRuntimeControl(teamId, bot, owned, user, refresh, { agents })
-  const credentials = useBotCredentials(teamId, bot)
+  const credentials = useBotCredentials(teamId, owned ? bot : undefined)
 
   if (!bot) return null
 
@@ -41,6 +41,7 @@ export function GroupBotDetails({
       teamId={teamId}
       bot={bot}
       asked={named}
+      readable={owned}
       title={agents.find((agent) => agent.sessionId === bot)?.title ?? ''}
       agents={agents}
       loading={false}
