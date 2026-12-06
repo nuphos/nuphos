@@ -31,8 +31,8 @@
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Nouveau Bot</string>
-    <string name="chats_first_bot_title">Commencez par votre premier Bot</string>
-    <string name="chats_first_bot_body">Un visage familier pour le travail au long cours. Choisissez un nom et invitez votre équipe.</string>
+    <string name="chats_empty_title">Aucun Bot pour l’instant</string>
+    <string name="chats_empty_body">Un Bot est un coéquipier avec qui vous discutez et à qui vous confiez du travail. Touchez + pour créer le premier.</string>
     <string name="chats_archive_bot">Archiver le Bot</string>
     <string name="chats_more_actions">Plus d’actions</string>
     <string name="chats_is_typing">%1$s écrit</string>

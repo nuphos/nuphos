@@ -553,14 +553,18 @@ class HomeNavigationFixtureDeviceTest {
         }
     }
 
-    @Test fun emptyBotsTabSaysWhatABotIsAndOffersTheFirstOne() {
+    /** As iOS's: the empty Bots tab says what a Bot is, and the top bar's "+" makes the first one. */
+    @Test fun emptyBotsTabSaysWhatABotIsAndPointsAtCreate() {
         render()
         select("chats")
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
-        waitText(app.getString(R.string.chats_first_bot_title))
+        waitText(app.getString(R.string.chats_empty_title))
+        compose.onNodeWithText(app.getString(R.string.chats_empty_body)).assertIsDisplayed()
         shot("bots-empty")
-        compose.onNodeWithText(app.getString(R.string.chats_new_bot)).assertIsEnabled().performClick()
-        compose.onNodeWithText(app.getString(R.string.chats_new_bot_name)).assertIsDisplayed()
+        compose.onAllNodesWithText(app.getString(R.string.chats_new_bot)).assertCountEquals(0)
+        compose.onNodeWithTag("home-create").assertIsEnabled().performClick()
+        compose.onNodeWithText(app.getString(R.string.home_toolbar_new_bot)).assertIsEnabled().performClick()
+        reach("New Bot did not open") { compose.onAllNodesWithText(app.getString(R.string.chats_new_bot_name)) }
         noWrites()
     }
 
@@ -905,7 +909,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithTag("new-task-cancel").performClick()
         compose.onNodeWithTag("new-task-sheet").assertDoesNotExist()
 
-        // Inbox keeps the menu, with both. (The empty Bots tab has a New Bot button of its own.)
+        // Inbox keeps the menu, with both.
         select("inbox")
         compose.onNodeWithTag("home-create").performClick()
         reach("Create on Inbox offers no New Task") { compose.onAllNodesWithText(newTask) }

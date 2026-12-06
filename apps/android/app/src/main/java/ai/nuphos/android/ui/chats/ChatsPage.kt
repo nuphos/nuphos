@@ -10,10 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,8 +58,7 @@ internal fun AgentConversation.hasUnreadPosts(): Boolean = with(Unread) { unread
 /** Chats where people and agents talk, and each Bot without a chat yet, as on iOS and Desktop. */
 @Composable
 internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null,
-    active: Boolean = true, showCreateButton: Boolean = true,
-    onNewBot: (() -> Unit)? = null) {
+    active: Boolean = true) {
     val store = LocalAgentStore.current
     val team = store.selectedTeam?.id
     val scope = rememberCoroutineScope()
@@ -97,7 +94,6 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
             pinRetry?.let { (row, pinned) -> pin(row, pinned) }
         }) { Text(stringResource(R.string.try_again)) } },
     )
-    var showNewBot by rememberSaveable { mutableStateOf(false) }
     var botArchiveTarget by remember(team, store.workspaceRevision) { mutableStateOf<String?>(null) }
     botArchiveTarget?.let { ai.nuphos.android.ui.agent.ArchiveBotDialog(store, it) { botArchiveTarget = null } }
     ai.nuphos.android.ui.agent.BotArchiveIssueDialog(store)
@@ -128,9 +124,8 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     // Like iOS, no "+" either: a Bot would have nothing to run on.
     else if (!store.channelsLoaded && store.botsList.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
-    // Without the list's "+", an empty workspace says what a Bot is and offers the first one, as Desktop does.
-    } else if (!showCreateButton && rows.isEmpty() && store.pins.isEmpty()) BotsEmptyState(onNewBot)
-    // With the "+", Bots always lists, so it can make the first one.
+    // As iOS's: an empty workspace says what a Bot is, and the top bar's "+" makes the first one.
+    } else if (rows.isEmpty() && store.pins.isEmpty()) BotsEmptyState()
     else LazyColumn(Modifier.fillMaxSize().testTag("chats-list")) {
         if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
             PinShelf(store.pins, status = { pinStatus(it, store.bots + store.conversations) }, enabled = !store.savingPins,
@@ -138,15 +133,6 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                     if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
                     else openBot(row.sessionId)
                 }, onUnpin = { pin(it, false) })
-        }
-        if (showCreateButton) item(key = "bots-header") {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.chats_bots), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                IconButton(onClick = { showNewBot = true }, enabled = !store.creatingBot) {
-                    Icon(Icons.Outlined.Add, stringResource(R.string.chats_new_bot))
-                }
-            }
         }
         items(rows, key = { it.sessionId }) { row ->
             val botId = if (row.isChannel) row.botId else row.sessionId
@@ -161,7 +147,6 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     }
     SnackbarHost(notices, Modifier.align(Alignment.BottomCenter))
     }
-    if (showNewBot && showCreateButton) CreateBotDialog(nav) { showNewBot = false }
 }
 
 @Composable
@@ -246,7 +231,7 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
  * colour, a title3 title and a callout message 16dp apart, on the page's canvas.
  */
 @Composable
-private fun BotsEmptyState(onNewBot: (() -> Unit)?) {
+private fun BotsEmptyState() {
     val heading = MaterialTheme.colorScheme.onSurface
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp).testTag("bots.empty"),
@@ -254,13 +239,11 @@ private fun BotsEmptyState(onNewBot: (() -> Unit)?) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(painterResource(R.drawable.home_tab_bots), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(R.string.chats_first_bot_title), Modifier.widthIn(max = 400.dp), color = heading,
+        Text(stringResource(R.string.chats_empty_title), Modifier.widthIn(max = 400.dp), color = heading,
             fontSize = 20.sp, lineHeight = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Text(stringResource(R.string.chats_first_bot_body), Modifier.widthIn(max = 400.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(stringResource(R.string.chats_empty_body), Modifier.widthIn(max = 400.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 16.sp, lineHeight = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        // Android keeps its button: iOS points at the top bar's "+" in the message instead.
-        if (onNewBot != null) Button(onClick = onNewBot) { Text(stringResource(R.string.chats_new_bot)) }
     }
 }
 

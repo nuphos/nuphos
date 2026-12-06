@@ -411,8 +411,6 @@ private fun BotRuntimeCard(session: ChannelSession, bot: ai.nuphos.android.sessi
             onClick = if (owns) onSwitchAgent else null, tag = "bot-details-runtime")
         BotRuntimeRow({ Icon(Icons.Outlined.Memory, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }, stringResource(R.string.composer_model),
             models?.config?.modelTitle ?: "", onClick = models?.let { { showModel = true } }, tag = "bot-details-model")
-        if (bot.loaded && !bot.isOwner) Text(stringResource(R.string.chat_bot_settings_owner_only),
-            style = IosText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -501,9 +499,11 @@ private fun BotRuntimeRow(icon: @Composable () -> Unit, label: String, value: St
     ) {
         icon()
         Text(label, style = IosText.subheadline.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
-        // The value takes the rest of the row and wraps, so a long runtime name is read in full.
+        // iOS's Spacer(minLength: 8) between the two, then the value on one line, cut short at its end.
+        Spacer(Modifier.width(8.dp))
         Text(value, style = IosText.subheadline, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onClick != null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
