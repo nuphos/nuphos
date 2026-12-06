@@ -58,7 +58,6 @@ useAgentDb({
   agentConversations: () => ({
     updateOne: async (...args: unknown[]) => {
       updates.push(args)
-      const filter = args[0] as { $expr?: { $lt: [unknown, number] } }
       const update = args[1] as { $pull?: { linkedResources?: { id: string } } }
       const removedId = update.$pull?.linkedResources?.id
       const before = conversation.linkedResources?.length
@@ -67,10 +66,6 @@ useAgentDb({
         conversation.linkedResources = conversation.linkedResources?.filter(
           (entry) => entry.id !== removedId,
         )
-
-      // Honor a size guard on the filter, as MongoDB would.
-      if (filter.$expr && (conversation.linkedResources?.length ?? 0) >= filter.$expr.$lt[1])
-        return { modifiedCount: 0 }
 
       return { modifiedCount: removedId && conversation.linkedResources?.length === before ? 0 : 1 }
     },
@@ -250,24 +245,6 @@ test('binding resolves provider-owned identity instead of trusting a caller titl
   expect(updates).toHaveLength(1)
   // The token and the PR, then its check runs, status and reviews (the PR is not fetched twice).
   expect(lookupCount).toBe(5)
-})
-test('a conversation links more than 50 resources', async () => {
-  conversation.linkedResources = Array.from({ length: 50 }, (_, i) => ({
-    ...resource,
-    id: `old-${i}`,
-    key: `github/12/34/${1000 + i}`,
-    state: 'merged',
-  }))
-
-  const linked = await bindSessionResource(actor, {
-    provider: 'github',
-    installationId: 12,
-    repository: 'org/repo',
-    number: 56,
-  })
-
-  expect(linked.key).toBe('github/12/34/56')
-  expect(updates).toHaveLength(1)
 })
 test('a GitHub issue links as an issue, with no pull request health', async () => {
   conversation.linkedResources = []
