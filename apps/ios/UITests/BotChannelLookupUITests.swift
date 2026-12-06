@@ -7,6 +7,8 @@ final class BotChannelLookupUITests: XCTestCase {
     private var live: URL!
     private var responses: [String: Any] = [:]
     private var app: XCUIApplication!
+    private var botName = "Ada"
+    private var typeSize: String?
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -52,7 +54,7 @@ final class BotChannelLookupUITests: XCTestCase {
             messages: [Self.message("post-1", text: "Ada's earlier chat message", role: "user")])]
         try write()
         launch()
-        let row = app.staticTexts["Ada"].firstMatch
+        let row = app.staticTexts[botName].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(label("earlier chat message").waitForExistence(timeout: 10),
@@ -67,7 +69,7 @@ final class BotChannelLookupUITests: XCTestCase {
         responses["GET /agent/conversations/chat-ada"] = ["status": 200, "body": Self.detail(messages: [])]
         try write()
         launch()
-        let row = app.staticTexts["Ada"].firstMatch
+        let row = app.staticTexts[botName].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(app.otherElements["chat.empty"].waitForExistence(timeout: 10))
@@ -77,6 +79,24 @@ final class BotChannelLookupUITests: XCTestCase {
         history.tap()
         XCTAssertTrue(label("Earlier work in the Task").waitForExistence(timeout: 10),
                       "The Bot's Task did not open")
+    }
+
+    /// A long Bot name at a large text size wraps; the entry stays one tappable row with its chevron on screen.
+    func testHistoryEntryWithLongNameAtLargeTextKeepsItsChevron() throws {
+        botName = "Ada Lovelace, Analytical Engine Assistant"
+        typeSize = "UICTContentSizeCategoryAccessibilityL"
+        try edit("GET /agent/conversations?kind=channel") { $0.append(Self.chat(messages: 0)) }
+        responses["GET /agent/conversations/chat-ada"] = ["status": 200, "body": Self.detail(messages: [])]
+        try write()
+        launch()
+        let row = app.staticTexts[botName].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        let history = app.buttons["chat.empty.history"]
+        XCTAssertTrue(history.waitForExistence(timeout: 10), "No way to the Bot's earlier history")
+        shot("empty-chat-history-entry-long-name-large-text")
+        XCTAssertGreaterThanOrEqual(history.frame.height, 44)
+        XCTAssertLessThanOrEqual(history.frame.maxX, app.windows.firstMatch.frame.maxX, "The entry runs off screen")
     }
 
     // MARK: - Fixture
@@ -96,6 +116,7 @@ final class BotChannelLookupUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        if let typeSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", typeSize] }
         app.launch()
     }
 
@@ -141,6 +162,8 @@ final class BotChannelLookupUITests: XCTestCase {
     }
 
     private func write() throws {
-        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
+        let data = try JSONSerialization.data(withJSONObject: responses)
+        let named = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"Ada\"", with: "\"\(botName)\"")
+        try Data(named.utf8).write(to: live, options: .atomic)
     }
 }

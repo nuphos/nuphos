@@ -355,7 +355,13 @@ struct ChannelView: View {
                         if let bot = channel.botId, canOpenTask,
                            store.bots.first(where: { $0.sessionId == bot })?.messageCount ?? 0 > 0 {
                             Button { open(bot, title: channel.title) } label: {
-                                Label("See earlier messages with \(channel.title)", image: "lucide-clipboard-list")
+                                HStack(spacing: 8) {
+                                    Label("See earlier messages with \(channel.title)", image: "lucide-clipboard-list")
+                                    Spacer(minLength: 8)
+                                    LucideIcon(systemName: "chevron.right")
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                             }
                             .accessibilityIdentifier("chat.empty.history")
                         }
