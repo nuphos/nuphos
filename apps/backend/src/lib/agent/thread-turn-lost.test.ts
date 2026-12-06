@@ -67,7 +67,14 @@ useDb({
     }),
   })) as unknown as typeof dbActual.db,
 })
+// What Nuphos wrote into a conversation.
+const appended: { sessionId: string; text: string }[] = []
+
 useAgentDb({
+  appendConversationMessages: async ({ sessionId, messages }) => {
+    for (const message of messages)
+      appended.push({ sessionId, text: JSON.stringify(message.parts) })
+  },
   agentMessages: () => ({ findOne: async () => null, find: () => ({ toArray: async () => [] }) }),
   getConversationBySessionId: async (id) => ({ ...conversation, sessionId: id }),
   getConversationWithMessages: async (id) => ({
@@ -94,6 +101,7 @@ const settle = () => Bun.sleep(10)
 beforeEach(() => {
   runs.length = 0
   reopened.length = 0
+  appended.length = 0
   released = 0
   finishReasons = ['connection-lost', 'stop']
   installTurnRunner({
@@ -161,6 +169,8 @@ test('an answer whose turn a runtime restart cut off keeps its question answered
 
   expect(reopened).toHaveLength(0)
   expect(runs.map((run) => run.sessionId)).toEqual(['child'])
+  // Not silently gone: the conversation says its turn was cut off.
+  expect(appended).toEqual([{ sessionId: 'child', text: expect.stringContaining('was cut off') }])
 })
 
 // #5370: a Trigger's fire has nobody to read a cut-off notice, so it was just gone.

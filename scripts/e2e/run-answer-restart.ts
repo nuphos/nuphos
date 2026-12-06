@@ -98,6 +98,14 @@ try {
 
   console.log(`${reopened ? 'FAIL' : 'PASS'} the answered question stays answered`)
   if (reopened) failed = true
+  // The turn is gone, and the conversation says so rather than going quiet.
+  const said = await mongo
+    .db('nuphos_e2e')
+    .collection('agent_messages')
+    .countDocuments({ sessionId: id, 'parts.text': { $regex: 'was cut off' } })
+
+  console.log(`${said ? 'PASS' : 'FAIL'} the conversation says the answer's turn was cut off`)
+  if (!said) failed = true
   await mongo.close()
 } catch (error) {
   console.error(error)
