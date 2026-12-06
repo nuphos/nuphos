@@ -76,6 +76,7 @@
     <string name="onboarding_claim_detail_offer">上面的 OpenCode 已經就緒，Bot 可以馬上開始。你也可以隨時連接自己的電腦。</string>
     <string name="onboarding_claim_detail_claimed">正在打開你的電腦…</string>
     <string name="onboarding_claim_detail_starting">在它啟動時，為你的第一個 Bot 選一張臉。</string>
+    <string name="onboarding_claim_detail_slow">你現在可以繼續，電腦會在背景繼續啟動。</string>
     <string name="onboarding_claim_detail_ready">接下來，給你的第一個 Bot 取個名字。</string>
     <string name="onboarding_claim_detail_naming">你可以隨時改它的臉和名字。</string>
     <string name="onboarding_claim_detail_created">你的第一個 Bot 已在電腦上，可以開始工作。</string>
@@ -96,6 +97,7 @@
     <string name="onboarding_claim_check_allocating">正在分配你的電腦</string>
     <string name="onboarding_claim_check_installing">正在安裝 OpenCode</string>
     <string name="onboarding_claim_check_connecting">正在連接 Nuphos</string>
+    <string name="onboarding_claim_slow">比平常久一些</string>
     <string name="onboarding_claim_ready">就緒</string>
     <string name="onboarding_claim_instabox_body">InstaBox 負責運行這些電腦。你的 Nuphos 電腦就是其中一台，所以 Bot 把檔案和工具放在同一個地方，手機上鎖後也會繼續工作。</string>
     <string name="onboarding_claim_instabox_visit">前往 instabox.sh</string>

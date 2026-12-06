@@ -71,6 +71,7 @@
     <string name="onboarding_claim_detail_offer">OpenCode พร้อมแล้ว บอทจึงเริ่มได้ทันที และคุณเชื่อมต่อคอมพิวเตอร์ของตัวเองได้ทุกเมื่อ</string>
     <string name="onboarding_claim_detail_claimed">กำลังเปิดคอมพิวเตอร์ของคุณ…</string>
     <string name="onboarding_claim_detail_starting">ระหว่างที่เริ่มทำงาน เลือกใบหน้าให้บอทตัวแรก</string>
+    <string name="onboarding_claim_detail_slow">คุณดำเนินการต่อได้เลย คอมพิวเตอร์ของคุณจะเริ่มทำงานต่อในเบื้องหลัง</string>
     <string name="onboarding_claim_detail_ready">ต่อไป ตั้งชื่อบอทตัวแรก</string>
     <string name="onboarding_claim_detail_naming">เปลี่ยนใบหน้าและชื่อได้ทุกเมื่อ</string>
     <string name="onboarding_claim_detail_created">บอทตัวแรกอยู่บนคอมพิวเตอร์ พร้อมทำงานแล้ว</string>
@@ -91,6 +92,7 @@
     <string name="onboarding_claim_check_allocating">กำลังจัดสรรคอมพิวเตอร์ของคุณ</string>
     <string name="onboarding_claim_check_installing">กำลังติดตั้ง OpenCode</string>
     <string name="onboarding_claim_check_connecting">กำลังเชื่อมต่อกับ Nuphos</string>
+    <string name="onboarding_claim_slow">ใช้เวลานานกว่าปกติ</string>
     <string name="onboarding_claim_ready">พร้อม</string>
     <string name="onboarding_claim_instabox_body">InstaBox เปิดคอมพิวเตอร์ให้ใช้งาน คอมพิวเตอร์ Nuphos ของคุณก็เป็นหนึ่งในนั้น บอทจึงเก็บไฟล์และเครื่องมือไว้ที่เดียว และทำงานต่อแม้โทรศัพท์จะล็อก</string>
     <string name="onboarding_claim_instabox_visit">ไปที่ instabox.sh</string>
