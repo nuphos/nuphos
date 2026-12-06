@@ -181,6 +181,25 @@ test('a Trigger fire a runtime restart cut off goes back to the queue', async ()
   expect((await listPendingUserMessages('owner', 'child')).map((m) => m.id)).toEqual(['fire'])
 })
 
+// #6001: sending a fire that already ran a tool again would run that tool a second time.
+test('a Trigger fire that ran a tool before the restart is not queued again', async () => {
+  attach(true, 'idle')
+  finishReasons = ['connection-lost-after-tools']
+  await (
+    await startConversationTurn(
+      { ...data, messageId: 'fire' },
+      { ...conversation, sessionId: 'child' },
+      'Nightly check',
+      'agent.resource',
+      systemSender('trigger:0123456789abcdef01234567', 'Nightly check'),
+    )
+  ).run
+  await settle()
+
+  expect(runs.map((run) => run.sessionId)).toEqual(['child'])
+  expect(await listPendingUserMessages('owner', 'child')).toEqual([])
+})
+
 // A child Task whose runtime never got back on stopped, and its parent never heard.
 test('a thread turn whose runtime could not be reached again tells its sender, once', async () => {
   attach(Promise.reject(new Error('Failed to connect')))

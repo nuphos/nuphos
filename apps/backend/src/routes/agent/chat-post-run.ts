@@ -254,7 +254,7 @@ export function launchAcceptedChatTurn(args: {
       })
 
       // Not awaited: it waits for the computer to come back, which may be never.
-      if (outcome === 'connection-lost')
+      if (outcome?.startsWith('connection-lost'))
         void noteLostTurn({ userId: run.userId, teamId, targetSessionId: sessionId })
       chatSpan.end()
     } catch (err) {

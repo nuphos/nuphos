@@ -236,6 +236,25 @@ export async function recordFiresRan(messages: readonly Delivered[]): Promise<vo
     await recordTriggerRan(id)
 }
 
+/**
+ * The fires among the messages of a turn that a restart cut off after a tool ran. The turn ran,
+ * so `recordFiresRan` counted it, but it is not run again: a dropped fire the owner hears of once
+ * and the next good run clears.
+ */
+export async function recordFiresDropped(messages: readonly Delivered[]): Promise<void> {
+  for (const message of messages) {
+    const id = triggerIdOf(message)
+
+    if (!id) continue
+    try {
+      await recordDroppedFire(id, new Date(message.receivedAt))
+    } catch (err) {
+      // The requeue of the rest of the batch must not wait on one failed write.
+      logError('agent.trigger.dropped_fire_record_failed', err, { trigger_id: id })
+    }
+  }
+}
+
 let sweepTimer: ReturnType<typeof setInterval> | undefined
 let sweeping = false
 
