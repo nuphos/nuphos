@@ -643,6 +643,8 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
     val clipboard = LocalClipboardManager.current
     val canReply = !session.readOnly && !post.sending
     val selectText = stringResource(R.string.chats_select_text)
+    // Swiping the post sideways replies to it too, as iOS (ChannelView.swift:448, 477); not while its words are being selected.
+    SwipeToReply(enabled = canReply && !selecting, onReply = { session.reply(post) }) {
     // The other side keeps 48 free, as iOS (ChannelView.swift:674-704); the row's width is the bubble's limit.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (mine) Spacer(Modifier.width(48.dp))
@@ -715,6 +717,7 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
         }
         if (!mine) Spacer(Modifier.width(48.dp))
+    }
     }
 }
 
