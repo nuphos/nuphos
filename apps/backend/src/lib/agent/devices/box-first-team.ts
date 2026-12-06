@@ -68,8 +68,8 @@ export async function reissueFreeBox(
   try {
     if (!(await claimRun(`agent:free-box-reissue:${userId}`, REISSUE_EVERY_MS))) return
     if ((await deps.ownPlan(teamId)) || (await deps.computers(userId, teamId))) return
-    logEvent('info', 'agent.box.free_reissued', { user_id: userId, team_id: teamId })
     await deps.create(userId, teamId, 'Computer 1')
+    logEvent('info', 'agent.box.free_reissued', { user_id: userId, team_id: teamId })
   } catch (error) {
     logError('agent.box.free_reissue_failed', error, { user_id: userId, team_id: teamId })
   }
