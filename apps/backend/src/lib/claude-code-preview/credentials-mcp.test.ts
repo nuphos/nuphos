@@ -288,6 +288,12 @@ describe('credentialsMcpTools', () => {
     expect(fetched.isError).toBe(true)
     // The error carries the listing's hint, which names the card to ask for.
     expect(fetched.content[0]).toMatchObject({ text: expect.stringContaining(gcp.hint) })
+
+    // A pair the team has not connected at all keeps the generic message.
+    const unknown = await tools.get_credential!({ provider: 'gcp', id: 'nope' })
+
+    expect(unknown.isError).toBe(true)
+    expect(unknown.content[0]).toMatchObject({ text: expect.stringContaining('list_credentials') })
     listing.unselected = []
   })
 
