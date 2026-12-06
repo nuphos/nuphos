@@ -201,11 +201,9 @@ test('a post shows its reactions under the bubble, apart from any answer', () =>
       at={0}
       first
       fresh={false}
-      ownAgent
       viewerId="viewer"
       teamId="t"
       links={{ channelId: 'c', renderLink: (_, children) => children }}
-      onOpenSession={() => {}}
     />,
   )
 
