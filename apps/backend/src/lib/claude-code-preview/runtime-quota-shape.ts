@@ -115,16 +115,20 @@ export function unavailable(
 }
 
 /** Whether an agent's usage is used up, and when the latest used-up window resets.
- *  Antigravity keeps one quota per model family, so a `model` is run out only by its own:
- *  the `3p-` windows are the third-party models', the rest are Gemini's. */
+ *  Antigravity keeps one quota per model family, so a `model` of a known family is run out
+ *  only by its own windows (the `3p-` ones are Claude and GPT's, the rest Gemini's).
+ *  A model of no known family counts every window. */
 export function usedUp(
   quota: RuntimeQuota | undefined,
-  model?: string,
+  model = '',
 ): { resetsAt?: string } | undefined {
   if (quota?.onCredits) return undefined
-  const family = /gemini/iu.test(model ?? '') ? 'gemini' : '3p'
+  const gemini = /gemini/iu.test(model)
+  const thirdParty = /claude|gpt/iu.test(model)
   const own = (window: RuntimeQuotaWindow) =>
-    quota?.provider !== 'antigravity' || !model || window.id.startsWith('3p-') === (family === '3p')
+    quota?.provider !== 'antigravity' ||
+    gemini === thirdParty ||
+    window.id.startsWith('3p-') === thirdParty
   const spent = (quota?.windows ?? []).filter((window) => window.usedPercent >= 100 && own(window))
 
   if (spent.length === 0) return undefined

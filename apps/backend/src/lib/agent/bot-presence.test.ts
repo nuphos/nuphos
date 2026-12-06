@@ -203,8 +203,18 @@ describe('an Antigravity Bot with one model family used up', () => {
     expect(await botOn('gemini-3-pro')).toEqual({ state: 'online' })
   })
 
-  test('on a Claude model is out of usage, with when it comes back', async () => {
-    expect(await botOn('claude-sonnet-4-5')).toEqual({
+  test('on a Claude or GPT model is out of usage, with when it comes back', async () => {
+    for (const model of ['claude-sonnet-4-5', 'gpt-oss-120b']) {
+      expect(await botOn(model)).toEqual({
+        state: 'offline',
+        reason: 'usage_limit',
+        resetsAt: RESETS,
+      })
+    }
+  })
+
+  test('on a model of no known family counts every window', async () => {
+    expect(await botOn('some-new-model')).toEqual({
       state: 'offline',
       reason: 'usage_limit',
       resetsAt: RESETS,
