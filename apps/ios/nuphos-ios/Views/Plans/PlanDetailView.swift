@@ -151,7 +151,7 @@ struct PlanDetailView: View {
                 }
                 if let createdAt = plan.createdAt {
                     if plans.member(plan.createdBy) != nil { Text("·") }
-                    Text(HistoryTime.format(createdAt) == "now" ? String(localized: "just now") : String(localized: "\(HistoryTime.format(createdAt)) ago"))
+                    Text(HistoryTime.ago(createdAt))
                 }
             }
             .font(.system(size: 12))
