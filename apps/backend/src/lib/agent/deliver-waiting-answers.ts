@@ -1,5 +1,7 @@
 // Every trigger that may let an agent run again calls deliverWaitingAnswers;
-// whoever takes an answer off the list delivers it, once.
+// whoever claims an answer delivers it. The answer leaves the list only once
+// its turn took it, so a backend that stops mid-delivery loses nothing: the
+// claim lapses and the next trigger delivers it again.
 import { randomUUID } from 'node:crypto'
 
 import { logError } from '@/lib/observability'
@@ -7,6 +9,9 @@ import { logError } from '@/lib/observability'
 import { getConversationBySessionId } from './db'
 import { agentConversations } from './db/shared'
 import { keepWaitingAnswer } from './waiting-answers'
+
+/** How long a claimed answer is left to its deliverer before another trigger takes it over. */
+const CLAIM_LEASE_MS = 5 * 60_000
 
 /** Sends each waiting answer to the conversation's agent, now. Never throws. */
 export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
@@ -17,12 +22,24 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
     const { startConversationTurn } = await import('./conversation-turn')
 
     for (const { requestId, message, cause, resetsAt } of conversation.waitingAnswers) {
-      const taken = await agentConversations().updateOne(
-        { sessionId, 'waitingAnswers.requestId': requestId },
-        { $pull: { waitingAnswers: { requestId } } },
+      const deliveringAt = new Date()
+      const claimed = await agentConversations().updateOne(
+        {
+          sessionId,
+          waitingAnswers: {
+            $elemMatch: {
+              requestId,
+              $or: [
+                { deliveringAt: { $exists: false } },
+                { deliveringAt: { $lt: new Date(deliveringAt.getTime() - CLAIM_LEASE_MS) } },
+              ],
+            },
+          },
+        },
+        { $set: { 'waitingAnswers.$.deliveringAt': deliveringAt } },
       )
 
-      if (!taken.modifiedCount) continue
+      if (!claimed.modifiedCount) continue
       // A turn that fails again for its agent keeps the answer waiting once more.
       await startConversationTurn(
         {
@@ -38,10 +55,14 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
         'agent.resource',
         message.metadata!,
       ).then(
-        ({ run }) => {
+        async ({ run }) => {
           run.catch(() => {})
+          await agentConversations().updateOne(
+            { sessionId },
+            { $pull: { waitingAnswers: { requestId, deliveringAt } } },
+          )
         },
-        // Not taken by a turn at all: back on the list for the next trigger.
+        // Not taken by a turn at all: released for the next trigger.
         () => keepWaitingAnswer(sessionId, message, cause, resetsAt),
       )
     }

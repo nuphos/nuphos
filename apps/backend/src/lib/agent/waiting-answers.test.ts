@@ -15,6 +15,8 @@ import type { InputRequest } from './db/pending-decision'
 
 let memory = portabilityDb()
 const turns: { text: string; answers?: string }[] = []
+// 'stopped': the backend stops while the turn is starting; 'rejects': the turn is refused.
+let turnMode: 'runs' | 'stopped' | 'rejects' = 'runs'
 
 useDb({ db: () => memory })
 useAgentDb({
@@ -26,6 +28,8 @@ useAgentDb({
 useConversationTurn({
   startConversationTurn: async (data, _target, text) => {
     turns.push({ text, answers: data.answers?.id })
+    if (turnMode === 'stopped') return new Promise(() => {})
+    if (turnMode === 'rejects') throw new Error('refused')
 
     return { status: 'started', run: Promise.resolve(undefined) }
   },
@@ -58,6 +62,7 @@ beforeEach(() => {
     runtimeId: 'r',
   } as AgentConversation)
   turns.length = 0
+  turnMode = 'runs'
 })
 
 test('an answer its agent cannot run yet is kept, once per question, with why', async () => {
@@ -92,4 +97,44 @@ test('the card says what the answer waits for, in plain words', () => {
   expect(waitingNote({ cause: 'offline' }, 'Mac mini')).toBe(
     'Answered · waiting for Mac mini (offline)',
   )
+})
+
+test('an answer survives the backend stopping mid-delivery, and is delivered after the lease', async () => {
+  await keepWaitingAnswer('s', answer('q1'), 'offline')
+  turnMode = 'stopped'
+  void deliverWaitingAnswers('s')
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  // "Restart": the answer is still waiting, claimed by the delivery that never finished.
+  turnMode = 'runs'
+  await deliverWaitingAnswers('s')
+  expect(turns).toHaveLength(1)
+  expect(stored().waitingAnswers).toHaveLength(1)
+
+  stored().waitingAnswers![0]!.deliveringAt = new Date(Date.now() - 10 * 60_000)
+  await deliverWaitingAnswers('s')
+  expect(turns).toHaveLength(2)
+  expect(stored().waitingAnswers).toEqual([])
+})
+
+test('a refused delivery releases the claim, so the next trigger retries at once', async () => {
+  await keepWaitingAnswer('s', answer('q1'), 'offline')
+  turnMode = 'rejects'
+  await deliverWaitingAnswers('s')
+  expect(stored().waitingAnswers).toMatchObject([{ requestId: 'q1' }])
+  expect(stored().waitingAnswers![0]!.deliveringAt).toBeUndefined()
+
+  turnMode = 'runs'
+  await deliverWaitingAnswers('s')
+  expect(stored().waitingAnswers).toEqual([])
+})
+
+test('a turn that fails before the delivery finishes releases the entry instead of dropping it', async () => {
+  await keepWaitingAnswer('s', answer('q1'), 'offline')
+  turnMode = 'stopped'
+  void deliverWaitingAnswers('s')
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  await keepWaitingAnswer('s', answer('q1'), 'auth')
+
+  expect(stored().waitingAnswers).toMatchObject([{ requestId: 'q1', cause: 'auth' }])
+  expect(stored().waitingAnswers![0]!.deliveringAt).toBeUndefined()
 })
