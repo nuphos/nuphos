@@ -164,3 +164,50 @@ describe("the Bots' runtimes", () => {
     expect(runtimes).toEqual([{ instance: cloud }, {}, null])
   })
 })
+
+describe('an Antigravity Bot with one model family used up', () => {
+  // Claude & GPT is spent; Gemini has room.
+  const usage = {
+    status: 'SUCCESS',
+    command: {
+      data: {
+        groups: [
+          { buckets: [{ id: 'gemini-weekly', remaining_fraction: 0.9, reset_time: RESETS }] },
+          { buckets: [{ id: '3p-weekly', remaining_fraction: 0, reset_time: RESETS }] },
+        ],
+      },
+    },
+  }
+  const botOn = async (model: string) => {
+    const instance = {
+      ...computer({ usage }),
+      id: 'local_owner_mac_antigravity',
+      provider: 'antigravity' as const,
+    }
+    const [runtime] = await botRuntimes(
+      'team',
+      [
+        {
+          userId: 'owner',
+          runtimeId: instance.id,
+          claudeCodePreview: { runtimeDefaults: { model } } as never,
+        },
+      ],
+      async () => [instance],
+    )
+
+    return presence(runtime ?? null)
+  }
+
+  test('on a Gemini model is online, as its own family has usage left', async () => {
+    expect(await botOn('gemini-3-pro')).toEqual({ state: 'online' })
+  })
+
+  test('on a Claude model is out of usage, with when it comes back', async () => {
+    expect(await botOn('claude-sonnet-4-5')).toEqual({
+      state: 'offline',
+      reason: 'usage_limit',
+      resetsAt: RESETS,
+    })
+  })
+})
