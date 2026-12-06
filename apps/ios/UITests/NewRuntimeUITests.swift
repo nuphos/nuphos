@@ -136,6 +136,36 @@ final class NewRuntimeUITests: XCTestCase {
         XCTAssertFalse(app.textFields.firstMatch.exists, "Antigravity asks for a name it does not take")
     }
 
+    /// Google ends Antigravity's sign-in on a page that shows a code (#5735), so the sheet asks
+    /// for that code, not for an address the browser never shows.
+    func testAntigravitySignInAsksForTheCodeGoogleShows() {
+        let app = computers("new-runtime-antigravity-responses")
+        app.buttons["new-runtime-device:macbook"].tap()
+        let antigravity = app.buttons["provider-antigravity"]
+        XCTAssertTrue(antigravity.waitForExistence(timeout: 15), "Antigravity is missing from the list")
+        antigravity.tap()
+        let start = app.buttons["Sign In"]
+        XCTAssertTrue(start.waitForExistence(timeout: 60), "Antigravity did not reach its sign-in")
+        start.tap()
+
+        XCTAssertTrue(text(app, "Authorization Code").waitForExistence(timeout: 20), "The sheet does not ask for the code")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "new-runtime-antigravity-code"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertFalse(text(app, "Redirect Address").exists, "The sheet asks for an address Google never shows")
+
+        // Continue is never greyed out: with nothing pasted yet it says what is missing.
+        let next = app.buttons["Continue"]
+        XCTAssertTrue(next.isEnabled, "Continue is greyed out")
+        next.tap()
+        XCTAssertTrue(text(app, "Fill in the field above, then tap Continue.").waitForExistence(timeout: 5), "Continue does nothing")
+        let empty = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        empty.name = "new-runtime-antigravity-continue-empty"
+        empty.lifetime = .keepAlways
+        add(empty)
+    }
+
     /// A computer that cannot add Antigravity says why and what to do, in the list itself.
     func testAComputerThatCannotAddAntigravitySaysWhy() {
         let app = computers("new-runtime-antigravity-responses")

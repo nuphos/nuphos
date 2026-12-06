@@ -141,8 +141,8 @@ export type AgentConversation = {
   /** Someone asked who can sign this conversation's agent in; their message waits for it. */
   signInRequest?: AgentSignInRequest
   /** The newest message, for the row's preview: raw markdown cut short, empty for files only.
-   *  `from` names its sender in a group chat, unless it was the viewer. */
-  lastMessage?: { text: string; from?: string }
+   *  `from` names its sender in a group chat, unless it was the viewer; `mine`: the viewer sent it. */
+  lastMessage?: { text: string; from?: string; mine?: true }
 }
 
 export type AgentSignInRequest = {
@@ -281,6 +281,8 @@ export type AgentConversationDetail = AgentConversation & {
   timelineEvents?: import('./agent-timeline-types').AgentTimelineEvent[]
   /** The runtime's guess at the next prompt, offered in the composer. */
   promptSuggestion?: string | null
+  /** A chat the backend asks this Bot's questions in, for its owner: they show here. */
+  questionsBotId?: string
 }
 
 export type AgentConversationMessagesPage = {

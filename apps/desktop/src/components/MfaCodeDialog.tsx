@@ -7,7 +7,7 @@ import { onStepUp } from '../lib/stepUp'
 import { MfaCodeForm } from './MfaCodeForm'
 import { Modal } from './Modal'
 
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 /** A dialog that asks for an authenticator or recovery code before an action. */
 export function MfaCodeDialog({
@@ -18,6 +18,7 @@ export function MfaCodeDialog({
   onSubmit,
   onPasskey,
   onClose,
+  layer,
 }: {
   open: boolean
   title: string
@@ -27,6 +28,7 @@ export function MfaCodeDialog({
   onSubmit: (code: string) => Promise<void>
   onPasskey?: () => Promise<void>
   onClose: () => void
+  layer?: ComponentProps<typeof Modal>['layer']
 }) {
   return (
     <Modal
@@ -38,6 +40,7 @@ export function MfaCodeDialog({
       width={400}
       // A stray click must not drop a code that is being checked.
       closeOnBackdrop={false}
+      layer={layer}
     >
       {open && (
         <div className="titlebar-no-drag px-5 pt-1 pb-5">
@@ -69,6 +72,9 @@ export function StepUpPrompt() {
   return (
     <MfaCodeDialog
       open={resolve !== null}
+      // Any action can ask for a code, including one confirmed in a dialog that
+      // stays open until the action settles (#5817): this goes above them all.
+      layer="stepUp"
       title={t('Confirm it’s you')}
       description={t('Enter a code from your authenticator app to continue.')}
       submitLabel={t('Continue')}

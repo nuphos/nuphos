@@ -77,8 +77,8 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
   const questions = c.openQuestions
   const [composer, setComposer] = useState<HTMLDivElement | null>(null)
   const { agentMenu, turnSwitch } = useTurnFailureActions(c, runtimeControl)
-  // A card answers while its conversation has an open question, whatever the composer replies to.
-  const canReply = activeTab !== null && !activeTab.readOnly && Boolean(questions?.length)
+  // Whether a card is still open is the record's to say (cardAnswerState), whatever the composer replies to.
+  const canReply = activeTab !== null && !activeTab.readOnly
   // The fork needs the chat stored on the server; each message is then gated on its author.
   const editableSessionId =
     activeTab && !activeTab.readOnly && !activeTab.unsaved ? activeTab.sessionId : undefined
@@ -141,6 +141,12 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
       canSteer={runtimeAllows(shown.runtimeState, 'steer')}
       onRemove={(queuedId) => void removeQueued(shown.id, queuedId)}
       onSteer={(queuedId) => void steerQueued(shown.id, queuedId)}
+      onRetry={(item) => {
+        // The request may have reached the server, so take it back before sending again.
+        void removeQueued(shown.id, item.id).then((gone) => {
+          if (gone) sendInActive(item.text, item.filePaths, item.turnKind)
+        })
+      }}
     />
   )
 
@@ -155,7 +161,6 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
       <PermissionResumeContext.Provider value={resumePermissionTurn}>
         <AuthorizationActionContext.Provider value={authorizationContextValue}>
           <div
-            data-chat-pane
             className={clsx(
               'relative grid min-h-0 flex-1 grid-cols-1',
               c.hideTranscript ? 'grid-rows-[0_auto]' : 'grid-rows-[1fr_auto]',

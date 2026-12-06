@@ -12,7 +12,7 @@ export type AgentFix =
   /** The runtime sign-in for exactly this agent. */
   | { kind: 'signIn'; instance: RuntimeInstance }
   /** This computer's agent: its own CLI sign-in. */
-  | { kind: 'cli'; provider: 'claude-code' | 'codex' }
+  | { kind: 'cli' }
   /** An offline computer: look again. */
   | { kind: 'retry' }
   /**
@@ -72,7 +72,7 @@ export function agentProblem(
   })
   const fix: AgentFix =
     route.kind === 'cli'
-      ? { kind: 'cli', provider: route.provider }
+      ? { kind: 'cli' }
       : route.kind === 'dialog'
         ? { kind: 'signIn', instance: route.instance }
         : route.kind === 'ask'

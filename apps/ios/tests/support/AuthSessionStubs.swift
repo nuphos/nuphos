@@ -119,3 +119,8 @@ enum SharedShareSession {
     static func publishLogin(token: String, accountID: String, backend: URL) throws -> UUID { publishedToken = token; return UUID() }
     static func revoke() { publishedToken = nil }
 }
+
+enum BotShareSuggestions {
+    nonisolated(unsafe) static var forgets = 0
+    static func forgetAll() { forgets += 1 }
+}

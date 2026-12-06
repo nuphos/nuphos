@@ -96,7 +96,7 @@ export function PalettePanel({ onClose }: { onClose: () => void }) {
   const body = (
     <div
       data-dev-palette=""
-      className="fixed z-[1001] flex flex-col rounded-lg border border-line-control/70 bg-main text-main shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)]"
+      className="fixed z-devtools flex flex-col rounded-lg border border-line-control/70 bg-main text-main shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)]"
       style={{ left: pos.x, top: pos.y, width: PANEL_W, maxHeight: '80vh' }}
     >
       {/* Titlebar */}

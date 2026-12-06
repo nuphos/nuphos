@@ -13,6 +13,8 @@
     <string name="storetext_connectors_auth_other_team">此授權屬於其他團隊，或已不再允許。</string>
     <string name="storetext_connectors_auth_missing">授權已返回，但找不到預期的連接器。請重新整理並檢查連接器。</string>
     <string name="storetext_connectors_auth_unconfirmed">無法確認授權結果。請重新整理並檢查連接器，再重新開始。</string>
+    <string name="storetext_personal_credential_mismatch">服務供應商傳回的請求不相符。請再試一次。</string>
+    <string name="storetext_personal_credential_no_code">服務供應商沒有傳回確認碼。請再試一次。</string>
     <string name="storetext_connectors_linked_slack">已連結的 Slack 頻道</string>
     <plurals name="storetext_connectors_linked_channels">
         <item quantity="other">%1$d 個已連結頻道</item>

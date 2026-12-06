@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -293,23 +293,24 @@ pub fn write_session(session: &Session) -> anyhow::Result<()> {
     let previous = read_session_file().keychain_account;
     let Some(token) = &session.token else {
         // Signed out either way; an item left behind is only reported.
+        write_private(&path, b"{}\n")?;
         if let Some(Err(e)) = previous.map(|account| secret::delete(&account)) {
             eprintln!("nuphos: could not remove the session token from the keychain: {e:#}");
         }
-        return write_private(&path, b"{}\n");
+        return Ok(());
     };
     let mut stored = session.clone();
     stored.keychain_account = None;
     // Every saved token names the backend that issued it.
     stored.api = Some(session.api.clone().unwrap_or_else(api_url));
     if secret::enabled() {
-        let account = keychain_account(session);
-        // Update in place only an item this client made: one that was already
-        // there could carry another app's access (a pre-created item, as in
-        // the XARA attacks), so it is replaced.
-        if previous.as_deref() != Some(account.as_str()) {
-            let _ = secret::delete(&account);
-        }
+        // Never the item the saved file names: that one stays until the file is replaced.
+        let base = keychain_account(session);
+        let account =
+            if previous.as_deref() == Some(base.as_str()) { format!("{base}#{}", uuid::Uuid::new_v4()) } else { base };
+        // An item already there could carry another app's access (a
+        // pre-created item, as in the XARA attacks), so it is replaced.
+        let _ = secret::delete(&account);
         match secret::set(&account, token) {
             Ok(()) => {
                 stored.token = None;
@@ -319,30 +320,48 @@ pub fn write_session(session: &Session) -> anyhow::Result<()> {
             Err(e) => eprintln!("nuphos: keeping the session token in {} instead: {e:#}", path.display()),
         }
     }
+    let saved = serde_yaml::to_string(&stored).map_err(anyhow::Error::from);
+    if let Err(e) = saved.and_then(|text| write_private(&path, text.as_bytes())) {
+        if let Some(staged) = &stored.keychain_account {
+            let _ = secret::delete(staged);
+        }
+        return Err(e);
+    }
     if let Some(old) = previous.filter(|old| stored.keychain_account.as_ref() != Some(old)) {
         let _ = secret::delete(&old);
     }
-    write_private(&path, serde_yaml::to_string(&stored)?.as_bytes())
+    Ok(())
 }
 
 /// One item per user and backend, so a dev backend's sign-in never replaces
-/// Nuphos Cloud's.
+/// Nuphos Cloud's. `write_session` saves a new sign-in for the same pair as
+/// `<name>#<uuid>`, so a saved name can carry that suffix.
 fn keychain_account(session: &Session) -> String {
     let user = session.user_info.as_ref().and_then(|u| u["id"].as_str()).unwrap_or("default");
     format!("{user}@{}", session.api.clone().unwrap_or_else(api_url))
 }
 
 /// Signs out after the backend rejected `session`'s token, as the desktop
-/// does. A rejected `NUPHOS_CLI_TOKEN` is only reported: the saved sign-in it
-/// overrode is a different credential.
-pub fn forget_rejected(session: &Session) -> anyhow::Result<()> {
+/// does, and returns whether it did. A sign-in saved since `session` was read
+/// is a different credential and is kept, as is the saved sign-in behind a
+/// rejected `NUPHOS_CLI_TOKEN`.
+pub fn forget_rejected(session: &Session) -> anyhow::Result<bool> {
     if session.from_env {
         anyhow::bail!("NUPHOS_CLI_TOKEN was rejected (revoked or expired); unset it or set a valid token");
     }
     if session.from_account {
         anyhow::bail!("that desktop account's sign-in was rejected; sign in to it again in Nuphos Desktop");
     }
-    write_session(&Session::default())
+    let saved = read_session_file();
+    let saved_token = match (saved.token, &saved.keychain_account) {
+        (None, Some(account)) => secret::get(account)?,
+        (token, _) => token,
+    };
+    if session.token.is_none() || saved_token != session.token {
+        return Ok(false);
+    }
+    write_session(&Session::default())?;
+    Ok(true)
 }
 
 /// Where `read_session` found the token, for `nuphos auth status`.
@@ -370,24 +389,14 @@ pub fn write_prefs(prefs: &Prefs) {
 }
 
 pub fn write_private(path: &PathBuf, data: &[u8]) -> anyhow::Result<()> {
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options.open(path)?;
+    let dir = path.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)?;
+    // A new file (mode 0600 on Unix) renamed over the old one, so a failed or
+    // concurrent save never leaves the previous file empty or half-written.
+    let mut file = tempfile::NamedTempFile::new_in(dir)?;
     file.write_all(data)?;
-    // `mode` applies only when the file is created.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
-    }
+    file.as_file().sync_all()?;
+    file.persist(path)?;
     Ok(())
 }
 
@@ -457,8 +466,12 @@ mod tests {
         assert_eq!(legacy.token.as_deref(), Some("tok"));
     }
 
+    /// Tests that point `NUPHOS_CLI_CONFIG` at their own file.
+    static CONFIG_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn a_rejected_env_token_keeps_the_saved_sign_in() {
+        let _env = CONFIG_ENV.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("nuphos-cli-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::env::set_var("NUPHOS_CLI_CONFIG", dir.join("cli.yaml"));
@@ -476,6 +489,43 @@ mod tests {
         assert!(read_session_file().token.is_none());
         std::env::remove_var("NUPHOS_CLI_CONFIG");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_late_rejection_keeps_a_newer_sign_in() {
+        let _env = CONFIG_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        std::env::set_var("NUPHOS_CLI_CONFIG", dir.path().join("cli.yaml"));
+        let rejected = Session { token: Some("old".into()), ..Session::default() };
+        // `nuphos login` in another terminal while the rejected request was in flight.
+        write_private(&dir.path().join("cli.yaml"), b"token: new\n").unwrap();
+
+        let result = forget_rejected(&rejected);
+        let saved = read_session_file();
+        std::env::remove_var("NUPHOS_CLI_CONFIG");
+        result.unwrap();
+        assert_eq!(saved.token.as_deref(), Some("new"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_save_replaces_the_file_instead_of_truncating_it() {
+        use std::io::Read;
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cli.yaml");
+        write_private(&path, b"token: first\n").unwrap();
+        // Another CLI process reading the file while this one saves it.
+        let mut reader = std::fs::File::open(&path).unwrap();
+        write_private(&path, b"token: second\n").unwrap();
+
+        let mut seen = String::new();
+        reader.read_to_string(&mut seen).unwrap();
+        assert_eq!(seen, "token: first\n");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "token: second\n");
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 
     #[test]

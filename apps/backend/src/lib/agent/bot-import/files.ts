@@ -67,7 +67,7 @@ export async function importBotFiles(
       if (!target) throw new Error('Could not stage import file')
       const put = await fetch(target.uploadUrl, {
         method: 'PUT',
-        body: new Blob([bytes.slice().buffer]),
+        body: Uint8Array.from(bytes),
         signal: AbortSignal.timeout(90_000),
       })
 

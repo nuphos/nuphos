@@ -68,6 +68,29 @@ const schedule = z
             .max(365 * 86400),
         })
         .strict(),
+      // An email or calendar event of the owner's connected account, e.g. `gmail.new_message`.
+      // The event is checked on import, so a bundle naming one this server lacks still imports.
+      z
+        .object({
+          kind: z.literal('event'),
+          event: z.string().min(1).max(100),
+          config: z
+            .record(z.string().max(100), z.union([z.string().max(500), z.number()]))
+            .optional(),
+          payloadFilters: z
+            .array(
+              z
+                .object({
+                  path: z.string().min(1).max(200),
+                  in: z.array(z.string().min(1).max(500)).max(50).optional(),
+                  notIn: z.array(z.string().min(1).max(500)).max(50).optional(),
+                })
+                .strict(),
+            )
+            .max(16)
+            .optional(),
+        })
+        .strict(),
     ]),
   })
   .strict()

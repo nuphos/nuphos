@@ -5,8 +5,10 @@ import {
   adoptSideStream,
   canStopTurn,
   dispatchedDraft,
+  forgetTakenBack,
   rememberDispatchedDraft,
   rememberSideSend,
+  rememberTakenBack,
   runtimeMayAcceptLater,
   runtimeSendRefusal,
   sendsAsNewSession,
@@ -16,6 +18,7 @@ import {
   takeSideSend,
   usageHoldNotice,
   waitingMessages,
+  withoutQueued,
 } from './queuedAutoSend.ts'
 
 import type { Tab } from './model.ts'
@@ -253,4 +256,36 @@ test('an outdated runtime blocks Send with why; one that can take it later does 
   assert.equal(runtimeSendRefusal(status(false)), null)
   assert.equal(runtimeSendRefusal(undefined), null)
   assert.equal(runtimeSendRefusal({ state: 'disconnected', observedAt: performance.now() }), null)
+})
+
+test('a queue read already in flight does not bring back a message taken back', () => {
+  const listed = [
+    { id: 'held', mine: true, text: 'held by the usage limit' },
+    { id: 'next', mine: true, text: 'then this' },
+  ]
+  const waiting = tab({
+    queued: [
+      { id: 'held', text: 'held', filePaths: [] },
+      { id: 'next', text: 'then this', filePaths: [] },
+    ],
+  })
+
+  rememberTakenBack('next')
+  try {
+    // The read was sent before the take-back and still lists it.
+    const shown = syncQueued(withoutQueued(waiting, 'next'), listed, {})
+
+    assert.deepEqual(
+      shown.queued?.map((item) => item.id),
+      ['held'],
+    )
+    // A take-back the server refused leaves it waiting, and the strip shows it again.
+    forgetTakenBack('next')
+    assert.deepEqual(
+      syncQueued(shown, listed, {}).queued?.map((item) => item.id),
+      ['held', 'next'],
+    )
+  } finally {
+    forgetTakenBack('next')
+  }
 })

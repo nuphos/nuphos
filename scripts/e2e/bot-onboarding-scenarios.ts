@@ -50,7 +50,7 @@ export const botOnboardingScenarios: Scenario[] = [
         0,
       )
       await page.screenshot({ path: `${artifacts}/onboarding-chat.png` })
-      await page.getByRole('tab', { name: 'Inbox', exact: true }).click()
+      await page.getByRole('tab', { name: /^Inbox/ }).click()
       await page
         .getByText('Which marker should the fixture use?', { exact: true })
         .waitFor({ state: 'hidden' })
@@ -71,21 +71,9 @@ export const botOnboardingScenarios: Scenario[] = [
         1,
       )
       await page.screenshot({ path: `${artifacts}/onboarding-resumed.png` })
-      // #3339: an answer given in this chat and a post in it are both this chat's work,
-      // so the title-bar pill never says the Bot works elsewhere while it does them.
-      const neverElsewhere = async () => {
-        for (let i = 0; i < 16; i++) {
-          if (
-            (await page.getByText('Working outside this chat').filter({ visible: true }).count()) >
-            0
-          )
-            throw new Error("The Bot's chat pill says it works outside the chat it answers")
-          await page.waitForTimeout(250)
-        }
-      }
-
+      // #3339 was the pill saying the Bot works outside this chat while it answers this
+      // chat. No line of the bar says that any more, so there is nothing left to watch for.
       await page.getByRole('button', { name: 'E2E_DELIVERY:answered', exact: true }).click()
-      await neverElsewhere()
       await until('the setup answer to reach the Bot', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:answered'),
       )
@@ -99,7 +87,6 @@ export const botOnboardingScenarios: Scenario[] = [
       assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)
       await loadingFree(row, 'While the Bot in setup works')
       await page.screenshot({ path: `${artifacts}/onboarding-working-light.png` })
-      await neverElsewhere()
       await until('the setup-time turn to finish', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:setup-busy'),
       )
@@ -121,7 +108,7 @@ export const botOnboardingScenarios: Scenario[] = [
       await until('the normal question to reach the Inbox', async () =>
         (await list(true)).conversations.some((row) => row.sessionId === bot.sessionId),
       )
-      await page.getByRole('tab', { name: 'Inbox', exact: true }).click()
+      await page.getByRole('tab', { name: /^Inbox/ }).click()
       await page
         .getByText('Which marker should the fixture use?', { exact: true })
         .first()

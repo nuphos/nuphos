@@ -20,7 +20,8 @@ final class AgentStore {
 
     private(set) var teams: [Team] = []
     private(set) var teamsPhase: Phase = .idle
-    private(set) var selectedTeam: Team?
+    /// The share extension posts to this team's Bots (#5732).
+    private(set) var selectedTeam: Team? { didSet { publishSharingContext() } }
 
     private(set) var conversations: [AgentConversation] = [] {
         didSet { BotFaces.shared.learn(conversations) }
@@ -41,7 +42,9 @@ final class AgentStore {
         didSet { BotFaces.shared.learn(channels) }
     }
     /// The viewer's own Bots, listed by the server rather than found in the loaded history.
-    private(set) var bots: [AgentConversation] = []
+    private(set) var bots: [AgentConversation] = [] {
+        didSet { BotFaces.shared.learn(bots) }
+    }
     /// Set once the chats have loaded, so the home list can open on the right tab.
     private(set) var channelsLoaded = false
 
@@ -62,11 +65,33 @@ final class AgentStore {
             token: token, teamId: team.id, limit: 100, search: query, bots: true
         ) else { return }
         guard team.id == selectedTeam?.id, query == search, !Task.isCancelled else { return }
+        let listed = Dictionary(channels.map { ($0.sessionId, $0.messageCount) }, uniquingKeysWith: { a, _ in a })
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
         bots = botPage.conversations
+        // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
+        if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
+        // A chat the device keeps, which the list now shows has new posts, is read now:
+        // opened, it shows them at once, as its preview already does (#5791).
+        // A read still running is left to finish; a later change is picked up by a later list read.
+        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil
+            && listed[row.sessionId].map({ $0 != row.messageCount }) == true
+            && (openedChannels[row.sessionId] != nil || LaunchCache.chat(row.sessionId, token: token) != nil) {
+            let kept = channel(for: row), id = row.sessionId
+            catchUps[id] = Task {
+                await kept.refresh(force: true)
+                // Only `poll` cancels one, and it has already removed the entry.
+                if !Task.isCancelled { catchUps[id] = nil }
+            }
+        }
     }
+
+    /// Kept chats being read because the list showed them changed, one read at a time per chat;
+    /// the open chat's own poll replaces its read.
+    private var catchUps: [String: Task<Void, Never>] = [:]
+    /// The chat `poll` reads, which needs no read from the list.
+    private var polledChannel: String?
 
     func channel(for conversation: AgentConversation) -> ChannelSession {
         channel(sessionId: conversation.sessionId, title: title(of: conversation), teamId: conversation.teamId)
@@ -93,6 +118,8 @@ final class AgentStore {
     /// Polls `channel` alone, or nothing when no chat is open.
     func poll(_ channel: ChannelSession?) {
         channelPoll?.cancel()
+        polledChannel = channel?.channelId
+        if let id = polledChannel { catchUps.removeValue(forKey: id)?.cancel() }
         channelPoll = channel.map { channel in Task { await channel.poll() } }
     }
 
@@ -167,6 +194,35 @@ final class AgentStore {
     func inTurn(_ row: AgentConversation) -> Bool {
         guard row.isNativeRuntime else { return row.activeRun != nil }
         return observations.value(team: row.teamId ?? selectedTeam?.id ?? "", session: row.sessionId)?.turnActive == true
+    }
+
+    /// A question from the Bot or what it dispatched, then a turn, then an unread reply.
+    func pinState(_ row: AgentConversation) -> BotWidgetSnapshot.State {
+        let bot = row.isBot ? row : bot(of: row)
+        let runs = bot.map { [$0] + threads(of: $0) } ?? []
+        if runs.contains(where: \.isWaiting) { return .waiting }
+        if runs.contains(where: inTurn) { return .running }
+        let team = row.teamId ?? selectedTeam?.id ?? ""
+        return unread.contains(team: team, session: row.sessionId) ? .unread : .read
+    }
+
+    /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
+    var widgetBots: [BotWidgetSnapshot.Bot] {
+        guard let team = selectedTeam?.id else { return [] }
+        return botsList.compactMap { row in
+            guard let bot = bot(of: row) else { return nil }
+            return BotWidgetSnapshot.Bot(
+                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
+                avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
+                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) },
+                state: pinState(row))
+        }
+    }
+
+    /// Hands the widgets what the Bots page shows now. The share extension lists Bots too, but never publishes.
+    func publishWidgets(_ bots: [BotWidgetSnapshot.Bot]) {
+        guard !isShareEntry else { return }
+        BotWidgetSnapshot.write(bots: bots)
     }
 
     /// What a Bot dispatched itself: its direct threads, not Bots.
@@ -306,8 +362,11 @@ final class AgentStore {
     /// The viewer's favorites in this team, which Desktop pins Bots and chats into.
     private(set) var favorites: SidebarFavorites?
 
+    /// The pins the last launch showed, until the favorites are read (#5763).
+    private var launchPins: [String]?
+
     /// Pinned chats and Bots, in the order they were pinned or arranged.
-    private var pinnedIds: [String] { favorites?.entries.compactMap(\.sessionId) ?? [] }
+    private var pinnedIds: [String] { favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins ?? [] }
 
     /// The pin shelf above Bots: only Bots and chats pin; an older Task pin stays stored.
     var pins: [AgentConversation] {
@@ -400,6 +459,28 @@ final class AgentStore {
         return id
     }
 
+    /// New Group Chat: the chat, then its people and Bots, as Desktop's dialog adds them.
+    /// Throws only when no chat was made, so the sheet keeps its name and picks. Once
+    /// it exists the chat opens anyway, saying when anyone could not be added.
+    func createGroupChat(title: String, people: [String], bots: [String]) async throws -> ChannelSession? {
+        guard let teamId = selectedTeam?.id else { return nil }
+        let scope = workspaceScope
+        let id = try await AgentChatAPI.createChannel(token: token, teamId: teamId, group: true, title: title)
+        let chat = channel(sessionId: id, title: title, teamId: teamId)
+        var missed = false
+        if !people.isEmpty {
+            struct Invite: Encodable { let userIds: [String]; let grantComputerUse: Bool }
+            do { _ = try await chat.access("POST", body: Invite(userIds: people, grantComputerUse: false)) } catch { missed = true }
+        }
+        for bot in bots {
+            do { try await chat.addAgent(bot) } catch { missed = true }
+        }
+        guard scope == workspaceScope else { return nil }
+        if missed { chat.notice = String(localized: "Some people or Bots couldn’t be added. Add them from Members.") }
+        await loadChannels()
+        return chat
+    }
+
     /// "Make this a Bot" or "Turn into a Task". Whether it was saved.
     func setBot(_ bot: Bool, conversation: AgentConversation) async -> Bool {
         guard conversation.ownsChat, let teamId = conversation.teamId ?? selectedTeam?.id else { return false }
@@ -462,7 +543,6 @@ final class AgentStore {
         guard let team = selectedTeam else { return }
         selectedRuntimeId = runtime.id
         UserDefaults.standard.set(runtime.id, forKey: runtimeKey(for: team))
-        publishSharingContext()
     }
 
     func loadRuntimes() async {
@@ -473,7 +553,6 @@ final class AgentStore {
             runtimes = next
             runtimesError = nil
             runtimesLoaded = true
-            publishSharingContext()
         } catch {
             guard !Task.isCancelled, selectedTeam?.id == team.id else { return }
             runtimesError = error.localizedDescription
@@ -613,6 +692,7 @@ final class AgentStore {
         channels = []
         bots = []
         favorites = nil
+        launchPins = nil
         archived = []
         archivedFailed = false
         archivedFailedMore = false
@@ -689,12 +769,12 @@ final class AgentStore {
     /// What a new conversation starts with.
     var credentialSelection: CredentialSelection {
         get { credentials.selection }
-        set { credentials.selection = newValue; publishSharingContext() }
+        set { credentials.selection = newValue }
     }
     /// Nothing stored yet means Full Access; anything unreadable fails safe
     /// to Auto Mode.
     var permissionMode: PermissionMode = .bypass {
-        didSet { UserDefaults.standard.set(permissionMode.rawValue, forKey: permissionModeKey); publishSharingContext() }
+        didSet { UserDefaults.standard.set(permissionMode.rawValue, forKey: permissionModeKey) }
     }
 
     /// Loads the IAM catalog for the selected team (cached per team).
@@ -703,7 +783,6 @@ final class AgentStore {
         let load = credentials.begin()
         do {
             credentials.finish(load, with: .success(try await NuphosAPI.credentialOptions(token: token, teamId: team.id)))
-            publishSharingContext()
         } catch {
             guard !Task.isCancelled else { return }
             credentials.finish(load, with: .failure(error))
@@ -739,6 +818,7 @@ final class AgentStore {
                 self.bots = bots
                 channelsLoaded = true
             }
+            launchPins = cached.pins
             selectedRuntimeId = UserDefaults.standard.string(forKey: runtimeKey(for: cached.team))
             phase = .loaded
         }
@@ -789,7 +869,6 @@ final class AgentStore {
         Analytics.shared.track("team_switched", teamID: team.id)
         UserDefaults.standard.set(team.id, forKey: lastTeamKey)
         resetTeamScopedState()
-        publishSharingContext()
         Task { await reload() }
     }
 
@@ -800,12 +879,12 @@ final class AgentStore {
 
     private func publishSharingContext() {
         guard !isShareEntry, let team = selectedTeam else { return }
-        sharingOwner.update(.init(teamID: team.id, runtimeID: newConversationRuntime?.id,
-                           credentials: credentialSelection.json, permissionMode: permissionMode.rawValue))
+        sharingOwner.update(.init(teamID: team.id))
     }
 
     /// Strictly the containing app's workspace: no fallback to the first team,
-    /// and no conversation/favorites/history request on the share entry path.
+    /// and no conversation/favorites/history request here. The share extension
+    /// reads only its chats and Bots after this, to share to a Bot (#5732).
     func prepareForSharing(_ lease: SharedShareSession.Record) async throws {
         isShareEntry = true
         guard let context = lease.context else { throw SharedShareSession.Failure.workspace }
@@ -814,13 +893,7 @@ final class AgentStore {
         try SharedShareSession.validate(lease)
         guard let team = teams.first(where: { $0.id == context.teamID }) else { throw SharedShareSession.Failure.workspace }
         self.teams = teams; teamsPhase = .loaded; selectedTeam = team
-        resetTeamScopedState(); selectedRuntimeId = context.runtimeID
-        permissionMode = PermissionMode(rawValue: context.permissionMode) ?? .auto
-        await loadRuntimes()
-        await loadCredentialOptions()
-        try SharedShareSession.validate(lease)
-        guard credentialsReady, credentialCatalog != nil else { throw SharedShareSession.Failure.workspace }
-        if let selected = context.credentials { credentialSelection = CredentialSelection(json: selected).pruned(to: credentialCatalog!) }
+        resetTeamScopedState()
         phase = .loaded
     }
 
@@ -859,7 +932,8 @@ final class AgentStore {
             if search.isEmpty {
                 LaunchCache.write(LaunchCache.Agents(
                     team: team, conversations: rows, accountKey: LaunchCache.accountKey(token),
-                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil))
+                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil,
+                    pins: favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins))
             }
         } catch {
             guard generation == loadGeneration else { return }

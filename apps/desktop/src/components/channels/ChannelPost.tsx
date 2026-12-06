@@ -19,6 +19,7 @@ import { ChannelFiles } from './ChannelFiles'
 import { isChannelRecord, speaksInChannel } from './channelSpeakers'
 import { textOf } from './channelReply'
 import { exactTime } from './chatTime'
+import { DecisionRecord } from './DecisionRecord'
 import { channelFiles } from './postFiles'
 import { ReplyButton } from './ReplyButton'
 
@@ -108,7 +109,7 @@ export function ChannelMessage({
   const files = shown({ ...posted, downloads: [] })
   // In the bubble it replies with; above a reply of files alone.
   const quote = metadata.replyTo && (
-    <ReplyQuote reply={metadata.replyTo} mine={mine && Boolean(text)} />
+    <ReplyQuote reply={metadata.replyTo} mine={mine && Boolean(text)} standalone={!text} />
   )
   const answered = answeredInInbox && (
     <span className="flex items-center gap-1 px-1 text-[11px] leading-4 text-tertiary">
@@ -128,20 +129,25 @@ export function ChannelMessage({
 
   if (mine)
     return (
-      <div className="group/post flex w-full items-start justify-end gap-2.5">
-        {onReply && <ReplyButton onReply={onReply} />}
+      <div className="group/post flex w-full items-start justify-end gap-2.5 [container-type:inline-size]">
+        {/* With text the button rides the bubble; this keeps its room in the row. */}
+        {onReply && (text ? <div className="w-7 shrink-0" /> : <ReplyButton onReply={onReply} />)}
         <div {...post} className="flex min-w-0 max-w-[85%] flex-col items-end gap-1 rounded-2xl">
           {!text && quote}
           {files}
           {text && (
-            <div
-              className={clsx(
-                'user-message-bubble chat-bubble-mine max-w-full rounded-2xl rounded-tr-md px-3.5 py-2 break-words',
-                fresh && 't-bubble-in-mine',
-              )}
-            >
-              {quote}
-              {body}
+            // The reply button rides the bubble, so it stays at the middle of its height.
+            <div className="relative max-w-full">
+              <div
+                className={clsx(
+                  'user-message-bubble chat-bubble-mine max-w-full rounded-2xl rounded-tr-md px-3.5 py-2 break-words',
+                  fresh && 't-bubble-in-mine',
+                )}
+              >
+                {quote}
+                {body}
+              </div>
+              {onReply && <ReplyButton onReply={onReply} side="left" />}
             </div>
           )}
           {answered}
@@ -169,7 +175,7 @@ export function ChannelMessage({
 
   return (
     <>
-      <div className="group/post flex w-full items-start gap-2.5">
+      <div className="group/post flex w-full items-start gap-2.5 [container-type:inline-size]">
         <div className="w-[33px] shrink-0">
           {first &&
             (agentId ? (
@@ -216,21 +222,24 @@ export function ChannelMessage({
           {!text && quote}
           {files}
           {text && (
-            <div
-              className={clsx(
-                'max-w-full rounded-2xl rounded-tl-md bg-state-selected px-3.5 py-2 break-words',
-                wide && 'w-full',
-                fresh && 't-bubble-in',
-              )}
-            >
-              {quote}
-              {body}
+            <div className={clsx('relative max-w-full', wide && 'w-full')}>
+              <div
+                className={clsx(
+                  'max-w-full rounded-2xl rounded-tl-md bg-state-selected px-3.5 py-2 break-words',
+                  wide && 'w-full',
+                  fresh && 't-bubble-in',
+                )}
+              >
+                {quote}
+                {body}
+              </div>
+              {onReply && <ReplyButton onReply={onReply} side="right" />}
             </div>
           )}
           {shown({ ...posted, uploads: [] })}
           {answered}
         </div>
-        {onReply && <ReplyButton onReply={onReply} />}
+        {onReply && (text ? <div className="w-7 shrink-0" /> : <ReplyButton onReply={onReply} />)}
       </div>
       {triggers}
     </>
@@ -279,17 +288,6 @@ function CreatedTriggersLine({
         <span aria-hidden>·</span>
         <span className="truncate">{t('Off until you turn them on')}</span>
       </Rule>
-    </div>
-  )
-}
-
-/** "Yuanlin answered: Which regions? → us-east", one muted line per question. */
-function DecisionRecord({ text }: { text: string }) {
-  return (
-    <div className="flex flex-col py-1 pl-11 text-[12px] text-tertiary" data-decision-record="">
-      {text.split('\n').map((line, index) => (
-        <span key={index}>{line}</span>
-      ))}
     </div>
   )
 }

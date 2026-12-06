@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { userDir } from './controller-types.ts'
 import { publicMetadata } from './instance-entries.ts'
-import { claudeTokens, readClaudeToken } from './vault-token.ts'
+import { claudeTokens, readClaudeToken, readVaultRef, writeVaultRef } from './vault-token.ts'
 
 import type { InstanceControllers } from './instance-controllers.ts'
 import type { VaultRef } from './vault-token.ts'
@@ -22,7 +23,7 @@ const ITEM = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 
 type Body = { instanceId?: unknown; vault?: unknown }
 
-/** Vault requests about added agents, kept apart from their lifecycle. */
+/** Vault requests about this computer's agents, kept apart from their lifecycle. */
 export function vaultRequest(
   instances: InstanceControllers,
   method: VaultMethod,
@@ -33,7 +34,7 @@ export function vaultRequest(
   if (method === 'vaultGet') return vaultGet(instances, request)
 
   return method === 'vaultTokens'
-    ? vaultTokens(instances, request)
+    ? vaultTokens(instances, request, userId)
     : signInWithVault(instances, request, userId)
 }
 
@@ -78,29 +79,38 @@ async function vaultGet(instances: InstanceControllers, body: Body) {
   return { path: file }
 }
 
-/**
- * The Claude Code tokens shared with this computer, and the one `instanceId` signs in with. A
- * host that cannot read the Vault is in none, so nothing is shared with it.
- */
-async function vaultTokens(instances: InstanceControllers, body: Body) {
-  const { vault } = instances.deps
+/** The user directory of the Claude Code agent `instanceId` names, or the computer's own. */
+function agentDir(instances: InstanceControllers, body: Body, userId: string) {
+  if (body.instanceId === undefined) return { dir: userDir(instances.deps.dataDir(), userId) }
   const entry =
     typeof body.instanceId === 'string' ? instances.entries.get(body.instanceId) : undefined
-  const shared = vault ? await claudeTokens(vault) : { vaults: [], tokens: [] }
 
-  return { vault: { ...shared, current: entry?.metadata.vault ?? null } }
+  if (entry?.metadata.provider !== 'claude-code') return null
+
+  return { dir: userDir(instances.instanceDir(entry.metadata.instanceId), userId), entry }
 }
 
 /**
- * Signs a Claude Code agent in with a token shared with this computer, or, with null, lets it
- * sign in with its own login again. Only the reference is kept: each start reads the token.
+ * The Claude Code tokens shared with this computer, and the one the agent signs in with now. A
+ * host that cannot read the Vault is in none, so nothing is shared with it.
+ */
+async function vaultTokens(instances: InstanceControllers, body: Body, userId: string) {
+  const { vault } = instances.deps
+  const agent = agentDir(instances, body, userId)
+  const shared = vault ? await claudeTokens(vault) : { vaults: [], tokens: [] }
+
+  return { vault: { ...shared, current: (agent && readVaultRef(agent.dir)) ?? null } }
+}
+
+/**
+ * Signs a Claude Code agent, the computer's own or an added one, in with a token shared with
+ * this computer, or, with null, lets it sign in with its own login again. Only the reference is
+ * kept: each start reads the token.
  */
 async function signInWithVault(instances: InstanceControllers, body: Body, userId: string) {
-  const entry =
-    typeof body.instanceId === 'string' ? instances.entries.get(body.instanceId) : undefined
+  const agent = agentDir(instances, body, userId)
 
-  if (!entry || entry.metadata.provider !== 'claude-code')
-    throw new Error('Runtime instance not found')
+  if (!agent) throw new Error('Runtime instance not found')
   const ref = body.vault as Partial<VaultRef> | null
   const chosen =
     ref && typeof ref.owner === 'string' && typeof ref.item === 'string'
@@ -111,10 +121,20 @@ async function signInWithVault(instances: InstanceControllers, body: Body, userI
   if (ref !== null && !chosen) throw new Error('Invalid Vault token')
   if (chosen && !(vault && (await readClaudeToken(vault, chosen))))
     throw new Error('This token is not shared with this computer')
-  const { vault: _previous, ...metadata } = entry.metadata
+  writeVaultRef(agent.dir, chosen ?? null)
+  const { entry } = agent
 
-  entry.metadata = chosen ? { ...metadata, vault: chosen } : metadata
-  instances.persist(userId)
+  if (!entry) {
+    const { refreshDefault, agents } = instances.defaults
+
+    await refreshDefault?.('claude-code', true)
+    const cli = agents?.['claude-code'].cli
+
+    if (chosen && !(cli?.installed && cli.loggedIn))
+      throw new Error('The runtime is not signed in yet')
+
+    return {}
+  }
   await entry.starting?.catch(() => {})
   await entry.controller.refresh(true)
   if (chosen && !(await instances.settle(entry, false)))

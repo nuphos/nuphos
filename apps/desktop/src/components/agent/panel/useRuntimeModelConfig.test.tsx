@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { mock, test } from 'bun:test'
+import { jest, mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
@@ -33,7 +33,7 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-const { useRuntimeModelConfig } = await import('./useRuntimeModelConfig')
+const { MODEL_WAIT_POLL_MS, useRuntimeModelConfig } = await import('./useRuntimeModelConfig')
 const { createRoot } = await import('react-dom/client')
 
 const sonnet: SessionConfigState = {
@@ -108,4 +108,32 @@ test('a pick is a save until the runtime answers it', async () => {
   await answer(reads[1])
   assert.equal(picker.now().saving, false)
   await act(() => picker.root.unmount())
+})
+
+// CSM #1050: right after a Hermes sign-in the computer has not reported its models for about
+// twenty seconds. A menu opened then showed "not reported yet" and stayed that way until closed.
+test('an open picker whose computer has not reported its models reads again until it has', async () => {
+  const waiting: SessionConfigState = { status: 'dormant', options: [], reason: 'unreported' }
+
+  reads.length = 0
+  jest.useFakeTimers()
+  const picker = mount()
+
+  try {
+    await picker.render({})
+    await act(async () => reads[0]?.resolve(waiting))
+    await act(() => picker.now().setOpen(true))
+    await act(async () => reads[1]?.resolve(waiting))
+    assert.equal(reads.length, 2, 'nothing is asked while the wait is short')
+
+    await act(async () => jest.advanceTimersByTime(MODEL_WAIT_POLL_MS))
+    assert.equal(reads.length, 3, 'the open picker asks again')
+    await act(async () => reads[2]?.resolve(sonnet))
+
+    await act(async () => jest.advanceTimersByTime(MODEL_WAIT_POLL_MS * 3))
+    assert.equal(reads.length, 3, 'a list that has arrived is not read again')
+  } finally {
+    jest.useRealTimers()
+    await act(() => picker.root.unmount())
+  }
 })

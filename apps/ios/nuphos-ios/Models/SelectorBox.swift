@@ -98,8 +98,10 @@ struct SelectorBox: Identifiable {
         return groups
     }
 
+    /// Desktop's `managesRuntime`: a computer's runtime, Box or not, is signed in by those who
+    /// manage the computer, from wherever they are; a team runtime by an administrator.
     func canSignIn(_ runtime: RuntimeInstance, administrator: Bool) -> Bool {
-        if runtime.local != nil { return device?.box != nil && device?.access != "use" }
+        if runtime.local != nil { return device?.canManage == true }
         return administrator
     }
 

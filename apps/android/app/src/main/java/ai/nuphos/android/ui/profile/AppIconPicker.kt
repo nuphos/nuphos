@@ -67,6 +67,17 @@ private fun setAppIcon(context: Context, id: String) {
     }
 }
 
+/** The app's current launcher icon, unclipped: [modifier] gives its size and shape. As iOS `AppIconImage`. */
+@Composable
+internal fun CurrentAppIcon(modifier: Modifier) {
+    val context = LocalContext.current
+    val layers = remember(context) { APP_ICONS.first { it.first == currentAppIcon(context) }.second }
+    Box(modifier) {
+        // Adaptive layers are 108 dp; the launcher shows the middle 72.
+        for (layer in layers) Image(painterResource(layer), null, Modifier.fillMaxSize().graphicsLayer(scaleX = 1.5f, scaleY = 1.5f))
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppIconPicker() {

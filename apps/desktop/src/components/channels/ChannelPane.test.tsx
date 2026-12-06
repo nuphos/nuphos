@@ -625,6 +625,89 @@ for (const botOnboarding of [undefined, 'active'] as const)
       container.textContent.includes('Release notes'),
       'a card shown after the post appears too',
     )
+    // #5660: its owner can open the Bot's Task while it is getting started too.
+    const toggle = buttonNamed(container, 'Bot details')
+
+    assert.ok(toggle)
+    if (toggle.getAttribute('aria-expanded') === 'false') await act(() => toggle.click())
+    const panel = dom.document.body.querySelector('aside[aria-label="Bot details"]')
+
+    assert.ok(
+      [...(panel?.querySelectorAll('button') ?? [])].some(
+        (button) => button.getAttribute('title') === 'Open session',
+      ),
+      "Bot details offer the Bot's Task",
+    )
     await act(() => root.unmount())
     container.remove()
   })
+
+// #5969: the backend asks a Bot's questions in its owner's chat with it, named or not.
+test("a named chat the backend asks a Bot's questions in shows its question card", async () => {
+  const chat = (questionsBotId?: string) =>
+    queryClient.setQueryData(queryKeys.channel('team', 'cto'), {
+      detail: {
+        sessionId: 'cto',
+        kind: 'channel',
+        group: true,
+        title: 'CTO',
+        isOwner: true,
+        faces: [{ id: 'cto-bot', name: 'CTO Bot', agent: { provider: 'claude' } }],
+        messages: [],
+        ...(questionsBotId ? { questionsBotId } : {}),
+      },
+      agents: [],
+      revision: '1',
+    })
+
+  queryClient.setQueryData(
+    [...queryKeys.inbox('team'), 'onboarding'],
+    [
+      row({
+        sessionId: 'cto-bot',
+        title: 'CTO Bot',
+        canManage: true,
+        inputRequests: [
+          {
+            id: 'q-cto',
+            category: 'preference',
+            question: 'Which release train should ship first?',
+            options: ['Mobile', 'Desktop'],
+            status: 'open',
+            askedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      } as Partial<AgentConversation> & { sessionId: string }),
+    ],
+  )
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const render = () =>
+    act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(ChannelPane, {
+            teamId: 'team',
+            channelId: 'cto',
+            user: { id: 'me', name: 'Me' } as UserInfo,
+            dockOpen: false,
+            onOpenSession: () => {},
+          }),
+        ),
+      ),
+    )
+  const asked = () => container.textContent.includes('Which release train should ship first?')
+
+  chat()
+  await render()
+  assert.equal(asked(), false, 'a named chat the questions skip shows none')
+  chat('cto-bot')
+  await render()
+  assert.ok(asked(), "the Bot's question shows where the backend asks it")
+  await act(() => root.unmount())
+  container.remove()
+})

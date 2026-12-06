@@ -1,0 +1,212 @@
+import { api } from '../../../api.ts'
+import { t } from '../../../i18n/index.ts'
+import { toast } from '../../ui/toast.ts'
+
+import { finalizeIncompleteTools } from './clientTools.ts'
+import { EMPTY_CREDENTIAL_ACCESS } from './constants.ts'
+import {
+  credentialOptionsCount,
+  credentialSelectionSignature,
+  defaultCredentialAccess,
+  normalizeCredentialAccess,
+} from './credentialAccess.ts'
+import { fromPersistedMessages } from './persistence.ts'
+import { INTERRUPTED_TOOL_MESSAGE, uid } from './stall.ts'
+import { announceTimelineChange } from './timelineEvents.ts'
+import { toPersistedMessages } from './toUiMessages.ts'
+
+import type { PanelCtx } from './ctx'
+import type { Tab } from './model'
+import type { AgentConversationDetail } from '../../../api'
+import type { PermissionMode } from '../../../lib/permissionMode'
+
+export type EditResend = { tabId: string; text: string; sourceSessionId: string }
+
+export type ForkConversationCtx = Pick<
+  PanelCtx,
+  | 'bypassBySession'
+  | 'credentialAccessRef'
+  | 'credentialOptions'
+  | 'lastCredentialSyncedRef'
+  | 'openGenerationRef'
+  | 'setActiveId'
+  | 'setBypassBySession'
+  | 'setOpeningConversation'
+  | 'setTabs'
+  | 'teamId'
+> & {
+  editResendRef: { current: EditResend | null }
+}
+
+/** Keep the source folder only when the caller owns it and keeps that runtime. */
+function inheritedWorkspace(
+  detail: Pick<AgentConversationDetail, 'isOwner' | 'runtimeId' | 'workspace'>,
+): { kind: 'folder'; path: string } | undefined {
+  if (detail.isOwner === false) return undefined
+  if (!detail.runtimeId || detail.workspace?.kind !== 'folder') return undefined
+  if (detail.workspace.runtimeId !== detail.runtimeId) return undefined
+
+  return { kind: 'folder', path: detail.workspace.path }
+}
+
+/** Load source detail, fetching bypass in parallel when not cached locally. */
+async function readForkSource(
+  sourceSessionId: string,
+  teamId: string | undefined,
+  bypassBySession: Record<string, boolean> | undefined,
+): Promise<{ detail: AgentConversationDetail; sourceBypass: boolean | null | undefined }> {
+  if (bypassBySession && Object.hasOwn(bypassBySession, sourceSessionId)) {
+    const detail = await api.agentGetConversation(sourceSessionId, teamId)
+
+    return { detail, sourceBypass: bypassBySession[sourceSessionId] }
+  }
+  const [detail, sourceBypass] = await Promise.all([
+    api.agentGetConversation(sourceSessionId, teamId),
+    api.agentGetAutoModeBypass(sourceSessionId).then(
+      ({ bypass }) => bypass,
+      () => null,
+    ),
+  ])
+
+  return { detail, sourceBypass }
+}
+
+/** Keep the source permission mode only for the caller's own conversation. */
+function inheritedPermissionMode(
+  detail: Pick<AgentConversationDetail, 'isOwner'>,
+  sourceBypass: boolean | null | undefined,
+): PermissionMode | undefined {
+  if (detail.isOwner === false || typeof sourceBypass !== 'boolean') return undefined
+
+  return sourceBypass ? 'bypass' : 'auto'
+}
+
+function buildForkTab(
+  detail: AgentConversationDetail,
+  messages: Tab['messages'],
+  credentialOptions: PanelCtx['credentialOptions'],
+): Tab {
+  return {
+    id: uid(),
+    sessionId: uid(),
+    title: detail.title,
+    messages,
+    streaming: false,
+    connected: true,
+    phase: null,
+    streamId: null,
+    streamStartedAt: null,
+    error: null,
+    autoResumeAttempts: 0,
+    // Source credentials may belong to someone else; use the caller's defaults.
+    credentialAccess: normalizeCredentialAccess(
+      credentialOptionsCount(credentialOptions) > 0
+        ? defaultCredentialAccess(credentialOptions)
+        : EMPTY_CREDENTIAL_ACCESS,
+    ),
+    readOnly: false,
+    // Keep the source runtime only when it belongs to the caller.
+    ...(detail.isOwner === false
+      ? {}
+      : {
+          agentRuntime: detail.agentRuntime,
+          runtimeId: detail.runtimeId,
+          runtimeLabel: detail.runtimeLabel,
+        }),
+    slackThread: null,
+    unsaved: false,
+  }
+}
+
+// Store a new owned copy before opening it. Edits copy only the earlier
+// history, then send the replacement; ordinary forks link back from the source.
+export async function runForkConversation(
+  ctx: ForkConversationCtx,
+  sourceSessionId: string,
+  edit?: { messageId: string; text: string },
+) {
+  const {
+    bypassBySession,
+    credentialAccessRef,
+    credentialOptions,
+    editResendRef,
+    lastCredentialSyncedRef,
+    openGenerationRef,
+    setActiveId,
+    setBypassBySession,
+    setOpeningConversation,
+    setTabs,
+    teamId,
+  } = ctx
+  const generation = ++openGenerationRef.current
+
+  editResendRef.current = null
+  setOpeningConversation({ sessionId: sourceSessionId, title: t('Forking…') })
+  try {
+    const { detail, sourceBypass } = await readForkSource(sourceSessionId, teamId, bypassBySession)
+
+    if (openGenerationRef.current !== generation) {
+      setOpeningConversation((cur) => (cur?.sessionId === sourceSessionId ? null : cur))
+
+      return
+    }
+    const transcript = finalizeIncompleteTools(
+      fromPersistedMessages(detail.messages),
+      INTERRUPTED_TOOL_MESSAGE,
+    )
+    const cut = edit ? transcript.findIndex((m) => m.id === edit.messageId) : -1
+
+    if (edit && cut < 0) {
+      setOpeningConversation(null)
+      toast.error(t('Could not edit message'), t('That message is no longer in this task.'))
+
+      return
+    }
+    const messages = edit ? transcript.slice(0, cut) : transcript
+    const workspace = inheritedWorkspace(detail)
+    const permissionMode = inheritedPermissionMode(detail, sourceBypass)
+    const tab = buildForkTab(detail, messages, credentialOptions)
+
+    await api.agentSyncConversationTranscript({
+      sessionId: tab.sessionId,
+      agentRuntime: tab.agentRuntime,
+      runtimeId: tab.runtimeId,
+      teamId,
+      title: tab.title,
+      messages: toPersistedMessages(messages),
+      workspace,
+      permissionMode,
+      import: true,
+    })
+    if (!edit) {
+      try {
+        await api.agentRecordFork(sourceSessionId, tab.sessionId, teamId)
+        announceTimelineChange(sourceSessionId)
+      } catch (err) {
+        toast.apiError(t('Could not link the fork to its source'), err)
+      }
+    }
+    if (openGenerationRef.current !== generation) return
+
+    credentialAccessRef.current.set(tab.sessionId, tab.credentialAccess)
+    lastCredentialSyncedRef.current.set(
+      tab.sessionId,
+      credentialSelectionSignature(tab.credentialAccess),
+    )
+    if (permissionMode !== undefined) {
+      setBypassBySession((prev) => ({ ...prev, [tab.sessionId]: permissionMode === 'bypass' }))
+    }
+    if (edit) editResendRef.current = { tabId: tab.id, text: edit.text, sourceSessionId }
+    setTabs([tab])
+    setActiveId(tab.id)
+    setOpeningConversation(null)
+  } catch (err) {
+    if (openGenerationRef.current !== generation) {
+      setOpeningConversation((cur) => (cur?.sessionId === sourceSessionId ? null : cur))
+
+      return
+    }
+    setOpeningConversation(null)
+    toast.apiError(t('Could not fork'), err)
+  }
+}

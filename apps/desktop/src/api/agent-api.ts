@@ -207,6 +207,8 @@ export const agentApi = {
     messages: AgentPersistedMessage[]
     baseIndex?: number
     import?: boolean
+    workspace?: { kind: 'folder'; path: string }
+    permissionMode?: 'auto' | 'bypass'
   }) => {
     await window.api.agentSyncConversationTranscript(args)
     if (args.import && args.teamId)

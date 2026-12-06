@@ -59,6 +59,9 @@ const scenario: Scenario = {
 
       // The owner is asked in the chat itself, and denies.
       await card.getByRole('button', { name: 'Deny' }).waitFor()
+      // #5087: the turn is held on this card, so the chat says nothing of work.
+      // The call it holds reads as running, and would shimmer its own words.
+      await page.getByRole('status', { name: 'E2E Bot is thinking' }).waitFor({ state: 'hidden' })
       await page.emulateMedia({ colorScheme: 'light' })
       await page.screenshot({ path: `${artifacts}/bot-chat-tool-approval-light.png` })
       await page.emulateMedia({ colorScheme: null })

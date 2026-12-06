@@ -13,7 +13,7 @@ const layout = (page: Page) =>
   page.evaluate(() => {
     const front = (el: Element) => !el.closest('[inert]') && (el as HTMLElement).offsetParent
     const scroller = [
-      ...document.querySelectorAll<HTMLElement>('[data-takeover-area] .overflow-y-auto.selectable'),
+      ...document.querySelectorAll<HTMLElement>('.header-edge .overflow-y-auto.selectable'),
     ].find(front)!
 
     scroller.scrollTop = scroller.scrollHeight

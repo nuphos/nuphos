@@ -1,31 +1,19 @@
 import { useCallback, useEffect, useRef } from 'react'
 
 import { api } from '../../../api.ts'
-import { t } from '../../../i18n/index.ts'
-import { toast } from '../../ui/toast.ts'
 
-import { finalizeIncompleteTools } from './clientTools.ts'
-import { EMPTY_CREDENTIAL_ACCESS } from './constants.ts'
-import {
-  normalizeCredentialAccess,
-  credentialOptionsCount,
-  defaultCredentialAccess,
-  credentialSelectionSignature,
-} from './credentialAccess.ts'
 import { forkImport } from './dispatchTurn.ts'
+import { runForkConversation } from './forkConversation.ts'
 import { afterForkStored } from './forkStored.ts'
 import { runLoadEarlierMessages } from './loadEarlierMessages.ts'
 import { runOpenConversation } from './openConversation.ts'
-import { fromPersistedMessages } from './persistence.ts'
-import { INTERRUPTED_TOOL_MESSAGE, uid } from './stall.ts'
-import { announceTimelineChange } from './timelineEvents.ts'
-import { toPersistedMessages } from './toUiMessages.ts'
 
 import type { PanelCtx } from './ctx'
-import type { Tab } from './model'
+import type { EditResend } from './forkConversation'
 
 type Acc = Pick<
   PanelCtx,
+  | 'bypassBySession'
   | 'credentialAccessRef'
   | 'credentialOptions'
   | 'dispatchTurn'
@@ -37,6 +25,7 @@ type Acc = Pick<
   | 'pendingForkSessionId'
   | 'pendingOpenRef'
   | 'setActiveId'
+  | 'setBypassBySession'
   | 'setOpeningConversation'
   | 'setTabs'
   | 'tabs'
@@ -48,6 +37,7 @@ type Acc = Pick<
 
 export function useConversationOpen(acc: Acc) {
   const {
+    bypassBySession,
     credentialAccessRef,
     credentialOptions,
     dispatchTurn,
@@ -59,6 +49,7 @@ export function useConversationOpen(acc: Acc) {
     pendingForkSessionId,
     pendingOpenRef,
     setActiveId,
+    setBypassBySession,
     setOpeningConversation,
     setTabs,
     tabs,
@@ -150,9 +141,7 @@ export function useConversationOpen(acc: Acc) {
 
   // An edited message waits here until its fork is committed: dispatchTurn
   // reads the tab back from tabsRef, which only updates after the render.
-  const editResendRef = useRef<{ tabId: string; text: string; sourceSessionId: string } | null>(
-    null,
-  )
+  const editResendRef = useRef<EditResend | null>(null)
 
   useEffect(() => {
     const pending = editResendRef.current
@@ -172,105 +161,36 @@ export function useConversationOpen(acc: Acc) {
       })
   }, [tabs, dispatchTurn, teamId])
 
-  // Store a new owned copy before opening it. Edits copy only the earlier
-  // history, then send the replacement; ordinary forks link back from the source.
   const forkConversation = useCallback(
-    async (sourceSessionId: string, edit?: { messageId: string; text: string }) => {
-      const generation = ++openGenerationRef.current
-
-      editResendRef.current = null
-      setOpeningConversation({ sessionId: sourceSessionId, title: t('Forking…') })
-      try {
-        const detail = await api.agentGetConversation(sourceSessionId, teamId)
-
-        if (openGenerationRef.current !== generation) {
-          setOpeningConversation((cur) => (cur?.sessionId === sourceSessionId ? null : cur))
-
-          return
-        }
-        const transcript = finalizeIncompleteTools(
-          fromPersistedMessages(detail.messages),
-          INTERRUPTED_TOOL_MESSAGE,
-        )
-        const cut = edit ? transcript.findIndex((m) => m.id === edit.messageId) : -1
-
-        if (edit && cut < 0) {
-          setOpeningConversation(null)
-          toast.error(t('Could not edit message'), t('That message is no longer in this task.'))
-
-          return
-        }
-        const messages = edit ? transcript.slice(0, cut) : transcript
-        const tab: Tab = {
-          id: uid(),
-          sessionId: uid(),
-          title: detail.title,
-          messages,
-          streaming: false,
-          connected: true,
-          phase: null,
-          streamId: null,
-          streamStartedAt: null,
-          error: null,
-          autoResumeAttempts: 0,
-          // Source credentials may belong to someone else; use the caller's defaults.
-          credentialAccess: normalizeCredentialAccess(
-            credentialOptionsCount(credentialOptions) > 0
-              ? defaultCredentialAccess(credentialOptions)
-              : EMPTY_CREDENTIAL_ACCESS,
-          ),
-          readOnly: false,
-          // Keep the source runtime only when it belongs to the caller.
-          ...(detail.isOwner === false
-            ? {}
-            : {
-                agentRuntime: detail.agentRuntime,
-                runtimeId: detail.runtimeId,
-                runtimeLabel: detail.runtimeLabel,
-              }),
-          slackThread: null,
-          unsaved: false,
-        }
-
-        await api.agentSyncConversationTranscript({
-          sessionId: tab.sessionId,
-          agentRuntime: tab.agentRuntime,
-          runtimeId: tab.runtimeId,
+    (sourceSessionId: string, edit?: { messageId: string; text: string }) =>
+      runForkConversation(
+        {
+          bypassBySession,
+          credentialAccessRef,
+          credentialOptions,
+          editResendRef,
+          lastCredentialSyncedRef,
+          openGenerationRef,
+          setActiveId,
+          setBypassBySession,
+          setOpeningConversation,
+          setTabs,
           teamId,
-          title: tab.title,
-          messages: toPersistedMessages(messages),
-          import: true,
-        })
-        if (!edit) {
-          try {
-            await api.agentRecordFork(sourceSessionId, tab.sessionId, teamId)
-            announceTimelineChange(sourceSessionId)
-          } catch (err) {
-            toast.apiError(t('Could not link the fork to its source'), err)
-          }
-        }
-        if (openGenerationRef.current !== generation) return
-
-        credentialAccessRef.current.set(tab.sessionId, tab.credentialAccess)
-        lastCredentialSyncedRef.current.set(
-          tab.sessionId,
-          credentialSelectionSignature(tab.credentialAccess),
-        )
-        if (edit) editResendRef.current = { tabId: tab.id, text: edit.text, sourceSessionId }
-        setTabs([tab])
-        setActiveId(tab.id)
-        setOpeningConversation(null)
-      } catch (err) {
-        if (openGenerationRef.current !== generation) {
-          setOpeningConversation((cur) => (cur?.sessionId === sourceSessionId ? null : cur))
-
-          return
-        }
-        setOpeningConversation(null)
-        toast.apiError(t('Could not fork'), err)
-      }
-    },
-    [credentialOptions, teamId],
+        },
+        sourceSessionId,
+        edit,
+      ),
+    [
+      bypassBySession,
+      credentialAccessRef,
+      credentialOptions,
+      lastCredentialSyncedRef,
+      setActiveId,
+      setBypassBySession,
+      setOpeningConversation,
+      setTabs,
+      teamId,
+    ],
   )
 
   // Consume each parent request once, including under Strict Mode.

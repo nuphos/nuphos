@@ -58,8 +58,8 @@ internal fun AgentConversation.hasUnreadPosts(): Boolean = with(Unread) { unread
 
 /** Chats where people and agents talk, and each Bot without a chat yet, as on iOS and Desktop. */
 @Composable
-internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null, searching: Boolean = false,
-    onSearchingChange: (Boolean) -> Unit = {}, active: Boolean = true, showCreateButton: Boolean = true,
+internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null,
+    active: Boolean = true, showCreateButton: Boolean = true,
     onNewBot: (() -> Unit)? = null) {
     val store = LocalAgentStore.current
     val team = store.selectedTeam?.id
@@ -123,23 +123,17 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     LaunchedEffect(store.notice) { store.notice?.let { notices.showSnackbar(it); store.notice = null } }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-    if (searching) ai.nuphos.android.ui.components.SearchField(
-        value = store.search,
-        onValueChange = store::updateSearch,
-        placeholder = stringResource(R.string.chats_search_bots),
-        onCancel = { store.updateSearch(""); onSearchingChange(false) },
-    )
     if (store.hasRuntimes == false) ai.nuphos.android.ui.agent.FirstRuntimePrompt()
     // Like iOS, no "+" either: a Bot would have nothing to run on.
     else if (!store.channelsLoaded && store.botsList.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
     // Without the list's "+", an empty workspace says what a Bot is and offers the first one, as Desktop does.
-    } else if (!showCreateButton && rows.isEmpty() && store.search.isEmpty() && store.pins.isEmpty()) ai.nuphos.android.ui.agent.EmptyState(
+    } else if (!showCreateButton && rows.isEmpty() && store.pins.isEmpty()) ai.nuphos.android.ui.agent.EmptyState(
         Icons.Outlined.SmartToy, stringResource(R.string.chats_first_bot_title), stringResource(R.string.chats_first_bot_body),
         stringResource(R.string.chats_new_bot), onNewBot)
     // With the "+", Bots always lists, so it can make the first one.
     else LazyColumn(Modifier.fillMaxSize().testTag("chats-list")) {
-        if (store.search.isEmpty() && store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
+        if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
             PinShelf(store.pins, status = { pinStatus(it, store.bots + store.conversations) }, enabled = !store.savingPins,
                 onOpen = { row ->
                     if (row.isChannel) nav.navigate("channel/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }

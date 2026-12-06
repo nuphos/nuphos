@@ -43,8 +43,9 @@ fun runtimeHttpsUrl(value: String): Boolean = runCatching {
     val uri = java.net.URI(value)
     uri.scheme == "https" && !uri.host.isNullOrEmpty() && uri.rawUserInfo == null
 }.getOrDefault(false)
-// Mirrors the backend's AUTHORIZATION_CODE: Claude's `code#state`, Google's bare `4/…` code, or the loopback address.
-fun validRuntimeCode(value: String) = value.matches(Regex("^(?:[A-Za-z0-9_.~-]{1,2048}#[A-Za-z0-9_.~-]{1,512}|4/[A-Za-z0-9_-]{1,2048}|http://(?:127\\.0\\.0\\.1|localhost):\\d{1,5}/\\?[A-Za-z0-9_.~%&=/+:-]{1,4096})$"))
+// Mirrors the backend's AUTHORIZATION_CODE and ANTIGRAVITY_CALLBACK: Claude's `code#state`, Google's bare `4/…` code, or the loopback or callback address.
+// The callback address stays within the runtime's 4096-character line: 42 for the prefix, 4054 for the query.
+fun validRuntimeCode(value: String) = value.matches(Regex("^(?:[A-Za-z0-9_.~-]{1,2048}#[A-Za-z0-9_.~-]{1,512}|4/[A-Za-z0-9_-]{1,2048}|http://(?:127\\.0\\.0\\.1|localhost):\\d{1,5}/\\?[A-Za-z0-9_.~%&=/+:-]{1,4096}|https://antigravity\\.google/oauth-callback\\?[A-Za-z0-9_.~%&=/+:-]{1,4054})$"))
 class RuntimeLoginAbsent : Exception("No sign-in is in progress for this account.")
 class RuntimeHttpFailure(val status: Int, val errorCode: String?, val serverMessage: String? = null) : Exception(serverMessage ?: "Runtime request was rejected ($status).")
 
@@ -54,7 +55,8 @@ interface RuntimeManagementTransport {
     suspend fun remove(runtimeId: String): Boolean
 }
 
-data class CreatedRuntime(val instanceId: String, val runtimeId: String, val label: String)
+/** [instanceId] is null for the computer's own Antigravity: the backend installs it rather than adding a runtime. */
+data class CreatedRuntime(val instanceId: String?, val runtimeId: String, val label: String)
 interface RuntimeCreationTransport {
     suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime
     suspend fun discard(deviceId: String, instanceId: String)
@@ -83,8 +85,10 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
             put("teamId", path.split("/")[1]); put("provider", provider); put("instanceId", instanceId); put("label", label.trim())
         }.toString(), 201)
         fun field(key: String) = (result[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw NuphosApi.Failure.InvalidResponse
-        val returned = field("instanceId"); val runtime = field("runtimeId")
-        if (returned != instanceId || !runtime.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse
+        // Antigravity answers no instance: the backend installs the computer's own rather than adding one.
+        val returned = if (provider == "antigravity" && result["instanceId"] == null) null else field("instanceId")
+        val runtime = field("runtimeId")
+        if (returned != null && returned != instanceId || !runtime.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse
         return CreatedRuntime(returned, runtime, field("label"))
     }
     override suspend fun discard(deviceId: String, instanceId: String) {

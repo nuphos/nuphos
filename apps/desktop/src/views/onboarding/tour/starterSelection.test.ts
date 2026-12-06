@@ -3,12 +3,14 @@ import { test } from 'node:test'
 
 import {
   LocalStarterUnavailable,
+  localStarterDevice,
   pickLocalStarter,
   plannedLocalProvider,
   waitForLocalStarter,
   withTimeout,
 } from './starterSelection.ts'
 
+import type { LocalRuntimeState } from '../../../api/device-types.ts'
 import type { RuntimeInstance } from '../../../types/runtime.ts'
 
 const HERE = 'device-here'
@@ -89,6 +91,21 @@ test('the planned runtime is the first starter installed and not signed out', ()
     plannedLocalProvider(() => null),
     null,
   )
+})
+
+test('the first Bot starts on this computer only with a device id, detection on and a starter', () => {
+  const state = (claude: ReturnType<typeof cli> | null, patch: Partial<LocalRuntimeState> = {}) =>
+    ({
+      deviceId: HERE,
+      agents: { 'claude-code': { cli: claude }, codex: { cli: null }, grok: { cli: null } },
+      ...patch,
+    }) as unknown as LocalRuntimeState
+
+  assert.equal(localStarterDevice(state(cli(true))), HERE)
+  assert.equal(localStarterDevice(state(cli(true), { deviceId: undefined })), undefined)
+  assert.equal(localStarterDevice(state(cli(true), { detectionDisabled: true })), undefined)
+  assert.equal(localStarterDevice(state(null)), undefined)
+  assert.equal(localStarterDevice(null), undefined)
 })
 
 test('a starter that comes back online within the wait is used', async () => {

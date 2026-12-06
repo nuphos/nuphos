@@ -77,6 +77,30 @@ fn apply_terminal_fields(tool: &mut Value, update: &Value) {
     terminal.insert("status".into(), json!("running"));
 }
 
+/// The agent's own words for this call, as the transcript's step title already
+/// reads them (`toolTitle` in the backend's `preview-agent-update.ts`): an MCP
+/// call carries its intent in the input, under `description`, or `label` for the
+/// adapted Nuphos tools. The raw title names the tool; this says what it is for.
+/// Agent-supplied text rides on every snapshot, so it is cut like the commands.
+fn step_description(update: &Value) -> Option<String> {
+    let title = update["title"].as_str()?;
+    // Claude Code sends `mcp__<server>__<tool>` with the arguments at the top;
+    // codex-acp sends `mcp.<server>.<tool>` with them under `arguments`.
+    let input = match title.strip_prefix("mcp")? {
+        rest if rest.starts_with("__") => &update["rawInput"],
+        rest if rest.starts_with('.') => &update["rawInput"]["arguments"],
+        _ => return None,
+    };
+    let words = input["description"]
+        .as_str()
+        .or_else(|| input["label"].as_str())?
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    (!words.is_empty()).then(|| words.chars().take(200).collect())
+}
+
 /// A cancelled turn's tools are over: adapters kill them without reporting a
 /// terminal status, so left alone they would show as running forever. Tools an
 /// earlier turn left running in the background are not part of it and stay.
@@ -336,6 +360,9 @@ impl SessionState {
                                         tool[field] = json!(value);
                                     }
                                 }
+                                if let Some(words) = step_description(update) {
+                                    tool["description"] = json!(words);
+                                }
                                 apply_terminal_fields(tool, update);
                             }
                         }
@@ -408,6 +435,59 @@ mod tests {
                 "provider {provider}"
             );
         }
+    }
+
+    #[test]
+    fn a_tool_carries_the_agents_own_words_for_the_step() {
+        let described = |title: &str, input: Value| {
+            let state = SessionState::default();
+            state.observe(Some(&json!({"update":{"sessionUpdate":"tool_call","toolCallId":"c",
+                "status":"in_progress","title":title,"rawInput":input}})));
+            state.snapshot()["tools"]["c"]["description"].clone()
+        };
+        assert_eq!(
+            described(
+                "mcp__nuphos-tools__channel_post",
+                json!({"label":"Posting the\n  weekly summary"})
+            ),
+            "Posting the weekly summary"
+        );
+        assert_eq!(
+            described(
+                "mcp__nuphos-credentials__list_credentials",
+                json!({"description":"Listing the fictional team's credentials","label":"ignored"})
+            ),
+            "Listing the fictional team's credentials"
+        );
+        // codex-acp wraps an MCP call's arguments one level down.
+        assert_eq!(
+            described(
+                "mcp.nuphos-tools.channel_post",
+                json!({"server":"nuphos-tools","tool":"channel_post","arguments":{"label":"Posting a note"}})
+            ),
+            "Posting a note"
+        );
+        // A built-in tool's input is not read: the transcript does not read it either.
+        assert_eq!(described("Bash", json!({"description":"List files"})), Value::Null);
+        assert_eq!(described("mcp__a__b", json!({"label":"   "})), Value::Null);
+        assert_eq!(described("mcp__a__b", json!({})), Value::Null);
+        let long = described("mcp__a__b", json!({"label":"x".repeat(500)}));
+        assert_eq!(long.as_str().unwrap().chars().count(), 200);
+    }
+
+    #[test]
+    fn a_tools_words_outlive_updates_that_do_not_repeat_them() {
+        let state = SessionState::default();
+        state.observe(Some(&json!({"update":{"sessionUpdate":"tool_call","toolCallId":"c",
+            "status":"pending","title":"mcp__nuphos-tools__channel_post",
+            "rawInput":{"label":"Posting a note"}}})));
+        state.observe(Some(
+            &json!({"update":{"sessionUpdate":"tool_call_update","toolCallId":"c","status":"in_progress"}}),
+        ));
+        assert_eq!(
+            state.snapshot()["tools"]["c"]["description"],
+            "Posting a note"
+        );
     }
 
     #[test]

@@ -26,7 +26,6 @@
     <string name="chats_file_open">%1$s 열기</string>
     <string name="chats_file_save">%1$s 저장</string>
     <string name="chats_ok">확인</string>
-    <string name="chats_search_bots">봇 검색</string>
     <string name="chats_bots">봇</string>
     <string name="chats_bot">봇</string>
     <string name="chats_new_bot">새 봇</string>
@@ -35,6 +34,11 @@
     <string name="chats_archive_bot">봇 보관</string>
     <string name="chats_more_actions">더 보기</string>
     <string name="chats_is_typing">%1$s 입력 중</string>
+    <string name="chats_is_thinking">%1$s이(가) 생각하는 중</string>
+    <string name="chats_working_two">%1$s 및 %2$s 작업 중…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s, %2$s 외 %3$d명 작업 중…</item>
+    </plurals>
     <string name="chats_unread_posts">읽지 않은 메시지 있음</string>
     <string name="chats_opening">여는 중</string>
     <string name="chats_untitled_chat">제목 없는 채팅</string>
@@ -94,4 +98,14 @@
     <string name="chats_members_remove_failed">제거하지 못했습니다</string>
     <string name="chats_members_load_failed">멤버를 불러오지 못했습니다</string>
     <string name="chats_members_retry">다시 시도</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">새 그룹 채팅</string>
+    <string name="chats_new_group_name">이름(선택 사항)</string>
+    <string name="chats_new_group_name_note">이름이 없으면 채팅은 참여자 이름으로 표시됩니다.</string>
+    <string name="chats_new_group_search">팀원 및 봇 검색</string>
+    <string name="chats_new_group_alone_title">지금은 나만 있습니다</string>
+    <string name="chats_new_group_alone_body">%1$s에 다른 사람이 없고 아직 봇도 없습니다. 지금 채팅을 만들고 나중에 멤버에서 사람이나 봇을 추가하세요.</string>
+    <string name="chats_new_group_failed_title">그룹 채팅을 만들 수 없습니다</string>
+    <string name="chats_new_group_failed_body">%1$s 아무것도 만들어지지 않았습니다. 이름과 선택 항목은 그대로 있으니 다시 시도할 수 있습니다.</string>
+    <string name="chats_new_group_partial">일부 사람 또는 봇을 추가할 수 없습니다. 멤버에서 추가하세요.</string>
 </resources>

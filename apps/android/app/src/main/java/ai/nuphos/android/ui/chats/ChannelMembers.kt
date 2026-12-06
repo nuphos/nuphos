@@ -187,17 +187,17 @@ private fun PageHeader(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SectionLabel(text: String, modifier: Modifier = Modifier) =
+internal fun SectionLabel(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier) =
+internal fun Note(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun MemberRow(avatar: @Composable () -> Unit, name: String, modifier: Modifier = Modifier, detail: String? = null,
+internal fun MemberRow(avatar: @Composable () -> Unit, name: String, modifier: Modifier = Modifier, detail: String? = null,
     trailing: @Composable RowScope.() -> Unit) {
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -3,20 +3,20 @@ import { open, writeFile } from 'node:fs/promises'
 import { dialog } from 'electron'
 import { strToU8, zipSync } from 'fflate'
 
-import { accountSignal, stillCurrent } from '../account-request'
+import { accountSignal, stillCurrent } from '../account-request.ts'
 
-import { botTemplateBundle } from './bot-templates'
-import { agentAccount, callJson } from './http'
-import nubie from './nubie-onboarding.json'
-import { starterGreeting } from './starter-greeting'
-import { starterInstructions } from './starter-instructions'
+import { botTemplateBundle } from './bot-templates.ts'
+import { agentAccount, callJson } from './http.ts'
+import nubie from './nubie-onboarding.json' with { type: 'json' }
+import { starterGreeting } from './starter-greeting.ts'
+import { starterInstructions } from './starter-instructions.ts'
 
 import type {
   BotImportPreview,
   BotImportSelection,
   BotImportTarget,
   StarterBotOptions,
-} from '../../src/api/bot-import-types'
+} from '../../src/api/bot-import-types.ts'
 
 const limit = 100 * 1024 * 1024
 const query = (target: BotImportTarget) => `?${new URLSearchParams(target).toString()}`
@@ -117,9 +117,13 @@ async function previewBotImport(
       error?: { message?: string }
     } | null
 
+    // A proxy in front of the server (an ingress body limit, a gateway) answers without the
+    // backend's JSON, so name what it refused instead of blaming the export.
     throw new Error(
       failure?.error?.message ??
-        'The export could not be read. Check its format, size and contents, then try again.',
+        (response.status === 413
+          ? 'This Nuphos server does not accept a ZIP this large. Remove large files from the export, or ask its admin to raise the upload limit.'
+          : `The Nuphos server did not accept the export (HTTP ${String(response.status)}).`),
     )
   }
 

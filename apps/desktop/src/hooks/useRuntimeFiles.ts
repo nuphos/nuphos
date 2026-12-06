@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { parseAtlasError } from '../api/errors.ts'
 import { api } from '../api.ts'
 import { PDF_PREVIEW_BYTES_MAX } from '../components/agent/panel/transferDownloads.ts'
+import { botOfChannel } from '../components/channels/botChats.ts'
 import { toast } from '../components/ui/toast.ts'
 import { t } from '../i18n/index.ts'
 import { runtimeFilePreview } from '../lib/runtimeFileLink.ts'
@@ -42,7 +43,7 @@ const MEDIA: [MediaKind, RegExp][] = [
 const mediaKind = (name: string) => MEDIA.find(([, pattern]) => pattern.test(name))?.[0]
 const tooLargeError = (error: unknown) => parseAtlasError(error).code === 'file_too_large'
 
-// The inline read caps at 512 KiB, so media goes through the transfer store:
+// The inline read caps at 750 KiB, so media goes through the transfer store:
 // the runtime uploads it once, and it plays (with seeking) from a presigned
 // URL. A PDF is read whole by the main process, since the viewer needs its
 // type and the store sends no CORS headers for a renderer fetch.
@@ -94,7 +95,6 @@ export function useRuntimeFiles(
   refreshKey: number,
   filePath?: string,
 ) {
-  const source = useRef<Source | null>(null)
   // A workspace tab spells "no file linked" as an empty filter, which a default
   // parameter would not replace; the pane opens at the workspace root instead.
   const linked = filePath || '/workspace/'
@@ -110,38 +110,39 @@ export function useRuntimeFiles(
   })
 
   useEffect(() => {
-    if (!isActive || (!source.current && !conversationId)) return
+    if (!isActive || !conversationId) return
+    const id = conversationId
     let cancelled = false
     // A PDF is held as a blob URL; let it go with the preview.
     let blob: string | undefined
 
     async function load() {
-      setResult({ source: source.current, directory: null, preview: null, loading: true })
+      // Every load asks where the files are now: a Bot moved to another computer is read there.
+      let target: Source | null = null
+
+      setResult((prev) => ({ source: prev.source, directory: null, preview: null, loading: true }))
       try {
-        if (!source.current && conversationId) {
-          const conversation = await api.agentGetConversation(conversationId, teamId, { tail: 1 })
+        const chat = await api.agentGetConversation(id, teamId, { tail: 1 })
+        const bot = botOfChannel(chat) // A Bot's chat has no computer; the Bot's session does.
+        const conversation = bot ? await api.agentGetConversation(bot, teamId, { tail: 1 }) : chat
 
-          if (cancelled) return
-          if (!conversation.runtimeId) {
-            toast.error(
-              t('No runtime selected'),
-              t('Select a runtime for this task, then refresh Files.'),
-            )
-            setResult({ source: null, directory: null, preview: null, loading: false })
+        if (cancelled) return
+        if (!conversation.runtimeId) {
+          toast.error(
+            t('No runtime selected'),
+            t('Select a runtime for this task, then refresh Files.'),
+          )
+          setResult({ source: null, directory: null, preview: null, loading: false })
 
-            return
-          }
-          source.current = {
-            teamId,
-            sessionId: conversationId,
-            runtimeId: conversation.runtimeId,
-            label: conversation.runtimeLabel || 'Runtime',
-          }
+          return
         }
-        const target = source.current
-
-        if (!target) return
-        // Exactly one request owns the visible pane. Refresh reloads that same target.
+        target = {
+          teamId,
+          sessionId: bot ?? id,
+          runtimeId: conversation.runtimeId,
+          label: conversation.runtimeLabel || 'Runtime',
+        }
+        // Exactly one request owns the visible pane.
         if (fileName) {
           const kind = mediaKind(fileName)
           // Images small enough still come inline; other media always streams.
@@ -201,10 +202,7 @@ export function useRuntimeFiles(
         const overLimit = tooLarge && Boolean(mediaKind(fileName))
 
         setResult({
-          source:
-            local && source.current
-              ? { ...source.current, label: t('This computer'), local: true }
-              : source.current,
+          source: local && target ? { ...target, label: t('This computer'), local: true } : target,
           directory: null,
           preview: null,
           loading: false,

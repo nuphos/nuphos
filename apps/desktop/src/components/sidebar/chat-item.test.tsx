@@ -34,6 +34,20 @@ const item = (picked?: string | null) =>
     picked,
   })
 
+test("a row knows when its newest post is the viewer's own", () => {
+  const row = (lastMessage: AgentConversation['lastMessage']) =>
+    chatSidebarItem({
+      conversation: { ...conversation, lastMessage },
+      teamId: 'team-a',
+      active: false,
+      runtimeState: undefined,
+      unread: false,
+    })
+
+  assert.equal(row({ text: 'Mine', mine: true }).previewMine, true)
+  assert.equal(row({ text: 'Theirs' }).previewMine, undefined)
+})
+
 test('Bots never receive task Idle classification, but removing their avatar restores Task classification', () => {
   assert.equal(item().bot, true)
   assert.equal(item().taskState, undefined)
@@ -59,7 +73,13 @@ test('a Task held on a tool approval asks for attention instead of showing it ru
   assert.equal(shown.dot, 'waiting')
 })
 
-const working = { state: 'active' as const, schemaVersion: 2, phase: 'running' }
+// Answering the chat these rows have: a turn about anything else is not its typing.
+const working = {
+  state: 'active' as const,
+  schemaVersion: 2,
+  phase: 'running',
+  channelIds: ['typing-chat'],
+}
 const row = (sessionId: string, fields: Partial<AgentConversation> = {}): AgentConversation => ({
   sessionId,
   teamId: 'one-indicator',
@@ -159,11 +179,14 @@ test("a Bot's row shows typing dots exactly while its chat does, else its latest
     isValidElement<{ looping?: boolean }>(at(id).iconNode) && at(id).iconNode.props.looping
 
   assert.ok(markup(at('typing-chat').previewNode).includes('t-typing-dot'), 'the chat types')
+  // A pinned face has no preview line: it reads the same typing from the row.
+  assert.equal(at('typing-chat').typing, true, 'a pin of the chat types too')
   for (const [id, text] of [
     ['solo-bot', 'solo-bot own transcript'],
     ['resting-chat', 'The newest post'],
   ]) {
     assert.equal(at(id).previewNode, undefined, `${id} shows no typing dots`)
+    assert.ok(!at(id).typing, `${id}'s pin shows no typing dots`)
     assert.equal(at(id).preview, text, `${id} previews its latest message`)
   }
   for (const id of ['solo-bot', 'typing-chat', 'resting-chat']) {
@@ -308,7 +331,7 @@ test('finishing Bot work restores the latest chat post, never its older Task pre
       ...conversation,
       lastMessage: { text: 'An old Task response from yesterday', role: 'assistant' as const },
     },
-    runtimeState: { state: 'active' as const, phase: 'running' },
+    runtimeState: { state: 'active' as const, phase: 'running', channelIds: ['chat'] },
   }
   const make = (state: 'active' | 'idle') =>
     botChatRows({
@@ -347,7 +370,7 @@ test("a busy Bot's chat row never previews the Bot's own transcript, only the ch
   })
   const bot = {
     conversation: { ...conversation, lastMessage: { text: 'Narration for the owner only' } },
-    runtimeState: { state: 'active' as const, phase: 'running' },
+    runtimeState: { state: 'active' as const, phase: 'running', channelIds: ['chat'] },
   }
   const row = (state: 'active' | 'idle') =>
     botChatRows({

@@ -59,8 +59,12 @@ export type PinFace = 'bubble' | 'mark' | undefined
 export const LANE = 18
 export const GAP = 4
 
-/** An unread pin without an error mark says its newest message in place of the dot. */
-export const bubbled = (bot?: Item) => Boolean(bot && !bot.trailing && bot.dot && bot.preview)
+/**
+ * A pin without an error mark speaks in place of the dot: the typing dots while
+ * its chat types, as its row would, else its newest unread message unless it is the viewer's own.
+ */
+export const bubbled = (bot?: Item) =>
+  !bot?.trailing && Boolean(bot?.typing === true || (bot?.dot && bot.preview && !bot.previewMine))
 
 /**
  * The span an unread pin's bubble may use: how far it reaches before its own

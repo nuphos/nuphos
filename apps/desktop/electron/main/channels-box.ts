@@ -167,7 +167,13 @@ export const boxChannels = {
     teamId: unknown,
     instanceId: unknown,
     token: unknown,
-  ) => setDeviceVaultToken(string(deviceId), string(teamId), string(instanceId), vaultRef(token)),
+  ) =>
+    setDeviceVaultToken(
+      string(deviceId),
+      string(teamId),
+      optionalString(instanceId),
+      vaultRef(token),
+    ),
   'box:renameAgent': (
     _e: unknown,
     deviceId: unknown,

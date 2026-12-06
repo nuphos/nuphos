@@ -9,6 +9,7 @@ import type { Page } from 'playwright-core'
 
 const NAME = 'E2E launch room'
 const RENAMED = 'E2E Q4 launch'
+const CROWD = 'E2E crowd room'
 
 async function openDialog(page: Page) {
   await page.getByRole('tab', { name: 'Bots' }).click()
@@ -97,6 +98,43 @@ export const newGroupChatScenarios: Scenario[] = [
       // The tooltip and composer placeholder fade; shoot once they have settled.
       await page.waitForTimeout(1_000)
       await page.screenshot({ path: `${artifacts}/group-chat-renamed.png` })
+    },
+  },
+  {
+    name: 'New Group Chat takes a crowd of more than 20 teammates in one go',
+    run: async (page, stack) => {
+      const crowd = 22
+      const mates: string[] = []
+
+      for (let index = 0; index < crowd; index++)
+        mates.push((await joinTeam(stack, `crowd-${String(index)}`)).id)
+      const before = await listed(stack, stack.token, 'mine', 'channel')
+
+      await page.reload()
+      const dialog = await openDialog(page)
+
+      await dialog.getByRole('textbox', { name: 'Group chat name' }).fill(CROWD)
+      // Picking clears the search and the grid re-lists everyone, so take the first one not yet picked.
+      const next = dialog.locator('button[aria-pressed="false"][title*="crowd-"]')
+
+      await until('every crowd teammate to be listed', async () => (await next.count()) >= crowd)
+      for (let index = 0; index < crowd; index++) await next.first().click()
+      await dialog.getByRole('button', { name: 'Create' }).click()
+      await dialog.waitFor({ state: 'detached' })
+      await rowOf(page, CROWD).waitFor({ timeout: 30_000 })
+      const made =
+        (await listed(stack, stack.token, 'mine', 'channel')).find((id) => !before.includes(id)) ??
+        ''
+      const people = await rest(stack, stack.token)<{ participants: { id: string }[] }>(
+        'GET',
+        `/agent/conversations/${made}/participants?teamId=${stack.teamId}`,
+      )
+      const missing = mates.filter((id) => !people.participants.some((person) => person.id === id))
+
+      if (missing.length > 0)
+        throw new Error(
+          `${String(missing.length)} of ${String(crowd)} picked teammates did not join`,
+        )
     },
   },
 ]

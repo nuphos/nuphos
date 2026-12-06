@@ -22,6 +22,7 @@ import { BotDetailsPanel } from './BotDetails'
 import { ChannelEmptyState } from './ChannelEmptyState'
 import { ChannelMessages } from './ChannelMessages'
 import { ReplyingBanner } from './channelParts'
+import { consumeChannelSeed, useChannelSeed } from './channelSeed'
 import { ChannelTitlebar } from './ChannelTitlebar'
 import { OnboardingConnectorActions } from './OnboardingConnectorActions'
 import { sendingPost, stillSending } from './sendingPosts'
@@ -86,12 +87,14 @@ export function ChannelPane({
   const lent = { manage: onOpenAgentSettings, agents }
   const controls = useBotComposerControls(teamId, bot, botOwned, user, refresh, lent)
   // An agent's visualizations and follow-up chips seed this chat's composer.
+  // So does a page that opens this chat to ask something, such as a dashboard panel.
+  const asked = useChannelSeed(channelId)
   const prompt = useLocalPromptSeed(
-    restore,
-    () => setRestore(null),
+    restore ?? asked,
+    () => (restore ? setRestore(null) : consumeChannelSeed(channelId)),
     Boolean(detail && !detail.readOnly),
   )
-  const { canRead, canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
+  const { canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
 
   useBotDesktops(teamId, channelId, bot, botState, botOwned)
   const stored = detail?.messages ?? []
@@ -100,9 +103,16 @@ export function ChannelPane({
   if (pending !== sending) setSending(pending)
   const messages = [...stored, ...pending]
   const stickToBottom = useStickToBottom(scrollRef, composer)
-  const questions = useBotChatQuestions(teamId, bot, botOwned, onOpenSession, !messages.length)
+  const questions = useBotChatQuestions(
+    teamId,
+    bot,
+    botOwned,
+    detail?.questionsBotId ?? bot,
+    onOpenSession,
+    !messages.length,
+  )
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
-  const cards = useBotChatCards(teamId, channelId, bot, canRead, onOpenNuphosLink)
+  const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
   const send: ComposerSend = (text, filePaths, mentions, options) => {
     void postDraft(text, filePaths, mentions, options)
 
@@ -174,7 +184,7 @@ export function ChannelPane({
         onOpenNuphosLink={onOpenNuphosLink}
         onOpenComputers={onOpenAgentSettings}
       />
-      <HeaderEdge data-takeover-area className="relative flex min-h-0 flex-1">
+      <HeaderEdge className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             ref={scrollRef}
@@ -198,7 +208,6 @@ export function ChannelPane({
               {detail && (
                 <VisualizePromptContext.Provider value={prompt.actions}>
                   <ChannelMessages
-                    botId={bot}
                     messages={messages}
                     events={detail?.timelineEvents ?? []}
                     agents={agents}

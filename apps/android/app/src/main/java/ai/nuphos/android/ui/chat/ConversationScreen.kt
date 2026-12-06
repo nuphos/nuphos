@@ -727,12 +727,13 @@ private fun ChatRowView(
     }
 }
 
-/** What the turn is doing. A band of light moves across it while it's live, as on iOS. */
+/** What the turn is doing. A band of light moves across it while it's live, as on iOS. A Bot's chat says its work on it too. */
 @Composable
-private fun ActivityText(text: String, live: Boolean) {
+internal fun ActivityText(text: String, live: Boolean, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
     val style = MaterialTheme.typography.bodySmall
     val base = MaterialTheme.colorScheme.onSurfaceVariant
-    if (!live) { Text(text, style = style, color = base); return }
+    val overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+    if (!live) { Text(text, modifier, style = style, color = base, maxLines = maxLines, overflow = overflow); return }
     val highlight = MaterialTheme.colorScheme.onSurface
     // Read only while drawing, so the band repaints each frame without recomposing the row.
     val band = rememberInfiniteTransition(label = "activity").animateFloat(
@@ -741,7 +742,7 @@ private fun ActivityText(text: String, live: Boolean) {
             androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing)),
         label = "activity-band",
     )
-    Text(text, color = base, style = style, modifier = Modifier.testTag("activity-live")
+    Text(text, color = base, style = style, maxLines = maxLines, overflow = overflow, modifier = modifier.testTag("activity-live")
         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()

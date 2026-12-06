@@ -191,6 +191,24 @@ test('an unread pinned Bot says its newest message in a bubble instead of the do
   })
 })
 
+test('a pinned Bot whose chat types shows the typing dots in its bubble, as its row would', async () => {
+  await withDom(
+    pins({
+      ...bot,
+      dot: 'unread',
+      preview: 'Deploy finished',
+      typing: true,
+    }),
+    (container) => {
+      const face = container.querySelector('[data-bot-pin-key]')
+
+      assert.ok(face?.querySelector('[role=status][aria-label="Thinking…"]'))
+      assert.ok(!face?.textContent?.includes('Deploy finished'))
+      assert.equal(face?.querySelector('[role=img]'), null)
+    },
+  )
+})
+
 test('a waiting pinned Bot leads its bubble with the attention dot', async () => {
   await withDom(pins({ ...bot, dot: 'waiting', preview: 'Which region?' }), (container) => {
     const face = container.querySelector('[data-bot-pin-key]')
@@ -203,6 +221,23 @@ test('a waiting pinned Bot leads its bubble with the attention dot', async () =>
       ['Needs your input'],
     )
   })
+})
+
+test("a waiting pinned Bot never says the viewer's own newest post", async () => {
+  await withDom(
+    pins({ ...bot, dot: 'waiting', preview: 'My own words', previewMine: true }),
+    (container) => {
+      const face = container.querySelector('[data-bot-pin-key]')
+
+      assert.ok(!container.textContent?.includes('My own words'))
+      assert.deepEqual(
+        [...(face?.querySelectorAll('[role=img]') ?? [])].map((mark) =>
+          mark.getAttribute('aria-label'),
+        ),
+        ['Needs your input'],
+      )
+    },
+  )
 })
 
 test('a pinned Bot with an error mark shows no bubble', async () => {
