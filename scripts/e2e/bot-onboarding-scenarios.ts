@@ -123,11 +123,14 @@ export const botOnboardingScenarios: Scenario[] = [
         .waitFor()
       await page.screenshot({ path: `${artifacts}/normal-work-inbox.png` })
       // A Bot whose setup chat was never opened still says it is getting started.
-      await api('POST', '/agent/bots', {
+      const made = await api('POST', '/agent/bots', {
+        teamId: stack.teamId,
         title: 'Never Opened',
         avatar: '02-leonardo',
         onboarding: true,
       })
+
+      assert.equal(made.status, 201, made.text)
       await page.getByRole('tab', { name: /^Bots/ }).click()
       const never = page.locator('[data-sidebar-row]').filter({ hasText: 'Never Opened' }).first()
 
