@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVKit
+import Photos
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
@@ -15,6 +16,8 @@ struct MediaPager: View {
     @State private var pull: CGFloat = 0
     @State private var closing = false
     @State private var topInset: CGFloat = 0
+    @State private var saving = Saving.idle
+    @State private var saveTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
 
     /// Whether the pager can show `url`: a video, or an image UIImage decodes.
@@ -38,6 +41,17 @@ struct MediaPager: View {
                     Text(verbatim: "\(index + 1) / \(urls.count)").monospacedDigit()
                 }
                 Spacer()
+                Button(action: save) {
+                    switch saving {
+                    case .idle, .failed: LucideIcon("download")
+                    case .saving: ProgressView().tint(.white)
+                    case .saved: LucideIcon("check")
+                    }
+                }
+                .frame(width: 44, height: 44).contentShape(.rect)
+                .disabled(saving.isSaving)
+                .accessibilityLabel("Save")
+                .accessibilityIdentifier("media-save")
                 ShareLink(item: current) { LucideIcon("share").frame(width: 44, height: 44).contentShape(.rect) }
                 .accessibilityLabel("Share")
             }
@@ -53,10 +67,60 @@ struct MediaPager: View {
             Pages(urls: urls, current: $current, pull: $pull, load: load, close: close)
                 .ignoresSafeArea(edges: [.horizontal, .bottom])
         }
+        .overlay(alignment: .bottom) {
+            if let status = saving.status {
+                status.font(.footnote.weight(.medium)).foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.black.opacity(0.7), in: Capsule())
+                    .padding(.bottom, 32)
+                    .accessibilityIdentifier("media-save-status")
+            }
+        }
+        .onChange(of: current) {
+            saveTask?.cancel()
+            saving = .idle
+        }
         .background(Color.black.opacity(1 - min(pull / 300, 0.6)).ignoresSafeArea())
         .opacity(closing ? 0 : 1)
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .presentationBackground(.clear)
+    }
+
+    /// Puts the open image or video in Photos. A video not yet on disk is
+    /// downloaded first, counting the bytes as they arrive.
+    private func save() {
+        let url = current
+        saveTask?.cancel()
+        saving = .saving(done: 0, total: 0)
+        saveTask = Task {
+            var temp: URL?
+            defer { if let temp { try? FileManager.default.removeItem(at: temp) } }
+            do {
+                var local = try await load(url)
+                if !local.isFileURL {
+                    let (file, response) = try await URLSession.shared.download(from: local, delegate: DownloadProgress { done, total in
+                        Task { @MainActor in if saving.isSaving { saving = .saving(done: done, total: total) } }
+                    })
+                    guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false else { throw URLError(.badServerResponse) }
+                    local = file.deletingLastPathComponent().appending(path: "\(UUID().uuidString)-\(url.lastPathComponent)")
+                    try FileManager.default.moveItem(at: file, to: local)
+                    temp = local
+                } else if let size = try? local.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                    saving = .saving(done: 0, total: Int64(size))
+                }
+                let video = MediaPager.isVideo(url)
+                try await PHPhotoLibrary.shared().performChanges {
+                    if video {
+                        PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: local)
+                    } else {
+                        PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: local)
+                    }
+                }
+                saving = .saved
+            } catch {
+                if !Task.isCancelled { saving = .failed }
+            }
+        }
     }
 
     /// Fades out where it is; the cover's own slide down is skipped.
@@ -69,6 +133,45 @@ struct MediaPager: View {
             withTransaction(transaction) { dismiss() }
         }
     }
+}
+
+/// What the Save button shows: nothing yet, the bytes copied so far, or how it ended.
+private enum Saving: Equatable {
+    case idle, saved, failed
+    case saving(done: Int64, total: Int64)
+
+    var isSaving: Bool {
+        if case .saving = self { true } else { false }
+    }
+
+    var status: Text? {
+        switch self {
+        case .idle: nil
+        case .saved: Text("Saved")
+        case .failed: Text("Couldn't save. Try again.")
+        case .saving(let done, let total):
+            Text("Saving…") + Text(verbatim: Self.size(done, of: total))
+        }
+    }
+
+    private static func size(_ done: Int64, of total: Int64) -> String {
+        let bytes = { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+        if total <= 0 { return "" }
+        return done > 0 ? " \(bytes(done)) / \(bytes(total))" : " \(bytes(total))"
+    }
+}
+
+/// Reports a download's bytes as they arrive.
+private final class DownloadProgress: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    let update: @Sendable (Int64, Int64) -> Void
+    init(_ update: @escaping @Sendable (Int64, Int64) -> Void) { self.update = update }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
+                    totalBytesWritten done: Int64, totalBytesExpectedToWrite total: Int64) {
+        update(done, total)
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
 }
 
 private struct Pages: UIViewControllerRepresentable {
