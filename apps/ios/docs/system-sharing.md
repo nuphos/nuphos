@@ -8,6 +8,8 @@ Both targets declare `$(AppIdentifierPrefix)ai.nuphos.ios.shared-auth` in their 
 
 The extension verifies the shared token with the same backend, checks account identity, AI consent and workspace membership, and uses only the selected workspace's Bots. It does not fall back to the first workspace. A captured lease is rechecked before the chat is made, upload completion and each post. Logout revokes the record; account/workspace/configuration changes rotate its lease. Conditional Keychain updates cannot recreate a deleted session. Retry cannot rebind the captured payload to another lease.
 
+The Home and Lock Screen widgets read the same shared Keychain record (their App ID `ai.nuphos.ios.widgets` and its profile need the shared group too) and list the selected workspace's Bots on every reload, so they stay current when the app is force-quit or a push has no alert (#6057). They never write the record.
+
 ## File lifecycle
 
 Each invocation owns a separate protected temporary directory. Incoming files and the original composer's file/photo/paste copies use that directory. Cancel cancels an outstanding upload and deletes owned copies. Old abandoned operation directories are reclaimed on a later invocation after ten minutes only if their cross-process operation lock can be acquired. This is temporary transfer cleanup, not a retention or recovery feature. There is no inbox, draft library, persistence across restart, Review or Save page.
