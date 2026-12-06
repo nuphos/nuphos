@@ -344,27 +344,34 @@ class HomeNavigationFixtureDeviceTest {
                 val ims = shell("dumpsys input_method").lines().filter { line -> keys.any { it in line } }.takeLast(60)
                 return "windows: $windows\n" + ims.joinToString("\n")
             }
-            val misses = mutableListOf<String>()
-            repeat(25) { round ->
+            // Rounds 0-11 stop the input method app before the tap, so it starts cold like after other tests.
+            // Rounds 12-23 write the hard keyboard setting again right before the tap.
+            val ime = shell("settings get secure default_input_method").substringBefore('/')
+            val results = mutableListOf<String>()
+            var misses = 0
+            repeat(24) { round ->
+                if (round < 12) shell("am force-stop $ime")
                 compose.onNodeWithTag("new-task-open").performClick()
                 compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
                 compose.waitUntil(8_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+                if (round >= 12) {
+                    shell("settings put secure show_ime_with_hard_keyboard 0")
+                    shell("settings put secure show_ime_with_hard_keyboard 1")
+                }
+                val start = android.os.SystemClock.uptimeMillis()
                 compose.onNode(hasSetTextAction()).performClick()
-                try {
-                    compose.waitUntil(8_000) { keyboardTop() != null }
-                } catch (e: ComposeTimeoutException) {
-                    misses += "round $round: ${diagnostics()}"
+                val shown = runCatching { compose.waitUntil(20_000) { keyboardTop() != null } }.isSuccess
+                val took = android.os.SystemClock.uptimeMillis() - start
+                results += "round $round: ${if (shown) "${took}ms" else "never"}"
+                if (!shown || took > 8_000) { misses++; results += diagnostics() }
+                if (keyboardTop() != null) {
+                    pressSystemBack()
+                    compose.waitUntil(8_000) { keyboardTop() == null }
                 }
-                if (round < 24) {
-                    if (keyboardTop() != null) {
-                        pressSystemBack()
-                        compose.waitUntil(8_000) { keyboardTop() == null }
-                    }
-                    compose.onNodeWithTag("new-task-cancel").performClick()
-                    compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isEmpty() }
-                }
+                compose.onNodeWithTag("new-task-cancel").performClick()
+                compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isEmpty() }
             }
-            assertTrue("The keyboard did not show in ${misses.size} of 25 rounds\n" + misses.joinToString("\n\n"), misses.isEmpty())
+            fail("Repro #6196 (temporary, always fails to print): ime=$ime, $misses of 24 rounds over 8 s\n" + results.joinToString("\n"))
             automation.waitForIdle(300, 5_000)
             compose.waitForIdle()
 
