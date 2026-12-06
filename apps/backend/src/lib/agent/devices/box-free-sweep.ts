@@ -26,6 +26,8 @@ import { agentDevices } from './store'
 
 const SWEEP_MS = 60_000
 const DELETE_SWEEP_MS = 3_600_000
+/** At most this many deletions an hour, so a backlog goes in small batches, oldest first. */
+const DELETES_PER_SWEEP = 10
 const DAY_MS = 86_400_000
 
 export type RunningBox = { teamId: string; userId: string; deviceId: string }
@@ -91,6 +93,8 @@ export async function sweepFreeBoxes(nowMs = Date.now(), deps = defaultDeps): Pr
   const byTeam = Map.groupBy(await deps.running(), (box) => box.teamId)
   const subscribed = await deps.subscribed([...byTeam.keys()])
 
+  let left = DELETES_PER_SWEEP
+
   for (const [teamId, boxes] of byTeam) {
     if (subscribed.has(teamId)) continue
     // A fresh reading each sweep, so a missed pause or resume does not skew the hours.
@@ -138,7 +142,7 @@ const defaultDeleteDeps: FreeDeleteDeps = {
             'box.accountId': { $exists: false },
             createdAt: { $lt: before },
           },
-          { projection: { userId: 1, deviceId: 1, box: 1 } },
+          { projection: { userId: 1, deviceId: 1, box: 1 }, sort: { createdAt: 1 } },
         )
         .toArray()
     ).flatMap(({ userId, deviceId, box }) =>
@@ -170,10 +174,13 @@ export async function deleteUnstartedFreeBoxes(
     deps.running().then((boxes) => new Set(boxes.map((box) => box.deviceId))),
   ])
 
+  let left = DELETES_PER_SWEEP
+
   for (const [teamId, boxes] of byTeam) {
     if (subscribed.has(teamId) || boxes.some((box) => running.has(box.deviceId))) continue
     if ((await deps.ranVcpuHours(teamId, from, nowMs)) > 0) continue
     for (const { userId, deviceId } of boxes) {
+      if (left-- <= 0) return
       try {
         await deps.delete(userId, deviceId)
         logEvent('info', 'agent.box.free_deleted', { team_id: teamId, device_id: deviceId, days })
