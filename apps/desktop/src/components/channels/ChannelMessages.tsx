@@ -85,7 +85,7 @@ export function ChannelMessages({
   agents,
   viewerId,
   teamId,
-  onOpenSession,
+  onOpenBot,
   onOpenNuphosLink,
   channelId,
   onReply,
@@ -96,7 +96,7 @@ export function ChannelMessages({
   agents: ChannelAgent[]
   viewerId: string
   teamId: string
-  onOpenSession: (sessionId: string) => void
+  onOpenBot: (botId: string) => void
   onOpenNuphosLink?: (href: string, beside?: boolean) => boolean
   channelId: string
   /** Replies to a post; absent where the viewer cannot post. */
@@ -125,9 +125,6 @@ export function ChannelMessages({
     ),
   }
   // What was here on opening stays put; only posts that arrive later spring in.
-  const owned = new Set(
-    agents.filter((agent) => agent.ownerId === viewerId).map((agent) => agent.sessionId),
-  )
   const [openedAt] = useState(Date.now)
   const [menu, setMenu] = useState<{ reply: AgentMessageReply; x: number; y: number } | null>(null)
   const { from, showEarlier } = useRecentPosts(messages, channelId)
@@ -154,11 +151,10 @@ export function ChannelMessages({
               at={at}
               first={gap || i === 0 || senderOf(messages[i - 1]!) !== senderOf(message)}
               fresh={sentSinceOpening(at, openedAt)}
-              ownAgent={owned.has(senderOf(message) ?? '')}
               viewerId={viewerId}
               teamId={teamId}
               links={links}
-              onOpenSession={onOpenSession}
+              onOpenBot={onOpenBot}
               answeredInInbox={endsInboxAnswer(messages, i)}
               onMenu={
                 onReply &&

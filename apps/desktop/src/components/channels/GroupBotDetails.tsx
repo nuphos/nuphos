@@ -1,0 +1,51 @@
+import { useSyncExternalStore } from 'react'
+
+import { runtimeStateOf, subscribeRuntimeStates } from '../../lib/agentRuntimeStates'
+
+import { ownsBot } from './botChannel'
+import { BotDetailsPanel } from './BotDetails'
+import { useBotCredentials } from './useBotCredentials'
+import { useBotRuntimeControl } from './useBotRuntimeControl'
+
+import type { ChannelAgent } from '../../api'
+import type { UserInfo } from '../../types'
+import type { ComponentProps } from 'react'
+
+/** The details of a Bot a group chat's post named: what a Bot's own chat keeps for its one Bot. */
+export function GroupBotDetails({
+  teamId,
+  bot,
+  user,
+  agents,
+  refresh,
+  ...panel
+}: {
+  teamId: string
+  bot: string | undefined
+  user: UserInfo
+  agents: ChannelAgent[]
+  refresh: () => void
+} & Pick<ComponentProps<typeof BotDetailsPanel>, 'onOpenSession' | 'onOpenLink'>) {
+  const owned = ownsBot(teamId, bot, user.id, agents)
+  const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
+  const runtime = useBotRuntimeControl(teamId, bot, owned, user, refresh, { agents })
+  const credentials = useBotCredentials(teamId, bot)
+
+  if (!bot) return null
+
+  return (
+    <BotDetailsPanel
+      {...panel}
+      teamId={teamId}
+      bot={bot}
+      title={agents.find((agent) => agent.sessionId === bot)?.title ?? ''}
+      agents={agents}
+      loading={false}
+      owned={owned}
+      botState={botState}
+      onEdited={refresh}
+      credentials={credentials}
+      runtime={runtime}
+    />
+  )
+}
