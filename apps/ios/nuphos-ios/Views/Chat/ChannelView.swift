@@ -82,11 +82,10 @@ struct ChannelView: View {
         if channel.botId != nil { shownBot = botSession } else { membersOpen = channel.loaded }
     }
 
-    /// One of your Bots in this chat opens its details, as Desktop opens it from
-    /// its post; nil for anyone else's, whose Task is not yours to open.
-    private func openBot(_ id: String) -> (() -> Void)? {
-        guard owns(id) else { return nil }
-        return { shownBot = id == channel.botId ? botSession : session(of: id, title: channel.agents.first { $0.sessionId == id }?.title ?? "") }
+    /// A Bot in this chat opens its details from its name; its Task and settings
+    /// stay with its owner.
+    private func openBot(_ id: String) -> () -> Void {
+        { shownBot = id == channel.botId ? botSession : session(of: id, title: channel.agents.first { $0.sessionId == id }?.title ?? "") }
     }
 
     /// From the Bot's row when the list has it, so its details show what it runs
@@ -102,8 +101,7 @@ struct ChannelView: View {
         let title = agent?.title ?? channel.title
         let faces = agent.map { [ChatFace(id: $0.sessionId, name: $0.title, avatarURL: nil,
                                           agent: .init(avatar: $0.avatar, avatarBackground: $0.avatarBackground, provider: $0.provider))] } ?? channel.faces
-        // A group chat's Bot opens only when it is yours, and so is its Task.
-        let openable = bot.sessionId != channel.botId || canOpenTask
+        let openable = bot.sessionId == channel.botId ? canOpenTask : owns(bot.sessionId)
         let lead = VStack(spacing: 16) {
             BotDetailsCard(faces: faces, title: title, openTask: openable ? { open(bot.sessionId, title: title) } : nil)
             BotRuntimeCard(bot: bot) { runtime in
@@ -215,7 +213,7 @@ struct ChannelView: View {
             .desktop($desktop)
             .sheet(isPresented: $membersOpen, onDismiss: {
                 // One sheet at a time: a Bot tapped among the members opens once they have gone.
-                if let id = memberBot { memberBot = nil; openBot(id)?() }
+                if let id = memberBot { memberBot = nil; openBot(id)() }
             }) {
                 // Tall enough for every row, with the chat still showing above it.
                 ChannelMembersSheet(channel: channel, onLeft: onLeft, onOpenBot: { memberBot = $0 })

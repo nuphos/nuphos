@@ -1,14 +1,17 @@
 import XCTest
 
-/// In a group chat, your Bot's name opens its details wherever it shows: among
-/// the members, and on its posts, as it does in the Bot's own chat.
+/// In a group chat, a Bot's name opens its details wherever it shows: among
+/// the members, and on its posts, as it does in the Bot's own chat. Whoever owns it.
 final class GroupChatBotDetailsUITests: XCTestCase {
     private var app: XCUIApplication!
+
+    /// The fixture's group chat holds one Bot, owned by the viewer; with this it is someone else's.
+    private var othersBot: Bool { name.contains("OthersBot") }
 
     override func setUp() {
         continueAfterFailure = false
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "tests/fixtures/bot-header-responses.json")
+            .appending(path: "tests/fixtures/\(othersBot ? "bot-header-others-bot-responses" : "bot-header-responses").json")
         app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
@@ -36,6 +39,14 @@ final class GroupChatBotDetailsUITests: XCTestCase {
         sender.tap()
         XCTAssertTrue(details.waitForExistence(timeout: 10), "Your Bot's name on its post did not open its details")
         shot("group-chat-bot-details-from-post")
+    }
+
+    func testOthersBotAmongTheMembersOpensItsDetails() {
+        testBotAmongTheMembersOpensItsDetails()
+    }
+
+    func testOthersBotPostOpensItsDetails() {
+        testBotPostOpensItsDetails()
     }
 
     private func shot(_ name: String) {
