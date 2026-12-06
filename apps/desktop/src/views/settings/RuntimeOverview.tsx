@@ -30,7 +30,7 @@ function QuotaStats({ quota }: { quota?: RuntimeQuota }) {
           return (
             <PanelStat key={window.id} label={window.label} className="col-span-2">
               <span className={QUOTA_LABEL_CLASS[tone]}>
-                {t('{percent}% left', { percent: left })}
+                {tone === 'exhausted' ? t('Limit') : t('{percent}% left', { percent: left })}
               </span>
               <div className="mt-2 flex items-center gap-3">
                 <QuotaBar

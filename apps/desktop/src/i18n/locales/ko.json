@@ -3687,7 +3687,7 @@
   "Plan #{n} rejected": "플랜 #{n} 거부됨",
   "Plan approval": "플랜 승인",
   "Plan capacity": "요금제 용량",
-  "Plan left now": "현재 플랜 잔여량",
+  "Plan left": "플랜 잔여량",
   "Plan limit": "요금제 한도",
   "Plan not found.": "플랜을 찾을 수 없습니다.",
   "Plans": "플랜",

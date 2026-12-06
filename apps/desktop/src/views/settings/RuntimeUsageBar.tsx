@@ -62,7 +62,8 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
 }
 
 /** One usage window as a bar that drains like a battery, coloured by how much
- *  is spent. Every quota bar draws it, so they all read the same way. */
+ *  is spent, and empty once it is used up. Every quota bar draws it, so they all
+ *  read the same way. */
 export function QuotaBar({
   window,
   label,
@@ -85,8 +86,7 @@ export function QuotaBar({
       aria-valuemax={100}
       aria-valuenow={left}
       aria-valuetext={valueText}
-      // A spent window has no fill left to colour, so its track carries the red.
-      className={`block overflow-hidden rounded-full ${tone === 'exhausted' ? 'bg-error/30' : 'bg-surface-sunken'} ${className}`}
+      className={`block overflow-hidden rounded-full bg-surface-sunken ${className}`}
     >
       <span
         className={`block h-full rounded-full ${QUOTA_FILL_CLASS[tone]}`}
@@ -101,21 +101,20 @@ const WIDEST_MINUTES = [23 * 60 + 59, 29 * 1440 + 23 * 60]
 
 /** When a usage window resets, as it sits on the right of every usage bar. */
 export function ResetsIn({ resetsAt }: { resetsAt: string | null | undefined }) {
-  const reset = formatResetsIn(resetsAt)
-  // Every reset takes the room of the widest, so bars stacked above one another
-  // end at the same x and the text never moves a bar as it ticks.
+  // Every reset takes the room of the widest, even an unknown one, so bars stacked above
+  // one another end at the same x and the text never moves a bar as it ticks.
   const widest = WIDEST_MINUTES.map((minutes) =>
     formatResetsIn(new Date(minutes * 60_000).toISOString(), new Date(0)),
   )
 
-  return reset ? (
+  return (
     <span className="grid shrink-0 justify-items-end whitespace-nowrap text-xs tabular-nums text-tertiary">
       {widest.map((text) => (
         <span key={text} aria-hidden className="invisible [grid-area:1/1]">
           {text}
         </span>
       ))}
-      <span className="[grid-area:1/1]">{reset}</span>
+      <span className="[grid-area:1/1]">{formatResetsIn(resetsAt)}</span>
     </span>
-  ) : null
+  )
 }

@@ -3687,7 +3687,7 @@
   "Plan #{n} rejected": "ปฏิเสธแผน #{n} แล้ว",
   "Plan approval": "การอนุมัติแผน",
   "Plan capacity": "ความจุของแพ็กเกจ",
-  "Plan left now": "แพ็กเกจที่เหลือตอนนี้",
+  "Plan left": "แพ็กเกจที่เหลือ",
   "Plan limit": "ขีดจำกัดของแพ็กเกจ",
   "Plan not found.": "ไม่พบแผน",
   "Plans": "แผน",
