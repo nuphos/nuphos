@@ -57,6 +57,7 @@ function recordFocusMoves() {
     const by = new Error('focus').stack?.split('\n').slice(2, 6).join(' < ') ?? ''
 
     note(`focus() on ${tag(this)} by ${by}`)
+
     return focus.apply(this, args)
   }
   for (const type of ['pointerdown', 'mousedown', 'click', 'focusin', 'focusout'])
