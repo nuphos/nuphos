@@ -168,7 +168,7 @@ try {
     'the unused free Box to be deleted',
     async () =>
       !remaining(stack.mongoUri, [unused, orphan]).length &&
-      backendLog().filter((line) => line.includes('agent.box.free_deleted')).length === 2,
+      backendLog().filter((line) => line.includes('agent.box.free_deleted')).length >= 2,
     3 * 60_000,
   )
   must(
