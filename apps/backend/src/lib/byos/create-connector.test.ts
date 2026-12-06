@@ -53,13 +53,16 @@ beforeEach(() => {
 })
 
 test('uses the real binding route to verify and save the connector', async () => {
+  // REPRO #6187: the in-memory work takes a few ms, but this first call also loads the route module.
+  const started = performance.now()
   const result = await createCloudConnector(actor, 'gcp', input)
+  expect(performance.now() - started).toBeLessThan(100)
 
   expect(result.serviceAccountEmail).toBe(email)
   expect(result.serviceAccountId).toBeString()
   expect(cloudCalls).toBe(1)
   expect(writes.some((write) => '$push' in write)).toBe(true)
-}, 100) // REPRO #6187: a 100ms budget shows the first test also pays for loading the route module.
+})
 
 test('checks live team membership and administrator role before cloud access', async () => {
   for (const denied of [null, 'EDITOR', 'VIEWER']) {
