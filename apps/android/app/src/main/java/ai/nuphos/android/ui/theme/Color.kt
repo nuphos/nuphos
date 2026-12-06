@@ -14,6 +14,8 @@ val SurfaceLight = Color(0xFFFFFFFF)
 val SurfaceDark = Color(0xFF202024)
 val BubbleLight = Color(0xFFE9E9EC)
 val BubbleDark = Color(0xFF2A2A2E)
+val MutedLight = Color(0xFF69645D)
+val MutedDark = Color(0xFFA09C95)
 
 /**
  * The tints a Bot's character may sit on (`avatar.*` in packages/design-tokens). The characters are

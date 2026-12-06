@@ -273,7 +273,7 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
             if (typing || !preview.isNullOrEmpty()) Box {
                 Text(if (typing) "" else preview.orEmpty(), style = IosText.subheadline.copy(lineHeight = 22.sp),
                     color = heading.copy(alpha = 0.52f), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (typing) TypingDots(Modifier.padding(vertical = 7.dp))
+                if (typing) TypingDots(Modifier.padding(vertical = 7.dp), size = 5.dp)
             }
         }
     }
