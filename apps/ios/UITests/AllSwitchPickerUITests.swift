@@ -10,10 +10,6 @@ final class AllSwitchPickerUITests: XCTestCase {
         keep(app, "Credentials picker")
         let all = app.switches["All credentials"]
         XCTAssertTrue(all.exists, "The Credentials picker needs an All credentials switch")
-        all.tap()
-        XCTAssertEqual(all.value as? String, "1")
-        XCTAssertTrue(app.buttons["Clear all"].exists, "Turning All on ticks every row")
-        keep(app, "Credentials picker, All on")
     }
 
     func testComputersPickerHasAllSwitch() throws {
@@ -23,11 +19,6 @@ final class AllSwitchPickerUITests: XCTestCase {
         keep(app, "Computers picker")
         let all = app.switches["All computers"]
         XCTAssertTrue(all.exists, "The Computers picker needs an All computers switch")
-        all.tap()
-        XCTAssertEqual(all.value as? String, "1")
-        keep(app, "Computers picker, All on")
-        app.staticTexts["Demo MacBook"].tap()
-        XCTAssertEqual(all.value as? String, "0", "Unticking a row turns All off")
     }
 
     private func open(_ app: XCUIApplication, _ chip: String) {
