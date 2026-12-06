@@ -7,6 +7,7 @@ import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { systemSender } from './message-metadata'
 import { buildPendingUserMessage } from './pending-messages'
+import { agentRuns } from './run-admission'
 import { deliverWaitingAnswers, forgetDeliveriesInFlight } from './deliver-waiting-answers'
 import { keepWaitingAnswer, waitingNote } from './waiting-answers'
 
@@ -16,7 +17,7 @@ import type { InputRequest } from './db/pending-decision'
 let memory = portabilityDb()
 const turns: { text: string; answers?: string }[] = []
 // 'stopped': the backend stops while the turn is starting; 'rejects': the turn is refused.
-let turnMode: 'runs' | 'stopped' | 'rejects' = 'runs'
+let turnMode: 'runs' | 'stopped' | 'rejects' | 'run-fails' = 'runs'
 
 useDb({ db: () => memory })
 useAgentDb({
@@ -30,6 +31,8 @@ useConversationTurn({
     turns.push({ text, answers: data.answers?.id })
     if (turnMode === 'stopped') return new Promise(() => {})
     if (turnMode === 'rejects') throw new Error('refused')
+    if (turnMode === 'run-fails')
+      return { status: 'started', run: Promise.reject(new Error('Thread run failed')) }
 
     return { status: 'started', run: Promise.resolve(undefined) }
   },
@@ -64,6 +67,7 @@ beforeEach(() => {
   } as AgentConversation)
   turns.length = 0
   turnMode = 'runs'
+  forgetDeliveriesInFlight()
 })
 
 test('an answer its agent cannot run yet is kept, once per question, with why', async () => {
@@ -142,4 +146,33 @@ test('a turn that fails before the delivery finishes releases the entry instead 
 
   expect(stored().waitingAnswers).toMatchObject([{ requestId: 'q1', cause: 'auth' }])
   expect(stored().waitingAnswers![0]!.deliveringAt).toBeUndefined()
+})
+
+test('a lapsed claim is left alone while a turn of the agent runs, and pulled when a run fails undelivered', async () => {
+  await keepWaitingAnswer('s', answer('q1'), 'offline')
+  turnMode = 'stopped'
+  void deliverWaitingAnswers('s')
+  await flush()
+  forgetDeliveriesInFlight()
+  stored().waitingAnswers![0]!.deliveringAt = new Date(Date.now() - 10 * 60_000)
+  turnMode = 'runs'
+
+  agentRuns.set('live', {
+    key: 'live',
+    streamId: 'live',
+    sessionId: 's',
+    userId: 'owner',
+    createdAt: 1,
+    done: false,
+  } as never)
+  await deliverWaitingAnswers('s')
+  expect(turns).toHaveLength(1)
+  agentRuns.delete('live')
+
+  // A turn that failed for a reason that does not keep the answer waiting leaves nothing to retry.
+  turnMode = 'run-fails'
+  await deliverWaitingAnswers('s')
+  await flush()
+  expect(turns).toHaveLength(2)
+  expect(stored().waitingAnswers).toEqual([])
 })

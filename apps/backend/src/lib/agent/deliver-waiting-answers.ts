@@ -8,6 +8,7 @@ import { logError } from '@/lib/observability'
 
 import { getConversationBySessionId } from './db'
 import { agentConversations } from './db/shared'
+import { activeRunForSession } from './run-admission'
 import { keepWaitingAnswer } from './waiting-answers'
 
 /** How long a claimed answer is left to its deliverer before another trigger takes it over. */
@@ -26,10 +27,19 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
     if (!conversation?.teamId || !conversation.waitingAnswers?.length) return
     const { startConversationTurn } = await import('./conversation-turn')
 
-    for (const { requestId, message, cause, resetsAt } of conversation.waitingAnswers) {
+    for (const {
+      requestId,
+      message,
+      cause,
+      resetsAt,
+      deliveringAt: held,
+    } of conversation.waitingAnswers) {
       const key = `${sessionId}:${requestId}`
 
       if (inFlight.has(key)) continue
+      // A claim whose lease lapsed is still a delivery while a turn of this agent runs, on
+      // any replica; only a stopped process leaves no run behind.
+      if (held && (await activeRunForSession(conversation.userId, sessionId))) continue
       const deliveringAt = new Date()
       const claimed = await agentConversations().updateOne(
         {
@@ -87,11 +97,16 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
           }
 
           // Queued, the message is durable now. Started, it is only in memory until the turn
-          // has run, and a turn that fails keeps its answer waiting itself.
+          // has run (or failed: a failure that keeps the answer waiting released the claim, so
+          // only a turn that reported it undelivered is pulled).
           if (status === 'queued') {
             done()
             await pull()
-          } else void run.then(pull, () => {}).finally(done)
+          } else
+            void run
+              .catch(() => {})
+              .then(pull)
+              .finally(done)
         },
         // Not taken by a turn at all: released for the next trigger.
         async () => {

@@ -29,7 +29,8 @@ export async function enqueueAnswerDelivery(
   sessionId: string,
   requestId: string,
   at: string,
-  // A claim's lease check is its own job, so it never replaces the reset's.
+  // A claim's lease check is its own job, so it never replaces the reset's, and it
+  // is due exactly when the lease lapses.
   kind: 'answer' | 'lease' = 'answer',
 ) {
   if (!redisEnabled()) return
@@ -39,8 +40,8 @@ export async function enqueueAnswerDelivery(
     { sessionId },
     {
       jobId: `${kind}-${sessionId}-${requestId}`,
-      // A couple of minutes past the reset, so the reading has moved on.
-      delay: Math.max(0, Date.parse(at) - Date.now()) + 2 * 60_000,
+      // For a reset, a couple of minutes past it, so the reading has moved on.
+      delay: Math.max(0, Date.parse(at) - Date.now()) + (kind === 'answer' ? 2 * 60_000 : 0),
       removeOnComplete: true,
       removeOnFail: true,
     },
