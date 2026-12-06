@@ -64,7 +64,7 @@ class ProfileLayoutDeviceTest {
         // No identity header, no inline editable fields and no standalone Sign out: as iOS.
         for (gone in listOf("Edit profile", "Sign out", "Synthetic Profile", "NAME", "EMAIL")) compose.onNodeWithText(gone).assertDoesNotExist()
         val order = listOf("Account", "Voice input", "Appearance", "Privacy", "Danger zone")
-        assertEquals(order, order.sortedBy { name -> compose.onNodeWithTag("profile-group-$name").fetchSemanticsNode().boundsInRoot.top })
+        assertEquals(order, order.sortedBy { name -> compose.onNodeWithTag("profile-group-$name").fetchSemanticsNode().positionInRoot.y })
         for ((labelText, call) in listOf("Signed-in devices" to "devices", "Two-factor authentication" to "twoFactor", "App icon" to "app-icon", "Privacy policy" to "privacy", "Withdraw AI sharing consent" to "withdraw", "Delete account" to "delete")) {
             compose.onNodeWithText(labelText).performScrollTo().assertIsDisplayed().performClick()
             assertTrue(calls.contains(call))
@@ -74,7 +74,7 @@ class ProfileLayoutDeviceTest {
     }
     @Test fun usageDataSwitchSitsFirstInPrivacyAndToggles() {
         render()
-        val top = { text: String -> compose.onNodeWithText(text).performScrollTo().fetchSemanticsNode().boundsInRoot.top }
+        val top = { text: String -> compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
         assertTrue(top("Send usage data") < top("Privacy policy"))
         compose.onNodeWithTag("account-usage-data").performScrollTo().assertIsOn().performClick().assertIsOff()
         assertEquals(listOf("usage:false"), calls)
