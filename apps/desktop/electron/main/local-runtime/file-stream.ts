@@ -53,6 +53,7 @@ export class LocalFileStream implements SocketLike {
       url?: unknown
       size?: unknown
       sha256?: unknown
+      secret?: unknown
     }
 
     try {
@@ -96,6 +97,8 @@ export class LocalFileStream implements SocketLike {
         url: request.url,
         size: request.size,
         sha256: request.sha256,
+        // A read of a value the secure input card saved, which must end at such a file.
+        secret: request.secret === true ? true : undefined,
         workspace: this.workspace,
       }),
     )
