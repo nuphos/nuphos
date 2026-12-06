@@ -162,6 +162,7 @@ try {
     'no free_deleted event while the kill fails',
   )
 
+  // A delete after the kill waits out the stub's silence on a gone machine, up to a minute.
   instaboxKill.refuse = false
   // The row goes before the event is logged, so wait for both.
   await until(
@@ -169,7 +170,7 @@ try {
     async () =>
       !remaining(stack.mongoUri, [unused, orphan]).length &&
       backendLog().filter((line) => line.includes('agent.box.free_deleted')).length >= 2,
-    3 * 60_000,
+    6 * 60_000,
   )
   must(
     remaining(stack.mongoUri, [ranRecently, young, onPlan, running, resuming]).length === 5,
@@ -196,7 +197,7 @@ try {
       backendLog().some(
         (line) => line.includes('agent.box.free_deleted') && line.includes(resuming),
       ),
-    3 * 60_000,
+    6 * 60_000,
   )
   console.log(
     'PASS an unused free Box is deleted once its machine is killed and its team is not starting one; one that ran is kept',
@@ -204,6 +205,11 @@ try {
 } catch (error) {
   failed = true
   console.error(error)
+  console.error(
+    backendLog()
+      .filter((line) => /agent\.box\.(free_|kill_failed)/.test(line))
+      .join('\n'),
+  )
   console.error(`FAIL: logs are in ${artifacts}`)
 } finally {
   await stopAll()
