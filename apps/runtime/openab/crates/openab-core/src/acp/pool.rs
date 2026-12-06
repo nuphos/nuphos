@@ -1800,8 +1800,9 @@ impl SessionPool {
     }
 
     /// Reset a session: cancel any in-flight operation, remove the active connection,
-    /// and clear all suspended state. The ACP process will be killed once the last
-    /// Arc reference is dropped (after streaming finishes). The next message will
+    /// and clear all suspended state. The ACP process is killed when the last Arc reference
+    /// drops; a turn still streaming holds one, so its process group is killed after a grace.
+    /// The next message will
     /// trigger a fresh `get_or_create` with a new ACP session.
     pub async fn reset_session(&self, thread_id: &str) -> Result<()> {
         // Send session/cancel via the lock-free stdin handle first.
@@ -1817,12 +1818,14 @@ impl SessionPool {
         }
 
         let mut state = self.state.write().await;
-        let had_active = state.active.remove(thread_id).is_some();
+        let removed = state.active.remove(thread_id);
+        let had_active = removed.is_some();
         // A turn still streaming holds the connection, so nothing drops it to end the agent: an
-        // agent that ignores the cancel would work on, with whatever it started.
-        let pgid = state.pgids.get(thread_id).copied();
-        if had_active {
-            tokio::spawn(kill_pgid_after_grace(pgid));
+        // agent that ignores the cancel would work on, with whatever it started. An idle one is
+        // ended by the drop below, and its freed pgid must not be signalled again.
+        let held = removed.map(|conn| Arc::downgrade(&conn));
+        if held.is_some_and(|conn| conn.strong_count() > 0) {
+            tokio::spawn(kill_pgid_after_grace(state.pgids.get(thread_id).copied()));
         }
         // Everything else a reset clears is exactly what hung eviction clears, including the rule
         // that the creating gate survives. Call the one implementation rather than keeping a second

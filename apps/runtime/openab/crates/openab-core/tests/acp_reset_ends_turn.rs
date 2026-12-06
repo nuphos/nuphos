@@ -1,3 +1,4 @@
+#![cfg(target_os = "linux")]
 //! Ending a session for good (`session/close`) must end an agent that is still
 //! working: it ignores `session/cancel`, so waiting for its turn to finish
 //! leaves its process, and the processes it started, running.
@@ -39,12 +40,19 @@ fn alive(pidfile: &Path) -> bool {
     })
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn resetting_a_working_session_ends_the_agent_and_its_tools() {
-    let tmp = tempfile::tempdir().expect("tempdir");
-    std::env::set_var("HOME", tmp.path());
-    std::env::set_var("AGENT_DIR", tmp.path());
-    let script = tmp.path().join("agent.sh");
+async fn ended(agent: &Path, tool: &Path, within: Duration) -> bool {
+    let deadline = std::time::Instant::now() + within;
+    while alive(agent) || alive(tool) {
+        if std::time::Instant::now() > deadline {
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    true
+}
+
+async fn pool_with_session(tmp: &Path) -> std::sync::Arc<SessionPool> {
+    let script = tmp.join("agent.sh");
     std::fs::write(&script, AGENT).expect("write fake agent");
     {
         use std::os::unix::fs::PermissionsExt;
@@ -54,21 +62,33 @@ async fn resetting_a_working_session_ends_the_agent_and_its_tools() {
     let config = AgentConfig {
         command: script.to_string_lossy().into_owned(),
         args: vec![],
-        working_dir: tmp.path().to_string_lossy().into_owned(),
-        env: HashMap::new(),
-        inherit_env: vec!["AGENT_DIR".into()],
+        working_dir: tmp.to_string_lossy().into_owned(),
+        env: HashMap::from([
+            ("AGENT_DIR".to_string(), tmp.to_string_lossy().into_owned()),
+            ("HOME".to_string(), tmp.to_string_lossy().into_owned()),
+        ]),
+        inherit_env: vec![],
         command_explicit: true,
     };
     let pool = std::sync::Arc::new(SessionPool::new(config, 1, 60, HashMap::new()));
 
-    pool.get_or_create("acp:working", None, &[], None)
+    pool.get_or_create("acp:session", None, &[], None)
         .await
         .expect("create session");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    pool
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn resetting_a_working_session_ends_the_agent_and_its_tools() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let pool = pool_with_session(tmp.path()).await;
     // A turn in flight: the connection stays in use for as long as the agent works.
     let turn = {
         let pool = pool.clone();
         tokio::spawn(async move {
-            pool.with_connection("acp:working", |_| {
+            pool.with_connection("acp:session", |_| {
                 Box::pin(async {
                     tokio::time::sleep(Duration::from_secs(60)).await;
                     Ok(())
@@ -81,16 +101,27 @@ async fn resetting_a_working_session_ends_the_agent_and_its_tools() {
     let (agent, tool) = (tmp.path().join("agent.pid"), tmp.path().join("tool.pid"));
 
     assert!(alive(&agent) && alive(&tool), "the agent is working");
-    pool.reset_session("acp:working").await.expect("reset");
-    tokio::time::sleep(Duration::from_secs(14)).await;
+    pool.reset_session("acp:session").await.expect("reset");
 
     assert!(
-        !alive(&agent),
-        "the agent process must end with its session"
-    );
-    assert!(
-        !alive(&tool),
-        "a process the agent started must end with it"
+        ended(&agent, &tool, Duration::from_secs(20)).await,
+        "the agent and the process it started must end with the session"
     );
     turn.abort();
+}
+
+/// An idle session is ended by dropping its connection, with no kill left to fire later.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn resetting_an_idle_session_ends_the_agent_at_once() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let pool = pool_with_session(tmp.path()).await;
+    let (agent, tool) = (tmp.path().join("agent.pid"), tmp.path().join("tool.pid"));
+
+    assert!(alive(&agent) && alive(&tool), "the agent is up");
+    pool.reset_session("acp:session").await.expect("reset");
+
+    assert!(
+        ended(&agent, &tool, Duration::from_secs(5)).await,
+        "an idle agent ends when its connection drops"
+    );
 }
