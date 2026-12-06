@@ -14,27 +14,32 @@ struct BotDetailsCard: View {
         VStack(spacing: 8) {
             ChatIcon(faces: faces, title: title, size: 64)
             Text(title).font(.system(.headline, weight: .semibold)).foregroundStyle(Theme.heading).lineLimit(2)
-            HStack(spacing: 8) {
-                if let openTask {
-                    Button(action: openTask) {
-                        Label { Text("Task") } icon: { LucideIcon("clipboard-list", size: 14) }
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("bot-task-entry")
-                }
-                if let openDesktop {
-                    Button(action: openDesktop) {
-                        Label { Text("Desktop") } icon: { LucideIcon("monitor", size: 14) }
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("bot-desktop-entry")
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { entries }
+                VStack(spacing: 8) { entries }
             }
         }
         .frame(maxWidth: .infinity)
         .padding(Theme.Space.large)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(Theme.hairline, lineWidth: 1))
+    }
+
+    @ViewBuilder private var entries: some View {
+        if let openTask {
+            Button(action: openTask) {
+                Label { Text("Task") } icon: { LucideIcon("clipboard-list", size: 14) }
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("bot-task-entry")
+        }
+        if let openDesktop {
+            Button(action: openDesktop) {
+                Label { Text("Desktop") } icon: { LucideIcon("monitor", size: 14) }
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("bot-desktop-entry")
+        }
     }
 }
 
@@ -116,12 +121,10 @@ struct BotAccessCard: View {
             access("Credentials", icon: LucideIcon("shield", size: 14), scope: .credentials, all: selection.allCredentials)
             access("Computers", icon: LucideIcon("laptop", size: 14), scope: .devices, all: selection.allDevices)
             if bot.canManage {
-                Button { showModes = true } label: {
-                    row("Permission mode", bot.permissionMode.title, opens: true) {
-                        Image(systemName: bot.permissionMode == .bypass ? "lock.open" : "lock").font(.system(size: 14))
-                    }
-                }
-                .accessibilityIdentifier("bot-details-mode")
+                Button { showModes = true } label: { mode(opens: true) }
+                    .accessibilityIdentifier("bot-details-mode")
+            } else {
+                mode(opens: false).accessibilityIdentifier("bot-details-mode")
             }
         }
         .buttonStyle(.plain)
@@ -147,6 +150,12 @@ struct BotAccessCard: View {
         }
     }
 
+    private func mode(opens: Bool) -> some View {
+        row("Permission mode", bot.permissionMode.title, opens: opens) {
+            Image(systemName: "slider.horizontal.3").font(.system(size: 14))
+        }
+    }
+
     private func row(_ title: LocalizedStringKey, _ value: String, opens: Bool, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 12) {
             icon().foregroundStyle(Theme.body)
@@ -154,6 +163,7 @@ struct BotAccessCard: View {
             Spacer(minLength: 8)
             Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
             if opens { LucideIcon("chevron-right", size: 14).foregroundStyle(Theme.muted) }
+            else { Image(systemName: "lock").font(.system(size: 12)).foregroundStyle(Theme.muted).accessibilityLabel("Read-only") }
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())

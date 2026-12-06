@@ -23,6 +23,8 @@ struct AgentSummaryPanel: View {
 
     private var children: [AgentConversation] { store.tasks(under: session.sessionId, team: session.teamId) }
     private var isBotDetails: Bool { lead != nil }
+    // Desktop's Bot details has no Triggers; here they stay with the owner who can change them.
+    private var showsTriggers: Bool { !isBotDetails || session.canManage }
     private var title: LocalizedStringKey { isBotDetails ? "Bot details" : "Task summary" }
     private var pending: [BotQuestion] {
         let ids = Set([session.sessionId] + children.map(\.sessionId))
@@ -112,8 +114,7 @@ struct AgentSummaryPanel: View {
                         }
                     }
                 }
-                // Desktop's Bot details has no Triggers; here they stay with the owner who can change them.
-                if !isBotDetails || session.canManage {
+                if showsTriggers {
                 SummaryCard("Triggers") {
                     if triggers.isEmpty {
                         Text("Ask here to schedule recurring work.").foregroundStyle(Theme.body)
@@ -244,6 +245,7 @@ struct AgentSummaryPanel: View {
         guard !Task.isCancelled else { return }
         await session.refreshResources()
         await session.refreshDownloads()
+        guard showsTriggers else { loading = false; return }
         do {
             let result: [ConversationTrigger] = try await WorkspaceAPI.request("agent/triggers", query: [
                 URLQueryItem(name: "teamId", value: session.teamId),

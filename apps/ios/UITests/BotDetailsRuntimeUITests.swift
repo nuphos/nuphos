@@ -4,7 +4,7 @@ import XCTest
 final class BotDetailsRuntimeUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    private func launch(owner: Bool, botRead adjust: (inout [String: Any]) -> Void = { _ in },
+    private func launch(owner: Bool, textSize: String? = nil, botRead adjust: (inout [String: Any]) -> Void = { _ in },
                         responses extra: (inout [String: Any]) throws -> Void = { _ in }) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
@@ -52,6 +52,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: live) }
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+            + (textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch
@@ -97,16 +98,59 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         shot("bot-details-ios-member-model")
     }
 
-    func testOwnerSeesDesktopUsageAndAccess() throws {
-        let app = try launch(owner: true, responses: { responses in
+    private func quota(used: Int) -> (inout [String: Any]) -> Void {
+        { responses in
             let team = "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes"
             responses["\(team)/quota"] = ["status": 200, "body": ["quotas": [[
                 "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "claude-code",
                 "fetchedAt": ISO8601DateFormatter().string(from: Date()), "available": true,
-                "windows": [["id": "five_hour", "label": "5-hour", "usedPercent": 38,
+                "windows": [["id": "five_hour", "label": "5-hour", "usedPercent": used,
                              "resetsAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(3 * 3600))]],
             ]]]]
-        })
+        }
+    }
+
+    /// One usage bar reads the same as the picker's: amber from 80% used, spent at 100%.
+    func testUsageBarShowsAmberAndSpentStates() throws {
+        for (used, text, name) in [(85, "15% left", "amber"), (100, "Limit reached", "spent")] {
+            let app = try launch(owner: true, responses: quota(used: used))
+            openDetails(app)
+            let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            XCTAssertTrue(usage.waitForExistence(timeout: 10), "No \(name) usage bar")
+            shot("bot-details-ios-usage-\(name)")
+            app.terminate()
+        }
+    }
+
+    /// Task and Desktop sit side by side, and wrap rather than clip at a large text size.
+    func testTaskAndDesktopFitAtLargeText() throws {
+        for (size, name) in [("UICTContentSizeCategoryL", "default"), ("UICTContentSizeCategoryAccessibilityXL", "large-text")] {
+            let app = try launch(owner: true, textSize: size, responses: { responses in
+                var listing = responses["GET /agent/conversations"] as! [String: Any]
+                var body = listing["body"] as! [String: Any]
+                var rows = body["conversations"] as! [[String: Any]]
+                rows[1]["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 1, "state": "idle", "phase": "idle",
+                                           "actions": ["send": true], "canOpenDesktop": true]
+                body["conversations"] = rows
+                listing["body"] = body
+                responses["GET /agent/conversations"] = listing
+            })
+            openDetails(app)
+            let task = app.buttons["bot-task-entry"], desktop = app.buttons["bot-desktop-entry"]
+            XCTAssertTrue(desktop.waitForExistence(timeout: 10), "No Desktop button at \(name) text")
+            XCTAssertTrue(task.waitForExistence(timeout: 10), "No Task button beside Desktop at \(name) text")
+            let screen = app.windows.firstMatch.frame
+            for button in [task, desktop] {
+                XCTAssertGreaterThanOrEqual(button.frame.minX, screen.minX, "Clipped at \(name) text")
+                XCTAssertLessThanOrEqual(button.frame.maxX, screen.maxX, "Clipped at \(name) text")
+            }
+            shot("bot-details-ios-task-desktop-\(name)")
+            app.terminate()
+        }
+    }
+
+    func testOwnerSeesDesktopUsageAndAccess() throws {
+        let app = try launch(owner: true, responses: quota(used: 38))
         openDetails(app)
         XCTAssertTrue(app.buttons["bot-task-entry"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["bot-desktop-entry"].exists, "A Bot without a desktop shows the desktop button")
@@ -193,10 +237,13 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-credentials"].waitForExistence(timeout: 10), "No Access section")
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-computers"].exists)
         XCTAssertFalse(app.buttons["bot-details-access-credentials"].exists, "Access should be read-only")
-        XCTAssertFalse(app.buttons["bot-details-mode"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["bot-details-mode"].exists, "No permission mode row for a Bot you can't manage")
+        XCTAssertFalse(app.buttons["bot-details-mode"].exists, "The permission mode should be read-only")
+        XCTAssertTrue(app.images["Read-only"].firstMatch.exists, "A read-only row has no lock")
         XCTAssertFalse(app.buttons["bot-desktop-entry"].exists)
         XCTAssertFalse(app.staticTexts["Triggers"].exists, "Triggers are for people who manage the Bot")
         XCTAssertFalse(app.buttons["bot-instructions-edit"].exists, "Only the owner edits instructions")
+        XCTAssertFalse(app.buttons["Couldn't load schedules. Retry"].waitForExistence(timeout: 4), "Schedules load for a card that is hidden")
         shot("bot-details-ios-member-aligned")
     }
 

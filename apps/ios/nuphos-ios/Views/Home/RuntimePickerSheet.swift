@@ -392,7 +392,7 @@ struct QuotaGauge: View {
     var body: some View {
         Gauge(value: Double(window.leftPercent), in: 0...100) { EmptyView() }
             .gaugeStyle(.accessoryLinearCapacity)
-            .tint(window.labelTint ?? Theme.heading)
+            .tint(window.labelTint ?? Theme.link)
             .scaleEffect(y: 0.8)
     }
 }
