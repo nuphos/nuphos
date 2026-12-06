@@ -108,7 +108,8 @@ channelRoutes.post('/channels', async (c) => {
     firstMessage: '',
     kind: 'channel',
   })
-  if (body.group === true)
+  // A named chat is a group, even with just its owner and one Bot in it.
+  if (body.group === true || title)
     await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
 
   return c.json({ sessionId }, 201)
