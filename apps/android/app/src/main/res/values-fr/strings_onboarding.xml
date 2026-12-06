@@ -9,7 +9,7 @@
     <string name="onboarding_app_detail">Les Bots sont des coéquipiers qui se souviennent de votre travail, seuls ou avec votre équipe dans un canal. Les Tâches confient des travaux ponctuels à Claude Code, Codex ou Grok Build. Tout ce qui vous attend arrive dans votre Boîte de réception.</string>
     <string name="onboarding_app_tab_bots">Bots</string>
     <string name="onboarding_app_tab_tasks">Tâches</string>
-    <string name="onboarding_app_tab_inbox">Réception</string>
+    <string name="onboarding_app_tab_inbox">Boîte de réception</string>
     <string name="onboarding_app_badge_team">Équipe</string>
     <string name="onboarding_app_badge_reply">Répondre</string>
     <string name="onboarding_app_frida_detail">Réponses rédigées pour 3 e-mails</string>

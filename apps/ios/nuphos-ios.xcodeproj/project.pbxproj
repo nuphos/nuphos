@@ -449,6 +449,7 @@
 			fileSystemSynchronizedGroups = (
 				000000000000000000000310 /* NuphosWidgets */,
 				000000000000000000000320 /* Shared */,
+				000000000000000000000420 /* ShareSupport */,
 				000000000000000000000520 /* BotAvatars */,
 			);
 			name = NuphosWidgets;

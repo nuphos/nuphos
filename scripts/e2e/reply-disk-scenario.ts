@@ -40,7 +40,13 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
 
   await botRow.waitFor({ timeout: 30_000 })
   await botRow.click()
-  await page.getByText('A fictional note to reply to', { exact: true }).waitFor()
+  // The Bot's row previews the same note, so look for it in the chat's posts only.
+  const row = page
+    .locator('.group\\/post:visible')
+    .filter({ hasText: 'A fictional note to reply to' })
+    .last()
+
+  await row.waitFor()
   const online = await laptopOnline(stack, { diskPercent: 91 })
   const originalSize = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const cdp = await page.context().newCDPSession(page)
@@ -48,10 +54,6 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
   let deletionStatus: number
   let deletionOk: boolean
   const warning = page.getByRole('status').filter({ hasText: 'disk is almost full (91%)' })
-  const row = page
-    .locator('.group\\/post:visible')
-    .filter({ hasText: 'A fictional note to reply to' })
-    .last()
   const cancel = page.getByRole('button', { name: 'Cancel reply' })
   const editor = page.locator('[contenteditable="true"]').last()
   const showReply = async () => {

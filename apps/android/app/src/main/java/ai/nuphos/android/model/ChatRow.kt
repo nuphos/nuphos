@@ -29,6 +29,10 @@ sealed class ChatRow {
         override val id = "activity"
     }
     data class Hint(override val id: String, val text: String, val isError: Boolean) : ChatRow()
+    /** A message the server never took: it stays in the transcript with the reason, to Retry or Edit. */
+    data class Failed(val text: String, val reason: String?) : ChatRow() {
+        override val id = "failed-submission"
+    }
     data object Bottom : ChatRow() {
         override val id = "bottom"
     }
@@ -93,6 +97,7 @@ sealed class ChatRow {
             localSender = session::localSender,
             presence = presence,
             sendQueued = session.serverQueue.items.isNotEmpty(),
+            failed = session.rejectedSubmission?.let { it.text.trim().ifEmpty { Words(R.string.convtext_photo_title) } },
         )
 
         internal fun rows(
@@ -113,6 +118,8 @@ sealed class ChatRow {
             presence: ComputerPresence = ComputerPresence.Online,
             /** A send waits in the server queue: its computer is already being woken or waited for. */
             sendQueued: Boolean = false,
+            /** The text of a message the server rejected; [error] is its reason. */
+            failed: String? = null,
         ): List<ChatRow> {
             val rows = mutableListOf<ChatRow>()
             // Only a citation a row actually shows hides the card: a part still streaming stays Markdown.
@@ -179,7 +186,8 @@ sealed class ChatRow {
             if (cancelRequested) rows += Hint("cancel-requested", Words(R.string.convtext_cancellation_requested), false)
             val latestFailure = messages.lastOrNull()?.takeIf { it.role == ChatMessage.Role.Assistant }
                 ?.parts?.asReversed()?.firstNotNullOfOrNull(::interruption)
-            val shownError = error?.takeIf { text -> !stoppedByUser &&
+            if (failed != null) rows += Failed(failed, error?.takeIf { !stoppedByUser })
+            val shownError = error?.takeIf { text -> failed == null && !stoppedByUser &&
                 !(latestFailure?.reason != "cancelled" && latestFailure?.message == text) }
             if (shownError != null) rows += Hint("error", shownError, true)
             else if (!isStreaming && !runtimeTurnActive && !sendQueued) when (presence) {

@@ -16,6 +16,8 @@ export type BoxConfig = {
    * Set, such a team has one Box, which Nuphos pauses when idle; unset is unlimited.
    */
   defaultMonthlyHours?: number
+  /** Days (at most 30, the usage samples' retention) a free Box may go unstarted before Nuphos deletes it; unset deletes none. */
+  freeDeleteAfterDays?: number
   /** The billing service clients open to buy or change a plan; unset shows no Upgrade. */
   billingUrl?: string
   /** Whether the backend updates idle Boxes whose CLI does not update itself between turns (#2104). */
@@ -36,6 +38,9 @@ export function boxConfig(): BoxConfig {
       : {}),
     ...(optional('BOX_DEFAULT_MONTHLY_HOURS')
       ? { defaultMonthlyHours: boundedInt('BOX_DEFAULT_MONTHLY_HOURS', 0, { min: 0, max: 744 }) }
+      : {}),
+    ...(optional('BOX_FREE_DELETE_AFTER_DAYS')
+      ? { freeDeleteAfterDays: boundedInt('BOX_FREE_DELETE_AFTER_DAYS', 0, { min: 1, max: 30 }) }
       : {}),
     ...(optional('OPENROUTER_MANAGEMENT_KEY')
       ? { openRouterManagementKey: optional('OPENROUTER_MANAGEMENT_KEY') }
