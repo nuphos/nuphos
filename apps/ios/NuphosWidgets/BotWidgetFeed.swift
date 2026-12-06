@@ -68,9 +68,37 @@ enum BotWidgetFeed {
         }
     }
 
-    /// Lists the signed-in viewer's Bots the way the app does. Nil when there is no session or a list fails.
-    static func fetch(session: SharedShareSession.Record) async -> [BotWidgetSnapshot.Bot]? {
+    typealias Get = (URLRequest) async -> Data?
+
+    private static func live(_ request: URLRequest) async -> Data? {
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+
+    /// The snapshot as the server has it now, else the one the app and pushes last wrote.
+    /// The widget never writes it: the app's own rule stays the one that does.
+    static func snapshot(
+        session: SharedShareSession.Record? = try? SharedShareSession.read(), get: Get = live,
+        file: () -> BotWidgetSnapshot? = BotWidgetSnapshot.load
+    ) async -> BotWidgetSnapshot? {
+        if let session, let bots = await fetch(session: session, get: get) { return BotWidgetSnapshot(bots: bots) }
+        return file()
+    }
+
+    /// Lists the signed-in viewer's Bots the way the app does. Nil when a list fails.
+    static func fetch(session: SharedShareSession.Record, get: Get = live) async -> [BotWidgetSnapshot.Bot]? {
         guard let team = session.context?.teamID else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            let fractional = ISO8601DateFormatter()
+            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard let date = fractional.date(from: raw) ?? ISO8601DateFormatter().date(from: raw) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: raw))
+            }
+            return date
+        }
         func list(_ query: [String: String]) async -> [Row]? {
             var components = URLComponents(url: session.backend.appending(path: "agent/conversations"), resolvingAgainstBaseURL: false)
             components?.queryItems = (["teamId": team, "limit": "100", "scope": "mine", "sort": "activity", "archived": "exclude"]
@@ -78,29 +106,12 @@ enum BotWidgetFeed {
             guard let url = components?.url else { return nil }
             var request = URLRequest(url: url, timeoutInterval: 15)
             request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
-            guard let (data, response) = try? await URLSession.shared.data(for: request),
-                  (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .custom { decoder in
-                let raw = try decoder.singleValueContainer().decode(String.self)
-                let fractional = ISO8601DateFormatter()
-                fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                guard let date = fractional.date(from: raw) ?? ISO8601DateFormatter().date(from: raw) else {
-                    throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: raw))
-                }
-                return date
-            }
+            guard let data = await get(request) else { return nil }
             return (try? decoder.decode(Page.self, from: data))?.conversations
         }
         guard let mine = await list(["kind": "channel"]), let shared = await list(["kind": "channel", "scope": "shared"]),
               let bots = await list(["bots": "true"]), let asking = await list(["pendingDecision": "true"]) else { return nil }
         let seen = Set(mine.map(\.sessionId))
         return Self.bots(team: team, channels: mine + shared.filter { !seen.contains($0.sessionId) }, bots: bots, asking: asking)
-    }
-
-    /// Brings the snapshot up to date from the server. A widget reload reaches here without the app running.
-    static func refresh() async {
-        guard let session = try? SharedShareSession.read(), let bots = await fetch(session: session) else { return }
-        BotWidgetSnapshot.write(bots: bots)
     }
 }
