@@ -178,7 +178,14 @@ test('a tool call a conversation waits on is a row of its owner, counted, and go
     [
       'a',
       {
-        tools: [{ id: 'call-1', title: 'rm -rf build' }],
+        tools: [
+          {
+            id: 'call-1',
+            title: 'Run command',
+            description: 'Clear the build cache',
+            terminal: { terminalId: 't', command: 'rm -rf build', status: 'running' },
+          },
+        ],
         requests: [{ waitId: 'w1', kind: 'agent-permission', ref: 'call-1', createdAt: 1 }],
       },
     ],
@@ -189,10 +196,15 @@ test('a tool call a conversation waits on is a row of its owner, counted, and go
   const rows = inboxQuestions([owned, shared], new Map(), undefined, { approvals })
 
   assert.deepEqual(
-    rows.map((row) => [row.request.category, row.request.toolCallId]),
+    rows.map((row) => [
+      row.request.category,
+      row.request.toolCallId,
+      row.request.body,
+      row.request.command,
+    ]),
     [
-      ['approval', undefined],
-      ['tool-approval', 'call-1'],
+      ['approval', undefined, undefined, undefined],
+      ['tool-approval', 'call-1', 'Clear the build cache', 'rm -rf build'],
     ],
   )
   assert.equal(inboxCount([owned, shared], new Map(), Date.now(), approvals), 2)

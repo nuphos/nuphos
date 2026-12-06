@@ -47,7 +47,9 @@ function toolApprovalRows(
           question: approval.title
             ? t('Authorization required — {reason}', { reason: approval.title })
             : t('Authorization required'),
+          body: approval.description || undefined,
           toolCallId: approval.toolCallId,
+          command: approval.command || undefined,
           askedAt: new Date(approval.at).toISOString(),
           status: 'open' as const,
         },

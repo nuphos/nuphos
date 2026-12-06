@@ -167,7 +167,14 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
       prompt: 'Run it again E2E_PERMISSION E2E_DELIVERY:thread-again',
     })
   }
-  if (text.includes('E2E_PERMISSION')) await permission(sessionId, marker)
+  if (text.includes('E2E_PERMISSION_TITLED'))
+    await permission(sessionId, marker, {
+      title: 'rm -rf build',
+      kind: 'execute',
+      rawInput: { command: 'rm -rf build', description: 'Clear the build cache' },
+      announce: true,
+    })
+  else if (text.includes('E2E_PERMISSION')) await permission(sessionId, marker)
   scriptedUpdates({ send, sessionId, text })
   fileLink({ send, sessionId, text })
   visualize({ send, sessionId, text })
