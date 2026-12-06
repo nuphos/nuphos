@@ -382,6 +382,7 @@ enum ChatPart: Equatable, Sendable {
         }
 
         /// Native runtimes may name the call with its display label, so recognize the decision input.
+        /// `kind` classifies it as a question for that reason.
         var isIntegrationRequest: Bool {
             input?["category"]?.stringValue == "integration" && input?["question"]?.stringValue != nil
         }
@@ -423,7 +424,7 @@ enum ChatPart: Equatable, Sendable {
             if input["pattern"]?.stringValue != nil { return .search }
             if input["url"]?.stringValue != nil { return .fetch }
             if input["todos"]?.arrayValue != nil { return .todos }
-            if input["questions"]?.arrayValue != nil || lower == "request_user_decision" { return .question }
+            if input["questions"]?.arrayValue != nil || lower == "request_user_decision" || isIntegrationRequest { return .question }
             if input["plan"]?.stringValue != nil { return .plan }
             if input["prompt"]?.stringValue != nil, input["description"]?.stringValue != nil { return .task }
             if input["query"]?.stringValue != nil { return .search }

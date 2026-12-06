@@ -353,7 +353,7 @@ enum ChatRowTests {
     }
 
     @MainActor private static func keepsAnIntegrationQuestionAsItsOwnRow() {
-        var ask = ChatPart.ToolPart(toolCallId: "ask", toolName: "request_user_decision", isDynamic: true, state: .outputAvailable)
+        var ask = ChatPart.ToolPart(toolCallId: "ask", toolName: "Request user decision", isDynamic: true, state: .outputAvailable)
         ask.input = .object(["category": .string("integration"), "providers": .array([.string("trello")]), "question": .string("Connect Trello?")])
         let message = ChatMessage(id: "m", role: .assistant, parts: [tool("a"), tool("b"), .tool(ask), tool("c")])
         let rows = ChatRow.assistantRows(message, live: false, lastApprovalCallId: nil)
