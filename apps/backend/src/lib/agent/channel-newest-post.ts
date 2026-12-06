@@ -59,8 +59,8 @@ export async function newestPost(
     id: doc.messageId,
     sender: {
       type,
-      // An agent is known by its conversation, as its avatar is.
-      id: metadata.sourceSessionId ?? id,
+      // The Bot it posted as, even when a Task under it wrote the post.
+      id,
       displayName,
       ...(avatarURL ? { avatarURL } : {}),
       ...(agentRuntime ? { agentRuntime } : {}),
