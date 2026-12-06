@@ -1,6 +1,6 @@
 import '@/routes/agent'
 
-import { expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { Redis } from 'ioredis'
 
@@ -11,6 +11,7 @@ import {
   queueHead,
   takePendingUserMessages,
 } from '@/lib/agent/pending-queue'
+import { startQueuedTurn } from '@/lib/agent/queued-turn'
 import { installQueuedTurnStarter, sessionReleased } from '@/lib/agent/session-released'
 import { AppError, errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -27,21 +28,15 @@ const userId = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 const conversation = { sessionId: 'flow-1', userId, teamId, title: 'Chat' }
 // With TEST_REDIS_URL (CI sets it) the queue runs on its real Redis Lua scripts.
 const redis = process.env.TEST_REDIS_URL ? new Redis(process.env.TEST_REDIS_URL) : null
+const redisWasEnabled = config.redis.enabled
+const queueKey = `atlas:agentrun-pending:${userId}:flow-1`
 const started: string[] = []
 let turnRunning = true
 const steered: string[] = []
 
-config.redis.enabled = redis !== null
 useRedis({
   withRedis: (async (op: (client: unknown) => unknown) => (redis ? op(redis) : null)) as never,
   claimRun: async () => true,
-})
-// The next turn takes what waits at the queue's head, as a turn does.
-installQueuedTurnStarter(async (owner, sessionId) => {
-  const head = queueHead(await listPendingUserMessages(owner, sessionId), owner)
-
-  for (const message of await takePendingUserMessages(owner, sessionId, head))
-    started.push(message.renderedText)
 })
 useIdentity({
   authenticateToken: async () => ({ user: { id: userId } }),
@@ -58,6 +53,25 @@ useSessionExecutionState({
 
     return steer.text
   },
+})
+
+beforeAll(async () => {
+  config.redis.enabled = redis !== null
+  await redis?.del(queueKey)
+  // The next turn takes what waits at the queue's head, as a turn does.
+  installQueuedTurnStarter(async (owner, sessionId) => {
+    const head = queueHead(await listPendingUserMessages(owner, sessionId), owner)
+
+    for (const message of await takePendingUserMessages(owner, sessionId, head))
+      started.push(message.renderedText)
+  })
+})
+
+afterAll(async () => {
+  installQueuedTurnStarter(startQueuedTurn)
+  config.redis.enabled = redisWasEnabled
+  await redis?.del(queueKey)
+  redis?.disconnect()
 })
 
 const app = new Hono().route('/agent', agent).onError(errorHandler)
@@ -100,10 +114,12 @@ test('send now after the turn ended is refused and the message stays queued once
   expect(await waiting()).toEqual(['after the turn'])
   // The turn's release starts it as the next turn; a second release finds nothing left.
   sessionReleased(userId, 'flow-1')
-  await new Promise((resolve) => setTimeout(resolve, 100))
+  const deadline = Date.now() + 5_000
+
+  while (started.length === 0 && Date.now() < deadline)
+    await new Promise((resolve) => setTimeout(resolve, 10))
   sessionReleased(userId, 'flow-1')
   await new Promise((resolve) => setTimeout(resolve, 100))
   expect(started).toEqual(['after the turn'])
   expect(await waiting()).toEqual([])
-  redis?.disconnect()
 })
