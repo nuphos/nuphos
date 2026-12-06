@@ -173,7 +173,7 @@ export function BotDetailsPanel({
 
   const open = useBotDetailsOpen(bot)
 
-  const handled = useRef<object>()
+  const handled = useRef<object | undefined>(undefined)
   const settling = useRef(false)
 
   useLayoutEffect(() => {

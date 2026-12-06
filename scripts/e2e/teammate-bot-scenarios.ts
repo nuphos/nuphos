@@ -117,6 +117,11 @@ export const teammateBotScenarios: Scenario[] = [
           .waitFor({ timeout: 10_000 })
         await page.waitForTimeout(600)
         await page.screenshot({ path: `${artifacts}/group-chat-bot-details-${shot}.png` })
+        // Esc closes from inside the panel, where the keyboard focus has to be.
+        await details(page).evaluate((panel) => {
+          panel.tabIndex = -1
+          panel.focus()
+        })
         await page.keyboard.press('Escape')
         await details(page).waitFor({ state: 'detached' })
       }
