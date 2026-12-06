@@ -155,7 +155,7 @@ internal fun EmailLoginContent(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Button(onClick = { submitCode() }, enabled = !waiting && !expired && code.length == 6, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).height(52.dp)) {
+            Button(onClick = { submitCode() }, enabled = !waiting && !expired && code.length == 6, shape = LoginMetrics.ButtonShape, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).heightIn(min = LoginMetrics.PrimaryHeight)) {
                 Text(if (waiting) stringResource(R.string.shell_please_wait) else stringResource(R.string.sign_in))
             }
         }
@@ -173,24 +173,25 @@ internal fun EmailLoginContent(
     }
     Column(modifier.fillMaxSize().systemBarsPadding().imePadding()
         .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        verticalArrangement = Arrangement.spacedBy(LoginMetrics.FormSpacing)) {
         header()
         OutlinedTextField(email, { email = it.take(254); if (shownError != null) clearFeedback() },
             label = { Text(stringResource(R.string.shell_email_address)) }, singleLine = true, enabled = !waiting,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email,
                 imeAction = if (usePassword) ImeAction.Next else ImeAction.Go),
             keyboardActions = KeyboardActions(onNext = { passwordFocus.requestFocus() }, onGo = { if (validEmail) continueWithEmail() }),
-            modifier = Modifier.fillMaxWidth())
+            shape = LoginMetrics.FieldShape, modifier = Modifier.fillMaxWidth())
         if (usePassword) OutlinedTextField(password, { password = it.take(128); if (shownError != null) clearFeedback() },
             label = { Text(stringResource(R.string.shell_password)) }, singleLine = true, enabled = !waiting,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { submitPassword() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus))
+            shape = LoginMetrics.FieldShape, modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus))
         Button(onClick = { if (usePassword) submitPassword() else continueWithEmail() },
             enabled = !waiting && if (usePassword) passwordReady else validEmail && (seconds == 0 || sentEmail == cleanEmail),
-            modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text(stringResource(if (waiting) R.string.shell_please_wait else if (usePassword) R.string.sign_in else R.string.shell_continue))
+            shape = LoginMetrics.ButtonShape, modifier = Modifier.fillMaxWidth().heightIn(min = LoginMetrics.PrimaryHeight)) {
+            Text(stringResource(if (waiting) R.string.shell_please_wait else if (usePassword) R.string.sign_in else R.string.shell_continue),
+                style = MaterialTheme.typography.titleMedium)
         }
         shownError?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
         if (!usePassword && seconds > 0 && sentEmail != cleanEmail)
@@ -268,4 +269,17 @@ internal object EmailCodeTiming {
         ((deadline - now).coerceAtLeast(0L).coerceAtMost(COOLDOWN_MS) + 999L).div(1_000).toInt()
     fun isEmail(value: String): Boolean =
         value.length in 3..254 && Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+").matches(value)
+}
+
+/** The sign-in form's measurements, the same numbers as iOS `LoginView` and `DesignPrimaryButtonStyle`. */
+internal object LoginMetrics {
+    val ButtonShape = RoundedCornerShape(10.dp)
+    val FieldShape = RoundedCornerShape(12.dp)
+    val PrimaryHeight = 48.dp
+    val SocialHeight = 44.dp
+    val FormSpacing = 16.dp
+    val SectionSpacing = 24.dp
+    val LogoHeight = 40.dp
+    /** iOS pads the content 24 and the header another 24, below the safe area; this column already pads 12. */
+    val HeaderTop = 36.dp
 }

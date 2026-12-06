@@ -74,6 +74,17 @@ class LoginProvidersFixtureDeviceTest {
         }
     }
 
+    /** iOS `DesignPrimaryButtonStyle`: 48 for the primary and SSO buttons, 44 for Apple and Google. */
+    @Test fun buttonHeightsMatchIos() {
+        render { NuphosWeb.options("google,apple,oidc", "Acme SSO") }
+        val density = inst.targetContext.resources.displayMetrics.density
+        fun heightDp(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().size.height / density
+        assertEquals(48f, heightDp("Continue"), 0.5f)
+        assertEquals(44f, heightDp("Continue with Apple"), 0.5f)
+        assertEquals(44f, heightDp("Continue with Google"), 0.5f)
+        assertEquals(48f, heightDp("Continue with Acme SSO"), 0.5f)
+    }
+
     @Test fun unavailableSocialSignInShowsNoProviderButtonsOrRetry() {
         render { NuphosWeb.SocialOptions(emptyList()) }
         compose.onNodeWithText("Continue with Google").assertDoesNotExist()

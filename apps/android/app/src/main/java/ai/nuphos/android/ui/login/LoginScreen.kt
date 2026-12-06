@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,13 +101,13 @@ fun LoginScreen(
                         IconButton(onClick = { showServer = true }, enabled = !busy, modifier = Modifier.align(Alignment.TopEnd)) {
                             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.shell_server_settings))
                         }
-                        Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(painterResource(R.drawable.nuphos_lockup), contentDescription = stringResource(R.string.app_name), modifier = Modifier.height(48.dp))
-                            Spacer(Modifier.height(16.dp))
+                        Column(Modifier.fillMaxWidth().padding(top = LoginMetrics.HeaderTop, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(painterResource(R.drawable.nuphos_lockup), contentDescription = stringResource(R.string.app_name), modifier = Modifier.height(LoginMetrics.LogoHeight))
+                            Spacer(Modifier.height(8.dp))
                             Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                             if (auth.savedAccounts.isNotEmpty()) {
-                                Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(LoginMetrics.SectionSpacing))
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
                                     ai.nuphos.android.ui.profile.SavedAccountsList(auth, allowAdding = false)
                                 }
@@ -130,24 +131,29 @@ fun LoginScreen(
                                     modifier = Modifier.padding(horizontal = 12.dp))
                                 HorizontalDivider(Modifier.weight(1f))
                             }
-                            current.options.providers.forEach { provider ->
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { current.options.providers.forEach { provider ->
                                 // As on iOS: filled buttons with the provider's mark; SSO is named by the server.
                                 Button(
                                     onClick = { activity?.let { auth.signIn(it, provider) } },
                                     enabled = !busy && activity != null,
-                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    shape = LoginMetrics.ButtonShape,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = if (provider == NuphosWeb.Provider.Oidc) LoginMetrics.PrimaryHeight else LoginMetrics.SocialHeight),
                                 ) {
                                     Icon(when (provider) {
                                         NuphosWeb.Provider.Apple -> painterResource(R.drawable.login_apple)
                                         NuphosWeb.Provider.Google -> painterResource(R.drawable.login_google)
                                         NuphosWeb.Provider.Oidc -> rememberVectorPainter(Icons.Outlined.VpnKey)
-                                    }, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }, contentDescription = null, modifier = Modifier.size(when (provider) {
+                                        NuphosWeb.Provider.Google -> 16.dp
+                                        NuphosWeb.Provider.Oidc -> 20.dp
+                                        NuphosWeb.Provider.Apple -> 18.dp
+                                    }))
                                     Spacer(Modifier.width(12.dp))
                                     Text(stringResource(R.string.shell_continue_with,
                                         if (provider == NuphosWeb.Provider.Oidc) current.options.oidcName else provider.title),
                                         style = MaterialTheme.typography.titleMedium)
                                 }
-                            }
+                            } }
                         }
                     }
                 },
