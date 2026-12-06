@@ -34,13 +34,17 @@ export async function enqueueAnswerDelivery(
   kind: 'answer' | 'lease' | 'recheck' = 'answer',
 ) {
   if (!redisEnabled()) return
+  // A recheck is queued from the job it follows; its id carries the 5-minute slot it is due in,
+  // so triggers during one long run share one chain.
+  const slot = kind === 'recheck' ? `-${Math.floor(Date.parse(at) / 300_000)}` : ''
+  const jobId = `${kind}-${sessionId}-${requestId}${slot}`
+
   queue ??= new Queue(AGENT_TRIGGER_QUEUE, { connection: buildBullMQConnection() })
   await queue.add(
     'answer-delivery',
     { sessionId },
     {
-      // A recheck is queued from the job it follows, so its id carries its time.
-      jobId: `${kind}-${sessionId}-${requestId}${kind === 'recheck' ? `-${Date.parse(at)}` : ''}`,
+      jobId,
       // For a reset, a couple of minutes past it, so the reading has moved on.
       delay: Math.max(0, Date.parse(at) - Date.now()) + (kind === 'answer' ? 2 * 60_000 : 0),
       removeOnComplete: true,
