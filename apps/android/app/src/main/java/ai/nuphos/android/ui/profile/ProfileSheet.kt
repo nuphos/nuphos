@@ -32,9 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
@@ -203,7 +201,7 @@ internal fun ProfileContent(
                         onClick = onComputerNotifications)
                 }
             }
-            ProfileGroup(stringResource(R.string.account_appearance), footer = stringResource(R.string.account_bot_avatars_help)) {
+            ProfileGroup(stringResource(R.string.account_appearance), footer = if (appearanceSettings != null) stringResource(R.string.account_bot_avatars_help) else null) {
                 if (appearanceSettings != null) {
                     appearanceSettings()
                     ProfileDivider()

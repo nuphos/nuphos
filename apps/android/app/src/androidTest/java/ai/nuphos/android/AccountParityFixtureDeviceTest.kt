@@ -264,13 +264,13 @@ class AccountParityFixtureDeviceTest {
     private fun closeAccount() = compose.onNodeWithContentDescription("Done").performClick()
     /** As iOS, Edit profile lives in the active account's options menu. */
     private fun editProfile() {
-        tapAction(null, app.getString(R.string.profile_accounts_options, "account-fixture@example.invalid"))
+        tapByDescription(app.getString(R.string.profile_accounts_options, "account-fixture@example.invalid"))
         tapAction("Edit profile")
     }
     private fun deletion() { account(); tap("Delete account"); awaitText("Request permanent deletion") }
     /** The profile sheet's top bar doesn't scroll, so its actions are tapped where they are. */
     private fun tapAction(text: String) = compose.onNodeWithText(text).performClick()
-    private fun tapAction(@Suppress("UNUSED_PARAMETER") unused: Nothing?, description: String) = compose.onNodeWithContentDescription(description).performScrollTo().performClick()
+    private fun tapByDescription(description: String) = compose.onNodeWithContentDescription(description).performScrollTo().performClick()
     /**
      * Sets a sheet field's text without focusing it, so no keyboard opens. An open keyboard resizes the sheet
      * between a scroll and the tap that follows, and takes the next Back press for itself.

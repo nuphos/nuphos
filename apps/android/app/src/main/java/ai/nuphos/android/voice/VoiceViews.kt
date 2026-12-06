@@ -79,22 +79,3 @@ fun VoiceSettingsField(services: VoiceServices) {
     }) { Text(stringResource(R.string.shell_voice_reset_prompt)) }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
-
-@Composable
-fun VoiceSettingsSection(services: VoiceServices) {
-    var prompt by remember { mutableStateOf(runCatching { services.settings.prompt }.getOrDefault(DEFAULT_WHISPER_PROMPT)) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val saveFailed = stringResource(R.string.shell_voice_prompt_save_failed)
-    Text(stringResource(R.string.shell_voice_input), style = MaterialTheme.typography.titleSmall)
-    Text(stringResource(R.string.shell_voice_subscription))
-    OutlinedTextField(value = prompt, onValueChange = {
-        prompt = it
-        runCatching { services.settings.prompt = it }.onFailure { error = saveFailed }
-    }, label = { Text(stringResource(R.string.shell_voice_prompt)) }, modifier = Modifier.fillMaxWidth())
-    if (prompt != DEFAULT_WHISPER_PROMPT) TextButton(onClick = {
-        runCatching { services.settings.prompt = DEFAULT_WHISPER_PROMPT }.onSuccess { prompt = DEFAULT_WHISPER_PROMPT }
-            .onFailure { error = saveFailed }
-    }) { Text(stringResource(R.string.shell_voice_reset_prompt)) }
-    Text(stringResource(R.string.shell_voice_prompt_help))
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-}

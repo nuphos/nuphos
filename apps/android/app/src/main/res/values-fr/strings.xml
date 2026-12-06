@@ -4,7 +4,6 @@
     <string name="sign_in">Se connecter</string>
     <string name="signing_in">Connexion…</string>
     <string name="sign_out">Se déconnecter</string>
-    <string name="sign_out_confirm">Se déconnecter de Nuphos ?</string>
     <string name="account">Compte</string>
     <string name="done">Terminé</string>
     <string name="cancel">Annuler</string>

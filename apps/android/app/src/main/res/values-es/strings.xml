@@ -4,7 +4,6 @@
     <string name="sign_in">Iniciar sesión</string>
     <string name="signing_in">Iniciando sesión…</string>
     <string name="sign_out">Cerrar sesión</string>
-    <string name="sign_out_confirm">¿Cerrar sesión en Nuphos?</string>
     <string name="account">Cuenta</string>
     <string name="done">Listo</string>
     <string name="cancel">Cancelar</string>
