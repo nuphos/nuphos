@@ -27453,7 +27453,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun runtime"
+            "value" : "Aucun environnement d’exécution"
           }
         },
         "id" : {
@@ -36186,7 +36186,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configuration du runtime"
+            "value" : "Configuration de l’environnement d’exécution"
           }
         },
         "id" : {
@@ -36238,7 +36238,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "État du runtime indisponible"
+            "value" : "État de l’environnement d’exécution indisponible"
           }
         },
         "id" : {

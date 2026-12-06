@@ -13,9 +13,9 @@
     <string name="chats_question_other_picked">Autre</string>
     <string name="chats_question_choose_any">Choix multiple</string>
     <plurals name="chats_question_answer_more">
-        <item quantity="one">Encore %1$d réponse</item>
-        <item quantity="many">Encore %1$d réponses</item>
-        <item quantity="other">Encore %1$d réponses</item>
+        <item quantity="one">Encore %1$d à répondre</item>
+        <item quantity="many">Encore %1$d à répondre</item>
+        <item quantity="other">Encore %1$d à répondre</item>
     </plurals>
     <string name="chats_question_heading_approval">Approbation requise</string>
     <string name="chats_question_heading_preference">À vous de choisir</string>
