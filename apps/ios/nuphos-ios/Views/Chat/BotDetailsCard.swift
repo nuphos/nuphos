@@ -94,12 +94,17 @@ struct BotRuntimeCard: View {
     }
 
     private func row(_ title: LocalizedStringKey, _ value: String, opens: Bool, @ViewBuilder icon: () -> some View) -> some View {
-        HStack(spacing: 12) {
-            icon()
-            Text(title).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading)
-            Spacer(minLength: 8)
+        let name = HStack(spacing: 12) {
+            icon().frame(width: 14)
+            Text(title).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
+        }
+        let current = HStack(spacing: 12) {
             Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
             if opens { LucideIcon("chevron-right", size: 14).foregroundStyle(Theme.muted) }
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { name; Spacer(minLength: 8); current }
+            VStack(alignment: .leading, spacing: 2) { name; HStack { Spacer(minLength: 0); current } }
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
@@ -152,18 +157,23 @@ struct BotAccessCard: View {
 
     private func mode(opens: Bool) -> some View {
         row("Permission mode", bot.permissionMode.title, opens: opens) {
-            Image(systemName: "slider.horizontal.3").font(.system(size: 14))
+            Image(systemName: "slider.horizontal.3").font(.system(size: 12))
         }
     }
 
     private func row(_ title: LocalizedStringKey, _ value: String, opens: Bool, @ViewBuilder icon: () -> some View) -> some View {
-        HStack(spacing: 12) {
-            icon().foregroundStyle(Theme.body)
-            Text(title).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading)
-            Spacer(minLength: 8)
+        let name = HStack(spacing: 12) {
+            icon().foregroundStyle(Theme.body).frame(width: 14)
+            Text(title).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
+        }
+        let current = HStack(spacing: 12) {
             Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
             if opens { LucideIcon("chevron-right", size: 14).foregroundStyle(Theme.muted) }
             else { Image(systemName: "lock").font(.system(size: 12)).foregroundStyle(Theme.muted).accessibilityLabel("Read-only") }
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { name; Spacer(minLength: 8); current }
+            VStack(alignment: .leading, spacing: 2) { name; HStack { Spacer(minLength: 0); current } }
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())

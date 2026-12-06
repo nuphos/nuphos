@@ -46,6 +46,8 @@ final class BotDetailsRuntimeUITests: XCTestCase {
             "options": [["id": "model", "name": "Model", "kind": "model", "currentValue": "sonnet",
                          "options": [["value": "sonnet", "name": "Sonnet"], ["value": "opus", "name": "Opus"]]]],
         ]]
+        // Only an owner's page asks for schedules; a non-owner without the route proves it never does.
+        if owner { responses["GET /agent/triggers"] = ["status": 200, "body": [] as [Any]] }
         try extra(&responses)
         let live = URL.temporaryDirectory.appending(path: "bot-details-runtime-\(UUID()).json")
         try JSONSerialization.data(withJSONObject: responses).write(to: live)

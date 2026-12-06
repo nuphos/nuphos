@@ -27,17 +27,17 @@ final class GroupChatBotDetailsUITests: XCTestCase {
     func testBotAmongTheMembersOpensItsDetails() {
         app.buttons["bot-details-entry"].tap()
         let row = app.buttons["channel.bot.bot-trip"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "Your Bot's row among the members cannot be tapped")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Someone else's Bot's row among the members cannot be tapped")
         row.tap()
-        XCTAssertTrue(details.waitForExistence(timeout: 10), "Your Bot's row did not open its details")
+        XCTAssertTrue(details.waitForExistence(timeout: 10), "Someone else's Bot's row did not open its details")
         shot("group-chat-bot-details-from-members")
     }
 
     func testBotPostOpensItsDetails() {
         let sender = app.buttons["channel.sender.bot-trip"].firstMatch
-        XCTAssertTrue(sender.waitForExistence(timeout: 10), "Your Bot's name on its post cannot be tapped")
+        XCTAssertTrue(sender.waitForExistence(timeout: 10), "Someone else's Bot's name on its post cannot be tapped")
         sender.tap()
-        XCTAssertTrue(details.waitForExistence(timeout: 10), "Your Bot's name on its post did not open its details")
+        XCTAssertTrue(details.waitForExistence(timeout: 10), "Someone else's Bot's name on its post did not open its details")
         shot("group-chat-bot-details-from-post")
     }
 
