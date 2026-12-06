@@ -43,8 +43,9 @@ function deps(over: Partial<ReissueDeps> = {}) {
     deps: {
       ownPlan: () => Promise.resolve(false),
       computers: () => Promise.resolve(0),
-      start: (userId: string, teamId: string) => {
-        started.push(`${userId}:${teamId}`)
+      // Exactly these arguments: no option, so no OpenRouter key comes with the Box.
+      create: (...args: Parameters<ReissueDeps['create']>) => {
+        started.push(JSON.stringify(args))
 
         return Promise.resolve()
       },
@@ -73,7 +74,7 @@ describe('free Box reissue', () => {
     const { started, deps: d } = deps()
 
     await reissueFreeBox(USER, [team('t1', USER), team('t2', 'someone else')], d)
-    expect(started).toEqual(['u1:t1'])
+    expect(started).toEqual([JSON.stringify(['u1', 't1', 'Computer 1'])])
     expect(events).toEqual(['agent.box.free_reissued'])
   })
 
@@ -111,7 +112,7 @@ describe('free Box reissue', () => {
     const { started, deps: d } = deps()
 
     await Promise.all([1, 2, 3].map(() => reissueFreeBox(USER, [team('t1', USER)], d)))
-    expect(started).toEqual(['u1:t1'])
+    expect(started).toEqual([JSON.stringify(['u1', 't1', 'Computer 1'])])
   })
 
   test('a failed check is logged, never thrown', async () => {
