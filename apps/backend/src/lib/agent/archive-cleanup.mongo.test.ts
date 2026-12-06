@@ -7,7 +7,7 @@ import { closeDb, connectDb, mongo } from '@/lib/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRunCancel } from '@/lib/test/doubles/run-cancel'
 
-import { cleanUpArchived, retryArchivedTaskTriggers } from './archive-cleanup'
+import { cleanUpArchived, retryArchivedTaskTriggers, stopArchivedTurns } from './archive-cleanup'
 import { setConversationArchived } from './db/archive'
 import { agentConversations } from './db/shared'
 import { agentTriggers } from './trigger-db'
@@ -263,15 +263,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('archiving cleans Task Triggers i
     }
   })
 
-  test('stops the turn an archived Task is still running when a person archived it', async () => {
+  test('stops the turn a Task is still running', async () => {
     stopped.length = 0
-    await cleanUpArchived([control], { stopTurns: true })
+    await stopArchivedTurns([control])
     expect(stopped).toEqual([control])
-  })
-
-  test('leaves the turn alone when an agent archived its own Task', async () => {
-    stopped.length = 0
-    await archiveTask(control)
-    expect(stopped).toEqual([])
   })
 })

@@ -109,10 +109,7 @@ const inSessions = (sessionIds?: string[]) => (sessionIds ? { sessionId: { $in: 
  * with them, queued. Whatever fails here stays queued for the sweep, which also
  * reclaims their homes.
  */
-export async function cleanUpArchived(
-  sessionIds: string[],
-  { stopTurns = false }: { stopTurns?: boolean } = {},
-): Promise<void> {
+export async function cleanUpArchived(sessionIds: string[]): Promise<void> {
   const roots = await agentConversations()
     .find(
       { sessionId: { $in: sessionIds } },
@@ -131,7 +128,6 @@ export async function cleanUpArchived(
     )
   }
   await retryArchivedTaskTriggers(ids)
-  if (stopTurns) await stopArchivedTurns(ids)
 }
 
 /**
@@ -139,7 +135,7 @@ export async function cleanUpArchived(
  * runtime ends an agent that does not answer the cancel, and its home is reclaimed after.
  * Best effort; a runtime that cannot be reached is the sweep's.
  */
-async function stopArchivedTurns(sessionIds: string[]): Promise<void> {
+export async function stopArchivedTurns(sessionIds: string[]): Promise<void> {
   // Lazy so importing the cleanup does not pull in the route graph.
   const { stopConversationTurn } = await import('@/routes/agent/run-cancel')
   const conversations = await agentConversations()
