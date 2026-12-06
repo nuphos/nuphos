@@ -19,6 +19,7 @@ struct MediaPager: View {
     @State private var saving = Saving.idle
     @State private var saveTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     /// Whether the pager can show `url`: a video, or an image UIImage decodes.
     static func shows(_ url: URL) -> Bool {
@@ -43,7 +44,7 @@ struct MediaPager: View {
                 Spacer()
                 Button(action: save) {
                     switch saving {
-                    case .idle, .failed: LucideIcon("download")
+                    case .idle, .failed, .denied: LucideIcon("download")
                     case .saving: ProgressView().tint(.white)
                     case .saved: LucideIcon("check")
                     }
@@ -80,33 +81,40 @@ struct MediaPager: View {
             saveTask?.cancel()
             saving = .idle
         }
+        .onDisappear { saveTask?.cancel() }
         .background(Color.black.opacity(1 - min(pull / 300, 0.6)).ignoresSafeArea())
         .opacity(closing ? 0 : 1)
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .presentationBackground(.clear)
     }
 
-    /// Puts the open image or video in Photos. A video not yet on disk is
-    /// downloaded first, counting the bytes as they arrive.
+    /// Puts the open image or video in Photos. A video not yet on disk, or an
+    /// image from a link, is downloaded first, counting the bytes as they arrive.
     private func save() {
         let url = current
+        if PHPhotoLibrary.authorizationStatus(for: .addOnly).isDenied {
+            saving = .denied
+            if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+            return
+        }
         saveTask?.cancel()
         saving = .saving(done: 0, total: 0)
         saveTask = Task {
+            // Turning the page cancels this task, but Photos still finishes
+            // what it began: nothing it reports may land on the new page.
+            func show(_ state: Saving) { if !Task.isCancelled { saving = state } }
             var temp: URL?
             defer { if let temp { try? FileManager.default.removeItem(at: temp) } }
             do {
                 var local = try await load(url)
+                try Task.checkCancellation()
                 if !local.isFileURL {
-                    let (file, response) = try await URLSession.shared.download(from: local, delegate: DownloadProgress { done, total in
-                        Task { @MainActor in if saving.isSaving { saving = .saving(done: done, total: total) } }
-                    })
-                    guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false else { throw URLError(.badServerResponse) }
-                    local = file.deletingLastPathComponent().appending(path: "\(UUID().uuidString)-\(url.lastPathComponent)")
-                    try FileManager.default.moveItem(at: file, to: local)
+                    local = try await DownloadProgress.fetch(local) { done, total in
+                        Task { @MainActor in if current == url, saving.isSaving { saving = .saving(done: done, total: total) } }
+                    }
                     temp = local
                 } else if let size = try? local.resourceValues(forKeys: [.fileSizeKey]).fileSize {
-                    saving = .saving(done: 0, total: Int64(size))
+                    show(.saving(done: 0, total: Int64(size)))
                 }
                 let video = MediaPager.isVideo(url)
                 try await PHPhotoLibrary.shared().performChanges {
@@ -116,9 +124,9 @@ struct MediaPager: View {
                         PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: local)
                     }
                 }
-                saving = .saved
+                show(.saved)
             } catch {
-                if !Task.isCancelled { saving = .failed }
+                show(PHPhotoLibrary.authorizationStatus(for: .addOnly).isDenied ? .denied : .failed)
             }
         }
     }
@@ -135,9 +143,13 @@ struct MediaPager: View {
     }
 }
 
+private extension PHAuthorizationStatus {
+    var isDenied: Bool { self == .denied || self == .restricted }
+}
+
 /// What the Save button shows: nothing yet, the bytes copied so far, or how it ended.
 private enum Saving: Equatable {
-    case idle, saved, failed
+    case idle, saved, failed, denied
     case saving(done: Int64, total: Int64)
 
     var isSaving: Bool {
@@ -149,6 +161,7 @@ private enum Saving: Equatable {
         case .idle: nil
         case .saved: Text("Saved")
         case .failed: Text("Couldn't save. Try again.")
+        case .denied: Text("Allow Photos access in Settings.")
         case .saving(let done, let total):
             Text("Saving…") + Text(verbatim: Self.size(done, of: total))
         }
@@ -156,22 +169,37 @@ private enum Saving: Equatable {
 
     private static func size(_ done: Int64, of total: Int64) -> String {
         let bytes = { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
-        if total <= 0 { return "" }
+        if total <= 0 { return done > 0 ? " \(bytes(done))" : "" }
         return done > 0 ? " \(bytes(done)) / \(bytes(total))" : " \(bytes(total))"
     }
 }
 
-/// Reports a download's bytes as they arrive.
-private final class DownloadProgress: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+/// Downloads a link to a temp file Photos can read, reporting the bytes as they arrive.
+final class DownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     let update: @Sendable (Int64, Int64) -> Void
+    private var watching: NSKeyValueObservation?
     init(_ update: @escaping @Sendable (Int64, Int64) -> Void) { self.update = update }
 
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
-                    totalBytesWritten done: Int64, totalBytesExpectedToWrite total: Int64) {
-        update(done, total)
+    /// The caller removes the file. Its name keeps the link's extension, else the
+    /// type's, since Photos reads the kind of file from it.
+    static func fetch(_ remote: URL, session: URLSession = .shared, progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> URL {
+        let watcher = DownloadProgress(progress)
+        let (file, response) = try await session.download(from: remote, delegate: watcher)
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false else { throw URLError(.badServerResponse) }
+        let ext = [remote.pathExtension, response.mimeType.flatMap { UTType(mimeType: $0)?.preferredFilenameExtension } ?? ""]
+            .first { !$0.isEmpty } ?? "jpg"
+        let local = file.deletingLastPathComponent().appending(path: "\(UUID().uuidString).\(ext)")
+        try FileManager.default.moveItem(at: file, to: local)
+        return local
     }
 
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
+    /// A per-task delegate gets no download callbacks, so the bytes are read off the task.
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        watching = task.observe(\.countOfBytesReceived) { [update] task, _ in
+            update(task.countOfBytesReceived, task.countOfBytesExpectedToReceive)
+        }
+    }
 }
 
 private struct Pages: UIViewControllerRepresentable {
