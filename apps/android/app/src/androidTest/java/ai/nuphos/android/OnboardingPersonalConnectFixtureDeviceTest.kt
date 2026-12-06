@@ -121,6 +121,10 @@ class OnboardingPersonalConnectFixtureDeviceTest {
     }
 
     @After fun after() {
+        // MainActivity (singleTask) keeps a return from onNewIntent as its intent, which ActivityScenario
+        // no longer matches to the Activity it launched; give it back its launch intent before the rule
+        // closes it. The test has seen its last return take effect, so no onNewIntent is still to come.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
         InstrumentationRegistry.getInstrumentation().removeMonitor(browser)
         PersonalCredentialIntents.callback.value = null
         if (::store.isInitialized) InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -184,9 +188,8 @@ class OnboardingPersonalConnectFixtureDeviceTest {
     /** The browser's redirect back to the app, through the manifest and MainActivity. */
     private fun returnToApp(data: String) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
-        // REPRO (#6145): the restore runs before onNewIntent, as it does when the delivery is late.
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
         app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(data)).setPackage(app.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
     private fun connectGmail(dark: Boolean) {
