@@ -495,12 +495,16 @@ fn load_error_text(err: &JsonRpcError) -> String {
 /// Escalating kill for a hung agent's process group: wait 10s after the
 /// session/cancel attempt, SIGTERM, wait 2s, SIGKILL. Mirrors
 /// `AcpConnection::kill_process_group`, which cannot run here because the
-/// hung task never drops its connection Arc.
-async fn kill_pgid_after_grace(pgid: Option<i32>) {
+/// hung task never drops its connection Arc. `still_needed` is checked after the first wait: a
+/// connection dropped meanwhile has already killed and reaped its group, whose pgid may be reused.
+async fn kill_pgid_after_grace(pgid: Option<i32>, still_needed: impl Fn() -> bool) {
     let Some(pgid) = pgid.filter(|p| *p > 0) else {
         return;
     };
     tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+    if !still_needed() {
+        return;
+    }
     #[cfg(unix)]
     {
         unsafe {
@@ -1821,11 +1825,12 @@ impl SessionPool {
         let removed = state.active.remove(thread_id);
         let had_active = removed.is_some();
         // A turn still streaming holds the connection, so nothing drops it to end the agent: an
-        // agent that ignores the cancel would work on, with whatever it started. An idle one is
-        // ended by the drop below, and its freed pgid must not be signalled again.
-        let held = removed.map(|conn| Arc::downgrade(&conn));
-        if held.is_some_and(|conn| conn.strong_count() > 0) {
-            tokio::spawn(kill_pgid_after_grace(state.pgids.get(thread_id).copied()));
+        // agent that ignores the cancel would work on, with whatever it started. A turn that ends
+        // within the grace drops the connection, which ends the agent itself, so the kill only
+        // goes ahead if the connection is still held when the grace is over.
+        if let Some(conn) = removed.map(|conn| Arc::downgrade(&conn)) {
+            let pgid = state.pgids.get(thread_id).copied();
+            tokio::spawn(kill_pgid_after_grace(pgid, move || conn.strong_count() > 0));
         }
         // Everything else a reset clears is exactly what hung eviction clears, including the rule
         // that the creating gate survives. Call the one implementation rather than keeping a second
@@ -1922,7 +1927,7 @@ impl SessionPool {
                                 )
                                 .await;
                             }
-                            kill_pgid_after_grace(pgid).await;
+                            kill_pgid_after_grace(pgid, || true).await;
                         });
                         hung.push((key, conn_handle));
                     }
@@ -2047,11 +2052,29 @@ fn meta_working_dir(meta: Option<&serde_json::Value>) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
+    /// A turn that ends within the grace has dropped its connection, which ended and reaped the
+    /// agent's group; the delayed kill must then signal nothing, as that pgid may be reused.
+    #[cfg(target_os = "linux")]
+    #[tokio::test(start_paused = true)]
+    async fn delayed_kill_signals_nothing_once_the_connection_is_gone() {
+        use std::os::unix::process::CommandExt;
+        let mut child = std::process::Command::new("sleep")
+            .arg("60")
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let pgid = child.id() as i32;
+        kill_pgid_after_grace(Some(pgid), || false).await;
+        assert!(child.try_wait().unwrap().is_none(), "the group was signalled");
+        kill_pgid_after_grace(Some(pgid), || true).await;
+        child.wait().unwrap();
+    }
+
     use super::{
         better_candidate, candidate_awaiting_permission, candidate_in_flight, candidate_relaying,
         classify_hung, classify_idle, env_changed, get_or_insert_gate, mcp_declaration_changed,
         meta_working_dir, purge_session_entries, relay_is_streaming, remove_if_same_handle,
-        PoolState, AGENT_RELAY_GRACE_SECS,
+        kill_pgid_after_grace, PoolState, AGENT_RELAY_GRACE_SECS,
     };
     use crate::acp::connection::SessionActivity;
     use crate::acp::protocol::JsonRpcError;
