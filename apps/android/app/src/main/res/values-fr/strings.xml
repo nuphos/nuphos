@@ -1,5 +1,4 @@
 <resources>
-    <string name="chat_bot_settings_owner_only">Seul le propriétaire peut modifier les paramètres du modèle.</string>
     <string name="welcome_body">Connectez-vous ou créez un compte.</string>
     <string name="sign_in">Se connecter</string>
     <string name="signing_in">Connexion…</string>

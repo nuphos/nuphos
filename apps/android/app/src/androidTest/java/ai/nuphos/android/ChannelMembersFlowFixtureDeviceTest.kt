@@ -176,7 +176,7 @@ class ChannelMembersFlowFixtureDeviceTest {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     nav = rememberNavController()
                     NavHost(nav, startDestination = "bots") {
-                        composable("bots") { ChatsPage(nav, showCreateButton = false) }
+                        composable("bots") { ChatsPage(nav) }
                         composable("channel/{id}") { entry ->
                             ChannelScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }, onLink = {})
                         }
