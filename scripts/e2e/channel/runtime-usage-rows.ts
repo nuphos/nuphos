@@ -41,6 +41,7 @@ const agents = {
       },
     },
   },
+  antigravity: { cli: ready.cli },
   grok: {
     ...ready,
     usage: {
@@ -58,19 +59,6 @@ const light = (page: Page) =>
   page.evaluate(() => {
     document.documentElement.classList.remove('dark')
     document.documentElement.classList.add('light')
-  })
-
-const measure = (page: Page) =>
-  page.evaluate(() => {
-    const bar = document.querySelector('.composer-surface [role="progressbar"]')
-    const toolbar = bar?.closest('.\\@container')
-    const label = [...(toolbar?.querySelectorAll('span.truncate') ?? [])].map((el) => [
-      el.textContent,
-      el.scrollWidth,
-      el.clientWidth,
-    ])
-
-    return { toolbar: toolbar?.clientWidth, label, window: innerWidth }
   })
 
 const scenario: Scenario = {
@@ -102,6 +90,69 @@ const scenario: Scenario = {
       await details.screenshot({ path: `${artifacts}/usage-rows-bot-details-light.png` })
       await setBotDetails(page, false)
 
+      // The composer chip in the Bot's chat, which is wider than the new-task composer.
+      const composer = page.locator('.composer-surface:visible').last()
+      const week = composer.getByText('Week', { exact: true })
+      const session = composer.getByText('5h', { exact: true })
+
+      await week.waitFor({ timeout: 30_000 })
+      await page.mouse.move(0, 0)
+      const name = composer.getByRole('button', { name: /^Runtime:/ }).locator('span.truncate')
+      const room = await name.evaluate((el) => [el.scrollWidth, el.clientWidth])
+      const model = composer
+        .getByRole('button', { name: /^Model settings/ })
+        .locator('span.truncate')
+
+      check('wide: both windows show', await session.isVisible(), null)
+      check('wide: the runtime name keeps its room', room[1] >= 160, room)
+      check(
+        'wide: the model keeps its label',
+        (await model.count()) === 0 ||
+          (await model.first().evaluate((el) => el.scrollWidth <= el.clientWidth)),
+        null,
+      )
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-wide-light.png` })
+      await composer.getByRole('progressbar').first().hover()
+      await page.getByText(/Opus/u).first().waitFor({ timeout: 10_000 })
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-tooltip-light.png` })
+      await page.mouse.move(0, 0)
+
+      const cdp = await page.context().newCDPSession(page)
+      const height = await page.evaluate(() => window.innerHeight)
+
+      for (
+        let width = (await page.evaluate(() => window.innerWidth)) - 80;
+        width >= 480;
+        width -= 40
+      ) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 0,
+          mobile: false,
+        })
+        if (!(await session.isVisible())) break
+      }
+      check(
+        'a narrow chip keeps only the tighter weekly window',
+        !(await session.isVisible()) && (await week.isVisible()),
+        null,
+      )
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-narrow-light.png` })
+      await cdp.send('Emulation.clearDeviceMetricsOverride')
+
+      // A used-up window, in red with when it resets.
+      await pickRuntime(page, COMPUTER, /^Codex/)
+      await composer.getByText(/^0%$/u).waitFor({ timeout: 30_000 })
+      await page.mouse.move(0, 0)
+      check(
+        'used up: the weekly line shows when it resets',
+        /Week.*0%\s*\d+[dh]/u.test((await composer.textContent()) ?? ''),
+        await composer.textContent(),
+      )
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-exhausted-light.png` })
+
       // The runtime menu: the computer's submenu.
       await newTask(page)
       await page.getByRole('button', { name: /^Runtime:/ }).click()
@@ -124,6 +175,7 @@ const scenario: Scenario = {
       check('Claude Code: 5h 100%, Week 18%', /5h.*100%.*Week.*18%/u.test(text), text)
       check('Codex: 5h 62%, Week 0%', /5h.*62%.*Week.*0%/u.test(text), text)
       check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
+      check('Antigravity says it reports no usage', /Usage not reported/u.test(text), text)
       check('Grok: Month 55%', /Month.*55%/u.test(text), text)
       check('the Opus window stays out of the lines', !/12%/u.test(text), text)
       const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
@@ -131,43 +183,6 @@ const scenario: Scenario = {
       check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
       check('the submenu keeps its width', Math.round(box?.width ?? 0) === 288, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
-
-      await pickInRow(page, COMPUTER, /^Claude Code/)
-
-      // The composer chip, wide and narrow.
-      const composer = page.locator('.composer-surface:visible').last()
-      const week = composer.getByText('Week', { exact: true })
-      const session = composer.getByText('5h', { exact: true })
-
-      await week.waitFor({ timeout: 30_000 })
-      await page.mouse.move(0, 0)
-      console.log('MEASURE', JSON.stringify(await measure(page)))
-      await page.screenshot({ path: `${artifacts}/usage-rows-chip-wide-light.png` })
-      const cdp = await page.context().newCDPSession(page)
-      const height = await page.evaluate(() => window.innerHeight)
-
-      for (
-        let width = (await page.evaluate(() => window.innerWidth)) - 80;
-        width >= 480;
-        width -= 40
-      ) {
-        await cdp.send('Emulation.setDeviceMetricsOverride', {
-          width,
-          height,
-          deviceScaleFactor: 0,
-          mobile: false,
-        })
-        console.log('MEASURE', JSON.stringify(await measure(page)), await session.isVisible())
-        if (!(await session.isVisible())) break
-      }
-      check(
-        'a narrow chip keeps only the tighter weekly window',
-        !(await session.isVisible()) && (await week.isVisible()),
-        null,
-      )
-      await page.waitForTimeout(300)
-      await page.screenshot({ path: `${artifacts}/usage-rows-chip-narrow-light.png` })
-      await cdp.send('Emulation.clearDeviceMetricsOverride')
     } finally {
       forget()
     }
