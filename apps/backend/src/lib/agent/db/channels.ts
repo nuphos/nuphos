@@ -27,6 +27,8 @@ export type ChannelFields = {
   external?: 'slack'
   /** Started as a group chat: never a Bot's 1:1 chat, even with only one Bot in it. */
   group?: true
+  /** Small, server-encoded WebP shared only through authorized conversation reads. */
+  groupPhoto?: string
   agentSessionIds?: string[]
   /**
    * The Bots a teammate brought in while public (#5683): where their owner is not in the
