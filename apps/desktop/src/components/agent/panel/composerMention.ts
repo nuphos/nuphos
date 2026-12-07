@@ -33,15 +33,21 @@ export function matchMembers(
     .slice(0, limit)
 }
 
+/** What the @ menu needs of a Bot or task. */
+export type MentionSession = Pick<
+  AgentConversation,
+  'sessionId' | 'title' | 'firstMessage' | 'avatar' | 'agentRuntime' | 'kind' | 'linkedResources'
+>
+
 /** The listed Bots and Tasks, other than `except`, whose title, first message
  *  or linked PR/issue contains the query — in the list's order, newest first.
  *  Channels are not offered: they run no agent to read the link. */
 export function matchSessions(
-  sessions: readonly AgentConversation[],
+  sessions: readonly MentionSession[],
   query: string,
   except?: string,
   limit = 5,
-): AgentConversation[] {
+): MentionSession[] {
   const needle = query.toLowerCase()
 
   return sessions

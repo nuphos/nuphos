@@ -13,6 +13,9 @@ mock.module('../../../api.ts', () => ({
 
       return [{ id: 'u1', name: 'Alice Chen', username: 'alice', email: 'alice@example.test' }]
     },
+    agentGetConversationParticipants: async () => ({
+      participants: [{ id: 'u1' }, { id: 'u2' }],
+    }),
     agentListConversations: async (_teamId: string, options: { scope: string; kind?: string }) => {
       if (options.scope === 'mine' && !options.kind) reads.chats++
 
@@ -58,7 +61,11 @@ async function wait(ms: number) {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 }
 
-test('every @ shows people, computers and chats at once, filtered without another read', async () => {
+/** Mounts the composer's @ menu over `scope` and hands `check` a way to type into it. */
+async function inComposer(
+  scope: Parameters<typeof import('./useComposerMentions').useComposerMentions>[2],
+  check: (type: (text: string) => Promise<string>) => Promise<void>,
+) {
   const dom = new Window()
   const values = {
     window: dom,
@@ -87,16 +94,11 @@ test('every @ shows people, computers and chats at once, filtered without anothe
   editorRef.current = editor
   let onInput = () => {}
   const Probe = () => {
-    const mentions = useComposerMentions(
-      editorRef,
-      () => {},
-      { teamId: 'team', sessionId: 'here' },
-      {
-        options: { devices: [{ deviceId: 'd1', label: 'Build box', platform: 'linux' }] },
-        value: { deviceIds: [] },
-        onChange: () => {},
-      } as never,
-    )
+    const mentions = useComposerMentions(editorRef, () => {}, scope, {
+      options: { devices: [{ deviceId: 'd1', label: 'Build box', platform: 'linux' }] },
+      value: { deviceIds: [] },
+      onChange: () => {},
+    } as never)
 
     onInput = mentions.onInput
 
@@ -109,6 +111,8 @@ test('every @ shows people, computers and chats at once, filtered without anothe
 
     window.getSelection()?.collapse(node, text.length)
     await act(async () => onInput())
+
+    return document.body.textContent ?? ''
   }
   const root = createRoot(container)
 
@@ -120,24 +124,7 @@ test('every @ shows people, computers and chats at once, filtered without anothe
     )
     // The composer reads what the menu offers as it opens, before any @.
     await wait(200)
-    const before = { ...reads }
-
-    await type('@')
-    // The very render that answers the keystroke has every section.
-    const menu = document.body.textContent ?? ''
-
-    assert.match(menu, /Alice Chen/)
-    assert.match(menu, /Build box/)
-    assert.match(menu, /Deploy agent/)
-    assert.doesNotMatch(menu, /This chat/, 'the chat being written in is not offered')
-
-    await type('@dep')
-    const filtered = document.body.textContent ?? ''
-
-    assert.match(filtered, /Deploy agent/)
-    assert.doesNotMatch(filtered, /Alice Chen/)
-    await wait(200)
-    assert.deepEqual(reads, before, 'typing reads nothing more')
+    await check(type)
   } finally {
     await act(() => root.unmount())
     await dom.happyDOM.close()
@@ -146,4 +133,37 @@ test('every @ shows people, computers and chats at once, filtered without anothe
       else delete (globalThis as Record<string, unknown>)[key]
     }
   }
+}
+
+test('every @ shows people, computers and chats at once, filtered without another read', async () => {
+  await inComposer({ teamId: 'team', sessionId: 'here' }, async (type) => {
+    const before = { ...reads }
+    // The very render that answers the keystroke has every section.
+    const menu = await type('@')
+
+    assert.match(menu, /Alice Chen/)
+    assert.match(menu, /Build box/)
+    assert.match(menu, /Deploy agent/)
+    assert.doesNotMatch(menu, /This chat/, 'the chat being written in is not offered')
+
+    const filtered = await type('@dep')
+
+    assert.match(filtered, /Deploy agent/)
+    assert.doesNotMatch(filtered, /Alice Chen/)
+    await wait(200)
+    assert.deepEqual(reads, before, 'typing reads nothing more')
+  })
+})
+
+test("a group's own agents are offered, found by name even with an apostrophe", async () => {
+  // Another member's Bot: in the group, but not in the viewer's own chats.
+  const agents = [{ sessionId: 'b1', title: "Pan's Engineer", ownerId: 'u2' }]
+
+  await inComposer(
+    { teamId: 'team', sessionId: 'group', only: { agents, selfId: 'u1' } },
+    async (type) => {
+      assert.match(await type('@'), /Pan's Engineer/)
+      assert.match(await type("@Pan's"), /Pan's Engineer/)
+    },
+  )
 })
