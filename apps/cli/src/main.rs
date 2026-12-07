@@ -12,6 +12,8 @@ mod render;
 mod secret;
 mod service;
 mod shared;
+#[cfg(test)]
+mod tls;
 mod transcript;
 mod triggers;
 mod update;
