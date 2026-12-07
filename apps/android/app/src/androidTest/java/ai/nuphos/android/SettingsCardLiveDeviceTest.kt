@@ -132,10 +132,10 @@ class SettingsCardLiveDeviceTest {
     private fun waitFor(text: String) =
         compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
-    /** Two turns changed the Bot; the third changed nothing and stays a tool row. */
+    /** Two turns changed the Bot (the list composes only the cards on screen); the third changed nothing and stays a tool row. */
     private fun checkCards(name: String) {
         waitFor("Settings changed")
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("settings-change-card").fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("settings-change-card").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("Show changes").onLast().performClick()
         compose.onNodeWithTag("settings-change-diff").assertIsDisplayed()
         shoot(name)
