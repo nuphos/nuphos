@@ -164,6 +164,7 @@ export type WindowAppApi = {
   designsStamp(teamId: string, designId: string): Promise<{ updatedAt: string }>
   designsGet(teamId: string, designId: string): Promise<Design>
   designsCreate(teamId: string, input: { name?: string; pages?: DesignPage[] }): Promise<Design>
+  boardsCreate(teamId: string, input: { title: string; html: string }): Promise<{ id: string }>
   designsReplace(
     teamId: string,
     designId: string,
