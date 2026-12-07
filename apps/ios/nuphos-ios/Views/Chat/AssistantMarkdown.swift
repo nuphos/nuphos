@@ -91,19 +91,6 @@ struct AssistantMarkdown: View {
         theme.spacings.list = 4
         return theme
     }
-
-    /// A Bot's instructions in Bot details: the bubble layout in secondary text,
-    /// footnote in the body colour, as the plain text it replaced.
-    static var instructionsTheme: MarkdownTheme {
-        var theme = bubbleTheme
-        #if canImport(UIKit)
-        theme.colors.body = UIColor(Theme.body)
-        theme.fonts.body = Theme.Text.uiFont(.footnote)
-        theme.fonts.bold = Theme.Text.uiFont(.footnote, weight: .semibold)
-        theme.fonts.italic = Theme.Text.italicUIFont(.footnote)
-        #endif
-        return theme
-    }
 }
 
 /// The user's own words in the same label, as typed: no Markdown, every line

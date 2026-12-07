@@ -7481,6 +7481,7 @@
       }
     },
     "Bot instructions" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -18549,6 +18550,7 @@
       }
     },
     "Edit instructions" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -27807,6 +27809,7 @@
       }
     },
     "None yet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {

@@ -46,7 +46,6 @@ struct AgentSummaryPanel: View {
             ScrollView {
               VStack(alignment: .leading, spacing: 16) {
                 if let lead { lead }
-                if !isBotDetails || !pending.isEmpty {
                 SummaryCard("Needs your input") {
                     if pending.isEmpty {
                         Text("No questions waiting for you.").foregroundStyle(Theme.body)
@@ -57,7 +56,6 @@ struct AgentSummaryPanel: View {
                             }
                         }
                     }
-                }
                 }
                 if let access { access }
                 if !session.isBot && !isBotDetails {

@@ -163,7 +163,14 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-computers"].exists)
         XCTAssertTrue(app.buttons["bot-details-mode"].exists, "The owner cannot see the permission mode")
         XCTAssertLessThan(app.descendants(matching: .any)["bot-details-runtime"].frame.minY, credentials.frame.minY)
+        assertDesktopSections(app)
         shot("bot-details-ios-owner-aligned")
+    }
+
+    /// Desktop's Bot details has no Instructions, and always has "Needs your input".
+    private func assertDesktopSections(_ app: XCUIApplication) {
+        XCTAssertTrue(app.staticTexts["Needs your input"].waitForExistence(timeout: 10), "No Needs your input section")
+        XCTAssertFalse(app.staticTexts["Bot instructions"].exists, "Desktop's Bot details has no Instructions")
     }
 
     /// What the Bot is waiting on and running shows in its details, as on Desktop.
@@ -243,8 +250,8 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["bot-details-mode"].exists, "The permission mode should be read-only")
         XCTAssertTrue(app.images["Read-only"].firstMatch.exists, "A read-only row has no lock")
         XCTAssertFalse(app.buttons["bot-desktop-entry"].exists)
+        assertDesktopSections(app)
         XCTAssertFalse(app.staticTexts["Triggers"].exists, "Triggers are for people who manage the Bot")
-        XCTAssertFalse(app.buttons["bot-instructions-edit"].exists, "Only the owner edits instructions")
         XCTAssertFalse(app.buttons["Couldn't load schedules. Retry"].waitForExistence(timeout: 4), "Schedules load for a card that is hidden")
         shot("bot-details-ios-member-aligned")
     }

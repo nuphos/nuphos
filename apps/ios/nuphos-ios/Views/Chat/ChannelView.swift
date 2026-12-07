@@ -114,7 +114,6 @@ struct ChannelView: View {
                     catch { switchError = error.localizedDescription }
                 }
             }
-            BotInstructionsCard(botId: bot.sessionId) { url in shownBot = nil; open(link: url) }
         }
         return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: AnyView(BotAccessCard(bot: bot))) { task in
             open(task.sessionId, title: task.displayTitle)

@@ -99,7 +99,7 @@ struct BotRuntimeCard: View {
             Text(title).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
         }
         let current = HStack(spacing: 12) {
-            Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+            if !value.isEmpty { Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1) }
             if opens { LucideIcon("chevron-right", size: 14).foregroundStyle(Theme.muted) }
         }
         return ViewThatFits(in: .horizontal) {
@@ -156,7 +156,7 @@ struct BotAccessCard: View {
     }
 
     private func mode(opens: Bool) -> some View {
-        row("Permission mode", bot.permissionMode.title, opens: opens) {
+        row(LocalizedStringKey(bot.permissionMode.title), "", opens: opens) {
             Image(systemName: "slider.horizontal.3").font(.system(size: 12))
         }
     }
@@ -167,7 +167,7 @@ struct BotAccessCard: View {
             Text(title).font(.system(.subheadline, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
         }
         let current = HStack(spacing: 12) {
-            Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+            if !value.isEmpty { Text(value).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1) }
             if opens { LucideIcon("chevron-right", size: 14).foregroundStyle(Theme.muted) }
             else { Image(systemName: "lock").font(.system(size: 12)).foregroundStyle(Theme.muted).accessibilityLabel("Read-only") }
         }
@@ -208,98 +208,5 @@ struct BotTaskRow: View {
         if state == .waiting { return String(localized: "Needs your input") }
         if state.isRunning { return String(localized: "Running") }
         return String(localized: "Idle · \(HistoryTime.format(task.lastActiveAt))")
-    }
-}
-
-/// A Bot's standing instructions in full, as Desktop's Bot details has them (#4084). Only the
-/// owner sees them here, and rewrites them in place; the server's refusal shows under the field.
-struct BotInstructionsCard: View {
-    let botId: String
-    /// A tapped link in the instructions.
-    var onLink: ((URL) -> Void)?
-    @Environment(AgentStore.self) private var store
-    @State private var draft: String?
-    @State private var saving = false
-    @State private var error: String?
-    @FocusState private var editing: Bool
-
-    var body: some View {
-        if let bot = store.bots.first(where: { $0.sessionId == botId }), bot.ownsChat {
-            let instructions = bot.instructions ?? ""
-            ScrollViewReader { proxy in
-            VStack(alignment: .leading, spacing: Theme.Space.medium) {
-                HStack {
-                    Text("Bot instructions").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.heading)
-                    Spacer()
-                    if draft == nil {
-                        Button { draft = instructions } label: { LucideIcon("pencil", size: 14) }
-                            .accessibilityLabel(Text("Edit instructions"))
-                            .accessibilityIdentifier("bot-instructions-edit")
-                    }
-                }
-                if let text = draft {
-                    TextEditor(text: Binding { text } set: { draft = $0 })
-                        .frame(minHeight: 120, maxHeight: 320)
-                        .scrollContentBackground(.hidden)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.hairline, lineWidth: 1))
-                        .accessibilityLabel(Text("Bot instructions"))
-                        .focused($editing)
-                        .accessibilityIdentifier("bot-instructions-field")
-                    if let error {
-                        Text(error).font(.caption).foregroundStyle(Theme.attention).accessibilityIdentifier("bot-instructions-error")
-                    }
-                    HStack {
-                        Spacer()
-                        Button("Cancel") { draft = nil; error = nil }.buttonStyle(.borderless)
-                        Button { Task { await save(text) } } label: {
-                            HStack(spacing: 6) {
-                                if saving { ProgressView().controlSize(.small) }
-                                Text("Save")
-                            }
-                        }
-                        .buttonStyle(DesignPrimaryButtonStyle(minimumHeight: 36))
-                        .disabled(text == instructions || saving)
-                        .accessibilityIdentifier("bot-instructions-save")
-                    }
-                    .id("bot-instructions-actions")
-                } else if instructions.isEmpty {
-                    Text("None yet").foregroundStyle(Theme.muted)
-                } else {
-                    // Markdown, as Desktop shows them (#4697), each typed line kept as in a chat post.
-                    AssistantMarkdown(text: instructions, theme: AssistantMarkdown.instructionsTheme, keepsLineBreaks: true, underlinesLinks: true, onLink: onLink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("bot-instructions-text")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Theme.Space.large)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(Theme.hairline, lineWidth: 1))
-            // The keyboard covers the bottom of the sheet, so keep Cancel and Save above it when
-            // editing starts and when a refusal pushes them down.
-            .onChange(of: editing) { _, now in if now { showActions(proxy) } }
-            .onChange(of: error) { _, now in if now != nil { showActions(proxy) } }
-            }
-        }
-    }
-
-    private func showActions(_ proxy: ScrollViewProxy) {
-        Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            withAnimation { proxy.scrollTo("bot-instructions-actions", anchor: .bottom) }
-        }
-    }
-
-    private func save(_ text: String) async {
-        saving = true
-        error = nil
-        defer { saving = false }
-        do {
-            try await store.setBotInstructions(botId, text)
-            draft = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
     }
 }
