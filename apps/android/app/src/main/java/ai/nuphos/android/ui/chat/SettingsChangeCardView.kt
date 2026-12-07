@@ -42,8 +42,8 @@ fun SettingsChangeCardView(card: ToolCard.SettingsChange) {
                     "instructions" -> InstructionsChange(change)
                     else -> FromTo(
                         label = stringResource(if (change.field == "name") R.string.settings_changed_name else R.string.settings_changed_avatar),
-                        from = if (change.field == "avatar") faceLabel(change.from) else change.from,
-                        to = if (change.field == "avatar") faceLabel(change.to) else change.to,
+                        from = if (change.field == "avatar") faceLabel(change.from) else change.from.ifEmpty { stringResource(R.string.settings_changed_empty) },
+                        to = if (change.field == "avatar") faceLabel(change.to) else change.to.ifEmpty { stringResource(R.string.settings_changed_empty) },
                     )
                 }
             }
@@ -53,7 +53,9 @@ fun SettingsChangeCardView(card: ToolCard.SettingsChange) {
 
 /** A catalog face by its name; any other value is a photo someone uploaded. */
 @Composable
-private fun faceLabel(value: String) = BotAvatars.named(value)?.let(BotAvatars::label) ?: stringResource(R.string.settings_changed_custom)
+private fun faceLabel(value: String) =
+    if (value.isEmpty()) stringResource(R.string.settings_changed_empty)
+    else BotAvatars.named(value)?.let(BotAvatars::label) ?: stringResource(R.string.settings_changed_custom)
 
 @Composable
 private fun FromTo(label: String, from: String, to: String) {

@@ -202,6 +202,7 @@
     <string name="settings_changed_added">Añadido</string>
     <string name="settings_changed_removed">Eliminado</string>
     <string name="settings_changed_custom">Personalizado</string>
+    <string name="settings_changed_empty">Vacío</string>
     <string name="tool_card_document">Documento</string>
     <string name="tool_card_code">Código</string>
     <string name="chat_share_access_invited">Solo las personas invitadas</string>

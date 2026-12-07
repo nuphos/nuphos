@@ -198,6 +198,7 @@
     <string name="settings_changed_added">추가됨</string>
     <string name="settings_changed_removed">삭제됨</string>
     <string name="settings_changed_custom">사용자 지정</string>
+    <string name="settings_changed_empty">비어 있음</string>
     <string name="tool_card_document">문서</string>
     <string name="tool_card_code">코드</string>
     <string name="chat_share_access_invited">초대된 사용자만</string>

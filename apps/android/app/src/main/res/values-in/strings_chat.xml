@@ -198,6 +198,7 @@
     <string name="settings_changed_added">Ditambahkan</string>
     <string name="settings_changed_removed">Dihapus</string>
     <string name="settings_changed_custom">Kustom</string>
+    <string name="settings_changed_empty">Kosong</string>
     <string name="tool_card_document">Dokumen</string>
     <string name="tool_card_code">Kode</string>
     <string name="chat_share_access_invited">Hanya orang yang diundang</string>

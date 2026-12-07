@@ -198,6 +198,7 @@
     <string name="settings_changed_added">เพิ่ม</string>
     <string name="settings_changed_removed">ลบ</string>
     <string name="settings_changed_custom">กำหนดเอง</string>
+    <string name="settings_changed_empty">ว่าง</string>
     <string name="tool_card_document">เอกสาร</string>
     <string name="tool_card_code">โค้ด</string>
     <string name="chat_share_access_invited">เฉพาะผู้ที่ได้รับเชิญ</string>

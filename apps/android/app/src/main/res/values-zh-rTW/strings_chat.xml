@@ -198,6 +198,7 @@
     <string name="settings_changed_added">已新增</string>
     <string name="settings_changed_removed">已移除</string>
     <string name="settings_changed_custom">自訂</string>
+    <string name="settings_changed_empty">空白</string>
     <string name="tool_card_document">文件</string>
     <string name="tool_card_code">程式碼</string>
     <string name="chat_share_access_invited">僅限受邀者</string>
