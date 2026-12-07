@@ -1646,6 +1646,7 @@
   "Desktop": "데스크톱",
   "Desktop :{display}": "데스크톱 :{display}",
   "Desktop connects to it with your own SSH, or you run one command on it.": "Desktop이 내 SSH로 연결하거나, 해당 머신에서 명령 하나를 직접 실행합니다.",
+  "Desktop is up to date": "Desktop은 최신 상태입니다",
   "Desktop signs in only with your SSH keys and ssh-agent, never a password. Add a key, or run the command on the machine yourself.": "Desktop은 SSH 키와 ssh-agent로만 로그인하며 비밀번호는 사용하지 않습니다. 키를 추가하거나 머신에서 직접 명령을 실행하세요.",
   "Desktop|device": "데스크톱",
   "Destinations": "이동할 위치",

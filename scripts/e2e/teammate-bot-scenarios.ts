@@ -98,6 +98,21 @@ export const teammateBotScenarios: Scenario[] = [
       await page.waitForTimeout(400)
       await row.screenshot({ path: `${artifacts}/group-row-selected.png` })
       await page.screenshot({ path: `${artifacts}/teammate-bot-post.png` })
+      // #6253: the @ menu offers the group's Bot, which is the teammate's and not in the viewer's own chats.
+      const composer = page.getByRole('textbox', { name: 'Message' })
+
+      await composer.click()
+      await page.keyboard.type('@Scr')
+      // Long enough for the menu to have filled in; the shot is of what it shows.
+      await page.waitForTimeout(2_000)
+      await page.screenshot({ path: `${artifacts}/group-mention-menu-6253.png` })
+      await page
+        .getByRole('listbox')
+        .getByText('Scribe', { exact: true })
+        .waitFor({ timeout: 5_000 })
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('ControlOrMeta+A')
+      await page.keyboard.press('Backspace')
       // #3298: a teammate's Bot's permission mode and model are its owner's to change; its
       // composer offers neither, and its details show them read-only (#4766).
       const offered = await page
