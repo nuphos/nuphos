@@ -104,6 +104,7 @@ function AgentRow({
   selectedId,
   access,
   quotas,
+  wide,
   updates,
   fixes,
   selectDisabled,
@@ -113,6 +114,7 @@ function AgentRow({
   selectedId?: string
   access?: AgentDevice['access']
   quotas?: ReadonlyMap<string, RuntimeQuota>
+  wide?: boolean
   updates: ReadonlyMap<string, AgentUpdate>
   fixes: PickerFixes
   selectDisabled?: boolean
@@ -167,7 +169,7 @@ function AgentRow({
           quotaRows(quotas?.get(instance.id)).length === 0 ? (
             <span className="text-xs text-tertiary">{t('Usage not reported')}</span>
           ) : (
-            <RuntimeUsageRows quota={quotas?.get(instance.id)} />
+            <RuntimeUsageRows quota={quotas?.get(instance.id)} wide={wide} />
           )}
         </span>
       </span>
@@ -202,10 +204,15 @@ export function SelectorBoxMenu({
   const sharedBy = sharedBoxOwner(group, fixes.viewer.members)
   const diskHint = diskMeterHint(group, fixes.viewer.members)
   const { listed, signIn } = signInChoices(group.agents, quotas, selectedId)
+  // A model-scoped row needs a wider name column, so every runtime in the menu shares it.
+  const wide = group.agents.some((agent) =>
+    quotaRows(quotas?.get(agent.id)).some((row) => row.scope),
+  )
   const rowProps = {
     selectedId,
     access: group.device?.access,
     quotas,
+    wide,
     updates,
     fixes,
     selectDisabled,
@@ -252,7 +259,7 @@ export function SelectorBoxMenu({
           </span>
         </span>
       </MenuSubmenuTrigger>
-      <MenuContent className="w-72">
+      <MenuContent className={wide ? 'w-[21rem]' : 'w-72'}>
         <p className="truncate px-2.5 pb-1 pt-2 text-xs font-medium">{group.label}</p>
         {metrics && <p className="px-2.5 pb-2 text-[10px] text-tertiary">{metrics.capacity}</p>}
         {showSharedComputerDisclosure(group) && (

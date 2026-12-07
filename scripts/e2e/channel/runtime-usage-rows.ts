@@ -141,7 +141,31 @@ const scenario: Scenario = {
       const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
 
       check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
-      check('the submenu keeps its width', Math.round(box?.width ?? 0) === 288, box)
+      const aligned = await submenu.evaluate((root) => {
+        const edge = root.getBoundingClientRect().right
+        const bars = [...root.querySelectorAll('[role="progressbar"]')].map((el) =>
+          el.getBoundingClientRect(),
+        )
+        const resets = [...root.querySelectorAll('svg.lucide-rotate-cw')].map(
+          (el) => el.parentElement?.getBoundingClientRect().right ?? 0,
+        )
+
+        return {
+          sameGauge: bars.every(
+            (r) =>
+              Math.round(r.left) === Math.round(bars[0].left) &&
+              Math.round(r.width) === Math.round(bars[0].width),
+          ),
+          resetsInside: resets.every((right) => right <= edge),
+        }
+      })
+
+      check(
+        'every runtime shares one gauge column and no reset overflows',
+        aligned.sameGauge && aligned.resetsInside,
+        aligned,
+      )
+      check('a scoped runtime widens the submenu to 336', Math.round(box?.width ?? 0) === 336, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
 
       await pickInRow(page, COMPUTER, /^Claude Code/)

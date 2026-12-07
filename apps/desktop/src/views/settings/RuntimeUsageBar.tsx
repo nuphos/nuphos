@@ -123,7 +123,7 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
 
 /** A runtime's usage as one line per window: name, gauge, share left and when it resets. Columns
  *  are fixed so the gauges of runtimes stacked in a menu end at the same x. */
-export function RuntimeUsageRows({ quota }: { quota?: RuntimeQuota }) {
+export function RuntimeUsageRows({ quota, wide }: { quota?: RuntimeQuota; wide?: boolean }) {
   const rows = quotaRows(quota)
 
   if (rows.length === 0) return null
@@ -132,8 +132,8 @@ export function RuntimeUsageRows({ quota }: { quota?: RuntimeQuota }) {
     <UsageTooltip quota={quota}>
       <span
         className={`grid ${
-          rows.some((row) => row.scope)
-            ? 'grid-cols-[5.5rem_2.5rem_4ch_4.5rem]'
+          (wide ?? rows.some((row) => row.scope))
+            ? 'grid-cols-[7rem_4rem_4ch_4.5rem]'
             : 'grid-cols-[2.5rem_4rem_4ch_4.5rem]'
         } items-center gap-x-2 gap-y-1 text-xs tabular-nums`}
       >
