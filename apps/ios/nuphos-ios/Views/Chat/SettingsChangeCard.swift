@@ -30,7 +30,7 @@ struct SettingsChangeCard: View {
             Text(change.field == .name ? "Name" : "Avatar").font(.footnote).foregroundStyle(Theme.muted).frame(width: 72, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.shown(change, change.from)).strikethrough().foregroundStyle(Theme.muted)
-                Text("→ \(Self.shown(change, change.to))")
+                Text(verbatim: "→ \(Self.shown(change, change.to))")
             }
             .font(.footnote)
         }
