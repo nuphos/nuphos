@@ -1,5 +1,3 @@
-import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
-import { useAgentSessionsShared, real as shared } from '@/lib/test/doubles/agent-sessions-shared'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
@@ -7,6 +5,8 @@ import { describe, expect, test } from 'bun:test'
 
 import { getBuiltinSkillsDirectory } from '@/lib/agent/skill-store/inject'
 import { agentCredentialSelectionSchema } from '@/lib/api/credentials/agent-schemas'
+import { useAgentSessionsShared, real as shared } from '@/lib/test/doubles/agent-sessions-shared'
+import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { emptyConnectorCredentialOptions } from '@/routes/agent/credential-options-connectors'
 
 import {
@@ -86,6 +86,7 @@ function oneOfEach(): AgentCredentialOptions {
     sonarqubeIntegrations: [{ integrationId: ID, label, baseUrl: 'https://s' }],
     notionIntegrations: [{ integrationId: ID, label, workspaceName: null }],
     upstashAccounts: [{ accountId: ID, label, email: null }],
+    teableAccounts: [{ accountId: ID, label, baseUrl: 'https://app.teable.ai/api' }],
     posthogIntegrations: [
       {
         integrationId: ID,
@@ -271,6 +272,7 @@ describe('usage notes', () => {
         cloudflareAccounts: [],
         notionIntegrations: [],
         upstashAccounts: [],
+        teableAccounts: [],
         instaboxAccounts: [],
         personalCredentials: [],
       },
@@ -578,11 +580,11 @@ test('shared turns list session-authorized computers while keeping provider cred
       const options = emptyOptions()
 
       options.devices = [
-        { deviceId: userId + '-device', label: userId, platform: 'darwin', available: true },
+        { deviceId: `${userId}-device`, label: userId, platform: 'darwin', available: true },
       ]
       options.awsRoles = [
         {
-          roleId: userId + '-role',
+          roleId: `${userId}-role`,
           accountId: '123456789012',
           accountAlias: null,
           roleArn: 'fixture',
@@ -596,8 +598,8 @@ test('shared turns list session-authorized computers while keeping provider cred
     getAgentCredentialAccess: (agent) =>
       Promise.resolve(
         shared.normalizeCredentialAccess({
-          deviceIds: [agent.userId + '-device'],
-          awsRoleIds: [agent.userId + '-role'],
+          deviceIds: [`${agent.userId}-device`],
+          awsRoleIds: [`${agent.userId}-role`],
         }),
       ),
   })

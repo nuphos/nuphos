@@ -49,6 +49,7 @@ const baseTab = (overrides: Partial<Tab> = {}): Tab => ({
     supabaseIntegrationIds: [],
     vercelIntegrationIds: [],
     upstashAccountIds: [],
+    teableAccountIds: [],
     cloudflareAccountIds: [],
   },
   ...overrides,

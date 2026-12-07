@@ -36,6 +36,7 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   'tailnet-ssh': ['tailscale'],
   trello: ['trello'],
   upstash: ['upstash'],
+  teable: ['teable'],
   vanta: ['vanta'],
   zeabur: ['zeabur'],
   'google-workspace': ['gmail', 'google-drive', 'google-calendar'],

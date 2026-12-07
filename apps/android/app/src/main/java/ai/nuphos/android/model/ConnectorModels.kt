@@ -40,7 +40,7 @@ data class ConnectorProvider(
         "figma" -> "Design"
         "supabase" -> "Databases"
         "vercel" -> "Infrastructure"
-        "upstash" -> "Databases"
+        "upstash", "teable" -> "Databases"
         "resend" -> "Email"
         else -> "Messaging"
     }
@@ -123,7 +123,7 @@ fun validHttpUrl(value: String): Boolean = runCatching {
 
 object ConnectorCatalog {
     val categoryOrder = listOf("Infrastructure", "Observability", "Databases", "Networking", "Compliance", "Source control", "Project management", "Document", "Design", "Email", "Messaging", "Other")
-    val arrayKeys = listOf("aws", "gcp", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "azure", "huawei", "vanta", "secureframe", "sonarqube", "notion", "onprem", "upstash", "resend", "posthog", "betterstack", "uptimeKuma", "tailscale", "zeabur", "github", "gitlab", "grafana", "linear", "jira", "asana", "trello", "sentry", "plaud", "figma", "supabase", "vercel")
+    val arrayKeys = listOf("aws", "gcp", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "azure", "huawei", "vanta", "secureframe", "sonarqube", "notion", "onprem", "upstash", "teable", "resend", "posthog", "betterstack", "uptimeKuma", "tailscale", "zeabur", "github", "gitlab", "grafana", "linear", "jira", "asana", "trello", "sentry", "plaud", "figma", "supabase", "vercel")
     private fun label() = ConnectorField("label", R.string.connectors_field_label, max = 100)
     private fun secret(key: String, @StringRes title: Int, max: Int = Int.MAX_VALUE, required: Boolean = true, trim: Boolean = true) = ConnectorField(key, title, ConnectorFieldKind.Secret, required, max, trim)
     private fun form(key: String, title: String, path: String, vararg fields: ConnectorField, @StringRes note: Int? = null) = ConnectorProvider(key, title, path, fields.toList(), note = note)
@@ -154,6 +154,7 @@ object ConnectorCatalog {
         ConnectorProvider("plaud", "Plaud", "plaud-accounts", oauth = true),
         form("notion", "Notion", "notion-integrations", label(), secret("token", R.string.connectors_field_integration_token, 300)),
         form("upstash", "Upstash", "upstash-accounts", label(), ConnectorField("email", R.string.connectors_field_account_email, ConnectorFieldKind.Email, max = 200), secret("apiKey", R.string.connectors_field_management_api_key, 400)),
+        form("teable", "Teable", "teable-accounts", label(), secret("token", R.string.connectors_field_personal_access_token, 512), ConnectorField("baseUrl", R.string.connectors_field_base_url, ConnectorFieldKind.Url, required = false)),
         form("resend", "Resend", "resend-integrations", label(), secret("apiKey", R.string.connectors_field_api_key, 300)),
         ConnectorProvider("huawei", "Huawei Cloud"), ConnectorProvider("posthog", "PostHog"), ConnectorProvider("slack", "Slack"), ConnectorProvider("lark", "Lark"), ConnectorProvider("discord", "Discord"),
     )

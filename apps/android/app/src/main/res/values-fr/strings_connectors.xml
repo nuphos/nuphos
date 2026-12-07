@@ -43,6 +43,7 @@
     <string name="connectors_field_integration_token">Token d’intégration</string>
     <string name="connectors_field_account_email">E-mail du compte</string>
     <string name="connectors_field_management_api_key">Clé Management API</string>
+    <string name="connectors_field_personal_access_token">Jeton d’accès personnel</string>
     <string name="connectors_note_aws">Le rôle doit déjà faire confiance à Nuphos. Le serveur vérifie l’accès avant d’enregistrer.</string>
     <string name="connectors_note_azure">Configurez d’abord l’identifiant fédéré et l’attribution de rôle de l’app.</string>
     <string name="connectors_category_infrastructure">Infrastructure</string>

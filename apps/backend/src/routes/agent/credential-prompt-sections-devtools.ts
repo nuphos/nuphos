@@ -72,6 +72,21 @@ export function appendUpstashAccountLines(
     )
   }
 }
+export function appendTeableAccountLines(
+  lines: string[],
+  teableAccounts: Options['teableAccounts'],
+  teamId: string,
+) {
+  if (teableAccounts.length === 0) return
+  lines.push('', 'Teable accounts:')
+  for (const account of teableAccounts) {
+    const label = safePromptField(account.label)
+
+    lines.push(
+      `- accountId=${account.accountId}; label=${label}; ${optionalField('baseUrl', account.baseUrl)}setupCommand="bash skills/teable/scripts/setup-credentials.sh ${teamId} ${account.accountId}"`,
+    )
+  }
+}
 
 export function appendCloudflareAccountLines(
   lines: string[],

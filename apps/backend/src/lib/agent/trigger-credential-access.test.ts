@@ -77,6 +77,7 @@ describe('intersectTriggerCredentialAccess', () => {
       sonarqubeIntegrationIds: ['sonar'],
       notionIntegrationIds: ['notion'],
       upstashAccountIds: ['upstash'],
+      teableAccountIds: ['teable'],
       cloudflareAccountIds: ['cloudflare'],
     })
 
@@ -90,6 +91,7 @@ describe('intersectTriggerCredentialAccess', () => {
       sonarqubeIntegrationIds: ['sonar'],
       notionIntegrationIds: ['notion'],
       upstashAccountIds: ['upstash'],
+      teableAccountIds: ['teable'],
       cloudflareAccountIds: ['cloudflare'],
     })
   })

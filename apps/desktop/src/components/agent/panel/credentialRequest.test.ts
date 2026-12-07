@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
+import { allCredentialAccess, normalizeCredentialAccess } from './credentialAccess.ts'
 import {
   includeBoundOnpremCredential,
   newConversationCredentialAccessForRequest,
@@ -41,6 +42,7 @@ const emptyAccess: AgentCredentialSelection = {
   supabaseIntegrationIds: [],
   vercelIntegrationIds: [],
   upstashAccountIds: [],
+  teableAccountIds: [],
   cloudflareAccountIds: [],
 }
 
@@ -83,12 +85,28 @@ const options: AgentCredentialOptions = {
   supabaseIntegrations: [],
   vercelIntegrations: [],
   upstashAccounts: [],
+  teableAccounts: [],
   cloudflareAccounts: [],
 }
 
 describe('newConversationCredentialAccessForRequest', () => {
   test('keeps an unresolved empty selection explicit instead of granting every option', () => {
     assert.equal(newConversationCredentialAccessForRequest(emptyAccess), emptyAccess)
+  })
+})
+
+describe('Teable credential access', () => {
+  test('all-access selects every bound Teable account', () => {
+    const withTeable = {
+      ...options,
+      teableAccounts: [{ accountId: 'tb1', label: 'Acme', baseUrl: null }],
+    }
+
+    assert.deepEqual(allCredentialAccess(withTeable).teableAccountIds, ['tb1'])
+  })
+
+  test('normalizing an older selection defaults Teable ids to empty', () => {
+    assert.deepEqual(normalizeCredentialAccess(undefined).teableAccountIds, [])
   })
 })
 

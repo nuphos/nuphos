@@ -206,6 +206,7 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     details: (a, id) => viaTeamApi(a.label, `GET /upstash-accounts/${id}/credentials`),
     unsetMeansAll: true,
   }),
+  teableAccountIds: vendedAccount('teable', 'teable-accounts', (o) => o.teableAccounts),
   cloudflareAccountIds: lister({
     provider: 'cloudflare',
     available: (o) => o.cloudflareAccounts,

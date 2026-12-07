@@ -9,6 +9,7 @@ export type ConnectorCredentialAccess = Pick<
   | 'sonarqubeIntegrationIds'
   | 'notionIntegrationIds'
   | 'upstashAccountIds'
+  | 'teableAccountIds'
   | 'cloudflareAccountIds'
   | 'instaboxAccountIds'
   | 'personalCredentialIds'
@@ -63,6 +64,11 @@ export function resolveConnectorCredentialAccess(
     upstashAccountIds: narrow(
       selection.upstashAccountIds,
       options.upstashAccounts,
+      (account) => account.accountId,
+    ),
+    teableAccountIds: narrow(
+      selection.teableAccountIds,
+      options.teableAccounts,
       (account) => account.accountId,
     ),
     cloudflareAccountIds: narrow(

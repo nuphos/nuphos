@@ -36,6 +36,7 @@ const options = {
   sonarqubeIntegrations: [],
   notionIntegrations: [],
   upstashAccounts: [],
+  teableAccounts: [],
   posthogIntegrations: [],
   plaudAccounts: [],
   cloudflareAccounts: [],
@@ -73,7 +74,7 @@ useAgentDb({
   getConversationBySessionId: (sessionId: string) =>
     Promise.resolve(
       sessionId === 's1' ? { teamId: sessionTeamId, credentialAccess: sessionScope } : null,
-    ) as never,
+    ),
 })
 
 const { resolveTriggerCredentialSelection } = await import('./quota')

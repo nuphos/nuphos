@@ -35,6 +35,7 @@ import type {
   TrelloIntegration,
   SecureframeIntegration,
   SonarqubeIntegration,
+  TeableAccount,
   TencentAccount,
   UpstashAccount,
   VantaIntegration,
@@ -122,6 +123,7 @@ export type TeamConnectorsBundle = {
   notion: NotionIntegration[]
   onprem: OnpremCluster[]
   upstash: UpstashAccount[]
+  teable: TeableAccount[]
   resend: ResendIntegration[]
   trello: TrelloIntegration[]
   instabox?: InstaboxAccount[]

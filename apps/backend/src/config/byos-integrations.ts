@@ -167,6 +167,15 @@ export function byosIntegrationsConfig() {
         optional('CLOUDFLARE_BYOK_ENCRYPTION_KEY'),
       encryptionKeyId: 'default',
     },
+    teable: {
+      // Teable binds with a personal access token pasted by the user — no OAuth —
+      // so the only server-side config is the encryption key for the token at rest.
+      encryptionKey:
+        optional('TEABLE_BYOK_ENCRYPTION_KEY') ??
+        optional('LINODE_BYOK_ENCRYPTION_KEY') ??
+        optional('CLOUDFLARE_BYOK_ENCRYPTION_KEY'),
+      encryptionKeyId: 'default',
+    },
     upstash: {
       // Upstash binds with an account email + a Management API key pasted by the
       // user (Console → Account → Management API) — no OAuth — so the only

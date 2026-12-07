@@ -8,6 +8,7 @@ export type BindingAccessProvider =
   | 'gcp'
   | 'azure'
   | 'upstash'
+  | 'teable'
   | 'posthog'
   | 'trello'
   | 'plaud'
@@ -80,6 +81,11 @@ export const PROVIDERS: Record<BindingAccessProvider, ProviderConfig> = {
     resourceLabel: t('Upstash account'),
     load: (teamId, id) => api.atlasGetUpstashAccountAccess(teamId, id),
     save: (teamId, id, input) => api.atlasUpdateUpstashAccountAccess(teamId, id, input),
+  },
+  teable: {
+    resourceLabel: t('Teable account'),
+    load: (teamId, id) => api.atlasGetTeableAccountAccess(teamId, id),
+    save: (teamId, id, input) => api.atlasUpdateTeableAccountAccess(teamId, id, input),
   },
   trello: {
     resourceLabel: t('Trello account'),

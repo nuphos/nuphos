@@ -216,6 +216,7 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'notionIntegrationIds',
     ),
     upstashAccountIds: normalizeOptionalObjectIdList(raw.upstashAccountIds, 'upstashAccountIds'),
+    teableAccountIds: normalizeOptionalObjectIdList(raw.teableAccountIds, 'teableAccountIds'),
     cloudflareAccountIds: normalizeOptionalStringList(
       raw.cloudflareAccountIds,
       'cloudflareAccountIds',
@@ -233,7 +234,7 @@ function normalizeProviders<P extends string>(
   field: string,
   known: readonly P[],
 ) {
-  if (raw[field] == null) return undefined
+  if (raw[field] == null) return
 
   return normalizeStringList(raw[field], field).filter((id): id is P => known.includes(id as P))
 }

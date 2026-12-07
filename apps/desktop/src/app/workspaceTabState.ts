@@ -44,6 +44,7 @@ import type {
   SlackLinkedChannelsSummary,
   SonarqubeIntegration,
   TailscaleOAuthClient,
+  TeableAccount,
   TencentAccount,
   UpstashAccount,
   UptimeKumaInstance,
@@ -78,6 +79,7 @@ export type AccountSet = {
   notion: NotionIntegration[]
   onprem: OnpremCluster[]
   upstash: UpstashAccount[]
+  teable: TeableAccount[]
   resend: ResendIntegration[]
   trello: TrelloIntegration[]
   instabox: InstaboxAccount[]

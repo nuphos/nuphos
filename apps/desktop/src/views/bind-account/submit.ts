@@ -19,6 +19,7 @@ import {
   submitResend,
   submitInstabox,
   submitSecureframe,
+  submitTeable,
   submitUpstash,
   submitVanta,
   submitZeabur,
@@ -53,6 +54,8 @@ export async function submitBind(st: BindState, env: SubmitEnv) {
     await submitNotion(st, env)
   } else if (st.provider === 'upstash') {
     await submitUpstash(st, env)
+  } else if (st.provider === 'teable') {
+    await submitTeable(st, env)
   } else if (st.provider === 'resend') {
     await submitResend(st, env)
   } else if (st.provider === 'instabox') {

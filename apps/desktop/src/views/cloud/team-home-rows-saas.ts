@@ -1,6 +1,9 @@
 import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
 
+import { buildTeableRows } from './team-home-rows-teable'
+import { buildUpstashRows } from './team-home-rows-upstash'
+
 import type { IntegrationPlatformRow, OpenConnectorInfo } from './team-home-bind'
 import type {
   AliyunAccount,
@@ -31,6 +34,7 @@ export function buildSaasConnectorRows({
   supabaseIntegrations,
   vercelIntegrations,
   upstashAccounts,
+  teableAccounts,
   resendIntegrations,
   trelloIntegrations,
   instaboxAccounts,
@@ -50,6 +54,7 @@ export function buildSaasConnectorRows({
   supabaseIntegrations: SupabaseIntegration[]
   vercelIntegrations: VercelIntegration[]
   upstashAccounts: UpstashAccount[]
+  teableAccounts: TeableAccount[]
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
   instaboxAccounts: InstaboxAccount[]
@@ -169,20 +174,8 @@ export function buildSaasConnectorRows({
       vercelIntegrations,
       api.atlasUnbindVercelIntegration,
     ),
-    ...upstashAccounts.map((account) => ({
-      key: `upstash:${account.id}`,
-      provider: 'upstash' as const,
-      account: account.label,
-      principal: account.email,
-      status: t('Upstash account'),
-      onAction: () =>
-        onOpenConnectorInfo({
-          provider: 'upstash',
-          connectorId: account.id,
-          name: account.label,
-        }),
-      onDelete: () => api.atlasUnbindUpstashAccount(teamId, account.id),
-    })),
+    ...buildUpstashRows(upstashAccounts, teamId, onOpenConnectorInfo),
+    ...buildTeableRows(teableAccounts, teamId, onOpenConnectorInfo),
     ...trelloIntegrations.map((integration) => ({
       key: `trello:${integration.id}`,
       provider: 'trello' as const,

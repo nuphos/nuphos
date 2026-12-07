@@ -38,6 +38,7 @@ function selection(partial: Partial<AgentCredentialSelection>): AgentCredentialS
     supabaseIntegrationIds: [],
     vercelIntegrationIds: [],
     upstashAccountIds: [],
+    teableAccountIds: [],
     cloudflareAccountIds: [],
     deviceIds: [],
     ...partial,
@@ -50,6 +51,16 @@ test('flags only options bound after the selection was last saved', () => {
   const unseen = unseenCredentials(available, seen)
 
   assert.deepEqual(unseen, selection({ gcpServiceAccountIds: ['sa-new'] }))
+  assert.equal(hasUnseenCredentials(unseen), true)
+})
+
+test('flags a Teable account bound after the selection was last saved', () => {
+  const unseen = unseenCredentials(
+    selection({ teableAccountIds: ['t1', 't2'] }),
+    selection({ teableAccountIds: ['t1'] }),
+  )
+
+  assert.deepEqual(unseen, selection({ teableAccountIds: ['t2'] }))
   assert.equal(hasUnseenCredentials(unseen), true)
 })
 

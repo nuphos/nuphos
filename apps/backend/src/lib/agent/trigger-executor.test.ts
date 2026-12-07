@@ -44,6 +44,7 @@ const options = {
   sonarqubeIntegrations: [],
   notionIntegrations: [{ integrationId: 'notion-late', workspaceName: 'Team' }],
   upstashAccounts: [],
+  teableAccounts: [],
   posthogIntegrations: [],
   plaudAccounts: [],
   cloudflareAccounts: [],

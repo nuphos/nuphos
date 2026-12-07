@@ -51,6 +51,8 @@ const SRC = {
   supabase: '/supabase.svg',
   vercel: '/vercel-dark.svg',
   upstash: 'https://cdn.simpleicons.org/upstash/00E9A3',
+  // No brand asset offline: a plain monogram.
+  teable: '/teable.svg',
   // Resend's mark is monochrome; no local asset, keep the CDN source.
   resend: 'https://cdn.simpleicons.org/resend/FFFFFF',
   // instabox's own favicon: a white mark on black, legible on both themes.

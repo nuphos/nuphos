@@ -33,6 +33,7 @@ export {
   findVantaIntegration,
   removeGithubInstallationFromAllTeams,
 } from './account-integrations'
+export { findTeableAccount } from './teable'
 export {
   findZeaburProvider,
   findZeaburProviderByZeaburId,

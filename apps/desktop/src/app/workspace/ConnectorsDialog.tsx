@@ -232,6 +232,7 @@ function ConnectorsList({
       vercelIntegrations={accounts?.vercel ?? []}
       onpremClusters={accounts?.onprem ?? []}
       upstashAccounts={accounts?.upstash ?? []}
+      teableAccounts={accounts?.teable ?? []}
       resendIntegrations={accounts?.resend ?? []}
       trelloIntegrations={accounts?.trello ?? []}
       instaboxAccounts={accounts?.instabox ?? []}

@@ -42,6 +42,7 @@ const CREDENTIAL_ARRAY_KEYS = [
   'sonarqubeIntegrationIds',
   'notionIntegrationIds',
   'upstashAccountIds',
+  'teableAccountIds',
   'cloudflareAccountIds',
   'instaboxAccountIds',
   'personalCredentialIds',

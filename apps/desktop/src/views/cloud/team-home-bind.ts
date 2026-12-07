@@ -15,6 +15,7 @@ export type BindProvider =
   | 'secureframe'
   | 'notion'
   | 'upstash'
+  | 'teable'
   | 'resend'
   | 'instabox'
   | 'tencent'

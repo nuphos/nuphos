@@ -102,7 +102,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     id: 'databases',
     label: t('Databases'),
     foldedAtRest: true,
-    catalog: ['mongodb', 'upstash', 'supabase'],
+    catalog: ['mongodb', 'upstash', 'teable', 'supabase'],
     sidebarOnly: ['postgresql'],
   },
   {

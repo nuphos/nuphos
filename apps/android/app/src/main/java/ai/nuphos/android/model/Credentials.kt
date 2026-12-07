@@ -68,7 +68,7 @@ data class CredentialCatalog(
             "github" to "githubInstallationIds", "gitlab" to "gitlabBindingIds", "linear" to "linearWorkspaceIds",
             "jira" to "jiraSiteIds", "asana" to "asanaAccountIds", "sentry" to "sentryAccountIds",
             "posthog" to "posthogIntegrationIds", "plaud" to "plaudAccountIds", "grafana" to "grafanaInstanceIds",
-            "sonarqube" to "sonarqubeIntegrationIds", "notion" to "notionIntegrationIds", "upstash" to "upstashAccountIds",
+            "sonarqube" to "sonarqubeIntegrationIds", "notion" to "notionIntegrationIds", "upstash" to "upstashAccountIds", "teable" to "teableAccountIds",
             "resend" to "resendIntegrationIds", "trello" to "trelloIntegrationIds", "figma" to "figmaIntegrationIds", "supabase" to "supabaseIntegrationIds", "vercel" to "vercelIntegrationIds", "cloudflare" to "cloudflareAccountIds",
             "betterstack" to "betterStackIntegrationIds", "uptime-kuma" to "uptimeKumaInstanceIds",
             "tailscale" to "tailscaleClientIds", "zeabur" to "zeaburIds", "vanta" to "vantaIntegrationIds",
@@ -129,6 +129,7 @@ data class CredentialCatalog(
             Provider("grafanaInstances", "grafanaInstanceIds", "Grafana", "instanceId", listOf("name"), listOf("grafanaUrl")),
             Provider("sonarqubeIntegrations", "sonarqubeIntegrationIds", "SonarQube", "integrationId", listOf("label"), listOf("baseUrl")),
             Provider("notionIntegrations", "notionIntegrationIds", "Notion", "integrationId", listOf("label"), listOf("workspaceName")),
+            Provider("teableAccounts", "teableAccountIds", "Teable", "id", listOf("label"), listOf("baseUrl")),
             Provider("upstashAccounts", "upstashAccountIds", "Upstash", "accountId", listOf("label"), listOf("email")),
             Provider("cloudflareAccounts", "cloudflareAccountIds", "Cloudflare", "accountId", listOf("accountName"), listOf("accountId")),
             // The member's own GitHub / Linear, where the team has no binding of it; its id is the provider.
@@ -262,7 +263,7 @@ data class CredentialSelection(
     companion object {
         private val TEAM_WIDE_WHEN_UNSET = setOf(
             "githubInstallationIds", "gitlabBindingIds", "grafanaInstanceIds", "sonarqubeIntegrationIds",
-            "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
+            "notionIntegrationIds", "upstashAccountIds", "teableAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
         )
     }
 }

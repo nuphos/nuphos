@@ -32,6 +32,7 @@ export const agentCredentialSelectionSchema = z.object({
   sonarqubeIntegrationIds: z.array(objectIdStringSchema).optional(),
   notionIntegrationIds: z.array(objectIdStringSchema).optional(),
   upstashAccountIds: z.array(objectIdStringSchema).optional(),
+  teableAccountIds: z.array(objectIdStringSchema).optional(),
   cloudflareAccountIds: z.array(z.string().min(1)).optional(),
   instaboxAccountIds: z.array(objectIdStringSchema).optional(),
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
@@ -70,6 +71,7 @@ const agentCredentialAccessSchema = z.object({
   sonarqubeIntegrationIds: z.array(objectIdStringSchema).optional(),
   notionIntegrationIds: z.array(objectIdStringSchema).optional(),
   upstashAccountIds: z.array(objectIdStringSchema).optional(),
+  teableAccountIds: z.array(objectIdStringSchema).optional(),
   cloudflareAccountIds: z.array(z.string().min(1)).optional(),
   instaboxAccountIds: z.array(objectIdStringSchema).optional(),
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
@@ -264,37 +266,9 @@ export const agentSessionIdentitySchema = z.object({
   subjectId: z.string(),
 })
 
-export const awsCredentialsSchema = z.object({
-  accessKeyId: z.string().min(1),
-  secretAccessKey: z.string().min(1),
-  sessionToken: z.string().min(1),
-  expiresAt: z.string().datetime(),
-})
-
-export const gcpCredentialsSchema = z.object({
-  accessToken: z.string().min(1),
-  projectId: z.string().min(1),
-  serviceAccountEmail: z.string().email(),
-  expiresAt: z.string().datetime(),
-})
-
-export const cloudflareCredentialsSchema = z.object({
-  accountId: z.string().min(1),
-  accountName: z.string().nullable(),
-  apiKey: z.string().min(1),
-  authType: z.literal('api_token'),
-})
-
-export const tailscaleCredentialsSchema = z.object({
-  clientId: objectIdStringSchema,
-  label: z.string().min(1),
-  oauthClientId: z.string().min(1).describe('Tailscale OAuth client ID used to mint this token.'),
-  accessToken: z.string().min(1),
-  tokenType: z.string().min(1),
-  expiresAt: z.string().datetime(),
-  scope: z.string().nullable(),
-  tailnet: z
-    .literal('-')
-    .describe('Tailscale OAuth tokens use "-" to represent the current tailnet.'),
-  authType: z.literal('oauth_access_token').optional(),
-})
+export {
+  awsCredentialsSchema,
+  cloudflareCredentialsSchema,
+  gcpCredentialsSchema,
+  tailscaleCredentialsSchema,
+} from './agent-value-schemas'

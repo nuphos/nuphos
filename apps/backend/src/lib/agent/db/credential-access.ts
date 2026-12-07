@@ -40,6 +40,7 @@ export type AgentCredentialAccess = {
   sonarqubeIntegrationIds?: string[]
   notionIntegrationIds?: string[]
   upstashAccountIds?: string[]
+  teableAccountIds?: string[]
   cloudflareAccountIds?: string[]
   instaboxAccountIds?: string[]
   // Optional for docs older than device selection; devices are user-owned, never team-shared.

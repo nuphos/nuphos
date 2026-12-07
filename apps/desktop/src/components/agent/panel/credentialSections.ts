@@ -50,6 +50,7 @@ export type CredentialSection = {
     | 'supabase'
     | 'vercel'
     | 'upstash'
+    | 'teable'
     | 'cloudflare'
     | 'device'
     | 'mcp'
@@ -58,31 +59,8 @@ export type CredentialSection = {
   items: { id: string; label: string; sublabel: string }[]
 }
 
-export function awsRoleName(roleArn: string): string {
-  return roleArn.split('/').pop() || roleArn
-}
-
 export function serviceAccountName(serviceAccountEmail: string): string {
   return serviceAccountEmail.split('@')[0] || serviceAccountEmail
-}
-
-export function buildAwsCredentialSections(
-  roles: AgentCredentialOptions['awsRoles'],
-): CredentialSection[] {
-  if (roles.length === 0) return []
-
-  return [
-    {
-      id: 'aws',
-      provider: 'aws',
-      title: 'AWS',
-      items: roles.map((role) => ({
-        id: role.roleId,
-        label: `${role.accountAlias || role.accountId} · ${awsRoleName(role.roleArn)}`,
-        sublabel: role.roleArn,
-      })),
-    },
-  ]
 }
 
 export function buildGcpCredentialSections(

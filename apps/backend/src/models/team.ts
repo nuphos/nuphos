@@ -12,6 +12,7 @@ import type {
   LinodeAccountBinding,
   OnpremClusterBinding,
   TencentAccountBinding,
+  TeableAccountBinding,
   UpstashAccountBinding,
   VolcengineAccountBinding,
 } from '@/models/bindings-cloud'
@@ -106,12 +107,10 @@ export type TeamByosBindings = {
   // Optional because bindings created before the SonarQube connector are not
   // backfilled; readers always normalize missing to an empty list.
   sonarqubeIntegrations?: SonarqubeIntegrationBinding[]
-  // Optional: existing team docs predate this field, so every reader uses
-  // `doc.notionIntegrations ?? []`.
+  // Optional: existing team docs predate these fields; readers use `?? []`.
   notionIntegrations?: NotionIntegrationBinding[]
-  // Optional: existing team docs predate this field, so every reader uses
-  // `doc.upstashAccounts ?? []`.
   upstashAccounts?: UpstashAccountBinding[]
+  teableAccounts?: TeableAccountBinding[]
   // Optional for the same reason; readers use `doc.resendIntegrations ?? []`.
   resendIntegrations?: ResendIntegrationBinding[]
   trelloIntegrations?: TrelloIntegrationBinding[]
@@ -160,6 +159,7 @@ export function emptyTeamByosBindings(): Omit<TeamByosBindings, '_id' | 'updated
     sonarqubeIntegrations: [],
     notionIntegrations: [],
     upstashAccounts: [],
+    teableAccounts: [],
     posthogIntegrations: [],
     figmaIntegrations: [],
     plaudAccounts: [],

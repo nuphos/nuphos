@@ -113,6 +113,7 @@ const tokenLookupScripts = [
   'posthog',
   'resend',
   'sentry',
+  'teable',
   'upstash',
 ].map((skill) => join(skills, skill, 'scripts/setup-credentials.sh'))
 

@@ -50,6 +50,7 @@ export type AddIntegrationKey =
   | 'supabase'
   | 'vercel'
   | 'upstash'
+  | 'teable'
   | 'resend'
   | 'instabox'
   | 'slack'
@@ -96,6 +97,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   posthog: { name: 'PostHog', description: t('Product analytics & HogQL queries.') },
   mongodb: { name: 'MongoDB', description: t('Governed queries, schemas & changes.') },
   upstash: { name: 'Upstash', description: t('Serverless Redis & Vector databases.') },
+  teable: { name: 'Teable', description: t('No-code database & spreadsheets (read-only).') },
   tailscale: { name: 'Tailscale', description: t('Private WireGuard mesh network.') },
   vanta: { name: 'Vanta', description: t('Continuous compliance monitoring.') },
   secureframe: { name: 'Secureframe', description: t('Security & compliance automation.') },

@@ -10,6 +10,7 @@ type ConnectorKeys =
   | 'sonarqubeIntegrations'
   | 'notionIntegrations'
   | 'upstashAccounts'
+  | 'teableAccounts'
   | 'posthogIntegrations'
   | 'plaudAccounts'
   | 'trelloIntegrations'
@@ -29,6 +30,7 @@ export type ConnectorCredentialOptions = Pick<
   | 'sonarqubeIntegrations'
   | 'notionIntegrations'
   | 'upstashAccounts'
+  | 'teableAccounts'
   | 'posthogIntegrations'
   | 'plaudAccounts'
   | 'trelloIntegrations'
@@ -46,6 +48,7 @@ export const emptyConnectorCredentialOptions = (): ConnectorCredentialOptions =>
   sonarqubeIntegrations: [],
   notionIntegrations: [],
   upstashAccounts: [],
+  teableAccounts: [],
   posthogIntegrations: [],
   plaudAccounts: [],
   trelloIntegrations: [],
@@ -63,6 +66,7 @@ export const connectorCredentialOptionsProjection = {
   sonarqubeIntegrations: 1,
   notionIntegrations: 1,
   upstashAccounts: 1,
+  teableAccounts: 1,
   posthogIntegrations: 1,
   plaudAccounts: 1,
   trelloIntegrations: 1,
@@ -120,6 +124,13 @@ export function connectorCredentialOptions(
       accountId: binding.id.toHexString(),
       label: binding.label,
       email: binding.email,
+    }))
+  const teableAccounts = (doc?.teableAccounts ?? [])
+    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .map((binding) => ({
+      accountId: binding.id.toHexString(),
+      label: binding.label,
+      baseUrl: binding.baseUrl,
     }))
   const posthogIntegrations = (doc?.posthogIntegrations ?? [])
     .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
@@ -181,6 +192,7 @@ export function connectorCredentialOptions(
     sonarqubeIntegrations,
     notionIntegrations,
     upstashAccounts,
+    teableAccounts,
     posthogIntegrations,
     plaudAccounts,
     trelloIntegrations,

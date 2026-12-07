@@ -47,6 +47,7 @@ const CONNECTORS = [
   'tencent-accounts',
   'trello-integrations',
   'upstash-accounts',
+  'teable-accounts',
   'figma-integrations',
   'supabase-integrations',
   'vercel-integrations',

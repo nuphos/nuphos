@@ -43,6 +43,7 @@ function credentialOptions(): AgentCredentialOptions {
     sonarqubeIntegrations: [],
     notionIntegrations: [],
     upstashAccounts: [],
+    teableAccounts: [],
     posthogIntegrations: [],
     plaudAccounts: [],
     cloudflareAccounts: [],

@@ -29,6 +29,7 @@ const SETUP_SCRIPTS: Record<string, SetupScript> = {
   sentry: { after: 'source ~/.sentry/nuphos.env' },
   posthog: { after: 'source ~/.posthog/nuphos.env' },
   plaud: { after: 'source ~/.plaud/nuphos.env' },
+  teable: { after: 'source ~/.teable/nuphos.env' },
 }
 
 export function setupHint(skill: string, args: string, script: SetupScript = {}): string {

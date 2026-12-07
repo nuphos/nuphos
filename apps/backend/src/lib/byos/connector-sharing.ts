@@ -28,6 +28,7 @@ const PROVIDERS: Record<string, string> = {
   sonarqubeIntegrations: 'sonarqube',
   notionIntegrations: 'notion',
   upstashAccounts: 'upstash',
+  teableAccounts: 'teable',
   resendIntegrations: 'resend',
   trelloIntegrations: 'trello',
   figmaIntegrations: 'figma',

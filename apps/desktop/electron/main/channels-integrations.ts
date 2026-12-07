@@ -3,6 +3,7 @@ import * as atlas from '../atlas'
 import { bindingAccessChannels } from './channels-binding-access'
 import { figmaChannels } from './channels-figma'
 import { supabaseChannels } from './channels-supabase'
+import { teableChannels } from './channels-teable'
 import { vercelChannels } from './channels-vercel'
 import { plaudChannels } from './channels-plaud'
 import { vpsChannels } from './channels-vps'
@@ -11,6 +12,7 @@ export const integrationsChannels = {
   ...plaudChannels,
   ...figmaChannels,
   ...supabaseChannels,
+  ...teableChannels,
   ...vercelChannels,
   ...bindingAccessChannels,
   ...vpsChannels,
