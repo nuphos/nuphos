@@ -23,12 +23,15 @@ using a Teable personal access token the user keeps in their Nuphos Vault.
 
 The Teable token is a **Nuphos Vault** item, not a connector: Nuphos never stores it. The user
 adds it once under Settings → Vault (an item whose value is the personal access token, for example
-named `teable`) and shares it with the computer you run on. Then:
+named `teable`) and shares it with a registered computer. A cloud sandbox with no registered computer cannot read Vault; that is a deliberate access boundary, so do not look for a workaround. Then:
 
 ```bash
-# 1. Find the item: vault_list lists the items shared with this computer (never values).
-# 2. vault_get {owner, item} writes the value to a file only this computer's OS user can read
-#    and returns its path. It never returns the value.
+# 1. vault_list {device} lists the items shared with that computer (never values). `device` is the
+#    same selected computer ID local_exec takes.
+# 2. vault_get {device, owner, item} writes the value to a file only that computer's OS user can
+#    read and returns its path ON THAT COMPUTER. It never returns the value.
+# 3. Run everything below on that computer through local_exec with the same `device` (or in your
+#    own shell only when you are running on it).
 TOKEN_FILE=<path from vault_get>
 TEABLE_BASE_URL=${TEABLE_BASE_URL:-https://app.teable.ai/api}   # a self-hosted instance's /api URL
 
