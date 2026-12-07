@@ -497,7 +497,7 @@ fun ChatComposer(
         }
         loadSelection(uris, images)
     }
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { pickerResult(it, true) }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoLimit)) { pickerResult(it, true) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { pickerResult(it, false) }
 
     val receiveContent = ReceiveContentListener { content ->
@@ -1066,6 +1066,9 @@ private fun TrailingButton(
  * pads by the hit box's full overhang, because touches outside a parent's
  * bounds are not delivered and would otherwise shave 8dp off two sides.
  */
+/** The most photos and videos picked at once, as iOS (ChatComposerBar.swift:208). */
+internal const val PhotoLimit = 6
+
 @Composable
 private fun AttachmentTile(attachment: ComposerAttachment, onRemove: () -> Unit) {
     Box(Modifier.padding(top = RemoveBadgeHitOverhang, end = RemoveBadgeHitOverhang)) {
@@ -1100,10 +1103,13 @@ private val RemoveBadgeOverhang = 5.dp
 /** Offset of the hit box so its centered badge lands at [RemoveBadgeOverhang]. */
 private val RemoveBadgeHitOverhang = (RemoveBadgeHitSize - RemoveBadgeSize) / 2 + RemoveBadgeOverhang
 
+/**
+ * iOS `AttachmentPreview`: a photo's or video's [size] square, or a file's extension on a plain card, 12 corners.
+ * [ring] adds the composer's hairline (ComposerAttachment.swift:135); a sending message's thumbnails have none.
+ */
 @Composable
-private fun AttachmentThumbnail(attachment: ComposerAttachment) {
-    // iOS rings every thumbnail with a hairline (ComposerAttachment.swift:135).
-    Box(Modifier.size(64.dp).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(12.dp))) {
+internal fun AttachmentThumbnail(attachment: ComposerAttachment, size: Dp = 64.dp, ring: Boolean = true) {
+    Box(Modifier.size(size).then(if (ring) Modifier.border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(12.dp)) else Modifier)) {
         val retainedImage = (attachment.kind as? ComposerAttachment.Kind.RetainedFile)?.takeIf { it.image }
         // A video shows as its posted tile will, as on iOS: its first frame under a play glyph.
         // The frame is read off the main thread; until then, or if it can't be read, the tile stays black.
@@ -1112,26 +1118,26 @@ private fun AttachmentThumbnail(attachment: ComposerAttachment) {
             value = video?.let { withContext(Dispatchers.IO) { VideoFrames.first(it.source.file, { error("Local video only") }, 256) } }
         }
         if (video != null) {
-            Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black).testTag("composer-video"), contentAlignment = Alignment.Center) {
-                frame?.let { Image(it, contentDescription = attachment.name, modifier = Modifier.size(64.dp).testTag("composer-video-frame"), contentScale = ContentScale.Crop) }
+            Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(Color.Black).testTag("composer-video"), contentAlignment = Alignment.Center) {
+                frame?.let { Image(it, contentDescription = attachment.name, modifier = Modifier.size(size).testTag("composer-video-frame"), contentScale = ContentScale.Crop) }
                 Box(Modifier.size(28.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
                 }
             }
         } else if (retainedImage != null) {
             coil3.compose.AsyncImage(model = retainedImage.source.file, contentDescription = attachment.name,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
         } else when (val kind = attachment.kind) {
             is ComposerAttachment.Kind.Image -> {
                 val bmp = remember(kind) { BitmapFactory.decodeByteArray(kind.jpeg, 0, kind.jpeg.size)?.asImageBitmap() }
                 if (bmp != null) {
-                    Image(bmp, contentDescription = attachment.name, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                    Image(bmp, contentDescription = attachment.name, modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                 }
             }
             is ComposerAttachment.Kind.File, is ComposerAttachment.Kind.RetainedFile -> {
                 Column(
                     Modifier
-                        .size(64.dp)
+                        .size(size)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                     verticalArrangement = Arrangement.Center,

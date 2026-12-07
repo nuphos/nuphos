@@ -682,11 +682,14 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             }
             // A person's files show above their words, as on iOS.
             if (post.uploads.isNotEmpty()) ChannelFiles(post.uploads, mine, session::transferGroup, allowed, downloads)
-            // A post on its way shows the files it is uploading.
-            if (post.sending) session.sendingAttachments[post.id]?.forEach { attachment ->
-                Text(attachment.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 4.dp))
+            // A post on its way shows the photos and files it is uploading: up to four 84dp thumbnails, 6 apart,
+            // 12 corners, as iOS (ChannelView.swift:781-788).
+            if (post.sending) session.sendingAttachments[post.id]?.takeIf { it.isNotEmpty() }?.let { attachments ->
+                Row(Modifier.testTag("channel-sending-attachments"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    attachments.take(4).forEach { attachment ->
+                        Box(Modifier.testTag("channel-sending-thumbnail")) { ai.nuphos.android.ui.chat.AttachmentThumbnail(attachment, size = 84.dp, ring = false) }
+                    }
+                }
             }
             // A bubble is as wide as its words, up to the column's width. A table takes the column's width:
             // its renderer can't answer the intrinsic measurement that sizing to the words needs.
@@ -708,10 +711,9 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     }
                 }
             }
-            // A post on its way says how far its files have uploaded, then that it is sending, as on iOS.
+            // A post on its way shows how far its files have got as a thin bar under it, as iOS (ChannelView.swift:685).
             if (post.sending) session.sendingProgress[post.id]?.let { progress ->
-                Text(if (progress.filesSent) stringResource(R.string.chat_upload_sending) else ai.nuphos.android.ui.chat.uploadProgressText(progress), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp).testTag("channel-upload-progress"))
+                ai.nuphos.android.ui.chat.UploadProgressBar(progress, Modifier.testTag("channel-upload-progress"))
             }
             // An agent's files show below its words, every group in one grid.
             if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
