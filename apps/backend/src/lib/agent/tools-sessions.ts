@@ -204,7 +204,9 @@ export function createSessionTools(
         }
 
         if (Object.keys(update).length === 0) return { error: 'Pass at least one field to change.' }
-        const changes = await updateBotSelf(conversationId, userId, teamId, update)
+        const changes = await updateBotSelf(conversationId, userId, teamId, update, {
+          via: 'update_self',
+        })
 
         if (!changes) {
           return {
@@ -251,7 +253,13 @@ export function createSessionTools(
         })
         const saved =
           !instructions ||
-          (await updateBotSelf(bot.sessionId, userId, teamId, { instructions })) !== null
+          (await updateBotSelf(
+            bot.sessionId,
+            userId,
+            teamId,
+            { instructions },
+            { via: 'create_bot', sessionId: conversationId },
+          )) !== null
 
         return {
           session_id: bot.sessionId,
