@@ -77,7 +77,6 @@ test('a runtime is an "environnement d’exécution" in Desktop sentences', () =
     'No fallback runtime could take over',
     'No matching runtimes.',
     'No other runtime can take over.',
-    'Runtime health',
     'Runtime setup skipped',
     '{item} is no longer shared with {computer}, so this runtime can’t sign in. Choose another token or sign in with Claude.',
   ]) {

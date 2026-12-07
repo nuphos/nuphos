@@ -4269,7 +4269,7 @@
   "Runtime connection updated": "Connexion de l’environnement d’exécution mise à jour",
   "Runtime details": "Détails de l’environnement d’exécution",
   "Runtime files": "Fichiers de l’environnement d’exécution",
-  "Runtime health": "État de l’environnement d’exécution",
+  "Runtime health": "État du runtime",
   "Runtime mix": "Répartition des runtimes",
   "Runtime name": "Nom de l’environnement d’exécution",
   "Runtime settings": "Paramètres de l’environnement d’exécution",
