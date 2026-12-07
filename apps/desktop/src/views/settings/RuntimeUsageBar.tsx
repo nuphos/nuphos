@@ -84,7 +84,7 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
   )
 
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="flex shrink-0 items-center gap-1">
       {rows.map(({ name, window }) => {
         const tone = quotaWindowTone(window)
         const duration = formatResetsDuration(window.resetsAt)
@@ -92,7 +92,7 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
         return (
           <span
             key={window.id}
-            className={`items-center gap-1 whitespace-nowrap text-xs tabular-nums ${
+            className={`items-center gap-[3px] whitespace-nowrap text-xs tabular-nums ${
               rows.length > 1 && window !== tightest ? 'hidden @[770px]:flex' : 'flex'
             }`}
           >
@@ -101,7 +101,7 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
               window={window}
               label={t('Usage remaining')}
               valueText={quotaWindowLine(window, new Date())}
-              className="h-1.5 w-4 shrink-0"
+              className="h-1.5 w-3.5 shrink-0"
             />
             <span className={QUOTA_LABEL_CLASS[tone]}>{String(quotaLeftPercent(window))}%</span>
             {tone === 'exhausted' && duration && (
