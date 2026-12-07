@@ -48,6 +48,7 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
     read += `\n${last}`
   }
   const marker = (read.match(MARKER) ?? []).at(-1) ?? 'E2E_DELIVERY:missing'
+
   // #6258: history reads earlier posts without moving the read place, so a plain read still comes back empty.
   if (marker === 'E2E_DELIVERY:history') {
     const steps = [
