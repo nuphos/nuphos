@@ -47,8 +47,9 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
     for (const index of indexes(last)) seen.add(index)
     read += `\n${last}`
   }
+  const marker = (read.match(MARKER) ?? []).at(-1) ?? 'E2E_DELIVERY:missing'
   // #6258: history reads earlier posts without moving the read place, so a plain read still comes back empty.
-  if (read.includes('E2E_HISTORY')) {
+  if (marker === 'E2E_DELIVERY:history') {
     const steps = [
       ['plain-again', {}],
       ['limit', { limit: 2 }],
@@ -70,7 +71,6 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
       log({ sessionId, event: 'channel-history', detail: JSON.stringify({ step, found }) })
     }
   }
-  const marker = (read.match(MARKER) ?? []).at(-1) ?? 'E2E_DELIVERY:missing'
   const who = read.includes('E2E_WHO') ? ` from=${whoAsked(read, marker)}` : ''
 
   // A post marked E2E_DELIVERY:hold-… is answered only once the scenario writes `release` beside
