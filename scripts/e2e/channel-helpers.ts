@@ -116,44 +116,24 @@ export async function shootRuntimeLine(page: Page, name: string) {
   return (await bar.count()) > 0
 }
 
-/** #6248: the composer chip shows the 5-hour and weekly windows, each with what is left, the
- *  whole "resets in" in its tooltip, and drops the looser window first when the composer narrows. */
+/** #6248: at the hero width the composer chip keeps its tightest window, the 5-hour one, with what
+ *  is left of it, and the whole "resets in" and the other window are in its tooltip. */
 export async function shootChipResets(page: Page) {
   const composer = page.locator('.composer-surface:visible').last()
-  const weekly = composer.getByText('Week', { exact: true })
 
-  await weekly.waitFor({ timeout: 30_000 })
+  await composer.getByText('5h', { exact: true }).waitFor({ timeout: 30_000 })
   await composer.getByText(/^13%$/u).waitFor({ timeout: 10_000 })
-  await composer.getByText(/^80%$/u).waitFor({ timeout: 10_000 })
+  if (await composer.getByText('Week', { exact: true }).isVisible())
+    throw new Error('The looser weekly window is on the hero-width chip')
   await page.screenshot({ path: `${artifacts}/usage-resets-chip-wide-light.png` })
   await composer.getByRole('progressbar', { name: 'Usage remaining' }).first().hover()
   await page
     .getByText(/resets in (2h 5\dm|3h 0m)/u)
     .first()
     .waitFor({ timeout: 10_000 })
+  await page.getByText(/^80%$/u).first().waitFor({ timeout: 10_000 })
   await page.screenshot({ path: `${artifacts}/usage-resets-chip-tooltip-light.png` })
   await page.mouse.move(0, 0)
-  // Playwright drives the app over CDP, so the page has no viewport of its own to resize.
-  const cdp = await page.context().newCDPSession(page)
-  const width = await page.evaluate(() => window.innerWidth)
-  const height = await page.evaluate(() => window.innerHeight)
-
-  try {
-    for (let narrow = width - 80; (await weekly.isVisible()) && narrow >= 480; narrow -= 80)
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width: narrow,
-        height,
-        deviceScaleFactor: 0,
-        mobile: false,
-      })
-    if (await weekly.isVisible()) throw new Error('A narrow composer still shows the weekly window')
-    await composer.getByText(/^13%$/u).waitFor({ timeout: 10_000 })
-    await page.waitForTimeout(300)
-    await page.screenshot({ path: `${artifacts}/usage-resets-chip-narrow-light.png` })
-  } finally {
-    await cdp.send('Emulation.clearDeviceMetricsOverride')
-    await cdp.detach()
-  }
 }
 
 /** #3732: the Computers page's row shows what is left of each window, as the details do, and

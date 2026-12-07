@@ -99,15 +99,15 @@ test('each window says when it resets', async () => {
   assert.match(text, /5-hour64%.*resets in 3h 30m/u)
 })
 
-test('a window just short of its limit is not shown as used up', async () => {
+test('a window with under one percent left reads Limit, as the 0% it would show is used up', async () => {
   const nearly = {
     ...quota,
     windows: [{ id: 'seven_day', label: 'Weekly', usedPercent: 99.6, resetsAt: null }],
   }
   const { text } = await row(nearly)
 
-  assert.match(text, /Weekly0%/u)
-  assert.doesNotMatch(text, /Limit/u)
+  assert.match(text, /WeeklyLimit/u)
+  assert.doesNotMatch(text, /0%/u)
 })
 
 test('a used-up window reads Limit over an empty bar, and hours at a limit add up', async () => {
