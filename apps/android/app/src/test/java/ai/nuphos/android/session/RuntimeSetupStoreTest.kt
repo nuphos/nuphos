@@ -15,10 +15,10 @@ class RuntimeSetupStoreTest {
         var starts = 0; var reads = 0; var codes = 0; var cancels = 0
         var catalog = listOf(runtime); var login = attempt
         var error: Exception? = null; var codeError: Exception? = null; var readError: Exception? = null
-        var held: CompletableDeferred<Unit>? = null
+        var held: CompletableDeferred<Unit>? = null; var readHeld: CompletableDeferred<Unit>? = null
         override suspend fun catalog(): List<AgentRuntime> { reads++; readError?.let { throw it }; return catalog }
         override suspend fun start(runtimeId: String): RuntimeLogin { starts++; held?.await(); error?.let { throw it }; return login }
-        override suspend fun login(runtimeId: String): RuntimeLogin { readError?.let { throw it }; return login }
+        override suspend fun login(runtimeId: String): RuntimeLogin { readHeld?.await(); readError?.let { throw it }; return login }
         override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin { codes++; codeError?.let { throw it }; return login }
         override suspend fun cancel(runtimeId: String, attemptId: String) { cancels++ }
     }
@@ -186,6 +186,22 @@ class RuntimeSetupStoreTest {
         assertEquals(1, api.codes); assertFalse(store.state.loginReconciled)
         api.login = api.login.copy(codeSubmitted = true); store.refreshLogin(); advanceUntilIdle()
         store.submitCode("code#state"); advanceUntilIdle(); assertEquals(1, api.codes)
+    }
+
+    @Test fun pollingKeepsTheShownAttemptUntilAReadFails() = runTest {
+        val api = fixture(); api.login = attempt.copy(state = "awaiting_authorization", step = RuntimeLoginStep("choose", options = listOf(RuntimeLoginOption("a", "A"))))
+        val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 })
+        store.startLogin(); advanceUntilIdle(); assertTrue(store.state.loginReconciled)
+        // While a poll is in flight, the steps on screen stay and every action waits.
+        api.readHeld = CompletableDeferred(); store.refreshLogin(); runCurrent()
+        assertTrue(store.state.busy); assertTrue(store.state.loginReconciled); assertEquals("choose", store.state.attempt?.step?.kind)
+        store.submitCode("a"); assertEquals(0, api.codes)
+        api.readHeld!!.complete(Unit); advanceUntilIdle(); assertTrue(store.state.loginReconciled)
+        // A failed read leaves the attempt unconfirmed, as before.
+        api.readHeld = null; api.readError = IOException(); store.refreshLogin(); advanceUntilIdle()
+        assertFalse(store.state.loginReconciled); store.submitCode("a"); advanceUntilIdle(); assertEquals(0, api.codes)
+        store.close()
     }
 
 }
