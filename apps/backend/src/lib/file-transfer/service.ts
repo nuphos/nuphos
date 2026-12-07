@@ -204,13 +204,12 @@ export async function listTransferGroups(
   direction: FileTransferDirection,
   limit = 50,
 ): Promise<TransferGroupView[]> {
-  const filter: Record<string, unknown> = {
-    teamId: scope.teamId,
-    userId: scope.userId,
-    direction,
-  }
+  // A conversation's groups are its own, whoever pushed them (a plan-approval
+  // turn pushes with the approver's token); without one the list is the caller's.
+  const filter: Record<string, unknown> = scope.sessionId
+    ? { teamId: scope.teamId, sessionId: scope.sessionId, direction }
+    : { teamId: scope.teamId, userId: scope.userId, direction }
 
-  if (scope.sessionId) filter.sessionId = scope.sessionId
   const groups = await fileTransferGroups()
     .find(filter)
     .sort({ createdAt: -1 })
