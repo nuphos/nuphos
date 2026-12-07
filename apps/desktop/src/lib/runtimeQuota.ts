@@ -14,18 +14,18 @@ export function mostConstrainedWindow(quota: RuntimeQuota | undefined): RuntimeQ
   return worst
 }
 
-const windowHours = (window: RuntimeQuotaWindow) => /(\d+)-hour/u.exec(window.label)?.[1]
+const labelParts = (window: RuntimeQuotaWindow) => window.label.split(' · ')
+const isHourPart = (part: string) => /^\d+-hour$/u.test(part)
+const windowHours = (window: RuntimeQuotaWindow) =>
+  labelParts(window).find(isHourPart)?.split('-')[0]
+const isWeekly = (window: RuntimeQuotaWindow) => labelParts(window).includes('Weekly')
 
 /** What a window is metered for, when it is not the whole account: "Gemini" in "Gemini · 5-hour",
  *  "Opus" in "Weekly · Opus". */
 const windowScope = (window: RuntimeQuotaWindow) =>
   window.label === 'Rolling window'
     ? undefined
-    : window.label
-        .replace(/\d+-hour|Weekly/u, '')
-        .split('·')
-        .map((part) => part.trim())
-        .find(Boolean)
+    : labelParts(window).find((part) => part !== 'Weekly' && !isHourPart(part))
 
 export type QuotaRow = { name: string; scope?: string; window: RuntimeQuotaWindow }
 
@@ -54,9 +54,7 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const hourly = unscopedFirst(quota.windows.filter((window) => windowHours(window)))
   const shortest = Math.min(...hourly.map((window) => Number(windowHours(window))))
   const session = tightest(hourly.filter((window) => Number(windowHours(window)) === shortest))
-  const week = tightest(
-    unscopedFirst(quota.windows.filter((window) => window.label.includes('Weekly'))),
-  )
+  const week = tightest(unscopedFirst(quota.windows.filter(isWeekly)))
   const rows: QuotaRow[] = []
   const add = (name: string, window: RuntimeQuotaWindow) => {
     const scope = windowScope(window)

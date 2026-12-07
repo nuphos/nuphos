@@ -218,6 +218,23 @@ test('a runtime that meters per model reads its tightest 5h and Week windows, na
   }
 })
 
+test('a 5h and a Week window from different models each name their own model', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageRows, {
+      quota: windows(
+        ['gemini-5h', 'Gemini · 5-hour', 40],
+        ['3p-weekly', 'Claude & GPT · Weekly', 10],
+      ),
+    }),
+  )
+
+  try {
+    assert.match(container.textContent ?? '', /5h Gemini.*60%.*Week Claude & GPT.*90%/u)
+  } finally {
+    await unmount()
+  }
+})
+
 test('Claude keeps its general Weekly line while a model has a tighter one', async () => {
   const { container, unmount } = await render(
     createElement(RuntimeUsageRows, {
