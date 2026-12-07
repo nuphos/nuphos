@@ -94,6 +94,8 @@
     <string name="chat_share_task">分享任務</string>
     <string name="chat_share_copied">已複製</string>
     <string name="chat_share_copy_link">複製連結</string>
+    <string name="chat_menu_copy_task_id">複製任務 ID</string>
+    <string name="chat_menu_copy_bot_id">複製 Bot ID</string>
     <string name="chat_share_link">分享連結</string>
     <string name="chat_share_retry">重試分享</string>
     <string name="chat_share_general_access">一般存取權</string>

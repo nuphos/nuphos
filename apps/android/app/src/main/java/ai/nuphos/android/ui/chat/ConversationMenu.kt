@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.chat
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import kotlinx.coroutines.CancellationException
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -32,6 +35,9 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
     var error by remember { mutableStateOf<String?>(null) }
     val actionFailed = stringResource(R.string.chat_action_failed_retry)
     var dock by remember(session) { mutableStateOf(false) }
+    val context = LocalContext.current
+    fun copy(label: String, text: String) =
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(label, text))
     fun perform(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -52,6 +58,20 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
             open = false
             share = true
         })
+        // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
+        val link = ConversationActions.shareUrl(session.teamId, session.sessionId)
+        if (!session.isNew && link != null) {
+            val linkLabel = stringResource(R.string.chat_share_clip_label)
+            DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_copy_link)) }, leadingIcon = { Icon(Icons.Outlined.Link, null) }, onClick = {
+                open = false
+                copy(linkLabel, link)
+            })
+            val copyId = stringResource(if (session.isBot) R.string.chat_menu_copy_bot_id else R.string.chat_menu_copy_task_id)
+            DropdownMenuItem(text = { Text(copyId) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = {
+                open = false
+                copy(copyId, session.sessionId)
+            })
+        }
         if (session.canOpenDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_desktop)) }, leadingIcon = { Icon(Icons.Outlined.DesktopWindows, null) }, onClick = { open = false; onOpenDesktop() })
         if (session.isOwner && session.canManage) DropdownMenuItem(
             text = { Text(stringResource(R.string.chat_dock_browser_tabs)) },

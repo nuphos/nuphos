@@ -94,6 +94,8 @@
     <string name="chat_share_task">Bagikan tugas</string>
     <string name="chat_share_copied">Disalin</string>
     <string name="chat_share_copy_link">Salin tautan</string>
+    <string name="chat_menu_copy_task_id">Salin ID tugas</string>
+    <string name="chat_menu_copy_bot_id">Salin ID Bot</string>
     <string name="chat_share_link">Bagikan tautan</string>
     <string name="chat_share_retry">Coba bagikan lagi</string>
     <string name="chat_share_general_access">Akses umum</string>

@@ -95,6 +95,8 @@
     <string name="chat_share_task">Share task</string>
     <string name="chat_share_copied">Copied</string>
     <string name="chat_share_copy_link">Copy link</string>
+    <string name="chat_menu_copy_task_id">Copy task ID</string>
+    <string name="chat_menu_copy_bot_id">Copy Bot ID</string>
     <string name="chat_share_link">Share link</string>
     <string name="chat_share_retry">Retry sharing</string>
     <string name="chat_share_general_access">General access</string>
