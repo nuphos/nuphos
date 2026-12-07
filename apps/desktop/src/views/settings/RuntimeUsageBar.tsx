@@ -1,3 +1,6 @@
+import { RotateCw } from 'lucide-react'
+import { Fragment } from 'react'
+
 import { Tooltip } from '../../components/ui/tooltip'
 import { t } from '../../i18n'
 import {
@@ -6,13 +9,16 @@ import {
   mostConstrainedWindow,
   quotaDetailLines,
   quotaLeftPercent,
+  quotaRows,
   quotaSummary,
+  quotaWindowLine,
   quotaWindowTone,
 } from '../../lib/runtimeQuota'
 
 import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS } from './runtimePresentation'
 
 import type { RuntimeQuota, RuntimeQuotaWindow } from '../../types/runtime'
+import type { ReactNode } from 'react'
 
 /** Drains like a battery: full when nothing is spent, empty when the tightest
  *  window is used up. When that window resets sits on its right, in red once it
@@ -26,10 +32,34 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
 
   if (!window) return null
   const reset = formatResetsIn(window.resetsAt)
-  const duration = formatResetsDuration(window.resetsAt)
-  const resetClass =
-    quotaWindowTone(window) === 'exhausted' ? QUOTA_LABEL_CLASS.exhausted : 'text-tertiary'
 
+  return (
+    <UsageTooltip quota={quota}>
+      {chip ? (
+        <ChipRows quota={quota} />
+      ) : (
+        <span className="flex shrink-0 items-center gap-1.5">
+          <QuotaBar
+            window={window}
+            label={t('Usage remaining')}
+            valueText={[quotaSummary(quota), reset].filter(Boolean).join(' · ') || undefined}
+            className="h-1.5 w-10 shrink-0"
+          />
+          <ResetsIn
+            resetsAt={window.resetsAt}
+            className={
+              quotaWindowTone(window) === 'exhausted'
+                ? QUOTA_LABEL_CLASS.exhausted
+                : 'text-tertiary'
+            }
+          />
+        </span>
+      )}
+    </UsageTooltip>
+  )
+}
+
+function UsageTooltip({ quota, children }: { quota?: RuntimeQuota; children: ReactNode }) {
   return (
     <Tooltip
       content={
@@ -40,27 +70,98 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
         </span>
       }
     >
-      <span className="flex shrink-0 items-center gap-1.5">
-        <QuotaBar
-          window={window}
-          label={t('Usage remaining')}
-          valueText={[quotaSummary(quota), reset].filter(Boolean).join(' · ') || undefined}
-          className="h-1.5 w-10 shrink-0"
-        />
-        {chip ? (
-          duration && (
-            <span
-              aria-hidden
-              className={`whitespace-nowrap text-xs tabular-nums ${resetClass} @[0px]:hidden @[520px]:inline`}
-            >
-              {duration}
-            </span>
-          )
-        ) : (
-          <ResetsIn resetsAt={window.resetsAt} className={resetClass} />
-        )}
-      </span>
+      {children}
     </Tooltip>
+  )
+}
+
+/** The composer chip: the session and weekly windows side by side, each a name, a gauge and the
+ *  share left. Narrow, only the tightest stays; a used-up window adds when it resets, in red. */
+function ChipRows({ quota }: { quota?: RuntimeQuota }) {
+  const rows = quotaRows(quota)
+  const tightest = mostConstrainedWindow(quota)
+
+  return (
+    <span className="flex shrink-0 items-center gap-2.5">
+      {rows.map(({ name, window }) => {
+        const tone = quotaWindowTone(window)
+        const duration = formatResetsDuration(window.resetsAt)
+
+        return (
+          <span
+            key={window.id}
+            className={`items-center gap-1.5 whitespace-nowrap text-xs tabular-nums ${
+              rows.length > 1 && window !== tightest ? 'hidden @[520px]:flex' : 'flex'
+            }`}
+          >
+            <span className="text-tertiary">{name}</span>
+            <QuotaBar
+              window={window}
+              label={t('Usage remaining')}
+              valueText={quotaWindowLine(window, new Date())}
+              className="h-1.5 w-10 shrink-0"
+            />
+            <span className={QUOTA_LABEL_CLASS[tone]}>{String(quotaLeftPercent(window))}%</span>
+            {tone === 'exhausted' && duration && (
+              <span className={`flex items-center gap-0.5 ${QUOTA_LABEL_CLASS.exhausted}`}>
+                <RotateCw aria-hidden className="size-3" />
+                {duration}
+              </span>
+            )}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+/** A runtime's usage as one line per window: name, gauge, share left and when it resets. Columns
+ *  are fixed so the gauges of runtimes stacked in a menu end at the same x. */
+export function RuntimeUsageRows({ quota }: { quota?: RuntimeQuota }) {
+  const rows = quotaRows(quota)
+
+  if (rows.length === 0) return null
+
+  return (
+    <UsageTooltip quota={quota}>
+      <span className="grid grid-cols-[3rem_minmax(0,1fr)_3ch_5.5rem] items-center gap-x-2 gap-y-1 text-xs tabular-nums">
+        {rows.map(({ name, window }) => {
+          const tone = quotaWindowTone(window)
+          const duration = formatResetsDuration(window.resetsAt)
+
+          return (
+            <Fragment key={window.id}>
+              <span className="truncate text-tertiary" title={name}>
+                {name}
+              </span>
+              <QuotaBar
+                window={window}
+                label={t('Usage remaining')}
+                valueText={quotaWindowLine(window, new Date())}
+                className="h-1.5"
+              />
+              <span className={`text-right ${QUOTA_LABEL_CLASS[tone]}`}>
+                {String(quotaLeftPercent(window))}%
+              </span>
+              <span
+                className={`flex items-center justify-end gap-0.5 whitespace-nowrap ${
+                  tone === 'exhausted' ? QUOTA_LABEL_CLASS.exhausted : 'text-tertiary'
+                }`}
+              >
+                {duration ? (
+                  <>
+                    <RotateCw aria-hidden className="size-3" />
+                    {duration}
+                  </>
+                ) : (
+                  '—'
+                )}
+              </span>
+            </Fragment>
+          )
+        })}
+      </span>
+    </UsageTooltip>
   )
 }
 

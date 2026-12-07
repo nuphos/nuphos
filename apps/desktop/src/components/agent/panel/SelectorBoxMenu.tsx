@@ -4,7 +4,7 @@ import { Box, Check, ChevronRight, Laptop, LogIn } from 'lucide-react'
 import { t } from '../../../i18n'
 import { SHARED_COMPUTER_PRIVACY } from '../../../lib/sharedComputerDisclosure'
 import { agentProvider } from '../../../types/runtime'
-import { RuntimeUsageBar } from '../../../views/settings/RuntimeUsageBar'
+import { RuntimeUsageRows } from '../../../views/settings/RuntimeUsageBar'
 import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
 import { MenuContent, MenuItem, MenuSubmenu, MenuSubmenuTrigger } from '../../ui/menu'
 
@@ -160,7 +160,9 @@ function AgentRow({
               .filter(Boolean)
               .join(' · ')}
           </span>
-          <RuntimeUsageBar quota={quotas?.get(instance.id)} />
+        </span>
+        <span className="mt-1 block pr-1">
+          <RuntimeUsageRows quota={quotas?.get(instance.id)} />
         </span>
       </span>
     </MenuItem>

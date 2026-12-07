@@ -1,0 +1,142 @@
+// #6248: the runtime menu, the composer chip and Bot details show a runtime's 5-hour and weekly
+// usage on a line each. A made-up computer reports six agents' usage to the real backend and Desktop.
+import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
+import { artifacts } from '../processes.ts'
+import { newTask, pickInRow, setBotDetails } from '../ui.ts'
+
+import type { Page } from 'playwright-core'
+import type { Scenario } from '../ui.ts'
+
+const COMPUTER = 'Acme MacBook Pro'
+const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
+const ready = { cli: { installed: true, loggedIn: true }, usageAt: new Date().toISOString() }
+function check(name: string, ok: boolean, detail: unknown) {
+  if (!ok) throw new Error(`${name}: ${JSON.stringify(detail)}`)
+}
+
+const codexWindow = (used: number, seconds: number, resetHours: number) => ({
+  used_percent: used,
+  limit_window_seconds: seconds,
+  reset_after_seconds: resetHours * 3600,
+})
+const agents = {
+  codex: {
+    ...ready,
+    usage: {
+      plan_type: 'plus',
+      rate_limit: {
+        primary_window: codexWindow(38, 18_000, 1.2),
+        secondary_window: codexWindow(100, 604_800, 53),
+      },
+    },
+  },
+  dsh: {
+    ...ready,
+    usage: {
+      usage: {
+        rolling: { percent: 10, resetsAt: inHours(3.1) },
+        weekly: { percent: 25, resetsAt: inHours(101) },
+      },
+    },
+  },
+  grok: {
+    ...ready,
+    usage: {
+      config: { creditUsagePercent: 45, currentPeriod: { type: 'USAGE_PERIOD_TYPE_MONTHLY' } },
+    },
+  },
+}
+const claude = {
+  five_hour: { utilization: 0, resets_at: inHours(4.8) },
+  seven_day: { utilization: 82, resets_at: inHours(53) },
+  seven_day_opus: { utilization: 88, resets_at: inHours(101) },
+}
+
+const light = (page: Page) =>
+  page.evaluate(() => {
+    document.documentElement.classList.remove('dark')
+    document.documentElement.classList.add('light')
+  })
+
+const scenario: Scenario = {
+  name: 'the runtime menu, chip and Bot details show the 5-hour and weekly usage on a line each',
+  run: async (page, stack) => {
+    await light(page)
+    const forget = await computerWithUsage(stack, COMPUTER, undefined, undefined, claude, agents)
+
+    try {
+      // Bot details: the Runtime section.
+      await pickRuntime(page, COMPUTER, /^Claude Code/)
+      await setBotDetails(page, true)
+      const details = page.getByRole('complementary', { name: 'Bot details' })
+
+      await page.waitForTimeout(500)
+      const bars = await details.getByRole('progressbar', { name: 'Usage remaining' }).count()
+
+      check('Bot details: one line per window of the current runtime', bars >= 1, bars)
+      await details.screenshot({ path: `${artifacts}/usage-rows-bot-details-light.png` })
+      await setBotDetails(page, false)
+
+      // The runtime menu: the computer's submenu.
+      await newTask(page)
+      await page.getByRole('button', { name: /^Runtime:/ }).click()
+      const row = page
+        .getByRole('menu')
+        .getByRole('menuitem')
+        .filter({ hasText: COMPUTER })
+        .and(page.locator('[aria-haspopup="menu"]'))
+        .first()
+
+      await row.hover()
+      const submenu = page.locator('[role="menu"][data-nested][data-open]').last()
+
+      await submenu.getByText('Claude Code').first().waitFor({ timeout: 30_000 })
+      await submenu.getByText('Grok').first().waitFor({ timeout: 30_000 })
+      await page.waitForTimeout(800)
+      const text = (await submenu.textContent()) ?? ''
+      const box = await submenu.boundingBox()
+
+      check('Claude Code: 5h 100%, Week 18%', /5h.*100%.*Week.*18%/u.test(text), text)
+      check('Codex: 5h 62%, Week 0%', /5h.*62%.*Week.*0%/u.test(text), text)
+      check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
+      check('Grok: Month 55%', /Month.*55%/u.test(text), text)
+      check('the Opus window stays out of the lines', !/12%/u.test(text), text)
+      check('the submenu keeps its width', Math.round(box?.width ?? 0) === 288, box)
+      await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
+
+      await pickInRow(page, COMPUTER, /^Claude Code/)
+
+      // The composer chip, wide and narrow.
+      const composer = page.locator('.composer-surface:visible').last()
+      const week = composer.getByText('Week', { exact: true })
+
+      await week.waitFor({ timeout: 30_000 })
+      await page.mouse.move(0, 0)
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-wide-light.png` })
+      const cdp = await page.context().newCDPSession(page)
+      const height = await page.evaluate(() => window.innerHeight)
+
+      for (
+        let width = (await page.evaluate(() => window.innerWidth)) - 80;
+        width >= 480;
+        width -= 80
+      ) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 0,
+          mobile: false,
+        })
+        if (!(await week.isVisible())) break
+      }
+      check('narrow chip drops the looser weekly window', !(await week.isVisible()), null)
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-narrow-light.png` })
+      await cdp.send('Emulation.clearDeviceMetricsOverride')
+    } finally {
+      forget()
+    }
+  },
+}
+
+export default scenario

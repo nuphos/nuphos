@@ -24,6 +24,8 @@ export async function computerWithUsage(
   deviceId = randomUUID(),
   diskPercent?: number,
   usage: Record<string, { utilization: number; resets_at: string }> = someUsage(),
+  /** More agents the computer reports, by provider, as their own usage readings. */
+  moreAgents: Record<string, unknown> = {},
 ) {
   const auth = { authorization: `Bearer ${stack.token}` }
   const registered = await fetch(`${stack.apiUrl}/agent/devices`, {
@@ -55,6 +57,7 @@ export async function computerWithUsage(
       t: 'status',
       status: {
         agents: {
+          ...moreAgents,
           'claude-code': {
             cli: { installed: true, loggedIn: true },
             usage,
@@ -99,7 +102,7 @@ export async function pickRuntime(page: Page, row: string, item: RegExp) {
 
 /** Shoots the composer in light; whether its runtime line shows the usage bar. */
 export async function shootRuntimeLine(page: Page, name: string) {
-  const bar = page.getByRole('progressbar', { name: 'Usage remaining' })
+  const bar = page.getByRole('progressbar', { name: 'Usage remaining' }).first()
   const path = `${artifacts}/${name}-composer-light.png`
 
   await page.evaluate(() => {
@@ -113,15 +116,17 @@ export async function shootRuntimeLine(page: Page, name: string) {
   return (await bar.count()) > 0
 }
 
-/** #3732: the composer chip shows the bare duration, with the whole "resets in"
- *  in its tooltip, and drops the duration first when the composer narrows. */
+/** #6248: the composer chip shows the 5-hour and weekly windows, each with what is left, the
+ *  whole "resets in" in its tooltip, and drops the looser window first when the composer narrows. */
 export async function shootChipResets(page: Page) {
   const composer = page.locator('.composer-surface:visible').last()
-  const duration = composer.getByText(/^(2h 5\dm|3h 0m)$/u)
+  const weekly = composer.getByText('Week', { exact: true })
 
-  await duration.waitFor({ timeout: 30_000 })
+  await weekly.waitFor({ timeout: 30_000 })
+  await composer.getByText(/^13%$/u).waitFor({ timeout: 10_000 })
+  await composer.getByText(/^80%$/u).waitFor({ timeout: 10_000 })
   await page.screenshot({ path: `${artifacts}/usage-resets-chip-wide-light.png` })
-  await composer.getByRole('progressbar', { name: 'Usage remaining' }).hover()
+  await composer.getByRole('progressbar', { name: 'Usage remaining' }).first().hover()
   await page
     .getByText(/resets in (2h 5\dm|3h 0m)/u)
     .first()
@@ -134,14 +139,15 @@ export async function shootChipResets(page: Page) {
   const height = await page.evaluate(() => window.innerHeight)
 
   try {
-    for (let narrow = width - 80; (await duration.isVisible()) && narrow >= 480; narrow -= 80)
+    for (let narrow = width - 80; (await weekly.isVisible()) && narrow >= 480; narrow -= 80)
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: narrow,
         height,
         deviceScaleFactor: 0,
         mobile: false,
       })
-    if (await duration.isVisible()) throw new Error('A narrow composer still shows the duration')
+    if (await weekly.isVisible()) throw new Error('A narrow composer still shows the weekly window')
+    await composer.getByText(/^13%$/u).waitFor({ timeout: 10_000 })
     await page.waitForTimeout(300)
     await page.screenshot({ path: `${artifacts}/usage-resets-chip-narrow-light.png` })
   } finally {
