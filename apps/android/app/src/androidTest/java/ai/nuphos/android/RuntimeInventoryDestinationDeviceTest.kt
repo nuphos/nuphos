@@ -63,7 +63,9 @@ class RuntimeInventoryDestinationDeviceTest {
         compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
         compose.runOnIdle { blockRuntimeFixtureAutofillWindows() }
         // Exercise the field's real accessibility edit action without offering a fake secret to the device password manager.
-        compose.onNodeWithText("Synthetic secret").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) {
+        compose.onNodeWithText("Synthetic secret").assertExists()
+        // The prompt is the heading above the field, so find the field by its edit action.
+        compose.onNode(hasSetTextAction()).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) {
             assertTrue(it(androidx.compose.ui.text.AnnotatedString("synthetic-value")))
         }
         compose.onNodeWithText("Continue").performScrollTo().performClick()
