@@ -49,7 +49,7 @@ export async function saveTeamExport(event: IpcMainInvokeEvent, teamId: string):
       try {
         stillCurrent(account)
         bytes += chunk.byteLength
-        if (bytes > 100 * 1024 * 1024) throw new Error('Team ZIP exceeds 100 MiB')
+        if (bytes > 100_000_000) throw new Error('Team ZIP exceeds 100 MB')
         callback(null, chunk)
       } catch (error) {
         callback(error as Error)

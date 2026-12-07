@@ -23,7 +23,7 @@ async function zipBytes(path: string) {
 
   for await (const chunk of createReadStream(path)) {
     size += (chunk as Buffer).byteLength
-    if (size > 100 * 1024 * 1024) throw new Error('Team ZIP exceeds 100 MiB')
+    if (size > 100_000_000) throw new Error('Team ZIP exceeds 100 MB')
     chunks.push(chunk as Buffer)
   }
 

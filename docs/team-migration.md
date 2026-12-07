@@ -66,7 +66,8 @@ is a copy, not a cutover or sync.
 
 ## Limits and API
 
-- 100 MiB ZIP; 500 MiB total expanded content; 100,000 serialized records.
+- 100 MB (100,000,000 byte) ZIP, the most a Cloudflare-fronted server takes in
+  one request; 500 MiB total expanded content; 100,000 serialized records.
 - 5 MiB per record; 1 MiB per UTF-8 skill file. Binary/oversized skill assets are
   explicitly listed as excluded. Other limit violations fail the entire export.
 - No splitting or silent truncation. A private temporary archive is completed
