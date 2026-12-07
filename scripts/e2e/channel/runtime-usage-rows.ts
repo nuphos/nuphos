@@ -144,23 +144,29 @@ const scenario: Scenario = {
         )
         const usage = gauge?.parentElement?.closest('span.shrink-0')
         const runtime = root.querySelector('button[aria-label^="Runtime:"]')
-        const rects = [runtime, usage, chip]
-          .filter((el) => el instanceof HTMLElement)
-          .map((el) => el.getBoundingClientRect())
-          .sort((a, b) => a.left - b.left)
-        const bounds = root.getBoundingClientRect()
+        const rect = (el: Element | null | undefined) => el?.getBoundingClientRect()
+        const [button, mine, model, bounds] = [runtime, usage, chip, root].map(rect)
 
         return {
-          count: rects.length,
-          composer: Math.round(bounds.width),
+          composer: Math.round(bounds?.width ?? 0),
           font: getComputedStyle(root).fontFamily,
-          usageClipped: usage instanceof HTMLElement && usage.scrollWidth > usage.clientWidth,
-          apart: rects.every((rect, i) => !rects[i - 1] || rect.left >= rects[i - 1].right - 0.5),
-          edges: [bounds, ...rects].map(
-            (rect) => `${Math.round(rect.left)}-${Math.round(rect.right)}`,
-          ),
-          inside: rects.every(
-            (rect) => rect.left >= bounds.left && rect.right <= bounds.right + 0.5,
+          // The usage chip lives inside the Runtime button.
+          usageWhole:
+            usage instanceof HTMLElement &&
+            usage.scrollWidth <= usage.clientWidth &&
+            !!mine &&
+            !!button &&
+            mine.left >= button.left &&
+            mine.right <= button.right + 0.5,
+          apart: !!button && !!model && button.right <= model.left + 0.5,
+          inside:
+            !!bounds &&
+            !!button &&
+            !!model &&
+            button.left >= bounds.left &&
+            model.right <= bounds.right + 0.5,
+          edges: [bounds, button, mine, model].map(
+            (box) => `${Math.round(box?.left ?? 0)}-${Math.round(box?.right ?? 0)}`,
           ),
         }
       })
@@ -169,10 +175,10 @@ const scenario: Scenario = {
       check('hero: only the tightest window shows', !(await session.isVisible()), null)
       check('hero: the gauge keeps 40px', (chipGauge?.width ?? 0) >= 40, chipGauge)
       // A long runtime name may truncate on a fallback font: only the chip must stay whole and
-      // the three controls must stay apart inside the composer.
+      // the Runtime button and the model chip must stay apart inside the composer.
       check(
         'hero: the usage chip is whole and the controls neither overlap nor leave the composer',
-        layout.count === 3 && !layout.usageClipped && layout.apart && layout.inside,
+        layout.usageWhole && layout.apart && layout.inside,
         layout,
       )
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-hero-light.png` })
