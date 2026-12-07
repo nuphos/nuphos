@@ -3,7 +3,8 @@ import { renderMentionChip } from '../../../lib/atlasLinkMention'
 import { sessionMentionUrl } from './composerMention'
 
 import type { AgentCredentialOptions } from '../../../api/agent-credential-types'
-import type { AgentConversation, AgentMessageMention } from '../../../api/agent-types'
+import type { AgentMessageMention } from '../../../api/agent-types'
+import type { MentionSession } from './composerMention'
 import type { TeamMember } from '../../../types'
 
 export const MENTION_ATTR = 'data-mention-user-id'
@@ -36,7 +37,7 @@ export function mentionedMembers(el: HTMLElement | null): AgentMessageMention[] 
 export type MentionOption =
   | { kind: 'member'; member: TeamMember }
   | { kind: 'device'; device: AgentCredentialOptions['devices'][number] }
-  | { kind: 'session'; session: AgentConversation }
+  | { kind: 'session'; session: MentionSession }
 
 /** A chip that sends as its `@Name` text; a teammate's also carries their id. */
 function nameChip(name: string, userId?: string): HTMLElement {

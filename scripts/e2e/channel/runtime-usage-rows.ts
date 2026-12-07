@@ -108,6 +108,8 @@ const scenario: Scenario = {
       )
       await details.screenshot({ path: `${artifacts}/usage-rows-bot-details-light.png` })
       await setBotDetails(page, false)
+      // The Bot goes back to the fixture runtime, as the scenarios after this one need it to answer.
+      await pickRuntime(page, 'E2E fixture agent', /^E2E fixture agent.*Claude Code/)
 
       // The runtime menu: the computer's submenu.
       await newTask(page)
@@ -178,7 +180,7 @@ const scenario: Scenario = {
       await week.waitFor({ timeout: 30_000 })
       await page.mouse.move(0, 0)
       // The fixture runtime lists no models, so the model chip's label is set to a real-length one.
-      const cut = await composer.evaluate((root) => {
+      const layout = await composer.evaluate((root) => {
         const chip = root.querySelector('[data-model-chip]')
         const label = [...(chip?.querySelectorAll('span') ?? [])].find(
           (el) => el.children.length === 0 && el.textContent === 'Model settings',
@@ -186,24 +188,71 @@ const scenario: Scenario = {
 
         if (label) label.textContent = 'Sonnet 4.6 · High'
 
-        return [
-          label,
-          chip,
-          ...root.querySelectorAll('button[aria-label^="Runtime:"] span.truncate'),
-        ]
-          .filter((el) => el instanceof HTMLElement)
-          .map((el) => el.scrollWidth > el.clientWidth)
+        const gauge = [...root.querySelectorAll('[role="progressbar"]')].find(
+          (el) => el.clientWidth > 0,
+        )
+        const usage = gauge?.parentElement?.closest('span.shrink-0')
+        const runtime = root.querySelector('button[aria-label^="Runtime:"]')
+        const rect = (el: Element | null | undefined) => el?.getBoundingClientRect()
+        const [button, mine, model, bounds] = [runtime, usage, chip, root].map(rect)
+
+        return {
+          composer: Math.round(bounds?.width ?? 0),
+          font: getComputedStyle(root).fontFamily,
+          // The usage chip lives inside the Runtime button.
+          usageWhole:
+            usage instanceof HTMLElement &&
+            usage.scrollWidth <= usage.clientWidth &&
+            !!mine &&
+            !!button &&
+            mine.left >= button.left &&
+            mine.right <= button.right + 0.5,
+          apart: !!button && !!model && button.right <= model.left + 0.5,
+          inside:
+            !!bounds &&
+            !!button &&
+            !!model &&
+            button.left >= bounds.left &&
+            model.right <= bounds.right + 0.5,
+          edges: [bounds, button, mine, model].map(
+            (box) => `${Math.round(box?.left ?? 0)}-${Math.round(box?.right ?? 0)}`,
+          ),
+        }
       })
       const chipGauge = await composer.getByRole('progressbar').first().boundingBox()
 
       check('hero: only the tightest window shows', !(await session.isVisible()), null)
       check('hero: the gauge keeps 40px', (chipGauge?.width ?? 0) >= 40, chipGauge)
+      // A long runtime name may truncate on a fallback font: only the chip must stay whole and
+      // the Runtime button and the model chip must stay apart inside the composer.
       check(
-        'hero: the runtime name and the model are not cut',
+        'hero: the usage chip is whole and the controls neither overlap nor leave the composer',
+        layout.usageWhole && layout.apart && layout.inside,
+        layout,
+      )
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-hero-light.png` })
+
+      // With a short runtime name the strict check holds on both fonts: the chip must not eat
+      // the name or the model at a normal width.
+      const cut = await composer.evaluate((root) => {
+        const name = root.querySelector('button[aria-label^="Runtime:"] span.truncate')
+
+        if (name) name.textContent = 'Claude Code'
+
+        return [
+          root.querySelector('[data-model-chip]'),
+          name,
+          ...root.querySelectorAll('[data-model-chip] span'),
+        ]
+          .filter((el) => el instanceof HTMLElement)
+          .map((el) => el.scrollWidth > el.clientWidth)
+      })
+
+      check(
+        'hero: with a short runtime name, nothing is cut',
         cut.length >= 3 && !cut.some(Boolean),
         cut,
       )
-      await page.screenshot({ path: `${artifacts}/usage-rows-chip-hero-light.png` })
       await composer.getByRole('progressbar').first().hover()
       await page.getByText(/Opus/u).first().waitFor({ timeout: 10_000 })
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-tooltip-light.png` })

@@ -38,7 +38,7 @@ struct AssistantMarkdown: View {
     }
 
     var body: some View {
-        let segments = MarkdownImages.segments(of: rendered)
+        let segments = MarkdownImages.segments(of: rendered, visualize: !streaming)
         let firstText = segments.firstIndex { if case .markdown = $0 { return true }; return false }
         if segments.count == 1, case .markdown(let text) = segments[0] {
             markdown(text, selectionRequest: selectionRequest)
@@ -47,6 +47,7 @@ struct AssistantMarkdown: View {
                 ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                     switch segment {
                     case .markdown(let text): markdown(text, selectionRequest: index == firstText ? selectionRequest : 0)
+                    case .visualize(let html): visualization(html)
                     case .image(let url, let alt):
                         if let resolveTransfer, let groupId = MarkdownImages.replyGroupId(url) {
                             TransferCard(groupIds: [groupId], fromUser: false, resolve: resolveTransfer)
@@ -57,6 +58,26 @@ struct AssistantMarkdown: View {
                 }
             }
         }
+    }
+
+    /// A finished page runs in a sandboxed web view; where it cannot, or fails, it stays the code it was.
+    @ViewBuilder private func visualization(_ html: String) -> some View {
+        #if canImport(UIKit)
+        VisualizeBlock(html: html) { markdown(Self.fenced(html), selectionRequest: 0) }
+        #else
+        markdown(Self.fenced(html), selectionRequest: 0)
+        #endif
+    }
+
+    /// `html` as a code fence that no backtick run inside it can close.
+    private static func fenced(_ html: String) -> String {
+        var longest = 0, run = 0
+        for character in html {
+            run = character == "`" ? run + 1 : 0
+            longest = max(longest, run)
+        }
+        let fence = String(repeating: "`", count: max(3, longest + 1))
+        return "\(fence)nuphos-visualize\n\(html)\n\(fence)"
     }
 
     private func markdown(_ text: String, selectionRequest: Int) -> some View {
