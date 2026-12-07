@@ -45,8 +45,11 @@ class TaskMenuTest {
 
     @Test fun onlyABotAsksBeforeArchiving() {
         assertEquals(TaskMenu.Archive.Now, TaskMenu.archive(isBot = false, archived = false))
-        assertEquals(TaskMenu.Archive.Restore, TaskMenu.archive(isBot = false, archived = true))
         assertEquals(TaskMenu.Archive.ConfirmBot, TaskMenu.archive(isBot = true, archived = false))
-        assertEquals(TaskMenu.Archive.ConfirmBot, TaskMenu.archive(isBot = true, archived = true))
+    }
+
+    @Test fun anArchivedBotIsRestoredAtOnceLikeATask() {
+        assertEquals(TaskMenu.Archive.Restore, TaskMenu.archive(isBot = false, archived = true))
+        assertEquals(TaskMenu.Archive.Restore, TaskMenu.archive(isBot = true, archived = true))
     }
 }

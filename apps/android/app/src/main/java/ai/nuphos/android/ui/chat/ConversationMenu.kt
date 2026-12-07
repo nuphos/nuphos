@@ -89,7 +89,8 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
             TaskMenu.Item.Archive -> DropdownMenuItem(
                 text = { Text(if (session.isArchived) stringResource(R.string.chat_menu_restore) else stringResource(R.string.chat_menu_archive)) },
                 leadingIcon = { Icon(if (session.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null) },
-                enabled = !busy && (!session.isBot || store.canArchiveBot(session.sessionId)), onClick = {
+                // Restoring needs no Bot check: an archived Bot is restored like a Task.
+                enabled = !busy && (!session.isBot || session.isArchived || store.canArchiveBot(session.sessionId)), onClick = {
                     open = false
                     when (TaskMenu.archive(isBot = session.isBot, archived = session.isArchived)) {
                         TaskMenu.Archive.ConfirmBot -> archive = true
@@ -132,10 +133,10 @@ internal object TaskMenu {
         if (canArchive) add(Item.Archive)
     }
 
-    /** Only a Bot asks first, as on iOS. A Task is archived, or restored, at once. */
+    /** Only archiving a Bot asks first, as on iOS. Every restore, a Bot's too, happens at once. */
     fun archive(isBot: Boolean, archived: Boolean): Archive = when {
-        isBot -> Archive.ConfirmBot
         archived -> Archive.Restore
+        isBot -> Archive.ConfirmBot
         else -> Archive.Now
     }
 }
