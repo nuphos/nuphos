@@ -2,6 +2,7 @@ import { isPlanProposalToolName } from '../planReference.ts'
 
 import { parseChoiceRequest, parseConnectRequest, parseSecretRequest } from './connectCardModel.ts'
 import { isHiddenMemoryIngestPart } from './parts.ts'
+import { isSettingsChangePart } from './settingsChanges.ts'
 import { isThreadBadgePart } from './threadBadges.ts'
 import { INTERRUPTED_TOOL_MESSAGE, incompleteToolErrorText } from './toolInterruption.ts'
 import { isTriggerCardPart } from './triggerCards.ts'
@@ -58,7 +59,7 @@ export function isPlainToolPart(part: Part): part is ToolPart {
   if (part.type !== 'tool') return false
   if (CARD_TOOL_NAMES.has(part.toolName) || isPlanProposalToolName(part.toolName)) return false
   if (isDecisionCardPart(part)) return false
-  if (isThreadBadgePart(part) || isTriggerCardPart(part)) return false
+  if (isThreadBadgePart(part) || isTriggerCardPart(part) || isSettingsChangePart(part)) return false
 
   return !BOOKKEEPING_TOOL_NAMES.has(part.toolName)
 }
@@ -168,7 +169,12 @@ export function foldedTurnLayout(
   for (let index = from; index < to; index += 1) {
     const part = parts[index]
 
-    if (isLiftedCardPart(part) || isThreadBadgePart(part) || isTriggerCardPart(part)) {
+    if (
+      isLiftedCardPart(part) ||
+      isThreadBadgePart(part) ||
+      isTriggerCardPart(part) ||
+      isSettingsChangePart(part)
+    ) {
       planIndices.push(index)
     } else if (!isInvisiblePart(part)) foldHasWork = true
   }

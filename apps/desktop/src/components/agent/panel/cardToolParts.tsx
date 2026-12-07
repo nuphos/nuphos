@@ -3,6 +3,8 @@ import { PermissionGrantCard } from '../PermissionGrantCard'
 
 import { extractProposalIdFromOutput } from './applyEvent'
 import { DecisionToolPart } from './ConnectCard'
+import { SettingsChangeCard } from './SettingsChangeCard'
+import { isSettingsChangePart } from './settingsChanges'
 import { ThreadBadge } from './ThreadBadge'
 import { isThreadBadgePart } from './threadBadges'
 import { ChartToolPart } from './toolParts'
@@ -40,6 +42,7 @@ export function renderCardToolPart(
       <TriggerCard key={key} part={part} teamId={teamId} sessionId={sessionId} onOpen={onOpen} />
     )
   }
+  if (isSettingsChangePart(part)) return <SettingsChangeCard key={key} part={part} />
   if (part.toolName === 'render_chart') {
     return <ChartToolPart key={key} part={part} now={now} teamId={teamId} onOpen={onOpen} />
   }
