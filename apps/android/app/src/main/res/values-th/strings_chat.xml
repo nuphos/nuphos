@@ -94,6 +94,8 @@
     <string name="chat_share_task">แชร์งาน</string>
     <string name="chat_share_copied">คัดลอกแล้ว</string>
     <string name="chat_share_copy_link">คัดลอกลิงก์</string>
+    <string name="chat_menu_copy_task_id">คัดลอก ID งาน</string>
+    <string name="chat_menu_copy_bot_id">คัดลอก ID บอท</string>
     <string name="chat_share_link">แชร์ลิงก์</string>
     <string name="chat_share_retry">ลองแชร์อีกครั้ง</string>
     <string name="chat_share_general_access">การเข้าถึงทั่วไป</string>

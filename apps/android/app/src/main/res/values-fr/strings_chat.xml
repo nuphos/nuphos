@@ -94,6 +94,8 @@
     <string name="chat_share_task">Partager la tâche</string>
     <string name="chat_share_copied">Copié</string>
     <string name="chat_share_copy_link">Copier le lien</string>
+    <string name="chat_menu_copy_task_id">Copier l’ID de la tâche</string>
+    <string name="chat_menu_copy_bot_id">Copier l’ID du Bot</string>
     <string name="chat_share_link">Partager le lien</string>
     <string name="chat_share_retry">Réessayer le partage</string>
     <string name="chat_share_general_access">Accès général</string>

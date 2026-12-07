@@ -94,6 +94,8 @@
     <string name="chat_share_task">タスクを共有</string>
     <string name="chat_share_copied">コピーしました</string>
     <string name="chat_share_copy_link">リンクをコピー</string>
+    <string name="chat_menu_copy_task_id">タスク ID をコピー</string>
+    <string name="chat_menu_copy_bot_id">ボット ID をコピー</string>
     <string name="chat_share_link">リンクを共有</string>
     <string name="chat_share_retry">共有を再試行</string>
     <string name="chat_share_general_access">一般アクセス</string>

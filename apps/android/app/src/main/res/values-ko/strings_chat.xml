@@ -94,6 +94,8 @@
     <string name="chat_share_task">작업 공유</string>
     <string name="chat_share_copied">복사됨</string>
     <string name="chat_share_copy_link">링크 복사</string>
+    <string name="chat_menu_copy_task_id">태스크 ID 복사</string>
+    <string name="chat_menu_copy_bot_id">봇 ID 복사</string>
     <string name="chat_share_link">링크 공유</string>
     <string name="chat_share_retry">공유 다시 시도</string>
     <string name="chat_share_general_access">일반 액세스</string>
