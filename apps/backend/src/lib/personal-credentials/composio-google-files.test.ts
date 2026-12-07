@@ -17,6 +17,13 @@ describe('Google Sheets, Docs and Slides tools', () => {
     expect(composioToolProvider('GOOGLEDRIVE_FIND_FILE')).toBe('google-drive')
   })
 
+  test('the whole toolkit runs, including the tools that need the managed config’s drive scope', () => {
+    // Unlike Gmail and Calendar, nothing here is narrowed: see the note above BLOCKED in composio.ts.
+    expect(composioToolProvider('GOOGLESHEETS_SEARCH_SPREADSHEETS')).toBe('google-sheets')
+    expect(composioToolProvider('GOOGLEDOCS_SEARCH_DOCUMENTS')).toBe('google-docs')
+    expect(composioToolProvider('GOOGLESLIDES_COPY_PRESENTATION')).toBe('google-slides')
+  })
+
   test('trigger slugs and other toolkits are refused', () => {
     expect(composioToolProvider('GOOGLESHEETS_AGGREGATE_METRIC_CHANGED_TRIGGER')).toBeNull()
     expect(composioToolProvider('GOOGLEDOCS_DOCUMENT_CREATED_TRIGGER')).toBeNull()

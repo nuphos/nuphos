@@ -5,11 +5,8 @@ if [[ -n "${OPENAB_CREDENTIALS_DIR:-}" ]]; then
   export NUPHOS_TOKEN
 fi
 
-if [ "$#" -ne 2 ]; then
-  set -- "" ""
-fi
-case "$2" in
-  gmail | google-drive | google-calendar | google-sheets | google-docs | google-slides) ;;
+case "$#:${2:-}" in
+  2:gmail | 2:google-drive | 2:google-calendar | 2:google-sheets | 2:google-docs | 2:google-slides) ;;
   *)
     echo "Usage: setup-credentials.sh <teamId> <gmail|google-drive|google-calendar|google-sheets|google-docs|google-slides>" >&2
     exit 2

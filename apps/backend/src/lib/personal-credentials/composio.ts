@@ -45,6 +45,13 @@ const PROFILE: Record<GoogleProvider, ProfileSource> = {
 // grant (gmail.modify) cannot, so these tools are refused here to keep the same
 // reach: trash instead. Drive is full `drive` on both paths, which can delete
 // files and empty the trash, so Drive keeps those tools.
+//
+// The managed Sheets, Docs and Slides configs request full `drive` next to their own
+// file-type scope (checked on Composio's auth configs for each toolkit), so they can
+// list, move and share files, which a team-client grant (`spreadsheets`, `documents`
+// or `presentations` only) cannot. That is accepted: it is the same `drive` reach the
+// Drive toolkit already has here, and the toolkits' own tools (find a spreadsheet,
+// copy a document) need it, so they are not narrowed to an allowlist.
 const BLOCKED = new Set([
   'GMAIL_DELETE_MESSAGE',
   'GMAIL_DELETE_THREAD',
