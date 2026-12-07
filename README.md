@@ -104,7 +104,7 @@ What to know before you plan around it:
 - **One team per deployment.** Teams are the scope for everything — sessions,
   skills, memory, integrations — but the hosted product is where multiple teams
   in one instance live.
-- **The runtime signs in to Claude itself**, once, from its own console. You
+- **The runtime signs in to Claude itself**, once, from the computer view in Settings. You
   supply your own account; there is no key to configure in Nuphos.
 - **Point the clients at your backend from the sign-in screen.** Desktop and
   iOS both have a "Self-hosted? Set API endpoint" link there, Android has

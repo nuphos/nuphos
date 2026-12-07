@@ -14,13 +14,11 @@ Nuphos backend: {{ include "nuphos.backendUrl" . }}
    then "Continue with email" with that address and the printed code.
 {{- if .Values.runtime.enabled }}
 
-3. Print the runtime console password:
-     kubectl -n {{ .Release.Namespace }} get secret {{ include "nuphos.secretName" . }} -o jsonpath='{.data.RUNTIME_AUTH_KEY}' | base64 -d
+3. Join the runtime to your team as a computer. Print a one-time token for the team id
+   from step 2, then store it (the runtime keeps its own credential after joining, so
+   keep the value set):
+     kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "nuphos.fullname" . }}-backend -- nuphos-admin join-token --team <team-id> --label k8s-runtime
+     helm upgrade {{ .Release.Name }} <chart> -n {{ .Release.Namespace }} --reuse-values --set secrets.runtimeJoinToken=<nbj_...>
 
-4. Open {{ include "nuphos.runtimeUrl" . }}, sign in with that password. Under "Connect to Nuphos",
-   expand "Agent URL Nuphos connects to", and set the public URL to
-   
-   {{ include "nuphos.runtimeUrl" . | replace "https://" "wss://" | replace "http://" "ws://" }}/acp
-
-   Hit "Save URL", then "Connect to Nuphos" to pair it with your client.
+   It then appears under Settings > Computers; sign in to Claude from there.
 {{- end }}
