@@ -61,6 +61,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
@@ -105,6 +106,7 @@ import ai.nuphos.android.model.MessageAttribution
 import ai.nuphos.android.session.ChatSession
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.components.LocalVisualizePrompt
 import ai.nuphos.android.ui.components.MarkdownText
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
@@ -345,7 +347,7 @@ fun ConversationScreen(
                     session.loadError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(session.loadError ?: "", color = MaterialTheme.colorScheme.error)
                     }
-                    else -> key(session) {
+                    else -> CompositionLocalProvider(LocalVisualizePrompt provides { triggerEditDraft = it }) { key(session) {
                         TranscriptList(
                             rows = rows,
                             latestRequest = session.scrollToLatestRevision,
@@ -365,7 +367,7 @@ fun ConversationScreen(
                                 },
                             )
                         }
-                    }
+                    } }
                 }
                 val behindComposer = chatCanvas
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
