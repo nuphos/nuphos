@@ -29,9 +29,8 @@
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">新 Bot</string>
-    <string name="chats_first_bot_title">从第一个 Bot 开始</string>
-    <string name="chats_first_bot_body">一个熟悉的面孔，陪你处理长期的工作。取个名字，邀请团队一起加入。</string>
-    <string name="chats_archive_bot">归档 Bot</string>
+    <string name="chats_empty_title">还没有 Bot</string>
+    <string name="chats_empty_body">Bot 是可以聊天、交办工作的队友。点按 + 建立你的第一个 Bot。</string>
     <string name="chats_more_actions">更多操作</string>
     <string name="chats_is_typing">%1$s 正在输入</string>
     <string name="chats_is_thinking">%1$s 正在思考</string>
@@ -80,10 +79,8 @@
     <string name="chats_members_add_bot">添加 Bot</string>
     <string name="chats_members_your_bots">你的 Bot</string>
     <string name="chats_members_add_bot_note">添加你的 Bot 后，这里的每个人都能和它对话。需要批准的事项仍会在它自己的聊天中等你处理。</string>
-    <string name="chats_members_no_bots">你的 Bot 都已在这里。</string>
     <string name="chats_members_owner_only">只有所有者可以添加人员。</string>
     <string name="chats_members_you">%1$s（你）</string>
-    <string name="chats_members_more">%1$s 的更多选项</string>
     <string name="chats_members_add">添加 %1$s</string>
     <string name="chats_members_leave">退出聊天</string>
     <string name="chats_members_leave_title">要退出“%1$s”吗？</string>

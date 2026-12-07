@@ -27,9 +27,8 @@ struct QuestionConnect: View {
 
     /// "Use your own GitHub" for a question naming the member's own credential; otherwise the picker.
     private var label: String {
-        guard let own = question.personalCredentials else { return String(localized: "Choose credentials") }
-        let names = own.map { $0 == "github" ? "GitHub" : $0 == "linear" ? "Linear" : $0 }
-        return String(localized: "Use your own \(names.joined(separator: " and "))")
+        guard let names = question.personalCredentialNames else { return String(localized: "Choose credentials") }
+        return String(localized: "Use your own \(names)")
     }
 
     private func connect() async {

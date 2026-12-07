@@ -6,4 +6,6 @@
     <string name="failed_turn_retry">再試行</string>
     <string name="failed_turn_copy">コピー</string>
     <string name="failed_turn_copied">コピーしました</string>
+    <string name="failed_message_not_sent">送信できませんでした</string>
+    <string name="failed_message_edit">編集</string>
 </resources>

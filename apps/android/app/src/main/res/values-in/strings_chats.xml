@@ -29,9 +29,8 @@
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Bot baru</string>
-    <string name="chats_first_bot_title">Mulai dengan Bot pertama Anda</string>
-    <string name="chats_first_bot_body">Rekan yang akrab untuk pekerjaan berkelanjutan. Beri nama dan ajak tim Anda bergabung.</string>
-    <string name="chats_archive_bot">Arsipkan Bot</string>
+    <string name="chats_empty_title">Belum ada Bot</string>
+    <string name="chats_empty_body">Bot adalah rekan tim yang bisa Anda ajak mengobrol dan serahi pekerjaan. Ketuk + untuk membuat yang pertama.</string>
     <string name="chats_more_actions">Tindakan lainnya</string>
     <string name="chats_is_typing">%1$s sedang mengetik</string>
     <string name="chats_is_thinking">%1$s sedang berpikir</string>
@@ -80,10 +79,8 @@
     <string name="chats_members_add_bot">Tambah Bot</string>
     <string name="chats_members_your_bots">Bot Anda</string>
     <string name="chats_members_add_bot_note">Menambahkan Bot Anda membuat semua orang di sini bisa berbicara dengannya. Apa pun yang perlu persetujuan tetap menunggu Anda di chatnya sendiri.</string>
-    <string name="chats_members_no_bots">Semua Bot Anda sudah ada di sini.</string>
     <string name="chats_members_owner_only">Hanya pemilik yang dapat menambahkan orang.</string>
     <string name="chats_members_you">%1$s (Anda)</string>
-    <string name="chats_members_more">Opsi lain untuk %1$s</string>
     <string name="chats_members_add">Tambahkan %1$s</string>
     <string name="chats_members_leave">Keluar dari chat</string>
     <string name="chats_members_leave_title">Keluar dari “%1$s”?</string>

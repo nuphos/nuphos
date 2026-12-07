@@ -931,6 +931,22 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun run e2e:ci-wake
+      # A free Box nobody started for a week is deleted; one that ran is kept (#6122).
+      - name: Delete an unstarted free Box
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-free-box-delete
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun scripts/e2e/run-free-box-delete.ts
+      # The sweep deletes an unused free Box; listing teams brings it back once, without a key (#6123).
+      - name: A user with no computer left gets the free Box again
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-free-box-reissue
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun scripts/e2e/run-free-box-reissue.ts
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && steps.plan.outputs.run == 'true'
@@ -967,6 +983,9 @@ jobs:
             ${{ runner.temp }}/e2e-ci-wake
             !${{ runner.temp }}/e2e-ci-wake/mongo
             !${{ runner.temp }}/e2e-ci-wake/sign-in
+            ${{ runner.temp }}/e2e-free-box-reissue
+            !${{ runner.temp }}/e2e-free-box-reissue/mongo
+            !${{ runner.temp }}/e2e-free-box-reissue/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
@@ -1311,7 +1330,9 @@ jobs:
     name: Android (tests, lint)
     needs: changes
     # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
-    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.android == 'true') }}
+    # In the merge queue too, so a pull request cannot merge beside one that broke it on main,
+    # such as a locale missing the strings another one added (#5708).
+    if: ${{ !cancelled() && (inputs.nightly || needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

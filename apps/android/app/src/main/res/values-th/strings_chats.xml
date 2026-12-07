@@ -29,9 +29,8 @@
     <string name="chats_bots">บอท</string>
     <string name="chats_bot">บอท</string>
     <string name="chats_new_bot">บอทใหม่</string>
-    <string name="chats_first_bot_title">เริ่มต้นด้วย Bot ตัวแรกของคุณ</string>
-    <string name="chats_first_bot_body">เพื่อนร่วมงานที่คุ้นเคยสำหรับงานต่อเนื่อง ตั้งชื่อแล้วชวนทีมเข้ามาร่วมงาน</string>
-    <string name="chats_archive_bot">เก็บถาวรบอท</string>
+    <string name="chats_empty_title">ยังไม่มี Bot</string>
+    <string name="chats_empty_body">บอทคือเพื่อนร่วมทีมที่คุณแชตด้วยและมอบหมายงานให้ได้ แตะ + เพื่อสร้างบอทตัวแรก</string>
     <string name="chats_more_actions">การทำงานเพิ่มเติม</string>
     <string name="chats_is_typing">%1$s กำลังพิมพ์</string>
     <string name="chats_is_thinking">%1$s กำลังคิด</string>
@@ -80,10 +79,8 @@
     <string name="chats_members_add_bot">เพิ่มบอท</string>
     <string name="chats_members_your_bots">บอทของคุณ</string>
     <string name="chats_members_add_bot_note">เมื่อเพิ่มบอทของคุณ ทุกคนที่นี่จะคุยกับบอทได้ สิ่งที่ต้องอนุมัติยังคงรอคุณอยู่ในแชทของบอทเอง</string>
-    <string name="chats_members_no_bots">บอททั้งหมดของคุณอยู่ที่นี่แล้ว</string>
     <string name="chats_members_owner_only">มีเพียงเจ้าของที่เพิ่มผู้คนได้</string>
     <string name="chats_members_you">%1$s (คุณ)</string>
-    <string name="chats_members_more">ตัวเลือกเพิ่มเติมสำหรับ %1$s</string>
     <string name="chats_members_add">เพิ่ม %1$s</string>
     <string name="chats_members_leave">ออกจากแชท</string>
     <string name="chats_members_leave_title">ออกจาก “%1$s” ไหม</string>

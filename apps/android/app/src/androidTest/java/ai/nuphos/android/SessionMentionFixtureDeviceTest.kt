@@ -138,18 +138,13 @@ class SessionMentionFixtureDeviceTest {
         compose.onNodeWithText("Synthetic project notes").assertDoesNotExist()
         assertEquals(0, sends)
         field().performTextReplacement("email@example.com")
-        compose.onNodeWithContentDescription("Dismiss task mentions").assertDoesNotExist()
+        compose.onNodeWithTag("composer-mentions").assertDoesNotExist()
         field().performTextReplacement("@")
-        compose.onNodeWithContentDescription("Dismiss task mentions").performClick()
-        field().assertTextEquals("@")
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("composer-mentions").fetchSemanticsNodes().isNotEmpty() }
+        // As on iOS, no heading or close button: the list goes once the `@` does.
         compose.onNodeWithContentDescription("Dismiss task mentions").assertDoesNotExist()
-        val dismissedCalls = calls.size
-        field().performTextInput("x")
-        Thread.sleep(300)
-        compose.onNodeWithContentDescription("Dismiss task mentions").assertDoesNotExist()
-        assertEquals(dismissedCalls, calls.size)
-        field().performTextInput(" @again")
-        compose.onNodeWithContentDescription("Dismiss task mentions").assertIsDisplayed()
+        field().performTextReplacement("plain")
+        compose.onNodeWithTag("composer-mentions").assertDoesNotExist()
         assertEquals(0, sends)
     }
 
@@ -175,14 +170,17 @@ class SessionMentionFixtureDeviceTest {
             }
         }
         field().performClick().performTextInput("@")
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not search tasks. You can keep typing.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Could not search tasks. You can keep typing.").assertIsDisplayed()
+        // A failed, empty or pending listing shows nothing, as on iOS: no status line under the field.
+        Thread.sleep(500)
+        compose.onNodeWithTag("composer-mentions").assertDoesNotExist()
+        compose.onNodeWithText("Could not search tasks. You can keep typing.").assertDoesNotExist()
         snap("synthetic-mention-error")
         compose.runOnIdle { mode = "empty" }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("No matching tasks").fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(500)
+        compose.onNodeWithTag("composer-mentions").assertDoesNotExist()
         snap("synthetic-mention-empty")
         compose.runOnIdle { mode = "slow" }
-        compose.onNodeWithText("Searching tasks…").assertIsDisplayed()
+        compose.onNodeWithTag("composer-mentions").assertDoesNotExist()
         snap("synthetic-mention-loading")
         // Another workspace before the late listing answers: its rows never show here.
         compose.runOnIdle { teamId = other; mode = "fresh" }

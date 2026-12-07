@@ -327,7 +327,9 @@ async fn main() -> anyhow::Result<()> {
     let _ = PROCESS_STARTED.set(std::time::Instant::now());
     // Both ring and aws-lc-rs are compiled into rustls 0.23, so rustls can't pick a
     // provider itself, and `ClientConfig::builder()` (tokio-tungstenite, agentcore) panics.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    // reqwest takes this default too. aws-lc-rs offers the hybrid post-quantum
+    // X25519MLKEM768 key exchange first and X25519 as the fallback (#5786).
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()

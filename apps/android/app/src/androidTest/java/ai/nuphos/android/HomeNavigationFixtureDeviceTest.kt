@@ -234,8 +234,8 @@ class HomeNavigationFixtureDeviceTest {
     }
     private var accountConnectorFixture = false
 
-    private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false) {
-        memberships = listOf(a, b)
+    private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false, teams: List<Team> = listOf(a, b)) {
+        memberships = teams
         compose.runOnIdle {
             if (compact) {
                 // Process-local fixture resources only: popup windows must also see fontScale=2.
@@ -244,7 +244,7 @@ class HomeNavigationFixtureDeviceTest {
                 @Suppress("DEPRECATION")
                 app.resources.updateConfiguration(config, metrics)
             }
-            agent = AgentStore(token, app); agent.acceptMemberships(memberships, a.id)
+            agent = AgentStore(token, app); agent.acceptMemberships(memberships, memberships.firstOrNull()?.id)
             auth.composerDrafts.onIdentity(NuphosUser.preview.id)
             plansStore = PlansStore(token)
             val connectors = ConnectorsStore(ConnectorApi(token))
@@ -278,6 +278,7 @@ class HomeNavigationFixtureDeviceTest {
             }
             if (restoration != null) restoration.setContent(content) else compose.setContent(content)
         }
+        if (teams.isEmpty()) return
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-workspace-picker").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("home-workspace-picker").assertIsDisplayed()
     }
@@ -537,8 +538,7 @@ class HomeNavigationFixtureDeviceTest {
             shot("account-connector-catalog")
             compose.onNode(hasText(app.getString(R.string.done)) and
                 hasAnyAncestor(hasTestTag("connector-catalog-panel"))).performClick()
-            compose.onNode(hasText(app.getString(R.string.done)) and
-                hasAnySibling(hasTestTag("account-connectors-title"))).performClick()
+            compose.onNodeWithTag("account-page-back").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("account-connectors-title").fetchSemanticsNodes().isEmpty() }
             compose.onNodeWithTag("account-bot-avatars").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(!previous, app.botAvatarsEnabled) }
@@ -553,14 +553,18 @@ class HomeNavigationFixtureDeviceTest {
         }
     }
 
-    @Test fun emptyBotsTabSaysWhatABotIsAndOffersTheFirstOne() {
+    /** As iOS's: the empty Bots tab says what a Bot is, and the top bar's "+" makes the first one. */
+    @Test fun emptyBotsTabSaysWhatABotIsAndPointsAtCreate() {
         render()
         select("chats")
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
-        waitText(app.getString(R.string.chats_first_bot_title))
+        waitText(app.getString(R.string.chats_empty_title))
+        compose.onNodeWithText(app.getString(R.string.chats_empty_body)).assertIsDisplayed()
         shot("bots-empty")
-        compose.onNodeWithText(app.getString(R.string.chats_new_bot)).assertIsEnabled().performClick()
-        compose.onNodeWithText(app.getString(R.string.chats_new_bot_name)).assertIsDisplayed()
+        compose.onAllNodesWithText(app.getString(R.string.chats_new_bot)).assertCountEquals(0)
+        compose.onNodeWithTag("home-create").assertIsEnabled().performClick()
+        compose.onNodeWithText(app.getString(R.string.home_toolbar_new_bot)).assertIsEnabled().performClick()
+        reach("New Bot did not open") { compose.onAllNodesWithText(app.getString(R.string.chats_new_bot_name)) }
         noWrites()
     }
 
@@ -715,6 +719,19 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithContentDescription("Filter tasks").assertDoesNotExist()
         shot("agents-toolbar")
         assertFixedListSelectors(); noWrites()
+    }
+
+    @Test fun withoutATeamNoTabIsNamedAboveTheList() {
+        render(teams = emptyList())
+        waitText(app.getString(ai.nuphos.android.R.string.shell_choose_workspace))
+        // As iOS's home (HomeView.swift `.navigationTitle("")`): the tab's name is only on its tab.
+        for ((route, label) in listOf("chats" to "Bots", "agent" to "Tasks", "inbox" to "Inbox")) {
+            select(route)
+            compose.onNodeWithTag("home-tab-$route").assertIsSelected()
+            compose.onAllNodesWithText(label).assertCountEquals(1)
+            shot("no-team-$route")
+        }
+        noWrites()
     }
 
     @Test fun teamSwitchKeepsTheFixedListSelectors() {
@@ -905,7 +922,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithTag("new-task-cancel").performClick()
         compose.onNodeWithTag("new-task-sheet").assertDoesNotExist()
 
-        // Inbox keeps the menu, with both. (The empty Bots tab has a New Bot button of its own.)
+        // Inbox keeps the menu, with both.
         select("inbox")
         compose.onNodeWithTag("home-create").performClick()
         reach("Create on Inbox offers no New Task") { compose.onAllNodesWithText(newTask) }

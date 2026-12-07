@@ -35,8 +35,12 @@ export async function enqueueAnswerDelivery(
 ) {
   if (!redisEnabled()) return
   // A recheck is queued from the job it follows; its id carries the 5-minute slot it is due in,
-  // so triggers during one long run share one chain.
-  const slot = kind === 'recheck' ? `-${Math.floor(Date.parse(at) / 300_000)}` : ''
+  // so triggers during one long run share one chain. A lease's id carries its due time, so a
+  // claim taken over while the last claim's job is still active or delayed is not dropped as a duplicate.
+  const due = { recheck: Math.floor(Date.parse(at) / 300_000), lease: Date.parse(at) }[
+    kind as string
+  ]
+  const slot = due === undefined ? '' : `-${due}`
   const jobId = `${kind}-${sessionId}-${requestId}${slot}`
 
   queue ??= new Queue(AGENT_TRIGGER_QUEUE, { connection: buildBullMQConnection() })

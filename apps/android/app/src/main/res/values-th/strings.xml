@@ -1,10 +1,8 @@
 <resources>
-    <string name="chat_bot_settings_owner_only">เฉพาะเจ้าของเท่านั้นที่เปลี่ยนการตั้งค่าโมเดลได้</string>
     <string name="welcome_body">ลงชื่อเข้าใช้หรือสร้างบัญชี</string>
     <string name="sign_in">ลงชื่อเข้าใช้</string>
     <string name="signing_in">กำลังลงชื่อเข้าใช้…</string>
     <string name="sign_out">ออกจากระบบ</string>
-    <string name="sign_out_confirm">ออกจากระบบ Nuphos ไหม</string>
     <string name="account">บัญชี</string>
     <string name="done">เสร็จสิ้น</string>
     <string name="cancel">ยกเลิก</string>
@@ -12,7 +10,6 @@
     <string name="search_plans">ค้นหาแผน</string>
     <string name="filter_chats">กรองงาน</string>
     <string name="filter_plans">กรองแผน</string>
-    <string name="my_chats">งานของฉัน</string>
     <string name="team_chats">งานของทีม</string>
     <string name="show_dismissed">แสดงรายการที่ปิดไปแล้ว</string>
     <string name="ask_nuphos">ถาม Nuphos ได้ทุกเรื่อง…</string>

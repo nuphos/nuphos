@@ -1050,6 +1050,18 @@ describe('reading a channel', () => {
     })
   })
 
+  test("the wake notice shows a post a Task wrote in its Bot's name as the Bot's", async () => {
+    await say('done', { ...agentSpeaker('agent-a'), sourceSessionId: 'task-a' })
+    const notice = wakes.find((wake) => wake.sessionId === 'agent-b')!.message as never as {
+      id: string
+      metadata: MessageMetadata
+      renderedText: string
+    }
+    const [message] = (await withChannelPosts('agent-b', 'agent-b-owner', [notice])).messages
+
+    expect(message!.metadata.channelPost?.sender).toMatchObject({ type: 'agent', id: 'agent-a' })
+  })
+
   test("a post's preview is its first line as plain text", () => {
     expect(firstLine('```ts\nconst a = 1\n```')).toBe('const a = 1')
     expect(firstLine('## See [the run](https://x.y) > now')).toBe('See the run > now')

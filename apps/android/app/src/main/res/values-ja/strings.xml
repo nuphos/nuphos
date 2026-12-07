@@ -1,10 +1,8 @@
 <resources>
-    <string name="chat_bot_settings_owner_only">モデル設定を変更できるのはオーナーのみです。</string>
     <string name="welcome_body">サインインするか、アカウントを作成してください。</string>
     <string name="sign_in">サインイン</string>
     <string name="signing_in">サインインしています…</string>
     <string name="sign_out">サインアウト</string>
-    <string name="sign_out_confirm">Nuphos からサインアウトしますか？</string>
     <string name="account">アカウント</string>
     <string name="done">完了</string>
     <string name="cancel">キャンセル</string>
@@ -12,7 +10,6 @@
     <string name="search_plans">プランを検索</string>
     <string name="filter_chats">タスクを絞り込む</string>
     <string name="filter_plans">プランを絞り込む</string>
-    <string name="my_chats">自分のタスク</string>
     <string name="team_chats">チームのタスク</string>
     <string name="show_dismissed">非表示にした項目を表示</string>
     <string name="ask_nuphos">Nuphos に何でも聞いてください…</string>

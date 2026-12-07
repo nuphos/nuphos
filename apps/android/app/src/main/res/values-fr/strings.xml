@@ -1,10 +1,8 @@
 <resources>
-    <string name="chat_bot_settings_owner_only">Seul le propriétaire peut modifier les paramètres du modèle.</string>
     <string name="welcome_body">Connectez-vous ou créez un compte.</string>
     <string name="sign_in">Se connecter</string>
     <string name="signing_in">Connexion…</string>
     <string name="sign_out">Se déconnecter</string>
-    <string name="sign_out_confirm">Se déconnecter de Nuphos ?</string>
     <string name="account">Compte</string>
     <string name="done">Terminé</string>
     <string name="cancel">Annuler</string>
@@ -12,7 +10,6 @@
     <string name="search_plans">Rechercher des plans</string>
     <string name="filter_chats">Filtrer les tâches</string>
     <string name="filter_plans">Filtrer les plans</string>
-    <string name="my_chats">Mes tâches</string>
     <string name="team_chats">Tâches de l’équipe</string>
     <string name="show_dismissed">Afficher les éléments ignorés</string>
     <string name="ask_nuphos">Demandez n’importe quoi à Nuphos…</string>

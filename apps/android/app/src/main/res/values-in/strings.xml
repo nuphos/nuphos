@@ -1,10 +1,8 @@
 <resources>
-    <string name="chat_bot_settings_owner_only">Hanya pemilik yang dapat mengubah pengaturan model.</string>
     <string name="welcome_body">Masuk atau buat akun.</string>
     <string name="sign_in">Masuk</string>
     <string name="signing_in">Sedang masuk…</string>
     <string name="sign_out">Keluarkan</string>
-    <string name="sign_out_confirm">Keluar dari Nuphos?</string>
     <string name="account">Akun</string>
     <string name="done">Selesai</string>
     <string name="cancel">Batal</string>
@@ -12,7 +10,6 @@
     <string name="search_plans">Cari rencana</string>
     <string name="filter_chats">Filter tugas</string>
     <string name="filter_plans">Filter rencana</string>
-    <string name="my_chats">Tugas saya</string>
     <string name="team_chats">Tugas tim</string>
     <string name="show_dismissed">Tampilkan yang diabaikan</string>
     <string name="ask_nuphos">Tanyakan apa saja ke Nuphos…</string>
