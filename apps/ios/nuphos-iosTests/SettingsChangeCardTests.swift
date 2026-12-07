@@ -40,4 +40,11 @@ struct SettingsChangeCardTests {
         let huge = DiffLine.between((1...401).map { "o\($0)" }.joined(separator: "\n"), "n")
         #expect(huge.count == 402 && huge.filter { $0.kind == .removed }.count == 401)
     }
+
+    @Test static func aSettingsChangeStaysOutOfAToolRun() {
+        let changed = ChatPart.tool(part(json(changes)))
+        let nothing = ChatPart.tool(part(json(#"{"updated":[],"changes":{}}"#)))
+        #expect(ToolRuns.segments([changed]) == [.part(0)])
+        #expect(ToolRuns.segments([nothing]) == [.run([0])])
+    }
 }

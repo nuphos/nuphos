@@ -15,7 +15,7 @@ enum ToolRuns {
     }
 
     static func isPlainTool(_ tool: ChatPart.ToolPart) -> Bool {
-        tool.kind != .plan && tool.kind != .question && tool.kind != .chart && tool.toolName != "render_artifact" && !isHidden(tool) && ThreadReference(tool) == nil
+        tool.kind != .plan && tool.kind != .question && tool.kind != .chart && tool.toolName != "render_artifact" && ToolCard(tool) == nil && !isHidden(tool) && ThreadReference(tool) == nil
     }
 
     /// Parts that render as nothing; they neither join nor split a run.
@@ -133,8 +133,6 @@ enum ToolCard: Equatable, Sendable, Identifiable {
         }
     }
 
-    private static let updateSelf = /(^|__|: )update_self$/
-
     /// The result arrives as an object, as JSON text, or as MCP text content.
     private static func result(_ output: JSONValue?) -> JSONValue? {
         switch output {
@@ -145,9 +143,13 @@ enum ToolCard: Equatable, Sendable, Identifiable {
         }
     }
 
+    private static func isUpdateSelf(_ name: String) -> Bool {
+        name == "update_self" || name.hasSuffix("__update_self") || name.hasSuffix(": update_self")
+    }
+
     /// What a Bot changed about itself in this call, field by field; nil when the call changed nothing.
     private static func settingsChanges(_ part: ChatPart.ToolPart) -> [SettingsChange]? {
-        guard part.state == .outputAvailable, part.toolName.contains(updateSelf),
+        guard part.state == .outputAvailable, isUpdateSelf(part.toolName),
               let changes = result(part.output)?["changes"]?.objectValue else { return nil }
         let list = SettingsChange.Field.allCases.compactMap { field -> SettingsChange? in
             guard let from = changes[field.rawValue]?["from"]?.stringValue, let to = changes[field.rawValue]?["to"]?.stringValue else { return nil }

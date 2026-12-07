@@ -38,6 +38,7 @@ struct SettingsChangeCard: View {
 
     /// A catalog face by its name; any other value is a photo someone uploaded.
     private static func shown(_ change: ToolCard.SettingsChange, _ value: String) -> String {
+        if value.isEmpty { return String(localized: "Empty") }
         guard change.field == .avatar else { return value }
         guard BotAvatars.files.contains("\(value).svg") else { return String(localized: "Custom") }
         return value.drop(while: { $0.isNumber }).dropFirst().replacingOccurrences(of: "-", with: " ").capitalizedFirst
