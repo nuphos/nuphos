@@ -136,7 +136,20 @@ bindingScoped.delete(
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = c.get('asanaBinding')
 
-    await disconnectBinding(c, teamId, 'asanaAccounts', { id: binding.id })
+    // A reconnect keeps the binding id and stores a new refresh token; a refresh keeps it.
+    const pulled = await disconnectBinding(c, teamId, 'asanaAccounts', {
+      id: binding.id,
+      encryptedRefreshToken: binding.encryptedRefreshToken,
+    })
+
+    // The binding read before the pull is gone or was reconnected: its new grant must stay.
+    if (pulled.matchedCount === 0) {
+      throw new AppError(
+        409,
+        'asana_reconnect_conflict',
+        'This Asana connection was reconnected or removed while you were disconnecting it. Reload and try again.',
+      )
+    }
     invalidateAsanaAccessToken(teamId, binding.id)
     // Best-effort: revoke the grant at Asana so the long-lived refresh token (and
     // any access token already handed to a sandbox) stops working. Runs AFTER the
