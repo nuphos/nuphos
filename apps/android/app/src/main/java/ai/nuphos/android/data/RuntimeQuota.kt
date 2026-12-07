@@ -20,6 +20,9 @@ data class RuntimeQuota(val runtimeId: String, val available: Boolean, val reaso
     data class Window(val label: String, val usedPercent: Double, val resetsAt: String? = null, val id: String? = null) {
         /** Rounded down, as Desktop and iOS do, so every client shows the same figure. */
         val leftPercent: Int get() = kotlin.math.floor(100 - usedPercent).toInt().coerceIn(0, 100)
+
+        /** Used up only at 100%, as Desktop does; "0% left" can still have a little left. */
+        val isExhausted: Boolean get() = usedPercent >= 100
     }
 }
 
