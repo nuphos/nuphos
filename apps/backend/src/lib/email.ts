@@ -38,7 +38,8 @@ export async function sendEmail(input: SendEmailInput): Promise<void> {
     body: JSON.stringify({
       from,
       to: [input.to],
-      subject: input.subject,
+      // Resend refuses a subject with a line break (a team name can carry one).
+      subject: input.subject.replace(/[\r\n]+/g, ' '),
       html: input.html,
       text: input.text,
     }),
