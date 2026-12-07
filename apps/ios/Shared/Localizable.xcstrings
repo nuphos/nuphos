@@ -44257,7 +44257,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’ordinateur n’a pas pu démarrer. Supprimez-le sur la page Runtimes et réessayez."
+            "value" : "L’ordinateur n’a pas pu démarrer. Supprimez-le sur la page Environnements d’exécution et réessayez."
           }
         },
         "id" : {
@@ -44361,7 +44361,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’ordinateur n’a pas démarré au bout de 5 minutes. Supprimez-le sur la page Runtimes et réessayez."
+            "value" : "L’ordinateur n’a pas démarré au bout de 5 minutes. Supprimez-le sur la page Environnements d’exécution et réessayez."
           }
         },
         "id" : {
