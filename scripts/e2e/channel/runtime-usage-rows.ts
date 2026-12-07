@@ -75,7 +75,16 @@ const scenario: Scenario = {
       await page.waitForTimeout(500)
       const bars = await details.getByRole('progressbar', { name: 'Usage remaining' }).count()
 
-      check('Bot details: one line per window of the current runtime', bars >= 1, bars)
+      const gauge = await details
+        .getByRole('progressbar', { name: 'Usage remaining' })
+        .first()
+        .boundingBox()
+
+      check(
+        'Bot details: one gauge per window, each with a width',
+        bars === 2 && (gauge?.width ?? 0) > 20,
+        { bars, gauge },
+      )
       await details.screenshot({ path: `${artifacts}/usage-rows-bot-details-light.png` })
       await setBotDetails(page, false)
 
@@ -103,6 +112,9 @@ const scenario: Scenario = {
       check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
       check('Grok: Month 55%', /Month.*55%/u.test(text), text)
       check('the Opus window stays out of the lines', !/12%/u.test(text), text)
+      const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
+
+      check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
       check('the submenu keeps its width', Math.round(box?.width ?? 0) === 288, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
 
