@@ -154,7 +154,7 @@
     <string name="agent_redirect_address">Adresse de redirection</string>
     <string name="agent_authorization_code">Code d’autorisation</string>
     <string name="agent_continue">Continuer</string>
-    <string name="agent_self_hosted_unavailable">La configuration du fournisseur pour les environnements d’exécution auto-hébergés n’est pas disponible ici.</string>
+    <string name="agent_signin_secret_footer">Nuphos le chiffre lors de son envoi vers l’environnement d’exécution, qui le conserve ; Nuphos n’en garde aucune copie.</string>
     <string name="agent_sign_in_unavailable">Connexion indisponible. Actualisez la liste des environnements d’exécution et vérifiez votre accès à l’ordinateur.</string>
     <string name="agent_admins_only_create">Seul un administrateur actuel de l’équipe peut créer des environnements d’exécution.</string>
     <string name="agent_close">Fermer</string>

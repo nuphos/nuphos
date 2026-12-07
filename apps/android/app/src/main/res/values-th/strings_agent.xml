@@ -148,7 +148,7 @@
     <string name="agent_redirect_address">ที่อยู่เปลี่ยนเส้นทาง</string>
     <string name="agent_authorization_code">รหัสการอนุญาต</string>
     <string name="agent_continue">ดำเนินการต่อ</string>
-    <string name="agent_self_hosted_unavailable">ไม่สามารถตั้งค่าผู้ให้บริการสำหรับรันไทม์ที่โฮสต์เองได้ที่นี่</string>
+    <string name="agent_signin_secret_footer">Nuphos เข้ารหัสข้อมูลระหว่างส่งไปยังรันไทม์ซึ่งเป็นผู้เก็บไว้ Nuphos ไม่เก็บสำเนา</string>
     <string name="agent_sign_in_unavailable">ลงชื่อเข้าใช้ไม่ได้ รีเฟรชรายการรันไทม์และตรวจสอบสิทธิ์เข้าถึงคอมพิวเตอร์ของคุณ</string>
     <string name="agent_admins_only_create">เฉพาะผู้ดูแลทีมปัจจุบันเท่านั้นที่สร้างรันไทม์ได้</string>
     <string name="agent_close">ปิด</string>

@@ -197,7 +197,8 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, code:
         selection.loginReview && selection.loginRuntimeId != runtime.id -> Text(stringResource(R.string.agent_other_unconfirmed_sign_in))
         else -> {
             val fresh = !selection.loginReview
-            Button(onClick = { if (fresh) store.startLogin() else store.retryLogin() }, enabled = !state.busy,
+            // Another sign-in was saved meanwhile; the store refuses to restart over it, so don't offer to.
+            Button(onClick = { if (fresh) store.startLogin() else store.retryLogin() }, enabled = !state.busy && !state.attemptMismatch,
                 modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-start")) { Text(stringResource(if (fresh) R.string.agent_sign_in else R.string.try_again)) }
         }
     }
@@ -222,7 +223,10 @@ private fun SignInSteps(store: RuntimeSetupStore, attempt: RuntimeLogin, name: S
         }
         step?.kind == "input" -> {
             step.message?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
-            SignInAnswer(attempt, step, code, onCode, step.placeholder ?: "", !busy)
+            // The heading above already names the answer; the placeholder alone hints its format.
+            SignInAnswer(attempt, step, code, onCode, null, !busy)
+            if (step.secret == true) Text(stringResource(R.string.agent_signin_secret_footer),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = ::submit, enabled = !busy && validRuntimeAnswer(attempt, code), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.agent_continue)) }
         }
         step != null -> {
@@ -277,8 +281,8 @@ private fun SignInSteps(store: RuntimeSetupStore, attempt: RuntimeLogin, name: S
 }
 
 @Composable
-private fun SignInAnswer(attempt: RuntimeLogin, step: RuntimeLoginStep?, code: String, onCode: (String) -> Unit, label: String, enabled: Boolean) {
-    OutlinedTextField(code, onCode, Modifier.fillMaxWidth(), label = { Text(label) },
+private fun SignInAnswer(attempt: RuntimeLogin, step: RuntimeLoginStep?, code: String, onCode: (String) -> Unit, label: String?, enabled: Boolean) {
+    OutlinedTextField(code, onCode, Modifier.fillMaxWidth(), label = label?.let { { Text(it) } },
         placeholder = { step?.placeholder?.let { Text(it) } }, singleLine = true,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
             keyboardType = if (step?.secret == true) KeyboardType.Password else KeyboardType.Text),

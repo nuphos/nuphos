@@ -148,7 +148,7 @@
     <string name="agent_redirect_address">重新導向網址</string>
     <string name="agent_authorization_code">授權碼</string>
     <string name="agent_continue">繼續</string>
-    <string name="agent_self_hosted_unavailable">無法在此設定自行託管執行環境的供應商。</string>
+    <string name="agent_signin_secret_footer">Nuphos 會在傳送至執行環境的過程中加密，並由執行環境保存；Nuphos 不會保留副本。</string>
     <string name="agent_sign_in_unavailable">無法登入。請重新整理執行環境清單，並檢查你的電腦存取權。</string>
     <string name="agent_admins_only_create">只有目前的團隊管理員可以建立執行環境。</string>
     <string name="agent_close">關閉</string>

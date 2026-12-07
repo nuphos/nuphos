@@ -151,7 +151,7 @@
     <string name="agent_redirect_address">Dirección de redirección</string>
     <string name="agent_authorization_code">Código de autorización</string>
     <string name="agent_continue">Continuar</string>
-    <string name="agent_self_hosted_unavailable">La configuración del proveedor para entornos de ejecución autoalojados no está disponible aquí.</string>
+    <string name="agent_signin_secret_footer">Nuphos lo cifra en su camino hacia el entorno de ejecución, que lo conserva; Nuphos no guarda ninguna copia.</string>
     <string name="agent_sign_in_unavailable">No se puede iniciar sesión. Actualiza la lista de entornos de ejecución y comprueba tu acceso a la computadora.</string>
     <string name="agent_admins_only_create">Solo un administrador actual del equipo puede crear entornos de ejecución.</string>
     <string name="agent_close">Cerrar</string>

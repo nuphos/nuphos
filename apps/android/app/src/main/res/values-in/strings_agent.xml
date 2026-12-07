@@ -148,7 +148,7 @@
     <string name="agent_redirect_address">Alamat pengalihan</string>
     <string name="agent_authorization_code">Kode otorisasi</string>
     <string name="agent_continue">Lanjutkan</string>
-    <string name="agent_self_hosted_unavailable">Penyiapan penyedia untuk runtime yang di-host sendiri tidak tersedia di sini.</string>
+    <string name="agent_signin_secret_footer">Nuphos mengenkripsinya dalam perjalanan ke runtime, yang kemudian menyimpannya; Nuphos tidak menyimpan salinannya.</string>
     <string name="agent_sign_in_unavailable">Proses masuk tidak tersedia. Muat ulang daftar runtime dan periksa akses komputer Anda.</string>
     <string name="agent_admins_only_create">Hanya administrator tim saat ini yang dapat membuat runtime.</string>
     <string name="agent_close">Tutup</string>

@@ -148,7 +148,7 @@
     <string name="agent_redirect_address">リダイレクト先アドレス</string>
     <string name="agent_authorization_code">認可コード</string>
     <string name="agent_continue">続行</string>
-    <string name="agent_self_hosted_unavailable">セルフホストのランタイムのプロバイダ設定はここでは利用できません。</string>
+    <string name="agent_signin_secret_footer">ランタイムへの送信時に Nuphos が暗号化し、ランタイムが保持します。Nuphos はコピーを保持しません。</string>
     <string name="agent_sign_in_unavailable">サインインできません。ランタイム一覧を更新し、コンピュータへのアクセス権を確認してください。</string>
     <string name="agent_admins_only_create">ランタイムを作成できるのは現在のチームの管理者のみです。</string>
     <string name="agent_close">閉じる</string>

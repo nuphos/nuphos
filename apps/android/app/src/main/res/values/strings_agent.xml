@@ -167,7 +167,7 @@
     <string name="agent_redirect_address">Redirect address</string>
     <string name="agent_authorization_code">Authorization code</string>
     <string name="agent_continue">Continue</string>
-    <string name="agent_self_hosted_unavailable">Provider setup for self-hosted runtimes is not available here.</string>
+    <string name="agent_signin_secret_footer">Nuphos encrypts it on its way to the runtime, which keeps it; Nuphos does not keep a copy.</string>
     <string name="agent_sign_in_unavailable">Sign-in is unavailable. Refresh the runtime list and check your computer access.</string>
     <string name="agent_admins_only_create">Only a current team administrator can create runtimes.</string>
     <string name="agent_close">Close</string>

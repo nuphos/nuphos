@@ -148,7 +148,7 @@
     <string name="agent_redirect_address">重定向地址</string>
     <string name="agent_authorization_code">授权码</string>
     <string name="agent_continue">继续</string>
-    <string name="agent_self_hosted_unavailable">无法在此设置自托管运行环境的提供方。</string>
+    <string name="agent_signin_secret_footer">Nuphos 会在传输到运行环境的过程中对其加密，由运行环境保存；Nuphos 不会保留副本。</string>
     <string name="agent_sign_in_unavailable">无法登录。请刷新运行环境列表，并检查你的电脑访问权限。</string>
     <string name="agent_admins_only_create">只有当前的团队管理员可以创建运行环境。</string>
     <string name="agent_close">关闭</string>

@@ -148,7 +148,7 @@
     <string name="agent_redirect_address">리디렉션 주소</string>
     <string name="agent_authorization_code">인증 코드</string>
     <string name="agent_continue">계속</string>
-    <string name="agent_self_hosted_unavailable">자체 호스팅 런타임의 제공업체 설정은 여기에서 사용할 수 없습니다.</string>
+    <string name="agent_signin_secret_footer">Nuphos는 이 정보를 암호화하여 런타임에 전달하며, 런타임이 보관합니다. Nuphos는 사본을 보관하지 않습니다.</string>
     <string name="agent_sign_in_unavailable">로그인할 수 없습니다. 런타임 목록을 새로고침하고 컴퓨터 접근 권한을 확인하세요.</string>
     <string name="agent_admins_only_create">현재 팀 관리자만 런타임을 만들 수 있습니다.</string>
     <string name="agent_close">닫기</string>
