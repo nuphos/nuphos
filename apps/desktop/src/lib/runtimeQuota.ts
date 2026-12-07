@@ -32,8 +32,7 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const week = quota.windows.find((window) => window.label === 'Weekly')
   const rows: QuotaRow[] = []
 
-  if (session)
-    rows.push({ name: t('{h}h', { h: windowHours(session) ?? '' }), window: session })
+  if (session) rows.push({ name: t('{h}h', { h: windowHours(session) ?? '' }), window: session })
   if (!session && rolling) rows.push({ name: t('Roll'), window: rolling })
   if (week) rows.push({ name: t('Week'), window: week })
   if (rows.length > 0) return rows

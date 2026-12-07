@@ -138,6 +138,7 @@ const scenario: Scenario = {
         )
 
         if (label) label.textContent = 'Sonnet 4.6 · High'
+
         return [
           label,
           chip,
@@ -146,10 +147,10 @@ const scenario: Scenario = {
           .filter((el) => el instanceof HTMLElement)
           .map((el) => el.scrollWidth > el.clientWidth)
       })
-      const gauge = await composer.getByRole('progressbar').first().boundingBox()
+      const chipGauge = await composer.getByRole('progressbar').first().boundingBox()
 
       check('hero: only the tightest window shows', !(await session.isVisible()), null)
-      check('hero: the gauge keeps 40px', (gauge?.width ?? 0) >= 40, gauge)
+      check('hero: the gauge keeps 40px', (chipGauge?.width ?? 0) >= 40, chipGauge)
       check(
         'hero: the runtime name and the model are not cut',
         cut.length >= 3 && !cut.some(Boolean),
