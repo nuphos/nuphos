@@ -7,6 +7,7 @@ const codexWindow = (used: number, seconds: number, resetHours: number) => ({
   limit_window_seconds: seconds,
   reset_after_seconds: resetHours * 3600,
 })
+
 export const agents = {
   codex: {
     ...ready,
