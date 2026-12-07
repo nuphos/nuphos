@@ -4,6 +4,7 @@ import { api } from '../../api'
 import { usePublishSessionArtifacts } from '../agent/artifacts/useSessionArtifacts'
 import { renderCardToolPart } from '../agent/panel/cardToolParts'
 import { fromPersistedMessages } from '../agent/panel/persistence'
+import { isSettingsChangePart } from '../agent/panel/settingsChanges'
 import { useAgentSessions } from '../sidebar/agentSessions'
 
 import type { TimelineRow } from './ChannelMessages'
@@ -16,7 +17,7 @@ const CARD_TOOLS = new Set(['render_artifact', 'render_chart'])
 const NONE: Message[] = []
 
 /**
- * The artifact and chart cards a Bot showed, as lines in its chat (#5272).
+ * The artifact, chart and settings-change cards a Bot showed, as lines in its chat (#5272).
  * They live in the Bot's own turns, not in its posts, so the chat reads them
  * from there for anyone who may open the Bot's Task, and publishes them under
  * the chat, whose dock opens them the way a Task's does.
@@ -64,7 +65,8 @@ export function useBotChatCards(
 
   return messages.flatMap((message) =>
     message.parts.flatMap((part) => {
-      if (part.type !== 'tool' || !CARD_TOOLS.has(part.toolName)) return []
+      if (part.type !== 'tool' || !(CARD_TOOLS.has(part.toolName) || isSettingsChangePart(part)))
+        return []
       const key = `card-${part.toolCallId}`
       const card = renderCardToolPart(part, key, context)
 

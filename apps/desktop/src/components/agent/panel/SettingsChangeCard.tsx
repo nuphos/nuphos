@@ -106,7 +106,7 @@ export function SettingsChangeCard({ part }: { part: ToolPart }) {
               {change.field === 'instructions' ? (
                 <Instructions change={change} />
               ) : (
-                <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="flex flex-wrap items-center gap-x-2">
                   <Value field={change.field} text={change.from} struck />
                   <span aria-hidden className="text-tertiary">
                     →
