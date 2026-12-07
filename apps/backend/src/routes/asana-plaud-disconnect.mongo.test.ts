@@ -163,7 +163,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         const access = createBinderOnlyAccess(MEMBER)
 
         await provider.persist(team, 'bound', access)
-        const [binding] = (await teamByosBindings().findOne({ _id: team }))?.[provider.collection] ?? []
+        const [binding] =
+          (await teamByosBindings().findOne({ _id: team }))?.[provider.collection] ?? []
         const bindingId = binding?.id.toHexString() ?? ''
         const disconnect = () => app.request(`${provider.path}/${bindingId}`, { method: 'DELETE' })
         const bindings = async () =>
