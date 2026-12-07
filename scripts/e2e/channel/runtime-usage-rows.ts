@@ -11,6 +11,7 @@ import type { Scenario } from '../ui.ts'
 const COMPUTER = 'Acme MacBook Pro'
 const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
 const ready = { cli: { installed: true, loggedIn: true }, usageAt: new Date().toISOString() }
+
 function check(name: string, ok: boolean, detail: unknown) {
   if (!ok) throw new Error(`${name}: ${JSON.stringify(detail)}`)
 }
