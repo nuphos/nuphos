@@ -16,6 +16,7 @@
     <string name="chat_task_actions">タスク操作</string>
     <string name="chat_share">共有</string>
     <string name="chat_menu_desktop">デスクトップ</string>
+    <string name="chat_menu_work_tools">作業ツール</string>
     <string name="chat_menu_unwatch">ウォッチ解除</string>
     <string name="chat_menu_watch">ウォッチ</string>
     <string name="chat_menu_rename">名前を変更</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">タスク名を変更</string>
     <string name="chat_rename_title_label">タイトル</string>
     <string name="chat_save">保存</string>
-    <string name="chat_restore_task_title">タスクを復元しますか？</string>
-    <string name="chat_archive_task_title">タスクをアーカイブしますか？</string>
-    <string name="chat_restore_task_body">このタスクを「進行中」に戻します。</string>
-    <string name="chat_archive_task_body">タスク一覧から外れます。もう一度開くと復元できます。</string>
-    <string name="chat_action_failed_title">操作に失敗しました</string>
+    <string name="chat_update_task_failed">タスクを更新できませんでした</string>
     <string name="chat_ok">OK</string>
     <string name="chat_triggers_load_failed">トリガーを読み込めませんでした</string>
     <string name="chat_triggers_update_failed">トリガーを更新できませんでした</string>
@@ -125,7 +122,6 @@
     <string name="chat_show_task_triggers">タスクのトリガーを表示</string>
     <string name="chat_runtime_description">ランタイム: %1$s</string>
     <string name="chat_back">戻る</string>
-    <string name="chat_archived_task">アーカイブ済みのタスク</string>
     <string name="chat_retry_files">ファイルを再読み込み</string>
     <string name="chat_delivery_check_needed">再送信する前に、メッセージの配信状況を確認する必要があります。</string>
     <string name="chat_check_delivery">配信を確認</string>

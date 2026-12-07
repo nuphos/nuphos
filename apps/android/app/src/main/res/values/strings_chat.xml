@@ -16,6 +16,7 @@
     <string name="chat_task_actions">Task actions</string>
     <string name="chat_share">Share</string>
     <string name="chat_menu_desktop">Desktop</string>
+    <string name="chat_menu_work_tools">Work tools</string>
     <string name="chat_menu_unwatch">Unwatch</string>
     <string name="chat_menu_watch">Watch</string>
     <string name="chat_menu_rename">Rename</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">Rename task</string>
     <string name="chat_rename_title_label">Title</string>
     <string name="chat_save">Save</string>
-    <string name="chat_restore_task_title">Restore task?</string>
-    <string name="chat_archive_task_title">Archive task?</string>
-    <string name="chat_restore_task_body">Move this task to Active.</string>
-    <string name="chat_archive_task_body">It leaves the Tasks list. Open it again to restore it.</string>
-    <string name="chat_action_failed_title">Action failed</string>
+    <string name="chat_update_task_failed">Couldn’t update task</string>
     <string name="chat_ok">OK</string>
     <string name="chat_triggers_load_failed">Could not load triggers</string>
     <string name="chat_triggers_update_failed">Could not update trigger</string>
@@ -126,7 +123,6 @@
     <string name="chat_show_task_triggers">Show task triggers</string>
     <string name="chat_runtime_description">Runtime: %1$s</string>
     <string name="chat_back">Back</string>
-    <string name="chat_archived_task">Archived task</string>
     <string name="chat_retry_files">Retry files</string>
     <string name="chat_delivery_check_needed">Message delivery needs to be checked before you send again.</string>
     <string name="chat_check_delivery">Check delivery</string>

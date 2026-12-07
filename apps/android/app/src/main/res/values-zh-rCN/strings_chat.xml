@@ -16,6 +16,7 @@
     <string name="chat_task_actions">任务操作</string>
     <string name="chat_share">共享</string>
     <string name="chat_menu_desktop">桌面</string>
+    <string name="chat_menu_work_tools">工作工具</string>
     <string name="chat_menu_unwatch">取消关注</string>
     <string name="chat_menu_watch">关注</string>
     <string name="chat_menu_rename">重命名</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">重命名任务</string>
     <string name="chat_rename_title_label">标题</string>
     <string name="chat_save">保存</string>
-    <string name="chat_restore_task_title">要恢复任务吗？</string>
-    <string name="chat_archive_task_title">要归档任务吗？</string>
-    <string name="chat_restore_task_body">将此任务移回“进行中”。</string>
-    <string name="chat_archive_task_body">它将从任务列表中移除。再次打开即可恢复。</string>
-    <string name="chat_action_failed_title">操作失败</string>
+    <string name="chat_update_task_failed">无法更新任务</string>
     <string name="chat_ok">确定</string>
     <string name="chat_triggers_load_failed">无法加载触发器</string>
     <string name="chat_triggers_update_failed">无法更新触发器</string>
@@ -125,7 +122,6 @@
     <string name="chat_show_task_triggers">显示任务触发器</string>
     <string name="chat_runtime_description">运行环境：%1$s</string>
     <string name="chat_back">后退</string>
-    <string name="chat_archived_task">已归档的任务</string>
     <string name="chat_retry_files">重新加载文件</string>
     <string name="chat_delivery_check_needed">再次发送前，需要先确认消息是否已送达。</string>
     <string name="chat_check_delivery">检查送达状态</string>
