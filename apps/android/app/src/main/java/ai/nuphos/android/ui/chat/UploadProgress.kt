@@ -3,7 +3,7 @@ package ai.nuphos.android.ui.chat
 import ai.nuphos.android.R
 import ai.nuphos.android.data.AttachmentTransfers
 import androidx.compose.runtime.Composable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -119,7 +119,7 @@ internal fun UploadProgressBar(progress: AttachmentTransfers.Progress, modifier:
         } else {
             // A 40% capsule crossing from just off the start to past the end, every 1.1 s.
             val sweep by rememberInfiniteTransition(label = "upload-sweep")
-                .animateFloat(-0.4f, 1f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing)), label = "upload-sweep")
+                .animateFloat(-0.4f, 1f, infiniteRepeatable(tween(1100, easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f))), label = "upload-sweep")
             Box(Modifier.fillMaxHeight().fillMaxWidth(0.4f).graphicsLayer { translationX = sweep * 72.dp.toPx() }.clip(CircleShape).background(brand))
         }
     }
