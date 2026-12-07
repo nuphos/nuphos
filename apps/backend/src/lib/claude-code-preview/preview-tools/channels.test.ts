@@ -647,8 +647,13 @@ test('a read leaves nothing to read again, but history re-reads earlier posts wi
     tools('agent-a').channel_read?.({ label: 'x', channelId: chat, ...extra }) as Promise<{
       structuredContent: { messages: { index: number }[]; more: boolean }
     }>
-  const indexes = async (extra?: object) =>
-    (await read(extra)).structuredContent.messages.map((m) => m.index)
+  const indexes = async (extra?: object) => {
+    const result = await read(extra)
+
+    expect(result).not.toHaveProperty('isError')
+
+    return result.structuredContent.messages.map((m) => m.index)
+  }
 
   expect(await indexes()).toEqual([0, 1, 2, 3, 4, 5])
   expect(await indexes()).toEqual([])

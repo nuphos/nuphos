@@ -223,7 +223,8 @@ export async function readChannelMessages(
         ...(uploads.length > 0 ? { uploads } : {}),
       }
     }),
-    upTo: last?.index,
+    // History has no place to move to: the next `before` is the first message's index.
+    ...(history ? {} : { upTo: last?.index }),
     // For history, whether older posts remain.
     more: docs.length > size,
     ...(channel.instructions

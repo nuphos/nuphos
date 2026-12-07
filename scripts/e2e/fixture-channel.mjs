@@ -47,6 +47,29 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
     for (const index of indexes(last)) seen.add(index)
     read += `\n${last}`
   }
+  // #6258: history reads earlier posts without moving the read place, so a plain read still comes back empty.
+  if (read.includes('E2E_HISTORY')) {
+    const steps = [
+      ['plain-again', {}],
+      ['limit', { limit: 2 }],
+      ['before', { limit: 2 }],
+      ['plain-last', {}],
+    ]
+    let oldest
+
+    for (const [step, args] of steps) {
+      const message = await call(sessionId, 'channel_read', {
+        label: 'Read history',
+        channelId,
+        ...args,
+        ...(step === 'before' ? { before: oldest } : {}),
+      })
+      const found = indexes(message.result?.content?.[0]?.text ?? '').map(Number)
+
+      if (step === 'limit') oldest = Math.min(...found)
+      log({ sessionId, event: 'channel-history', detail: JSON.stringify({ step, found }) })
+    }
+  }
   const marker = (read.match(MARKER) ?? []).at(-1) ?? 'E2E_DELIVERY:missing'
   const who = read.includes('E2E_WHO') ? ` from=${whoAsked(read, marker)}` : ''
 
