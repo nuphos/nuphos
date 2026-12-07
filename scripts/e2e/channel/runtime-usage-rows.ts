@@ -123,6 +123,7 @@ const scenario: Scenario = {
       // The composer chip, wide and narrow.
       const composer = page.locator('.composer-surface:visible').last()
       const week = composer.getByText('Week', { exact: true })
+      const session = composer.getByText('5h', { exact: true })
 
       await week.waitFor({ timeout: 30_000 })
       await page.mouse.move(0, 0)
@@ -133,7 +134,7 @@ const scenario: Scenario = {
       for (
         let width = (await page.evaluate(() => window.innerWidth)) - 80;
         width >= 480;
-        width -= 80
+        width -= 40
       ) {
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width,
@@ -141,9 +142,13 @@ const scenario: Scenario = {
           deviceScaleFactor: 0,
           mobile: false,
         })
-        if (!(await week.isVisible())) break
+        if (!(await session.isVisible())) break
       }
-      check('narrow chip drops the looser weekly window', !(await week.isVisible()), null)
+      check(
+        'a narrow chip keeps only the tighter weekly window',
+        !(await session.isVisible()) && (await week.isVisible()),
+        null,
+      )
       await page.waitForTimeout(300)
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-narrow-light.png` })
       await cdp.send('Emulation.clearDeviceMetricsOverride')
