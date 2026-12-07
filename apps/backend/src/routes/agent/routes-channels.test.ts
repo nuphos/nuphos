@@ -5,8 +5,10 @@ import { ObjectId } from 'mongodb'
 import { errorHandler } from '@/lib/errors'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import type * as agentDb from '@/lib/agent/db'
@@ -40,6 +42,28 @@ let woke: [string, string | undefined][] = []
 const channelChat = useChannelChat({
   wakeChannelAgents: async (channel, authorSessionId) => {
     woke.push([channel.sessionId, authorSessionId])
+  },
+})
+
+// Agents whose owner's turn is running, and what was steered into it.
+let running = new Set<string>()
+let steers: { sessionId: string; text: string; senderId?: string }[] = []
+
+useAgentRunStore({
+  getActiveAgentRunForSession: async (userId, sessionId) =>
+    running.has(sessionId)
+      ? { streamId: 's', startedAt: null, actorUserId: userId, runtimeOwned: false }
+      : null,
+})
+useSessionExecutionState({
+  steerConversationRuntime: async (conversation, steer) => {
+    steers.push({
+      sessionId: conversation.sessionId,
+      text: steer.text,
+      senderId: steer.metadata?.sender.id,
+    })
+
+    return steer.text
   },
 })
 
@@ -114,6 +138,8 @@ beforeEach(() => {
   token = undefined
   memory = portabilityDb()
   appended = []
+  running = new Set()
+  steers = []
 })
 
 describe('creating a channel', () => {
@@ -289,6 +315,52 @@ describe('agents in a channel', () => {
     expect((await agentConversations().findOne({ sessionId: channelId }))?.agentSessionIds).toEqual(
       [],
     )
+  })
+
+  // #6232: the channels that led its running turn are out of date, so the turn is told at once.
+  test('a Bot whose turn is running is told it joined, once', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('agent-a', OWNER)
+    running.add('agent-a')
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
+
+    expect(steers).toEqual([
+      {
+        sessionId: 'agent-a',
+        text: `You were added to a Nuphos channel (channelId ${channelId}). channel_post now reaches the people there.`,
+        senderId: 'nuphos:channel-membership',
+      },
+    ])
+  })
+
+  test('a Bot whose turn is running is told it left, once', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('agent-a', OWNER)
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
+    running.add('agent-a')
+    expect((await send('DELETE', `/conversations/${channelId}/agents/agent-a`)).status).toBe(204)
+    expect((await send('DELETE', `/conversations/${channelId}/agents/agent-a`)).status).toBe(204)
+
+    expect(steers).toEqual([
+      {
+        sessionId: 'agent-a',
+        text: `You were removed from a Nuphos channel (channelId ${channelId}). You can no longer read or post there.`,
+        senderId: 'nuphos:channel-membership',
+      },
+    ])
+  })
+
+  test('an idle Bot is not woken by joining or leaving: its next turn names its channels', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('agent-a', OWNER)
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
+    await send('DELETE', `/conversations/${channelId}/agents/agent-a`)
+
+    expect(steers).toEqual([])
   })
 
   test('removing needs a channel of the caller’s team', async () => {
