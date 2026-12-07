@@ -105,4 +105,8 @@
     <string name="chats_new_group_failed_title">ไม่สามารถสร้างแชทกลุ่มได้</string>
     <string name="chats_new_group_failed_body">%1$s ไม่มีสิ่งใดถูกสร้าง ชื่อและรายการที่เลือกยังคงอยู่ คุณจึงลองอีกครั้งได้</string>
     <string name="chats_new_group_partial">ไม่สามารถเพิ่มบางคนหรือบางบอทได้ เพิ่มได้จากสมาชิก</string>
+    <string name="chat_integration_pick_hint">เลือกบัญชีที่เชื่อมต่อแล้วเพื่อให้งานนี้ใช้งานได้</string>
+    <string name="chat_integration_owner_hint">เจ้าของงานเลือกข้อมูลรับรองสำหรับงานนี้ได้</string>
+    <string name="chat_integration_connect_hint_admin">ยังไม่ได้เชื่อมต่อบัญชีใช่ไหม เพิ่มได้ในตัวเชื่อมต่อ แล้วกลับมาเลือกที่นี่</string>
+    <string name="chat_integration_connect_hint_member">ยังไม่ได้เชื่อมต่อบัญชีใช่ไหม ขอให้ผู้ดูแลทีมเพิ่มในตัวเชื่อมต่อ แล้วกลับมาเลือกที่นี่</string>
 </resources>

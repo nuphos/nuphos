@@ -109,4 +109,8 @@
     <string name="chats_new_group_failed_title">Impossible de créer le chat de groupe</string>
     <string name="chats_new_group_failed_body">%1$s Rien n’a été créé ; votre nom et vos sélections sont conservés, vous pouvez donc réessayer.</string>
     <string name="chats_new_group_partial">Certaines personnes ou certains Bots n’ont pas pu être ajoutés. Ajoutez-les depuis Membres.</string>
+    <string name="chat_integration_pick_hint">Choisissez un compte connecté pour que cette tâche puisse l\'utiliser.</string>
+    <string name="chat_integration_owner_hint">Le propriétaire de la tâche peut choisir ses identifiants.</string>
+    <string name="chat_integration_connect_hint_admin">Compte pas encore connecté ? Ajoutez-le dans Connecteurs, puis revenez ici et choisissez-le.</string>
+    <string name="chat_integration_connect_hint_member">Compte pas encore connecté ? Demandez à un administrateur de l\'équipe de l\'ajouter dans Connecteurs, puis revenez ici et choisissez-le.</string>
 </resources>

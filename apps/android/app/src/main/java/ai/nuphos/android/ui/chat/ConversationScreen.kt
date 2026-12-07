@@ -359,6 +359,7 @@ fun ConversationScreen(
                                     alwaysTarget = it
                                 },
                                 onOpenTool = { toolDetail = it },
+                                onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } },
                                 onEditRejected = { editing = session.editRejected() },
                                 onSwitchRuntime = if (session.canManage) ({ showAgent = true }) else null,
                                 onOpenChannel = { channelId ->
@@ -608,6 +609,7 @@ private fun ChatRowView(
     onSwitchRuntime: (() -> Unit)? = null,
     onOpenChannel: ((String) -> Unit)? = null,
     onEditRejected: () -> Unit = {},
+    onOpenConnectors: (() -> Unit)? = null,
 ) {
     when (row) {
         is ChatRow.Timestamp -> Text(
@@ -636,6 +638,7 @@ private fun ChatRowView(
             val reference = ai.nuphos.android.model.ThreadReference.from(row.part)
             val card = remember(row.part) { ai.nuphos.android.model.ToolCard.from(row.part) }
             if (row.part.secretRequest != null) SecretCard(row.part, session.reply(after = row.messageId), session)
+            else if (row.part.isIntegrationRequest && !isAnswered(session.messages, row.part)) IntegrationCard(row.part, session, onOpenConnectors)
             else if (card != null) ToolCardView(card)
             else if (reference == null) ToolCallRow(row.part, row.canDecide, session, onOpenTool, onAlwaysAllow)
             else {

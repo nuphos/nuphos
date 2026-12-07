@@ -105,4 +105,8 @@
     <string name="chats_new_group_failed_title">Tidak dapat membuat obrolan grup</string>
     <string name="chats_new_group_failed_body">%1$s Tidak ada yang dibuat; nama dan pilihan Anda tetap disimpan, jadi Anda bisa mencoba lagi.</string>
     <string name="chats_new_group_partial">Beberapa orang atau Bot tidak dapat ditambahkan. Tambahkan dari Anggota.</string>
+    <string name="chat_integration_pick_hint">Pilih akun yang terhubung agar tugas ini dapat menggunakannya.</string>
+    <string name="chat_integration_owner_hint">Pemilik tugas dapat memilih kredensial untuk tugas ini.</string>
+    <string name="chat_integration_connect_hint_admin">Akun belum terhubung? Tambahkan di Konektor, lalu kembali ke sini dan pilih.</string>
+    <string name="chat_integration_connect_hint_member">Akun belum terhubung? Minta administrator tim menambahkannya di Konektor, lalu kembali ke sini dan pilih.</string>
 </resources>

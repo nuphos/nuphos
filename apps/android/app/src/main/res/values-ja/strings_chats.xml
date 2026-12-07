@@ -105,4 +105,8 @@
     <string name="chats_new_group_failed_title">グループチャットを作成できませんでした</string>
     <string name="chats_new_group_failed_body">%1$s 何も作成されていません。名前と選択内容は残っているので、もう一度お試しください。</string>
     <string name="chats_new_group_partial">一部の人またはボットを追加できませんでした。「メンバー」から追加してください。</string>
+    <string name="chat_integration_pick_hint">接続済みのアカウントを選ぶと、このタスクで使えるようになります。</string>
+    <string name="chat_integration_owner_hint">このタスクの認証情報は、タスクの所有者が選べます。</string>
+    <string name="chat_integration_connect_hint_admin">アカウントがまだ接続されていませんか？コネクタで追加してから、ここに戻って選んでください。</string>
+    <string name="chat_integration_connect_hint_member">アカウントがまだ接続されていませんか？チームの管理者にコネクタで追加してもらい、ここに戻って選んでください。</string>
 </resources>

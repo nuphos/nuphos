@@ -105,4 +105,8 @@
     <string name="chats_new_group_failed_title">無法建立群組聊天</string>
     <string name="chats_new_group_failed_body">%1$s 沒有建立任何內容；你的名稱和選擇都已保留，可以再試一次。</string>
     <string name="chats_new_group_partial">部分人員或 Bot 未能加入。請在「成員」中加入。</string>
+    <string name="chat_integration_pick_hint">選擇一個已連接的帳號，讓這個任務可以使用它。</string>
+    <string name="chat_integration_owner_hint">任務擁有者可以為此任務選擇憑證。</string>
+    <string name="chat_integration_connect_hint_admin">帳號還沒連接？請先在連接器中新增，再回到這裡選擇。</string>
+    <string name="chat_integration_connect_hint_member">帳號還沒連接？請團隊管理員在連接器中新增，再回到這裡選擇。</string>
 </resources>
