@@ -16,6 +16,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
@@ -281,11 +282,15 @@ class ConversationLinksFixtureDeviceTest {
         else compose.onNodeWithContentDescription("Back").performClick()
         awaitText("Fixture first")
         if (wide) awaitText("Start a new task")
+        // A new task is written in its own sheet.
+        compose.onNodeWithTag("new-task-open").performClick()
         compose.onNode(hasSetTextAction()).performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("Synthetic new draft")
         snapshot("new-chat")
         recreate()
         awaitText("Synthetic new draft")
+        // The sheet covers the history; closing it keeps the draft.
+        compose.onNodeWithTag("new-task-cancel").performClick()
         compose.onNodeWithText("Fixture second").performClick()
         awaitText("Fixture content: second-fixture-chat")
         recreate()
