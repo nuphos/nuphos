@@ -90,7 +90,40 @@ const scenario: Scenario = {
       await details.screenshot({ path: `${artifacts}/usage-rows-bot-details-light.png` })
       await setBotDetails(page, false)
 
-      // The composer chip in the Bot's chat, which is wider than the new-task composer.
+      // The runtime menu: the computer's submenu.
+      await newTask(page)
+      await page.getByRole('button', { name: /^Runtime:/ }).click()
+      const row = page
+        .getByRole('menu')
+        .getByRole('menuitem')
+        .filter({ hasText: COMPUTER })
+        .and(page.locator('[aria-haspopup="menu"]'))
+        .first()
+
+      await row.hover()
+      const submenu = page.locator('[role="menu"][data-nested][data-open]').last()
+
+      await submenu.getByText('Claude Code').first().waitFor({ timeout: 30_000 })
+      await submenu.getByText('Grok').first().waitFor({ timeout: 30_000 })
+      await page.waitForTimeout(800)
+      const text = (await submenu.textContent()) ?? ''
+      const box = await submenu.boundingBox()
+
+      check('Claude Code: 5h 100%, Week 18%', /5h.*100%.*Week.*18%/u.test(text), text)
+      check('Codex: 5h 62%, Week 0%', /5h.*62%.*Week.*0%/u.test(text), text)
+      check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
+      check('Antigravity says it reports no usage', /Usage not reported/u.test(text), text)
+      check('Grok: Month 55%', /Month.*55%/u.test(text), text)
+      check('the Opus window stays out of the lines', !/12%/u.test(text), text)
+      const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
+
+      check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
+      check('the submenu keeps its width', Math.round(box?.width ?? 0) === 288, box)
+      await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
+
+      await pickInRow(page, COMPUTER, /^Claude Code/)
+
+      // The composer chip.
       const composer = page.locator('.composer-surface:visible').last()
       const week = composer.getByText('Week', { exact: true })
       const session = composer.getByText('5h', { exact: true })
@@ -152,37 +185,6 @@ const scenario: Scenario = {
         await composer.textContent(),
       )
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-exhausted-light.png` })
-
-      // The runtime menu: the computer's submenu.
-      await newTask(page)
-      await page.getByRole('button', { name: /^Runtime:/ }).click()
-      const row = page
-        .getByRole('menu')
-        .getByRole('menuitem')
-        .filter({ hasText: COMPUTER })
-        .and(page.locator('[aria-haspopup="menu"]'))
-        .first()
-
-      await row.hover()
-      const submenu = page.locator('[role="menu"][data-nested][data-open]').last()
-
-      await submenu.getByText('Claude Code').first().waitFor({ timeout: 30_000 })
-      await submenu.getByText('Grok').first().waitFor({ timeout: 30_000 })
-      await page.waitForTimeout(800)
-      const text = (await submenu.textContent()) ?? ''
-      const box = await submenu.boundingBox()
-
-      check('Claude Code: 5h 100%, Week 18%', /5h.*100%.*Week.*18%/u.test(text), text)
-      check('Codex: 5h 62%, Week 0%', /5h.*62%.*Week.*0%/u.test(text), text)
-      check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
-      check('Antigravity says it reports no usage', /Usage not reported/u.test(text), text)
-      check('Grok: Month 55%', /Month.*55%/u.test(text), text)
-      check('the Opus window stays out of the lines', !/12%/u.test(text), text)
-      const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
-
-      check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
-      check('the submenu keeps its width', Math.round(box?.width ?? 0) === 288, box)
-      await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
     } finally {
       forget()
     }
