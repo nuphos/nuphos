@@ -737,15 +737,18 @@ fun ChatComposer(
                         )
                         if (!followsBot) {
                             FilterChip(
-                                selected = !resolvedSelection.isEmpty,
+                                selected = !resolvedSelection.isEmpty || resolvedSelection.allCredentials,
                                 onClick = { showIam = true },
-                                label = { Text(if (resolvedSelection.isEmpty) stringResource(R.string.composer_credentials) else stringResource(R.string.composer_credentials_count, resolvedSelection.count)) },
+                                // All reads as such, as on iOS (#6101).
+                                label = { Text(if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
+                                    else if (resolvedSelection.isEmpty) stringResource(R.string.composer_credentials) else stringResource(R.string.composer_credentials_count, resolvedSelection.count)) },
                                 leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(16.dp)) },
                             )
                             FilterChip(
-                                selected = resolvedSelection.ids["deviceIds"].orEmpty().isNotEmpty(),
+                                selected = resolvedSelection.ids["deviceIds"].orEmpty().isNotEmpty() || resolvedSelection.allDevices,
                                 onClick = { showComputers = true },
-                                label = { Text(resolvedSelection.ids["deviceIds"].orEmpty().size.takeIf { it > 0 }?.let { stringResource(R.string.composer_computers_count, it) } ?: stringResource(R.string.composer_computers)) },
+                                label = { Text(if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
+                                    else resolvedSelection.ids["deviceIds"].orEmpty().size.takeIf { it > 0 }?.let { stringResource(R.string.composer_computers_count, it) } ?: stringResource(R.string.composer_computers)) },
                                 leadingIcon = { Icon(Icons.Outlined.Computer, null, Modifier.size(16.dp)) },
                             )
                             FilterChip(

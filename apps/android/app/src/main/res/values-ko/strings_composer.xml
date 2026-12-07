@@ -38,6 +38,10 @@
     <string name="composer_open_file_failed">선택한 파일을 열 수 없습니다.</string>
     <string name="composer_clear_all">모두 해제</string>
     <string name="composer_select_all">모두 선택</string>
+    <string name="composer_all_credentials">모든 자격 증명</string>
+    <string name="composer_all_computers">모든 컴퓨터</string>
+    <string name="composer_all_credentials_footer">나중에 추가되는 자격 증명도 포함합니다.</string>
+    <string name="composer_all_computers_footer">나중에 추가되는 컴퓨터도 포함합니다.</string>
     <string name="composer_choose_computers">컴퓨터 선택</string>
     <string name="composer_clear">지우기</string>
     <string name="composer_retry">다시 시도</string>

@@ -38,6 +38,10 @@
     <string name="composer_open_file_failed">No se pudo abrir el archivo seleccionado.</string>
     <string name="composer_clear_all">Borrar todo</string>
     <string name="composer_select_all">Seleccionar todo</string>
+    <string name="composer_all_credentials">Todas las credenciales</string>
+    <string name="composer_all_computers">Todas las computadoras</string>
+    <string name="composer_all_credentials_footer">Incluye las credenciales que se añadan después.</string>
+    <string name="composer_all_computers_footer">Incluye las computadoras que se añadan después.</string>
     <string name="composer_choose_computers">Elegir computadoras</string>
     <string name="composer_clear">Borrar</string>
     <string name="composer_retry">Reintentar</string>

@@ -38,6 +38,10 @@
     <string name="composer_open_file_failed">เปิดไฟล์ที่เลือกไม่ได้</string>
     <string name="composer_clear_all">ล้างทั้งหมด</string>
     <string name="composer_select_all">เลือกทั้งหมด</string>
+    <string name="composer_all_credentials">ข้อมูลรับรองทั้งหมด</string>
+    <string name="composer_all_computers">คอมพิวเตอร์ทั้งหมด</string>
+    <string name="composer_all_credentials_footer">รวมข้อมูลรับรองที่เพิ่มภายหลัง</string>
+    <string name="composer_all_computers_footer">รวมคอมพิวเตอร์ที่เพิ่มภายหลัง</string>
     <string name="composer_choose_computers">เลือกคอมพิวเตอร์</string>
     <string name="composer_clear">ล้าง</string>
     <string name="composer_retry">ลองอีกครั้ง</string>

@@ -38,6 +38,10 @@
     <string name="composer_open_file_failed">无法打开所选文件。</string>
     <string name="composer_clear_all">全部清除</string>
     <string name="composer_select_all">全选</string>
+    <string name="composer_all_credentials">全部凭据</string>
+    <string name="composer_all_computers">全部电脑</string>
+    <string name="composer_all_credentials_footer">包含之后新增的凭据。</string>
+    <string name="composer_all_computers_footer">包含之后新增的电脑。</string>
     <string name="composer_choose_computers">选择电脑</string>
     <string name="composer_clear">清除</string>
     <string name="composer_retry">重试</string>
