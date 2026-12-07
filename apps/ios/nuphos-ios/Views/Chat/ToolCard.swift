@@ -7,6 +7,14 @@ struct ToolCardView: View {
     let onOpen: () -> Void
 
     var body: some View {
+        if case .settingsChange(_, let changes) = card {
+            SettingsChangeCard(changes: changes)
+        } else {
+            openable
+        }
+    }
+
+    private var openable: some View {
         Button(action: onOpen) {
             Group {
             switch card {
@@ -35,6 +43,8 @@ struct ToolCardView: View {
                     ChartBody(chart: chart).frame(height: 180)
                 }
                 .padding(16)
+            case .settingsChange:
+                EmptyView()
             }
             }
             .background(Theme.raised, in: RoundedRectangle(cornerRadius: 12))
@@ -98,6 +108,7 @@ struct ToolCardPanel: View {
         switch card {
         case .artifact(_, let title, _, _): title
         case .chart(_, let chart): chart.title
+        case .settingsChange: ""
         }
     }
 
@@ -114,6 +125,8 @@ struct ToolCardPanel: View {
             ScrollView([.vertical, .horizontal]) {
                 Text(content).font(.system(.footnote, design: .monospaced)).textSelection(.enabled).padding(16)
             }
+        case .settingsChange:
+            EmptyView()
         case .chart(_, let chart):
             VStack(alignment: .leading, spacing: 12) {
                 if let description = chart.description { Text(description).font(.subheadline).foregroundStyle(Theme.muted) }

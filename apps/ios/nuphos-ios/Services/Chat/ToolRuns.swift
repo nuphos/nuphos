@@ -68,12 +68,21 @@ enum ToolRuns {
     }
 }
 
-/// What `render_artifact` and `render_chart` made, shown as a card in the chat as on the
+/// What `render_artifact`, `render_chart` and a Bot's `update_self` made, shown as a card in the chat as on the
 /// desktop. Opening one fills the screen, the phone's side panel. A call that errored or
 /// whose payload does not parse stays a tool row.
 enum ToolCard: Equatable, Sendable, Identifiable {
     case artifact(id: String, title: String, kind: String, content: String)
     case chart(id: String, chart: Chart)
+    case settingsChange(id: String, changes: [SettingsChange])
+
+    /// One field a Bot changed about itself in a call.
+    struct SettingsChange: Equatable, Sendable {
+        enum Field: String, CaseIterable, Sendable { case name, avatar, instructions }
+        var field: Field
+        var from: String
+        var to: String
+    }
 
     struct Chart: Equatable, Sendable {
         var type: String
@@ -91,12 +100,16 @@ enum ToolCard: Equatable, Sendable, Identifiable {
 
     var id: String {
         switch self {
-        case .artifact(let id, _, _, _), .chart(let id, _): id
+        case .artifact(let id, _, _, _), .chart(let id, _), .settingsChange(let id, _): id
         }
     }
 
     init?(_ part: ChatPart.ToolPart) {
         guard part.state != .outputError else { return nil }
+        if let changes = Self.settingsChanges(part) {
+            self = .settingsChange(id: part.toolCallId, changes: changes)
+            return
+        }
         switch part.toolName {
         case "render_artifact":
             guard let input = part.input, let title = input["title"]?.stringValue,
@@ -118,5 +131,28 @@ enum ToolCard: Equatable, Sendable, Identifiable {
         default:
             return nil
         }
+    }
+
+    private static let updateSelf = /(^|__|: )update_self$/
+
+    /// The result arrives as an object, as JSON text, or as MCP text content.
+    private static func result(_ output: JSONValue?) -> JSONValue? {
+        switch output {
+        case .string(let text): (try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))).flatMap { result($0) }
+        case .array(let items):
+            items.first { $0["type"]?.stringValue == "text" }.flatMap { $0["text"] }.flatMap { result($0) }
+        default: output
+        }
+    }
+
+    /// What a Bot changed about itself in this call, field by field; nil when the call changed nothing.
+    private static func settingsChanges(_ part: ChatPart.ToolPart) -> [SettingsChange]? {
+        guard part.state == .outputAvailable, part.toolName.contains(updateSelf),
+              let changes = result(part.output)?["changes"]?.objectValue else { return nil }
+        let list = SettingsChange.Field.allCases.compactMap { field -> SettingsChange? in
+            guard let from = changes[field.rawValue]?["from"]?.stringValue, let to = changes[field.rawValue]?["to"]?.stringValue else { return nil }
+            return SettingsChange(field: field, from: from, to: to)
+        }
+        return list.isEmpty ? nil : list
     }
 }
