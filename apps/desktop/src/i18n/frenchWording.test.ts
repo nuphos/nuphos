@@ -45,3 +45,46 @@ test('"Answer {n} more" reads "Encore {n} à répondre" on Android too', () => {
   assert.ok(items.length > 0)
   for (const item of items) assert.equal(item, 'Encore %1$d à répondre')
 })
+
+test('sentences name the Runtimes page by its French title', () => {
+  const page = `la page ${desktop.Runtimes}`
+
+  for (const key of [
+    'The computer could not start. Delete it on the Runtimes page and try again.',
+    'The computer has not started after 5 minutes. Delete it on the Runtimes page and try again.',
+  ]) {
+    assert.ok(desktop[key]?.includes(page), key)
+    assert.ok(iosFr(key)?.includes(page), key)
+  }
+  for (const key of [
+    'You can connect more runtimes later on the Runtimes page.',
+    'You can manage runtimes any time on the Runtimes page.',
+  ]) {
+    assert.ok(desktop[key]?.includes(page), key)
+  }
+  assert.ok(
+    desktop[
+      'Or use your own gateway or a compatible API. You can change this later in Runtime details.'
+    ]?.includes(desktop['Runtime details']),
+  )
+})
+
+test('a runtime is an "environnement d’exécution" in Desktop sentences', () => {
+  for (const key of [
+    'Install this runtime to get started',
+    'Local runtime detection is unavailable',
+    'Local runtimes are disabled in development builds connected to Nuphos Cloud. This keeps the installed app’s connection active. You can continue to preview onboarding.',
+    'No fallback runtime could take over',
+    'No matching runtimes.',
+    'No other runtime can take over.',
+    'Runtime setup skipped',
+    '{item} is no longer shared with {computer}, so this runtime can’t sign in. Choose another token or sign in with Claude.',
+  ]) {
+    assert.match(desktop[key] ?? '', /environnements? d’exécution/, key)
+    assert.doesNotMatch(desktop[key] ?? '', /runtime/i, key)
+  }
+})
+
+test('French apostrophes are typographic', () => {
+  assert.equal(desktop['Could not save reaction'], 'Impossible d’enregistrer la réaction')
+})
