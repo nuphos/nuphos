@@ -78,7 +78,7 @@ private fun InstructionsChange(change: ToolCard.SettingsChange.Change) {
             val removed = stringResource(R.string.settings_changed_removed)
             val added = stringResource(R.string.settings_changed_added)
             Column(Modifier.horizontalScroll(rememberScrollState()).testTag("settings-change-diff")) {
-                DiffLine.between(change.from, change.to).forEach { line ->
+                remember(change) { DiffLine.between(change.from, change.to) }.forEach { line ->
                     val (gutter, spoken, tint) = when (line.kind) {
                         DiffLine.Kind.Removed -> Triple("−", removed, MaterialTheme.colorScheme.error)
                         DiffLine.Kind.Added -> Triple("+", added, MaterialTheme.colorScheme.primary)
