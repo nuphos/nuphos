@@ -241,9 +241,8 @@ export async function listTransferGroups(
 // Download groups a conversation pushed after `since`, with presigned GET
 // URLs already minted for their ready files. Used to mirror agent-produced
 // files into chat surfaces (e.g. Slack thread attachments) right after a turn
-// finishes. Unlike listTransferGroups this is not scoped to one userId: a
-// synthetic turn (plan approval) pushes with the approver's token, not the
-// session owner's.
+// finishes. A synthetic turn (plan approval) pushes with the approver's token,
+// not the session owner's.
 export async function listSessionDownloadsSince(args: {
   teamId: ObjectId
   sessionId: string
