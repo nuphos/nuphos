@@ -2,7 +2,7 @@ import XCTest
 
 /// Offline integration request in an ordinary conversation, using only synthetic accounts.
 final class IntegrationQuestionUITests: XCTestCase {
-    private func launch(accounts: [[String: Any]]) throws -> XCUIApplication {
+    private func launch(accounts: [[String: Any]], input: [String: Any] = ["providers": ["trello"]]) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/push-responses.json")
@@ -14,8 +14,8 @@ final class IntegrationQuestionUITests: XCTestCase {
         body["credentialAccess"] = ["trelloIntegrationIds": []]
         body["messages"] = [["id": "integration", "role": "assistant", "parts": [[
             "type": "dynamic-tool", "toolCallId": "ask-trello", "toolName": "request_user_decision",
-            "state": "output-available", "input": ["label": "Request a Trello connection", "category": "integration", "providers": ["trello"],
-                "question": "Connect Trello for this conversation?"], "output": ["requestId": "ask-trello"]
+            "state": "output-available", "input": input.merging(["label": "Request a connection", "category": "integration",
+                "question": "Connect Trello for this conversation?"]) { $1 }, "output": ["requestId": "ask-trello"]
         ]]]]
         conversation["body"] = body
         responses["GET /agent/conversations/push-a"] = conversation
@@ -52,7 +52,8 @@ final class IntegrationQuestionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["integration.account.team-trello"].exists)
         XCTAssertFalse(first.isSelected)
         first.tap()
-        XCTAssertTrue(NSPredicate(format: "isSelected == true").evaluate(with: first) || first.isSelected)
+        expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: first)
+        waitForExpectations(timeout: 10)
         shoot(app, "Integration question · accounts · light")
         app.buttons["integration.openConnectors"].tap()
         let connectors = app.navigationBars["Connectors"]
@@ -75,5 +76,16 @@ final class IntegrationQuestionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["integration.openConnectors"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "integration.account.")).firstMatch.exists)
         shoot(app, "Integration question · no accounts · light")
+    }
+
+    func testOwnCredentialsOnlyQuestionStillOffersConnectors() throws {
+        continueAfterFailure = false
+        let app = try launch(accounts: [["integrationId": "preview-trello", "label": "Preview Trello", "username": "preview"]],
+                             input: ["credentials": [["provider": "personal", "id": "gmail"]]])
+        let open = app.buttons["integration.openConnectors"]
+        XCTAssertTrue(open.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "integration.account.")).firstMatch.exists)
+        open.tap()
+        XCTAssertTrue(app.navigationBars["Connectors"].waitForExistence(timeout: 30))
     }
 }

@@ -14,9 +14,11 @@ struct IntegrationActions: View {
         }
     }
 
-    /// The accounts of this kind the member can use here, as the credential picker lists them.
+    /// What answers a question asking for this provider, as the credential picker lists it: an
+    /// account of that kind, or the member's own credential of that name.
     private func accounts(of provider: CredentialCatalog.Provider) -> [CredentialCatalog.Item] {
-        store.credentialCatalog?.sections.first { $0.provider.id == provider.id }?.items ?? []
+        let names = CredentialCatalog.connectKeys.filter { $0.value == provider.selectionKey }.map(\.key)
+        return store.credentialCatalog?.answering(names).allItems ?? []
     }
 
     private var selection: CredentialSelection {
@@ -65,12 +67,11 @@ struct IntegrationActions: View {
         .accessibilityIdentifier("integration.account.\(item.id)")
     }
 
-    private func connect(_ provider: CredentialCatalog.Provider) -> some View {
+    private func connect(_ name: String, logo: String?) -> some View {
         let admin = store.selectedTeam?.isAdministrator == true
-        let name = accounts(of: provider).isEmpty ? String(localized: "Connect \(provider.title)") : String(localized: "Connect another \(provider.title) account")
         return Button { showingConnectors = true } label: {
             HStack(spacing: 12) {
-                tile(accounts(of: provider).isEmpty ? provider.logo : nil)
+                tile(logo)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
                     if !admin { Text("A team administrator adds it in Connectors").font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1) }
@@ -105,12 +106,24 @@ struct IntegrationActions: View {
                     account(item)
                 }
                 divider()
-                connect(provider)
+                if accounts(of: provider).isEmpty {
+                    connect(String(localized: "Connect \(provider.title)"), logo: provider.logo)
+                } else {
+                    connect(String(localized: "Connect another \(provider.title) account"), logo: nil)
+                }
+            }
+            // A question naming only the member's own credentials has no provider to list.
+            if providers.isEmpty {
+                divider()
+                connect(String(localized: "Open Connectors"), logo: nil)
             }
             if !session.ownsChat && providers.contains(where: { !accounts(of: $0).isEmpty }) {
                 Text("The task owner can choose credentials for this task.")
                     .font(Theme.Text.caption).foregroundStyle(Theme.muted)
                     .padding(.horizontal, 16).padding(.vertical, 10)
+            }
+            if store.credentialCatalog == nil, let error = store.credentialCatalogError {
+                Text(error).font(Theme.Text.caption).foregroundStyle(.red).padding(.horizontal, 16).padding(.bottom, 10)
             }
             if let error = session.error {
                 Text(error).font(Theme.Text.caption).foregroundStyle(.red).padding(.horizontal, 16).padding(.bottom, 10)
@@ -118,8 +131,8 @@ struct IntegrationActions: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .raisedCard()
-        .task { await store.loadCredentialOptions() }
-        .sheet(isPresented: $showingConnectors) {
+        .task { await store.loadCredentialOptions(force: true) }
+        .sheet(isPresented: $showingConnectors, onDismiss: { Task { await store.loadCredentialOptions(force: true) } }) {
             NavigationStack {
                 ConnectorsPage()
                     .navigationTitle("Connectors")
