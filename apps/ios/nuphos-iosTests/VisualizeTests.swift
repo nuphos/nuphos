@@ -28,6 +28,8 @@ enum VisualizeTests {
         #expect(Visualize.clampHeight(1) == Visualize.minHeight)
         #expect(Visualize.clampHeight(300) == 300)
         #expect(Visualize.clampHeight(5000) == Visualize.maxHeight)
+        #expect(Visualize.clampHeight(.nan) == Visualize.minHeight)
+        #expect(Visualize.clampHeight(.infinity) == Visualize.minHeight)
     }
 
     private static func acceptsOnlyShortPromptsAndWebLinks() {
@@ -50,6 +52,10 @@ enum VisualizeTests {
             "<html><body>MARK</body></html>",
             "<!DOCTYPE html><html><head></head><body>MARK</body></html>",
             "<html><head><title>t</title></head><body>MARK</body></html>",
+            "<html a='>'><body>MARK</body></html>",
+            "<html><head a='>'><title>t</title></head><body>MARK</body></html>",
+            "<!--><body>MARK</body>",
+            "<!----><script>MARK</script>",
         ] {
             let document = Visualize.document(page, dark: false)
             let csp = document.range(of: "Content-Security-Policy")

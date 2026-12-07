@@ -36,7 +36,7 @@ enum Visualize {
             && code.count <= htmlMax
     }
 
-    static func clampHeight(_ height: Double) -> Double { min(max(height, minHeight), maxHeight) }
+    static func clampHeight(_ height: Double) -> Double { height.isFinite ? min(max(height, minHeight), maxHeight) : minHeight }
 
     /// A prompt the page may put in the composer: trimmed, 1 to `promptMax` characters.
     static func acceptPrompt(_ text: String?) -> String? {
@@ -49,31 +49,6 @@ enum Visualize {
         guard let url, url.count <= linkMax, let match = url.range(of: "^(https?://|mailto:)", options: [.regularExpression, .caseInsensitive]),
               match.lowerBound == url.startIndex else { return nil }
         return URL(string: url)
-    }
-
-    // Only what may come before a document's content: blanks, comments, the doctype and the opening
-    // <html> and <head> tags. A "<head>" further in (in a comment or a script string) is the page's text.
-    private static let gap = #"(?:\s|<!--[\s\S]*?-->)*"#
-    private static let prologue = try! NSRegularExpression(
-        pattern: "^\(gap)(<!doctype[^>]*>)?\(gap)(<html(?:\\s[^>]*)?>)?\(gap)(<head(?:\\s[^>]*)?>)?",
-        options: [.caseInsensitive]
-    )
-
-    /// `html` with `head` ahead of everything the page loads.
-    static func withHead(_ html: String, head: String) -> String {
-        let ns = html as NSString
-        guard let match = prologue.firstMatch(in: html, range: NSRange(location: 0, length: ns.length)) else { return wrap(html, head) }
-        let opening = ns.substring(with: match.range)
-        let rest = ns.substring(from: match.range.length)
-        func found(_ group: Int) -> Bool { match.range(at: group).location != NSNotFound }
-        if found(3) { return opening + head + rest }
-        if found(1) || found(2) { return opening + "<head>" + head + "</head>" + rest }
-        return wrap(html, head)
-    }
-
-    /// A fragment gets a document, so it renders in standards mode.
-    private static func wrap(_ html: String, _ head: String) -> String {
-        "<!doctype html><html><head>\(head)</head><body>\(html)</body></html>"
     }
 
     private static let cssName = try! NSRegularExpression(pattern: #"^--[\w-]+$"#)
@@ -142,14 +117,17 @@ enum Visualize {
     })();
     """
 
-    /// The page's document: `html` with the CSP, theme and bridge first in its head.
+    /// The page's document: our head (CSP, theme, bridge) always comes first, then the page as the body's
+    /// content. The parser merges a page's own doctype, html and head tags, so nothing the page writes
+    /// can come before the CSP.
     static func document(_ html: String, dark: Bool) -> String {
-        withHead(html, head:
-            "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">"
+        "<!doctype html><html><head>"
+            + "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">"
             + "<meta http-equiv=\"Content-Security-Policy\" content=\"\(csp)\">"
             + "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             + themeStyle(dark: dark, vars: vars(dark: dark))
-            + "<script>\(bridge.replacingOccurrences(of: "__THEME__", with: dark ? "dark" : "light"))</script>")
+            + "<script>\(bridge.replacingOccurrences(of: "__THEME__", with: dark ? "dark" : "light"))</script></head>"
+            + html
     }
 
     /// What the running page is told when the app's theme changes.
