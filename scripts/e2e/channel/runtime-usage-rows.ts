@@ -147,6 +147,13 @@ const scenario: Scenario = {
           .filter((el) => el instanceof HTMLElement)
           .map((el) => el.scrollWidth > el.clientWidth)
       })
+      const sizes = await composer.evaluate((root) => ({
+        composer: root.clientWidth,
+        font: getComputedStyle(root).fontFamily,
+        cells: [
+          ...root.querySelectorAll('[data-model-chip] span, button[aria-label^="Runtime:"] span'),
+        ].map((el) => `${el.textContent}:${el.scrollWidth}/${el.clientWidth}`),
+      }))
       const chipGauge = await composer.getByRole('progressbar').first().boundingBox()
 
       check('hero: only the tightest window shows', !(await session.isVisible()), null)
@@ -154,7 +161,7 @@ const scenario: Scenario = {
       check(
         'hero: the runtime name and the model are not cut',
         cut.length >= 3 && !cut.some(Boolean),
-        cut,
+        { cut, sizes },
       )
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-hero-light.png` })
       await composer.getByRole('progressbar').first().hover()
