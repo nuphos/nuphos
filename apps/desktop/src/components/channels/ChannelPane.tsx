@@ -261,7 +261,7 @@ export function ChannelPane({
                 mentionScope={{
                   teamId,
                   sessionId: channelId,
-                  only: { agentIds: agents.map((agent) => agent.sessionId), selfId: user.id },
+                  only: { agents, selfId: user.id },
                 }}
                 placeholder={t('Message {name}', { name: title })}
                 runtimeControl={controls.runtimeControl}

@@ -22,6 +22,7 @@ import './agent/routes-plans'
 import './agent/routes-auto-mode'
 import './agent/routes-devices'
 import './agent/routes-device-runtime'
+import './agent/routes-group-photo'
 
 import { agent } from './agent/router'
 import { channelRoutes } from './agent/routes-channels'

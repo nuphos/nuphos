@@ -1,5 +1,5 @@
 // The one place that names the dev stack's compose project and files, for the
-// launcher and for `bun run dev:stop | dev:reset | dev:logs | dev:ps | dev:runtime-password`.
+// launcher and for `bun run dev:stop | dev:reset | dev:logs | dev:ps | dev:join`.
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -54,22 +54,31 @@ export function createStackEnv(running: S3Keys | null): void {
   writeFileSync(COMPOSE_ENV, text, { mode: 0o600, flag: 'wx' })
 }
 
-export const RUNTIME_PASSWORD_ARGS = [
-  'exec',
-  '-T',
-  'runtime',
-  'cat',
-  '/home/node/.nuphos-runtime/auth-key',
-]
+/** What the runtime container dials to join a backend running on the host. */
+export const hostBackendUrl = (port: number) => `http://host.docker.internal:${String(port)}`
+
+/** Sets each KEY in an env file's text, replacing its line when there is one. */
+export function withEnv(text: string, entries: Record<string, string>): string {
+  let out = text.endsWith('\n') || text === '' ? text : `${text}\n`
+
+  for (const [key, value] of Object.entries(entries)) {
+    const line = new RegExp(`^${key}=.*$`, 'm')
+
+    out = line.test(out) ? out.replace(line, () => `${key}=${value}`) : `${out}${key}=${value}\n`
+  }
+
+  return out
+}
 
 export type StackCommand =
   | { kind: 'run'; args: string[] }
   | { kind: 'reset'; confirmed: boolean }
   | { kind: 'instances'; remove: string | null }
+  | { kind: 'join'; token: string; port: number | null }
   | { kind: 'usage' }
 
 export const STACK_USAGE =
-  'usage: bun run dev:stop | dev:reset [--yes] | dev:logs [service] | dev:ps | dev:login | dev:runtime-password | dev:instances [rm <name>]'
+  'usage: bun run dev:stop | dev:reset [--yes] | dev:logs [service] | dev:ps | dev:login | dev:join <token> [backend-port] | dev:instances [rm <name>]'
 
 export function parseStackCommand(argv: readonly string[]): StackCommand {
   const [command, ...rest] = argv
@@ -83,8 +92,13 @@ export function parseStackCommand(argv: readonly string[]): StackCommand {
       return { kind: 'run', args: ['exec', 'runtime', 'claude', 'auth', 'login'] }
     case 'logs':
       return { kind: 'run', args: ['logs', '-f', '--tail', '200', ...rest] }
-    case 'runtime-password':
-      return { kind: 'run', args: RUNTIME_PASSWORD_ARGS }
+    case 'join': {
+      const port = rest[1] === undefined ? null : Number(rest[1])
+
+      return rest[0] && rest.length <= 2 && (port === null || Number.isInteger(port))
+        ? { kind: 'join', token: rest[0], port }
+        : { kind: 'usage' }
+    }
     case 'reset':
       return { kind: 'reset', confirmed: rest.includes('--yes') || rest.includes('-y') }
     case 'instances':

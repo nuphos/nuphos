@@ -80,8 +80,24 @@ class LoginError extends Error {}
 const restore = (file, before) =>
   Object.keys(before).length ? writeJson(file, before) : rmSync(file, { force: true })
 
+const NETWORK_ENV = [
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'ALL_PROXY',
+  'NO_PROXY',
+  'https_proxy',
+  'http_proxy',
+  'all_proxy',
+  'no_proxy',
+]
+
 // Not the gateway's environment: no transport keys or session tokens.
 const piEnv = (agentDir) => ({
+  ...Object.fromEntries(
+    NETWORK_ENV.flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
+  ),
   HOME,
   USERPROFILE: HOME,
   PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
@@ -127,13 +143,16 @@ export function listedModels(output, provider) {
 export async function piAccountLogin(provider, agentDir, { emit, answer }) {
   const command = [PI, 'auth', 'login', provider, '--no-browser']
   const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`
-  const child = spawn(
-    'script',
+  // BSD `script` fails on a stdin that is a socket, which is what Node's pipe is on macOS.
+  // The pipe `<(cat)` makes is one it accepts, and zsh does not wait for the `cat`.
+  const [file, args] =
     process.platform === 'darwin'
-      ? ['-q', '/dev/null', ...command]
-      : ['-qfec', command.map(quote).join(' '), '/dev/null'],
-    { env: { ...piEnv(agentDir), TERM: 'dumb' }, stdio: ['pipe', 'pipe', 'ignore'] },
-  )
+      ? ['/bin/zsh', ['-fc', 'script -q /dev/null "$@" < <(cat)', 'zsh', ...command]]
+      : ['script', ['-qfec', command.map(quote).join(' '), '/dev/null']]
+  const child = spawn(file, args, {
+    env: { ...piEnv(agentDir), TERM: 'dumb' },
+    stdio: ['pipe', 'pipe', 'ignore'],
+  })
   const stop = () => child.kill('SIGKILL')
   process.once('exit', stop)
   child.stdin.on('error', stop)
@@ -166,6 +185,8 @@ export async function piAccountLogin(provider, agentDir, { emit, answer }) {
   })
   const code = await exited
   process.off('exit', stop)
+  // Ends the `cat` on macOS.
+  child.stdin.destroy()
   if (code !== 0) throw new LoginError('Account sign-in failed')
 }
 

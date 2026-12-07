@@ -8,6 +8,8 @@ enum MarkdownImages {
     enum Segment: Equatable {
         case markdown(String)
         case image(URL, alt: String)
+        /// A finished `nuphos-visualize` fence: the page, run in a sandboxed web view.
+        case visualize(String)
     }
 
     /// The transfer group an agent cites as `![caption](https://nuphos.ai/_reply-images/<groupId>)`:
@@ -26,11 +28,15 @@ enum MarkdownImages {
 
     private static let image = try! NSRegularExpression(pattern: #"!\[([^\]\n]*)\]\((https://[^\s()]+)\)"#)
 
-    static func segments(of text: String) -> [Segment] {
-        guard text.contains("![") else { return [.markdown(text)] }
+    /// `visualize` turns a finished `nuphos-visualize` fence into a page; a reply still streaming leaves it as code.
+    static func segments(of text: String, visualize: Bool = false) -> [Segment] {
+        let pages = visualize && text.contains("visualize")
+        guard text.contains("![") || pages else { return [.markdown(text)] }
         var segments: [Segment] = []
         var lines: [Substring] = []
         var fence: Substring?
+        /// The fence line that opened a page, and its lines so far; they go back to the text unless the fence closes on a valid page.
+        var page: (open: Substring, language: String, code: [Substring])?
 
         func flush() {
             let markdown = lines.joined(separator: "\n")
@@ -43,9 +49,30 @@ enum MarkdownImages {
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             let trimmed = line.drop(while: { $0 == " " })
             if let open = fence {
-                if trimmed.hasPrefix(open) { fence = nil }
+                if trimmed.hasPrefix(open) {
+                    fence = nil
+                    if let collected = page {
+                        page = nil
+                        let code = collected.code.joined(separator: "\n")
+                        if Visualize.runs(language: collected.language, code: code) {
+                            flush()
+                            segments.append(.visualize(code))
+                            continue
+                        }
+                        lines.append(collected.open)
+                        lines += collected.code
+                    }
+                } else if page != nil {
+                    page?.code.append(line)
+                    continue
+                }
             } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
                 fence = trimmed.prefix(3)
+                let language = String(trimmed.drop(while: { $0 == "`" || $0 == "~" }))
+                if pages, line.count - trimmed.count < 4, Visualize.runs(language: language, code: "x") {
+                    page = (line, language, [])
+                    continue
+                }
             } else if line.count - trimmed.count < 4, let (label, images) = trailingImages(String(line)) {
                 if !label.isEmpty { lines.append(Substring(label)) }
                 flush()
@@ -53,6 +80,10 @@ enum MarkdownImages {
                 continue
             }
             lines.append(line)
+        }
+        if let collected = page {
+            lines.append(collected.open)
+            lines += collected.code
         }
         flush()
         return segments.isEmpty ? [.markdown(text)] : segments

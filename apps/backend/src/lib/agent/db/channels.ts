@@ -27,6 +27,8 @@ export type ChannelFields = {
   external?: 'slack'
   /** Started as a group chat: never a Bot's 1:1 chat, even with only one Bot in it. */
   group?: true
+  /** Small, server-encoded WebP shared only through authorized conversation reads. */
+  groupPhoto?: string
   agentSessionIds?: string[]
   /**
    * The Bots a teammate brought in while public (#5683): where their owner is not in the
@@ -136,38 +138,52 @@ export async function readChannelMessages(
   /** The reading agent's owner, whose posts carry `fromOwner`. */
   ownerId: string,
   peek = false,
+  /** Reads the posts before `before` (default: the newest) regardless of the cursor, and leaves it. */
+  history?: { before?: number; limit?: number },
 ) {
   const after = channel.agentReadIndex?.[agentSessionId] ?? channel.messageCount - READ_PAGE - 1
-  const docs = await agentMessages()
-    .find({
-      sessionId: channel.sessionId,
-      userId: channel.userId,
-      index: { $gt: after },
-      // Its own posts are not news to it, and must not push others' off the page.
-      // What a Task wrote in its name is, since it did not write that itself.
-      $or: [
-        { 'metadata.sender.id': { $ne: agentSessionId } },
-        {
-          $nor: [
-            { 'metadata.sourceSessionId': agentSessionId },
-            { 'metadata.sourceSessionId': { $exists: false } },
+  const size = history?.limit ?? READ_PAGE
+  const base = {
+    sessionId: channel.sessionId,
+    userId: channel.userId,
+    // Nor is an answer to a question card: the agent that asked was given it as it was given.
+    'metadata.requestId': { $exists: false },
+  }
+  const found = history
+    ? await agentMessages()
+        .find({ ...base, index: { $lt: history.before ?? channel.messageCount } })
+        .sort({ index: -1 })
+        .limit(size + 1)
+        .toArray()
+    : await agentMessages()
+        .find({
+          ...base,
+          index: { $gt: after },
+          // Its own posts are not news to it, and must not push others' off the page.
+          // What a Task wrote in its name is, since it did not write that itself.
+          $or: [
+            { 'metadata.sender.id': { $ne: agentSessionId } },
+            {
+              $nor: [
+                { 'metadata.sourceSessionId': agentSessionId },
+                { 'metadata.sourceSessionId': { $exists: false } },
+              ],
+            },
           ],
-        },
-      ],
-      // Nor is an answer to a question card: the agent that asked was given it as it was given.
-      'metadata.requestId': { $exists: false },
-    })
-    .sort({ index: 1 })
-    .limit(READ_PAGE + 1)
-    .toArray()
-  const page = docs.slice(0, READ_PAGE)
+        })
+        .sort({ index: 1 })
+        .limit(size + 1)
+        .toArray()
+  const docs = history ? found.toReversed() : found
+  const page = history ? docs.slice(-size) : docs.slice(0, size)
   // A teammate's direct chat with this Bot, even once others join: their posts ask it for work (#5683).
   const requester =
     guestOf(channel, agentSessionId, ownerId) && !channel.group ? channel.userId : undefined
   const held = peek ? page.findIndex((doc) => channelUploadIds(doc.parts).length > 0) : -1
   const last = held < 0 ? page.at(-1) : page[held - 1]
 
-  if (last && !peek) await markChannelRead(channel.sessionId, agentSessionId, last.index)
+  if (last && !peek && !history)
+    await markChannelRead(channel.sessionId, agentSessionId, last.index)
 
   return {
     messages: page.map((doc) => {
@@ -207,8 +223,10 @@ export async function readChannelMessages(
         ...(uploads.length > 0 ? { uploads } : {}),
       }
     }),
-    upTo: last?.index,
-    more: docs.length > READ_PAGE,
+    // History has no place to move to: the next `before` is the first message's index.
+    ...(history ? {} : { upTo: last?.index }),
+    // For history, whether older posts remain.
+    more: docs.length > size,
     ...(channel.instructions
       ? { sharedInstructions: fenceUntrusted('channel-setup', channel.instructions, '') }
       : {}),

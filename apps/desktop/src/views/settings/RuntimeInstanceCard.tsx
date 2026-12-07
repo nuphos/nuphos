@@ -225,7 +225,7 @@ export function RuntimeInstanceCard({
             {runtime?.credentialRevoked ? (
               <p className="px-4 py-4 text-xs leading-relaxed text-secondary">
                 {t(
-                  'The runtime’s owner revoked this team’s connection from its console. Generate a new pairing code there, connect again and choose Update existing connection.',
+                  'The runtime’s owner revoked this team’s connection from its console. Remove this runtime, then join it again as a computer.',
                 )}
               </p>
             ) : signIn ? (

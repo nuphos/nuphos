@@ -3,8 +3,6 @@ backend:
   url: https://api.example.com
 storage:
   url: https://storage.example.com
-runtime:
-  url: https://runtime.example.com
 email:
   resendApiKey: ci-placeholder
   from: Nuphos <noreply@example.com>

@@ -4,6 +4,7 @@
 Run from deploy/compose with Python 3. No cloud or model credentials required.
 """
 import json
+import os
 import re
 import subprocess
 import time
@@ -87,19 +88,40 @@ admin_code = re.search(r'\): (\d{6})$', out, re.M).group(1)
 user_token, token = token, None
 token = api('/auth/email/verify-code', {'email': admin_email, 'code': admin_code})['token']
 assert admin_team in [team['id'] for team in api('/teams')['teams']]
-token = user_token
+admin_token, token = token, user_token
 join = compose('exec', '-T', 'backend', 'nuphos-admin', 'join-token', '--team', admin_team)
-assert re.search(r'nbj_[A-Za-z0-9_-]{20,}', join), 'No join token printed'
+join_token = re.search(r'nbj_[A-Za-z0-9_-]{20,}', join).group(0)
 print('PASS: nuphos-admin bootstrap signs in to its team and issues a join token', flush=True)
 
-password = compose('exec', '-T', 'runtime', 'cat', '/home/node/.nuphos-runtime/auth-key').strip()
-runtime = api(root + '/agent-runtimes/external', {
-    'url': 'ws://runtime:8080/acp', 'authKey': password, 'label': 'Compose smoke runtime',
-})
-assert runtime['provider'] == 'claude-code', 'Provider detection failed'
-status = api(root + f"/agent-runtimes/{runtime['id']}/status")
-assert status.get('online'), 'Backend cannot reach the runtime'
-print('PASS: runtime registration, provider detection and authenticated status', flush=True)
+# The runtime stays unjoined until it has a token. Keep it exported so the later
+# `compose` calls keep it set, as a `.env` entry would.
+os.environ['NUPHOS_JOIN_TOKEN'] = join_token
+compose('up', '-d', 'runtime')
+
+
+def computers():
+    global token
+    token, saved = admin_token, token
+    try:
+        return [r for r in api(f'/teams/{admin_team}/agent-runtimes')['runtimes']
+                if r.get('local', {}).get('online')]
+    finally:
+        token = saved
+
+
+def wait_for_computer(what):
+    for _ in range(60):
+        found = computers()
+        if found:
+            return found
+        time.sleep(5)
+    raise AssertionError(f'The runtime did not join as a computer {what}')
+
+
+joined = wait_for_computer('after the token was set')
+# One computer lists an agent per provider, so count devices.
+assert len({r['local']['deviceId'] for r in joined}) == 1, joined
+print('PASS: the runtime joined the team as an online computer', flush=True)
 
 payload = b'Compose storage round trip\n'
 group = api(root + '/file-transfers', {
@@ -117,9 +139,9 @@ compose('restart')
 compose('up', '-d', '--wait', '--wait-timeout', '300')
 assert api('/health/ready')['status'] == 'ok'
 assert api('/health/redis')['status'] == 'disabled'
-status = api(root + f"/agent-runtimes/{runtime['id']}/status")
-assert status.get('online'), 'Runtime/password did not survive restart'
+again = wait_for_computer('again after restart')
+assert {r['id'] for r in again} == {r['id'] for r in joined}, 'The runtime rejoined as a new computer'
 download = api(root + f"/file-transfers/{group['groupId']}/download")
 assert transfer(download['files'][0]['downloadUrl']) == payload
-print('PASS: sign-in, team, runtime credentials and stored file survive restart', flush=True)
+print('PASS: sign-in, team, joined computer and stored file survive restart', flush=True)
 print('PASS: local stack smoke test (model sign-in/inference is a separate operator step)')

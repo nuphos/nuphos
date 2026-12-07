@@ -7,21 +7,21 @@ One `docker compose up` brings up a complete, minimal Nuphos:
 | `mongo`   | `mongo:8.0.32`                          | Single-node replica set (`rs0`), required by transactions |
 | `rustfs`  | `rustfs/rustfs:1.0.0`                   | S3-compatible storage; initializes buckets on boot        |
 | `backend` | built from `apps/backend/Dockerfile`    | Nuphos backend, one replica                               |
-| `runtime` | `ghcr.io/nuphos/runtime:${RUNTIME_TAG}` | Claude Code agent runtime                                 |
+| `runtime` | `ghcr.io/nuphos/runtime:${RUNTIME_TAG}` | Claude Code agent runtime, joined to a team as a computer |
 
 All data lives in local volumes and **never touches production Mongo, Redis or S3**. There is no Redis: the backend runs in single-replica in-memory mode.
 
 Mongo sits only on the internal `data` network, reachable by services on that network. The `runtime`, which executes agent code, is not on that network.
 
-The runtime is connected the same way as any self-hosted agent: from its console, which hands Nuphos a single-use pairing code. The runtime signs in to Claude itself, once; the login lives on its `runtime-home` volume.
+The runtime joins your team as a computer with a one-time token, like any server (see [Connect the runtime](#connect-the-runtime)). It signs in to Claude itself, once; the login lives on its `runtime-home` volume. It publishes no port.
 
-This page covers the full stack with no dev server. `bun run dev` at the repository root reuses the same service definitions through `docker-compose.dev.yml`: it starts only `mongo`, `rustfs` and `runtime` (compose project `nuphos-dev`, with volumes separate from this stack), publishes Mongo and the runtime on `127.0.0.1`, runs the backend on the host with hot reload, and never connects the runtime to a team: add it in Settings with the address `ws://localhost:18180/acp` and the password from `bun run dev:runtime-password`. Stop one stack before starting the other, since both bind RustFS to port 9000 (`bun run dev:stop` stops the dev one). See the root README.
+This page covers the full stack with no dev server. `bun run dev` at the repository root reuses the same service definitions through `docker-compose.dev.yml`: it starts only `mongo`, `rustfs` and `runtime` (compose project `nuphos-dev`, with volumes separate from this stack), publishes Mongo on `127.0.0.1`, runs the backend on the host with hot reload, and starts the runtime unjoined: create a token in Settings → Computers and run `bun run dev:join <token>` to join it to the team. Stop one stack before starting the other, since both bind RustFS to port 9000 (`bun run dev:stop` stops the dev one). See the root README.
 
 ## Prerequisites
 
 - Docker Desktop (or Docker Engine with Compose v2.24+)
 - `openssl`
-- `127.0.0.1:3000` (backend), `127.0.0.1:9000` (RustFS), and `127.0.0.1:18180` (runtime console) free on the host; otherwise change `BACKEND_PORT` / `RUSTFS_PORT` / `RUNTIME_PORT` in `.env` (changing `RUSTFS_PORT` breaks Desktop file transfers unless `RUSTFS_PUBLIC_URL` names the new port)
+- `127.0.0.1:3000` (backend) and `127.0.0.1:9000` (RustFS) free on the host; otherwise change `BACKEND_PORT` / `RUSTFS_PORT` in `.env` (changing `RUSTFS_PORT` breaks Desktop file transfers unless `RUSTFS_PUBLIC_URL` names the new port)
 
 ## Start
 
@@ -29,12 +29,14 @@ This page covers the full stack with no dev server. `bun run dev` at the reposit
 cd deploy/compose
 ./init-env.sh                 # writes .env with freshly generated secrets
 docker compose up -d --build --wait --wait-timeout 600
-docker compose ps             # wait until rustfs, backend and runtime are healthy
+docker compose ps             # wait until rustfs and backend are healthy
 ```
 
 Without `init-env.sh`, copy `.env.example` to `.env` and fill each value with the `openssl` command noted on its line.
 
-To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.94-claude-code`), then run `docker compose up -d runtime`.
+The runtime stays unjoined until you give it a token (see [Connect the runtime](#connect-the-runtime)).
+
+To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.95-claude-code`), then run `docker compose up -d runtime`.
 
 ## First sign-in
 
@@ -73,9 +75,13 @@ A server nobody signs in on joins with a one-time token, without a browser or
 docker compose exec backend nuphos-admin join-token --team <team-id> --label build-vm
 ```
 
-It joins as the team owner's computer. On the server, run the command it prints
+It joins as the team owner's computer. The compose runtime does this for you (see [Connect the runtime](#connect-the-runtime)). On another server, run the command it prints
 (`NUPHOS_API_URL=<backend-url> nuphos agent --join -`) and paste the token; see
 [the CLI README](../../apps/cli/README.md#on-a-server) for running it under systemd.
+
+## Upgrading a console-paired runtime
+
+The runtime no longer serves a console on `RUNTIME_PORT` or takes a pairing code, and `RUNTIME_PORT` is gone from `.env`. After upgrading, the old connection stops working: remove the runtime in Settings → Computers and join it as described in [Connect the runtime](#connect-the-runtime). Its volume and Claude login are kept.
 
 ## Point Nuphos Desktop at the stack
 
@@ -90,52 +96,50 @@ NUPHOS_API_URL=http://localhost:3000 /Applications/Nuphos.app/Contents/MacOS/Nup
 ```
 
 For development from source, run `bun run dev` from the repository root.
-The development launcher starts and connects its own complete local stack;
+The development launcher starts its own complete local stack;
 it does not attach Desktop to this separately started compose stack.
 
 The desktop app's sign-in is stored in `~/.config/nuphos/desktop.yaml` (on macOS the token itself is in the login keychain), which the local stack shares with production. After signing in locally, you need to sign in again when switching back to production.
 
 ## Connect the runtime
 
-1. Print the runtime password. This compose file sets `NUPHOS_RUNTIME_AUTOGEN_PASSWORD=true`, so the runtime generates it on first boot, logs it once, and keeps it on the `runtime-home` volume:
+The `runtime` service starts `nuphos agent --join`, so it appears under Settings → Computers like any server. It needs no port, password or console.
+
+1. Print a join token for your team (the team id is in the `nuphos-admin bootstrap` output above):
 
    ```sh
-   docker compose logs runtime | grep 'runtime password'
-   # or, at any time:
-   docker compose exec -T runtime cat /home/node/.nuphos-runtime/auth-key
+   docker compose exec backend nuphos-admin join-token --team <team-id> --label compose-runtime
    ```
 
-2. Open the runtime console and sign in with that password. Both stacks publish it at <http://127.0.0.1:18180> by default (`RUNTIME_PORT` in `.env`).
+2. Put the `nbj_…` token in `.env` as `NUPHOS_JOIN_TOKEN=` and start the runtime:
 
-3. In the console, set the public URL to `ws://runtime:8080/acp`. That is the address the backend dials from inside the compose network, not the one your browser uses. Then choose **Connect to Nuphos**.
+   ```sh
+   docker compose up -d runtime
+   ```
 
-   Nuphos Desktop opens **Connect this runtime to a team**: choose a team you administer, then press **Connect runtime**. A Desktop run from source handles `nuphos://` links only with `ATLAS_REGISTER_NUPHOS_PROTOCOL=1`; start it with that flag before choosing **Connect to Nuphos** in the runtime console. The connected runtime appears under Settings → Computers.
+   Leave the token in `.env`. The runtime saves its own credential on the `runtime-home` volume the first time and uses that on later starts; the token itself is single use. With no token set, the runtime discards that credential and starts unjoined (serving its setup console on port 8080, which is not published). `NUPHOS_API_URL` defaults to `http://backend:3000`, the address the runtime reaches inside the compose network (the URL `join-token` prints is for hosts outside it).
 
-   Settings → Computers → **Add computer** → **Your own computer** provides a one-time join command for a laptop or server. It does not accept the compose runtime's address or pairing code. Use the runtime console's **Connect to Nuphos** flow for this stack; if an older runtime image has no console, upgrade to an image that includes it.
-
-   The backend exchanges the code with the runtime for a key that belongs to this team alone, and detects that the runtime runs Claude Code. This compose file sets `NUPHOS_LOCAL_STACK=true` (ignored when `NODE_ENV=production`), so the backend treats a single-label host such as `runtime` as internal: plain `ws://` is accepted, and the runtime calls the backend back at `http://backend:3000`.
-
-4. Sign the runtime in to Claude once, from the console or with:
+3. Sign the runtime in to Claude once, with:
 
    ```sh
    docker compose exec runtime claude auth login
    ```
 
-   The login is stored in `/home/node/.claude/.credentials.json` on the `runtime-home` volume, so it survives restarts. The **Sign in** button on the runtime's card does the same from the app. An operator may instead set `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) on the `runtime` service.
+   The login is stored in `/home/node/.claude/.credentials.json` on the `runtime-home` volume, so it survives restarts. An operator may instead set `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) on the `runtime` service.
 
 Cloud and database CLIs are not baked into the image: the runtime installs each one the first time the agent needs it, into the `runtime-home` volume, so later uses and restarts skip the download.
 
-The console lists every team connection with who made it, and revoking one there disconnects only that team. Removing the runtime from Settings → Computers revokes its connection on the runtime too.
+To rejoin (for example after removing the runtime from Settings → Computers), clear `NUPHOS_JOIN_TOKEN` and run `docker compose up -d runtime` to discard the saved credential, then repeat step 2 with a new token.
 
 ## Verify
 
 With Python 3 installed, run `python3 smoke.py` after the stack is healthy.
 It creates a test user/team, checks Mongo readiness and confirms Redis and cron are disabled, signs in using
-an email OTP, registers the runtime with provider detection, checks its status,
+an email OTP, joins the runtime to the team as a computer, checks it is online,
 and uploads/finalizes/downloads a file through RustFS. It does not require
 model credentials or call a paid model. The Compose GitHub Actions workflow
 runs this against fresh volumes, then the test restarts the services and verifies
-the same sign-in, team, runtime credentials and stored file still work.
+the same sign-in, team, joined computer and stored file still work.
 The test leaves its user/team and tiny file in this local database; use the
 Reset procedure only when you want to erase all local data.
 
@@ -157,7 +161,7 @@ TEAM=$(curl -s -X POST localhost:3000/teams -H "authorization: Bearer $TOKEN" \
 curl -s localhost:3000/teams/$TEAM/agent-runtimes -H "authorization: Bearer $TOKEN" | jq
 ```
 
-After connecting the runtime, the last request lists it with `kind: "external"`.
+After joining the runtime, the last request lists it with `kind: "local"`.
 
 ## File transfers (optional)
 

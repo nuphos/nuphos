@@ -79,10 +79,8 @@
     <string name="chats_members_add_bot">Tambah Bot</string>
     <string name="chats_members_your_bots">Bot Anda</string>
     <string name="chats_members_add_bot_note">Menambahkan Bot Anda membuat semua orang di sini bisa berbicara dengannya. Apa pun yang perlu persetujuan tetap menunggu Anda di chatnya sendiri.</string>
-    <string name="chats_members_no_bots">Semua Bot Anda sudah ada di sini.</string>
     <string name="chats_members_owner_only">Hanya pemilik yang dapat menambahkan orang.</string>
     <string name="chats_members_you">%1$s (Anda)</string>
-    <string name="chats_members_more">Opsi lain untuk %1$s</string>
     <string name="chats_members_add">Tambahkan %1$s</string>
     <string name="chats_members_leave">Keluar dari chat</string>
     <string name="chats_members_leave_title">Keluar dari “%1$s”?</string>
@@ -107,4 +105,8 @@
     <string name="chats_new_group_failed_title">Tidak dapat membuat obrolan grup</string>
     <string name="chats_new_group_failed_body">%1$s Tidak ada yang dibuat; nama dan pilihan Anda tetap disimpan, jadi Anda bisa mencoba lagi.</string>
     <string name="chats_new_group_partial">Beberapa orang atau Bot tidak dapat ditambahkan. Tambahkan dari Anggota.</string>
+    <string name="chat_integration_pick_hint">Pilih akun yang terhubung agar tugas ini dapat menggunakannya.</string>
+    <string name="chat_integration_owner_hint">Pemilik tugas dapat memilih kredensial untuk tugas ini.</string>
+    <string name="chat_integration_connect_hint_admin">Akun belum terhubung? Tambahkan di Konektor, lalu kembali ke sini dan pilih.</string>
+    <string name="chat_integration_connect_hint_member">Akun belum terhubung? Minta administrator tim menambahkannya di Konektor, lalu kembali ke sini dan pilih.</string>
 </resources>

@@ -45,12 +45,25 @@ class CredentialDraftTest {
             it.optionsKey to JsonValue.arr(JsonValue.obj(it.idKey to JsonValue.Str("id-${it.optionsKey}")))
         }), providers)
         val selection = loaded(all).selection
-        assertEquals(35, providers.size)
+        assertEquals(36, providers.size)
         providers.forEach {
             // Every kind, Resend, Trello and the member's own credentials included, as on the desktop (#4028, #4940).
             assertEquals(setOf("id-${it.optionsKey}"), selection.ids[it.selectionKey])
             assertEquals(selection.ids[it.selectionKey].orEmpty().sorted(), selection.json[it.selectionKey]!!.arrayValue!!.map { value -> value.stringValue })
         }
+    }
+
+    @Test fun huaweiCloudAccountsAreListedAndSelectedLikeIos() {
+        val provider = CredentialCatalog.NEW_CONVERSATION_PROVIDERS.single { it.optionsKey == "huaweiAccounts" }
+        assertEquals("huaweiAccountIds", provider.selectionKey)
+        assertEquals("Huawei Cloud", provider.title)
+        assertEquals("accountId", provider.idKey)
+        assertEquals(listOf("label"), provider.labelKeys)
+        assertEquals(listOf("domainId"), provider.detailKeys)
+        assertEquals(provider.selectionKey, CredentialCatalog.CONNECT_KEYS["huawei"])
+        val huawei = catalog("""{"huaweiAccounts":[{"accountId":"hw","label":"ken","domainId":"d1"}]}""")
+        assertEquals("Huawei Cloud", huawei.sections.single().provider.title)
+        assertEquals(setOf("hw"), loaded(huawei).selection.ids["huaweiAccountIds"])
     }
 
     @Test fun refreshPrunesRemovedCredentialsButNeverAddsNewOrDeselectedOnes() {

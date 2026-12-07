@@ -55,7 +55,7 @@ class AgentTranscriptParityTest {
         val rows = ChatRow.rows(listOf(message))
         assertEquals(1, rows.filterIsInstance<ChatRow.Tool>().count { ThreadReference.from(it.part) != null })
         val work = rows.filterIsInstance<ChatRow.Work>().single()
-        assertEquals(2, work.rows.size)
+        assertEquals(2, work.rows.single().let { it as ChatRow.ToolRun }.rows.size)
         assertFalse(work.rows.filterIsInstance<ChatRow.Tool>().any { ThreadReference.from(it.part) != null })
     }
 

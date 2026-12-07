@@ -19,7 +19,6 @@
     <string name="composer_computers">Komputer</string>
     <string name="composer_loading_computers">Memuat komputer…</string>
     <string name="composer_computer_pick_failed">Pemilihan komputer tidak tersedia. IAM tidak diubah.</string>
-    <string name="composer_rejected_retained">Pesan yang ditolak disimpan. Kosongkan draf ini untuk memulihkannya.</string>
     <string name="composer_reading_files">Membaca file…</string>
     <string name="composer_model">Model</string>
     <string name="composer_credentials">Kredensial</string>
@@ -39,6 +38,10 @@
     <string name="composer_open_file_failed">Tidak dapat membuka file yang dipilih.</string>
     <string name="composer_clear_all">Hapus semua</string>
     <string name="composer_select_all">Pilih semua</string>
+    <string name="composer_all_credentials">Semua kredensial</string>
+    <string name="composer_all_computers">Semua komputer</string>
+    <string name="composer_all_credentials_footer">Termasuk kredensial yang ditambahkan nanti.</string>
+    <string name="composer_all_computers_footer">Termasuk komputer yang ditambahkan nanti.</string>
     <string name="composer_choose_computers">Pilih komputer</string>
     <string name="composer_clear">Hapus</string>
     <string name="composer_retry">Coba lagi</string>

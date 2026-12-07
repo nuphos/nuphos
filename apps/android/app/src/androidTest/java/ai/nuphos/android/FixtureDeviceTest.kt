@@ -89,8 +89,9 @@ class FixtureDeviceTest {
         compose.runOnIdle { compose.activity.setContent { }; store.disposeForConsent(); accessState().value = savedAccess }
         for ((name, client) in originals) Http::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(null, client)
     }
-    private fun render(parts: List<ChatPart>, readOnly: Boolean = false) {
-        detail = detail.copy(messages = listOf(ChatMessage(id = "fixture-message", parts = parts)), readOnly = readOnly)
+    private fun render(parts: List<ChatPart>, readOnly: Boolean = false) = renderMessages(listOf(ChatMessage(id = "fixture-message", parts = parts)), readOnly)
+    private fun renderMessages(messages: List<ChatMessage>, readOnly: Boolean = false) {
+        detail = detail.copy(messages = messages, readOnly = readOnly)
         compose.runOnIdle {
             compose.activity.setContent {
                 NuphosTheme {
@@ -188,14 +189,20 @@ class FixtureDeviceTest {
         compose.onNodeWithText("Rename").assertDoesNotExist()
         compose.onNodeWithText("Archive").assertDoesNotExist()
     }
+    /** A call is a line inside its run, as on iOS: open the run, then tap the call for its input and output. */
+    private fun openTool(label: String = "Fixture terminal", id: String = "fixture-tool") {
+        if (compose.onAllNodesWithTag("tool-line:$id").fetchSemanticsNodes().isEmpty())
+            compose.onAllNodesWithText(label)[0].performScrollTo().performClick()
+        compose.onNodeWithTag("tool-line:$id").performScrollTo().performClick()
+    }
     @Test fun completedToolShowsDetails() {
         render(listOf(tool()))
-        compose.onNodeWithText("Fixture terminal").performScrollTo().performClick()
+        openTool()
         compose.onNodeWithText("FIXTURE_TOOL_OUTPUT", substring = true).assertIsDisplayed()
         compose.onAllNodesWithText("FIXTURE_TOOL_INPUT", substring = true).onLast().assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("FIXTURE_TOOL_OUTPUT", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Fixture terminal").performClick()
+        compose.onNodeWithTag("tool-line:fixture-tool").performClick()
         // Back must reach the open sheet, not the Activity behind it.
         compose.onNodeWithText("Done").assertIsDisplayed()
         compose.waitForIdle()
@@ -206,33 +213,36 @@ class FixtureDeviceTest {
     }
     @Test fun workGroupExpandsAndCollapsesChildren() {
         render(listOf(ChatPart.Reasoning(text = "Fixture reasoning"), tool(), ChatPart.Text(text = "Fixture final")))
+        compose.onNodeWithText("Fixture terminal").assertDoesNotExist()
         compose.onNodeWithText("Worked").performScrollTo().performClick()
         compose.onNodeWithText("Fixture terminal").assertIsDisplayed()
-        compose.onNodeWithText("Fixture terminal").performClick()
+        openTool()
         compose.onNodeWithText("FIXTURE_TOOL_OUTPUT", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Worked").performClick()
         compose.onNodeWithText("Fixture terminal").assertDoesNotExist()
     }
     @Test fun workGroupsExpandIndependently() {
-        render(listOf(ChatPart.Reasoning(text = "First reasoning"), tool(), ChatPart.Text(text = "First final"),
-            ChatPart.Reasoning(text = "Second reasoning"), tool().copy(toolCallId = "second-tool", title = "Second terminal"),
-            tool().copy(toolCallId = "third-tool", title = "Third terminal"), ChatPart.Text(text = "Second final")))
+        // Each answer folds its own work, as iOS does per message.
+        renderMessages(listOf(
+            ChatMessage(id = "first-message", parts = listOf(ChatPart.Reasoning(text = "First reasoning"), tool(), ChatPart.Text(text = "First final"))),
+            ChatMessage(id = "second-message", parts = listOf(ChatPart.Reasoning(text = "Second reasoning"), tool().copy(toolCallId = "second-tool", title = "Second terminal"),
+                tool().copy(toolCallId = "third-tool", title = "Third terminal"), ChatPart.Text(text = "Second final")))))
         // Neither turn has a duration, so both folds read "Worked": tell them apart by order.
         compose.onAllNodesWithText("Worked")[0].performScrollTo().performClick()
         compose.onNodeWithText("Fixture terminal").assertExists()
-        compose.onNodeWithText("Second terminal").assertDoesNotExist()
+        compose.onNodeWithText("Third terminal").assertDoesNotExist()
         compose.onAllNodesWithText("Worked")[1].performScrollTo().performClick()
         // Two calls in a row fold into one line, named after the last.
-        compose.onNode(hasText("Third terminal") and hasText(" · 2 calls")).performScrollTo().performClick()
-        compose.onNodeWithText("Second terminal").assertExists()
+        compose.onNode(hasText("Third terminal") and hasText("2 calls", substring = true)).performScrollTo().performClick()
+        compose.onNodeWithTag("tool-line:second-tool").assertExists()
         compose.onAllNodesWithText("Worked")[0].performScrollTo().performClick()
         compose.onNodeWithText("Fixture terminal").assertDoesNotExist()
-        compose.onNodeWithText("Second terminal").assertExists()
+        compose.onNodeWithTag("tool-line:second-tool").assertExists()
     }
     @Test fun toolFailureAndMissingValuesStayReadable() {
         render(listOf(tool().copy(input = null, output = null, state = ChatPart.Tool.State.OutputError, errorText = "FIXTURE_FAILURE")))
-        compose.onNodeWithText("Fixture terminal").performScrollTo().performClick()
+        openTool()
         compose.onNodeWithText("Failed").assertIsDisplayed()
         compose.onNodeWithText("No input available").assertIsDisplayed()
         compose.onNodeWithText("No output available").assertIsDisplayed()
@@ -240,32 +250,35 @@ class FixtureDeviceTest {
     }
     @Test fun deniedToolDoesNotClaimCompletion() {
         render(listOf(tool().copy(output = null, state = ChatPart.Tool.State.OutputDenied)))
-        compose.onNodeWithText("Fixture terminal").performScrollTo().performClick()
+        openTool()
         compose.onNodeWithText("Denied").assertIsDisplayed()
         compose.onNodeWithText("Execution was denied.").assertIsDisplayed()
     }
     @Test fun pendingToolShowsWaitingOutput() {
         render(listOf(tool().copy(output = null, state = ChatPart.Tool.State.InputAvailable)))
-        compose.onNodeWithText("Fixture terminal").performScrollTo().performClick()
+        openTool()
         compose.onNodeWithText("Pending").assertIsDisplayed()
         compose.onNodeWithText("No output available").assertIsDisplayed()
     }
     @Test fun longToolDetailsCanScrollAndClose() {
         render(listOf(tool().copy(input = JsonValue.Str((1..80).joinToString("\n") { "Input line $it" }),
             output = JsonValue.Str("FIXTURE_LONG_OUTPUT_END"))))
-        compose.onNodeWithText("Fixture terminal").performScrollTo().performClick()
+        openTool()
         compose.onNodeWithText("FIXTURE_LONG_OUTPUT_END").performScrollTo().assertIsDisplayed()
         // Done stays at the top of the long sheet, so scroll back to it.
         compose.onNodeWithText("Done").performScrollTo().assertIsDisplayed().performClick()
-        compose.onNodeWithText("Fixture terminal").assertIsDisplayed()
+        compose.onNodeWithTag("tool-line:fixture-tool").assertIsDisplayed()
     }
     @Test fun reasoningExpandsAndCollapses() {
-        render(listOf(ChatPart.Reasoning(text = "Fixture reasoning"), ChatPart.Text(text = "Fixture final")))
-        compose.onNodeWithText("Fixture reasoning").assertDoesNotExist()
-        compose.onNodeWithText("Thought").performScrollTo().performClick()
-        compose.onNodeWithText("Fixture reasoning").assertIsDisplayed()
-        compose.onNodeWithText("Thought").performClick()
-        compose.onNodeWithText("Fixture reasoning").assertDoesNotExist()
+        render(listOf(ChatPart.Reasoning(text = "Fixture headline\nFIXTURE_REASONING_BODY", state = ChatPart.StreamState.Done),
+            ChatPart.Text(text = "Fixture final")))
+        if (compose.onAllNodesWithText("Worked").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Worked").performScrollTo().performClick()
+        // The thinking line shows its first line; the full text opens below it.
+        compose.onNodeWithText("FIXTURE_REASONING_BODY", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("reasoning-tile").onChildAt(0).performScrollTo().performClick()
+        compose.onNodeWithText("FIXTURE_REASONING_BODY", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("reasoning-tile").onChildAt(0).performClick()
+        compose.onNodeWithText("FIXTURE_REASONING_BODY", substring = true).assertDoesNotExist()
     }
     @Test fun deniedAndDeletedConversationStillOfferBack() {
         status = 403
@@ -283,16 +296,16 @@ class FixtureDeviceTest {
         val failed = tool().copy(toolCallId = "failed-tool", title = null, state = ChatPart.Tool.State.OutputError,
             input = JsonValue.obj("command" to JsonValue.Str(long)), output = null, errorText = "FIXTURE_FAILURE")
         render(listOf(first, failed))
-        val header = compose.onNode(hasText(" · 2 calls · Failed"))
+        val header = compose.onNode(hasText("2 calls", substring = true) and hasTestTag("tool-line:failed-tool").not())
         header.performScrollTo()
         capture("failed-run")
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        compose.onNode(hasText("printf 'first line'", substring = true), useUnmergedTree = true)
+        compose.onAllNodes(hasText("printf 'first line'", substring = true), useUnmergedTree = true).onFirst()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        // One line, however long the command: the full command is in the run and the call's sheet.
+        // One line, however long the command: the full command is in the call's sheet.
         Assert.assertEquals(1, layouts.single().lineCount)
-        // Only the label gives way: the count and the failure always show.
-        compose.onNode(hasText(" · 2 calls · Failed"), useUnmergedTree = true).assertIsDisplayed()
+        // Only the label gives way: the count always shows.
+        compose.onNode(hasText("2 calls", substring = true), useUnmergedTree = true).assertIsDisplayed()
         // A failure does not hold the run open: folded until tapped, and a tap folds it again.
         compose.onNodeWithText("First terminal").assertDoesNotExist()
         header.performClick()
@@ -306,17 +319,19 @@ class FixtureDeviceTest {
         val approval = tool().copy(toolCallId = "approval-tool", title = "Approval terminal",
             state = ChatPart.Tool.State.ApprovalRequested, approval = ChatPart.Tool.Approval("fixture-approval"))
         render(listOf(tool(), approval))
-        compose.onNode(hasText("Approval terminal") and hasText(" · 2 calls · Authorization required")).assertExists()
-        compose.onNodeWithText("Fixture terminal").assertExists()
+        compose.onNode(hasText("Approval terminal") and hasText("2 calls", substring = true)).assertExists()
+        compose.onNodeWithTag("tool-line:fixture-tool").assertExists()
+        compose.onNodeWithTag("approve-once:approval-tool").assertExists()
     }
-    @Test fun alwaysAllowCancelDoesNotSaveRule() {
+    @Test fun approvalOffersOnlyApproveOnceAndDenyWithoutSaving() {
         detail = detail.copy(isOwner = true)
         val approval = tool().copy(state = ChatPart.Tool.State.ApprovalRequested, approval = ChatPart.Tool.Approval("fixture-approval"))
         render(listOf(approval))
-        compose.onNodeWithText("Always allow…").performScrollTo().performClick()
-        compose.onNodeWithText("Always allow").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Always allow").assertDoesNotExist()
+        // As on iOS: no standing rule is offered from the transcript.
+        compose.onNodeWithTag("approve-once:fixture-tool").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("deny:fixture-tool").assertIsDisplayed()
+        compose.onNodeWithText("Always allow…").assertDoesNotExist()
+        compose.onNodeWithText("For this task").assertDoesNotExist()
         Assert.assertTrue(requests.none { it.startsWith("POST ") })
     }
     @Test fun markdownFormatsCodeAndTableText() {

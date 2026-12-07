@@ -29,8 +29,6 @@
     <string name="switch_page">切换页面</string>
     <string name="approve">批准</string>
     <string name="approve_once">批准一次</string>
-    <string name="for_session">此任务内允许</string>
-    <string name="always_allow">始终允许…</string>
     <string name="deny">拒绝</string>
     <string name="auto_mode">自动模式</string>
     <string name="bypass_permissions">绕过权限检查</string>

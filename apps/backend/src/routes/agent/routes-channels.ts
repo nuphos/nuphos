@@ -23,6 +23,7 @@ import { greetFromTask } from '@/lib/agent/bot-onboarding'
 import { withPresence } from '@/lib/agent/channel-agent-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { postChannelMessage } from '@/lib/agent/channel-chat'
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
@@ -169,7 +170,7 @@ channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   const teamId = await requireTeam(c, body)
   const channelId = c.req.param('sessionId')
 
-  channelOrNotFound(await assertConversationSendable(channelId, userId, teamId))
+  const found = channelOrNotFound(await assertConversationSendable(channelId, userId, teamId))
   const agentSessionId = body.sessionId
 
   if (typeof agentSessionId !== 'string' || !agentSessionId)
@@ -177,9 +178,11 @@ channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   if (!(await mayAddChannelAgent(agentSessionId, userId, teamId)))
     throw new AppError(403, 'forbidden', 'Only its owner can add this private Bot')
 
+  const joins = !found.agentSessionIds?.includes(agentSessionId)
   const channel = await addChannelAgent(channelId, agentSessionId, userId)
 
   await greetFromTask(userId, teamId, agentSessionId, channel)
+  if (channel && joins) await steerMembershipNotice(agentSessionId, teamId, channel, true)
 
   return c.json(await agentsResponse(channel))
 })
@@ -201,7 +204,10 @@ channelRoutes.delete('/conversations/:sessionId/agents/:agentSessionId', async (
       'Only the channel owner or the agent’s owner can remove it',
     )
 
+  const leaves = channel.agentSessionIds?.includes(agentSessionId)
+
   await removeChannelAgent(channelId, agentSessionId)
+  if (leaves) await steerMembershipNotice(agentSessionId, teamId, channel, false)
 
   // Nothing back: the agent's owner may not be allowed to see who else is here.
   return c.body(null, 204)

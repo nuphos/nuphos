@@ -20,7 +20,6 @@
     <string name="composer_computers">Computers</string>
     <string name="composer_loading_computers">Loading computers…</string>
     <string name="composer_computer_pick_failed">Computer selection unavailable. IAM was not changed.</string>
-    <string name="composer_rejected_retained">A rejected message is retained. Clear this draft to restore it.</string>
     <string name="composer_reading_files">Reading files…</string>
     <string name="composer_model">Model</string>
     <string name="composer_credentials">Credentials</string>
@@ -42,6 +41,10 @@
     <!-- CredentialSheets -->
     <string name="composer_clear_all">Clear all</string>
     <string name="composer_select_all">Select all</string>
+    <string name="composer_all_credentials">All credentials</string>
+    <string name="composer_all_computers">All computers</string>
+    <string name="composer_all_credentials_footer">Includes credentials added later.</string>
+    <string name="composer_all_computers_footer">Includes computers added later.</string>
     <string name="composer_choose_computers">Choose computers</string>
     <string name="composer_clear">Clear</string>
     <string name="composer_retry">Retry</string>

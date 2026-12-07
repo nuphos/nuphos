@@ -30,8 +30,6 @@
     <string name="switch_page">Switch page</string>
     <string name="approve">Approve</string>
     <string name="approve_once">Approve once</string>
-    <string name="for_session">For this task</string>
-    <string name="always_allow">Always allow…</string>
     <string name="deny">Deny</string>
     <string name="iam" translatable="false">IAM</string>
     <string name="auto_mode">Auto Mode</string>

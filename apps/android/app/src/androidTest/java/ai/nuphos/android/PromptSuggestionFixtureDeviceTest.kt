@@ -38,6 +38,7 @@ class PromptSuggestionFixtureDeviceTest {
     private val rejected = mutableStateOf<ComposerSubmission?>(null)
     private val files = mutableStateOf<List<ComposerAttachment>>(emptyList())
     private var sends = 0
+    private var restored = 0
     @Suppress("UNCHECKED_CAST") private fun accessState() = AiAccess::class.java.getDeclaredField("state").also { it.isAccessible = true }.get(AiAccess) as MutableState<Any>
     @Suppress("UNCHECKED_CAST") private fun state(target: Any, name: String, value: Any) {
         (target.javaClass.getDeclaredField(name + "\$delegate").also { it.isAccessible = true }.get(target) as MutableState<Any>).value = value
@@ -74,6 +75,7 @@ class PromptSuggestionFixtureDeviceTest {
                             ChatComposer(isStreaming = streaming.value, canSubmit = admission.value, draft = visibleDraft.value,
                                 promptSuggestion = { suggestion }, recalledFiles = files.value,
                                 rejectedSubmission = rejected.value,
+                                onRejectedRestored = { restored++; rejected.value = null },
                                 onSend = { sends++; true })
                         }
                     }
@@ -102,6 +104,22 @@ class PromptSuggestionFixtureDeviceTest {
         compose.runOnIdle { streaming.value = false; rejected.value = ComposerSubmission("Retained failed message") }
         compose.onNodeWithContentDescription("Suggested next message").assertDoesNotExist()
         compose.onNodeWithContentDescription("Ask Nuphos anything").assertTextContains("Retained failed message")
+        assertEquals(0, sends)
+    }
+    @Test fun anEditedMessageGoesAboveTheDraftWithItsFilesFirst() {
+        files.value = listOf(ComposerAttachment(name = "draft.txt", kind = ComposerAttachment.Kind.File("draft".toByteArray(), "text/plain")))
+        lease.write("Typed after it failed")
+        render()
+        compose.onNodeWithText("TXT").assertIsDisplayed()
+        compose.runOnIdle { rejected.value = ComposerSubmission("Failed message",
+            listOf(ComposerAttachment(name = "failed.pdf", kind = ComposerAttachment.Kind.File("pdf".toByteArray(), "application/pdf")))) }
+        compose.waitUntil(8_000) { restored == 1 }
+        compose.onNodeWithContentDescription("Ask Nuphos anything").assertTextEquals("Failed message\n\nTyped after it failed")
+        assertEquals("Failed message\n\nTyped after it failed", lease.text)
+        val failed = compose.onNodeWithText("PDF").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.left
+        val typed = compose.onNodeWithText("TXT").fetchSemanticsNode().boundsInRoot.left
+        assertTrue("The message's files come first, as on iOS", failed < typed)
+        assertNull(rejected.value)
         assertEquals(0, sends)
     }
     @Test fun pendingFilesAndScopeChangesBlockPromptApplication() {

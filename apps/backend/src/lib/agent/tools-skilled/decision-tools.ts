@@ -167,8 +167,9 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
     userDecisionTools.request_user_decision = tool({
       description:
         'Ask the user a choice only they can make, as a card they answer in the conversation or their Inbox. ' +
-        'Use this ONLY for a real preference, approval for a risky/costly/irreversible action, a credential or secret the tools cannot obtain, an integration the user must connect, or a material risk tradeoff. ' +
-        'Do not use it for facts you can inspect, safe read-only work, optional follow-ups, or to avoid finishing the task. ' +
+        'Use this for a preference, approval for a risky/costly/irreversible action, a credential or secret the tools cannot obtain, an integration the user must connect, or a material risk tradeoff. ' +
+        'Do not use it for facts you can inspect, safe read-only work, or to avoid finishing the task. ' +
+        'Whenever you would stop and wait for the user to choose or approve something, even a small choice or an offer of a next step, open a card: options written only in chat text never reach their Inbox. ' +
         "First search memory_get for the question's concrete terms: it may be answered already. " +
         'For an integration or cloud account the task needs that is not connected, or not selected for this conversation, use category `integration` with `providers`: the Desktop app shows a Connect card. ' +
         "`providers` asks for any access of that kind: a team binding answers it too. For the member's own account (their own Gmail, Google Drive, Google Calendar, GitHub or Linear), pass it in `credentials` as a (provider, id) pair instead, e.g. {provider: 'personal', id: 'gmail'}, whether or not they have connected it yet: only selecting it answers the question. Never ask for their mail, files or calendar with `providers`: `gcp` is a Google Cloud project, not their Google account. Ask for it only when the task needs the member's own token, not to act as them on a team binding. " +

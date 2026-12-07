@@ -129,7 +129,7 @@ fun MarkdownText(
         if (streaming) streamLatch.value = true
     }
 
-    CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+    CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalMarkdownStreaming provides streaming) {
         val documentModifier = modifier.fillMaxWidth()
         if (streamLatch.value) {
             StreamingMarkdownDocument(text, documentModifier, compact, bodyStyle)
@@ -413,6 +413,15 @@ private fun Modifier.trimBottom(amount: Dp) = layout { measurable, constraints -
 
 @Composable
 private fun NuphosCodeBlock(code: String, language: String?, style: TextStyle) {
+    if (Visualize.runs(language, code) && !LocalMarkdownStreaming.current) {
+        VisualizeBlock(code) { CodeBlockBody(code, language, style) }
+    } else {
+        CodeBlockBody(code, language, style)
+    }
+}
+
+@Composable
+private fun CodeBlockBody(code: String, language: String?, style: TextStyle) {
     MarkdownCodeBackground(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

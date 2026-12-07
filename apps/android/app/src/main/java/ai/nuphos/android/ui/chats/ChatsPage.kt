@@ -181,7 +181,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
             val archive = rowActions.firstOrNull { it.id == "archive" }
             BotRowSwipe(row.sessionId,
                 leading = BotSwipeAction("pin", pinLabel, if (pinned) pinOff else pinOn, !store.savingPins) { pin(row, !pinned) },
-                trailing = archive?.let { BotSwipeAction("archive", it.label, archiveIcon, it.enabled, it.invoke) },
+                trailing = archive?.let { BotSwipeAction("archive", it.label, archiveIcon, it.enabled, invoke = it.invoke) },
                 interactions = swipes,
                 accessibilityActions = listOf<Pair<String, () -> Unit>>(pinLabel to { pin(row, !pinned) }) +
                     rowActions.filter { it.enabled }.map { it.label to it.invoke }) {
@@ -273,7 +273,7 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
             if (typing || !preview.isNullOrEmpty()) Box {
                 Text(if (typing) "" else preview.orEmpty(), style = IosText.subheadline.copy(lineHeight = 22.sp),
                     color = heading.copy(alpha = 0.52f), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (typing) TypingDots(Modifier.padding(vertical = 7.dp))
+                if (typing) TypingDots(Modifier.padding(vertical = 7.dp), size = 5.dp)
             }
         }
     }
