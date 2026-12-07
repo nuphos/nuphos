@@ -5,58 +5,33 @@ import { createServer } from 'node:net'
 
 // The provider skills the backend names as unselected for this conversation
 // (NUPHOS_HIDDEN_SKILLS) are denied, which also leaves them out of OpenCode's skill list,
-// as the Claude Code session already does.
+// as the Claude Code session already does. OpenCode applies the last rule that matches, with
+// the permission keys in the order each first appears across its config layers, this one
+// read last. A wildcard key such as `*` that follows `skill`, here or in a config read
+// before (the global opencode.json), still decides these skills. Each name is an OpenCode
+// pattern, and a numeric one sorts before the other skill rules; provider skill names are
+// plain words.
 export function openCodeHiddenSkills(env, hiddenSkills = '') {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
   if (!hidden.length) return {}
-  let config = {}
+  let config
   try {
     config = JSON.parse(env.OPENCODE_CONFIG_CONTENT || '{}')
   } catch {
     return {}
   }
-  const rules =
+  const permission =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  const { skill: _, ...permission } = rules
-  // OpenCode applies the last rule that matches. Every rule it weighs for a skill (`skill` and
-  // wildcards such as `*`) is copied, in order, to a `skill` entry placed last, which keeps
-  // each skill's decision; the denials then go after them.
-  const skill = {}
-  for (const [key, value] of Object.entries(rules))
-    if (openCodePattern(key).test('skill'))
-      for (const [pattern, action] of Object.entries(
-        typeof value === 'string' ? { '*': value } : value,
-      )) {
-        delete skill[pattern]
-        skill[pattern] = action
-      }
-  for (const name of hidden) delete skill[name]
-  // A name such as `365` always comes first in a JSON object, before any rule it followed:
-  // then the order cannot be kept, and the policy stays as it was.
-  if ([...Object.keys(skill), ...hidden].some((name) => /^(0|[1-9]\d*)$/.test(name))) return {}
-
+  const skill =
+    typeof permission.skill === 'string' ? { '*': permission.skill } : { ...permission.skill }
+  for (const name of hidden) {
+    delete skill[name]
+    skill[name] = 'deny'
+  }
   return {
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({
-      ...config,
-      permission: {
-        ...permission,
-        skill: { ...skill, ...Object.fromEntries(hidden.map((name) => [name, 'deny'])) },
-      },
-    }),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, permission: { ...permission, skill } }),
   }
 }
-
-// OpenCode's wildcard: `*` is any run of characters and `?` one.
-const openCodePattern = (pattern) =>
-  new RegExp(
-    '^' +
-      pattern
-        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-        .replace(/\*/g, '.*')
-        .replace(/\?/g, '.') +
-      '$',
-    's',
-  )
 
 export function openCodeStatusRefusal(status, sessionId) {
   const entry = status?.[sessionId]

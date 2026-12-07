@@ -173,12 +173,12 @@ test('OpenCode restarts when the session hides other skills, and only then', asy
     const first = (await load('aws')).result.seen
     const again = (await load('aws')).result.seen
     const other = (await load('jira')).result.seen
-    const denied = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).permission.skill
+    const denied = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission?.skill
 
-    assert.equal(again.pid, first.pid)
-    assert.notEqual(other.pid, first.pid)
     assert.deepEqual(denied(first), { aws: 'deny' })
     assert.deepEqual(denied(other), { jira: 'deny' })
+    assert.equal(again.pid, first.pid)
+    assert.notEqual(other.pid, first.pid)
   })
 })
 

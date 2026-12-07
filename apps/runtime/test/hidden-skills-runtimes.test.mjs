@@ -4,7 +4,6 @@ import { test } from 'node:test'
 
 import { agentEnv } from '../image/acp-shim.mjs'
 import { nuphosCodexSessionConfig } from '../image/codex-acp/session-config.mjs'
-import { openCodeHiddenSkills } from '../image/opencode-session.mjs'
 
 const runtimeEnv = { PATH: '/usr/bin:/bin', HOME: tmpdir() }
 const hidden = { NUPHOS_HIDDEN_SKILLS: 'aws,jira' }
@@ -28,27 +27,37 @@ test('Codex turns off the provider skills the conversation has no credential for
   )
 })
 
-test('OpenCode denies the hidden skills and keeps its own skill rules', () => {
-  const config = (env, skills) =>
-    JSON.parse(
-      openCodeHiddenSkills(env, skills).OPENCODE_CONFIG_CONTENT ??
-        env.OPENCODE_CONFIG_CONTENT ??
-        '{}',
-    )
+// The permission the OpenCode agent starts with, under the runtime's own config content.
+function openCodePermission(hiddenSkills, permission) {
+  const env = agentEnv(
+    'opencode',
+    { env: { NUPHOS_HIDDEN_SKILLS: hiddenSkills } },
+    {
+      ...runtimeEnv,
+      ...(permission === undefined
+        ? {}
+        : { OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) }),
+    },
+  )
+  assert.equal(env.NUPHOS_HIDDEN_SKILLS, undefined)
+  return JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
+}
 
-  assert.deepEqual(config({}, 'aws,jira').permission, { skill: { aws: 'deny', jira: 'deny' } })
-  assert.deepEqual(
-    config(
-      { OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission: { bash: 'ask', skill: 'ask' } }) },
-      'aws',
-    ).permission,
-    { bash: 'ask', skill: { '*': 'ask', aws: 'deny' } },
-  )
-  assert.deepEqual(
-    config({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission: 'allow' }) }, 'aws').permission,
-    { '*': 'allow', skill: { '*': 'allow', aws: 'deny' } },
-  )
-  assert.equal(config({}, '').permission, undefined)
+test("the OpenCode agent starts with the session's hidden skills denied", () => {
+  assert.deepEqual(openCodePermission('aws,jira'), { skill: { aws: 'deny', jira: 'deny' } })
+  // Nothing hidden leaves the config as it was.
+  assert.equal(openCodePermission(''), undefined)
+})
+
+test("OpenCode keeps the runtime's own rules beside the denials", () => {
+  assert.deepEqual(openCodePermission('aws', { bash: 'ask', skill: 'ask' }), {
+    bash: 'ask',
+    skill: { '*': 'ask', aws: 'deny' },
+  })
+  assert.deepEqual(openCodePermission('aws', 'allow'), { '*': 'allow', skill: { aws: 'deny' } })
+  assert.deepEqual(openCodePermission('aws', { skill: { aws: 'allow', 'k*': 'allow' } }), {
+    skill: { 'k*': 'allow', aws: 'deny' },
+  })
 })
 
 // OpenCode's own decision for a skill: its config flattened in order, the last matching rule
@@ -74,47 +83,19 @@ function decide(permission, name) {
 
 test('OpenCode decides every other skill as before and the hidden ones as denied', () => {
   const configs = [
-    { skill: 'allow', '*': 'deny' },
-    { skill: { aws: 'allow', '*': 'allow' }, '*': 'allow' },
+    { '*': 'deny', skill: 'allow' },
     { '*': 'ask', skill: { 'k*': 'allow', jira: 'deny' } },
-    { skill: { 'a*': 'allow' }, 's*': { '*': 'ask' } },
+    { skill: { 'a*': 'allow', aws: 'allow' } },
     'allow',
     {},
   ]
-  const names = ['aws', 'aliyun', 'jira', 'kubectl', 'github']
   for (const permission of configs) {
-    const after = JSON.parse(
-      openCodeHiddenSkills(
-        { OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) },
-        'aws,kubectl',
-      ).OPENCODE_CONFIG_CONTENT ?? JSON.stringify({ permission }),
-    ).permission
-    for (const name of names)
+    const after = openCodePermission('aws,kubectl', permission)
+    for (const name of ['aws', 'aliyun', 'jira', 'kubectl', 'github'])
       assert.equal(
         decide(after, name),
         ['aws', 'kubectl'].includes(name) ? 'deny' : decide(permission, name),
         `${JSON.stringify(permission)}: ${name}`,
       )
   }
-})
-
-test('OpenCode keeps a policy whose order a numeric skill name would change', () => {
-  const permission = { skill: 'allow', 's*': { 365: 'deny' } }
-  const after = JSON.parse(
-    openCodeHiddenSkills({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) }, 'aws')
-      .OPENCODE_CONFIG_CONTENT ?? JSON.stringify({ permission }),
-  ).permission
-
-  assert.deepEqual(after, permission)
-  assert.equal(decide(after, '365'), 'deny')
-})
-
-test("the OpenCode agent starts with the session's hidden skills denied", () => {
-  const env = agentEnv('opencode', { env: { ...hidden } }, runtimeEnv)
-
-  assert.deepEqual(JSON.parse(env.OPENCODE_CONFIG_CONTENT).permission, {
-    skill: { aws: 'deny', jira: 'deny' },
-  })
-  // The list itself stays out of the agent's environment.
-  assert.equal(env.NUPHOS_HIDDEN_SKILLS, undefined)
 })
