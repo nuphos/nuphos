@@ -62,6 +62,10 @@ class ToolCardFixtureDeviceTest {
         {"id":"u","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"viewer","displayName":"Preview User"},"sentAt":"2026-11-08T09:55:00Z"},"parts":[{"type":"text","text":"Make me an itinerary page and a budget chart."}]},
         {"id":"a","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"bot-trip","displayName":"Trip planner"},"sourceSessionId":"bot-trip","sentAt":"2026-11-08T09:56:00Z"},"parts":[{"type":"text","text":"$reply"}]}]}"""
     private val chart = """{"type":"bar","title":"Trip budget (EUR)","xKey":"item","series":[{"key":"eur","label":"EUR"}],"data":[{"item":"Hotel","eur":240},{"item":"Food","eur":120},{"item":"Transit","eur":40}]}"""
+    /** What the backend's update_self returns for a name, face and instructions edit. */
+    private val settingsChange = """{"updated":["title","avatar","instructions"],"changes":{"name":{"from":"Helper","to":"Release Helper"},
+        "avatar":{"from":"05-rembrandt","to":"03-mona-lisa"},
+        "instructions":{"from":"Be brief.\nWatch CI.\nReply in English.","to":"Be brief.\nWatch CI and releases.\nReply in English."}}}"""
     private val bot get() = """{"sessionId":"bot-trip","title":"Trip planner","avatar":"05-rembrandt","isOwner":true,"canManage":true,"readOnly":false${onboarding()},"messages":[
         {"id":"t-u","role":"user","parts":[{"type":"text","text":"Make me an itinerary page and a budget chart."}]},
         {"id":"t-a","role":"assistant","parts":[
@@ -70,6 +74,8 @@ class ToolCardFixtureDeviceTest {
              "content":"<!doctype html><html><body><h1>Lisbon, two days</h1><p>Day 1: Alfama and the castle. Day 2: Belem and LX Factory.</p></body></html>"},
            "output":{"artifactId":"lisbon-itinerary","title":"Lisbon itinerary","kind":"html","shown":"The artifact is open beside the chat."}},
           {"type":"tool-render_chart","toolCallId":"t-chart","state":"output-available","completedAt":1794131731000,"input":$chart,"output":$chart},
+          {"type":"tool-update_self","toolCallId":"t-self","state":"output-available","completedAt":1794131732000,
+           "input":{"label":"Update my settings","name":"Release Helper","avatar":"03-mona-lisa"},"output":$settingsChange},
           {"type":"text","text":"$reply"}]}],
         "runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle","actions":{"send":true}}}"""
 
@@ -176,6 +182,19 @@ class ToolCardFixtureDeviceTest {
         inst.runOnMainSync { store.refresh() }
         render(task = false)
         assertCardsOpen("tool-cards-bot-onboarding")
+    }
+
+    @Test fun aBotsSettingsChangeIsACardWithItsDiff() {
+        render(task = false)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("settings-change-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Settings changed").assertExists()
+        compose.onNodeWithText("Mona lisa", substring = true).assertExists("The new face is not named")
+        compose.onNodeWithTag("settings-change-diff").assertDoesNotExist()
+        capture("settings-change-collapsed")
+        compose.onNodeWithTag("settings-change-toggle").performClick()
+        compose.onNodeWithTag("settings-change-diff").assertExists()
+        compose.onNodeWithText("Hide changes").assertExists()
+        capture("settings-change-open")
     }
 
     @Test fun aViewerWhoCannotOpenTheBotsTaskSeesNoCards() {
