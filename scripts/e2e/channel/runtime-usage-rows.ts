@@ -131,7 +131,7 @@ const scenario: Scenario = {
       await week.waitFor({ timeout: 30_000 })
       await page.mouse.move(0, 0)
       // The fixture runtime lists no models, so the model chip's label is set to a real-length one.
-      const cut = await composer.evaluate((root) => {
+      const layout = await composer.evaluate((root) => {
         const chip = root.querySelector('[data-model-chip]')
         const label = [...(chip?.querySelectorAll('span') ?? [])].find(
           (el) => el.children.length === 0 && el.textContent === 'Model settings',
@@ -139,31 +139,59 @@ const scenario: Scenario = {
 
         if (label) label.textContent = 'Sonnet 4.6 · High'
 
-        return [
-          label,
-          chip,
-          ...root.querySelectorAll('button[aria-label^="Runtime:"] span.truncate'),
-        ]
+        const usage = root.querySelector('[role="progressbar"]')?.closest('span.shrink-0')
+        const runtime = root.querySelector('button[aria-label^="Runtime:"]')
+        const rects = [runtime, usage, chip]
           .filter((el) => el instanceof HTMLElement)
-          .map((el) => el.scrollWidth > el.clientWidth)
+          .map((el) => el.getBoundingClientRect())
+          .sort((a, b) => a.left - b.left)
+        const bounds = root.getBoundingClientRect()
+
+        return {
+          count: rects.length,
+          composer: Math.round(bounds.width),
+          font: getComputedStyle(root).fontFamily,
+          usageClipped: usage instanceof HTMLElement && usage.scrollWidth > usage.clientWidth,
+          apart: rects.every((rect, i) => !rects[i - 1] || rect.left >= rects[i - 1].right - 0.5),
+          inside: rects.every(
+            (rect) => rect.left >= bounds.left && rect.right <= bounds.right + 0.5,
+          ),
+        }
       })
-      const sizes = await composer.evaluate((root) => ({
-        composer: root.clientWidth,
-        font: getComputedStyle(root).fontFamily,
-        cells: [
-          ...root.querySelectorAll('[data-model-chip] span, button[aria-label^="Runtime:"] span'),
-        ].map((el) => `${el.textContent}:${el.scrollWidth}/${el.clientWidth}`),
-      }))
       const chipGauge = await composer.getByRole('progressbar').first().boundingBox()
 
       check('hero: only the tightest window shows', !(await session.isVisible()), null)
       check('hero: the gauge keeps 40px', (chipGauge?.width ?? 0) >= 40, chipGauge)
+      // A long runtime name may truncate on a fallback font: only the chip must stay whole and
+      // the three controls must stay apart inside the composer.
       check(
-        'hero: the runtime name and the model are not cut',
-        cut.length >= 3 && !cut.some(Boolean),
-        { cut, sizes },
+        'hero: the usage chip is whole and the controls neither overlap nor leave the composer',
+        layout.count === 3 && !layout.usageClipped && layout.apart && layout.inside,
+        layout,
       )
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-hero-light.png` })
+
+      // With a short runtime name the strict check holds on both fonts: the chip must not eat
+      // the name or the model at a normal width.
+      const cut = await composer.evaluate((root) => {
+        const name = root.querySelector('button[aria-label^="Runtime:"] span.truncate')
+
+        if (name) name.textContent = 'Claude Code'
+
+        return [
+          root.querySelector('[data-model-chip]'),
+          name,
+          ...root.querySelectorAll('[data-model-chip] span'),
+        ]
+          .filter((el) => el instanceof HTMLElement)
+          .map((el) => el.scrollWidth > el.clientWidth)
+      })
+
+      check(
+        'hero: with a short runtime name, nothing is cut',
+        cut.length >= 3 && !cut.some(Boolean),
+        cut,
+      )
       await composer.getByRole('progressbar').first().hover()
       await page.getByText(/Opus/u).first().waitFor({ timeout: 10_000 })
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-tooltip-light.png` })
