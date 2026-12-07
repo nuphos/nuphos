@@ -21,6 +21,10 @@ class RuntimeSetupStoreTest {
         override suspend fun login(runtimeId: String): RuntimeLogin { readError?.let { throw it }; return login }
         override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin { codes++; codeError?.let { throw it }; return login }
         override suspend fun cancel(runtimeId: String, attemptId: String) { cancels++ }
+        var checks = 0; var wakes = 0; var onlineAfter = 0; var statusError: Exception? = null
+        override suspend fun online(runtimeId: String, wake: Boolean): Boolean {
+            checks++; if (wake) wakes++; statusError?.let { throw it }; return checks > onlineAfter
+        }
     }
     private fun fixture() = Fixture(runtime, attempt)
     @Test fun reopeningRequiresFreshCatalogAcknowledgmentAndRejectsRemovedRuntime() = runTest {
@@ -118,6 +122,43 @@ class RuntimeSetupStoreTest {
         now = attempt.expiresAt; store.submitCode("code#state"); store.cancelLogin(); advanceUntilIdle()
         assertEquals(0, api.codes); assertEquals(0, api.cancels)
         store.close(); assertNull(store.state.attempt)
+    }
+    private fun TestScope.selected(api: Fixture): RuntimeSetupStore {
+        val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        return RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 })
+    }
+    @Test fun offlineRuntimeIsWokenAndAwaitedBeforeSignInStarts() = runTest {
+        val api = fixture(); api.onlineAfter = 3
+        val store = selected(api)
+        store.startLogin(); runCurrent()
+        assertTrue(store.state.waking); assertEquals(1, api.checks); assertEquals(0, api.starts)
+        advanceTimeBy(RuntimeSetupStore.WAKE_INTERVAL_MS); runCurrent(); assertEquals(2, api.checks); assertEquals(0, api.starts)
+        advanceUntilIdle()
+        assertEquals(4, api.checks); assertEquals(4, api.wakes); assertEquals(1, api.starts); assertFalse(store.state.waking)
+    }
+    @Test fun wakeWaitGivesUpAfterBoundAndStillStartsSignIn() = runTest {
+        val api = fixture(); api.onlineAfter = Int.MAX_VALUE
+        val store = selected(api)
+        store.startLogin(); advanceUntilIdle()
+        assertEquals(RuntimeSetupStore.WAKE_ATTEMPTS, api.checks); assertEquals(1, api.starts); assertFalse(store.state.waking)
+        assertEquals(RuntimeSetupStore.WAKE_ATTEMPTS * RuntimeSetupStore.WAKE_INTERVAL_MS, currentTime)
+    }
+    @Test fun closingDuringWakeWaitNeverStartsSignIn() = runTest {
+        val api = fixture(); api.onlineAfter = Int.MAX_VALUE
+        val store = selected(api)
+        store.startLogin(); runCurrent(); assertTrue(store.state.waking)
+        store.close(); advanceUntilIdle()
+        assertEquals(0, api.starts); assertFalse(store.state.waking); assertTrue(api.checks < RuntimeSetupStore.WAKE_ATTEMPTS)
+    }
+    @Test fun loginRequiredCountsAsReadyAndMissingRuntimeIsFatal() = runTest {
+        val api = fixture(); api.statusError = RuntimeHttpFailure(409, "runtime_login_required")
+        selected(api).also { it.startLogin(); advanceUntilIdle() }
+        assertEquals(1, api.checks); assertEquals(1, api.starts)
+        val missing = fixture(); missing.statusError = RuntimeHttpFailure(404, "runtime_not_found")
+        val store = selected(missing); store.startLogin(); advanceUntilIdle()
+        assertEquals(1, missing.checks); assertEquals(0, missing.starts); assertNotNull(store.state.error)
+        val flaky = fixture(); flaky.statusError = IOException(); selected(flaky).also { it.startLogin(); runCurrent() }
+        assertEquals(0, flaky.starts); flaky.statusError = null; advanceUntilIdle(); assertEquals(1, flaky.starts)
     }
     @Test fun connectedRefreshesCatalogButDoesNotAssertReadiness() = runTest {
         val api = fixture(); api.login = attempt.copy(state = "connected")

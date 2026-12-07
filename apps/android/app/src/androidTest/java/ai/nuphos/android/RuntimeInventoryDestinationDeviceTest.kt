@@ -51,16 +51,16 @@ class RuntimeInventoryDestinationDeviceTest {
         render(true)
         compose.waitUntil(5000) {store.signInRuntime?.id==box.id}
         compose.onNodeWithText("Create runtime").assertDoesNotExist()
-        compose.onNodeWithText("Start provider sign-in").performScrollTo().performClick()
+        compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
         compose.onNodeWithText("Synthetic method").assertExists()
-        compose.onNodeWithText("Cancel sign-in").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
         compose.waitUntil(5000) {cancels==1}
         assertEquals(box.id,lastStart);assertEquals(0,creates);assertEquals(cloud.id,selection.selectedId)
     }
     @Test fun secretInputIsStepBoundAndClearedAfterSubmit() {
         step=RuntimeLoginStep("input",message="Synthetic secret",secret=true)
         render(true);compose.waitUntil(5000){store.signInRuntime?.id==box.id}
-        compose.onNodeWithText("Start provider sign-in").performScrollTo().performClick()
+        compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
         compose.runOnIdle { blockRuntimeFixtureAutofillWindows() }
         // Exercise the field's real accessibility edit action without offering a fake secret to the device password manager.
         compose.onNodeWithText("Synthetic secret").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) {
