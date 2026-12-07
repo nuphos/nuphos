@@ -1,7 +1,8 @@
 /**
  * Tools whose result a client reads back out of a stored transcript, to draw
- * the card for a Plan, a chart, or a thread (its id and the agent it ran on),
- * or to tell which request a question's card asked, so its answer finds it.
+ * the card for a Plan, a chart, a thread (its id and the agent it ran on) or a
+ * Bot's settings change (what each field was and became), or to tell which
+ * request a question's card asked, so its answer finds it.
  *
  * Every other result is only a record of what the agent saw while it worked.
  * The runtime keeps its own copy for the model, so ours served nothing but a
@@ -16,6 +17,7 @@ const STORED_OUTPUT_TOOLS = new Set([
   'render_chart',
   'create_thread',
   'send_message_to_thread',
+  'update_self',
 ])
 
 export function toolNameOf(part: Record<string, unknown>): string | null {
