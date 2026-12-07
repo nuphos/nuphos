@@ -206,6 +206,14 @@ fun ChannelScreen(
         }
     }
     val tasks = botFace?.let { store.tasks(under = it.id, teamId = session.teamId) }.orEmpty()
+    // A Bot whose computer is a paused Box its owner can resume: a post wakes it first, as on iOS (ChannelView.swift:42-50).
+    val botPresence = session.agents.firstOrNull { it.sessionId == session.botId }?.presence?.state
+    val ownsBot = viewerId != null && session.agents.any { it.sessionId == session.botId && it.ownerId == viewerId }
+    LaunchedEffect(store, session.botId, botPresence) {
+        if (session.botId != null && botPresence != null) store.refreshRuntimeDevices()
+    }
+    val pausedBox = ChannelWake.pausedBox(botPresence, ownsBot && store.selectedTeam?.id == session.teamId, bot?.runtimeId,
+        store.creationRuntimes, store.agentDevices)
     var detailsOpen by remember(session.channelId) { mutableStateOf(false) }
     // The Bot's own agent list: from its details, or from the offline strip, as on its Task screen.
     var switchingBot by remember(bot) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
@@ -288,7 +296,7 @@ fun ChannelScreen(
                         ChatIcon(session.faces, session.title, 28.dp)
                         Column {
                             Text(session.title, maxLines = 1, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            BotStateLine(tasks)
+                            BotStateLine(tasks, ChannelWake.stateWord(session, pausedBox != null))
                         }
                         // The arrow says the title opens the chat's Members.
                         if (group) Icon(Icons.Outlined.ExpandMore, null,
@@ -349,7 +357,10 @@ fun ChannelScreen(
         key(session) {
             val writable = session.loaded && session.loadError == null && !session.readOnly
             // A Bot whose computer is offline: the strip a Task shows, with its Switch for the Bot's owner.
-            if (writable) ChannelAgent.offlineStrip(session.agents, session.botId)?.let { text ->
+            // Not while its paused computer is woken by a post instead, nor, for the Bot's owner, before the devices say which it is.
+            val wakeShown = pausedBox != null || session.wakingPostId != null || session.wakeFailed
+            val devicesKnown = !ownsBot || store.agentDevices != null || store.agentDevicesFailed
+            if (writable && !wakeShown && devicesKnown) ChannelAgent.offlineStrip(session.agents, session.botId)?.let { text ->
                 val own = session.agents.any { it.sessionId == bot?.sessionId && it.ownerId == viewerId }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("offline-strip"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -371,7 +382,8 @@ fun ChannelScreen(
                     })
                 }
             }
-            ChannelComposer(session, writable)
+            ChannelComposer(session, writable && session.wakingPostId == null && !session.wakeFailed,
+                waking = bot?.runtimeId?.takeIf { pausedBox != null }?.let { ChannelSession.BoxWake(it) })
         }
         }
     }
@@ -380,7 +392,13 @@ fun ChannelScreen(
 
 /** Under a Bot's name, what its Tasks are doing: "1 needs input · 1 running", in the attention colour when one waits on you. */
 @Composable
-private fun BotStateLine(tasks: List<AgentConversation>) {
+private fun BotStateLine(tasks: List<AgentConversation>, wake: String? = null) {
+    // "Starting computer…" or "Paused" comes first: nothing the Bot runs moves until its computer is up (ChannelView.swift:69-75).
+    if (wake != null) {
+        Text(wake, maxLines = 1, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("bot-state"),
+            color = MaterialTheme.colorScheme.tertiary)
+        return
+    }
     val store = LocalAgentStore.current
     val states = tasks.map { store.taskState(it) }
     val waiting = states.count { it == AgentStore.TaskState.Waiting }
@@ -625,8 +643,12 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                 Box(motion.arrival(item.key in arrivals && !returning).widthIn(max = READABLE_WIDTH).fillMaxWidth().padding(bottom = below)) {
                     when (item) {
                         // A Bot's 1:1 chat names nobody: the header already says who answers.
-                        is ChannelItem.Post -> PostRow(session, item.post, item.first && item.post.senderId != session.botId, item.post.isMine(viewerId), onLink, allowed, downloads,
-                            flashed = flashed == item.post.id, onQuote = jump)
+                        // iOS stacks the wake line 6pt over the post it holds (ChannelView.swift:488-500).
+                        is ChannelItem.Post -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            WakeRow(session, item.post.id, scope)
+                            PostRow(session, item.post, item.first && item.post.senderId != session.botId, item.post.isMine(viewerId), onLink, allowed, downloads,
+                                flashed = flashed == item.post.id, onQuote = jump)
+                        }
                         is ChannelItem.Time -> TimeDivider(item.at)
                         is ChannelItem.Paused -> PausedLine(item.text)
                         is ChannelItem.Record -> RecordLine(item.text)
@@ -917,7 +939,7 @@ internal fun TypingDots(modifier: Modifier = Modifier, size: androidx.compose.ui
 
 /** The conversation composer, posting to the chat: photos, files, paste and dictation work as there. */
 @Composable
-private fun ChannelComposer(session: ChannelSession, writable: Boolean) {
+private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: ChannelSession.BoxWake? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val store = LocalAgentStore.current
     val auth = LocalAuthSession.current
@@ -948,7 +970,8 @@ private fun ChannelComposer(session: ChannelSession, writable: Boolean) {
             // A post in a Bot's 1:1 chat suggests that Bot in the system share sheet (#5751).
             val bot = session.botId?.let { id -> store.bots.firstOrNull { it.sessionId == id && it.isBot } }
             session.send(submission, user?.id, user?.name, user?.avatar, scope, allowed,
-                posted = { bot?.let { ai.nuphos.android.session.BotShareShortcuts.push(context, it, session.teamId, session.channelId, scope, allowed) } })
+                posted = { bot?.let { ai.nuphos.android.session.BotShareShortcuts.push(context, it, session.teamId, session.channelId, scope, allowed) } },
+                waking = waking)
         },
         canSubmit = writable && auth.aiAllowed && store.selectedTeam?.id == session.teamId,
         // As in a Task: `@` offers the viewer's other Bots and tasks, as their links.

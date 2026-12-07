@@ -215,10 +215,19 @@ class AgentStore(
     private var runtimesListedFor: Long? = null
     private var runtimesListing: kotlinx.coroutines.Job? = null
     /** The workspace's devices as Home's refresh last read them, for whether a Box is on its way. Null until read. */
-    private var agentDevices: List<ai.nuphos.android.data.RuntimeDevice>? = null
+    var agentDevices by mutableStateOf<List<ai.nuphos.android.data.RuntimeDevice>?>(null)
+        private set
+    /** The last read of the devices failed, so a Bot's chat stops waiting on it to tell a paused computer from an offline one. */
+    var agentDevicesFailed by mutableStateOf(false)
+        private set
     private var devicesListing: kotlinx.coroutines.Job? = null
 
     fun refreshRuntimes() = listRuntimes(force = true)
+    /** A Bot's chat reads the runtimes and devices again whenever its Bot's presence changes, for whether its computer is a paused Box, as iOS (ChannelView.swift:210-214). */
+    fun refreshRuntimeDevices() {
+        if (runtimesListing?.isActive == true) return
+        listRuntimes(force = true, devices = true)
+    }
     /**
      * Home's periodic refresh, as iOS's poll does: while no runtime is usable and a Box is on its way, the
      * runtimes and devices are read again. A listing still on its way is not started again.
@@ -236,7 +245,10 @@ class AgentStore(
         devicesListing = storeScope.launch {
             val devices = try { ai.nuphos.android.data.AgentRuntimeApi(token, team.id).devices(metrics = false) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            if (devices != null && !disposed && selectedTeam?.id == team.id && workspaceRevision == workspace) agentDevices = devices
+            if (!disposed && selectedTeam?.id == team.id && workspaceRevision == workspace) {
+                if (devices != null) agentDevices = devices
+                agentDevicesFailed = devices == null
+            }
         }
     }
     /** `devices`: read the devices whatever the catalog says, as Home's refresh does while a Box is on its way. */
@@ -260,6 +272,7 @@ class AgentStore(
                 workspaceRevision == workspace && generation == runtimesGeneration
             // A failed catalog still keeps the devices, so the refresh goes on while a Box is on its way.
             if (current && listed != null) agentDevices = listed
+            if (current && (devices || catalog?.isEmpty() == true)) agentDevicesFailed = listed == null
             if (catalog != null && current) {
                 hasRuntimes = catalog.isNotEmpty()
                 creationRuntimes = catalog
@@ -644,6 +657,7 @@ class AgentStore(
         creationRuntimes = null
         startingBox = null
         agentDevices = null
+        agentDevicesFailed = false
         channelGeneration++
         channels = emptyList()
         bots = emptyList()
