@@ -1,6 +1,6 @@
 ---
 name: teable
-description: "Read bases, tables, fields and records from Teable (read-only) with a token kept in the Nuphos Vault."
+description: "Read Teable bases, tables and records (read-only) with a token from the Nuphos Vault."
 ---
 
 # teable
