@@ -5021,7 +5021,7 @@
   "The runtime isn't ready yet": "ランタイムの準備がまだできていません",
   "The runtime keeps the sign-in; Nuphos does not store it.": "サインイン情報はランタイムが保持し、Nuphos には保存されません。",
   "The runtime needs to sign in": "ランタイムのサインインが必要です",
-  "The runtime’s owner revoked this team’s connection from its console. Generate a new pairing code there, connect again and choose Update existing connection.": "ランタイムの所有者がコンソールからこのチームの接続を取り消しました。コンソールで新しいペアリングコードを生成し、再度接続して［既存の接続を更新］を選択してください。",
+  "The runtime’s owner revoked this team’s connection from its console. Remove this runtime, then join it again as a computer.": "ランタイムの所有者がコンソールからこのチームの接続を取り消しました。このランタイムを削除し、コンピューターとして再度参加させてください。",
   "The secret is encrypted before storage and exchanged for short-lived access tokens.": "シークレットは保存前に暗号化され、有効期間の短いアクセストークンと交換されます。",
   "The server address is the one that works {inside} the cluster. It never has to be publicly resolvable.": "サーバーアドレスは、クラスターの{inside}で通用するものです。公開で名前解決できる必要はありません。",
   "The shared gateway is live for MongoDB first. PostgreSQL read-only transactions will follow in the same gateway.": "共有ゲートウェイはまず MongoDB 向けに稼働しています。PostgreSQL の読み取り専用トランザクションも同じゲートウェイで今後対応します。",

@@ -82,7 +82,7 @@ async function request(
   return { status: response.status, body: await readCapped(response).catch(() => null) }
 }
 
-export async function revokeBinding(
+async function revokeBinding(
   acpUrl: string,
   controlKey: string,
   fetchImpl: Fetch = fetch,

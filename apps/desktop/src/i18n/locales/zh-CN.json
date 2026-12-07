@@ -5021,7 +5021,7 @@
   "The runtime isn't ready yet": "运行环境尚未就绪",
   "The runtime keeps the sign-in; Nuphos does not store it.": "登录信息保存在运行环境中，Nuphos 不会存储。",
   "The runtime needs to sign in": "运行环境需要登录",
-  "The runtime’s owner revoked this team’s connection from its console. Generate a new pairing code there, connect again and choose Update existing connection.": "运行环境所有者已在其控制台中撤销此团队的连接。请在控制台中生成新的配对码，重新连接并选择“更新现有连接”。",
+  "The runtime’s owner revoked this team’s connection from its console. Remove this runtime, then join it again as a computer.": "运行环境的所有者已从控制台撤销此团队的连接。请移除此运行环境，然后重新以电脑身份加入。",
   "The secret is encrypted before storage and exchanged for short-lived access tokens.": "Secret 会在存储前加密，并用于换取短期访问令牌。",
   "The server address is the one that works {inside} the cluster. It never has to be publicly resolvable.": "服务器地址应为在集群{inside}可用的地址，无需能在公网解析。",
   "The shared gateway is live for MongoDB first. PostgreSQL read-only transactions will follow in the same gateway.": "共享网关已首先支持 MongoDB。PostgreSQL 只读事务稍后也将通过同一网关提供。",

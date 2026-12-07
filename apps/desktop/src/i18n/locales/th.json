@@ -5021,7 +5021,7 @@
   "The runtime isn't ready yet": "รันไทม์ยังไม่พร้อม",
   "The runtime keeps the sign-in; Nuphos does not store it.": "รันไทม์เป็นผู้เก็บข้อมูลการลงชื่อเข้าใช้ Nuphos ไม่ได้จัดเก็บไว้",
   "The runtime needs to sign in": "รันไทม์ต้องลงชื่อเข้าใช้",
-  "The runtime’s owner revoked this team’s connection from its console. Generate a new pairing code there, connect again and choose Update existing connection.": "เจ้าของรันไทม์เพิกถอนการเชื่อมต่อของทีมนี้จากคอนโซล สร้างรหัสจับคู่ใหม่ที่นั่น เชื่อมต่ออีกครั้ง แล้วเลือกอัปเดตการเชื่อมต่อเดิม",
+  "The runtime’s owner revoked this team’s connection from its console. Remove this runtime, then join it again as a computer.": "เจ้าของรันไทม์ได้เพิกถอนการเชื่อมต่อของทีมนี้จากคอนโซลของมัน ให้ลบรันไทม์นี้ แล้วเข้าร่วมใหม่ในฐานะคอมพิวเตอร์",
   "The secret is encrypted before storage and exchanged for short-lived access tokens.": "Secret จะถูกเข้ารหัสก่อนจัดเก็บ และใช้แลกเป็นโทเค็นการเข้าถึงอายุสั้น",
   "The server address is the one that works {inside} the cluster. It never has to be publicly resolvable.": "ที่อยู่เซิร์ฟเวอร์คือที่อยู่ที่ใช้ได้{inside}คลัสเตอร์ ไม่จำเป็นต้องระบุได้จากสาธารณะ",
   "The shared gateway is live for MongoDB first. PostgreSQL read-only transactions will follow in the same gateway.": "เกตเวย์ที่ใช้ร่วมกันเปิดใช้กับ MongoDB ก่อน ธุรกรรมแบบอ่านอย่างเดียวของ PostgreSQL จะตามมาในเกตเวย์เดียวกัน",

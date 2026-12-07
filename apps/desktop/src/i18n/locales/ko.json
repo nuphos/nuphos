@@ -5021,7 +5021,7 @@
   "The runtime isn't ready yet": "런타임이 아직 준비되지 않았습니다",
   "The runtime keeps the sign-in; Nuphos does not store it.": "로그인 정보는 런타임에 보관되며 Nuphos는 저장하지 않습니다.",
   "The runtime needs to sign in": "런타임에 로그인이 필요합니다",
-  "The runtime’s owner revoked this team’s connection from its console. Generate a new pairing code there, connect again and choose Update existing connection.": "런타임 소유자가 콘솔에서 이 팀의 연결을 취소했습니다. 콘솔에서 새 페어링 코드를 생성하고 다시 연결한 후 기존 연결 업데이트를 선택하세요.",
+  "The runtime’s owner revoked this team’s connection from its console. Remove this runtime, then join it again as a computer.": "런타임 소유자가 콘솔에서 이 팀의 연결을 취소했습니다. 이 런타임을 제거한 다음 컴퓨터로 다시 참여시키세요.",
   "The secret is encrypted before storage and exchanged for short-lived access tokens.": "시크릿은 저장 전에 암호화되며 단기 액세스 토큰으로 교환됩니다.",
   "The server address is the one that works {inside} the cluster. It never has to be publicly resolvable.": "서버 주소는 클러스터 {inside}에서 사용할 수 있는 주소입니다. 공개적으로 확인 가능할 필요는 없습니다.",
   "The shared gateway is live for MongoDB first. PostgreSQL read-only transactions will follow in the same gateway.": "공유 게이트웨이는 MongoDB에서 먼저 운영됩니다. PostgreSQL 읽기 전용 트랜잭션도 같은 게이트웨이에서 추후 지원됩니다.",

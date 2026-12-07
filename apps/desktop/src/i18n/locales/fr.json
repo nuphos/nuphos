@@ -5021,7 +5021,7 @@
   "The runtime isn't ready yet": "L’environnement d’exécution n’est pas encore prêt",
   "The runtime keeps the sign-in; Nuphos does not store it.": "L’environnement d’exécution conserve la connexion ; Nuphos ne la stocke pas.",
   "The runtime needs to sign in": "L’environnement d’exécution doit se connecter",
-  "The runtime’s owner revoked this team’s connection from its console. Generate a new pairing code there, connect again and choose Update existing connection.": "Le propriétaire de l’environnement d’exécution a révoqué la connexion de cette équipe depuis sa console. Générez-y un nouveau code d’association, reconnectez-vous et choisissez Mettre à jour la connexion existante.",
+  "The runtime’s owner revoked this team’s connection from its console. Remove this runtime, then join it again as a computer.": "Le propriétaire du runtime a révoqué la connexion de cette équipe depuis sa console. Supprimez ce runtime, puis rejoignez-le à nouveau en tant qu’ordinateur.",
   "The secret is encrypted before storage and exchanged for short-lived access tokens.": "Le secret est chiffré avant stockage et échangé contre des tokens d’accès de courte durée.",
   "The server address is the one that works {inside} the cluster. It never has to be publicly resolvable.": "L’adresse du serveur est celle qui fonctionne {inside} du cluster. Elle n’a jamais besoin d’être résolvable publiquement.",
   "The shared gateway is live for MongoDB first. PostgreSQL read-only transactions will follow in the same gateway.": "La passerelle partagée est d’abord disponible pour MongoDB. Les transactions en lecture seule PostgreSQL suivront dans la même passerelle.",

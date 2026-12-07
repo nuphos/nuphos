@@ -5021,7 +5021,7 @@
   "The runtime isn't ready yet": "Runtime belum siap",
   "The runtime keeps the sign-in; Nuphos does not store it.": "Runtime yang menyimpan info masuk; Nuphos tidak menyimpannya.",
   "The runtime needs to sign in": "Runtime perlu masuk",
-  "The runtime’s owner revoked this team’s connection from its console. Generate a new pairing code there, connect again and choose Update existing connection.": "Pemilik runtime mencabut koneksi tim ini dari konsolnya. Buat kode pemasangan baru di sana, hubungkan lagi, lalu pilih Perbarui koneksi yang ada.",
+  "The runtime’s owner revoked this team’s connection from its console. Remove this runtime, then join it again as a computer.": "Pemilik runtime mencabut koneksi tim ini dari konsolnya. Hapus runtime ini, lalu gabungkan lagi sebagai komputer.",
   "The secret is encrypted before storage and exchanged for short-lived access tokens.": "Secret dienkripsi sebelum disimpan dan ditukar dengan token akses berumur pendek.",
   "The server address is the one that works {inside} the cluster. It never has to be publicly resolvable.": "Alamat server adalah alamat yang berfungsi {inside} klaster. Alamat ini tidak perlu dapat di-resolve secara publik.",
   "The shared gateway is live for MongoDB first. PostgreSQL read-only transactions will follow in the same gateway.": "Gateway bersama sudah aktif untuk MongoDB terlebih dahulu. Transaksi hanya-baca PostgreSQL akan menyusul di gateway yang sama.",

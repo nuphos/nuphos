@@ -254,7 +254,7 @@ In the composer:
 | `y` / `n`              | answer a command waiting for approval                                                                   |
 | `/model`               | model and reasoning effort                                                                              |
 | `/full-access`         | switch Full Access: allow the agent's actions without asking; new agents start in the last pick         |
-| `/agents`              | the runtimes this team runs on: choose one, add a Nuphos-managed or self-hosted one, `l` to sign one in |
+| `/agents`              | the runtimes this team runs on: choose one, `l` to sign one in                                          |
 | `/team`                | switch team                                                                                             |
 | `/new`, `/resume`      | start or continue an agent                                                                              |
 | `/archive`             | archive this agent, start a new one                                                                     |
