@@ -200,7 +200,6 @@ async function listConnectorIds(
   if (provider === 'instabox') {
     return (await api.instaboxAccounts(teamId)).map((item) => item.id)
   }
-  if (provider === 'teable') return (await api.atlasListTeableAccounts(teamId)).map((i) => i.id)
   if (provider === 'posthog') {
     return (await api.atlasListPosthogIntegrations(teamId)).map((item) => item.id)
   }

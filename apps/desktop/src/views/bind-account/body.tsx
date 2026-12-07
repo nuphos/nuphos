@@ -6,7 +6,6 @@ import { SecureframeForm, TailscaleForm, VantaForm } from './forms-access'
 import { BetterStackForm, HetznerForm, LinodeForm, UptimeKumaForm } from './forms-hosting'
 import { InstaboxForm } from './forms-instabox'
 import { NotionForm, ResendForm, UpstashForm, ZeaburForm } from './forms-saas'
-import { TeableForm } from './forms-teable'
 import { GcpBindWizard } from './gcp'
 import { HuaweiBindWizard } from './huawei'
 import { TencentBindWizard } from './tencent'
@@ -73,8 +72,6 @@ export function BindDialogBody({
         <NotionForm st={st} />
       ) : provider === 'upstash' ? (
         <UpstashForm st={st} />
-      ) : provider === 'teable' ? (
-        <TeableForm st={st} />
       ) : provider === 'resend' ? (
         <ResendForm st={st} />
       ) : provider === 'instabox' ? (

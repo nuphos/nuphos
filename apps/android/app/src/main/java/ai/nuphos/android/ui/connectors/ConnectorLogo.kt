@@ -42,7 +42,6 @@ private val logos = mapOf(
         "supabase" to ("logo-supabase-light.svg" to "logo-supabase-light.svg"),
         "vercel" to ("logo-vercel-light.svg" to "logo-vercel-dark.svg"),
         "upstash" to ("logo-upstash-light.svg" to "logo-upstash-light.svg"),
-        "teable" to ("logo-teable-light.svg" to "logo-teable-light.svg"),
         "resend" to ("logo-resend-light.svg" to "logo-resend-light.svg"),
         "posthog" to ("logo-posthog-light.svg" to "logo-posthog-light.svg"),
         "onprem" to ("logo-kubernetes-light.svg" to "logo-kubernetes-light.svg"),

@@ -54,7 +54,6 @@ import type { WindowK8sApi } from './api/window-k8s.ts'
 import type { WindowMcpServersApi } from './api/window-mcp-servers.ts'
 import type { WindowMonitoringApi } from './api/window-monitoring.ts'
 import type { WindowFigmaApi } from './api/window-figma.ts'
-import type { WindowTeableApi } from './api/window-teable.ts'
 import type { WindowSupabaseApi } from './api/window-supabase.ts'
 import type { WindowVercelApi } from './api/window-vercel.ts'
 import type { WindowPlaudApi } from './api/window-plaud.ts'
@@ -93,7 +92,6 @@ declare global {
       WindowPosthogApi &
       WindowPlaudApi &
       WindowFigmaApi &
-      WindowTeableApi &
       WindowSupabaseApi &
       WindowVercelApi &
       WindowBindingAccessApi &

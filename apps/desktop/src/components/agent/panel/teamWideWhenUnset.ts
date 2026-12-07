@@ -10,7 +10,6 @@ export const TEAM_WIDE_WHEN_UNSET = [
   'sonarqubeIntegrationIds',
   'notionIntegrationIds',
   'upstashAccountIds',
-  'teableAccountIds',
   'cloudflareAccountIds',
   'instaboxAccountIds',
   'personalCredentialIds',

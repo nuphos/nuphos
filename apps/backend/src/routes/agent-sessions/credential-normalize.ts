@@ -54,7 +54,6 @@ export function normalizeCredentialAccess(
     sonarqubeIntegrationIds: optionalCredentialIds(access?.sonarqubeIntegrationIds),
     notionIntegrationIds: optionalCredentialIds(access?.notionIntegrationIds),
     upstashAccountIds: optionalCredentialIds(access?.upstashAccountIds),
-    teableAccountIds: optionalCredentialIds(access?.teableAccountIds),
     cloudflareAccountIds: optionalCredentialIds(access?.cloudflareAccountIds),
     instaboxAccountIds: optionalCredentialIds(access?.instaboxAccountIds),
     personalCredentialIds: optionalCredentialIds(access?.personalCredentialIds)?.filter(

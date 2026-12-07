@@ -13,7 +13,6 @@ export const SHAREABLE_PROVIDERS = new Set<string>([
   'secureframe',
   'notion',
   'upstash',
-  'teable',
   'resend',
 ])
 

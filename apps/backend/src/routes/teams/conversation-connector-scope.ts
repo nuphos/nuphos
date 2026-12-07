@@ -7,7 +7,6 @@ export type ConnectorSelectionKey =
   | 'sonarqubeIntegrationIds'
   | 'notionIntegrationIds'
   | 'upstashAccountIds'
-  | 'teableAccountIds'
   | 'cloudflareAccountIds'
   | 'tencentAccountIds'
   | 'aliyunAccountIds'
@@ -20,7 +19,6 @@ const SELECTION_SCOPED_CONNECTORS = new Map<string, ConnectorSelectionKey>([
   ['sonarqube-integrations', 'sonarqubeIntegrationIds'],
   ['notion-integrations', 'notionIntegrationIds'],
   ['upstash-accounts', 'upstashAccountIds'],
-  ['teable-accounts', 'teableAccountIds'],
   ['cloudflare-accounts', 'cloudflareAccountIds'],
   ['tencent-accounts', 'tencentAccountIds'],
   ['aliyun-accounts', 'aliyunAccountIds'],

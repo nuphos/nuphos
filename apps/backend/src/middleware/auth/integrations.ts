@@ -5,7 +5,6 @@ import {
   findUptimeKumaInstance,
   findNotionIntegration,
   findUpstashAccount,
-  findTeableAccount,
   findResendIntegration,
 } from '@/lib/byos/account'
 import { AppError } from '@/lib/errors'
@@ -16,7 +15,6 @@ import type {
   BetterStackIntegrationVariables,
   NotionIntegrationVariables,
   ResendIntegrationVariables,
-  TeableAccountVariables,
   UpstashAccountVariables,
   UptimeKumaInstanceVariables,
 } from '@/middleware/auth/types'
@@ -108,48 +106,6 @@ export function requireNotionMemberAccess(): MiddlewareHandler<{
         403,
         'notion_integration_access_denied',
         'You are not allowed to use this Notion integration binding',
-      )
-    }
-    await next()
-  }
-}
-
-export function requireTeableAccount(): MiddlewareHandler<{
-  Variables: TeableAccountVariables
-}> {
-  return async (c, next) => {
-    const param = c.req.param('accountId')
-
-    if (!param || !/^[a-f0-9]{24}$/i.test(param)) {
-      throw new AppError(400, 'invalid_account_id', 'Invalid account id')
-    }
-    const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await findTeableAccount(teamId, new ObjectId(param))
-
-    if (!binding) {
-      throw new AppError(
-        404,
-        'teable_account_not_bound',
-        `Teable account ${param} is not bound to this team`,
-      )
-    }
-    c.set('teableAccountId', param)
-    c.set('teableAccountLabel', binding.label)
-    c.set('teableAccess', binding.access)
-    c.set('teableBinding', binding)
-    await next()
-  }
-}
-
-export function requireTeableMemberAccess(): MiddlewareHandler<{
-  Variables: TeableAccountVariables
-}> {
-  return async (c, next) => {
-    if (!canRequestUseBinding(c, c.get('teableAccess'))) {
-      throw new AppError(
-        403,
-        'teable_account_access_denied',
-        'You are not allowed to use this Teable account binding',
       )
     }
     await next()

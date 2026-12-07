@@ -84,7 +84,6 @@ export function useWorkspaceTeamResources(a: Args) {
             notion: bundle.notion ?? [],
             onprem: bundle.onprem ?? [],
             upstash: bundle.upstash ?? [],
-            teable: bundle.teable ?? [],
             resend: bundle.resend ?? [],
             trello: bundle.trello ?? [],
             instabox: bundle.instabox ?? [],

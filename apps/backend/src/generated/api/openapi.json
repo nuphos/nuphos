@@ -961,13 +961,6 @@
                           "pattern": "^[a-f0-9]{24}$"
                         }
                       },
-                      "teableAccountIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^[a-f0-9]{24}$"
-                        }
-                      },
                       "cloudflareAccountIds": {
                         "type": "array",
                         "items": {
@@ -1233,13 +1226,6 @@
                           }
                         },
                         "upstashAccountIds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{24}$"
-                          }
-                        },
-                        "teableAccountIds": {
                           "type": "array",
                           "items": {
                             "type": "string",

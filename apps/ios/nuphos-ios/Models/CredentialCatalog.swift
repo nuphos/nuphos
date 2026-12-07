@@ -79,7 +79,6 @@ struct CredentialCatalog: Equatable, Sendable {
         .init(optionsKey: "sonarqubeIntegrations", selectionKey: "sonarqubeIntegrationIds", title: "SonarQube", logo: "logo-sonarqube", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["baseUrl"]),
         .init(optionsKey: "notionIntegrations", selectionKey: "notionIntegrationIds", title: "Notion", logo: "logo-notion", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["workspaceName"]),
         .init(optionsKey: "upstashAccounts", selectionKey: "upstashAccountIds", title: "Upstash", logo: "logo-upstash", idKey: "accountId", labelKeys: ["label"], detailKeys: ["email"]),
-        .init(optionsKey: "teableAccounts", selectionKey: "teableAccountIds", title: "Teable", logo: "logo-teable", idKey: "id", labelKeys: ["label"], detailKeys: ["baseUrl"]),
         .init(optionsKey: "cloudflareAccounts", selectionKey: "cloudflareAccountIds", title: "Cloudflare", logo: "logo-cloudflare", idKey: "accountId", labelKeys: ["accountName"], detailKeys: ["accountId"]),
     ]
 
@@ -118,7 +117,7 @@ struct CredentialCatalog: Equatable, Sendable {
         "github": "githubInstallationIds", "gitlab": "gitlabBindingIds", "linear": "linearWorkspaceIds",
         "jira": "jiraSiteIds", "asana": "asanaAccountIds", "sentry": "sentryAccountIds",
         "posthog": "posthogIntegrationIds", "plaud": "plaudAccountIds", "grafana": "grafanaInstanceIds",
-        "sonarqube": "sonarqubeIntegrationIds", "notion": "notionIntegrationIds", "upstash": "upstashAccountIds", "teable": "teableAccountIds",
+        "sonarqube": "sonarqubeIntegrationIds", "notion": "notionIntegrationIds", "upstash": "upstashAccountIds",
         "resend": "resendIntegrationIds", "trello": "trelloIntegrationIds", "figma": "figmaIntegrationIds", "supabase": "supabaseIntegrationIds", "vercel": "vercelIntegrationIds", "cloudflare": "cloudflareAccountIds",
         "betterstack": "betterStackIntegrationIds", "uptime-kuma": "uptimeKumaInstanceIds",
         "tailscale": "tailscaleClientIds", "zeabur": "zeaburIds", "vanta": "vantaIntegrationIds",
@@ -280,7 +279,7 @@ struct CredentialSelection: Equatable, Sendable {
     /// desktop's `TEAM_WIDE_WHEN_UNSET`.
     static let teamWideWhenUnset: Set<String> = [
         "githubInstallationIds", "gitlabBindingIds", "grafanaInstanceIds", "sonarqubeIntegrationIds",
-        "notionIntegrationIds", "upstashAccountIds", "teableAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
+        "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
     ]
 
     /// What a stored selection reaches: each of those kinds it left unset ticked in full, and every

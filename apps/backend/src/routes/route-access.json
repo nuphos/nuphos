@@ -1084,13 +1084,5 @@
   "GET /agent/conversations/:sessionId/guest-chats": "user",
   "GET /agent/conversations/:sessionId/guest-chats/:chatId": "user",
   "GET /agent/team-directory": "user",
-  "PATCH /agent/conversations/:sessionId/visibility": "user",
-  "DELETE /teams/:teamId/teable-accounts/:accountId": "admin",
-  "GET /teams/:teamId/teable-accounts": "member",
-  "GET /teams/:teamId/teable-accounts/:accountId": "member",
-  "GET /teams/:teamId/teable-accounts/:accountId/access": "member",
-  "GET /teams/:teamId/teable-accounts/:accountId/credentials": "editor",
-  "GET /teams/:teamId/teable-accounts/:accountId/bases": "member",
-  "POST /teams/:teamId/teable-accounts": "admin",
-  "PUT /teams/:teamId/teable-accounts/:accountId/access": "member"
+  "PATCH /agent/conversations/:sessionId/visibility": "user"
 }

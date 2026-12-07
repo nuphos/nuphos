@@ -5,6 +5,7 @@ import { PERSONAL_CREDENTIALS_CHANGED } from '../../../views/settings/personalCr
 
 import {
   buildAliyunCredentialSections,
+  buildAwsCredentialSections,
   buildGcpCredentialSections,
   buildHetznerCredentialSections,
   buildHuaweiCredentialSections,
@@ -42,9 +43,7 @@ import {
   buildVercelCredentialSections,
   buildNotionCredentialSections,
   buildSonarqubeCredentialSections,
-  buildTeableCredentialSections,
   buildUpstashCredentialSections,
-  buildAwsCredentialSections,
 } from './credentialSectionsC'
 
 import type { CredentialSelectorControl } from './credentialSections'
@@ -213,10 +212,6 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     () => buildUpstashCredentialSections(options.upstashAccounts),
     [options.upstashAccounts],
   )
-  const teableSections = useMemo(
-    () => buildTeableCredentialSections(options.teableAccounts),
-    [options.teableAccounts],
-  )
   const cloudflareSections = useMemo(
     () => buildCloudflareCredentialSections(options.cloudflareAccounts),
     [options.cloudflareAccounts],
@@ -264,7 +259,6 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     supabaseSections,
     vercelSections,
     upstashSections,
-    teableSections,
     cloudflareSections,
     instaboxSections,
     mcpServerSections,

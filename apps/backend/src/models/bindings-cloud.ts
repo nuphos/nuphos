@@ -214,17 +214,6 @@ export type HetznerAccountBinding = {
   access?: BindingAccess
 }
 
-export type TeableAccountBinding = {
-  id: ObjectId
-  label: string
-  // Teable Cloud or a self-hosted instance's `/api` URL. Not secret; the personal
-  // access token is encrypted at rest.
-  baseUrl: string
-  encryptedToken: EncryptedEnvelope
-  createdAt: Date
-  access?: BindingAccess
-}
-
 export type UpstashAccountBinding = {
   id: ObjectId
   label: string

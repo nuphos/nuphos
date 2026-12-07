@@ -17,7 +17,6 @@ import type {
   NotionIntegrationBinding,
   PosthogIntegrationBinding,
   UpstashAccountBinding,
-  TeableAccountBinding,
   ResendIntegrationBinding,
   TrelloIntegrationBinding,
   JiraSiteBinding,
@@ -200,15 +199,6 @@ export type NotionIntegrationVariables = TeamAuthVariables & {
   /** The full binding — the credentials route decrypts the token to hand it to
    *  the agent sandbox. */
   notionBinding: NotionIntegrationBinding
-}
-
-export type TeableAccountVariables = TeamAuthVariables & {
-  teableAccountId: string
-  teableAccountLabel: string
-  teableAccess?: BindingAccess
-  /** The full binding: the credentials route decrypts the token to hand it to
-   *  the agent sandbox. */
-  teableBinding: TeableAccountBinding
 }
 
 export type UpstashAccountVariables = TeamAuthVariables & {

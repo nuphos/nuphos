@@ -19,7 +19,6 @@ import { integrationsApi } from './preload-parts/api-integrations'
 import { k8sAppApi } from './preload-parts/api-k8s-app'
 import { localTerminalApi } from './preload-parts/api-local-terminal'
 import { figmaApi } from './preload-parts/api-figma'
-import { teableApi } from './preload-parts/api-teable'
 import { mcpServersApi } from './preload-parts/api-mcp-servers'
 import { supabaseApi } from './preload-parts/api-supabase'
 import { vercelApi } from './preload-parts/api-vercel'
@@ -54,7 +53,6 @@ const api = {
   ...posthogApi,
   ...plaudApi,
   ...figmaApi,
-  ...teableApi,
   ...supabaseApi,
   ...vercelApi,
   ...vpsApi,

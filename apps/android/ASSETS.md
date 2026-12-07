@@ -39,7 +39,6 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-tailscale-dark.svg`: `logo-tailscale.imageset/tailscale-dark.svg`
 - `logo-tailscale-light.svg`: `logo-tailscale.imageset/tailscale-light.svg`
 - `logo-tencent-light.svg`: `logo-tencent.imageset/tencent.svg`
-- `logo-teable-light.svg`: `logo-teable.imageset/teable.svg`
 - `logo-upstash-light.svg`: `logo-upstash.imageset/upstash.svg`
 - `logo-uptime-kuma-light.svg`: `logo-uptime-kuma.imageset/uptime-kuma.svg`
 - `logo-vanta-light.png`: `logo-vanta.imageset/vanta.png`

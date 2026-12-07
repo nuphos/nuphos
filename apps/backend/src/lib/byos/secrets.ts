@@ -170,12 +170,6 @@ export const sealers = {
     keyId: () => config.byos.upstash.encryptionKeyId,
     recovery: 'Re-bind the Upstash account.',
   }),
-  teable: createSealer({
-    subject: 'Teable credentials',
-    keyEnvs: byok('TEABLE_BYOK_ENCRYPTION_KEY'),
-    keyId: () => config.byos.teable.encryptionKeyId,
-    recovery: 'Re-bind the Teable account.',
-  }),
   uptimeKuma: createSealer({
     subject: 'Uptime Kuma credentials',
     keyEnvs: byok('UPTIME_KUMA_BYOK_ENCRYPTION_KEY'),
@@ -230,7 +224,6 @@ export const { seal: encryptSlackSecret, open: decryptSlackSecret } = sealers.sl
 export const { seal: encryptSonarqubeSecret, open: decryptSonarqubeSecret } = sealers.sonarqube
 export const { seal: encryptTailscaleClientSecret, open: decryptTailscaleClientSecret } =
   sealers.tailscale
-export const { seal: encryptTeableSecret, open: decryptTeableSecret } = sealers.teable
 export const { seal: encryptUpstashSecret, open: decryptUpstashSecret } = sealers.upstash
 export const { seal: encryptUptimeKumaSecret, open: decryptUptimeKumaSecret } = sealers.uptimeKuma
 export const { seal: encryptVantaSecret, open: decryptVantaSecret } = sealers.vanta

@@ -47,7 +47,6 @@ export const options: AgentCredentialOptions = {
   sonarqubeIntegrations: [],
   notionIntegrations: [],
   upstashAccounts: [],
-  teableAccounts: [],
   posthogIntegrations: [],
   plaudAccounts: [],
   figmaIntegrations: [],

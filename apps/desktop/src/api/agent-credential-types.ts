@@ -36,7 +36,6 @@ export type AgentCredentialSelection = {
   supabaseIntegrationIds: string[]
   vercelIntegrationIds: string[]
   upstashAccountIds: string[]
-  teableAccountIds: string[]
   cloudflareAccountIds: string[]
   instaboxAccountIds: string[]
   deviceIds: string[]
@@ -211,11 +210,6 @@ export type AgentCredentialOptions = {
     accountId: string
     label: string
     email: string | null
-  }[]
-  teableAccounts: {
-    accountId: string
-    label: string
-    baseUrl: string | null
   }[]
   cloudflareAccounts: {
     accountId: string

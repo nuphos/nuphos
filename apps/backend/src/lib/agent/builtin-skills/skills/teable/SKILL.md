@@ -1,6 +1,6 @@
 ---
 name: teable
-description: "Read bases, tables, fields and records from a team-bound Teable account (read-only)."
+description: "Read bases, tables, fields and records from Teable (read-only) with a token kept in the Nuphos Vault."
 ---
 
 # teable
@@ -13,35 +13,38 @@ Changing runtime-global settings is possible, but strongly discouraged unless th
 
 Use this skill when the user wants you to **read** data in their **Teable** workspace,
 for example to look up a customer record in a CRM base, list a table's fields, or filter records,
-using the **Teable account** their team has already bound to Nuphos.
+using a Teable personal access token the user keeps in their Nuphos Vault.
 
 > **Read-only.** Only `GET` requests are documented here. Do not create, update or delete
-> records, fields or tables, even if the bound token would allow it. The token is created by
-> the member and may be more powerful than this skill uses.
+> records, fields or tables, even if the token would allow it. The token is created by
+> the user and may be more powerful than this skill uses.
 
 ## Setup
 
-The bound Teable accounts are listed under **Teable accounts:** in the credential section of the
-system prompt. Each line carries the `accountId`, `label`, an optional `baseUrl` and a ready-to-run
-`setupCommand`. Pick one (most teams have exactly one) and run its `setupCommand` verbatim:
+The Teable token is a **Nuphos Vault** item, not a connector: Nuphos never stores it. The user
+adds it once under Settings → Vault (an item whose value is the personal access token, for example
+named `teable`) and shares it with the computer you run on. Then:
 
 ```bash
-bash skills/teable/scripts/setup-credentials.sh <teamId> <accountId>
-source ~/.teable/nuphos.env   # exports TEABLE_BASE_URL and TEABLE_TOKEN
+# 1. Find the item: vault_list lists the items shared with this computer (never values).
+# 2. vault_get {owner, item} writes the value to a file only this computer's OS user can read
+#    and returns its path. It never returns the value.
+TOKEN_FILE=<path from vault_get>
+TEABLE_BASE_URL=${TEABLE_BASE_URL:-https://app.teable.ai/api}   # a self-hosted instance's /api URL
 
-# Never put the token on a command line: curl reads the header from a file
-# descriptor, so it does not show up in process arguments.
+# Never put the token on a command line: curl reads the header from a file descriptor.
 tb() {
   # usage: tb <path> [curl args...]   (GET only)
   local path="$1"; shift
   curl -sS --fail-with-body -G "${TEABLE_BASE_URL}${path}" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$TEABLE_TOKEN") \
+    -H @<(printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")") \
     -H 'Accept: application/json' "$@"
 }
 ```
 
-`TEABLE_BASE_URL` is `https://app.teable.ai/api` for Teable Cloud, or the self-hosted instance's
-`/api` URL. Never print `$TEABLE_TOKEN` or the contents of `~/.teable/nuphos.env`.
+If `vault_list` shows no Teable item, or `vault_get` says the computer is not enrolled or the item
+is not shared with it, tell the user exactly that and stop: do not ask them to paste the token.
+Never print the token or the file's contents.
 
 ## Reading data
 
@@ -64,7 +67,6 @@ Errors: `401` means the token is invalid or expired; `403` means the token's per
 (Read only / Edit data / Build / Full access) or its space selection does not cover the call.
 Tell the user which call failed and what they can change; do not retry in a loop.
 
-Teable access is per member and per binding: if a base does not appear, the token's owner has no
-access to it.
+If a base does not appear, the token's owner has no access to it.
 
 Docs: https://help.teable.ai/en/api-doc/token and https://help.teable.ai/en/api-reference

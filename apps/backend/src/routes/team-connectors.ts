@@ -19,6 +19,8 @@ import { azureAccountsView } from '@/routes/azure-accounts'
 import { publicView as betterStackIntegrationView } from '@/routes/betterstack-integrations'
 import { publicView as cloudflareAccountView } from '@/routes/cloudflare-accounts'
 import { publicView as figmaIntegrationView } from '@/routes/figma-integrations'
+import { publicView as supabaseIntegrationView } from '@/routes/supabase-integrations'
+import { publicView as vercelIntegrationView } from '@/routes/vercel-integrations'
 import { gcpProjectsView } from '@/routes/gcp-projects'
 import { publicView as githubInstallationView } from '@/routes/github-installations'
 import { publicView as gitlabBindingView } from '@/routes/gitlab-bindings'
@@ -37,15 +39,12 @@ import { publicView as resendIntegrationView } from '@/routes/resend-integration
 import { publicView as secureframeIntegrationView } from '@/routes/secureframe-integrations'
 import { publicView as sentryAccountView } from '@/routes/sentry-accounts'
 import { sonarqubePublicView } from '@/routes/sonarqube-integrations'
-import { publicView as supabaseIntegrationView } from '@/routes/supabase-integrations'
 import { publicView as tailscaleClientView } from '@/routes/tailscale-clients'
-import { publicView as teableAccountView } from '@/routes/teable-accounts'
 import { tencentAccountsView } from '@/routes/tencent-accounts'
 import { publicView as trelloIntegrationView } from '@/routes/trello-integrations'
 import { publicView as upstashAccountView } from '@/routes/upstash-accounts'
 import { uptimeKumaInstancesView } from '@/routes/uptime-kuma-instances'
 import { publicView as vantaIntegrationView } from '@/routes/vanta-integrations'
-import { publicView as vercelIntegrationView } from '@/routes/vercel-integrations'
 import { volcengineAccountsView } from '@/routes/volcengine-accounts'
 import { publicView as zeaburProviderView } from '@/routes/zeabur-providers'
 
@@ -126,7 +125,6 @@ teamConnectorsRoutes.get('/', async (c) => {
     notion: connectorViews('notion', doc?.notionIntegrations, notionIntegrationView),
     onprem: connectorViews('onprem', doc?.onpremClusters, onpremClusterView),
     upstash: connectorViews('upstash', doc?.upstashAccounts, upstashAccountView),
-    teable: connectorViews('teable', doc?.teableAccounts, teableAccountView),
     figma: connectorViews('figma', doc?.figmaIntegrations, figmaIntegrationView),
     supabase: connectorViews('supabase', doc?.supabaseIntegrations, supabaseIntegrationView),
     vercel: connectorViews('vercel', doc?.vercelIntegrations, vercelIntegrationView),

@@ -15,7 +15,6 @@ export type Provider =
   | 'secureframe'
   | 'notion'
   | 'upstash'
-  | 'teable'
   | 'resend'
   | 'instabox'
   | 'tencent'

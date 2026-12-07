@@ -193,7 +193,6 @@ export function connectorInfoActions(
     case 'supabase':
     case 'vercel':
     case 'upstash':
-    case 'teable':
     case 'trello':
     case 'resend':
     case 'instabox':
@@ -245,7 +244,6 @@ function connectorInfoRow(ctx: ConnectorInfoContext, connectorId: string) {
       supabaseIntegrations: accounts.supabase,
       vercelIntegrations: accounts.vercel,
       upstashAccounts: accounts.upstash,
-      teableAccounts: accounts.teable,
       resendIntegrations: accounts.resend,
       trelloIntegrations: accounts.trello,
       instaboxAccounts: accounts.instabox,

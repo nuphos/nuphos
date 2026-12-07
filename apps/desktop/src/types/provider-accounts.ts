@@ -127,8 +127,12 @@ export type NotionIntegration = {
   createdAt?: string
 }
 
-export type { UpstashAccount } from './upstash.ts'
-export type { TeableAccount, TeableBase } from './teable.ts'
+export type UpstashAccount = {
+  id: string
+  label: string
+  email: string
+  createdAt?: string
+}
 
 // A bound Resend account. `permission` is probed by the backend at bind time:
 // a sending-access key can only send mail, not read domains/audiences.

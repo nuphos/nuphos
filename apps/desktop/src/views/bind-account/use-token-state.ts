@@ -34,9 +34,6 @@ export function useTokenProviderState() {
   const [upstashLabel, setUpstashLabel] = useState('')
   const [upstashEmail, setUpstashEmail] = useState('')
   const [upstashApiKey, setUpstashApiKey] = useState('')
-  const [teableLabel, setTeableLabel] = useState('')
-  const [teableToken, setTeableToken] = useState('')
-  const [teableBaseUrl, setTeableBaseUrl] = useState('')
   const [resendLabel, setResendLabel] = useState('')
   const [resendApiKey, setResendApiKey] = useState('')
   const [instaboxLabel, setInstaboxLabel] = useState('')
@@ -73,9 +70,6 @@ export function useTokenProviderState() {
     setUpstashLabel('')
     setUpstashEmail('')
     setUpstashApiKey('')
-    setTeableLabel('')
-    setTeableToken('')
-    setTeableBaseUrl('')
     setResendLabel('')
     setResendApiKey('')
     setInstaboxLabel('')
@@ -145,12 +139,6 @@ export function useTokenProviderState() {
     setUpstashEmail,
     upstashApiKey,
     setUpstashApiKey,
-    teableLabel,
-    setTeableLabel,
-    teableToken,
-    setTeableToken,
-    teableBaseUrl,
-    setTeableBaseUrl,
     resendLabel,
     setResendLabel,
     resendApiKey,

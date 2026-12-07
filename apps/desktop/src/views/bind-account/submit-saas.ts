@@ -130,34 +130,6 @@ export async function submitUpstash(st: BindState, env: SubmitEnv) {
   }
 }
 
-export async function submitTeable(st: BindState, env: SubmitEnv) {
-  const { setSubmitting, reset } = st
-  const label = st.teableLabel.trim()
-  const token = st.teableToken.trim()
-  const baseUrl = st.teableBaseUrl.trim()
-
-  if (!label) {
-    toast.error(t('Label is required'))
-
-    return
-  }
-  if (!token) {
-    toast.error(t('A Teable personal access token is required'))
-
-    return
-  }
-  setSubmitting(true)
-  try {
-    await api.atlasBindTeableAccount(env.teamId, label, token, baseUrl || undefined, env.share)
-    reset()
-    env.onBound()
-    env.onClose()
-  } catch (e) {
-    toast.apiError(t('Could not connect {name}', { name: 'Teable' }), e)
-    setSubmitting(false)
-  }
-}
-
 export async function submitResend(st: BindState, env: SubmitEnv) {
   const { setError, setSubmitting, reset } = st
   const label = st.resendLabel.trim()

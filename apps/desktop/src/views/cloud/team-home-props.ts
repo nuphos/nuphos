@@ -33,7 +33,6 @@ import type {
   SlackLinkedChannelsSummary,
   SonarqubeIntegration,
   TailscaleOAuthClient,
-  TeableAccount,
   TencentAccount,
   UpstashAccount,
   UptimeKumaInstance,
@@ -59,7 +58,6 @@ export type TeamHomeViewProps = {
   vercelIntegrations: VercelIntegration[]
   onpremClusters: OnpremCluster[]
   upstashAccounts: UpstashAccount[]
-  teableAccounts: TeableAccount[]
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
   instaboxAccounts: InstaboxAccount[]

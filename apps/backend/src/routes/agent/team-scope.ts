@@ -216,7 +216,6 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'notionIntegrationIds',
     ),
     upstashAccountIds: normalizeOptionalObjectIdList(raw.upstashAccountIds, 'upstashAccountIds'),
-    teableAccountIds: normalizeOptionalObjectIdList(raw.teableAccountIds, 'teableAccountIds'),
     cloudflareAccountIds: normalizeOptionalStringList(
       raw.cloudflareAccountIds,
       'cloudflareAccountIds',

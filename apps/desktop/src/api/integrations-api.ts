@@ -77,25 +77,6 @@ export const integrationsApi = {
     accountId: string,
     access: Pick<BindingAccess, 'memberAllowList'>,
   ) => window.api.atlasUpdateUpstashAccountAccess(teamId, accountId, access),
-  atlasListTeableAccounts: (teamId: string) => window.api.atlasListTeableAccounts(teamId),
-  atlasBindTeableAccount: (
-    teamId: string,
-    label: string,
-    token: string,
-    baseUrl?: string,
-    share?: BindingShare,
-  ) => window.api.atlasBindTeableAccount(teamId, label, token, baseUrl, share),
-  atlasUnbindTeableAccount: (teamId: string, accountId: string) =>
-    window.api.atlasUnbindTeableAccount(teamId, accountId),
-  atlasListTeableBases: (teamId: string, accountId: string) =>
-    window.api.atlasListTeableBases(teamId, accountId),
-  atlasGetTeableAccountAccess: (teamId: string, accountId: string) =>
-    window.api.atlasGetTeableAccountAccess(teamId, accountId),
-  atlasUpdateTeableAccountAccess: (
-    teamId: string,
-    accountId: string,
-    access: Pick<BindingAccess, 'memberAllowList'>,
-  ) => window.api.atlasUpdateTeableAccountAccess(teamId, accountId, access),
   atlasGetTencentAccountAccess: (teamId: string, accountId: string) =>
     window.api.atlasGetTencentAccountAccess(teamId, accountId),
   atlasUpdateTencentAccountAccess: (

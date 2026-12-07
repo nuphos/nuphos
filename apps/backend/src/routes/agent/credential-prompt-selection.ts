@@ -36,7 +36,6 @@ export type AgentCredentialAccessSelection = Pick<
   | 'sonarqubeIntegrationIds'
   | 'notionIntegrationIds'
   | 'upstashAccountIds'
-  | 'teableAccountIds'
   | 'cloudflareAccountIds'
   | 'instaboxAccountIds'
   | 'deviceIds'
@@ -216,11 +215,6 @@ export function selectAgentCredentials(
     upstashAccounts: pick(
       options.upstashAccounts,
       access.upstashAccountIds,
-      (account) => account.accountId,
-    ),
-    teableAccounts: pick(
-      options.teableAccounts,
-      access.teableAccountIds,
       (account) => account.accountId,
     ),
     cloudflareAccounts: pick(

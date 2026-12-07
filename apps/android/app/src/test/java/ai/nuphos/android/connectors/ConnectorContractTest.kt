@@ -12,7 +12,7 @@ class ConnectorContractTest {
             JsonValue.arr(JsonValue.obj("id" to JsonValue.Str("saved")), JsonValue.Null, JsonValue.obj("label" to JsonValue.Str("bad")))
         })
         val rows = ConnectorInventory.decode(json).rows
-        assertEquals(35, rows.size)
+        assertEquals(34, rows.size)
         assertEquals(ConnectorCatalog.arrayKeys.toSet(), rows.map { it.provider }.toSet())
     }
     @Test fun idsPreferBindingAndZeaburIdentitiesStayDistinct() {
@@ -36,7 +36,7 @@ class ConnectorContractTest {
         assertFalse(rows.toString().contains("do-not-retain"))
     }
     @Test fun catalogExposesExpectedFormsAndOAuthProviders() {
-        assertEquals(16, ConnectorCatalog.all.count { it.fields.isNotEmpty() })
+        assertEquals(15, ConnectorCatalog.all.count { it.fields.isNotEmpty() })
         assertEquals(
             setOf("asana", "figma", "jira", "linear", "plaud", "sentry", "supabase", "trello", "vercel"),
             ConnectorCatalog.all.filter { it.oauth }.map { it.key }.toSet(),
@@ -75,19 +75,6 @@ class ConnectorContractTest {
         assertFalse(ConnectorCatalog.named("upstash")!!.validate(mapOf("label" to "a", "email" to "bad", "apiKey" to "x")).valid)
         assertFalse(ConnectorCatalog.named("grafana")!!.validate(mapOf("name" to "a", "grafanaUrl" to "ftp://host", "saToken" to "x")).valid)
         assertFalse(ConnectorCatalog.named("notion")!!.validate(mapOf("label" to "a", "token" to "x".repeat(301))).valid)
-    }
-    @Test fun teableIsAReadOnlyDatabaseFormWithOptionalBaseUrl() {
-        val teable = ConnectorCatalog.named("teable")!!
-        assertEquals("Databases", teable.category)
-        assertEquals("teable-accounts", teable.path)
-        assertTrue("teable" in ConnectorCatalog.arrayKeys)
-        assertEquals("teableAccountIds", CredentialCatalog.CONNECT_KEYS["teable"])
-        assertTrue(CredentialCatalog.NEW_CONVERSATION_PROVIDERS.any { it.optionsKey == "teableAccounts" && it.selectionKey == "teableAccountIds" })
-        assertFalse(teable.validate(mapOf("label" to "a")).valid)
-        assertFalse(teable.validate(mapOf("label" to "a", "token" to "t", "baseUrl" to "ftp://x")).valid)
-        val ok = teable.validate(mapOf("label" to "a", "token" to " t ", "baseUrl" to " "))
-        assertTrue(ok.valid)
-        assertEquals(mapOf("label" to "a", "token" to "t"), ok.body)
     }
     @Test fun callbackRequiresExactStateTeamHostExpiryAndSingleQueries() {
         val pending = ConnectorPending("team", "linear", "abc", 1000)

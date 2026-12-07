@@ -174,25 +174,6 @@ export function buildUpstashCredentialSections(
   ]
 }
 
-export function buildTeableCredentialSections(
-  accounts: AgentCredentialOptions['teableAccounts'],
-): CredentialSection[] {
-  if (accounts.length === 0) return []
-
-  return [
-    {
-      id: 'teable',
-      provider: 'teable' as const,
-      title: 'Teable',
-      items: accounts.map((account) => ({
-        id: account.accountId,
-        label: account.label,
-        sublabel: account.baseUrl ?? '',
-      })),
-    },
-  ]
-}
-
 export function buildCloudflareCredentialSections(
   accounts: AgentCredentialOptions['cloudflareAccounts'],
 ): CredentialSection[] {
@@ -245,29 +226,6 @@ export function buildMcpServerCredentialSections(
         id: server.id,
         label: server.name,
         sublabel: server.url ?? '',
-      })),
-    },
-  ]
-}
-
-export function awsRoleName(roleArn: string): string {
-  return roleArn.split('/').pop() || roleArn
-}
-
-export function buildAwsCredentialSections(
-  roles: AgentCredentialOptions['awsRoles'],
-): CredentialSection[] {
-  if (roles.length === 0) return []
-
-  return [
-    {
-      id: 'aws',
-      provider: 'aws',
-      title: 'AWS',
-      items: roles.map((role) => ({
-        id: role.roleId,
-        label: `${role.accountAlias || role.accountId} · ${awsRoleName(role.roleArn)}`,
-        sublabel: role.roleArn,
       })),
     },
   ]

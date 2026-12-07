@@ -34,7 +34,6 @@ export type AgentCredentialSelection = {
   sonarqubeIntegrationIds?: string[]
   notionIntegrationIds?: string[]
   upstashAccountIds?: string[]
-  teableAccountIds?: string[]
   cloudflareAccountIds?: string[]
   instaboxAccountIds?: string[]
   deviceIds?: string[]
@@ -206,11 +205,6 @@ export type AgentCredentialOptions = {
     accountId: string
     label: string
     email: string | null
-  }[]
-  teableAccounts: {
-    accountId: string
-    label: string
-    baseUrl: string
   }[]
   cloudflareAccounts: {
     // Cloudflare's own account id, which is also the route key.

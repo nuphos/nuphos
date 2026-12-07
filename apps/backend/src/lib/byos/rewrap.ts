@@ -35,7 +35,6 @@ export const BINDING_SEALERS: Partial<Record<string, SealerName>> = {
   sonarqubeIntegrations: 'sonarqube',
   tailscaleClients: 'tailscale',
   upstashAccounts: 'upstash',
-  teableAccounts: 'teable',
   uptimeKumaInstances: 'uptimeKuma',
   vantaIntegrations: 'vanta',
   zeaburProviders: 'zeabur',

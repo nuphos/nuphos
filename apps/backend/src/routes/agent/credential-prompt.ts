@@ -26,7 +26,6 @@ import {
   appendPosthogIntegrationLines,
   appendSonarqubeIntegrationLines,
   appendUpstashAccountLines,
-  appendTeableAccountLines,
 } from './credential-prompt-sections-devtools'
 import {
   appendAsanaAccountLines,
@@ -104,7 +103,6 @@ export function renderAgentCredentialPrompt(
   appendSonarqubeIntegrationLines(lines, selected.sonarqubeIntegrations)
   appendNotionIntegrationLines(lines, selected.notionIntegrations, teamId)
   appendUpstashAccountLines(lines, selected.upstashAccounts, teamId)
-  appendTeableAccountLines(lines, selected.teableAccounts, teamId)
   appendCloudflareAccountLines(lines, selected.cloudflareAccounts, teamId)
   appendDeviceLines(lines, selected.devices)
 

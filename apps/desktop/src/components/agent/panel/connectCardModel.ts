@@ -28,7 +28,6 @@ export const CONNECT_SELECTION_KEY = {
   supabase: 'supabaseIntegrationIds',
   vercel: 'vercelIntegrationIds',
   upstash: 'upstashAccountIds',
-  teable: 'teableAccountIds',
   resend: 'resendIntegrationIds',
   trello: 'trelloIntegrationIds',
   cloudflare: 'cloudflareAccountIds',

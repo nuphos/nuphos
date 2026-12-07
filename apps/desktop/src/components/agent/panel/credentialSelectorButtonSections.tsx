@@ -267,12 +267,6 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, upstashAccountIds: ids })}
       />
       <CredentialSectionGroup
-        sections={sections.teableSections}
-        selectedIds={value.teableAccountIds}
-        newIds={unseen?.teableAccountIds}
-        onChangeIds={(ids) => onChange({ ...value, teableAccountIds: ids })}
-      />
-      <CredentialSectionGroup
         sections={sections.cloudflareSections}
         selectedIds={value.cloudflareAccountIds}
         newIds={unseen?.cloudflareAccountIds}

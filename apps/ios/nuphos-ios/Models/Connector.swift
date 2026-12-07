@@ -250,15 +250,6 @@ extension Connector {
             ]),
             detailKeys: ["email"]
         ),
-        .init(
-            key: "teable", title: "Teable", logo: "logo-teable", category: .document,
-            bind: .form(path: "teable-accounts", fields: [
-                .init(key: "label", title: "Label", placeholder: "Teable"),
-                .init(key: "token", title: "Personal access token", kind: .secret),
-                .init(key: "baseUrl", title: "Base URL", placeholder: "https://app.teable.ai/api", kind: .url, required: false),
-            ]),
-            detailKeys: ["baseUrl"]
-        ),
 
         // MARK: Design
         .init(key: "figma", title: "Figma", logo: "logo-figma", category: .design,

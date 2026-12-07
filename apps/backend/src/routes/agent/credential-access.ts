@@ -59,7 +59,6 @@ export function allCredentialAccessFromOptions(
           ),
           notionIntegrationIds: options.notionIntegrations.map((entry) => entry.integrationId),
           upstashAccountIds: options.upstashAccounts.map((entry) => entry.accountId),
-          teableAccountIds: options.teableAccounts.map((entry) => entry.accountId),
           cloudflareAccountIds: options.cloudflareAccounts.map((entry) => entry.accountId),
           instaboxAccountIds: options.instaboxAccounts.map((entry) => entry.accountId),
           personalCredentialIds: options.personalCredentials.map((entry) => entry.provider),
@@ -189,7 +188,6 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       options.sonarqubeIntegrations.length +
       options.notionIntegrations.length +
       options.upstashAccounts.length +
-      options.teableAccounts.length +
       options.cloudflareAccounts.length +
       options.instaboxAccounts.length +
       options.devices.length +
@@ -236,7 +234,6 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
       (access.sonarqubeIntegrationIds?.length ?? 0) +
       (access.notionIntegrationIds?.length ?? 0) +
       (access.upstashAccountIds?.length ?? 0) +
-      (access.teableAccountIds?.length ?? 0) +
       (access.cloudflareAccountIds?.length ?? 0) +
       (access.instaboxAccountIds?.length ?? 0) +
       (access.deviceIds?.length ?? 0) +

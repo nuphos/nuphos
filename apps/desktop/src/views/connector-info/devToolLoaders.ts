@@ -4,8 +4,6 @@ import { POSTHOG_REGION_LABELS } from '../../types/posthog'
 
 import { loadFigmaInfo } from './figmaLoader'
 import { loadSupabaseInfo } from './supabaseLoader'
-import { loadTeableInfo } from './teableLoader'
-import { loadUpstashInfo } from './upstashLoader'
 import { loadVercelInfo } from './vercelLoader'
 import { loadTrelloInfo } from './trelloLoader'
 
@@ -33,8 +31,25 @@ export const devToolLoaders: ConnectorInfoLoaders = {
       externalLabel: t('Open {name}', { name: 'Notion' }),
     }
   },
-  upstash: loadUpstashInfo,
-  teable: loadTeableInfo,
+  upstash: async (teamId, connectorId) => {
+    const item = (await api.atlasListUpstashAccounts(teamId)).find((row) => row.id === connectorId)
+
+    if (!item) return null
+
+    return {
+      name: item.label,
+      fields: [
+        { label: t('Label'), value: item.label },
+        { label: t('Account email'), value: item.email },
+        ...(item.createdAt
+          ? [{ label: t('Connected'), value: new Date(item.createdAt).toLocaleString() }]
+          : []),
+        { label: t('Connector ID'), value: item.id, mono: true },
+      ],
+      externalUrl: 'https://console.upstash.com',
+      externalLabel: t('Open {name}', { name: 'Upstash Console' }),
+    }
+  },
   instabox: async (teamId, connectorId) => {
     const item = (await api.instaboxAccounts(teamId)).find((row) => row.id === connectorId)
 
