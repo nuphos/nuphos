@@ -7,7 +7,6 @@
   let state = null;
   let csrf = '';
   let pollTimer = null;
-  let expiryTimer = null;
   let signinEvents = null;
   let signinAttempt = null;
 
@@ -17,8 +16,6 @@
     password_too_short: 'Use at least 12 characters.',
     already_initialized: 'This agent was just set up from another browser. Sign in instead.',
     setup_locked: 'The setup window has closed. Restart the agent to reopen it.',
-    too_many_codes: 'Too many unused pairing codes. Wait for one to expire.',
-    invalid_url: 'Enter an http(s):// or ws(s):// address.',
     signin_failed: 'The sign-in did not complete. Try again.',
     signin_unsupported: 'This agent has no sign-in command.',
     tools_unsupported: 'This agent does not report its tools.',
@@ -117,7 +114,7 @@
       if (binding.lastUsedAt) details.push(`last used ${when(binding.lastUsedAt)}`);
       info.append(el('div', details.join(' · '), 'muted'));
       if (binding.source === 'legacy-password') {
-        info.append(el('div', 'Reconnect from Nuphos with "Connect to Nuphos" to give that team its own key, then revoke this.', 'muted'));
+        info.append(el('div', 'Registering a runtime by address is going away. Join the team as a computer instead.', 'muted'));
       }
       const revoke = el('button', 'Revoke', 'danger');
       revoke.type = 'button';
@@ -148,16 +145,6 @@
     if (!list.children.length) list.append(el('li', 'No Nuphos team is connected yet.', 'muted'));
   }
 
-  function renderUrl() {
-    const source = state.publicUrlSource;
-    const url = state.publicUrl || '';
-    const local = /^wss?:\/\/(localhost|127\.|\[::1\])/.test(url);
-    let text = source === 'console' ? 'Set here.' : source === 'environment' ? 'Set by OPENAB_RUNTIME_PUBLIC_URL.' : 'Detected from this page\'s address.';
-    if (local) text += ' Nuphos cannot reach a localhost address unless it runs on this machine; set the address Nuphos uses to reach this agent.';
-    $('url-source').textContent = `${url || 'No URL yet.'} — ${text}`;
-    if (document.activeElement !== $('public-url')) $('public-url').value = source === 'console' ? url : '';
-  }
-
   function renderProvider() {
     const provider = state.provider || {};
     const label = state.label || 'The agent';
@@ -182,7 +169,6 @@
     if (state.phase === 'login') return show('view-login');
     show('view-console');
     renderBindings();
-    renderUrl();
     renderProvider();
   }
 
@@ -202,41 +188,6 @@
   function copyFrom(id) {
     const text = $(id).textContent;
     navigator.clipboard.writeText(text).then(() => toast('Copied.'), () => toast('Copy failed. Select the text instead.', true));
-  }
-
-  function startExpiry(expiresAt) {
-    clearInterval(expiryTimer);
-    const tick = () => {
-      const left = Math.round((new Date(expiresAt).getTime() - Date.now()) / 1000);
-      if (left <= 0) {
-        $('pairing-expiry').textContent = 'This code has expired. Generate a new one.';
-        clearInterval(expiryTimer);
-        return;
-      }
-      $('pairing-expiry').textContent = `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`;
-    };
-    tick();
-    expiryTimer = setInterval(tick, 1000);
-  }
-
-  async function connect() {
-    const button = $('connect');
-    button.disabled = true;
-    try {
-      const minted = await api('POST', '/pairing-codes');
-      $('pairing').hidden = false;
-      $('pairing-url').textContent = minted.url || '';
-      $('pairing-code').textContent = minted.code;
-      $('pairing-hint').textContent = minted.deepLink
-        ? 'Nuphos Desktop should open now. If it does not, check that it is installed and signed in, then press Connect to Nuphos again.'
-        : 'Nuphos Desktop cannot be opened from here. Check that the Agent URL Nuphos connects to is set. A runtime image without a connect link cannot open Desktop.';
-      startExpiry(minted.expiresAt);
-      if (minted.deepLink) window.location.href = minted.deepLink;
-    } catch (error) {
-      fail(error);
-    } finally {
-      button.disabled = false;
-    }
   }
 
   function endSignin() {
@@ -357,29 +308,6 @@
       csrf = '';
       endSignin();
       refresh();
-    });
-
-    $('connect').addEventListener('click', connect);
-
-    $('url-form').addEventListener('submit', async (event) => {
-      event.preventDefault();
-      try {
-        await api('POST', '/public-url', { url: $('public-url').value });
-        toast('Saved.');
-        refresh();
-      } catch (error) {
-        fail(error);
-      }
-    });
-
-    $('url-reset').addEventListener('click', async () => {
-      try {
-        await api('POST', '/public-url', { url: null });
-        $('public-url').value = '';
-        refresh();
-      } catch (error) {
-        fail(error);
-      }
     });
 
     $('signin-start').addEventListener('click', startSignin);
