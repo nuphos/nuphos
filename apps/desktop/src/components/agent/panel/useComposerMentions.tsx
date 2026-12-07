@@ -79,7 +79,6 @@ export function useComposerMentions(
   // A chat's agents are offered whoever's they are: they are not all in the viewer's chats.
   const agents: MentionSession[] = (only?.agents ?? []).map((agent) => ({
     ...agent,
-    firstMessage: '',
     agentRuntime: agent.provider,
   }))
   const sessions = [

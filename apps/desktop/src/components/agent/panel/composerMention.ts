@@ -36,8 +36,9 @@ export function matchMembers(
 /** What the @ menu needs of a Bot or task. */
 export type MentionSession = Pick<
   AgentConversation,
-  'sessionId' | 'title' | 'firstMessage' | 'avatar' | 'agentRuntime' | 'kind' | 'linkedResources'
->
+  'sessionId' | 'title' | 'avatar' | 'agentRuntime' | 'kind' | 'linkedResources'
+> &
+  Partial<Pick<AgentConversation, 'firstMessage'>>
 
 /** The listed Bots and Tasks, other than `except`, whose title, first message
  *  or linked PR/issue contains the query — in the list's order, newest first.
