@@ -39,6 +39,10 @@
     <string name="composer_open_file_failed">Impossible d’ouvrir le fichier sélectionné.</string>
     <string name="composer_clear_all">Tout effacer</string>
     <string name="composer_select_all">Tout sélectionner</string>
+    <string name="composer_all_credentials">Tous les identifiants</string>
+    <string name="composer_all_computers">Tous les ordinateurs</string>
+    <string name="composer_all_credentials_footer">Inclut les identifiants ajoutés ultérieurement.</string>
+    <string name="composer_all_computers_footer">Inclut les ordinateurs ajoutés ultérieurement.</string>
     <string name="composer_choose_computers">Choisir des ordinateurs</string>
     <string name="composer_clear">Effacer</string>
     <string name="composer_retry">Réessayer</string>

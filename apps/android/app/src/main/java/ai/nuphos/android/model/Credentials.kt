@@ -194,6 +194,19 @@ data class CredentialSelection(
 
     fun clearComputers(): CredentialSelection = copy(ids = ids + ("deviceIds" to emptySet()), allDevices = false)
 
+    fun isAll(devices: Boolean): Boolean = if (devices) allDevices else allCredentials
+
+    /**
+     * The picker's All switch, as iOS `setAll` (#6101): every usable one of the scope is ticked either
+     * way, and on also covers ones added later; off leaves the ticks as they are.
+     */
+    fun setAll(on: Boolean, catalog: CredentialCatalog, devices: Boolean): CredentialSelection {
+        val usable = catalog.allItems.filter { (it.provider.optionsKey == "devices") == devices && !it.unavailable }
+            .groupBy { it.provider.selectionKey }
+        val ticked = ids + usable.mapValues { (key, items) -> ids[key].orEmpty() + items.map { it.id } }
+        return if (devices) copy(ids = ticked, allDevices = on) else copy(ids = ticked, allCredentials = on)
+    }
+
     // The flags are sent only when on: the server reads a missing one as off, so a narrowed All is stored as the list.
     val json: JsonValue
         get() = JsonValue.Obj(
