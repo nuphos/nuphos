@@ -280,10 +280,14 @@ class ChannelSession(
                 // The account, workspace, consent or chat may have changed while files uploaded.
                 currentCoroutineContext().ensureActive()
                 if (!allowed() || readOnly) { drop(id); return@launch }
-                transport.post(text, id, upload, reply?.id)
-                retry = null
-                // Only for the identity that posted: a Direct Share suggestion never outlives a sign-out (#5751).
-                if (allowed()) posted()
+                // Once on its way, the post finishes even if the screen that sent it leaves: cancelling here would drop
+                // a post the server may already have, with no error and no Retry.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    transport.post(text, id, upload, reply?.id)
+                    retry = null
+                    // Only for the identity that posted: a Direct Share suggestion never outlives a sign-out (#5751).
+                    if (allowed()) posted()
+                }
                 if (allowed()) refresh(force = true)
             } catch (e: CancellationException) {
                 // Left, or the scope ended: never posted later, never put back into another composer.
@@ -302,7 +306,8 @@ class ChannelSession(
     /**
      * Wakes the held post's computer and sends the post once it is up, as iOS (ChannelSession.swift:313-347):
      * the first check wakes it, then it is asked every [wakeCheckMs] up to [wakeChecks] times, about 90 s.
-     * It runs in [scope], the screen's that asks: an ended scope starts nothing and leaves Retry as it was.
+     * It runs in [scope], the transcript's, which outlives the wake row: an ended scope starts nothing and leaves
+     * Retry as it was, and a post already on its way still goes out if the scope ends.
      */
     fun retryBoxWake(scope: kotlinx.coroutines.CoroutineScope) {
         val post = waiting ?: return

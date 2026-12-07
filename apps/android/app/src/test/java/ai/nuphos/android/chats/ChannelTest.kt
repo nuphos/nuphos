@@ -345,6 +345,34 @@ class ChannelTest {
         screen.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
     }
 
+    @Test fun aRetriedWakeStillPostsWhenTheScreenLeavesMidPost() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val screen = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, screen, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertTrue(session.wakeFailed)
+        // Retry in the transcript's scope; this time the computer comes up, and the post is slow to land.
+        val held = kotlinx.coroutines.CompletableDeferred<Unit>()
+        transport.heldPost = held
+        transport.onlineAfter = transport.statusChecks.size
+        session.retryBoxWake(screen)
+        testScheduler.advanceUntilIdle()
+        // The wake succeeded and the post is on its way: the wake row is gone.
+        assertNull(session.wakingPostId); assertNull(session.waitingPostId)
+        assertTrue(transport.posts.isEmpty())
+        // The screen's scope ends while the post is in flight.
+        screen.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        testScheduler.advanceUntilIdle()
+        held.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        // The post still went out, once, and nothing is left reading as sending.
+        assertEquals("client-1", transport.posts.single().second)
+        assertTrue(session.sending.isEmpty())
+        assertNull(session.sendError)
+    }
+
     @Test fun leavingWhileTheComputerWakesNeverPostsLater() = runTest {
         val transport = FakeTransport()
         val session = ChannelSession("team", "chat-release", "Chat", transport)

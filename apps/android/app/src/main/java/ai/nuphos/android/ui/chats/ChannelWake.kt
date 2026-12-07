@@ -16,12 +16,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 
 /** A Bot's chat waking the Bot's paused computer when a post is sent, as iOS (ChannelView.swift:42-50, 69-75, 489-500). */
 internal object ChannelWake {
@@ -48,12 +48,12 @@ internal object ChannelWake {
 
 /** Over the post waiting for its computer: a small spinner and "Starting computer…", or the failure and Retry, at the trailing edge. */
 @Composable
-internal fun WakeRow(session: ChannelSession, postId: String) {
+internal fun WakeRow(session: ChannelSession, postId: String, scope: CoroutineScope) {
+    // Retry runs in [scope], the transcript's: this row leaves as soon as the wake succeeds, or when it scrolls
+    // out of view, and the post that Retry sends must not leave with it.
     val failed = session.wakeFailed && session.waitingPostId == postId
     if (session.wakingPostId != postId && !failed) return
     val muted = LocalMuted.current
-    // Retry wakes the computer in this screen's scope, which lives as long as the chat is shown.
-    val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxWidth().testTag("channel-wake"), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically) {
         if (failed) {

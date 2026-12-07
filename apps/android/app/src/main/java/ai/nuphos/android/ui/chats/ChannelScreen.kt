@@ -621,7 +621,7 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         // A Bot's 1:1 chat names nobody: the header already says who answers.
                         // iOS stacks the wake line 6pt over the post it holds (ChannelView.swift:488-500).
                         is ChannelItem.Post -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            WakeRow(session, item.post.id)
+                            WakeRow(session, item.post.id, scope)
                             PostRow(session, item.post, item.first && item.post.senderId != session.botId, item.post.isMine(viewerId), onLink, allowed, downloads,
                                 flashed = flashed == item.post.id, onQuote = jump)
                         }
