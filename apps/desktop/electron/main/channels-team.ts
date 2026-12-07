@@ -5,6 +5,7 @@ import * as slackInstall from '../slack-install'
 import { dashboardChannels } from './channels-dashboards'
 import { designChannels } from './channels-designs'
 import { skillChannels } from './channels-skills'
+import { teamBoardChannels } from './channels-team-boards'
 import { migrationChannels } from './channels-team-migration'
 
 import type {
@@ -137,6 +138,7 @@ export const teamChannels = {
   ...dashboardChannels,
   ...skillChannels,
   ...designChannels,
+  ...teamBoardChannels,
   'voice:transcribe': (
     _e: unknown,
     teamId: string,

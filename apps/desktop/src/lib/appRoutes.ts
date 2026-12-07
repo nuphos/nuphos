@@ -113,8 +113,6 @@ export function navigationFromAppPath(path: string): NavigationSnapshot | null {
 
       return emptyNavigation(teamScope, 'team.agent', rest[1] ? agentSession(rest[1], query) : {})
     }
-    case 'plans':
-      return emptyNavigation(teamScope, 'team.plans', rest[1] ? { filter: rest[1] } : {})
     case 'triggers':
       return emptyNavigation(teamScope, 'team.inbox')
     case 'inbox':
@@ -130,8 +128,10 @@ export function navigationFromAppPath(path: string): NavigationSnapshot | null {
       return emptyNavigation(teamScope, 'team.files', { filter: query.get('path') || undefined })
     case 'artifacts':
       return emptyNavigation(teamScope, 'team.artifact', { filter: rest[1] })
+    case 'plans':
     case 'terminal':
-      return emptyNavigation(teamScope, 'team.terminal', rest[1] ? { filter: rest[1] } : {})
+    case 'boards':
+      return emptyNavigation(teamScope, `team.${rest[0]}`, rest[1] ? { filter: rest[1] } : {})
     case 'desktop':
       // Only a Box desktop has an address: a session's display opens as its conversation's
       // own dock tab, never from a path. Anything else lands on the Boxes, on Agents.

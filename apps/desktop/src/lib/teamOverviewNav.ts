@@ -3,6 +3,7 @@ import {
   FolderOpen,
   Inbox,
   Archive,
+  LayoutDashboard,
   SquarePen,
   Brain,
   ChartLine,
@@ -79,6 +80,8 @@ const MAIN_PANE_NAV_ITEMS = [
   { key: 'team.plans', label: t('Plans'), icon: ClipboardList },
 ]
 
+const BOARDS_NAV_ITEM = { key: 'team.boards', label: t('Boards'), icon: LayoutDashboard }
+
 /** Pages read beside a conversation, launched from the dock's New Tab page. */
 export const TEAM_WORKSPACE_NAV_ITEMS: TeamOverviewNavItem[] = [
   { key: 'team.browser', label: t('Browser'), icon: Globe },
@@ -87,12 +90,14 @@ export const TEAM_WORKSPACE_NAV_ITEMS: TeamOverviewNavItem[] = [
   { key: 'team.architecture', label: t('Architecture'), icon: Network },
   { key: 'team.designs', label: t('Designs'), icon: Palette },
   { key: 'team.monitoring', label: t('Monitoring'), icon: HeartPulse },
+  BOARDS_NAV_ITEM,
 ]
 
-/** The sidebar's untitled top section: the chat entry plus Connectors. */
+/** The sidebar's untitled top section: entries for chats, connectors and Boards. */
 export const TEAM_SIDEBAR_NAV_ITEMS: TeamOverviewNavItem[] = [
   NEW_CHAT_NAV_ITEM,
   CONNECTORS_NAV_ITEM,
+  BOARDS_NAV_ITEM,
 ]
 
 /**

@@ -24,12 +24,13 @@ import { mcpServersApi } from './api/mcp-servers-api.ts'
 import { monitoringApi } from './api/monitoring-api.ts'
 import { figmaApi } from './api/figma-api.ts'
 import { supabaseApi } from './api/supabase-api.ts'
+import { teamApi } from './api/team-api.ts'
+import { teamBoardsApi } from './api/team-boards-api.ts'
 import { vercelApi } from './api/vercel-api.ts'
 import { plaudApi } from './api/plaud-api.ts'
 import { posthogApi } from './api/posthog-api.ts'
 import { providerAccessApi } from './api/provider-access-api.ts'
 import { shellApi } from './api/shell-api.ts'
-import { teamApi } from './api/team-api.ts'
 import { vaultApi } from './api/vault-api.ts'
 import { webhooksApi } from './api/webhooks-api.ts'
 import { reportFrontendError } from './lib/frontendErrorReporter.ts'
@@ -55,6 +56,7 @@ import type { WindowMcpServersApi } from './api/window-mcp-servers.ts'
 import type { WindowMonitoringApi } from './api/window-monitoring.ts'
 import type { WindowFigmaApi } from './api/window-figma.ts'
 import type { WindowSupabaseApi } from './api/window-supabase.ts'
+import type { WindowTeamBoardsApi } from './api/window-team-boards.ts'
 import type { WindowVercelApi } from './api/window-vercel.ts'
 import type { WindowPlaudApi } from './api/window-plaud.ts'
 import type { WindowPosthogApi } from './api/window-posthog.ts'
@@ -72,6 +74,7 @@ export * from './api/app-types.ts'
 export * from './api/device-types.ts'
 export * from './api/errors.ts'
 export * from './api/plan-types.ts'
+export * from './api/team-board-types.ts'
 export * from './api/watch-types.ts'
 
 declare global {
@@ -83,6 +86,7 @@ declare global {
     api: WindowK8sApi &
       WindowAppApi &
       WindowTeamApi &
+      WindowTeamBoardsApi &
       WindowCloudflareApi &
       WindowCloudflarePagesApi &
       WindowProviderAccessApi &
@@ -115,6 +119,7 @@ const rawApi = {
   ...k8sApi,
   ...appApi,
   ...teamApi,
+  ...teamBoardsApi,
   ...cloudflareApi,
   ...cloudflarePagesApi,
   ...providerAccessApi,

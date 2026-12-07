@@ -9,8 +9,10 @@
 
 import { artifactBootstrap, withArtifactHead } from '../artifacts/artifactSandbox.ts'
 
+import { PRIVATE_FRAME_NETWORK_BOOTSTRAP, SCRIPT_ONLY_FRAME_SANDBOX } from './privateFrame.ts'
+
 /** Scripts only: no popups, forms, same-origin or top navigation. */
-export const VISUALIZE_FRAME_SANDBOX = 'allow-scripts'
+export const VISUALIZE_FRAME_SANDBOX = SCRIPT_ONLY_FRAME_SANDBOX
 
 /** The fence languages a visualization is written in. */
 export const VISUALIZE_LANGUAGES = ['nuphos-visualize', 'visualize']
@@ -80,7 +82,7 @@ function bridge(channel: string, theme: 'light' | 'dark'): string {
   // ES5 and self-contained, like the artifact bootstrap it follows.
   const script = `(function(){
 var channel=${JSON.stringify(channel)},max=${String(VISUALIZE_PROMPT_MAX)},listeners=[];
-['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});
+${PRIVATE_FRAME_NETWORK_BOOTSTRAP}
 function post(type,text){try{parent.postMessage({nuphosVisualize:channel,type:type,text:text},'*')}catch(e){}}
 function prompt(type,text){
 if(typeof text!=='string')return false;text=text.trim();
