@@ -1,4 +1,4 @@
-import { isBotChat } from './db/archive'
+import { chatName } from './db/archive'
 import { listChannelAgents } from './db/channel-agents'
 import { conversationParticipantIds } from './db/participants'
 import { agentMessages } from './db/shared'
@@ -75,15 +75,14 @@ export async function channelMembers(
  * What a chat's list row and detail carry for the viewer: the `faces` of its
  * icon and, when no one named it, a `title` of everyone else in it. The name
  * is the viewer's own view, so it is never stored. A Bot's own chat is always
- * named after the Bot, so renaming the Bot renames it. A named chat is a group
- * to every client, marked or not (`isBotChat`). Other conversations carry neither.
+ * named after the Bot, so renaming the Bot renames it. Other conversations carry neither.
  */
 export async function channelFacesField(
   conversation: Parameters<typeof channelMembers>[0] &
-    Pick<AgentConversation, 'kind' | 'group' | 'groupPhoto'> & { title?: string },
+    Pick<AgentConversation, 'kind' | 'group'> & { title?: string },
   viewerId: string,
   people: Map<string, Person>,
-): Promise<{ faces?: ChannelFace[]; title?: string; group?: true; groupPhoto?: string }> {
+): Promise<{ faces?: ChannelFace[]; title?: string }> {
   if (conversation.kind !== 'channel') return {}
   const members = await channelMembers(conversation, viewerId, people)
 
@@ -94,13 +93,8 @@ export async function channelFacesField(
 
   return {
     faces: faces.slice(0, FACES),
-    ...(!isBotChat({ ...conversation, title: conversation.title ?? '' }) &&
-      conversation.groupPhoto &&
-      conversationParticipantIds(conversation).includes(viewerId) && {
-        groupPhoto: conversation.groupPhoto,
-      }),
-    ...(conversation.title
-      ? { group: true as const }
+    ...(chatName(conversation)
+      ? {}
       : {
           // Alone in it, the viewer sees their own name rather than none.
           title:
