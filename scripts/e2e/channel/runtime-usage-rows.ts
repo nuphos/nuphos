@@ -41,7 +41,26 @@ const agents = {
       },
     },
   },
-  antigravity: { cli: ready.cli },
+  // Quota per model group: Gemini has room, Claude & GPT is used up (a reset time, no fraction).
+  antigravity: {
+    ...ready,
+    usage: {
+      status: 'SUCCESS',
+      command: {
+        data: {
+          groups: [
+            {
+              buckets: [
+                { id: 'gemini-5h', remaining_fraction: 0.87, reset_time: inHours(3.5) },
+                { id: 'gemini-weekly', remaining_fraction: 0.85, reset_time: inHours(101) },
+              ],
+            },
+            { buckets: [{ id: '3p-5h', reset_time: inHours(2.2) }] },
+          ],
+        },
+      },
+    },
+  },
   grok: {
     ...ready,
     usage: {
@@ -112,7 +131,11 @@ const scenario: Scenario = {
       check('Claude Code: 5h 100%, Week 18%', /5h.*100%.*Week.*18%/u.test(text), text)
       check('Codex: 5h 62%, Week 0%', /5h.*62%.*Week.*0%/u.test(text), text)
       check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
-      check('Antigravity says it reports no usage', /Usage not reported/u.test(text), text)
+      check(
+        'Antigravity: its tightest 5h and Week windows, named by model',
+        /5h Claude & GPT.*0%.*Week Gemini.*85%/u.test(text),
+        text,
+      )
       check('Grok: Month 55%', /Month.*55%/u.test(text), text)
       check('the Opus window stays out of the lines', !/12%/u.test(text), text)
       const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
@@ -190,6 +213,12 @@ const scenario: Scenario = {
         await composer.textContent(),
       )
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-exhausted-light.png` })
+
+      // Quota per model: the tightest window, with its model.
+      await pickRuntime(page, COMPUTER, /^Antigravity/)
+      await composer.getByText(/Claude & GPT/u).waitFor({ timeout: 30_000 })
+      await page.mouse.move(0, 0)
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-per-model-light.png` })
     } finally {
       forget()
     }
