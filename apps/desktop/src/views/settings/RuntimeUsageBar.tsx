@@ -93,7 +93,7 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
           <span
             key={window.id}
             className={`items-center gap-1 whitespace-nowrap text-xs tabular-nums ${
-              rows.length > 1 && window !== tightest ? 'hidden @[880px]:flex' : 'flex'
+              rows.length > 1 && window !== tightest ? 'hidden @[520px]:flex' : 'flex'
             }`}
           >
             <span className="text-tertiary">{name}</span>
