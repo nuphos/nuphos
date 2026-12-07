@@ -97,6 +97,7 @@
     <string name="agent_limit_reached">Batas tercapai</string>
     <string name="agent_percent_left">Sisa %1$s%%</string>
     <string name="agent_window_percent_left">%1$s: sisa %2$s%%</string>
+    <string name="agent_window_limit_reached">%1$s: Batas tercapai</string>
     <string name="agent_resets_in_minutes">direset dalam %1$d mnt</string>
     <string name="agent_resets_in_hours">direset dalam %1$d j %2$d mnt</string>
     <string name="agent_resets_in_days">direset dalam %1$d hari %2$d j</string>

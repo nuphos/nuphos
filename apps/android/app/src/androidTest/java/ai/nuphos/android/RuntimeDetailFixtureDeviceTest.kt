@@ -47,7 +47,7 @@ class RuntimeDetailFixtureDeviceTest {
         override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin = error("unused")
         override suspend fun cancel(runtimeId: String, attemptId: String) = error("unused")
     }
-    private fun render(dark: Boolean, admin: Boolean = true, item: AgentRuntime = initial) {
+    private fun render(dark: Boolean, admin: Boolean = true, item: AgentRuntime = initial, windows: List<RuntimeQuota.Window>? = null) {
         saved = listOf(item); selection.saveCatalog(saved)
         compose.setContent {
             val scope = rememberCoroutineScope()
@@ -56,7 +56,7 @@ class RuntimeDetailFixtureDeviceTest {
             NuphosTheme(darkTheme = dark) {
                 Surface {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-                        RuntimeDetailPage(detail, RuntimeQuota(item.id, true, windows = listOf(
+                        RuntimeDetailPage(detail, RuntimeQuota(item.id, true, windows = windows ?: listOf(
                             // #3732: under a day and over one, so both forms of "resets in" show.
                             RuntimeQuota.Window("5h", 24.0, java.time.Instant.now().plusSeconds((3 * 60 + 20) * 60L - 30).toString()),
                             RuntimeQuota.Window("Weekly", 10.0, java.time.Instant.now().plusSeconds((2 * 24 + 5) * 3600L + 1800).toString()),
@@ -91,6 +91,19 @@ class RuntimeDetailFixtureDeviceTest {
         compose.waitUntil { removals == 1 }
         compose.onNodeWithText("Removal is in progress. Refresh to check saved state.").assertExists()
     }
+    /** #6215: a used-up window reads as the limit, as Desktop does; one with a little left still reads 0% left. */
+    private fun usedUp(dark: Boolean) {
+        render(dark, windows = listOf(
+            RuntimeQuota.Window("5h", 99.5, java.time.Instant.now().plusSeconds((3 * 60 + 20) * 60L - 30).toString()),
+            RuntimeQuota.Window("Weekly", 100.0, java.time.Instant.now().plusSeconds((2 * 24 + 5) * 3600L + 1800).toString()),
+        ))
+        compose.onNodeWithText("5h: 0% left").assertExists()
+        compose.onNodeWithText("Weekly: Limit reached").assertExists()
+        compose.onNodeWithText("Weekly: 0% left").assertDoesNotExist()
+        capture(if (dark) "agent-detail-limit-dark.png" else "agent-detail-limit-light.png")
+    }
+    @Test fun lightUsedUpWindowReadsLimitReached() = usedUp(false)
+    @Test fun darkUsedUpWindowReadsLimitReached() = usedUp(true)
     @Test fun darkRenameEnableAndExistingSigninHandoff() {
         render(true); capture("agent-detail-dark.png")
         compose.onNodeWithText("Runtime name").performTextReplacement("Renamed fixture")
