@@ -68,7 +68,7 @@ internal fun IntegrationCard(part: ChatPart.Tool, session: ChatSession, onOpenCo
 private fun Hint(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** The transcript holds the notice that answered this decision. */
-internal fun ChatSession.isAnswered(part: ChatPart.Tool): Boolean = messages.any { message ->
+internal fun isAnswered(messages: List<ChatMessage>, part: ChatPart.Tool): Boolean = messages.any { message ->
     message.role == ChatMessage.Role.User && MessageAttribution.parse(message.metadata)?.let { it.id == AnsweredQuestion.SENDER && it.isEvent } == true &&
         AnsweredQuestion.Notice.parse(message.parts.filterIsInstance<ChatPart.Text>().joinToString("") { it.text }.trim())?.requestId == part.decisionRequestId
 }
