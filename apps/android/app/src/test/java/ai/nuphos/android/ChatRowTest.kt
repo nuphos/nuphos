@@ -88,6 +88,19 @@ class ChatRowTest {
         assertEquals(listOf("c", "question", "d", "plan"), rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId })
     }
 
+    @Test fun anIntegrationQuestionNamedByALabelStaysItsOwnRow() {
+        val ask = tool("ask").copy(toolName = "Request user decision", input = JsonValue.Obj(mapOf(
+            "category" to JsonValue.Str("integration"), "question" to JsonValue.Str("Connect Trello?"),
+            "providers" to JsonValue.Arr(listOf(JsonValue.Str("trello"))))))
+        assertEquals(ChatPart.Tool.Kind.Question, ask.kind)
+        assertEquals(listOf("trello"), ask.integrationProviders)
+        val rows = ChatRow.rows(listOf(ChatMessage(id = "labelled", parts = listOf(tool("a"), tool("b"), ask, tool("c"), tool("d")))), isStreaming = true)
+        // Grouped with the calls around it, the question would hide in a collapsed run.
+        assertEquals(listOf("a", "b"), rows.filterIsInstance<ChatRow.ToolRun>().first().rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId })
+        assertTrue(rows.any { it is ChatRow.Tool && it.part.toolCallId == "ask" })
+        assertTrue(rows.filterIsInstance<ChatRow.ToolRun>().none { run -> run.rows.any { it is ChatRow.Tool && it.part.toolCallId == "ask" } })
+    }
+
     /** The desktop's label: the duration as `2m 37s`, no step count, and `Worked` with no duration. */
     @Test fun workTitleMatchesTheDesktop() {
         fun title(vararg parts: ChatPart) = ChatRow.rows(listOf(ChatMessage(id = "timed", parts = parts.toList() + ChatPart.Text(text = "Final"))))
