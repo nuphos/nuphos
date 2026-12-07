@@ -19,7 +19,7 @@ export function botChange(
     ...by,
     ...(avatar === null ? {} : { avatar }),
     // Only what it was: the new text is on the Bot, and instructions are long.
-    ...(changes
+    ...(changes && Object.keys(changes).length > 0
       ? {
           changes: Object.fromEntries(
             Object.entries(changes).map(([field, { from }]) => [field, { from }]),
@@ -115,8 +115,9 @@ export async function claimBotAvatar(
   return result.modifiedCount > 0
 }
 
-export type BotSelfChanges = NonNullable<
-  Extract<ConversationTimelineEvent, { kind: 'bot_changed' }>['changes']
+/** What an edit changed: each field's value before and after. */
+export type BotSelfChanges = Partial<
+  Record<'name' | 'avatar' | 'instructions', { from: string; to: string }>
 >
 
 export type BotSelfUpdate = {
