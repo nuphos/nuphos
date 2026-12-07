@@ -55,6 +55,8 @@ export type ConversationTimelineEvent = { at: Date; actorId: string } & (
       kind: 'bot_changed'
       /** The face it has now; absent when it was taken away. */
       avatar?: string
+      /** What a Bot's own edit changed, field by field; `from` is '' when it was empty. */
+      changes?: Partial<Record<'name' | 'avatar' | 'instructions', { from: string; to: string }>>
     } & BotChangeSource)
   | {
       kind: 'runtime_fallback_stopped'

@@ -97,20 +97,37 @@ test('a background is stored with the face; none and taking the face away clear 
   ])
 })
 
-test('a Bot editing itself is recorded only when its face changes', async () => {
+test('a Bot editing itself is recorded with what each field changed', async () => {
   await updateBotSelf('s1', 'alice', 't', { instructions: 'Watch releases.' })
   await updateBotSelf('s1', 'alice', 't', { avatar: '07-ada' })
   await updateBotSelf('s1', 'alice', 't', { avatar: 'stored-file' }, 'bot_import')
 
   expect(updates).toEqual([
-    { $set: { instructions: 'Watch releases.' } },
+    {
+      $set: { instructions: 'Watch releases.' },
+      $push: recorded({
+        actorId: 'alice',
+        via: 'update_self',
+        changes: { instructions: { from: '', to: 'Watch releases.' } },
+      }),
+    },
     {
       $set: { avatar: '07-ada' },
-      $push: recorded({ actorId: 'alice', via: 'update_self', avatar: '07-ada' }),
+      $push: recorded({
+        actorId: 'alice',
+        via: 'update_self',
+        avatar: '07-ada',
+        changes: { avatar: { from: '', to: '07-ada' } },
+      }),
     },
     {
       $set: { avatar: 'stored-file' },
-      $push: recorded({ actorId: 'alice', via: 'bot_import', avatar: 'stored-file' }),
+      $push: recorded({
+        actorId: 'alice',
+        via: 'bot_import',
+        avatar: 'stored-file',
+        changes: { avatar: { from: '', to: 'stored-file' } },
+      }),
     },
   ])
   // Each new face drops the photos the Bot wore before; other edits keep them.
