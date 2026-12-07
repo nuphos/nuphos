@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
-import { openCodeEndpoint, openCodeRefusal } from './opencode-session.mjs'
+import { openCodeEndpoint, openCodeHiddenSkills, openCodeRefusal } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
@@ -91,7 +91,12 @@ export const PROVIDERS = {
   opencode: {
     name: 'OpenCode',
     command: ['opencode', 'acp'],
-    home: () => ({ OPENCODE_DISABLE_AUTOUPDATE: '1' }),
+    home: (_, __, env, session) => ({
+      OPENCODE_DISABLE_AUTOUPDATE: '1',
+      ...openCodeHiddenSkills(env, session?.NUPHOS_HIDDEN_SKILLS),
+    }),
+    // The hidden skills are read when OpenCode starts: another list needs another process.
+    boundTo: (session) => session?.NUPHOS_HIDDEN_SKILLS ?? '',
     // OpenCode keeps its login (auth.json) and its sessions in XDG_DATA_HOME/opencode,
     // and provider settings such as Bedrock's region in XDG_CONFIG_HOME/opencode. Only
     // those directories are shared with the runtime home; the rest of the XDG
@@ -201,7 +206,12 @@ export function agentEnv(provider, context, runtimeEnv = process.env) {
     ...runtimeEnv,
     ...env,
     ...sessionHome,
-    ...PROVIDERS[provider].home(runtimeHome, sessionHome.NUPHOS_SESSION_HOME, runtimeEnv),
+    ...PROVIDERS[provider].home(
+      runtimeHome,
+      sessionHome.NUPHOS_SESSION_HOME,
+      runtimeEnv,
+      context?.env,
+    ),
   }
 }
 
@@ -686,12 +696,13 @@ export function runShim({
     // This process's own, which its credential bridge and skill sync read.
     if (spawnEnv) Object.assign(runtimeEnv, spawnEnv)
     const env = context?.env || spawnEnv ? agentEnv(provider, context, runtimeEnv) : undefined
-    if (env && (spawnEnv || (env.NUPHOS_SESSION_HOME ?? '') !== boundHome)) {
+    const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env) ?? ''}`
+    if (env && (spawnEnv || bound !== boundHome)) {
       // The agent runs under the runtime's own env (a warmed one under the pool's), or
       // the previous actor's when a teammate now acts in the conversation; restart it
       // under this one's before it opens the session. The client already holds the
       // initialize answer.
-      boundHome = env.NUPHOS_SESSION_HOME ?? ''
+      boundHome = bound
       if (!(await adopt(env, message.params?.cwd))) {
         await start(env)
         if (restarting) await restarting
