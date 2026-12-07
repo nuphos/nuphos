@@ -80,8 +80,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.ui.text.TextStyle
-import ai.nuphos.android.ui.theme.LocalMuted
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -597,7 +595,7 @@ private fun EmptyChat(faces: List<ai.nuphos.android.model.ChatFace>, title: Stri
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.bot_task), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
             Text(stringResource(R.string.chats_empty_history, title), Modifier.weight(1f), style = IosText.footnote, color = MaterialTheme.colorScheme.secondary)
-            Icon(painterResource(R.drawable.chat_lucide_chevron_right), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
+            Icon(painterResource(R.drawable.chats_lucide_chevron_right), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
         }
     }
 }
