@@ -31,6 +31,15 @@ describe('skills store configuration', () => {
     expect(SkillsS3Client.fromConfig().bucket).toBe('skills-bucket')
   })
 
+  test('one key without the other stays unconfigured instead of falling back to a role', () => {
+    config.skillsStore.s3.accessKeyId = 'AKIA...'
+
+    expect(isSkillsS3Configured()).toBe(false)
+    expect(() => SkillsS3Client.fromConfig()).toThrow(
+      'Skills store has only one of ATLAS_SKILLS_S3_ACCESS_KEY_ID and ATLAS_SKILLS_S3_SECRET_ACCESS_KEY',
+    )
+  })
+
   test('without a bucket the store stays unconfigured', () => {
     config.skillsStore.s3.bucket = undefined
 
@@ -43,7 +52,11 @@ describe('skills store credentials', () => {
   // Records what the store sends when only the SDK's default credential chain has credentials.
   const seen: { method: string; path: string; query: string; authorization: string | null }[] = []
   let server: ReturnType<typeof Bun.serve>
-  let noProxy: string | undefined
+  let savedEnv: {
+    accessKeyId: string | undefined
+    secretAccessKey: string | undefined
+    noProxy: string | undefined
+  }
 
   beforeAll(() => {
     server = Bun.serve({
@@ -74,17 +87,24 @@ describe('skills store credentials', () => {
       },
     })
     // The default chain's environment provider. ATLAS_SKILLS_S3_* stay unset.
+    savedEnv = {
+      accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+      noProxy: process.env.NO_PROXY,
+    }
     process.env.AWS_ACCESS_KEY_ID = 'default-chain-key'
     process.env.AWS_SECRET_ACCESS_KEY = 'default-chain-secret'
-    noProxy = process.env.NO_PROXY
     process.env.NO_PROXY = '127.0.0.1,localhost'
   })
 
   afterAll(async () => {
-    delete process.env.AWS_ACCESS_KEY_ID
-    delete process.env.AWS_SECRET_ACCESS_KEY
-    if (noProxy === undefined) delete process.env.NO_PROXY
-    else process.env.NO_PROXY = noProxy
+    if (savedEnv.accessKeyId === undefined) delete process.env.AWS_ACCESS_KEY_ID
+    else process.env.AWS_ACCESS_KEY_ID = savedEnv.accessKeyId
+    if (savedEnv.secretAccessKey === undefined) delete process.env.AWS_SECRET_ACCESS_KEY
+    else process.env.AWS_SECRET_ACCESS_KEY = savedEnv.secretAccessKey
+    if (savedEnv.noProxy === undefined) delete process.env.NO_PROXY
+    else process.env.NO_PROXY = savedEnv.noProxy
+
     await server.stop(true)
   })
 
