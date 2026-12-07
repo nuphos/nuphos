@@ -69,26 +69,34 @@ class ChannelMembersFixtureDeviceTest {
         )
         val team = listOf(TeamMember("taylor", "Taylor Kim", "taylor@acme.example"), TeamMember("morgan", "Morgan Diaz", "morgan@acme.example"),
             TeamMember("casey", "Casey Wong", "casey@acme.example"))
-        val yourBots = listOf(AgentConversation("bot-support", title = "Support Lead", agentRuntime = "claude", avatar = "05-rembrandt"),
+        val yourBots = listOf(AgentConversation("bot-support", title = "Support Lead", agentRuntime = "claude", avatar = "05-rembrandt",
+            presence = BotPresence("offline", "computer_offline")),
             AgentConversation("bot-docs", title = "Docs Writer", agentRuntime = "codex", avatar = "09-frida"),
             AgentConversation("bot-sre", title = "SRE On-call", agentRuntime = "codex", avatar = "12-newton"))
     }
 
     private val inst = InstrumentationRegistry.getInstrumentation()
     @Volatile private var left = 0
+    @Volatile private var dismissed = 0
+    private val opened = CopyOnWriteArrayList<String>()
 
-    private fun show(fake: Fake, viewer: String): ChannelMembers {
+    private fun show(fake: Fake, viewer: String, dark: Boolean = false): ChannelMembers {
         agents.forEach { ai.nuphos.android.model.BotFaces.learn(it.sessionId, it.avatar) }
         yourBots.forEach { ai.nuphos.android.model.BotFaces.learn(it.sessionId, it.avatar) }
         val members = ChannelMembers(fake, viewer)
         compose.setContent {
-            NuphosTheme(darkTheme = false) {
-                ChannelMembersSheet(members, "Launch review", agents, viewer, yourBots, teamName = "Acme Inc.", onLeft = { left++ }) {}
+            NuphosTheme(darkTheme = dark) {
+                ChannelMembersSheet(members, "Launch review", agents, viewer, yourBots, teamName = "Acme Inc.", onLeft = { left++ },
+                    onOpenBot = { opened += it }) { dismissed++ }
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("person-row").fetchSemanticsNodes().size == fake.people.size }
         return members
     }
+    /** The rows iOS lets this viewer swipe to remove. */
+    private fun swipeable() = compose.onAllNodes(SemanticsMatcher("swipeable") {
+        it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.startsWith("bot-swipe:") == true
+    }).fetchSemanticsNodes().size
     private fun has(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun waitFor(text: String) = compose.waitUntil(10_000) { has(text) }
 
@@ -106,15 +114,17 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun theOwnerAddsABot() {
         val fake = Fake(listOf(jordan, riley, sam))
         show(fake, "jordan")
-        // The owner sees both Bots' menus, everyone's but their own, and Add people.
+        // The owner may swipe away both Bots and everyone but themselves, and has Add people.
         compose.onNodeWithText("Members").assertIsDisplayed()
         compose.onNodeWithText("Jordan Lee (you)").assertIsDisplayed()
         compose.onNodeWithText("Owner").assertIsDisplayed()
-        assertEquals(4, compose.onAllNodes(hasContentDescription("More options for", substring = true)).fetchSemanticsNodes().size)
+        assertEquals(4, swipeable())
         compose.onNodeWithText("Add people").assertIsDisplayed()
         capture("A2")
         compose.onNodeWithText("Add Bot").performClick()
         waitFor("Your Bots")
+        // A Bot that cannot reply now says so, as on iOS; a ready one shows only its add mark.
+        compose.onNodeWithText("Offline").assertIsDisplayed()
         compose.onNodeWithText("Adding your Bot lets everyone here talk to it. Anything that needs approval still waits for you in its own chat.").assertIsDisplayed()
         capture("A4")
         compose.onNodeWithContentDescription("Add Support Lead").performClick()
@@ -141,12 +151,12 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun aMemberLeaves() {
         val fake = Fake(listOf(jordan, riley, sam))
         show(fake, "sam")
-        // Not the owner: no menus on people, a note instead of Add people, and only their own Bot's menu.
+        // Not the owner: no swipe on people, a note instead of Add people, and only their own Bot swipes away.
         compose.onNodeWithText("Sam Park (you)").assertIsDisplayed()
         compose.onNodeWithText("Only the owner can add people.").assertIsDisplayed()
         compose.onNodeWithText("Add people").assertDoesNotExist()
-        compose.onNodeWithContentDescription("More options for Launch planner").assertIsDisplayed()
-        assertEquals(1, compose.onAllNodes(hasContentDescription("More options for", substring = true)).fetchSemanticsNodes().size)
+        compose.onNodeWithTag("bot-swipe:agent:bot-planner").assertExists()
+        assertEquals(1, swipeable())
         capture("A3")
         compose.onNodeWithText("Leave chat").performClick()
         compose.onNodeWithText("You can come back only if someone adds you.").assertIsDisplayed()
@@ -189,5 +199,46 @@ class ChannelMembersFixtureDeviceTest {
         compose.onNodeWithText("Retry").performClick()
         compose.waitUntil(10_000) { left == 1 }
         assertEquals(listOf("remove jordan", "remove jordan"), fake.calls.toList())
+    }
+
+    @Test fun theOwnerSwipesAPersonAway() {
+        val fake = Fake(listOf(jordan, riley, sam))
+        show(fake, "jordan")
+        compose.onNodeWithTag("bot-swipe:person:riley").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("swipe-remove:person:riley").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("swipe-remove:person:riley").assertIsDisplayed()
+        capture("swipe")
+        compose.onNodeWithTag("swipe-remove:person:riley").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("person-row").fetchSemanticsNodes().size == 2 }
+        assertEquals(listOf("remove riley"), fake.calls.toList())
+    }
+
+    @Test fun aBotSwipesAwayForItsOwner() {
+        val fake = Fake(listOf(jordan, riley, sam))
+        show(fake, "sam")
+        compose.onNodeWithTag("bot-swipe:agent:bot-planner").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("swipe-remove:agent:bot-planner").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("swipe-remove:agent:bot-planner").performClick()
+        compose.waitUntil(10_000) { fake.calls.isNotEmpty() }
+        assertEquals(listOf("removeBot bot-planner"), fake.calls.toList())
+    }
+
+    @Test fun yourOwnBotOpensItsDetails() {
+        val fake = Fake(listOf(jordan, riley, sam))
+        show(fake, "sam")
+        // Someone else's Bot is only listed.
+        compose.onNodeWithText("Design Critic").performClick()
+        compose.waitForIdle()
+        assertTrue(opened.isEmpty())
+        compose.onNodeWithText("Launch planner").performClick()
+        compose.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(listOf("bot-planner"), opened.toList())
+        assertEquals(1, dismissed)
+    }
+
+    @Test fun theSheetInDarkMode() {
+        show(Fake(listOf(jordan, riley, sam)), "jordan", dark = true)
+        compose.onNodeWithText("Leave chat").assertIsDisplayed()
+        capture("A2-dark")
     }
 }

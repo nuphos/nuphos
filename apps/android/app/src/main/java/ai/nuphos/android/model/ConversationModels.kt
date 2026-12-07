@@ -70,6 +70,8 @@ data class AgentConversation(
     val group: Boolean? = null,
     /** A chat's icon: up to two members other than the viewer, whoever spoke last first. */
     val faces: List<ChatFace>? = null,
+    /** A Bot's: whether it can reply now, as a chat's member list shows it. */
+    val presence: BotPresence? = null,
     /** A Bot's face, e.g. `05-rembrandt`; null for a Task. */
     val avatar: String? = null,
     /** The tint a Bot's face sits on, e.g. `sky`; null for none. */
