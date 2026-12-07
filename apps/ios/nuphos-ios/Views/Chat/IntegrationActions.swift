@@ -12,39 +12,37 @@ struct IntegrationActions: View {
     /// A question naming only the member's own accounts has no team credential to pick.
     private var picksCredentials: Bool { !(part.integrationProviders ?? []).isEmpty }
 
+
+    /// One line: who can act, and where a missing account is added.
+    private var hint: String {
+        if picksCredentials && !session.ownsChat { return String(localized: "The task owner can choose credentials for this task.") }
+        return store.selectedTeam?.isAdministrator == true
+            ? String(localized: "Not connected yet? Add it in Connectors first.")
+            : String(localized: "Not connected yet? Ask a team administrator to add it in Connectors.")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(part.input?["question"]?.stringValue ?? "")
-                .font(Theme.Text.body)
-                .foregroundStyle(Theme.heading)
-            if picksCredentials {
-                if session.ownsChat {
-                    Button("Choose credentials") { choosingCredentials = true }
-                        .buttonStyle(.bordered)
+        VStack(alignment: .leading, spacing: 0) {
+            QuestionTitle(text: part.input?["question"]?.stringValue ?? "", size: 17, identifier: "integration.title")
+            VStack(alignment: .leading, spacing: 8) {
+                if picksCredentials && session.ownsChat {
+                    InboxOption(title: String(localized: "Choose credentials"), primary: true, height: 44, size: 15, fill: true) { choosingCredentials = true }
                         .accessibilityIdentifier("integration.chooseCredentials")
-                    Text("Choose a connected account to let this task use it.")
-                        .font(Theme.Text.caption)
-                        .foregroundStyle(Theme.muted)
-                } else {
-                    Text("The task owner can choose credentials for this task.")
-                        .font(Theme.Text.caption)
-                        .foregroundStyle(Theme.muted)
                 }
+                InboxOption(title: String(localized: "Open Connectors"), primary: !(picksCredentials && session.ownsChat), height: 44, size: 15, fill: true) { showingConnectors = true }
+                    .accessibilityIdentifier("integration.openConnectors")
             }
-            Button("Open Connectors") { showingConnectors = true }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("integration.openConnectors")
-            Text(store.selectedTeam?.isAdministrator == true
-                 ? "Account not connected yet? Add it in Connectors, then return here and choose it."
-                 : "Account not connected yet? Ask a team administrator to add it in Connectors, then return here and choose it.")
+            .padding(.top, 12)
+            Text(hint)
                 .font(Theme.Text.caption)
                 .foregroundStyle(Theme.muted)
+                .padding(.top, 10)
             if let error = session.error {
-                Text(error).font(Theme.Text.caption).foregroundStyle(.red)
+                Text(error).font(Theme.Text.caption).foregroundStyle(.red).padding(.top, 6)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(EdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16))
         .raisedCard()
         .sheet(isPresented: $choosingCredentials) {
             CredentialPickerSheet(selection: Binding(
