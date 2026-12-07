@@ -113,7 +113,7 @@ class SettingsCardLiveDeviceTest {
     private fun shoot(name: String) {
         compose.waitForIdle()
         waitForFaces()
-        val dir = inst.targetContext.getExternalFilesDir("settings")!!
+        val dir = java.io.File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         java.io.File(dir, "$name-${if (dark) "dark" else "light"}.png").outputStream().use {
             inst.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
