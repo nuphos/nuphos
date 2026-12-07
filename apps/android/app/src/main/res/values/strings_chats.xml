@@ -109,6 +109,4 @@
     <string name="chats_new_group_failed_title">Couldn’t create the group chat</string>
     <string name="chats_new_group_failed_body">%1$s Nothing was created; your name and picks are kept, so you can try again.</string>
     <string name="chats_new_group_partial">Some people or Bots couldn’t be added. Add them from Members.</string>
-    <string name="chats_load_failed_title">Couldn’t load this chat</string>
-    <string name="chats_empty_history">See earlier messages with %1$s</string>
 </resources>

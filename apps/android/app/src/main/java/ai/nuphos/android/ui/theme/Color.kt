@@ -8,20 +8,12 @@ val BrandTextLight = Color(0xFF2F4F7F)
 val BrandTextDark = Color(0xFF7C9CCB)
 val AvatarGradientLight = listOf(Color(0xFF5C5852), BrandLight)
 val AvatarGradientDark = listOf(Color(0xFFB8B4AD), BrandDark)
-/** iOS `Theme.surface`, which its chats sit on (`Theme.chatCanvas`). */
-val ChatCanvasLight = Color(0xFFFCFBF9)
-val ChatCanvasDark = Color(0xFF1A1917)
-/** iOS `Theme.attention`. */
-val AttentionLight = Color(0xFFB83A0A)
-val AttentionDark = Color(0xFFF47A3F)
 val CanvasLight = Color(0xFFF7F7F7)
 val CanvasDark = Color(0xFF141414)
 val SurfaceLight = Color(0xFFFFFFFF)
 val SurfaceDark = Color(0xFF202024)
 val BubbleLight = Color(0xFFE9E9EC)
 val BubbleDark = Color(0xFF2A2A2E)
-val MutedLight = Color(0xFF69645D)
-val MutedDark = Color(0xFFA09C95)
 
 /**
  * The tints a Bot's character may sit on (`avatar.*` in packages/design-tokens). The characters are
