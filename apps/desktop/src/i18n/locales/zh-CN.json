@@ -1646,6 +1646,7 @@
   "Desktop": "桌面",
   "Desktop :{display}": "桌面 :{display}",
   "Desktop connects to it with your own SSH, or you run one command on it.": "Desktop 会用你自己的 SSH 连接到它，或由你在它上面运行一行命令。",
+  "Desktop is up to date": "Desktop 已是最新版本",
   "Desktop signs in only with your SSH keys and ssh-agent, never a password. Add a key, or run the command on the machine yourself.": "Desktop 只会用你的 SSH 密钥和 ssh-agent 登录，不会使用密码。请添加密钥，或自行在该机器上运行命令。",
   "Desktop|device": "桌面端",
   "Destinations": "页面",
