@@ -6132,7 +6132,6 @@
   "{host} has not come online yet": "{host} n’est pas encore en ligne",
   "{host} is not a trusted host yet": "{host} n’est pas encore un hôte de confiance",
   "{hours} h": "{hours} h",
-  "{hours}h": "{hours} h",
   "{hours}h {minutes}m": "{hours} h {minutes} min",
   "{h} h {m} min": "{h} h {m} min",
   "{h}h": "{h} h",

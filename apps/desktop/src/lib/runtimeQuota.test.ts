@@ -51,6 +51,14 @@ test('exhausted and warning tones', () => {
   )
 })
 
+test('a window takes its tone from the percent it shows', () => {
+  const tones = [79.5, 99.5].map((usedPercent) =>
+    quotaWindowTone({ id: 'a', label: 'A', usedPercent, resetsAt: null }),
+  )
+
+  assert.deepEqual(tones, ['warning', 'exhausted'])
+})
+
 test('each window carries its own tone', () => {
   const tones = [79, 80, 100].map((usedPercent) =>
     quotaWindowTone({ id: 'a', label: 'A', usedPercent, resetsAt: null }),

@@ -6132,7 +6132,6 @@
   "{host} has not come online yet": "{host} 尚未上線",
   "{host} is not a trusted host yet": "{host} 尚未列為信任的主機",
   "{hours} h": "{hours} 小時",
-  "{hours}h": "{hours} 小時",
   "{hours}h {minutes}m": "{hours} 小時 {minutes} 分",
   "{h} h {m} min": "{h} 小時 {m} 分鐘",
   "{h}h": "{h} 小時",

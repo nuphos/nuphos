@@ -6132,7 +6132,6 @@
   "{host} has not come online yet": "{host} はまだオンラインになっていません",
   "{host} is not a trusted host yet": "{host} はまだ信頼済みホストではありません",
   "{hours} h": "{hours} 時間",
-  "{hours}h": "{hours}時間",
   "{hours}h {minutes}m": "{hours}時間{minutes}分",
   "{h} h {m} min": "{h}時間{m}分",
   "{h}h": "{h}時間",

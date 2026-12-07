@@ -33,7 +33,7 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const rows: QuotaRow[] = []
 
   if (session)
-    rows.push({ name: t('{hours}h', { hours: windowHours(session) ?? '' }), window: session })
+    rows.push({ name: t('{h}h', { h: windowHours(session) ?? '' }), window: session })
   if (!session && rolling) rows.push({ name: t('Roll'), window: rolling })
   if (week) rows.push({ name: t('Week'), window: week })
   if (rows.length > 0) return rows
@@ -44,9 +44,11 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
 }
 
 export function quotaWindowTone(window: RuntimeQuotaWindow): QuotaTone {
-  if (window.usedPercent >= 100) return 'exhausted'
+  const left = quotaLeftPercent(window)
 
-  return window.usedPercent >= 80 ? 'warning' : 'ok'
+  if (left === 0) return 'exhausted'
+
+  return left <= 20 ? 'warning' : 'ok'
 }
 
 export function quotaTone(quota: RuntimeQuota | undefined): QuotaTone {

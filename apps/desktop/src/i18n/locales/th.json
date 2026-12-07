@@ -6132,7 +6132,6 @@
   "{host} has not come online yet": "{host} ยังไม่ออนไลน์",
   "{host} is not a trusted host yet": "{host} ยังไม่ใช่โฮสต์ที่เชื่อถือ",
   "{hours} h": "{hours} ชม.",
-  "{hours}h": "{hours} ชม.",
   "{hours}h {minutes}m": "{hours} ชม. {minutes} นาที",
   "{h} h {m} min": "{h} ชม. {m} นาที",
   "{h}h": "{h} ชม.",

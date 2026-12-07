@@ -6132,7 +6132,6 @@
   "{host} has not come online yet": "{host}이(가) 아직 온라인이 아닙니다",
   "{host} is not a trusted host yet": "{host}은(는) 아직 신뢰된 호스트가 아닙니다",
   "{hours} h": "{hours}시간",
-  "{hours}h": "{hours}시간",
   "{hours}h {minutes}m": "{hours}시간 {minutes}분",
   "{h} h {m} min": "{h}시간 {m}분",
   "{h}h": "{h}시간",
