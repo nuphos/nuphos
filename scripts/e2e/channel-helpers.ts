@@ -131,8 +131,7 @@ export async function shootChipResets(page: Page) {
     .getByText(/resets in (2h 5\dm|3h 0m)/u)
     .first()
     .waitFor({ timeout: 10_000 })
-  // The chip's own, hidden weekly line reads 80% too; the tooltip is the last one in the page.
-  await page.getByText(/^80%$/u).last().waitFor({ timeout: 10_000 })
+  await page.getByText(/Weekly: 80% left/u).first().waitFor({ timeout: 10_000 })
   await page.screenshot({ path: `${artifacts}/usage-resets-chip-tooltip-light.png` })
   await page.mouse.move(0, 0)
 }
