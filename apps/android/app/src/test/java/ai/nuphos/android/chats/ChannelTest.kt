@@ -54,6 +54,11 @@ class ChannelTest {
         assertEquals(listOf("64b5f1c2e4b0a1d2c3e4f5a7"), c.groups)
     }
 
+    @Test fun aPostATaskWroteInItsBotsNameIsTheBots() {
+        val post = ChannelPost.from(message(agent.replace(""""sourceSessionId":"agent-ops"""", """"sourceSessionId":"task-under-ops"""")))!!
+        assertEquals("agent-ops", post.senderId)
+    }
+
     @Test fun aReplyReadsTheQuoteTheServerStored() {
         val reply = ChannelPost.from(message("""{"id":"r","role":"user","metadata":{"sender":{"type":"user","id":"d","displayName":"D"},""" +
             """"replyTo":{"id":"m1","authorName":"Ops","text":"Deploy?"}},"parts":[{"type":"text","text":"On it"}]}"""))!!
