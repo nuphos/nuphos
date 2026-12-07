@@ -632,8 +632,10 @@ jobs:
         # automatically, which is what the previous hard-coded list could not do —
         # it let a new file silently join the shared process and break an
         # unrelated suite.
+        # ./skill-store/skills-s3 is replaced whole by tools-team-skills.e2e.test.ts,
+        # and skills-s3.test.ts reads the real module, so that mocking suite runs alone.
         run: |
-          CONTENDED='@/routes/agent|@/lib/identity|@/lib/agent/db|@/models|@/lib/slack/api|@/lib/slack/agent-bot|@/middleware/auth'
+          CONTENDED='@/routes/agent|@/lib/identity|@/lib/agent/db|@/models|@/lib/slack/api|@/lib/slack/agent-bot|@/middleware/auth|\./skill-store/skills-s3'
           # A suite that loads the whole app binds every route module's
           # middleware at once, so it is isolated too.
           # The *.mongo.test.ts suites run later, against the database.

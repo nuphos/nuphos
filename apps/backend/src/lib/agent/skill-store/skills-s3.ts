@@ -50,14 +50,15 @@ export class SkillsS3Client {
     this.bucket = bucket
   }
 
+  /** A bucket is all it takes: without keys the client signs with the SDK's default credential chain, like the file store. */
   static fromConfig(): SkillsS3Client {
     const { bucket, region, accessKeyId, secretAccessKey, endpoint } = config.skillsStore.s3
 
-    if (!bucket || !accessKeyId || !secretAccessKey) {
+    if (!bucket) {
       throw new AppError(
         503,
         'skills_store_unconfigured',
-        'Skills store is not configured on this server (set ATLAS_SKILLS_BUCKET and credentials)',
+        'Skills store is not configured on this server (set ATLAS_SKILLS_BUCKET)',
       )
     }
 
@@ -234,7 +235,5 @@ function isNotFound(err: unknown): boolean {
 }
 
 export function isSkillsS3Configured(): boolean {
-  const { bucket, accessKeyId, secretAccessKey } = config.skillsStore.s3
-
-  return Boolean(bucket && accessKeyId && secretAccessKey)
+  return Boolean(config.skillsStore.s3.bucket)
 }
