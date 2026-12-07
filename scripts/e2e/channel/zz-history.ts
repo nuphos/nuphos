@@ -1,4 +1,5 @@
 // #6258: channel_read reads earlier posts on request, and a plain read after it is still empty.
+// Last in the dir: its extra posts in the shared Bot chat break the reply-bar scenario when it runs before.
 import { agentLog } from '../agent-log.ts'
 import { transcriptPost } from '../ui.ts'
 
