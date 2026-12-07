@@ -85,7 +85,15 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
   const { instructions } = body.data
 
-  if (!(await updateBotSelf(sessionId, userId, teamId, { instructions })))
+  if (
+    !(await updateBotSelf(
+      sessionId,
+      userId,
+      teamId,
+      { instructions },
+      { via: 'instructions_route' },
+    ))
+  )
     throw new AppError(404, 'not_found', 'Bot not found')
 
   return c.json({ instructions })

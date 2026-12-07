@@ -15,7 +15,7 @@ const owner = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 
 let caller = owner
 const stored = new Map<string, string>()
-const writes: [string, string, string | undefined, BotSelfUpdate][] = []
+const writes: [string, string, string | undefined, BotSelfUpdate, object][] = []
 
 useIdentity({
   authenticateToken: () => Promise.resolve({ user: { id: caller } }),
@@ -23,12 +23,12 @@ useIdentity({
 })
 // Only the owner's Bot is written, as the real update matches on owner and face.
 useAgentDb({
-  updateBotSelf: (sessionId, userId, team, update) => {
-    writes.push([sessionId, userId, team, update])
-    if (sessionId !== 'bot' || userId !== owner) return Promise.resolve(false)
+  updateBotSelf: (sessionId, userId, team, update, by) => {
+    writes.push([sessionId, userId, team, update, by])
+    if (sessionId !== 'bot' || userId !== owner) return Promise.resolve(null)
     stored.set(sessionId, update.instructions ?? '')
 
-    return Promise.resolve(true)
+    return Promise.resolve({})
   },
 })
 const app = new Hono().route('/agent', agent)
@@ -53,7 +53,16 @@ test("the owner rewrites a Bot's instructions through update_self's write", asyn
 
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ instructions: 'Review releases weekly.' })
-  expect(writes).toEqual([['bot', owner, teamId, { instructions: 'Review releases weekly.' }]])
+  // Recorded as the owner's edit, not as the Bot's own update_self.
+  expect(writes).toEqual([
+    [
+      'bot',
+      owner,
+      teamId,
+      { instructions: 'Review releases weekly.' },
+      { via: 'instructions_route' },
+    ],
+  ])
   expect(stored.get('bot')).toBe('Review releases weekly.')
 })
 
