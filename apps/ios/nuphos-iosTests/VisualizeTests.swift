@@ -8,7 +8,6 @@ enum VisualizeTests {
         clampsHeight()
         acceptsOnlyShortPromptsAndWebLinks()
         putsTheCspFirstInEveryShapeOfDocument()
-        cannotHideTheHeadInACommentOrScript()
         gatesActionsOnRealTaps()
         splitsFinishedPagesOutOfAReply()
         keepsUnfinishedOrOtherFencesAsCode()
@@ -56,25 +55,17 @@ enum VisualizeTests {
             "<html><head a='>'><title>t</title></head><body>MARK</body></html>",
             "<!--><body>MARK</body>",
             "<!----><script>MARK</script>",
+            "<!--<head>--><script>MARK</script>",
+            "<script>var s='<head>';MARK</script>",
         ] {
             let document = Visualize.document(page, dark: false)
-            let csp = document.range(of: "Content-Security-Policy")
-            let mark = document.range(of: "MARK")
-            #expect(csp != nil && mark != nil && csp!.lowerBound < mark!.lowerBound, Comment(rawValue: page))
-            #expect(document.components(separatedBy: "Content-Security-Policy").count == 2, Comment(rawValue: page))
+            // The page follows a complete fixed head untouched, so nothing in it can come first.
+            #expect(document.hasSuffix(page), Comment(rawValue: page))
+            let head = String(document.dropLast(page.count))
+            #expect(head.hasPrefix("<!doctype html><html><head>") && head.hasSuffix("</head>"), Comment(rawValue: page))
+            #expect(head.components(separatedBy: "Content-Security-Policy").count == 2, Comment(rawValue: page))
         }
         #expect(Visualize.document("<p>x</p>", dark: true).contains("x-dns-prefetch-control"))
-    }
-
-    private static func cannotHideTheHeadInACommentOrScript() {
-        for page in [
-            "<!--<head>--><script>fetch('/x')</script>",
-            "<script>var s='<head>';fetch('/x')</script>",
-        ] {
-            let document = Visualize.document(page, dark: false)
-            let csp = document.range(of: "Content-Security-Policy")!.lowerBound
-            #expect(csp < document.range(of: "fetch('/x')")!.lowerBound, Comment(rawValue: page))
-        }
     }
 
     private final class Clock { var ms = 0 }
