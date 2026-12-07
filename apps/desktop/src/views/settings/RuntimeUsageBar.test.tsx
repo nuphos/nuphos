@@ -152,6 +152,34 @@ test('the composer chip drops the looser window when narrow and adds the reset o
   }
 })
 
+test('a window with no line of its own never decides which line the narrow chip keeps', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageBar, {
+      quota: windows(
+        ['primary', '5-hour', 0],
+        ['secondary', 'Weekly', 82],
+        ['opus', 'Weekly · Opus', 88],
+      ),
+      chip: true,
+    }),
+  )
+
+  try {
+    const hides = (name: string) =>
+      [...container.querySelectorAll('span')]
+        .find(
+          (span) =>
+            span.textContent?.startsWith(name) && span.className.includes('whitespace-nowrap'),
+        )
+        ?.className.includes('hidden')
+
+    assert.equal(hides('Week'), false, 'the tighter line of the two stays')
+    assert.equal(hides('5h'), true)
+  } finally {
+    await unmount()
+  }
+})
+
 test("OpenCode Go's rolling window is its session line", async () => {
   const { container, unmount } = await render(
     createElement(RuntimeUsageRows, {

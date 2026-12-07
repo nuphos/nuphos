@@ -79,7 +79,9 @@ function UsageTooltip({ quota, children }: { quota?: RuntimeQuota; children: Rea
  *  share left. Narrow, only the tightest stays; a used-up window adds when it resets, in red. */
 function ChipRows({ quota }: { quota?: RuntimeQuota }) {
   const rows = quotaRows(quota)
-  const tightest = mostConstrainedWindow(quota)
+  const tightest = mostConstrainedWindow(
+    quota && { ...quota, windows: rows.map((row) => row.window) },
+  )
 
   return (
     <span className="flex shrink-0 items-center gap-2.5">
