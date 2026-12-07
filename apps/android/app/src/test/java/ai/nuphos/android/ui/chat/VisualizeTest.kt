@@ -61,11 +61,6 @@ class VisualizeTest {
         assertTrue(doc.contains("color-scheme:dark"))
     }
 
-    private fun cspBefore(doc: String, content: String): Boolean {
-        val csp = doc.indexOf("Content-Security-Policy")
-        return csp >= 0 && csp < doc.indexOf(content)
-    }
-
     @Test fun cspComesBeforeContentInEveryDocumentShape() {
         listOf(
             "<!doctype html><html><head><title>t</title></head><body>MARK</body></html>",
@@ -81,9 +76,14 @@ class VisualizeTest {
             "<script>var s='<head>';MARK</script>",
         ).forEach { page ->
             val doc = Visualize.document(page, false, emptyMap())
-            assertTrue(page, cspBefore(doc, "MARK"))
-            assertTrue(page, doc.indexOf("Content-Security-Policy") < doc.indexOf("window.nuphos"))
-            assertEquals(page, 1, Regex("Content-Security-Policy").findAll(doc).count())
+            // The page is appended untouched after a complete fixed head, so nothing it contains
+            // can sit ahead of the policy.
+            assertTrue(page, doc.endsWith(page))
+            val head = doc.removeSuffix(page)
+            assertTrue(page, head.startsWith("<!doctype html><html><head>"))
+            assertTrue(page, head.endsWith("</head>"))
+            assertEquals(page, 1, Regex("Content-Security-Policy").findAll(head).count())
+            assertTrue(page, head.indexOf("Content-Security-Policy") < head.indexOf("window.nuphos"))
         }
     }
 
