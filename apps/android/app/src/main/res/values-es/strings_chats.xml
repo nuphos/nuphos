@@ -108,6 +108,9 @@
     <string name="chats_new_group_failed_title">No se pudo crear el chat grupal</string>
     <string name="chats_new_group_failed_body">%1$s No se creó nada; tu nombre y tus selecciones se conservan para que puedas intentarlo de nuevo.</string>
     <string name="chats_new_group_partial">No se pudo añadir a algunas personas o bots. Añádelos desde Miembros.</string>
+    <string name="chats_wake_starting">Iniciando la computadora…</string>
+    <string name="chats_wake_paused">En pausa</string>
+    <string name="chats_wake_failed">No se pudo activar la computadora.</string>
     <string name="chat_integration_pick_hint">Elige una cuenta conectada para que esta tarea la use.</string>
     <string name="chat_integration_owner_hint">El propietario de la tarea puede elegir las credenciales de esta tarea.</string>
     <string name="chat_integration_connect_hint_admin">¿La cuenta aún no está conectada? Añádela en Conectores, vuelve aquí y elígela.</string>
