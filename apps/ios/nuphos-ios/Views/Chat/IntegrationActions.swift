@@ -12,39 +12,66 @@ struct IntegrationActions: View {
     /// A question naming only the member's own accounts has no team credential to pick.
     private var picksCredentials: Bool { !(part.integrationProviders ?? []).isEmpty }
 
+    private var providers: [CredentialCatalog.Provider] {
+        (part.integrationProviders ?? []).compactMap { id in
+            CredentialCatalog.connectKeys[id].flatMap { key in CredentialCatalog.providers.first { $0.selectionKey == key } }
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(part.input?["question"]?.stringValue ?? "")
-                .font(Theme.Text.body)
-                .foregroundStyle(Theme.heading)
-            if picksCredentials {
-                if session.ownsChat {
-                    Button("Choose credentials") { choosingCredentials = true }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("integration.chooseCredentials")
-                    Text("Choose a connected account to let this task use it.")
-                        .font(Theme.Text.caption)
-                        .foregroundStyle(Theme.muted)
-                } else {
-                    Text("The task owner can choose credentials for this task.")
-                        .font(Theme.Text.caption)
-                        .foregroundStyle(Theme.muted)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(providers.count == 1 ? String(localized: "Connect \(providers[0].title)") : String(localized: "Connect apps to continue"))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.heading)
+                    .accessibilityAddTraits(.isHeader)
+                Text(part.input?["question"]?.stringValue ?? "")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) { Rectangle().fill(Theme.hairline).frame(width: 2) }
             }
-            Button("Open Connectors") { showingConnectors = true }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("integration.openConnectors")
-            Text(store.selectedTeam?.isAdministrator == true
-                 ? "Account not connected yet? Add it in Connectors, then return here and choose it."
-                 : "Account not connected yet? Ask a team administrator to add it in Connectors, then return here and choose it.")
-                .font(Theme.Text.caption)
+            .padding(EdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16))
+            ForEach(providers) { provider in
+                HStack(spacing: 12) {
+                    BrandLogo(name: provider.logo, size: 18)
+                        .frame(width: 34, height: 34)
+                        .background(Theme.control, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    Text(provider.title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading)
+                    Spacer(minLength: 8)
+                    if session.ownsChat {
+                        Button("Choose") { choosingCredentials = true }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Theme.chatCanvas)
+                            .padding(.horizontal, 16).frame(minHeight: 36)
+                            .background(Theme.heading, in: Capsule())
+                            .accessibilityIdentifier("integration.chooseCredentials")
+                    } else {
+                        Text("Owner only").font(Theme.Text.caption).foregroundStyle(Theme.muted)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .overlay(alignment: .top) { Rectangle().fill(Theme.hairline.opacity(0.6)).frame(height: 0.5) }
+            }
+            Button { showingConnectors = true } label: {
+                HStack(spacing: 6) {
+                    Text(store.selectedTeam?.isAdministrator == true ? "Not connected yet? Open Connectors" : "Not connected yet? Ask an administrator")
+                    LucideIcon("arrow-up-right").font(.system(size: 11, weight: .semibold))
+                }
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 16)
+                .overlay(alignment: .top) { Rectangle().fill(Theme.hairline.opacity(0.6)).frame(height: 0.5) }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("integration.openConnectors")
             if let error = session.error {
-                Text(error).font(Theme.Text.caption).foregroundStyle(.red)
+                Text(error).font(Theme.Text.caption).foregroundStyle(.red).padding(.horizontal, 16).padding(.bottom, 10)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
         .raisedCard()
         .sheet(isPresented: $choosingCredentials) {
             CredentialPickerSheet(selection: Binding(
