@@ -19,7 +19,6 @@
     <string name="composer_computers">컴퓨터</string>
     <string name="composer_loading_computers">컴퓨터를 불러오는 중…</string>
     <string name="composer_computer_pick_failed">컴퓨터를 선택할 수 없습니다. IAM은 변경되지 않았습니다.</string>
-    <string name="composer_rejected_retained">거부된 메시지가 보관되어 있습니다. 이 초안을 지우면 복원됩니다.</string>
     <string name="composer_reading_files">파일을 읽는 중…</string>
     <string name="composer_model">모델</string>
     <string name="composer_credentials">자격 증명</string>

@@ -19,7 +19,6 @@
     <string name="composer_computers">Komputer</string>
     <string name="composer_loading_computers">Memuat komputer…</string>
     <string name="composer_computer_pick_failed">Pemilihan komputer tidak tersedia. IAM tidak diubah.</string>
-    <string name="composer_rejected_retained">Pesan yang ditolak disimpan. Kosongkan draf ini untuk memulihkannya.</string>
     <string name="composer_reading_files">Membaca file…</string>
     <string name="composer_model">Model</string>
     <string name="composer_credentials">Kredensial</string>

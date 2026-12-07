@@ -415,13 +415,16 @@ fun ChatComposer(
     val hasText = text.isNotBlank()
     val hasPayload = hasText || attachments.isNotEmpty()
     val expanded = (focused || hasPayload)
-    LaunchedEffect(rejectedSubmission, text.isEmpty(), attachments.isEmpty(), savingSend) {
-        if (savingSend) return@LaunchedEffect
-        if (rejectedSubmission != null && text.isEmpty() && attachments.isEmpty()) {
-            updateText(rejectedSubmission.text)
-            attachments.addAll(rejectedSubmission.attachments)
-            onRejectedRestored()
-        }
+    LaunchedEffect(rejectedSubmission, effectiveDraftingEnabled, savingSend) {
+        val rejected = rejectedSubmission ?: return@LaunchedEffect
+        if (savingSend || !effectiveDraftingEnabled) return@LaunchedEffect
+        // The unsent message goes above anything already typed, as on iOS.
+        val merged = listOf(rejected.text, text).filter { it.isNotEmpty() }.joinToString("\n\n")
+        updateText(merged)
+        // A draft that could not be saved keeps the message where it is.
+        if (fieldState.text.toString() != merged) return@LaunchedEffect
+        attachments.addAll(0, rejected.attachments)
+        onRejectedRestored()
     }
 
     LaunchedEffect(sharedSubmission, effectiveDraftingEnabled, savingSend) {
@@ -709,7 +712,6 @@ fun ChatComposer(
             }
             if (devicePickFailed) Text(stringResource(R.string.composer_computer_pick_failed), style = IosText.footnote,
                 color = colors.error, modifier = Modifier.padding(horizontal = 16.dp))
-            if (rejectedSubmission != null) Text(stringResource(R.string.composer_rejected_retained), modifier = Modifier.padding(horizontal = 12.dp))
             if (picking) Text(stringResource(R.string.composer_reading_files), modifier = Modifier.padding(horizontal = 12.dp))
             (pickerError ?: storageError)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp)) }
 

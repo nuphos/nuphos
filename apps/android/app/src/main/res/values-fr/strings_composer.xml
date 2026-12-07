@@ -19,7 +19,6 @@
     <string name="composer_computers">Ordinateurs</string>
     <string name="composer_loading_computers">Chargement des ordinateurs…</string>
     <string name="composer_computer_pick_failed">Sélection d’ordinateur indisponible. IAM n’a pas été modifié.</string>
-    <string name="composer_rejected_retained">Un message refusé est conservé. Videz ce brouillon pour le restaurer.</string>
     <string name="composer_reading_files">Lecture des fichiers…</string>
     <string name="composer_model">Modèle</string>
     <string name="composer_credentials">Identifiants</string>
