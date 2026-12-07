@@ -8,7 +8,7 @@ import { newTask, pickInRow, setBotDetails } from '../ui.ts'
 import type { Page } from 'playwright-core'
 import type { Scenario } from '../ui.ts'
 
-const COMPUTER = 'Acme MacBook Pro'
+const COMPUTER = 'Studio Mac'
 const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
 const ready = { cli: { installed: true, loggedIn: true }, usageAt: new Date().toISOString() }
 
@@ -130,12 +130,32 @@ const scenario: Scenario = {
 
       await week.waitFor({ timeout: 30_000 })
       await page.mouse.move(0, 0)
-      const name = composer.getByRole('button', { name: /^Runtime:/ }).locator('span.truncate')
-      const room = await name.evaluate((el) => [el.scrollWidth, el.clientWidth])
+      // The fixture runtime lists no models, so the model chip's label is set to a real-length one.
+      const cut = await composer.evaluate((root) => {
+        const chip = root.querySelector('[data-model-chip]')
+        const label = [...(chip?.querySelectorAll('span') ?? [])].find(
+          (el) => el.children.length === 0 && el.textContent === 'Model settings',
+        )
 
-      check('wide: both windows show', await session.isVisible(), null)
-      check('wide: the runtime name keeps its room', room[1] >= 100, room)
-      await page.screenshot({ path: `${artifacts}/usage-rows-chip-wide-light.png` })
+        if (label) label.textContent = 'Sonnet 4.6 · High'
+        return [
+          label,
+          chip,
+          ...root.querySelectorAll('button[aria-label^="Runtime:"] span.truncate'),
+        ]
+          .filter((el) => el instanceof HTMLElement)
+          .map((el) => el.scrollWidth > el.clientWidth)
+      })
+      const gauge = await composer.getByRole('progressbar').first().boundingBox()
+
+      check('hero: only the tightest window shows', !(await session.isVisible()), null)
+      check('hero: the gauge keeps 40px', (gauge?.width ?? 0) >= 40, gauge)
+      check(
+        'hero: the runtime name and the model are not cut',
+        cut.length >= 3 && !cut.some(Boolean),
+        cut,
+      )
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-hero-light.png` })
       await composer.getByRole('progressbar').first().hover()
       await page.getByText(/Opus/u).first().waitFor({ timeout: 10_000 })
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-tooltip-light.png` })
@@ -144,19 +164,12 @@ const scenario: Scenario = {
       const cdp = await page.context().newCDPSession(page)
       const height = await page.evaluate(() => window.innerHeight)
 
-      for (
-        let width = (await page.evaluate(() => window.innerWidth)) - 80;
-        width >= 480;
-        width -= 40
-      ) {
-        await cdp.send('Emulation.setDeviceMetricsOverride', {
-          width,
-          height,
-          deviceScaleFactor: 0,
-          mobile: false,
-        })
-        if (!(await session.isVisible())) break
-      }
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 600,
+        height,
+        deviceScaleFactor: 0,
+        mobile: false,
+      })
       check(
         'a narrow chip keeps only the tighter weekly window',
         !(await session.isVisible()) && (await week.isVisible()),

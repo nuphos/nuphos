@@ -75,8 +75,10 @@ function UsageTooltip({ quota, children }: { quota?: RuntimeQuota; children: Rea
   )
 }
 
-/** The composer chip: the session and weekly windows side by side, each a name, a gauge and the
- *  share left. Narrow, only the tightest stays; a used-up window adds when it resets, in red. */
+/** The composer chip: the session and weekly windows side by side, each a name, a 40px gauge and
+ *  the share left. Only the tightest stays until the toolbar is 860px wide: at the 779px hero
+ *  toolbar the chip has about 480px, and the name, the model chip and a second 40px window
+ *  (about 110px) together need about 545px. A used-up window adds when it resets, in red. */
 function ChipRows({ quota }: { quota?: RuntimeQuota }) {
   const rows = quotaRows(quota)
   const tightest = mostConstrainedWindow(
@@ -93,7 +95,7 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
           <span
             key={window.id}
             className={`items-center gap-[3px] whitespace-nowrap text-xs tabular-nums ${
-              rows.length > 1 && window !== tightest ? 'hidden @[770px]:flex' : 'flex'
+              rows.length > 1 && window !== tightest ? 'hidden @[860px]:flex' : 'flex'
             }`}
           >
             <span className="text-tertiary">{name}</span>
@@ -101,7 +103,7 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
               window={window}
               label={t('Usage remaining')}
               valueText={quotaWindowLine(window, new Date())}
-              className="h-1.5 w-3.5 shrink-0"
+              className="h-1.5 w-10 shrink-0"
             />
             <span className={QUOTA_LABEL_CLASS[tone]}>{String(quotaLeftPercent(window))}%</span>
             {tone === 'exhausted' && duration && (
