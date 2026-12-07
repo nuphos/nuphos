@@ -29,8 +29,6 @@
     <string name="switch_page">Changer de page</string>
     <string name="approve">Approuver</string>
     <string name="approve_once">Approuver une fois</string>
-    <string name="for_session">Pour cette tâche</string>
-    <string name="always_allow">Toujours autoriser…</string>
     <string name="deny">Refuser</string>
     <string name="auto_mode">Mode automatique</string>
     <string name="bypass_permissions">Ignorer les autorisations</string>
