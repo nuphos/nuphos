@@ -1,7 +1,6 @@
-// Real backend for Android's SettingsCardLiveDeviceTest (#5953): a Bot whose chat has two real
-// `update_self` turns (name, face and instructions; then a call that changes nothing). Writes
-// `$E2E_ARTIFACTS/settings.json` (the test's arguments; reach the port with `adb reverse`) and keeps
-// the stack up until `$E2E_ARTIFACTS/done` exists.
+// Real backend for Android's SettingsCardLiveDeviceTest (#5953): a Bot whose chat has real `update_self`
+// turns. Writes `$E2E_ARTIFACTS/settings.json` (the test's arguments; reach the port with `adb reverse`)
+// and keeps the stack up until `$E2E_ARTIFACTS/done` exists.
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
