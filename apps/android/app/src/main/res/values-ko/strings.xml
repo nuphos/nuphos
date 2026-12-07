@@ -29,8 +29,6 @@
     <string name="switch_page">페이지 전환</string>
     <string name="approve">승인</string>
     <string name="approve_once">이번만 승인</string>
-    <string name="for_session">이 작업에서 허용</string>
-    <string name="always_allow">항상 허용…</string>
     <string name="deny">거부</string>
     <string name="auto_mode">자동 모드</string>
     <string name="bypass_permissions">권한 확인 건너뛰기</string>

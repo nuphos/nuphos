@@ -29,8 +29,6 @@
     <string name="switch_page">สลับหน้า</string>
     <string name="approve">อนุมัติ</string>
     <string name="approve_once">อนุมัติครั้งเดียว</string>
-    <string name="for_session">อนุญาตในงานนี้</string>
-    <string name="always_allow">อนุญาตเสมอ…</string>
     <string name="deny">ปฏิเสธ</string>
     <string name="auto_mode">โหมดอัตโนมัติ</string>
     <string name="bypass_permissions">ข้ามการขอสิทธิ์</string>

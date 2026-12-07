@@ -144,9 +144,6 @@
     <string name="chat_upload_remove">นำข้อความพร้อมไฟล์แนบออก</string>
     <string name="chat_read_only_task">งานแบบอ่านอย่างเดียว</string>
     <string name="chat_computers_and_runtimes">คอมพิวเตอร์และรันไทม์</string>
-    <string name="chat_always_allow_title">อนุญาตเสมอ</string>
-    <string name="chat_always_allow_body">คำสั่งที่ตรงกับคำอธิบายนี้จะทำงานโดยไม่ถาม</string>
-    <string name="chat_allow">อนุญาต</string>
     <string name="chat_agent_fallback_title">งาน</string>
     <string name="chat_memory_updated">อัปเดตความจำแล้ว</string>
     <string name="chat_reasoning_thinking">กำลังคิด…</string>
@@ -159,6 +156,15 @@
     <string name="chat_tool_auto_prior_grant">อนุญาตอัตโนมัติ: เคยอนุมัติไว้แล้ว</string>
     <string name="chat_authorization_required_reason">ต้องได้รับอนุญาต — %1$s</string>
     <string name="chat_authorization_required">ต้องได้รับอนุญาต</string>
+    <string name="chat_reasoning_thinking_seconds">กำลังคิด %1$d วิ</string>
+    <string name="chat_reasoning_thought_seconds">คิดอยู่ %1$d วิ</string>
+    <string name="chat_tool_preparing">กำลังเตรียมเครื่องมือ…</string>
+    <string name="chat_tool_preparing_command">กำลังเตรียมคำสั่ง…</string>
+    <string name="chat_tool_you_declined">คุณปฏิเสธคำสั่งนี้แล้ว</string>
+    <string name="chat_approval_waiting_newer">กำลังรอคำขอที่ใหม่กว่า</string>
+    <string name="chat_tool_auto_rule">อนุญาตอัตโนมัติตามกฎ: %1$s</string>
+    <string name="chat_tool_auto_judge">อนุญาตอัตโนมัติ: %1$s</string>
+    <string name="chat_tool_judged_safe">ประเมินว่าปลอดภัย</string>
     <string name="chat_show_less">แสดงน้อยลง</string>
     <string name="chat_show_more">แสดงเพิ่มเติม</string>
     <string name="chat_collapse">ยุบ</string>
@@ -177,15 +183,6 @@
     </plurals>
     <plurals name="chat_tool_run_calls">
         <item quantity="other">· %1$d การเรียก</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_authorization">
-        <item quantity="other">· %1$d การเรียก · ต้องได้รับอนุญาต</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_failed">
-        <item quantity="other">· %1$d การเรียก · ล้มเหลว</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_running">
-        <item quantity="other">· %1$d การเรียก · กำลังทำงาน</item>
     </plurals>
     <string name="chat_work_duration">ทำงาน %1$s</string>
     <string name="chat_work">ทำงานเสร็จแล้ว</string>
