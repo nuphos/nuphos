@@ -138,12 +138,9 @@ const scenario: Scenario = {
 
       check('wide: both windows show', await session.isVisible(), null)
       check('wide: the runtime name keeps its room', room[1] >= 100, room)
-      check(
-        'wide: the model keeps its label',
-        (await model.count()) === 0 ||
-          (await model.first().evaluate((el) => el.scrollWidth <= el.clientWidth)),
-        null,
-      )
+      const modelRoom = await model.last().evaluate((el) => [el.scrollWidth, el.clientWidth])
+
+      check('wide: the model keeps its label', modelRoom[0] <= modelRoom[1], modelRoom)
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-wide-light.png` })
       await composer.getByRole('progressbar').first().hover()
       await page.getByText(/Opus/u).first().waitFor({ timeout: 10_000 })
