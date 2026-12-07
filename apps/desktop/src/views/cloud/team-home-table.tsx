@@ -4,6 +4,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
+import { isGoogle } from '../../types'
 import { CATALOG } from '../addIntegrationCatalog'
 import { credentialsFor } from '../settings/personalAccounts'
 import { matchingPersonalConnectors, nameOf } from '../settings/personalCredentials'
@@ -90,7 +91,11 @@ export function IntegrationCatalog({
     personalItems: matchingPersonalConnectors(terms).filter(
       ({ provider }) =>
         (category.id === 'messaging' && provider === 'gmail') ||
-        (category.id === 'document' && provider === 'google-drive') ||
+        (category.id === 'document' &&
+          (provider === 'google-drive' ||
+            provider === 'google-sheets' ||
+            provider === 'google-docs' ||
+            provider === 'google-slides')) ||
         (category.id === 'project-management' && provider === 'google-calendar'),
     ),
   })).filter((category) => category.items.length > 0 || category.personalItems.length > 0)
@@ -176,12 +181,7 @@ export function IntegrationCatalog({
             filter={filter}
             onFilterChange={onFilterChange}
             installed={installedKeys}
-            personal={personal.filter(
-              (item) =>
-                item.provider === 'gmail' ||
-                item.provider === 'google-drive' ||
-                item.provider === 'google-calendar',
-            )}
+            personal={personal.filter((item) => isGoogle(item.provider))}
             onPickPersonal={openPersonalCredentials}
             onPick={(item) => {
               const installed = rows.filter((row) => row.provider === item.key)

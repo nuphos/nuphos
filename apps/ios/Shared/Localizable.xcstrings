@@ -21116,6 +21116,59 @@
         }
       }
     },
+    "Google Docs is connected. Please list up to three documents I edited recently without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs está conectado. Muéstrame hasta tres documentos que edité recientemente sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs est connecté. Veuillez lister jusqu’à trois documents que j’ai modifiés récemment sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs sudah terhubung. Tolong tampilkan hingga tiga dokumen yang baru saya edit tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs を接続しました。何も変更せずに、最近編集したドキュメントを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs를 연결했어요. 아무것도 바꾸지 말고 최근에 편집한 문서를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Docs แล้ว ช่วยแสดงเอกสารที่ฉันแก้ไขล่าสุดไม่เกิน 3 รายการโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs 已连接。请列出我最近编辑过的最多三个文档，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Docs 已連接。請列出我最近編輯過的最多三份文件，不做任何修改。"
+          }
+        }
+      }
+    },
     "Google Drive is connected. Please list up to three files I edited recently without changing anything." : {
       "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
       "localizations" : {
@@ -21165,6 +21218,112 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google Drive 已連接。請列出我最近編輯過的最多三個檔案，不做任何修改。"
+          }
+        }
+      }
+    },
+    "Google Sheets is connected. Please list up to three spreadsheets I edited recently without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets está conectado. Muéstrame hasta tres hojas de cálculo que edité recientemente sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets est connecté. Veuillez lister jusqu’à trois classeurs que j’ai modifiés récemment sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets sudah terhubung. Tolong tampilkan hingga tiga spreadsheet yang baru saya edit tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets を接続しました。何も変更せずに、最近編集したスプレッドシートを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets를 연결했어요. 아무것도 바꾸지 말고 최근에 편집한 스프레드시트를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Sheets แล้ว ช่วยแสดงสเปรดชีตที่ฉันแก้ไขล่าสุดไม่เกิน 3 รายการโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets 已连接。请列出我最近编辑过的最多三个电子表格，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Sheets 已連接。請列出我最近編輯過的最多三份試算表，不做任何修改。"
+          }
+        }
+      }
+    },
+    "Google Slides is connected. Please list up to three presentations I edited recently without changing anything." : {
+      "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides está conectado. Muéstrame hasta tres presentaciones que edité recientemente sin cambiar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides est connecté. Veuillez lister jusqu’à trois présentations que j’ai modifiés récemment sans rien changer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides sudah terhubung. Tolong tampilkan hingga tiga presentasi yang baru saya edit tanpa mengubah apa pun."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides を接続しました。何も変更せずに、最近編集したスライドを最大 3 件挙げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides를 연결했어요. 아무것도 바꾸지 말고 최근에 편집한 프레젠테이션를 최대 세 개 알려 주세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ Google Slides แล้ว ช่วยแสดงงานนำเสนอที่ฉันแก้ไขล่าสุดไม่เกิน 3 รายการโดยไม่ต้องเปลี่ยนแปลงอะไร"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides 已连接。请列出我最近编辑过的最多三个演示文稿，不做任何修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Slides 已連接。請列出我最近編輯過的最多三份簡報，不做任何修改。"
           }
         }
       }
