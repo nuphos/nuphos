@@ -43,7 +43,7 @@ function takeLocal(key: string): PendingUserMessage[] {
 // or misbehaving throws before it gets that far. Losing the user's message —
 // or failing the bridge handler carrying it — is the one outcome this module
 // exists to prevent, so every Redis attempt degrades to null instead.
-async function tryRedis<T>(op: (client: Redis) => Promise<T>): Promise<T | null> {
+export async function tryRedis<T>(op: (client: Redis) => Promise<T>): Promise<T | null> {
   try {
     return await withRedis(op)
   } catch {

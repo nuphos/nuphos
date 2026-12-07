@@ -40,27 +40,34 @@ import ai.nuphos.android.R
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.ToolCard
 import ai.nuphos.android.ui.components.MarkdownText
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalMuted
+import androidx.compose.foundation.shape.RoundedCornerShape
 
-/** An artifact or chart in the chat. Opening one fills the screen, the phone's side panel. */
+/**
+ * An artifact or chart in the chat. Opening one fills the screen, the phone's side panel. Radius 12, a
+ * title in body medium, its kind in footnote, as iOS (ToolCard.swift:5-59).
+ */
 @Composable
 fun ToolCardView(card: ToolCard) {
     var open by remember { mutableStateOf(false) }
-    Surface(onClick = { open = true }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Surface(onClick = { open = true }, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
         modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().testTag(if (card is ToolCard.Chart) "chart-card" else "artifact-card")) {
         when (card) {
-            is ToolCard.Artifact -> Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(card.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2)
-                    Text(kindLabel(card.kind), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            is ToolCard.Artifact -> Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(card.title, style = IosText.body, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, maxLines = 2)
+                    Text(kindLabel(card.kind), style = IosText.footnote, color = LocalMuted.current)
                 }
                 OpenBadge()
             }
             is ToolCard.Chart -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text(card.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2)
-                        card.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(card.title, style = IosText.body, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, maxLines = 2)
+                        card.description?.let { Text(it, style = IosText.footnote, color = LocalMuted.current, maxLines = 2) }
                     }
                     OpenBadge()
                 }
@@ -73,10 +80,11 @@ fun ToolCardView(card: ToolCard) {
 
 @Composable
 private fun OpenBadge() {
-    Surface(shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), color = Color.Transparent) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.tool_card_open), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    // 28 high, radius 6, caption in the muted color, as iOS (ToolCard.swift:49-57).
+    Surface(shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), color = Color.Transparent) {
+        Row(Modifier.height(28.dp).padding(horizontal = 8.dp).testTag("tool-card-open"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.tool_card_open), style = IosText.caption, color = LocalMuted.current)
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(12.dp), tint = LocalMuted.current)
         }
     }
 }

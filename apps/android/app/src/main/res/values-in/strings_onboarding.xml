@@ -71,6 +71,7 @@
     <string name="onboarding_claim_detail_offer">OpenCode sudah siap, jadi Bot Anda bisa langsung mulai. Anda juga bisa menghubungkan komputer sendiri kapan saja.</string>
     <string name="onboarding_claim_detail_claimed">Membuka komputer Anda…</string>
     <string name="onboarding_claim_detail_starting">Sambil dimulai, pilih wajah untuk Bot pertama Anda.</string>
+    <string name="onboarding_claim_detail_slow">Anda bisa lanjut sekarang. Komputer Anda akan terus dinyalakan di latar belakang.</string>
     <string name="onboarding_claim_detail_ready">Berikutnya, beri nama Bot pertama Anda.</string>
     <string name="onboarding_claim_detail_naming">Anda bisa mengubah wajah dan namanya kapan saja.</string>
     <string name="onboarding_claim_detail_created">Bot pertama Anda ada di komputer, siap bekerja.</string>
@@ -91,6 +92,7 @@
     <string name="onboarding_claim_check_allocating">Menyiapkan komputer Anda</string>
     <string name="onboarding_claim_check_installing">Memasang OpenCode</string>
     <string name="onboarding_claim_check_connecting">Menghubungkan ke Nuphos</string>
+    <string name="onboarding_claim_slow">Butuh waktu lebih lama dari biasanya</string>
     <string name="onboarding_claim_ready">Siap</string>
     <string name="onboarding_claim_instabox_body">InstaBox menjalankan komputer. Komputer Nuphos Anda adalah salah satunya, jadi Bot menyimpan file dan alat di satu tempat dan tetap bekerja saat ponsel terkunci.</string>
     <string name="onboarding_claim_instabox_visit">Kunjungi instabox.sh</string>

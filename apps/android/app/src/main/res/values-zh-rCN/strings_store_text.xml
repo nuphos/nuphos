@@ -13,7 +13,6 @@
     <string name="storetext_connectors_auth_other_team">此授权属于其他团队，或已不再被允许。</string>
     <string name="storetext_connectors_auth_missing">授权已返回，但找不到预期的连接器。请刷新并检查连接器。</string>
     <string name="storetext_connectors_auth_unconfirmed">无法确认授权结果。请刷新并检查连接器，再重新开始。</string>
-    <string name="storetext_personal_credential_mismatch">服务提供商返回的请求不匹配。请重试。</string>
     <string name="storetext_personal_credential_no_code">服务提供商没有返回确认码。请重试。</string>
     <string name="storetext_connectors_linked_slack">已关联的 Slack 频道</string>
     <plurals name="storetext_connectors_linked_channels">

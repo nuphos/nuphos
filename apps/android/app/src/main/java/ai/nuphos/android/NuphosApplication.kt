@@ -35,17 +35,28 @@ class NuphosApplication : Application() {
         ai.nuphos.android.widget.BotWidgets.changed(this)
     }
 
+    private val privacyPreferences by lazy { getSharedPreferences("nuphos.privacy", MODE_PRIVATE) }
+
+    /** Account › Privacy › Send usage data, as iOS: on unless turned off, kept on this device only. */
+    var sendUsageData by mutableStateOf(true)
+        private set
+
+    fun updateSendUsageData(enabled: Boolean) {
+        sendUsageData = enabled
+        privacyPreferences.edit().putBoolean("sendUsageData", enabled).apply()
+    }
+
     override fun onCreate() {
         super.onCreate()
+        sendUsageData = privacyPreferences.getBoolean("sendUsageData", true)
         botAvatarsEnabled = appearancePreferences.getBoolean("botAvatars", true)
         ai.nuphos.android.model.Words.context = this
         getSharedPreferences("nuphos.backend", MODE_PRIVATE).getString("origin", null)?.let {
             runCatching { ai.nuphos.android.data.BackendOrigin.select(it) }
         }
-        // One-time cleanup of the legacy process-local layout; it had no recoverable metadata.
-        val legacyDraftText = ai.nuphos.android.data.ComposerDraftPreferences(this)
-        shareDraftStore = ai.nuphos.android.data.ShareDraftStore(java.io.File(noBackupFilesDir, "share-drafts-v1"),
-            discardLegacyText = legacyDraftText::erase)
+        // Text drafts live in memory only, like iOS; delete the file earlier versions saved them in.
+        deleteSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES)
+        shareDraftStore = ai.nuphos.android.data.ShareDraftStore(java.io.File(noBackupFilesDir, "share-drafts-v1"))
         incomingShares = ai.nuphos.android.session.IncomingShares(shareDraftStore,
             beforeLoad = { java.io.File(filesDir, "incoming-share-attachments").deleteRecursively() },
             onLegacyErased = { keys -> if (::authSession.isInitialized) authSession.composerDrafts.eraseMemory(keys) })

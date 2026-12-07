@@ -175,6 +175,15 @@ final class BotPinsUITests: XCTestCase {
         shot("bot-task-options")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Work tools").firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "Share").firstMatch.exists)
+        // A Bot's Task cannot be shared, but its link and ID still copy, as on Desktop. The test does not
+        // read the clipboard back: from the runner process that raises iOS's paste prompt.
+        for item in ["Copy link", "Copy Bot ID"] {
+            let button = app.descendants(matching: .any).matching(identifier: item).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), item)
+            button.tap()
+            XCTAssertTrue(app.buttons["Task options"].waitForExistence(timeout: 5))
+            app.buttons["Task options"].tap()
+        }
         app.descendants(matching: .any).matching(identifier: "Rename").firstMatch.tap()
         XCTAssertTrue(app.alerts["Rename task"].waitForExistence(timeout: 5))
         app.alerts["Rename task"].buttons["Cancel"].tap()

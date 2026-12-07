@@ -121,6 +121,10 @@ class OnboardingPersonalConnectFixtureDeviceTest {
     }
 
     @After fun after() {
+        // MainActivity (singleTask) keeps a return from onNewIntent as its intent, which ActivityScenario
+        // no longer matches to the Activity it launched; give it back its launch intent before the rule
+        // closes it. The test has seen its last return take effect, so no onNewIntent is still to come.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
         InstrumentationRegistry.getInstrumentation().removeMonitor(browser)
         PersonalCredentialIntents.callback.value = null
         if (::store.isInitialized) InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -185,10 +189,7 @@ class OnboardingPersonalConnectFixtureDeviceTest {
     private fun returnToApp(data: String) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(data)).setPackage(app.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        // MainActivity (singleTask) takes the return in onNewIntent and keeps it as its intent, which
-        // ActivityScenario no longer matches to the Activity it launched; give it back its launch intent.
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { shown?.intent = launch }
     }
 
     private fun connectGmail(dark: Boolean) {
@@ -237,16 +238,17 @@ class OnboardingPersonalConnectFixtureDeviceTest {
         assertEquals(0, compose.onAllNodes(hasText(failed)).fetchSemanticsNodes().size)
     }
 
-    @Test fun aMismatchedReturnSaysSoAndLeavesConnect() {
+    @Test fun anUnrelatedReturnIsIgnoredAndTheRealOneStillSignsIn() {
         render()
         compose.onNodeWithTag("onboarding.connect.gmail").performClick()
         browserAsked()
         returnToApp("nuphos://personal-credential?provider=gmail&state=someone-else&code=fixture-code")
+        assertFalse(requests.any { it.contains("/complete") })
+        assertEquals("fixture-state", saved.value?.state)
+        returnToApp("nuphos://personal-credential?provider=gmail&state=fixture-state&code=fixture-code")
+        tryShown()
         val failed = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.onboarding_connector_failed)
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText(failed)).fetchSemanticsNodes().isNotEmpty() }
-        val mismatch = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.storetext_personal_credential_mismatch)
-        assertEquals(1, compose.onAllNodes(hasText(mismatch)).fetchSemanticsNodes().size)
-        assertFalse(requests.any { it.contains("/complete") || it.startsWith("PATCH") })
+        assertEquals(0, compose.onAllNodes(hasText(failed)).fetchSemanticsNodes().size)
     }
 
     private fun capture(name: String) {

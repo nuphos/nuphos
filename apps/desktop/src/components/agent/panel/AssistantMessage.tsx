@@ -2,6 +2,7 @@ import { memo, useContext } from 'react'
 
 import { t } from '../../../i18n'
 import { normalizeRecallFirstOrder, recallLeadCount } from '../../../lib/agentMessagePartOrder'
+import { ReactionChips } from '../../reactions/MessageReactions'
 import { MessageResponse } from '../MessageResponse'
 import { isPlanProposalToolName } from '../planReference'
 
@@ -31,6 +32,7 @@ import { useAgentLinks } from './useAgentLinks'
 import { UserMessage } from './UserMessage'
 
 import type { Message, MessageRating } from './model'
+import type { ReactionTarget } from '../../reactions/reactionStore'
 import type { Part, TextPart } from './parts'
 import type { RenderPartOptions } from './renderPartRange'
 import type { ActivePlanCanAct } from './toolParts'
@@ -57,8 +59,11 @@ export const AssistantMessage = memo(
     onMessageFeedback,
     onRequestFeedbackComment,
     activityHistory = false,
+    reactTo,
   }: {
     message: Message
+    /** Where the viewer reacts, apart from the rating; absent where they may not. */
+    reactTo?: ReactionTarget
     activityHistory?: boolean
     teamId?: string
     sessionId?: string
@@ -269,8 +274,10 @@ export const AssistantMessage = memo(
           <TurnLinkChips parts={orderedParts} teamId={teamId} onOpen={onOpenNuphosLink} />
         )}
         {stoppedCalls !== null && <StoppedTurnEnding calls={stoppedCalls} />}
+        {!streaming && <ReactionChips target={reactTo} message={message} />}
         {!streaming && copyableText && (
           <AssistantMessageActions
+            reactTo={reactTo && { target: reactTo, message }}
             text={copyableText}
             createdAt={message.createdAt}
             feedback={message.feedback}

@@ -495,9 +495,10 @@ fun HomeScreen(
                             )
                             Icon(painterResource(R.drawable.home_toolbar_chevron_down), contentDescription = null, modifier = Modifier.size(18.dp))
                         }
-                    } else {
-                        Text(stringResource(if (unavailablePage) R.string.shell_page_unavailable else current.label))
+                    } else if (unavailablePage) {
+                        Text(stringResource(R.string.shell_page_unavailable))
                     }
+                    // Without a team, no title: iOS names no tab above its list (HomeView.swift `.navigationTitle("")`).
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
                 actions = {
@@ -574,8 +575,7 @@ fun HomeScreen(
             } else {
             AnimatedContent(current, modifier = Modifier.weight(1f), label = "page") { dest ->
                 when (dest) {
-                    HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, active = listVisible, showCreateButton = false,
-                        onNewBot = { showNewBot = true }.takeIf { canCreate && !store.creatingBot })
+                    HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, active = listVisible)
                     HomePage.Agent -> CompositionLocalProvider(LocalNewTaskRequest provides { showNewTask = true }) {
                         AgentPage(nav = nav, showComposer = showComposer, selectedSessionId = selectedSessionId, newChatComposer = newChatComposer)
                     }

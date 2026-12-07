@@ -1,5 +1,6 @@
 // A group chat with a teammate's Bot, set up by that teammate through the API and read in the app.
 import { joinTeam } from './dashboard-scenarios.ts'
+import { details } from './bot-details-narrow.ts'
 import { artifacts } from './processes.ts'
 
 import type { Scenario } from './ui.ts'
@@ -105,6 +106,43 @@ export const teammateBotScenarios: Scenario[] = [
         .count()
 
       if (offered > 0) throw new Error(`A teammate's Bot offers ${String(offered)} of its settings`)
+      // #6058: the Bot's name and its face in a post each open its details, wide and narrow.
+      const name = post.getByRole('button', { name: 'Scribe', exact: true })
+      const face = post.locator('button[tabindex="-1"]')
+      const opens = async (button: typeof name, shot: string) => {
+        await button.click()
+        await details(page)
+          .getByText('Scribe', { exact: true })
+          .first()
+          .waitFor({ timeout: 10_000 })
+        await page.waitForTimeout(600)
+        await page.screenshot({ path: `${artifacts}/group-chat-bot-details-${shot}.png` })
+        // Esc closes from inside the panel, where the keyboard focus has to be.
+        await details(page).evaluate((panel) => {
+          panel.tabIndex = -1
+          panel.focus()
+        })
+        await page.keyboard.press('Escape')
+        await details(page).waitFor({ state: 'detached' })
+      }
+
+      await opens(name, 'name')
+      await opens(face, 'face')
+      const cdp = await page.context().newCDPSession(page)
+
+      try {
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width: 820,
+          height: 760,
+          deviceScaleFactor: 0,
+          mobile: false,
+        })
+        // Narrow, the first click shows the details as a popover; it saves no open choice.
+        await opens(name, 'narrow')
+      } finally {
+        await cdp.send('Emulation.clearDeviceMetricsOverride')
+        await cdp.detach()
+      }
     },
   },
 ]

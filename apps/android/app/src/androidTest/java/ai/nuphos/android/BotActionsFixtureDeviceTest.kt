@@ -62,6 +62,14 @@ class BotActionsFixtureDeviceTest {
     private val bots: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { add("bot-1") }
     private val archived: MutableSet<String> = ConcurrentHashMap.newKeySet()
     @Volatile private var manyChats = false
+    @Volatile private var botTitle = "Grace"
+    @Volatile private var botWatching: Boolean? = null
+    @Volatile private var botParent: String? = null
+    /** A Bot of a teammate's, with its chat on the Bots page. */
+    @Volatile private var teammateBot = false
+    @Volatile private var unlinkRefused = false
+    @Volatile private var favorites = "[]"
+    @Volatile private var favoritesRevision = 0
     /** Status each archive write answers with, by "id archived". Absent: 200. */
     private val archiveAnswers = ConcurrentHashMap<String, Int>()
     /** Holds an archive write until released, by "id archived". */
@@ -74,8 +82,12 @@ class BotActionsFixtureDeviceTest {
         .also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
 
     private fun task(id: String, title: String, owner: Boolean = true) = buildString {
-        append("""{"sessionId":"$id","title":"$title","agentRuntime":"codex","lastActiveAt":"2026-11-03T12:00:00Z","isOwner":$owner,"canManage":$owner""")
+        append("""{"sessionId":"$id","title":"${if (id == "bot-1") botTitle else title}","agentRuntime":"codex","lastActiveAt":"2026-11-03T12:00:00Z","isOwner":$owner,"canManage":$owner""")
         if (id in bots) append(""","avatar":"05-rembrandt"""")
+        if (id == "bot-1") {
+            botWatching?.let { append(""","watching":$it""") }
+            botParent?.let { append(""","parentSessionId":"$it"""") }
+        }
         if (id in archived) append(""","archivedAt":"2026-11-03T13:00:00Z"""")
         append("}")
     }
@@ -112,6 +124,22 @@ class BotActionsFixtureDeviceTest {
                     if (code == 200) { if (value) archived += id else archived -= id; """{"ok":true,"archived":$value}""" }
                     else """{"error":{"code":"fixture","message":"Synthetic refusal"}}"""
                 }
+                request.method == "PATCH" && path.endsWith("/title") -> {
+                    botTitle = Regex("\"title\":\"([^\"]*)\"").find(okio.Buffer().also { request.body?.writeTo(it) }.readUtf8())!!.groupValues[1]
+                    """{"title":"$botTitle"}"""
+                }
+                path.endsWith("/watch") -> { botWatching = request.method == "PUT"; """{"ok":true,"watching":$botWatching}""" }
+                request.method == "DELETE" && path.endsWith("/parent") -> if (unlinkRefused) { code = 500; """{"error":{"code":"fixture","message":"Synthetic refusal"}}""" }
+                    else { botParent = null; """{"ok":true,"parentSessionId":null}""" }
+                // A conversation's detail, which Rename reads before and after its write.
+                request.method == "GET" && path == "/agent/conversations/bot-1" -> task("bot-1", "Grace")
+                path.endsWith("/favorites") -> {
+                    if (request.method == "PUT") {
+                        val sent = ai.nuphos.android.data.JsonValue.parse(okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8())!!
+                        favorites = sent["entries"]!!.compact; favoritesRevision++
+                    }
+                    """{"entries":$favorites,"revision":$favoritesRevision}"""
+                }
                 request.method == "POST" && path == "/agent/channels" -> """{"sessionId":"chat-new"}"""
                 request.method == "POST" && path.endsWith("/agents") -> "{}"
                 path == "/agent/conversations" && request.url.queryParameter("kind") == "channel" -> {
@@ -122,6 +150,7 @@ class BotActionsFixtureDeviceTest {
                         val all = buildList {
                             if (manyChats) repeat(100) { add(chat("filler-$it", "someone-else")) }
                             add(chat("chat-bot1", "bot-1"))
+                            if (teammateBot) add(chat("chat-mate", "mate-1"))
                         }.filter { !excludeArchived || !it.contains("archivedAt") }
                         val page = request.url.queryParameter("cursor")?.toInt() ?: 0
                         val rows = all.drop(page * 100).take(100)
@@ -130,6 +159,7 @@ class BotActionsFixtureDeviceTest {
                     }
                 }
                 path == "/agent/conversations" -> {
+                    if (teammateBot) bots += "mate-1"
                     val rows = listOf(task("task-1", "Fix the build"), task("bot-1", "Grace"), task("mate-1", "Teammate task", owner = false))
                         .filter { !excludeArchived || !it.contains("archivedAt") }
                     """{"conversations":[${rows.joinToString(",")}],"hasMore":false}"""
@@ -243,11 +273,165 @@ class BotActionsFixtureDeviceTest {
         render { nav -> ChatsPage(nav) }
         waitTag("chat-row:chat-bot1")
         compose.onNodeWithTag("chat-row:chat-bot1").performTouchInput { longClick() }
-        compose.onNodeWithText("Archive Bot").performClick()
+        compose.onNodeWithTag("bot-menu-archive:chat-bot1").assertTextEquals("Archive").performClick()
         waitText("Archive Bot?")
         compose.onNodeWithText("Archive").performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("chat-row:chat-bot1").fetchSemanticsNodes().isEmpty() }
         assertEquals(listOf("PATCH /agent/conversations/chat-bot1/archive", "PATCH /agent/conversations/bot-1/archive"), archiveWrites())
+    }
+
+    // MARK: The Bots row menu and swipes, as iOS's (AgentPage.swift rowActions, swipeActions)
+
+    private fun botsPage(row: String = "chat-bot1") {
+        render { nav -> ChatsPage(nav) }
+        waitTag("chat-row:$row")
+        // The row's Bot comes from the Tasks listing, which the Bots poll reads too.
+        compose.waitUntil(8_000) { store.botRow("bot-1") != null }
+    }
+    private fun longPress(row: String = "chat-bot1") {
+        compose.onNodeWithTag("chat-row:$row").performTouchInput { longClick() }
+        waitTag("pin-action:$row")
+    }
+    private fun menuTop(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
+
+    @Test fun theBotsMenuHoldsIosItemsInIosOrder() {
+        botWatching = false
+        botParent = "task-1"
+        botsPage()
+        longPress()
+        val tags = listOf("pin-action", "bot-menu-archive", "bot-menu-bot", "bot-menu-watch", "bot-menu-rename", "bot-menu-unlink")
+            .map { "$it:chat-bot1" }
+        tags.forEach { compose.onNodeWithTag(it).assertExists() }
+        val tops = tags.map(::menuTop)
+        assertEquals("Pin, Archive, Turn into a Task, Watch, Rename, Unlink", tops.sorted(), tops)
+        compose.onNodeWithTag("bot-menu-archive:chat-bot1").assertTextEquals("Archive")
+        compose.onNodeWithTag("bot-menu-bot:chat-bot1").assertTextEquals("Turn into a Task")
+        compose.onNodeWithTag("bot-menu-watch:chat-bot1").assertTextEquals("Watch")
+        compose.onNodeWithTag("bot-menu-rename:chat-bot1").assertTextEquals("Rename")
+        compose.onNodeWithTag("bot-menu-unlink:chat-bot1").assertTextEquals("Unlink")
+    }
+
+    @Test fun withoutAWatchStateOrAParentThoseTwoStayOut() {
+        botsPage()
+        longPress()
+        compose.onNodeWithTag("bot-menu-archive:chat-bot1").assertExists()
+        compose.onNodeWithTag("bot-menu-rename:chat-bot1").assertExists()
+        compose.onNodeWithTag("bot-menu-watch:chat-bot1").assertDoesNotExist()
+        compose.onNodeWithTag("bot-menu-unlink:chat-bot1").assertDoesNotExist()
+    }
+
+    @Test fun aTeammatesBotOffersPinAlone() {
+        teammateBot = true
+        botsPage("chat-mate")
+        compose.waitUntil(8_000) { store.botRow("mate-1")?.isBot == true }
+        longPress("chat-mate")
+        listOf("archive", "bot", "watch", "rename", "unlink").forEach {
+            compose.onNodeWithTag("bot-menu-$it:chat-mate").assertDoesNotExist()
+        }
+    }
+
+    @Test fun renameFromTheBotsMenuSavesTheNewTitle() {
+        botsPage()
+        longPress()
+        compose.onNodeWithTag("bot-menu-rename:chat-bot1").performClick()
+        waitText("Rename Bot")
+        compose.onNodeWithTag("rename-field").performTextReplacement("Grace Hopper")
+        compose.onNodeWithText("Save").performClick()
+        runCatching { compose.waitUntil(8_000) { store.botRow("bot-1")?.title == "Grace Hopper" } }
+            .onFailure { throw AssertionError("writes=$writes title=${store.botRow("bot-1")?.title} error=${store.rowActionError} srv=$botTitle", it) }
+        assertEquals(listOf("PATCH /agent/conversations/bot-1/title"), writes)
+        compose.onNodeWithText("Rename Bot").assertDoesNotExist()
+    }
+
+    @Test fun anEmptyTitleCannotBeSaved() {
+        botsPage()
+        longPress()
+        compose.onNodeWithTag("bot-menu-rename:chat-bot1").performClick()
+        waitText("Rename Bot")
+        compose.onNodeWithTag("rename-field").performTextReplacement("   ")
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
+    @Test fun watchAndUnwatchFromTheBotsMenu() {
+        botWatching = false
+        botsPage()
+        compose.waitUntil(8_000) { store.botRow("bot-1")?.watching == false }
+        longPress()
+        compose.onNodeWithTag("bot-menu-watch:chat-bot1").performClick()
+        compose.waitUntil(8_000) { store.botRow("bot-1")?.watching == true }
+        longPress()
+        compose.onNodeWithTag("bot-menu-watch:chat-bot1").assertTextEquals("Unwatch").performClick()
+        compose.waitUntil(8_000) { store.botRow("bot-1")?.watching == false }
+        assertEquals(listOf("PUT /agent/conversations/bot-1/watch", "DELETE /agent/conversations/bot-1/watch"), writes)
+    }
+
+    @Test fun turnIntoATaskFromTheBotsMenu() {
+        botsPage()
+        longPress()
+        compose.onNodeWithTag("bot-menu-bot:chat-bot1").performClick()
+        compose.waitUntil(8_000) { writes.isNotEmpty() }
+        settle()
+        assertEquals(listOf("PATCH /agent/conversations/bot-1/avatar"), writes)
+        compose.onNodeWithText("Opened", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun unlinkFromTheBotsMenuActsAtOnceAsOnIos() {
+        botParent = "task-1"
+        botsPage()
+        compose.waitUntil(8_000) { store.botRow("bot-1")?.parentSessionId == "task-1" }
+        longPress()
+        compose.onNodeWithTag("bot-menu-unlink:chat-bot1").performClick()
+        compose.waitUntil(8_000) { store.botRow("bot-1")?.parentSessionId == null }
+        assertEquals(listOf("DELETE /agent/conversations/bot-1/parent"), writes)
+    }
+
+    @Test fun aRefusedUnlinkOffersTryAgain() {
+        botParent = "task-1"
+        unlinkRefused = true
+        botsPage()
+        compose.waitUntil(8_000) { store.botRow("bot-1")?.parentSessionId == "task-1" }
+        longPress()
+        compose.onNodeWithTag("bot-menu-unlink:chat-bot1").performClick()
+        waitText("Action failed")
+        unlinkRefused = false
+        compose.onNodeWithText("Try again").performClick()
+        compose.waitUntil(8_000) { store.botRow("bot-1")?.parentSessionId == null }
+        assertEquals(listOf("DELETE /agent/conversations/bot-1/parent", "DELETE /agent/conversations/bot-1/parent"), writes)
+    }
+
+    @Test fun swipingTowardsTheEndRevealsPinAndItsTapPins() {
+        botsPage()
+        compose.onNodeWithTag("bot-swipe:chat-bot1").performTouchInput { swipeRight(startX = left + 20f, endX = left + 220f) }
+        waitTag("swipe-pin:chat-bot1")
+        settle()
+        assertTrue("A swipe alone acts on nothing", writes.isEmpty())
+        compose.onNodeWithTag("swipe-pin:chat-bot1").assertTextEquals("Pin Bot").performClick()
+        // A pinned Bot moves to the shelf.
+        compose.waitUntil(8_000) { store.pins.isNotEmpty() && writes.isNotEmpty() }
+        assertEquals(listOf("PUT /teams/${teamA.id}/favorites"), writes)
+        compose.onNodeWithTag("swipe-pin:chat-bot1").assertDoesNotExist()
+    }
+
+    @Test fun swipingTowardsTheStartRevealsArchiveWhichAsksFirst() {
+        botsPage()
+        compose.onNodeWithTag("bot-swipe:chat-bot1").performTouchInput { swipeLeft(startX = right - 20f, endX = right - 220f) }
+        waitTag("swipe-archive:chat-bot1")
+        compose.onNodeWithTag("swipe-archive:chat-bot1").assertTextEquals("Archive").performClick()
+        waitText("Archive Bot?")
+        assertTrue(archiveWrites().isEmpty())
+    }
+
+    @Test fun aFullSwipeNeverArchives() {
+        botsPage()
+        compose.onNodeWithTag("bot-swipe:chat-bot1").performTouchInput { swipeLeft(startX = right - 5f, endX = left + 5f, durationMillis = 120) }
+        settle()
+        compose.onNodeWithText("Archive Bot?").assertDoesNotExist()
+        assertTrue(writes.isEmpty())
+        // The tap on the row only closes the swipe; the next one opens the chat.
+        compose.onNodeWithTag("chat-row:chat-bot1").performClick()
+        settle()
+        compose.onNodeWithTag("swipe-archive:chat-bot1").assertDoesNotExist()
+        compose.onNodeWithText("Opened", substring = true).assertDoesNotExist()
     }
 
     @Test fun aChatPastTheFirstHundredGoesToo() {

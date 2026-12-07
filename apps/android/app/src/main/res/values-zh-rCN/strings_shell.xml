@@ -25,7 +25,6 @@
     <string name="shell_server_address">服务器地址</string>
     <string name="shell_use_nuphos_cloud">使用 Nuphos Cloud</string>
     <string name="shell_server_save_failed">无法保存服务器。请重试。</string>
-    <string name="shell_cancel_adding_account">取消添加账号</string>
     <string name="shell_retry_sign_in_options">重新加载登录选项</string>
     <string name="shell_or">或</string>
     <string name="shell_continue_with">使用 %1$s 继续</string>

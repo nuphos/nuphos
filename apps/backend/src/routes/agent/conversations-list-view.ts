@@ -177,7 +177,7 @@ export async function serializeConversationList<T extends ListedConversation>(
       conversations.map((conversation) => lastMessage(conversation, viewer.id).catch(() => null)),
     ),
     teamId && bots.length
-      ? botRuntimes(teamId, bots as { userId: string; runtimeId?: string }[]).catch(
+      ? botRuntimes(teamId, bots as unknown as Parameters<typeof botRuntimes>[1]).catch(
           (err: unknown) => {
             logError('agent.conversations.bot_presence.error', err, { team_id: teamId })
 

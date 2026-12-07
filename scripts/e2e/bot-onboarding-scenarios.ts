@@ -81,7 +81,14 @@ export const botOnboardingScenarios: Scenario[] = [
       const row = page.locator('[data-sidebar-row]').filter({ hasText: 'Release Helper' }).first()
 
       // The row learns a turn ended from its 4 s poll: until then its dots are the last turn's.
-      await row.getByText('Getting started', { exact: true }).waitFor()
+      // Its setup chat was opened, so the row no longer says "Getting started"; the chat's bar still does.
+      await until('the row to rest', async () => (await row.locator('.t-typing-dot').count()) === 0)
+      assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)
+      await page
+        .getByText('Getting started', { exact: true })
+        .filter({ visible: true })
+        .first()
+        .waitFor()
       await send(page, 'Still setting up E2E_SLOW E2E_DELIVERY:setup-busy')
       await row.locator('.t-typing-dot').first().waitFor()
       assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)
@@ -90,7 +97,8 @@ export const botOnboardingScenarios: Scenario[] = [
       await until('the setup-time turn to finish', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:setup-busy'),
       )
-      await row.getByText('Getting started', { exact: true }).waitFor()
+      await until('the row to rest', async () => (await row.locator('.t-typing-dot').count()) === 0)
+      assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)
       await page.screenshot({ path: `${artifacts}/onboarding-at-rest-light.png` })
       await send(
         page,
@@ -114,6 +122,20 @@ export const botOnboardingScenarios: Scenario[] = [
         .first()
         .waitFor()
       await page.screenshot({ path: `${artifacts}/normal-work-inbox.png` })
+      // A Bot whose setup chat was never opened still says it is getting started.
+      const made = await api('POST', '/agent/bots', {
+        teamId: stack.teamId,
+        title: 'Never Opened',
+        avatar: '02-leonardo',
+        onboarding: true,
+      })
+
+      assert.equal(made.status, 201, made.text)
+      await page.getByRole('tab', { name: /^Bots/ }).click()
+      const never = page.locator('[data-sidebar-row]').filter({ hasText: 'Never Opened' }).first()
+
+      await never.getByText('Getting started', { exact: true }).waitFor()
+      await page.screenshot({ path: `${artifacts}/onboarding-never-opened-light.png` })
     },
   },
 ]

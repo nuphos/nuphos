@@ -129,11 +129,7 @@ fun AgentPage(
     var botArchiveTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<String?>(null) }
     botArchiveTarget?.let { ArchiveBotDialog(store, it) { botArchiveTarget = null } }
     BotArchiveIssueDialog(store)
-    if (store.rowActionError != null && archiveTarget == null && renameTarget == null) AlertDialog(
-        onDismissRequest = { store.clearRowActionError() }, title = { Text(stringResource(R.string.agent_action_failed)) },
-        text = { Text(store.rowActionError.orEmpty()) },
-        confirmButton = { TextButton(onClick = { store.clearRowActionError(); scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_refresh)) } },
-    )
+    if (archiveTarget == null && renameTarget == null) RowActionErrorDialog(store)
     archiveTarget?.takeIf { store.canArchive(it) }?.let { target ->
         val busy = store.rowActionSessionId != null
         AlertDialog(onDismissRequest = { if (!busy) { archiveTarget = null; store.clearRowActionError() } },
@@ -150,26 +146,10 @@ fun AgentPage(
         )
     }
 
-    renameTarget?.takeIf { store.canRename(it) }?.let { target ->
-        var title by remember(target.sessionId) { mutableStateOf(target.displayTitle) }
-        val busy = store.rowActionSessionId != null
-        AlertDialog(onDismissRequest = { if (!busy) { renameTarget = null; store.clearRowActionError() } },
-            title = { Text(stringResource(if (target.isBot) R.string.agent_rename_bot else R.string.agent_rename_task)) },
-            text = { Column {
-                OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true,
-                    enabled = !busy, label = { Text(stringResource(R.string.agent_title)) }, isError = ai.nuphos.android.data.ConversationActions.validTitle(title) == null)
-                store.rowActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            } },
-            confirmButton = { TextButton(enabled = !busy && ai.nuphos.android.data.ConversationActions.validTitle(title) != null,
-                onClick = { scope.launch { if (store.rename(target, title)) renameTarget = null } }) { Text(stringResource(if (busy) R.string.agent_saving else R.string.agent_save)) } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { renameTarget = null; store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
+    renameTarget?.takeIf { store.canRename(it) }?.let { target -> RenameConversationDialog(store, target) { renameTarget = null } }
 
     var unlinkTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
-    if (store.watchError != null) AlertDialog(onDismissRequest = { store.clearWatchError() },
-        title = { Text(stringResource(R.string.agent_watch_failed)) }, text = { Text(store.watchError.orEmpty()) },
-        confirmButton = { TextButton(onClick = { store.clearWatchError(); scope.launch { store.refreshWatchState() } }) { Text(stringResource(R.string.agent_refresh)) } })
+    WatchErrorDialog(store)
     val target = unlinkTarget
     if (target != null && store.canUnlink(target)) {
         UnlinkConfirmation(target, store.unlinkingSessionId == target.sessionId, store.unlinkError,
@@ -460,6 +440,45 @@ internal fun ConversationRow(conversation: AgentConversation, status: String?, t
 }
 
 /** Android adds an explicit confirmation; iOS performs the context-menu action directly. */
+/** A row action that failed, with a way to read the list again. Shared by the Tasks and Bots pages. */
+@Composable
+internal fun RowActionErrorDialog(store: AgentStore) {
+    val scope = rememberCoroutineScope()
+    if (store.rowActionError != null) AlertDialog(
+        onDismissRequest = { store.clearRowActionError() }, title = { Text(stringResource(R.string.agent_action_failed)) },
+        text = { Text(store.rowActionError.orEmpty()) },
+        confirmButton = { TextButton(onClick = { store.clearRowActionError(); scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_refresh)) } },
+    )
+}
+
+@Composable
+internal fun WatchErrorDialog(store: AgentStore) {
+    val scope = rememberCoroutineScope()
+    if (store.watchError != null) AlertDialog(onDismissRequest = { store.clearWatchError() },
+        title = { Text(stringResource(R.string.agent_watch_failed)) }, text = { Text(store.watchError.orEmpty()) },
+        confirmButton = { TextButton(onClick = { store.clearWatchError(); scope.launch { store.refreshWatchState() } }) { Text(stringResource(R.string.agent_refresh)) } })
+}
+
+/** iOS's Rename alert: one title field, saved only when it holds 1 to 120 characters. */
+@Composable
+internal fun RenameConversationDialog(store: AgentStore, target: AgentConversation, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var title by remember(target.sessionId) { mutableStateOf(target.displayTitle) }
+    val busy = store.rowActionSessionId != null
+    AlertDialog(onDismissRequest = { if (!busy) { onClose(); store.clearRowActionError() } },
+        title = { Text(stringResource(if (target.isBot) R.string.agent_rename_bot else R.string.agent_rename_task)) },
+        text = { Column {
+            OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true,
+                enabled = !busy, label = { Text(stringResource(R.string.agent_title)) }, isError = ai.nuphos.android.data.ConversationActions.validTitle(title) == null,
+                modifier = Modifier.testTag("rename-field"))
+            store.rowActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        } },
+        confirmButton = { TextButton(enabled = !busy && ai.nuphos.android.data.ConversationActions.validTitle(title) != null,
+            onClick = { scope.launch { if (store.rename(target, title)) onClose() } }) { Text(stringResource(if (busy) R.string.agent_saving else R.string.agent_save)) } },
+        dismissButton = { TextButton(enabled = !busy, onClick = { onClose(); store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
 @Composable
 internal fun UnlinkConfirmation(target: AgentConversation, busy: Boolean, error: String?, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(

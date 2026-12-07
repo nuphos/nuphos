@@ -25,7 +25,6 @@
     <string name="shell_server_address">ที่อยู่เซิร์ฟเวอร์</string>
     <string name="shell_use_nuphos_cloud">ใช้ Nuphos Cloud</string>
     <string name="shell_server_save_failed">บันทึกเซิร์ฟเวอร์ไม่ได้ โปรดลองอีกครั้ง</string>
-    <string name="shell_cancel_adding_account">ยกเลิกการเพิ่มบัญชี</string>
     <string name="shell_retry_sign_in_options">โหลดตัวเลือกการลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="shell_or">หรือ</string>
     <string name="shell_continue_with">ดำเนินการต่อด้วย %1$s</string>

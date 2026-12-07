@@ -287,7 +287,12 @@ export function useTurnDispatch(acc: Acc) {
     [activeId, startChatWith, dispatchTurn, sendSteering, teamId, currentUser],
   )
 
-  const { steerQueued, removeQueued } = useQueueActions({ tabsRef, setTabs, teamId, sendSteering })
+  const { steerQueued, removeQueued, moveQueuedUp } = useQueueActions({
+    tabsRef,
+    setTabs,
+    teamId,
+    sendSteering,
+  })
 
-  return { startChatWith, dispatchTurn, sendInActive, steerQueued, removeQueued }
+  return { startChatWith, dispatchTurn, sendInActive, steerQueued, removeQueued, moveQueuedUp }
 }

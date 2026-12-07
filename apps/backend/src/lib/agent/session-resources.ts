@@ -115,7 +115,6 @@ export async function bindSessionResource(
       teamId: actor.teamId,
       archivedAt: { $exists: false },
       'linkedResources.key': { $ne: key },
-      $expr: { $lt: [{ $size: { $ifNull: ['$linkedResources', []] } }, 50] },
     },
     { $push: { linkedResources: resource } },
   )
@@ -125,7 +124,7 @@ export async function bindSessionResource(
     const duplicate = current.linkedResources?.find((entry) => entry.key === key)
 
     if (duplicate) return duplicate
-    throw new AppError(409, 'resource_limit', 'A conversation can link at most 50 resources')
+    throw new AppError(404, 'not_found', 'Conversation not found')
   }
 
   return resource

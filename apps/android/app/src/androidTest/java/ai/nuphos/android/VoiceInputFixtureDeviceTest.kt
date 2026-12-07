@@ -240,18 +240,17 @@ class VoiceInputFixtureDeviceTest {
             compose.onNodeWithText("TXT").assertExists()
         } finally { kotlinx.coroutines.runBlocking { app.incomingShares.drop(key) } }
     }
-    @Test fun accountExplainsSubscriptionAndEditsOrResetsPrompt() {
+    @Test fun accountEditsOrResetsPrompt() {
         val services = VoiceServices(settings, transport, { error("No recording from Account") })
         compose.setContent {
             FixtureAutofillIsolation()
             NuphosTheme(darkTheme = dark) { Surface(Modifier.fillMaxSize()) {
                 Column(Modifier.systemBarsPadding().padding(12.dp)) {
                     Text("FIXTURE · synthetic settings / no real key", style = MaterialTheme.typography.labelSmall)
-                    VoiceSettingsSection(services)
+                    VoiceSettingsField(services)
                 }
             } }
         }
-        compose.onNodeWithText("Voice input is included with a Nuphos subscription.").assertIsDisplayed()
         compose.onNodeWithText("OpenAI API key").assertDoesNotExist()
         capture("05-account-settings-fixture")
         compose.onNodeWithText("Transcription prompt").performTextReplacement("Fixture vocabulary")

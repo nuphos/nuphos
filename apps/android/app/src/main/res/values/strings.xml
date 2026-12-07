@@ -1,11 +1,9 @@
 <resources>
-    <string name="chat_bot_settings_owner_only">Only the owner can change model settings.</string>
     <string name="app_name" translatable="false">Nuphos</string>
     <string name="welcome_body">Sign in or create an account.</string>
     <string name="sign_in">Sign in</string>
     <string name="signing_in">Signing in…</string>
     <string name="sign_out">Sign out</string>
-    <string name="sign_out_confirm">Sign out of Nuphos?</string>
     <string name="account">Account</string>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
@@ -13,7 +11,6 @@
     <string name="search_plans">Search plans</string>
     <string name="filter_chats">Filter tasks</string>
     <string name="filter_plans">Filter plans</string>
-    <string name="my_chats">My tasks</string>
     <string name="team_chats">Team tasks</string>
     <string name="show_dismissed">Show dismissed</string>
     <string name="ask_nuphos">Ask Nuphos anything…</string>

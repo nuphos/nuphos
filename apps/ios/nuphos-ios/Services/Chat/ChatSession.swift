@@ -393,6 +393,9 @@ final class ChatSession {
         messages = seeded
         loaded = true
     }
+
+    /// Lets a test show the stream error line without running a turn.
+    func seedErrorForTesting(_ text: String?) { error = text }
     #endif
 
     // MARK: - Loading

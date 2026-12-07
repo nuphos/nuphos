@@ -93,6 +93,7 @@
     <string name="convtext_minutes_ago">%1$d분 전</string>
     <string name="convtext_hours_ago">%1$d시간 전</string>
     <string name="convtext_yesterday_at">어제 %1$s</string>
+    <string name="convtext_yesterday">어제</string>
     <string name="convtext_two_days_ago_at">2일 전 %1$s</string>
     <string name="convtext_time_day">%1$s, %2$s</string>
     <string name="convtext_time_date">%1$s %2$s</string>

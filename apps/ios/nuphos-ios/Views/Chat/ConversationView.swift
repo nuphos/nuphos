@@ -64,6 +64,13 @@ struct ConversationView: View {
             if session.loaded && session.shareable {
                 Button { showShare = true } label: { Label("Share", image: "lucide-user-plus") }
             }
+            // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
+            if !session.isNew, let link = SessionLink.url(teamId: session.teamId, sessionId: session.sessionId) {
+                Button { UIPasteboard.general.string = link.absoluteString } label: { Label("Copy link", image: "lucide-link") }
+                Button { UIPasteboard.general.string = session.sessionId } label: {
+                    Label(session.isBot ? "Copy Bot ID" : "Copy task ID", image: "lucide-copy")
+                }
+            }
             if let watching = session.isWatching {
                 Button {
                     Task {
@@ -576,7 +583,7 @@ struct ConversationView: View {
             }
         case .failed:
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, onRetry: session.retryFailed, onEdit: session.editFailed)
+                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed)
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
@@ -755,9 +762,10 @@ private struct UploadSweep: View {
 }
 
 /// A message the server never took, kept where it was sent as messaging apps
-/// do: marked as not sent, to send again as it is or take back to edit.
+/// do: marked as not sent, with the reason, to send again as it is or take back to edit.
 struct FailedBubble: View {
     let submission: ComposerSubmission
+    let reason: String?
     let onRetry: () -> Void
     let onEdit: () -> Void
 
@@ -789,6 +797,12 @@ struct FailedBubble: View {
                 Button("Edit", action: onEdit)
             }
             .font(Theme.Text.label)
+            if let reason {
+                Text(reason)
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.trailing)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)

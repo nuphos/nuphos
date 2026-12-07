@@ -12,8 +12,10 @@ import { clearPendingUserMessages } from './pending-messages'
 import { listPendingUserMessages } from './pending-queue'
 import { startThreadTurn } from './thread-bridge'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
+import { requeuedAfter } from './undelivered-send'
 
 import type { AgentConversation, AgentCredentialAccess } from './db'
+import type { PendingUserMessage } from './pending-messages'
 import type { ThreadTurn } from './thread-bridge'
 import type { TurnRunner } from './turn-runner'
 import type { TeamSession } from '@/lib/claude-code-preview/team-openab-runtime'
@@ -67,7 +69,14 @@ useDb({
     }),
   })) as unknown as typeof dbActual.db,
 })
+// What Nuphos wrote into a conversation.
+const appended: { sessionId: string; text: string }[] = []
+
 useAgentDb({
+  appendConversationMessages: async ({ sessionId, messages }) => {
+    for (const message of messages)
+      appended.push({ sessionId, text: JSON.stringify(message.parts) })
+  },
   agentMessages: () => ({ findOne: async () => null, find: () => ({ toArray: async () => [] }) }),
   getConversationBySessionId: async (id) => ({ ...conversation, sessionId: id }),
   getConversationWithMessages: async (id) => ({
@@ -94,6 +103,7 @@ const settle = () => Bun.sleep(10)
 beforeEach(() => {
   runs.length = 0
   reopened.length = 0
+  appended.length = 0
   released = 0
   finishReasons = ['connection-lost', 'stop']
   installTurnRunner({
@@ -161,6 +171,90 @@ test('an answer whose turn a runtime restart cut off keeps its question answered
 
   expect(reopened).toHaveLength(0)
   expect(runs.map((run) => run.sessionId)).toEqual(['child'])
+  // Not silently gone: the conversation says its turn was cut off.
+  expect(appended).toEqual([
+    {
+      sessionId: 'child',
+      text: expect.stringContaining('The turn your answer started was cut off'),
+    },
+  ])
+})
+
+const question = (id: string) => ({
+  id,
+  category: 'approval' as const,
+  question: 'Publish the draft?',
+  status: 'open' as const,
+  askedAt: new Date(),
+})
+const answer = (id: string): PendingUserMessage => ({
+  id,
+  renderedText: `Your question (requestId ${id}) was answered.`,
+  source: 'agent.resource',
+  receivedAt: new Date().toISOString(),
+  metadata: systemSender('nuphos:decision', 'Nuphos'),
+  answers: question(id),
+})
+const cutOffLines = () => appended.filter((entry) => entry.text.includes('was cut off'))
+
+test('an answer and a send cut off in one turn say the cut once, under the send', async () => {
+  attach(true, 'dormant')
+  const send: PendingUserMessage = {
+    id: 'send',
+    renderedText: 'and also check the logs',
+    source: 'app',
+    receivedAt: new Date().toISOString(),
+    chat: {
+      streamId: 'stream',
+      message: { id: 'send', role: 'user', parts: [{ type: 'text', text: 'and also check' }] },
+      locale: 'en',
+      localTools: false,
+    },
+  }
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async () => ({
+      mode: 'run',
+      carried: [answer('q1'), send],
+      release: () => {},
+    }),
+    runAgentForTrigger: async () => ({ status: 'completed', finishReason: 'connection-lost' }),
+  })
+  await (
+    await startConversationTurn(
+      { ...data, messageId: 'q1' },
+      { ...conversation, sessionId: 'child' },
+      'Your question (requestId q1) was answered.',
+      'agent.resource',
+      systemSender('nuphos:decision', 'Nuphos'),
+    )
+  ).run
+  await settle()
+
+  expect(reopened).toHaveLength(0)
+  expect(cutOffLines()).toEqual([
+    { sessionId: 'child', text: expect.stringContaining('This message was cut off') },
+  ])
+})
+
+test('answers cut off with a channel wake say the cut once, and the wake goes back', async () => {
+  const wake: PendingUserMessage = {
+    id: 'wake',
+    renderedText: 'New posts in #ops',
+    source: 'agent.resource',
+    receivedAt: new Date().toISOString(),
+    metadata: systemSender('channel:ops', '#ops'),
+  }
+  const again = await requeuedAfter(
+    { userId: 'owner', teamId: 'team', targetSessionId: 'child' },
+    [answer('q1'), answer('q2'), wake],
+    false,
+  )
+
+  expect(again(wake)).toBe('ops')
+  expect(cutOffLines()).toEqual([
+    { sessionId: 'child', text: expect.stringContaining('The turn your answer started') },
+  ])
 })
 
 // #5370: a Trigger's fire has nobody to read a cut-off notice, so it was just gone.
@@ -179,6 +273,25 @@ test('a Trigger fire a runtime restart cut off goes back to the queue', async ()
 
   expect(runs.map((run) => run.sessionId)).toEqual(['child'])
   expect((await listPendingUserMessages('owner', 'child')).map((m) => m.id)).toEqual(['fire'])
+})
+
+// #6001: sending a fire that already ran a tool again would run that tool a second time.
+test('a Trigger fire that ran a tool before the restart is not queued again', async () => {
+  attach(true, 'idle')
+  finishReasons = ['connection-lost-after-tools']
+  await (
+    await startConversationTurn(
+      { ...data, messageId: 'fire' },
+      { ...conversation, sessionId: 'child' },
+      'Nightly check',
+      'agent.resource',
+      systemSender('trigger:0123456789abcdef01234567', 'Nightly check'),
+    )
+  ).run
+  await settle()
+
+  expect(runs.map((run) => run.sessionId)).toEqual(['child'])
+  expect(await listPendingUserMessages('owner', 'child')).toEqual([])
 })
 
 // A child Task whose runtime never got back on stopped, and its parent never heard.

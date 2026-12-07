@@ -5,7 +5,8 @@ import type { MessageMetadata } from './message-metadata'
 /**
  * An agent's message stores the name it posted under; readers see the name it
  * has now, so a renamed Bot is one name everywhere. The stored one stays only
- * for an agent that no longer exists.
+ * for an agent that no longer exists. A post a Task wrote in its Bot's name
+ * reads as the Bot's own: clients take `sourceSessionId` as the poster.
  */
 export async function withCurrentAgentNames<T extends { metadata?: MessageMetadata }>(
   messages: T[],
@@ -15,12 +16,14 @@ export async function withCurrentAgentNames<T extends { metadata?: MessageMetada
     message.metadata?.sender.type === 'agent' ? message.metadata.sender.id : undefined
   const ids = [...new Set(messages.flatMap((message) => agentId(message) ?? []))]
 
+  if (ids.length === 0) return messages
   // Without a team there is no scope to look an agent up in.
-  if (ids.length === 0 || !teamId) return messages
-  const agents = await agentConversations()
-    .find({ sessionId: { $in: ids }, teamId })
-    .project<{ sessionId: string; title?: string }>({ _id: 0, sessionId: 1, title: 1 })
-    .toArray()
+  const agents = teamId
+    ? await agentConversations()
+        .find({ sessionId: { $in: ids }, teamId })
+        .project<{ sessionId: string; title?: string }>({ _id: 0, sessionId: 1, title: 1 })
+        .toArray()
+    : []
   const names = new Map(
     agents.flatMap((agent) => (agent.title ? [[agent.sessionId, agent.title]] : [])),
   )
@@ -28,13 +31,16 @@ export async function withCurrentAgentNames<T extends { metadata?: MessageMetada
   return messages.map((message) => {
     const id = agentId(message)
     const name = id && names.get(id)
+    const writer = message.metadata?.sourceSessionId
+    const viaTask = id && writer && writer !== id
 
-    return name && message.metadata
+    return (name || viaTask) && message.metadata
       ? {
           ...message,
           metadata: {
             ...message.metadata,
-            sender: { ...message.metadata.sender, displayName: name },
+            sender: { ...message.metadata.sender, ...(name ? { displayName: name } : {}) },
+            ...(viaTask ? { sourceSessionId: id } : {}),
           },
         }
       : message

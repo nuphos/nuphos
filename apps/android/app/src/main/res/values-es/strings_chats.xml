@@ -30,9 +30,8 @@
     <string name="chats_bots">Bots</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Nuevo bot</string>
-    <string name="chats_first_bot_title">Empieza con tu primer Bot</string>
-    <string name="chats_first_bot_body">Una cara conocida para el trabajo continuo. Elige un nombre e invita a tu equipo.</string>
-    <string name="chats_archive_bot">Archivar bot</string>
+    <string name="chats_empty_title">Todavía no hay Bots</string>
+    <string name="chats_empty_body">Un Bot es un compañero de equipo con el que chateas y al que le encargas trabajo. Toca + para crear el primero.</string>
     <string name="chats_more_actions">Más acciones</string>
     <string name="chats_is_typing">%1$s está escribiendo</string>
     <string name="chats_is_thinking">%1$s está pensando</string>
@@ -83,10 +82,8 @@
     <string name="chats_members_add_bot">Añadir Bot</string>
     <string name="chats_members_your_bots">Tus Bots</string>
     <string name="chats_members_add_bot_note">Al añadir tu Bot, todos aquí pueden hablar con él. Lo que necesite aprobación te sigue esperando en su propio chat.</string>
-    <string name="chats_members_no_bots">Todos tus Bots ya están aquí.</string>
     <string name="chats_members_owner_only">Solo el propietario puede añadir personas.</string>
     <string name="chats_members_you">%1$s (tú)</string>
-    <string name="chats_members_more">Más opciones para %1$s</string>
     <string name="chats_members_add">Añadir a %1$s</string>
     <string name="chats_members_leave">Salir del chat</string>
     <string name="chats_members_leave_title">¿Salir de “%1$s”?</string>

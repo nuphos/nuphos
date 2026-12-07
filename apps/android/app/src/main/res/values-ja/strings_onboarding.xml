@@ -71,6 +71,7 @@
     <string name="onboarding_claim_detail_offer">OpenCode の準備はできているので、ボットはすぐ始められます。自分のコンピュータもいつでも接続できます。</string>
     <string name="onboarding_claim_detail_claimed">コンピュータを開梱しています…</string>
     <string name="onboarding_claim_detail_starting">起動を待つあいだに、最初のボットの顔を選んでください。</string>
+    <string name="onboarding_claim_detail_slow">このまま続行できます。コンピュータはバックグラウンドで起動を続けます。</string>
     <string name="onboarding_claim_detail_ready">次に、最初のボットに名前をつけてください。</string>
     <string name="onboarding_claim_detail_naming">顔と名前はいつでも変えられます。</string>
     <string name="onboarding_claim_detail_created">最初のボットはコンピュータ上で、作業できる状態です。</string>
@@ -91,6 +92,7 @@
     <string name="onboarding_claim_check_allocating">コンピュータを割り当てています</string>
     <string name="onboarding_claim_check_installing">OpenCode をインストールしています</string>
     <string name="onboarding_claim_check_connecting">Nuphos に接続しています</string>
+    <string name="onboarding_claim_slow">いつもより時間がかかっています</string>
     <string name="onboarding_claim_ready">準備完了</string>
     <string name="onboarding_claim_instabox_body">InstaBox はコンピュータを動かします。Nuphos のコンピュータもその一つなので、ボットはファイルとツールを一か所に置き、電話がロックされても作業を続けます。</string>
     <string name="onboarding_claim_instabox_visit">instabox.sh を開く</string>

@@ -89,6 +89,7 @@ for (const [key, value] of Object.entries(browser))
 const { queryClient } = await import('../../lib/query/client')
 const { queryKeys } = await import('../../lib/query/keys')
 const { ChannelPane } = await import('./ChannelPane')
+const { isBotDetailsOpen, setBotDetailsOpen } = await import('../../lib/botDetailsPanel')
 const { RuntimeSelector } = await import('../agent/panel/RuntimeSelector')
 const { createRoot } = await import('react-dom/client')
 
@@ -710,4 +711,152 @@ test("a named chat the backend asks a Bot's questions in shows its question card
   assert.ok(asked(), "the Bot's question shows where the backend asks it")
   await act(() => root.unmount())
   container.remove()
+})
+
+test("a Bot's name and face in a group chat open its details, and a second Bot's replace them", async () => {
+  const post = (id: string, name: string) => ({
+    id: `post-${id}`,
+    role: 'user',
+    parts: [{ type: 'text', text: 'Hello' }],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    metadata: {
+      version: 1,
+      sender: { type: 'agent', id, displayName: name, agentRuntime: 'claude-code' },
+      source: 'agent.thread',
+      sourceSessionId: id,
+      sentAt: '2026-01-01T00:00:00.000Z',
+    },
+  })
+
+  queryClient.setQueryData(queryKeys.channel('team', 'mixed'), {
+    detail: {
+      sessionId: 'mixed',
+      kind: 'channel',
+      group: true,
+      title: 'Launch room',
+      isOwner: true,
+      faces: [
+        { id: 'ada', name: 'Ada', agent: {} },
+        { id: 'bo', name: 'Bo', agent: {} },
+      ],
+      messages: [post('ada', 'Ada'), post('bo', 'Bo')],
+    },
+    agents: [
+      { sessionId: 'ada', title: 'Ada', ownerId: 'me' },
+      { sessionId: 'bo', title: 'Bo', ownerId: 'someone' },
+    ],
+    revision: '1',
+  })
+  queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [
+    row({ sessionId: 'mixed', kind: 'channel', title: 'Launch room' }),
+  ])
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(ChannelPane, {
+          teamId: 'team',
+          channelId: 'mixed',
+          user: { id: 'me', name: 'Me' } as UserInfo,
+          dockOpen: false,
+          onOpenSession: () => {},
+        }),
+      ),
+    ),
+  )
+  const panel = () => dom.document.body.querySelector('aside[aria-label="Bot details"]')
+  const nameOf = (bot: string) =>
+    [...container.querySelectorAll('button')].find((button) => button.textContent === bot)
+
+  assert.equal(panel(), null)
+  await act(() => nameOf('Ada')?.click())
+  assert.ok(panel(), "Ada's name opens her details beside the group chat")
+  assert.ok(panel()?.textContent.includes('Ada'))
+  await act(() => nameOf('Bo')?.click())
+  assert.ok(panel()?.textContent.includes('Bo'), "a teammate's Bot opens too, in place of Ada's")
+  assert.ok(
+    ![...(panel()?.querySelectorAll('button') ?? [])].some((b) => b.textContent === 'Task'),
+    "a teammate's Bot has no Task to open",
+  )
+  await act(() => nameOf('Ada')?.click())
+  assert.ok(
+    [...(panel()?.querySelectorAll('button') ?? [])].some((b) => b.textContent === 'Task'),
+    'the owner can open their own Bot from a group chat',
+  )
+  await act(() => setBotDetailsOpen('ada', false))
+  assert.equal(isBotDetailsOpen('ada'), false)
+  await act(() => nameOf('Ada')?.click())
+  assert.equal(isBotDetailsOpen('ada'), true, 'naming the same Bot again reopens it')
+})
+
+test("a Bot's name in its own chat opens its details, whichever Task the post came through", async () => {
+  queryClient.setQueryData(queryKeys.channel('team', 'own'), {
+    detail: {
+      sessionId: 'own',
+      kind: 'channel',
+      title: 'Ada',
+      isOwner: true,
+      faces: [{ id: 'ada', name: 'Ada', agent: {} }],
+      messages: [
+        {
+          id: 'post-task',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Done' }],
+          createdAt: '2026-01-01T00:00:00.000Z',
+          metadata: {
+            version: 1,
+            sender: { type: 'agent', id: 'ada', displayName: 'Ada' },
+            source: 'agent.thread',
+            sourceSessionId: 'a-task-under-ada',
+            sentAt: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      ],
+    },
+    agents: [{ sessionId: 'ada', title: 'Ada', ownerId: 'me' }],
+    revision: '1',
+  })
+  queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [
+    row({
+      sessionId: 'own',
+      kind: 'channel',
+      title: 'Ada',
+      faces: [{ id: 'ada', name: 'Ada', agent: {} }],
+    }),
+  ])
+  setBotDetailsOpen('ada', false)
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(ChannelPane, {
+          teamId: 'team',
+          channelId: 'own',
+          user: { id: 'me', name: 'Me' } as UserInfo,
+          dockOpen: false,
+          onOpenSession: () => {},
+        }),
+      ),
+    ),
+  )
+  const name = [...container.querySelectorAll('[data-post-id] button')].find(
+    (b) => b.textContent === 'Ada',
+  ) as HTMLElement | undefined
+
+  assert.ok(name, "the Bot's name is a button in its own chat")
+  assert.equal(isBotDetailsOpen('ada'), false)
+  await act(() => name.click())
+  assert.equal(isBotDetailsOpen('ada'), true)
 })

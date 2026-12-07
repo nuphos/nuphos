@@ -36,7 +36,7 @@ const CALLS =
 export const NUPHOS_TOOLS_INSTRUCTIONS =
   `Nuphos's native tools for this conversation: memory (save_memory / ` +
   `memory_get), charts, artifacts, team-skill authoring, decisions, local Desktop actions, ` +
-  `connector setup (create_connector), computers from Nuphos on team instabox accounts (list_boxes / create_box / update_box), Nuphos sub-agents (create_thread / send_message_to_thread / update_task / list_agent_runtimes / set_thread_parent / archive_thread / stop_thread), Nuphos channels (channel_read / channel_post / channel_create / channel_invite / team_directory), meetings (meeting_join / meeting_chat / meeting_leave, when set up), and channel delivery. ${
+  `connector setup (create_connector), computers from Nuphos on team instabox accounts (list_boxes / create_box / update_box), Nuphos sub-agents (create_thread / send_message_to_thread / update_task / list_agent_runtimes / set_thread_parent / archive_thread / stop_thread), Nuphos channels (channel_read / channel_post / channel_create / channel_invite / team_directory), emoji reactions on people's messages (message_react), meetings (meeting_join / meeting_chat / meeting_leave, when set up), and channel delivery. ${
     SUB_AGENTS
   }List yours with list_recent_conversations children:true. ${
     DECISIONS

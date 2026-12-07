@@ -531,6 +531,24 @@ describe('waking a channel’s agents', () => {
     ).toMatchObject([{ uploads: ['g1'] }])
   })
 
+  test('channel_read names each post for message_react, and shows no reactions or rating', async () => {
+    await postChannelMessage(await channel(), { id: 'post-1', text: 'ship it?', metadata: person })
+    await agentMessages().updateOne(
+      { messageId: 'post-1' },
+      {
+        $set: {
+          reactions: [{ emoji: '👍', by: { type: 'user', id: 'x', name: 'X' }, at: new Date() }],
+          feedback: { rating: 'up', userId: 'x', updatedAt: new Date() },
+        },
+      },
+    )
+    const [read] = (await readChannelMessages(await channel(), 'agent-a', 'agent-a-owner')).messages
+
+    expect(read).toMatchObject({ messageId: 'post-1' })
+    expect(read).not.toHaveProperty('reactions')
+    expect(read).not.toHaveProperty('feedback')
+  })
+
   test('a resent message is neither stored, announced nor unread again', async () => {
     const first = await channel()
 
@@ -1030,6 +1048,18 @@ describe('reading a channel', () => {
       sender: { type: 'agent', id: 'agent-a', displayName: 'agent-a title' },
       text: 'a.png',
     })
+  })
+
+  test("the wake notice shows a post a Task wrote in its Bot's name as the Bot's", async () => {
+    await say('done', { ...agentSpeaker('agent-a'), sourceSessionId: 'task-a' })
+    const notice = wakes.find((wake) => wake.sessionId === 'agent-b')!.message as never as {
+      id: string
+      metadata: MessageMetadata
+      renderedText: string
+    }
+    const [message] = (await withChannelPosts('agent-b', 'agent-b-owner', [notice])).messages
+
+    expect(message!.metadata.channelPost?.sender).toMatchObject({ type: 'agent', id: 'agent-a' })
   })
 
   test("a post's preview is its first line as plain text", () => {

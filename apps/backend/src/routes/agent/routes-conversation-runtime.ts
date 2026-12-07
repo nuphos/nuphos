@@ -5,9 +5,8 @@ import {
   siteAskedFor,
 } from '@/lib/agent/db/pending-decision'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
-import { requeuePendingAtHead } from '@/lib/agent/pending-queue'
+import { removePendingUserMessage } from '@/lib/agent/pending-messages'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
-import { sessionReleased } from '@/lib/agent/session-released'
 import { SECRET_NAME } from '@/lib/agent/tools-skilled/decision-secrets'
 import {
   conversationExecutionState,
@@ -19,7 +18,7 @@ import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
 import { agent } from './router'
-import { takeOwnQueued } from './routes-conversation-queue'
+import { ownQueued } from './routes-conversation-queue'
 import { stopConversationTurn } from './run-cancel'
 import { resolveVerifiedTeamId, readTeamIdCandidate } from './team-scope'
 
@@ -100,9 +99,9 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
     )
   }
   const messageId = steeringMessageId(groupId)
-  // A waiting message leaves the queue before it steers, so the queue cannot
-  // also start it; a refused steer puts it back at the front.
-  const claimed = queuedId ? await takeOwnQueued(conversation, userId, queuedId) : null
+  // A waiting message stays queued until the runtime accepts the steer, so a
+  // refused steer has nothing to put back.
+  const claimed = queuedId ? await ownQueued(conversation, userId, queuedId) : null
   const sent = await steerConversationRuntime(
     conversation,
     {
@@ -121,16 +120,18 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
 
       refused('not_injected', { outcome: runtime.outcome, outcome_reason: runtime.reason })
     }
-    if (claimed) {
-      await requeuePendingAtHead(conversation.userId, sessionId, [claimed])
-      sessionReleased(conversation.userId, sessionId)
-    }
     throw error
   })
+
+  const removed =
+    claimed && (await removePendingUserMessage(conversation.userId, sessionId, claimed.id))
   const answers = claimed?.chat?.decisionReplyTo
 
+  // Someone else took it first, as a turn of its own: that turn resolves its request.
+  if (claimed && !removed)
+    logEvent('warn', 'agent.steer.queued_message_taken', { session_id: sessionId })
   // A waiting answer steered in has reached the agent: no turn of its own will resolve it.
-  if (claimed && answers) await resolveInputRequest(sessionId, conversation.userId, answers)
+  else if (claimed && answers) await resolveInputRequest(sessionId, conversation.userId, answers)
 
   return c.json({
     ok: true,

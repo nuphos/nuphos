@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test'
 
+import { normalizeAntigravityUsage } from '@/lib/claude-code-preview/runtime-quota-antigravity'
+
 import { localRuntimeStatusSchema } from './protocol'
+
+import type { RuntimeInstance } from '@/lib/claude-code-preview/runtime-instances'
 
 const usage = {
   five_hour: { utilization: 38.2, resets_at: '2026-09-15T14:30:00Z' },
@@ -120,6 +124,50 @@ test('Antigravity presence survives tunnel validation with its sign-in status', 
   expect(
     localRuntimeStatusSchema.parse({ agents: { antigravity: agent } }).agents.antigravity,
   ).toEqual(agent)
+})
+
+test("Antigravity's usage buckets survive the presence schema and become windows", () => {
+  const antigravity: RuntimeInstance = {
+    id: 'antigravity-1',
+    provider: 'antigravity',
+    label: 'Antigravity',
+    status: 'active',
+    kind: 'local',
+    createdAt: '2026-09-25T12:00:00Z',
+  }
+  const reading = {
+    status: 'SUCCESS',
+    command: {
+      data: {
+        groups: [
+          {
+            buckets: [
+              { id: 'gemini-5h', remaining_fraction: 0.867, reset_time: '2026-09-25T14:51:03Z' },
+              { id: '3p-weekly', remaining_fraction: 0.5, reset_time: null },
+            ],
+          },
+        ],
+      },
+    },
+  }
+  const parsed = localRuntimeStatusSchema.parse({
+    agents: { antigravity: { cli: { installed: true, loggedIn: true }, usage: reading } },
+  })
+
+  expect(parsed.agents.antigravity?.usage).toEqual(reading)
+  expect(
+    normalizeAntigravityUsage(
+      antigravity,
+      parsed.agents.antigravity?.usage,
+      '2026-09-25T14:00:00Z',
+    ),
+  ).toMatchObject({
+    available: true,
+    windows: [
+      { id: 'gemini-5h', usedPercent: 13.3, resetsAt: '2026-09-25T14:51:03Z' },
+      { id: '3p-weekly', usedPercent: 50, resetsAt: null },
+    ],
+  })
 })
 
 test('a computer names its account only by a 20-hex key, never anything else', () => {

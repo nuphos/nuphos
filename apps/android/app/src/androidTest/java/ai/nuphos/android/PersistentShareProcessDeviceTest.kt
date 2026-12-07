@@ -138,6 +138,7 @@ class PersistentShareProcessDeviceTest {
                 path.endsWith("/connectors") -> "{}"
                 path == "/agent/plans" -> """{"plans":[],"hasMore":false}"""
                 path == "/agent/auto-mode/bypass" -> """{"bypass":false}"""
+                path == "/invitations" -> """{"invitations":[]}"""
                 else -> {
                     unexpected += "${request.method} $path"
                     throw IOException("Unexpected synthetic request")
@@ -251,7 +252,9 @@ class PersistentShareProcessDeviceTest {
     private fun newKey() = key().copy(destination = ai.nuphos.android.session.ComposerDrafts.Destination.NewChat)
     private fun ordinaryKey() = key().copy(destination = ai.nuphos.android.session.ComposerDrafts.Destination.Chat("ordinary-untouched"))
     private val sharedText = "Synthetic shared note https://example.com/share-fixture"
-    private val mergedText = "Existing synthetic draft\n\n$sharedText"
+    // The ordinary draft typed before the process died lives in memory only, like iOS, so the restored
+    // share stands alone. IncomingShareFixtureDeviceTest covers merging into a draft in the same process.
+    private val mergedText = sharedText
     private fun open(existing: Boolean = false) {
         val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (existing) { intent.action = Intent.ACTION_VIEW; intent.data = Uri.parse("https://nuphos.ai/teams/$a/agent/fixture-chat") }
@@ -416,8 +419,7 @@ class PersistentShareProcessDeviceTest {
                 assertFiles(key())
                 onMain {
                     auth.composerDrafts.bind(NuphosUser.preview.id, a, key().destination)!!.write("Stale shared preference must never return")
-                    auth.composerDrafts.bind(NuphosUser.preview.id, a, ordinaryKey().destination)!!.write("Unrelated ordinary draft survives")
-                    assertTrue(app.getSharedPreferences("nuphos.composer-drafts", Context.MODE_PRIVATE).edit().commit())
+                    auth.composerDrafts.bind(NuphosUser.preview.id, a, ordinaryKey().destination)!!.write("Unrelated ordinary draft")
                 }
                 if (phase == "damageDeliveredMetadata") java.io.File(app.noBackupFilesDir, "share-drafts-v1/state.json").writeText("{unfinished")
                 else app.incomingShares.attachments(key()).first().releaseOwnedCopy()
@@ -426,7 +428,8 @@ class PersistentShareProcessDeviceTest {
                 assertNull(app.incomingShares.state.value)
                 onMain {
                     assertEquals("", app.incomingShares.text(key()) ?: auth.composerDrafts.bind(NuphosUser.preview.id, a, key().destination)!!.text)
-                    assertEquals("Unrelated ordinary draft survives", auth.composerDrafts.bind(NuphosUser.preview.id, a, ordinaryKey().destination)!!.text)
+                    // Ordinary text drafts live in memory only, like iOS, so a new process starts without them.
+                    assertEquals("", auth.composerDrafts.bind(NuphosUser.preview.id, a, ordinaryKey().destination)!!.text)
                 }
                 assertTrue(app.incomingShares.attachments(key()).isEmpty())
                 open()
@@ -453,13 +456,15 @@ class PersistentShareProcessDeviceTest {
                     app.incomingShares.bindAccount(NuphosUser.preview.id)
                     app.incomingShares.writeText(newKey(), "Legacy synthetic text draft")
                     auth.composerDrafts.bind(NuphosUser.preview.id, a, newKey().destination)!!.write("Legacy synthetic text draft")
-                    app.getSharedPreferences("nuphos.composer-drafts", Context.MODE_PRIVATE).edit().commit()
                 }
             }
             "verifyLegacy" -> {
                 assertFalse(java.io.File(app.filesDir, "incoming-share-attachments").exists())
+                assertTrue(app.getSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES, Context.MODE_PRIVATE).all.isEmpty())
                 open()
-                awaitText("Legacy synthetic text draft")
+                awaitText("Fixture first")
+                // Text drafts live in memory only, like iOS; nothing from the earlier process comes back.
+                compose.onAllNodesWithText("Legacy synthetic text draft").assertCountEquals(0)
                 assertTrue(app.incomingShares.attachments(newKey()).isEmpty())
             }
             "denyConversation" -> {
