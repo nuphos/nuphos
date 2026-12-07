@@ -126,7 +126,7 @@ export function RuntimeUsageRows({ quota }: { quota?: RuntimeQuota }) {
 
   return (
     <UsageTooltip quota={quota}>
-      <span className="grid grid-cols-[2.5rem_4rem_3ch_4.5rem] items-center gap-x-2 gap-y-1 text-xs tabular-nums">
+      <span className="grid grid-cols-[2.5rem_4rem_4ch_4.5rem] items-center gap-x-2 gap-y-1 text-xs tabular-nums">
         {rows.map(({ name, window }) => {
           const tone = quotaWindowTone(window)
           const duration = formatResetsDuration(window.resetsAt)
