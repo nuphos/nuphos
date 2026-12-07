@@ -18,7 +18,16 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-mock.module('../agent/AgentAvatar', () => ({ AgentAvatar: () => null }))
+// The agent faces drawn, by the id each was drawn for.
+const faces: string[] = []
+
+mock.module('../agent/AgentAvatar', () => ({
+  AgentAvatar: ({ agentId }: { agentId: string }) => {
+    faces.push(agentId)
+
+    return null
+  },
+}))
 
 const { ChannelMessages } = await import('./ChannelMessages')
 const { openChannelAtPost } = await import('./postJump')
@@ -107,5 +116,29 @@ test('another chat in the same place opens with its latest drawn', () => {
   assert.equal(chat.drawn(), 80)
   chat.render('c5', posts)
   assert.equal(chat.drawn(), 30)
+  chat.close()
+})
+
+test("a post a Task wrote in its Bot's name joins the Bot's run under the Bot's face", () => {
+  const post = (id: string, sourceSessionId: string) =>
+    ({
+      id,
+      role: 'user',
+      parts: [{ type: 'text', text: `Post ${id}` }],
+      createdAt: '2026-11-20T09:00:00.000Z',
+      metadata: {
+        version: 1,
+        sender: { type: 'agent', id: 'ada', displayName: 'Ada' },
+        source: 'agent.thread',
+        sourceSessionId,
+        sentAt: '2026-11-20T09:00:00.000Z',
+      },
+    }) as unknown as AgentPersistedMessage
+
+  faces.length = 0
+  const chat = open('c6', [post('t1', 'a-task-under-ada'), post('b1', 'ada')])
+
+  assert.deepEqual([...new Set(faces)], ['ada'])
+  assert.equal(document.querySelectorAll('button[title="Bot details"]').length, 1)
   chat.close()
 })
