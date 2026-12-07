@@ -167,7 +167,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
     userDecisionTools.request_user_decision = tool({
       description:
         'Ask the user a choice only they can make, as a card they answer in the conversation or their Inbox. ' +
-        'Use this ONLY for a real preference, approval for a risky/costly/irreversible action, a credential or secret the tools cannot obtain, an integration the user must connect, or a material risk tradeoff. ' +
+        'Use this for a preference, approval for a risky/costly/irreversible action, a credential or secret the tools cannot obtain, an integration the user must connect, or a material risk tradeoff. ' +
         'Do not use it for facts you can inspect, safe read-only work, or to avoid finishing the task. ' +
         'Whenever you would stop and wait for the user to choose or approve something, even a small choice or an offer of a next step, open a card: options written only in chat text never reach their Inbox. ' +
         "First search memory_get for the question's concrete terms: it may be answered already. " +
