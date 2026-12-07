@@ -122,19 +122,33 @@ async function claimMissedRun(
   return true
 }
 
+/** Why a fire counts as missed: it never ran, or a restart cut it off after it ran a tool. */
+export type DroppedFireCause = 'did-not-run' | 'cut-off-after-tools'
+
 /** Tells the owner a run was missed. Callers alert once per outage. */
-function alertMissedRun(trigger: AgentTrigger, expected: Date, notify: typeof notifyNudge): void {
+function alertMissedRun(
+  trigger: AgentTrigger,
+  expected: Date,
+  notify: typeof notifyNudge,
+  cause: DroppedFireCause = 'did-not-run',
+): void {
   logEvent('warn', 'agent.trigger.missed_run', {
     trigger_id: trigger._id?.toString(),
     team_id: trigger.teamId,
     expected_at: expected.toISOString(),
   })
   if (trigger.targetSessionId && trigger.teamId) {
+    const due = describeDueTime(expected, trigger.timeZone)
+    const cutOff = cause === 'cut-off-after-tools'
+
     notify([trigger.userId], {
       sessionId: trigger.targetSessionId,
       teamId: trigger.teamId,
-      title: 'Trigger missed a run',
-      body: `${trigger.name} was due at ${describeDueTime(expected, trigger.timeZone)} and did not run.`,
+      title: cutOff ? 'Trigger run cut off' : 'Trigger missed a run',
+      // A cut-off fire ran its tools, so running it again may repeat what they did.
+      body: cutOff
+        ? `${trigger.name} started at ${due} and a restart cut it off after it ran tools. Check what it did before running it again.`
+        : `${trigger.name} was due at ${due} and did not run.`,
     })
   }
 }
@@ -171,11 +185,13 @@ export async function recordTriggerRan(triggerId: string, deps = runDeps()): Pro
  * A fire reached the worker and was dropped because its computer stayed
  * offline: a missed run like one that never fired. Only the first of an outage
  * finds no earlier `missedRunAt` and alerts; the run that ends it clears it.
+ * `cause` picks what the owner is told.
  */
 export async function recordDroppedFire(
   triggerId: string,
   firedAt: Date,
   deps = runDeps(),
+  cause: DroppedFireCause = 'did-not-run',
 ): Promise<void> {
   const before = await deps.triggers.findOneAndUpdate(
     { _id: new ObjectId(triggerId), enabled: true },
@@ -183,7 +199,7 @@ export async function recordDroppedFire(
     { returnDocument: 'before' },
   )
 
-  if (before && !before.missedRunAt) alertMissedRun(before, firedAt, deps.notify)
+  if (before && !before.missedRunAt) alertMissedRun(before, firedAt, deps.notify, cause)
 }
 
 /**
@@ -247,7 +263,7 @@ export async function recordFiresDropped(messages: readonly Delivered[]): Promis
 
     if (!id) continue
     try {
-      await recordDroppedFire(id, new Date(message.receivedAt))
+      await recordDroppedFire(id, new Date(message.receivedAt), runDeps(), 'cut-off-after-tools')
     } catch (err) {
       // The requeue of the rest of the batch must not wait on one failed write.
       logError('agent.trigger.dropped_fire_record_failed', err, { trigger_id: id })

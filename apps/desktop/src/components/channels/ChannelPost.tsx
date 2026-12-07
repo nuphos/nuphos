@@ -81,8 +81,7 @@ export function ChannelMessage({
   // A channel shows people and agents only; any other sender is not a post.
   if (!metadata || !speaksInChannel(metadata.sender) || (!text && !posted.any)) return null
   const { sender } = metadata
-  const agentId = sender.type === 'agent' ? (metadata.sourceSessionId ?? sender.id) : null
-  // `sender.id` is the Bot; `sourceSessionId` may be a Task it posted through.
+  const agentId = sender.type === 'agent' ? sender.id : null
   const open = agentId ? () => onOpenBot(sender.id) : null
   // A live visualization takes the column's full width, as wide as the longest
   // text bubble, instead of shrinking the bubble to its words.

@@ -144,9 +144,6 @@
     <string name="chat_upload_remove">添付ファイル付きメッセージを削除</string>
     <string name="chat_read_only_task">読み取り専用のタスク</string>
     <string name="chat_computers_and_runtimes">コンピュータとランタイム</string>
-    <string name="chat_always_allow_title">常に許可</string>
-    <string name="chat_always_allow_body">この説明に一致するコマンドは確認なしで実行されます。</string>
-    <string name="chat_allow">許可</string>
     <string name="chat_agent_fallback_title">タスク</string>
     <string name="chat_memory_updated">メモリを更新しました</string>
     <string name="chat_reasoning_thinking">考え中…</string>
@@ -159,6 +156,15 @@
     <string name="chat_tool_auto_prior_grant">自動承認：以前に承認済み</string>
     <string name="chat_authorization_required_reason">承認が必要です — %1$s</string>
     <string name="chat_authorization_required">承認が必要です</string>
+    <string name="chat_reasoning_thinking_seconds">思考中 %1$d 秒</string>
+    <string name="chat_reasoning_thought_seconds">%1$d 秒間思考</string>
+    <string name="chat_tool_preparing">ツールを準備中…</string>
+    <string name="chat_tool_preparing_command">コマンドを準備中…</string>
+    <string name="chat_tool_you_declined">このコマンドを拒否しました。</string>
+    <string name="chat_approval_waiting_newer">新しいリクエストを待っています。</string>
+    <string name="chat_tool_auto_rule">ルールにより自動承認：%1$s</string>
+    <string name="chat_tool_auto_judge">自動承認：%1$s</string>
+    <string name="chat_tool_judged_safe">安全と判定</string>
     <string name="chat_show_less">表示を減らす</string>
     <string name="chat_show_more">もっと見る</string>
     <string name="chat_collapse">折りたたむ</string>
@@ -177,15 +183,6 @@
     </plurals>
     <plurals name="chat_tool_run_calls">
         <item quantity="other">· %1$d 回の呼び出し</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_authorization">
-        <item quantity="other">· %1$d 回の呼び出し · 承認が必要です</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_failed">
-        <item quantity="other">· %1$d 回の呼び出し · 失敗</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_running">
-        <item quantity="other">· %1$d 回の呼び出し · 実行中</item>
     </plurals>
     <string name="chat_work_duration">%1$s処理しました</string>
     <string name="chat_work">処理完了</string>

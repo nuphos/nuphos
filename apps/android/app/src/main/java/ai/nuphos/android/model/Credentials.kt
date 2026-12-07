@@ -100,6 +100,7 @@ data class CredentialCatalog(
             Provider("tencentAccounts", "tencentAccountIds", "Tencent Cloud", "accountId", listOf("label"), listOf("roleArn")),
             Provider("aliyunAccounts", "aliyunAccountIds", "Alibaba Cloud", "accountId", listOf("label"), listOf("roleArn")),
             Provider("volcengineAccounts", "volcengineAccountIds", "Volcengine", "accountId", listOf("label"), listOf("roleTrn")),
+            Provider("huaweiAccounts", "huaweiAccountIds", "Huawei Cloud", "accountId", listOf("label"), listOf("domainId")),
             Provider("zeaburProviders", "zeaburIds", "Zeabur", "zeaburId", listOf("name"), listOf("kind")),
             Provider("onpremClusters", "onpremClusterIds", "Clusters", "clusterId", listOf("label"), listOf("contextName")),
             Provider("tailscaleClients", "tailscaleClientIds", "Tailscale", "clientId", listOf("label"), listOf("oauthClientId")),

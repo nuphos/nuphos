@@ -197,8 +197,6 @@ class BotShareFixtureDeviceTest {
         // The chat's composer takes the share in, above anything already typed there, as on iOS.
         compose.waitUntil(8_000) { store.channelSession("chat-scout")?.let { it.shared == null && it.unsent == null } == true &&
             compose.onAllNodes(hasSetTextAction() and hasText(expected)).fetchSemanticsNodes().isNotEmpty() }
-        val retained = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.composer_rejected_retained)
-        compose.onNodeWithText(retained).assertDoesNotExist()
         shot(shotName ?: if (dark) "04-bot-chat-prefilled-dark" else "03-bot-chat-prefilled-light")
         assertEquals("The Bot's existing 1:1 chat opens; nothing is created or posted", emptyList<String>(), writes.toList())
     }

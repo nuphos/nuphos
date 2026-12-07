@@ -19,7 +19,6 @@
     <string name="composer_computers">コンピュータ</string>
     <string name="composer_loading_computers">コンピュータを読み込み中…</string>
     <string name="composer_computer_pick_failed">コンピュータを選択できません。IAM は変更されていません。</string>
-    <string name="composer_rejected_retained">拒否されたメッセージが保持されています。この下書きをクリアすると復元されます。</string>
     <string name="composer_reading_files">ファイルを読み込み中…</string>
     <string name="composer_model">モデル</string>
     <string name="composer_credentials">認証情報</string>

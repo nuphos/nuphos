@@ -11,12 +11,22 @@ import { bindSessionResource } from './session-resources'
 import { invalidateInstallationToken } from '@/lib/byos/github'
 import { closeDb, connectDb } from '@/lib/db'
 import { useByosAccount } from '@/lib/test/doubles/byos-account'
+import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useGithubAppAuth } from '@/lib/test/doubles/github-app-auth'
 import { useGithubHttp } from '@/lib/test/doubles/github-http'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({ findGithubInstallation: async () => ({ installationId: 12 }) })
+// Every other kind of credential is offered as none.
+const offered = new Proxy(
+  { githubInstallations: [{ installationId: '12' }] } as Record<string, unknown>,
+  {
+    get: (target, key: string) => target[key] ?? [],
+  },
+)
+
+useCredentialOptions({ getAgentCredentialOptions: async () => offered as never })
 useGithubAppAuth({ generateAppJwt: () => 'test-jwt' })
 useGithubHttp({
   githubFetch: async (url) => {
@@ -98,6 +108,24 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('linked resources on a real datab
     ])
 
     expect(second.key).toBe(first.key)
+    expect(await linksOf(actor.sessionId)).toHaveLength(1)
+  })
+
+  test('a Bot with an All selection stored before the installation was connected links its pull request', async () => {
+    const actor = await arrange(0)
+
+    await agentConversations().updateOne(
+      { sessionId: actor.sessionId },
+      {
+        $set: {
+          avatar: 'bot',
+          credentialAccess: { allCredentials: true, githubInstallationIds: [] } as never,
+        },
+      },
+    )
+    const linked = await bindSessionResource(actor, input)
+
+    expect(linked.key).toBe('github/12/34/56')
     expect(await linksOf(actor.sessionId)).toHaveLength(1)
   })
 })

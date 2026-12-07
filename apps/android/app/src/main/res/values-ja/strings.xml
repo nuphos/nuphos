@@ -29,8 +29,6 @@
     <string name="switch_page">ページを切り替え</string>
     <string name="approve">承認</string>
     <string name="approve_once">今回のみ承認</string>
-    <string name="for_session">このタスクで許可</string>
-    <string name="always_allow">常に許可…</string>
     <string name="deny">拒否</string>
     <string name="auto_mode">自動モード</string>
     <string name="bypass_permissions">権限確認をスキップ</string>

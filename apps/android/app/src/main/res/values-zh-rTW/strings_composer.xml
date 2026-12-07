@@ -19,7 +19,6 @@
     <string name="composer_computers">電腦</string>
     <string name="composer_loading_computers">正在載入電腦…</string>
     <string name="composer_computer_pick_failed">無法選擇電腦。IAM 未變更。</string>
-    <string name="composer_rejected_retained">已保留一則被拒絕的訊息。清除此草稿即可還原。</string>
     <string name="composer_reading_files">正在讀取檔案…</string>
     <string name="composer_model">模型</string>
     <string name="composer_credentials">憑證</string>

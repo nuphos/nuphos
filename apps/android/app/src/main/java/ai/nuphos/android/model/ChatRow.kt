@@ -272,60 +272,81 @@ sealed class ChatRow {
                     else -> Unit
                 }
             }
-            if (live) {
-                while (body.lastOrNull() is Reasoning) body.removeAt(body.lastIndex)
-                return toolRuns(body, live = true)
-            }
+            if (live) while (body.lastOrNull() is Reasoning) body.removeAt(body.lastIndex)
+            val segmented = toolRuns(body, live)
             // Receipts preserve the interleaving of the user's steering and the agent's work.
-            if (body.any { it is User || it is Event }) return toolRuns(body, live = false)
-            val lastText = body.indexOfLast { it is AssistantText }
-            if (lastText < 0) return toolRuns(body, live = false)
+            if (live || segmented.any { it is User || it is Event }) return segmented
+            val end = foldEnd(segmented, message.stoppedByUser == true) ?: return segmented
             fun foldable(row: ChatRow) = when (row) {
-                is Reasoning -> true
+                is Reasoning, is AssistantText -> true
                 is Tool -> row.part.kind != ChatPart.Tool.Kind.Plan && row.part.kind != ChatPart.Tool.Kind.Question &&
                     row.part.state != ChatPart.Tool.State.ApprovalRequested && ThreadReference.from(row.part) == null &&
                     ToolCard.from(row.part) == null
+                is ToolRun -> row.rows.none { it is Tool && it.part.state == ChatPart.Tool.State.ApprovalRequested }
                 else -> false
             }
-            if (body.any { it is Tool && (it.part.state == ChatPart.Tool.State.ApprovalRequested ||
-                    it.part.state == ChatPart.Tool.State.OutputError) }) return toolRuns(body, live = false)
-            val intermediate = body.take(lastText).filter(::foldable)
-            if (intermediate.size < 2) return toolRuns(body, live = false)
-            val folded = mutableListOf<ChatRow>()
-            val group = mutableListOf<ChatRow>()
-            body.forEachIndexed { i, row ->
-                if (i < lastText && foldable(row)) {
-                    group += row
-                    return@forEachIndexed
-                }
-                if (group.isNotEmpty()) {
-                    folded += Work("work.${message.id}.${group.first().id}", group.toList(), workDuration(message))
-                    group.clear()
-                }
-                folded += row
-            }
-            return toolRuns(folded, live = false)
+            val intermediate = segmented.take(end).filter(::foldable)
+            if (intermediate.sumOf(::workSteps) < 2) return segmented
+            // One fold per turn, as on iOS: rows that stay visible are lifted out below it.
+            val start = segmented.indexOfFirst(::foldable)
+            val work = Work("work.${message.id}.${segmented[start].id}", intermediate, workDuration(message))
+            return segmented.take(start) + work + segmented.subList(start, end).filterNot(::foldable) + segmented.drop(end)
         }
 
+        /**
+         * Where the fold ends: a finished turn folds up to its answer; a turn cut short folds up to
+         * the notice, keeping any answer text just before it in the open. iOS `ChatRow.foldEnd`.
+         */
+        private fun foldEnd(body: List<ChatRow>, stopped: Boolean): Int? {
+            val notice = body.indexOfLast { it is Hint }
+            if (notice >= 0) {
+                var split = notice
+                while (split > 0 && body[split - 1] is AssistantText) split--
+                return split
+            }
+            if (stopped) return body.size
+            return body.indexOfLast { it is AssistantText }.takeIf { it >= 0 }
+        }
+
+        /** How many steps a folded row stands for; narration is not a step. */
+        internal fun workSteps(row: ChatRow): Int = when (row) {
+            is ToolRun -> row.rows.count { it is Tool }
+            is AssistantText -> 0
+            else -> 1
+        }
+
+        /** iOS `ToolLineRow.label`: whitespace collapsed to single spaces, cut at 95 characters. */
+        fun toolLineLabel(label: String): String {
+            val raw = label.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+            return if (raw.length > 95) raw.take(95) + "…" else raw
+        }
+
+        /** iOS `ToolRuns.isPlainTool`: the calls that render as one line in a run. */
+        internal fun isPlainTool(part: ChatPart.Tool) = part.kind != ChatPart.Tool.Kind.Plan &&
+            part.kind != ChatPart.Tool.Kind.Question && part.kind != ChatPart.Tool.Kind.Chart &&
+            part.toolName != "render_artifact" && !isHidden(part) && ThreadReference.from(part) == null
+
+        /**
+         * The desktop's `segmentParts`: plain tool calls, and the thinking between them, form one run,
+         * even a single call; narration and cards end it. A run is live while its latest call runs.
+         */
         internal fun toolRuns(rows: List<ChatRow>, live: Boolean): List<ChatRow> {
-            fun ordinary(row: ChatRow) = row is Tool && row.part.kind != ChatPart.Tool.Kind.Plan &&
-                row.part.kind != ChatPart.Tool.Kind.Question && ThreadReference.from(row.part) == null && ToolCard.from(row.part) == null
+            fun plain(row: ChatRow) = row is Tool && isPlainTool(row.part)
             val result = mutableListOf<ChatRow>()
             var index = 0
             while (index < rows.size) {
-                if (!ordinary(rows[index])) { result += rows[index++]; continue }
+                if (!plain(rows[index])) { result += rows[index++]; continue }
                 var end = index + 1
                 var lastTool = index
-                var calls = 1
-                while (end < rows.size && (ordinary(rows[end]) || rows[end] is Reasoning)) {
-                    if (ordinary(rows[end])) { lastTool = end; calls++ }
+                while (end < rows.size && (plain(rows[end]) || rows[end] is Reasoning)) {
+                    if (plain(rows[end])) lastTool = end
                     end++
                 }
-                if (calls > 1) {
-                    // Keep the first call's key when a live sequence grows into a run.
-                    result += ToolRun(rows[index].id, rows.subList(index, lastTool + 1).toList(), live)
-                    index = lastTool + 1
-                } else result += rows[index++]
+                val first = rows[index] as Tool
+                val latest = rows[lastTool] as Tool
+                result += ToolRun("run.${first.messageId}.${first.part.toolCallId}", rows.subList(index, lastTool + 1).toList(),
+                    live && !latest.part.isFinished)
+                index = lastTool + 1
             }
             return result
         }

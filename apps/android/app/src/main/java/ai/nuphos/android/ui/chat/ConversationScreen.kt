@@ -8,7 +8,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +21,15 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalMuted
+import androidx.compose.foundation.border
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.composed
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -37,14 +45,9 @@ import androidx.compose.material.icons.outlined.Error
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PanTool
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -54,11 +57,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
@@ -74,6 +77,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import ai.nuphos.android.ui.theme.NuphosRadius
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,6 +106,7 @@ import ai.nuphos.android.model.MessageAttribution
 import ai.nuphos.android.session.ChatSession
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.components.LocalVisualizePrompt
 import ai.nuphos.android.ui.components.MarkdownText
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
@@ -182,8 +188,6 @@ fun ConversationScreen(
             }
         }
     }
-    var alwaysTarget by remember { mutableStateOf<ChatPart.Tool?>(null) }
-    var alwaysRule by remember { mutableStateOf("") }
     var toolDetail by remember { mutableStateOf<ChatPart.Tool?>(null) }
     var editing by remember(session) { mutableStateOf<ComposerSubmission?>(null) }
 
@@ -343,7 +347,7 @@ fun ConversationScreen(
                     session.loadError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(session.loadError ?: "", color = MaterialTheme.colorScheme.error)
                     }
-                    else -> key(session) {
+                    else -> CompositionLocalProvider(LocalVisualizePrompt provides { triggerEditDraft = it }) { key(session) {
                         TranscriptList(
                             rows = rows,
                             latestRequest = session.scrollToLatestRevision,
@@ -354,11 +358,8 @@ fun ConversationScreen(
                                 row = row,
                                 session = session,
                                 onLink = openLink,
-                                onAlwaysAllow = {
-                                    alwaysRule = it.authorization?.get("suggestedRule")?.stringValue.orEmpty()
-                                    alwaysTarget = it
-                                },
                                 onOpenTool = { toolDetail = it },
+                                onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } },
                                 onEditRejected = { editing = session.editRejected() },
                                 onSwitchRuntime = if (session.canManage) ({ showAgent = true }) else null,
                                 onOpenChannel = { channelId ->
@@ -366,7 +367,7 @@ fun ConversationScreen(
                                 },
                             )
                         }
-                    }
+                    } }
                 }
                 val behindComposer = chatCanvas
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -572,29 +573,6 @@ fun ConversationScreen(
     toolDetail?.let { part ->
         ToolDetailDialog(part, onDismiss = { toolDetail = null })
     }
-
-    if (alwaysTarget != null) {
-        AlertDialog(
-            onDismissRequest = { alwaysTarget = null },
-            title = { Text(stringResource(R.string.chat_always_allow_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.chat_always_allow_body))
-                    TextField(alwaysRule, onValueChange = { alwaysRule = it }, modifier = Modifier.padding(top = 8.dp))
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        alwaysTarget?.let { session.decide(it.toolCallId, ChatSession.ApprovalDecision.Always, alwaysRule) }
-                        alwaysTarget = null
-                    },
-                    enabled = alwaysRule.isNotBlank(),
-                ) { Text(stringResource(R.string.chat_allow)) }
-            },
-            dismissButton = { TextButton(onClick = { alwaysTarget = null }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -603,11 +581,11 @@ private fun ChatRowView(
     row: ChatRow,
     session: ChatSession,
     onLink: (String) -> Unit,
-    onAlwaysAllow: (ChatPart.Tool) -> Unit,
     onOpenTool: (ChatPart.Tool) -> Unit,
     onSwitchRuntime: (() -> Unit)? = null,
     onOpenChannel: ((String) -> Unit)? = null,
     onEditRejected: () -> Unit = {},
+    onOpenConnectors: (() -> Unit)? = null,
 ) {
     when (row) {
         is ChatRow.Timestamp -> Text(
@@ -636,8 +614,9 @@ private fun ChatRowView(
             val reference = ai.nuphos.android.model.ThreadReference.from(row.part)
             val card = remember(row.part) { ai.nuphos.android.model.ToolCard.from(row.part) }
             if (row.part.secretRequest != null) SecretCard(row.part, session.reply(after = row.messageId), session)
+            else if (row.part.isIntegrationRequest && !isAnswered(session.messages, row.part)) IntegrationCard(row.part, session, onOpenConnectors)
             else if (card != null) ToolCardView(card)
-            else if (reference == null) ToolCallRow(row.part, row.canDecide, session, onOpenTool, onAlwaysAllow)
+            else if (reference == null) ToolCallRow(row.part, row.canDecide, session, onOpenTool)
             else {
                 val target = LocalAgentStore.current.conversations.firstOrNull { it.sessionId == reference.id }
                 Surface(onClick = { onLink(SessionMention.link(session.teamId, reference.id)) },
@@ -653,8 +632,8 @@ private fun ChatRowView(
                 }
             }
         }
-        is ChatRow.ToolRun -> ToolRunGroup(row, session, onLink, onAlwaysAllow, onOpenTool)
-        is ChatRow.Work -> WorkGroup(row, session, onLink, onAlwaysAllow, onOpenTool)
+        is ChatRow.ToolRun -> ToolRunGroup(row, session, onOpenTool)
+        is ChatRow.Work -> WorkGroup(row) { child -> ChatRowView(child, session, onLink, onOpenTool, onSwitchRuntime, onOpenChannel, onEditRejected) }
         is ChatRow.Memory -> Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Memory, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -671,7 +650,8 @@ private fun ChatRowView(
             ),
         )
         is ChatRow.Activity -> Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!row.text.isNullOrEmpty()) ActivityText(row.text, row.live)
+            if (!row.text.isNullOrEmpty()) ActivityText(row.text, row.live, style = IosText.footnote,
+                color = if (row.live) MaterialTheme.colorScheme.secondary else LocalMuted.current)
             else if (row.live) LoadingIndicator(Modifier.size(20.dp))
         }
         is ChatRow.Hint -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -751,9 +731,16 @@ internal fun FailedSubmission(row: ChatRow.Failed, canRetry: Boolean, onRetry: (
 
 /** What the turn is doing. A band of light moves across it while it's live, as on iOS. A Bot's chat says its work on it too. */
 @Composable
-internal fun ActivityText(text: String, live: Boolean, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
-    val style = MaterialTheme.typography.bodySmall
-    val base = MaterialTheme.colorScheme.onSurfaceVariant
+internal fun ActivityText(
+    text: String,
+    live: Boolean,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    tag: String? = "activity-live",
+) {
+    val base = color
     val overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
     if (!live) { Text(text, modifier, style = style, color = base, maxLines = maxLines, overflow = overflow); return }
     val highlight = MaterialTheme.colorScheme.onSurface
@@ -764,7 +751,7 @@ internal fun ActivityText(text: String, live: Boolean, modifier: Modifier = Modi
             androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing)),
         label = "activity-band",
     )
-    Text(text, color = base, style = style, maxLines = maxLines, overflow = overflow, modifier = modifier.testTag("activity-live")
+    Text(text, color = base, style = style, maxLines = maxLines, overflow = overflow, modifier = modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier)
         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
@@ -779,6 +766,13 @@ internal fun ActivityText(text: String, live: Boolean, modifier: Modifier = Modi
             )
         })
 }
+
+/** iOS system tints (`.blue`, `.orange`, `.green`, `.red`) in light and dark. */
+private val dark @Composable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+private val IosBlue @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFF0A84FF else 0xFF007AFF)
+private val IosOrange @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFFFF9F0A else 0xFFFF9500)
+private val IosGreen @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFF30D158 else 0xFF34C759)
+private val IosRed @Composable get() = androidx.compose.ui.graphics.Color(if (dark) 0xFFFF453A else 0xFFFF3B30)
 
 /** The empty space above the composer's rounded card: the transcript can show through it. */
 private val COMPOSER_TOP_MARGIN = 8.dp
@@ -804,139 +798,251 @@ private fun UserAttachments(row: ChatRow.User, session: ChatSession) {
     }
 }
 
+/** iOS `ReasoningTile`: "Thought for 12s" and the summary's first line; the summary beside a rule once opened. */
 @Composable
 private fun ReasoningTile(part: ChatPart.Reasoning) {
     var expanded by remember { mutableStateOf(false) }
     val thinking = part.state == ChatPart.StreamState.Streaming
-    Column {
-        TranscriptDisclosure(if (thinking) stringResource(R.string.chat_reasoning_thinking) else stringResource(R.string.chat_reasoning_thought), expanded, { expanded = !expanded })
+    val muted = LocalMuted.current
+    val now by produceState(java.time.Instant.now(), thinking) {
+        while (thinking) { tick(); value = java.time.Instant.now() }
+    }
+    val seconds = part.startedAt?.let { java.time.Duration.between(it, part.endedAt ?: now).seconds.toInt() } ?: 0
+    val title = when {
+        thinking && seconds > 0 -> stringResource(R.string.chat_reasoning_thinking_seconds, seconds)
+        thinking -> stringResource(R.string.chat_reasoning_thinking)
+        seconds > 0 -> stringResource(R.string.chat_reasoning_thought_seconds, seconds)
+        else -> stringResource(R.string.chat_reasoning_thought)
+    }
+    val headline = remember(part.text) { ai.nuphos.android.model.ReasoningText.headline(part.text) }
+    Column(Modifier.testTag("reasoning-tile")) {
+        DisclosureLine(expanded, { expanded = !expanded }) {
+            Icon(painterResource(R.drawable.chat_lucide_brain), null, Modifier.size(11.dp), tint = muted)
+            ActivityText(title, live = thinking, style = IosText.footnote, color = muted, maxLines = 1, tag = null)
+            headline?.let { Text(it, Modifier.weight(1f, fill = false), style = IosText.footnote, color = muted.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            DisclosureChevron(expanded)
+        }
         if (expanded) SelectionContainer {
-            Text(part.text, modifier = Modifier.padding(start = 12.dp, top = 6.dp),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(part.text, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).railed(), style = IosText.footnote,
+                color = MaterialTheme.colorScheme.secondary)
         }
     }
 }
 
+/** A tappable line with a disclosure chevron, as iOS draws its folds: the row's own content and the chevron 6 dp apart. */
 @Composable
-private fun ToolCallRow(
-    part: ChatPart.Tool,
-    canDecide: Boolean,
-    session: ChatSession,
-    onOpen: (ChatPart.Tool) -> Unit,
-    onAlwaysAllow: (ChatPart.Tool) -> Unit,
-) {
-    val tint = when (part.state) {
-        ChatPart.Tool.State.InputStreaming, ChatPart.Tool.State.InputAvailable, ChatPart.Tool.State.ApprovalResponded -> MaterialTheme.colorScheme.primary
-        ChatPart.Tool.State.ApprovalRequested -> MaterialTheme.colorScheme.tertiary
-        ChatPart.Tool.State.OutputAvailable -> androidx.compose.ui.graphics.Color(0xFF2E7D32)
-        ChatPart.Tool.State.OutputError -> MaterialTheme.colorScheme.error
-        ChatPart.Tool.State.OutputDenied -> MaterialTheme.colorScheme.outline
+private fun DisclosureLine(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val expandedState = stringResource(if (expanded) R.string.chat_expanded else R.string.chat_collapsed)
+    Row(modifier.fillMaxWidth().clickable(onClickLabel = stringResource(if (expanded) R.string.chat_collapse else R.string.chat_expand), onClick = onClick)
+        .semantics(mergeDescendants = true) { stateDescription = expandedState },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), content = content)
+}
+
+/** iOS: `chevron-right` at caption2 bold, turned a quarter when open, faint when closed. */
+@Composable
+private fun DisclosureChevron(expanded: Boolean) {
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 90f else 0f, label = "chevron")
+    Icon(painterResource(R.drawable.chat_lucide_chevron_right), null,
+        Modifier.size(11.dp).graphicsLayer { rotationZ = turn; alpha = if (expanded) 0.6f else 0.35f }, tint = LocalMuted.current)
+}
+
+/** iOS: children 12 dp in, beside a 2 dp hairline rule 3 dp from the edge. */
+private fun Modifier.railed(): Modifier = composed {
+    val hairline = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+    drawBehind { drawRect(hairline, topLeft = Offset(3.dp.toPx(), 0f), size = Size(2.dp.toPx(), size.height)) }.padding(start = 12.dp)
+}
+
+/** iOS `ElapsedBadge`: seconds a call has run, ticking while live; nothing while it waits for approval or after a denial. */
+@Composable
+private fun ElapsedBadge(part: ChatPart.Tool) {
+    val start = part.startedAt ?: return
+    if (part.state == ChatPart.Tool.State.ApprovalRequested || part.approval?.approved == false) return
+    val end = part.completedAt
+    if (end == null && part.isFinished) return
+    val now by produceState(System.currentTimeMillis().toDouble(), end) {
+        while (end == null) { tick(); value = System.currentTimeMillis().toDouble() }
     }
-    Column {
-        Surface(
-            onClick = { onOpen(part) },
-            shape = MaterialTheme.shapes.medium,
-            color = tint.copy(alpha = 0.10f),
-            border = BorderStroke(1.dp, tint.copy(alpha = 0.18f)),
-        ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(when (part.state) {
-                        ChatPart.Tool.State.ApprovalRequested -> Icons.Outlined.PanTool
-                        ChatPart.Tool.State.OutputAvailable -> Icons.Outlined.CheckCircle
-                        ChatPart.Tool.State.OutputError -> Icons.Outlined.Error
-                        else -> Icons.Outlined.Handyman
-                    }, null, tint = tint, modifier = Modifier.size(16.dp))
-                    Text(part.displayLabel, modifier = Modifier.padding(start = 8.dp).weight(1f),
-                        style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                    val duration = part.startedAt?.let { start -> part.completedAt?.let { end -> (end - start) / 1000 } }
-                    duration?.takeIf { it >= 0 }?.let { Text(stringResource(R.string.chat_duration_seconds, it.toInt()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                part.input?.get("command")?.stringValue?.takeIf { it.isNotBlank() && it != part.displayLabel }?.let {
-                    Text(it, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                }
-            }
+    val seconds = (((end ?: now) - start) / 1000).toInt().coerceAtLeast(0)
+    Text(stringResource(R.string.chat_duration_seconds, seconds), Modifier.testTag("elapsed-badge"), style = IosText.caption2Mono,
+        color = LocalMuted.current.copy(alpha = 0.8f), maxLines = 1, softWrap = false)
+}
+
+/** iOS `ToolLineRow.label`: what the call is doing, on one line. */
+@Composable
+private fun toolLineLabel(part: ChatPart.Tool): String =
+    if (part.state == ChatPart.Tool.State.InputStreaming)
+        stringResource(if (part.command == null) R.string.chat_tool_preparing else R.string.chat_tool_preparing_command)
+    else ChatRow.toolLineLabel(part.displayLabel)
+
+/** iOS `ToolLineRow`: a call as a single line, label and elapsed time; tap for its input and output. */
+@Composable
+private fun ToolLineRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSession, onOpen: (ChatPart.Tool) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { onOpen(part) }.testTag("tool-line:${part.toolCallId}"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ActivityText(toolLineLabel(part), live = !part.isFinished && part.state != ChatPart.Tool.State.ApprovalRequested,
+                modifier = Modifier.weight(1f, fill = false), style = IosText.footnote, color = MaterialTheme.colorScheme.secondary, maxLines = 1, tag = null)
+            ElapsedBadge(part)
         }
-        val authorizationNote = when {
-            part.approval?.approved == false || part.state == ChatPart.Tool.State.OutputDenied -> stringResource(R.string.chat_tool_you_denied)
-            part.approval?.approved == true || part.state == ChatPart.Tool.State.ApprovalResponded -> stringResource(R.string.chat_tool_you_approved)
-            part.authorization?.get("decision")?.stringValue == "allow" -> when (part.authorization?.get("triggeredBy")?.get("kind")?.stringValue) {
-                "read_only" -> stringResource(R.string.chat_tool_auto_read_only)
-                "bypass" -> stringResource(R.string.chat_tool_auto_bypass)
-                "prior_grant" -> stringResource(R.string.chat_tool_auto_prior_grant)
+        if (part.state == ChatPart.Tool.State.ApprovalRequested) ApprovalActions(part, canDecide, session)
+        else {
+            val note = when {
+                part.state == ChatPart.Tool.State.OutputDenied || part.approval?.approved == false -> stringResource(R.string.chat_tool_you_declined)
+                part.approval?.approved == true -> stringResource(R.string.chat_tool_you_approved)
                 else -> null
             }
-            else -> null
+            note?.let { Text(it, style = IosText.caption, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = LocalMuted.current) }
         }
-        if (authorizationNote != null) Text(authorizationNote, style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
-        if (part.state == ChatPart.Tool.State.ApprovalRequested) {
-            val reason = part.authorization?.get("reason")?.stringValue
-            Text(reason?.let { stringResource(R.string.chat_authorization_required_reason, it) } ?: stringResource(R.string.chat_authorization_required), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-            if (canDecide) {
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(modifier = Modifier.testTag("approve-once:${part.toolCallId}"), enabled = !session.readOnly && (if (session.isNative) session.canReply else session.canSubmit), onClick = { session.decide(part.toolCallId, ChatSession.ApprovalDecision.Once) }) { Text(stringResource(R.string.approve_once)) }
-                    if (part.approval?.source != "openab") {
-                        FilledTonalButton(enabled = session.canManage, onClick = { session.decide(part.toolCallId, ChatSession.ApprovalDecision.Session) }) { Text(stringResource(R.string.for_session)) }
-                    }
+    }
+}
+
+/**
+ * Waits one second of wall time. The wait runs off the composition's dispatcher, so a test clock
+ * that skips ahead does not turn the ticker into an endless run of recompositions.
+ */
+private suspend fun tick() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(1000) }
+
+/** iOS `ApprovalActions`: Approve once or Deny, for the newest call waiting on someone; an older one says it waits. */
+@Composable
+private fun ApprovalActions(part: ChatPart.Tool, enabled: Boolean, session: ChatSession) {
+    val reason = part.authorization?.get("reason")?.stringValue
+    val body = MaterialTheme.colorScheme.secondary
+    // The card hugs its content, as the iOS VStack does.
+    Column(Modifier.background(IosOrange.copy(alpha = 0.08f), RoundedCornerShape(12.dp)).padding(12.dp)
+        .testTag("approval-actions:${part.toolCallId}"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(painterResource(R.drawable.chat_lucide_shield), null, Modifier.padding(top = 2.dp).size(12.dp), tint = body)
+            Text(reason?.let { stringResource(R.string.chat_authorization_required_reason, it) } ?: stringResource(R.string.chat_authorization_required),
+                style = IosText.footnote, color = body)
+        }
+        if (enabled) {
+            val canAnswer = !session.readOnly && (if (session.isNative) session.canReply else session.canSubmit)
+            val heading = MaterialTheme.colorScheme.primary
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // iOS `DesignPrimaryButtonStyle`: 48 pt tall, 16 pt sides, radius 10, callout medium in the heading fill.
+                Button(onClick = { session.decide(part.toolCallId, ChatSession.ApprovalDecision.Once) }, enabled = canAnswer,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("approve-once:${part.toolCallId}"), shape = NuphosRadius.button,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = heading, contentColor = MaterialTheme.colorScheme.surface,
+                        disabledContainerColor = MaterialTheme.colorScheme.primaryContainer, disabledContentColor = LocalMuted.current)) {
+                    Text(stringResource(R.string.approve_once), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                 }
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (part.approval?.source != "openab") {
-                        OutlinedButton(enabled = session.canManage, onClick = { onAlwaysAllow(part) }) { Text(stringResource(R.string.always_allow)) }
+                // iOS `.bordered` at `.controlSize(.small)`: a 28 pt capsule with 10 pt sides and a tinted fill.
+                // Material's Button holds 40 dp at least, so the capsule is drawn here.
+                androidx.compose.material3.Surface(onClick = { session.decide(part.toolCallId, ChatSession.ApprovalDecision.Deny) },
+                    enabled = canAnswer, shape = androidx.compose.foundation.shape.CircleShape,
+                    color = heading.copy(alpha = if (canAnswer) 0.12f else 0.06f),
+                    contentColor = if (canAnswer) heading else LocalMuted.current,
+                    modifier = Modifier.testTag("deny:${part.toolCallId}")) {
+                    Box(Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.deny), style = IosText.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
                     }
-                    OutlinedButton(enabled = !session.readOnly && (if (session.isNative) session.canReply else session.canSubmit), onClick = { session.decide(part.toolCallId, ChatSession.ApprovalDecision.Deny) }) { Text(stringResource(R.string.deny)) }
                 }
             }
+        } else Text(stringResource(R.string.chat_approval_waiting_newer), style = IosText.caption, color = LocalMuted.current)
+    }
+}
+
+/** iOS `ToolCallRow`: a call that stands on its own, tinted by its state. */
+@Composable
+private fun ToolCallRow(part: ChatPart.Tool, canDecide: Boolean, session: ChatSession, onOpen: (ChatPart.Tool) -> Unit) {
+    val tint = when (part.state) {
+        ChatPart.Tool.State.InputStreaming, ChatPart.Tool.State.InputAvailable, ChatPart.Tool.State.ApprovalResponded -> IosBlue
+        ChatPart.Tool.State.ApprovalRequested -> IosOrange
+        ChatPart.Tool.State.OutputAvailable -> IosGreen
+        ChatPart.Tool.State.OutputError -> IosRed
+        ChatPart.Tool.State.OutputDenied -> LocalMuted.current
+    }
+    val shape = RoundedCornerShape(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().clip(shape).background(tint.copy(alpha = 0.10f)).border(1.dp, tint.copy(alpha = 0.18f), shape)
+            .clickable { onOpen(part) }.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(when (part.state) {
+                    ChatPart.Tool.State.ApprovalRequested -> Icons.Outlined.PanTool
+                    ChatPart.Tool.State.OutputAvailable -> Icons.Outlined.CheckCircle
+                    ChatPart.Tool.State.OutputError -> Icons.Outlined.Error
+                    else -> Icons.Outlined.Handyman
+                }, null, tint = tint, modifier = Modifier.size(16.dp))
+                Text(toolLineLabel(part), Modifier.weight(1f), style = IosText.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ElapsedBadge(part)
+            }
+            part.command?.let {
+                Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis, style = IosText.caption,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+        if (part.state == ChatPart.Tool.State.ApprovalRequested) ApprovalActions(part, canDecide, session)
+        else {
+            val trigger = part.authorization?.get("triggeredBy")
+            val note = when {
+                part.state == ChatPart.Tool.State.ApprovalResponded || (part.approval?.approved == true && part.isFinished) -> stringResource(R.string.chat_tool_you_approved)
+                part.state == ChatPart.Tool.State.OutputDenied || part.approval?.approved == false -> stringResource(R.string.chat_tool_you_denied)
+                part.authorization?.get("decision")?.stringValue == "allow" -> when (trigger?.get("kind")?.stringValue) {
+                    "read_only" -> stringResource(R.string.chat_tool_auto_read_only)
+                    "bypass" -> stringResource(R.string.chat_tool_auto_bypass)
+                    "prior_grant" -> stringResource(R.string.chat_tool_auto_prior_grant)
+                    "rule" -> stringResource(R.string.chat_tool_auto_rule, trigger["description"]?.stringValue.orEmpty())
+                    "judge" -> stringResource(R.string.chat_tool_auto_judge, trigger["reason"]?.stringValue ?: stringResource(R.string.chat_tool_judged_safe))
+                    else -> null
+                }
+                else -> null
+            }
+            note?.let { Text(it, Modifier.padding(start = 4.dp), style = IosText.caption, color = LocalMuted.current) }
         }
         part.planId?.let { InlinePlanCard(it, session) }
     }
 }
 
+/**
+ * iOS `ToolRunView`: a run of calls as one line, the latest call's label, its elapsed time and the
+ * count. It opens to list them and the thinking between, and opens itself for a call waiting on approval.
+ */
 @Composable
-private fun ToolRunGroup(
-    row: ChatRow.ToolRun,
-    session: ChatSession,
-    onLink: (String) -> Unit,
-    onAlwaysAllow: (ChatPart.Tool) -> Unit,
-    onOpenTool: (ChatPart.Tool) -> Unit,
-) {
+private fun ToolRunGroup(row: ChatRow.ToolRun, session: ChatSession, onOpenTool: (ChatPart.Tool) -> Unit) {
     val calls = row.rows.filterIsInstance<ChatRow.Tool>()
-    // Open while live and for each new authorization request, as on iOS; a tap always wins, so a
-    // failed run folds like any other.
-    val approval = calls.lastOrNull { it.part.state == ChatPart.Tool.State.ApprovalRequested }?.part?.toolCallId
-    var expanded by remember(row.id, approval) { mutableStateOf(row.live || approval != null) }
-    val detail = pluralStringResource(when {
-        calls.any { it.part.state == ChatPart.Tool.State.ApprovalRequested } -> R.plurals.chat_tool_run_calls_authorization
-        calls.any { it.part.state == ChatPart.Tool.State.OutputError } -> R.plurals.chat_tool_run_calls_failed
-        row.live -> R.plurals.chat_tool_run_calls_running
-        else -> R.plurals.chat_tool_run_calls
-    }, calls.size, calls.size)
-    Column {
-        TranscriptDisclosure(calls.last().part.displayLabel, expanded, { expanded = !expanded }, " $detail")
-        if (expanded) Column(Modifier.padding(start = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.rows.forEach { child -> key(child.id) { ChatRowView(child, session, onLink, onAlwaysAllow, onOpenTool) } }
+    val latest = calls.lastOrNull()?.part ?: return
+    val waiting = latest.state == ChatPart.Tool.State.ApprovalRequested
+    // A new authorization request overrides whatever was folded.
+    var userOpen by remember(row.id, if (waiting) latest.toolCallId else null) { mutableStateOf<Boolean?>(null) }
+    val open = userOpen ?: waiting
+    Column(Modifier.testTag("tool-run:${row.id}")) {
+        DisclosureLine(open, { userOpen = !open }) {
+            ActivityText(toolLineLabel(latest), live = !latest.isFinished && !waiting, modifier = Modifier.weight(1f, fill = false),
+                style = IosText.footnote, color = MaterialTheme.colorScheme.secondary, maxLines = 1, tag = null)
+            ElapsedBadge(latest)
+            if (calls.size > 1) Text(pluralStringResource(R.plurals.chat_tool_run_calls, calls.size, calls.size),
+                style = IosText.footnote, color = LocalMuted.current, maxLines = 1, softWrap = false)
+            DisclosureChevron(open)
+        }
+        if (open) Column(Modifier.padding(top = 8.dp).railed(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.rows.forEach { child ->
+                key(child.id) {
+                    when (child) {
+                        is ChatRow.Tool -> ToolLineRow(child.part, child.canDecide, session, onOpenTool)
+                        is ChatRow.Reasoning -> ReasoningTile(child.part)
+                        else -> Unit
+                    }
+                }
+            }
         }
     }
 }
 
+/** iOS `WorkGroup`: the turn's finished work folded under a "Worked for Xs" chapter rule. */
 @Composable
-private fun WorkGroup(
-    row: ChatRow.Work,
-    session: ChatSession,
-    onLink: (String) -> Unit,
-    onAlwaysAllow: (ChatPart.Tool) -> Unit,
-    onOpenTool: (ChatPart.Tool) -> Unit,
-) {
+private fun WorkGroup(row: ChatRow.Work, content: @Composable (ChatRow) -> Unit) {
     var expanded by remember(row.id) { mutableStateOf(false) }
-    Column {
-        TranscriptDisclosure(row.title, expanded, { expanded = !expanded })
-        if (expanded) {
-            Column(Modifier.padding(start = 12.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChatRow.toolRuns(row.rows, live = false).forEach { child ->
-                    key(child.id) { ChatRowView(child, session, onLink, onAlwaysAllow, onOpenTool) }
-                }
-            }
+    val muted = LocalMuted.current
+    Column(Modifier.testTag("work-group")) {
+        DisclosureLine(expanded, { expanded = !expanded }, Modifier.heightIn(min = 44.dp)) {
+            Text(row.title, style = IosText.footnote, color = muted, maxLines = 1)
+            DisclosureChevron(expanded)
+            Box(Modifier.padding(start = 6.dp).weight(1f).height(1.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)))
+        }
+        if (expanded) Column(Modifier.padding(start = 6.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.rows.forEach { child -> key(child.id) { content(child) } }
         }
     }
 }
@@ -959,25 +1065,6 @@ internal fun UserMessageBubble(text: String) {
                 Text(if (expanded) stringResource(R.string.chat_show_less) else stringResource(R.string.chat_show_more), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-    }
-}
-
-@Composable
-internal fun TranscriptDisclosure(title: String, expanded: Boolean, onClick: () -> Unit, detail: String? = null) {
-    val expandedState = stringResource(if (expanded) R.string.chat_expanded else R.string.chat_collapsed)
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) stringResource(R.string.chat_collapse) else stringResource(R.string.chat_expand), onClick = onClick)
-        .semantics { stateDescription = expandedState }
-        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(Icons.Outlined.Psychology, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        // One line, as on iOS: only the title gives way, so [detail] (a run's count and state) always shows.
-        Row(Modifier.weight(1f)) {
-            Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
-        }
-        Icon(if (expanded) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
