@@ -160,8 +160,9 @@ class TaskToolRowsFixtureDeviceTest {
         compose.onNodeWithText("Checking the failed CI run first").assertExists()
         compose.onAllNodesWithText("· 1 call", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("· 2 calls", substring = true).assertCountEquals(2)
-        compose.onAllNodesWithText("gh run view 4242 --log-failed").onFirst().performClick()
-        compose.onNodeWithTag("tool-line:log").assertExists()
+        // The run sits below the fold on a short screen: bring it into view before opening it.
+        compose.onAllNodesWithText("gh run view 4242 --log-failed").onFirst().performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("tool-line:log").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(compose.onAllNodesWithText("4s").fetchSemanticsNodes().isNotEmpty())
         capture("task-tools-expanded")
     }
