@@ -255,4 +255,29 @@ export const installScenarios: Scenario[] = [
       }
     },
   },
+  {
+    // The install sheet names where Antigravity comes from, and a failed install offers its command.
+    name: 'adding Antigravity to a computer without it names its download source, and a failed install offers the manual command',
+    run: async (page, stack) => {
+      const label = 'E2E agy mini'
+      const computer = await startSecondComputer(stack, label)
+
+      try {
+        await openComputers(page)
+        await page.getByRole('button', { name: `New runtime on ${label}` }).click()
+        await page.getByRole('menuitem', { name: 'Antigravity', exact: true }).click()
+        await page.getByRole('button', { name: 'Continue' }).click()
+        await page.getByText('Installing Antigravity', { exact: true }).waitFor({ timeout: 60_000 })
+        await page.getByText('antigravity.google', { exact: true }).waitFor({ timeout: 10_000 })
+        await shot(page, 'agy-1-installing')
+        await page
+          .getByText('curl -fsSL https://antigravity.google/cli/install.sh | bash')
+          .waitFor({ timeout: 60_000 })
+        await page.getByRole('button', { name: 'Copy install command' }).waitFor()
+        await shot(page, 'agy-2-failed')
+      } finally {
+        await computer.stop()
+      }
+    },
+  },
 ]
