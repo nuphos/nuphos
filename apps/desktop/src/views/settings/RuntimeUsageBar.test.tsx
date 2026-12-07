@@ -194,6 +194,7 @@ test("OpenCode Go's rolling window is its session line", async () => {
   try {
     assert.match(container.textContent ?? '', /Roll.*90%.*Week.*75%/u)
     assert.doesNotMatch(container.textContent ?? '', /95%/u)
+    assert.doesNotMatch(container.textContent ?? '', /Rolling/u, 'the rolling window is no model')
   } finally {
     await unmount()
   }

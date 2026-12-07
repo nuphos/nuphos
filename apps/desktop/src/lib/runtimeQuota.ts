@@ -19,11 +19,13 @@ const windowHours = (window: RuntimeQuotaWindow) => /(\d+)-hour/u.exec(window.la
 /** What a window is metered for, when it is not the whole account: "Gemini" in "Gemini · 5-hour",
  *  "Opus" in "Weekly · Opus". */
 const windowScope = (window: RuntimeQuotaWindow) =>
-  window.label
-    .replace(/\d+-hour|Weekly/u, '')
-    .split('·')
-    .map((part) => part.trim())
-    .find(Boolean)
+  window.label === 'Rolling window'
+    ? undefined
+    : window.label
+        .replace(/\d+-hour|Weekly/u, '')
+        .split('·')
+        .map((part) => part.trim())
+        .find(Boolean)
 
 export type QuotaRow = { name: string; scope?: string; window: RuntimeQuotaWindow }
 

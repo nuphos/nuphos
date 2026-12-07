@@ -98,7 +98,7 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
               rows.length > 1 && window !== tightest ? 'hidden @[860px]:flex' : 'flex'
             }`}
           >
-            <span className="max-w-28 truncate text-tertiary" title={name}>
+            <span className="max-w-[5.5rem] truncate text-tertiary" title={name}>
               {name}
             </span>
             <QuotaBar
@@ -133,7 +133,7 @@ export function RuntimeUsageRows({ quota }: { quota?: RuntimeQuota }) {
       <span
         className={`grid ${
           rows.some((row) => row.scope)
-            ? 'grid-cols-[7rem_4rem_4ch_4.5rem]'
+            ? 'grid-cols-[4.5rem_4rem_4ch_4.5rem]'
             : 'grid-cols-[2.5rem_4rem_4ch_4.5rem]'
         } items-center gap-x-2 gap-y-1 text-xs tabular-nums`}
       >
