@@ -139,7 +139,10 @@ const scenario: Scenario = {
 
         if (label) label.textContent = 'Sonnet 4.6 · High'
 
-        const usage = root.querySelector('[role="progressbar"]')?.closest('span.shrink-0')
+        const gauge = [...root.querySelectorAll('[role="progressbar"]')].find(
+          (el) => el.clientWidth > 0,
+        )
+        const usage = gauge?.parentElement?.closest('span.shrink-0')
         const runtime = root.querySelector('button[aria-label^="Runtime:"]')
         const rects = [runtime, usage, chip]
           .filter((el) => el instanceof HTMLElement)
