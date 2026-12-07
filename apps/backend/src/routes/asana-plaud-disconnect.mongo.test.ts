@@ -6,6 +6,7 @@ import { Collection, ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { createBinderOnlyAccess } from '@/lib/byos/access'
+import { getAccessToken } from '@/lib/byos/asana'
 import { encryptAsanaSecret, encryptPlaudSecret } from '@/lib/byos/secrets'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
@@ -122,8 +123,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
       Object.assign(config.byos.asana, { clientId: 'fixture-client', clientSecret: 'fixture' })
     })
     beforeEach(() => {
-      fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(((_input: string | URL | Request) =>
-        Promise.resolve(Response.json({}))) as typeof fetch)
+      // Asana answers a refresh with a new access token and no refresh token.
+      fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(((input: string | URL | Request) => {
+        const url = input instanceof Request ? input.url : input.toString()
+
+        return Promise.resolve(
+          Response.json(
+            url.endsWith('/oauth_token')
+              ? { access_token: 'refreshed', token_type: 'bearer', expires_in: 3600 }
+              : {},
+          ),
+        )
+      }) as typeof fetch)
     })
     afterEach(() => {
       pullSpy?.mockRestore()
@@ -197,6 +208,34 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         expect(await bindings()).toEqual([bindingId])
         expect(revoked()).toEqual([])
       })
+
+      if (provider.key === 'asana') {
+        test('asana: a token refresh before the pull still removes the binding and revokes it', async () => {
+          const { team, disconnect, bindings } = await arrange()
+          const stored = async () =>
+            ((await teamByosBindings().findOne({ _id: team }))?.asanaAccounts ?? [])[0]
+          let refreshedUntil: Date | null | undefined
+
+          beforeThePull(async () => {
+            // Expire the access token so the handout refreshes it.
+            await teamByosBindings().updateOne(
+              { _id: team },
+              { $set: { 'asanaAccounts.0.accessTokenExpiresAt': new Date(Date.now() - 60_000) } },
+            )
+            const binding = await stored()
+
+            if (binding) await getAccessToken(team, binding)
+            refreshedUntil = (await stored())?.accessTokenExpiresAt
+          })
+          const response = await disconnect()
+
+          // The refresh landed before the pull.
+          expect(refreshedUntil?.getTime()).toBeGreaterThan(Date.now())
+          expect(response.status).toBe(204)
+          expect(await bindings()).toEqual([])
+          expect(revoked()).toEqual(['bound'])
+        })
+      }
     }
   },
 )
