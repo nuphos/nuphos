@@ -162,9 +162,16 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(credentials.waitForExistence(timeout: 10), "No Access section")
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-computers"].exists)
         XCTAssertTrue(app.buttons["bot-details-mode"].exists, "The owner cannot see the permission mode")
+        assertModeRowIsNamedByMode(app)
         XCTAssertLessThan(app.descendants(matching: .any)["bot-details-runtime"].frame.minY, credentials.frame.minY)
         assertDesktopSections(app)
         shot("bot-details-ios-owner-aligned")
+    }
+
+    /// Desktop labels the row with the mode itself, not with "Permission mode".
+    private func assertModeRowIsNamedByMode(_ app: XCUIApplication) {
+        XCTAssertTrue(app.staticTexts["Auto Mode"].exists, "The permission row is not named by its mode")
+        XCTAssertFalse(app.staticTexts["Permission mode"].exists, "The permission row still says Permission mode")
     }
 
     /// Desktop's Bot details has no Instructions, and always has "Needs your input".
@@ -248,6 +255,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["bot-details-access-credentials"].exists, "Access should be read-only")
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-mode"].exists, "No permission mode row for a Bot you can't manage")
         XCTAssertFalse(app.buttons["bot-details-mode"].exists, "The permission mode should be read-only")
+        assertModeRowIsNamedByMode(app)
         XCTAssertTrue(app.images["Read-only"].firstMatch.exists, "A read-only row has no lock")
         XCTAssertFalse(app.buttons["bot-desktop-entry"].exists)
         assertDesktopSections(app)
