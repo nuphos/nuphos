@@ -16,6 +16,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -51,12 +52,14 @@ internal fun WakeRow(session: ChannelSession, postId: String) {
     val failed = session.wakeFailed && session.waitingPostId == postId
     if (session.wakingPostId != postId && !failed) return
     val muted = LocalMuted.current
+    // Retry wakes the computer in this screen's scope, which lives as long as the chat is shown.
+    val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxWidth().testTag("channel-wake"), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically) {
         if (failed) {
             Text(stringResource(R.string.chats_wake_failed), style = IosText.caption, color = muted)
             Text(stringResource(R.string.chat_retry), style = IosText.caption, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { session.retryBoxWake() }.testTag("channel-wake-retry"))
+                modifier = Modifier.clickable { session.retryBoxWake(scope) }.testTag("channel-wake-retry"))
         } else {
             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = muted)
             Text(stringResource(R.string.chats_wake_starting), style = IosText.caption, color = muted)

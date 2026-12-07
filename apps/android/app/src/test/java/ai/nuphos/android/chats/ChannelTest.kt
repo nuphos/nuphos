@@ -287,7 +287,7 @@ class ChannelTest {
         assertEquals("client-1", session.waitingPostId); assertEquals(listOf("client-1"), session.sending.map { it.id })
         assertTrue(transport.posts.isEmpty())
         transport.onlineAfter = transport.statusChecks.size
-        session.retryBoxWake()
+        session.retryBoxWake(this)
         assertFalse(session.wakeFailed); assertEquals("client-1", session.wakingPostId)
         testScheduler.advanceUntilIdle()
         assertEquals("local_rt" to true, transport.statusChecks[46])
@@ -314,6 +314,35 @@ class ChannelTest {
         testScheduler.advanceUntilIdle()
         assertEquals(1, transport.statusChecks.size)
         assertTrue(session.wakeFailed); assertTrue(transport.posts.isEmpty())
+    }
+
+    @Test fun aFailedWakeLeftAndOpenedAgainRetriesInTheNewScreen() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val composer = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        session.send(ComposerSubmission("Ship it"), "me", "Me", null, composer, waking = ChannelSession.BoxWake("local_rt")) { "client-1" }
+        testScheduler.advanceUntilIdle()
+        assertTrue(session.wakeFailed)
+        // Left: the composer's scope ends while the post is held with Retry over it.
+        composer.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        // A Retry from the gone screen starts nothing and leaves Retry as it was, never "Starting computer…" for good.
+        session.retryBoxWake(composer)
+        assertTrue(session.wakeFailed); assertNull(session.wakingPostId)
+        // Opened again: Retry runs in the new screen's scope, and the post goes out once the computer is up.
+        val screen = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        transport.onlineAfter = transport.statusChecks.size
+        session.retryBoxWake(screen)
+        assertEquals("client-1", session.wakingPostId)
+        testScheduler.advanceUntilIdle()
+        assertEquals("client-1", transport.posts.single().second)
+        assertNull(session.wakingPostId); assertNull(session.waitingPostId); assertFalse(session.wakeFailed)
+        assertTrue(session.sending.isEmpty())
+        // The chat is usable again.
+        assertTrue(session.send(ComposerSubmission("Next"), "me", "Me", null, screen) { "client-2" })
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("client-1", "client-2"), transport.posts.map { it.second })
+        screen.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
     }
 
     @Test fun leavingWhileTheComputerWakesNeverPostsLater() = runTest {

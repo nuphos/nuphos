@@ -150,11 +150,14 @@ class BotWakeFixtureDeviceTest {
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
     }
 
+    /** Whether the chat is on screen; off, it is left as the Back button leaves it, and the store keeps its session. */
+    private val shown = androidx.compose.runtime.mutableStateOf(true)
+
     private fun render() {
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
+                    if (shown.value) ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
                 }
             }
         }
@@ -208,6 +211,29 @@ class BotWakeFixtureDeviceTest {
         compose.waitUntil(10_000) { posts.isNotEmpty() }
         compose.waitUntil(10_000) { !tagged("channel-wake") }
         assertTrue("Retry wakes it again", checks[4])
+    }
+
+    @Test fun aFailedWakeLeftAndOpenedAgainStillRetries() {
+        render()
+        compose.waitUntil(10_000) { has("Paused") }
+        send("Ship the release notes")
+        compose.waitUntil(10_000) { has("Couldn’t wake the computer.") }
+        // Left with the post held, then opened again: the same chat, Retry still over the post.
+        compose.runOnIdle { shown.value = false }
+        compose.waitUntil(5_000) { !has("Couldn’t wake the computer.") }
+        compose.runOnIdle { shown.value = true }
+        compose.waitUntil(10_000) { has("Couldn’t wake the computer.") }
+        capture("5-returned")
+        onlineAfter = checks.size
+        compose.onNodeWithTag("channel-wake-retry").performClick()
+        compose.waitUntil(10_000) { posts.isNotEmpty() }
+        compose.waitUntil(10_000) { !tagged("channel-wake") }
+        assertEquals(1, posts.size)
+        // The chat is usable again.
+        compose.onNodeWithContentDescription("Send").assertExists()
+        send("And the changelog")
+        compose.waitUntil(10_000) { posts.size == 2 }
+        capture("6-retried")
     }
 
     private fun capture(name: String) {

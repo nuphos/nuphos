@@ -17,6 +17,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ai.nuphos.android.data.AgentChatApi
 import ai.nuphos.android.data.AttachmentTransfers
@@ -220,8 +221,12 @@ class ChannelSession(
     /** The post held until its computer is up; it goes out once it is, and only one is held at a time. */
     var waitingPostId by mutableStateOf<String?>(null)
         private set
+    /**
+     * The held post. It keeps no scope: the wake, and the post after it, run in the scope of whoever starts them, so a
+     * Retry after the chat was left and opened again runs in the screen that shows it, never in the gone composer's.
+     */
     private class Waiting(val id: String, val text: String, val reply: ChannelReply?, val submission: ComposerSubmission, val box: BoxWake,
-        val scope: kotlinx.coroutines.CoroutineScope, val allowed: () -> Boolean, val posted: () -> Unit)
+        val allowed: () -> Boolean, val posted: () -> Unit)
     private var waiting: Waiting? = null
 
     /**
@@ -248,9 +253,9 @@ class ChannelSession(
         lastSubmittedKey = "post.$id"
         sendError = null
         if (waking != null) {
-            waiting = Waiting(id, text, reply, submission, waking, scope, allowed, posted)
+            waiting = Waiting(id, text, reply, submission, waking, allowed, posted)
             waitingPostId = id
-            retryBoxWake()
+            retryBoxWake(scope)
         } else submit(id, text, reply, submission, scope, allowed, posted)
         return true
     }
@@ -297,13 +302,14 @@ class ChannelSession(
     /**
      * Wakes the held post's computer and sends the post once it is up, as iOS (ChannelSession.swift:313-347):
      * the first check wakes it, then it is asked every [wakeCheckMs] up to [wakeChecks] times, about 90 s.
+     * It runs in [scope], the screen's that asks: an ended scope starts nothing and leaves Retry as it was.
      */
-    fun retryBoxWake() {
+    fun retryBoxWake(scope: kotlinx.coroutines.CoroutineScope) {
         val post = waiting ?: return
-        if (wakingPostId != null) return
+        if (wakingPostId != null || !scope.isActive) return
         wakingPostId = post.id
         wakeFailed = false
-        post.scope.launch {
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.ATOMIC) {
             try {
                 val up = try { transport.runtimeOnline(post.box.runtimeId, wake = true) }
                     // A waking computer can still report offline until its runtime reconnects.
@@ -321,7 +327,7 @@ class ChannelSession(
                 waiting = null
                 waitingPostId = null
                 if (!post.allowed() || readOnly) { drop(post.id); return@launch }
-                submit(post.id, post.text, post.reply, post.submission, post.scope, post.allowed, post.posted)
+                submit(post.id, post.text, post.reply, post.submission, scope, post.allowed, post.posted)
             } catch (e: CancellationException) {
                 // Left the chat: the held post is never sent later.
                 wakingPostId = null
