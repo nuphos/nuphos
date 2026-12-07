@@ -180,7 +180,7 @@ export function RuntimeSelector({
     ? clsx(fieldClass, 'flex h-9 min-w-0 items-center gap-1.5 overflow-hidden')
     : clsx(
         hero ? 'h-8 px-2.5' : 'h-7 px-2',
-        'flex min-w-0 max-w-fit grow basis-24 items-center gap-1.5 overflow-hidden rounded-full text-[12px] text-secondary @[770px]:shrink-[8]',
+        'flex min-w-0 max-w-fit grow basis-24 items-center gap-1.5 overflow-hidden rounded-full text-[12px] text-secondary',
       )
 
   return (

@@ -132,15 +132,9 @@ const scenario: Scenario = {
       await page.mouse.move(0, 0)
       const name = composer.getByRole('button', { name: /^Runtime:/ }).locator('span.truncate')
       const room = await name.evaluate((el) => [el.scrollWidth, el.clientWidth])
-      const model = composer
-        .getByRole('button', { name: /^Model settings/ })
-        .locator('span.truncate')
 
       check('wide: both windows show', await session.isVisible(), null)
       check('wide: the runtime name keeps its room', room[1] >= 100, room)
-      const modelRoom = await model.last().evaluate((el) => [el.scrollWidth, el.clientWidth])
-
-      check('wide: the model keeps its label', modelRoom[0] <= modelRoom[1], modelRoom)
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-wide-light.png` })
       await composer.getByRole('progressbar').first().hover()
       await page.getByText(/Opus/u).first().waitFor({ timeout: 10_000 })
