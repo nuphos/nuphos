@@ -1,0 +1,126 @@
+import Foundation
+import Testing
+@testable import nuphos_ios
+
+enum VisualizeTests {
+    @Test static func run() {
+        runsOnlyWhatItShould()
+        clampsHeight()
+        acceptsOnlyShortPromptsAndWebLinks()
+        putsTheCspFirstInEveryShapeOfDocument()
+        cannotHideTheHeadInACommentOrScript()
+        gatesActionsOnRealTaps()
+        splitsFinishedPagesOutOfAReply()
+        keepsUnfinishedOrOtherFencesAsCode()
+        print("Visualize passed")
+    }
+
+    private static func runsOnlyWhatItShould() {
+        #expect(Visualize.runs(language: "nuphos-visualize", code: "<p>x</p>"))
+        #expect(Visualize.runs(language: "Visualize extra", code: "<p>x</p>"))
+        #expect(!Visualize.runs(language: "html", code: "<p>x</p>"))
+        #expect(!Visualize.runs(language: nil, code: "<p>x</p>"))
+        #expect(!Visualize.runs(language: "visualize", code: " \n"))
+        #expect(!Visualize.runs(language: "visualize", code: String(repeating: "x", count: Visualize.htmlMax + 1)))
+    }
+
+    private static func clampsHeight() {
+        #expect(Visualize.clampHeight(1) == Visualize.minHeight)
+        #expect(Visualize.clampHeight(300) == 300)
+        #expect(Visualize.clampHeight(5000) == Visualize.maxHeight)
+    }
+
+    private static func acceptsOnlyShortPromptsAndWebLinks() {
+        #expect(Visualize.acceptPrompt("  Break it down ") == "Break it down")
+        #expect(Visualize.acceptPrompt("   ") == nil)
+        #expect(Visualize.acceptPrompt(nil) == nil)
+        #expect(Visualize.acceptPrompt(String(repeating: "a", count: Visualize.promptMax + 1)) == nil)
+        #expect(Visualize.acceptLink("https://example.com/a")?.absoluteString == "https://example.com/a")
+        #expect(Visualize.acceptLink("mailto:a@example.com") != nil)
+        #expect(Visualize.acceptLink("javascript:alert(1)") == nil)
+        #expect(Visualize.acceptLink("file:///etc/passwd") == nil)
+        #expect(Visualize.acceptLink("x https://example.com") == nil)
+        #expect(Visualize.acceptLink("https://example.com/" + String(repeating: "a", count: Visualize.linkMax)) == nil)
+    }
+
+    private static func putsTheCspFirstInEveryShapeOfDocument() {
+        for page in [
+            "<p>MARK</p>",
+            "<!doctype html><p>MARK</p>",
+            "<html><body>MARK</body></html>",
+            "<!DOCTYPE html><html><head></head><body>MARK</body></html>",
+            "<html><head><title>t</title></head><body>MARK</body></html>",
+        ] {
+            let document = Visualize.document(page, dark: false)
+            let csp = document.range(of: "Content-Security-Policy")
+            let mark = document.range(of: "MARK")
+            #expect(csp != nil && mark != nil && csp!.lowerBound < mark!.lowerBound, Comment(rawValue: page))
+            #expect(document.components(separatedBy: "Content-Security-Policy").count == 2, Comment(rawValue: page))
+        }
+        #expect(Visualize.document("<p>x</p>", dark: true).contains("x-dns-prefetch-control"))
+    }
+
+    private static func cannotHideTheHeadInACommentOrScript() {
+        for page in [
+            "<!--<head>--><script>fetch('/x')</script>",
+            "<script>var s='<head>';fetch('/x')</script>",
+        ] {
+            let document = Visualize.document(page, dark: false)
+            let csp = document.range(of: "Content-Security-Policy")!.lowerBound
+            #expect(csp < document.range(of: "fetch('/x')")!.lowerBound, Comment(rawValue: page))
+        }
+    }
+
+    private final class Clock { var ms = 0 }
+
+    private static func gatesActionsOnRealTaps() {
+        let clock = Clock()
+        var gate = TapGate(now: { clock.ms })
+        let taken1 = gate.take()
+        #expect(!taken1, "no tap")
+        gate.tap()
+        let taken2 = gate.take()
+        #expect(taken2, "a tap allows one action")
+        let taken3 = gate.take()
+        #expect(!taken3, "the tap is spent")
+        clock.ms += 2000
+        gate.tap()
+        clock.ms += 1600
+        let taken4 = gate.take()
+        #expect(!taken4, "a stale tap")
+        clock.ms += 10
+        gate.tap()
+        let taken5 = gate.take()
+        #expect(taken5)
+        clock.ms += 100
+        gate.tap()
+        let taken6 = gate.take()
+        #expect(!taken6, "too soon after the last action")
+        clock.ms += 1000
+        gate.tap()
+        let taken7 = gate.take()
+        #expect(taken7)
+    }
+
+    private static func splitsFinishedPagesOutOfAReply() {
+        let page = "<button onclick=\"nuphos.sendPrompt('Go')\">Go</button>"
+        let text = "Here.\n\n```nuphos-visualize\n\(page)\n```\n\nDone."
+        let segments = MarkdownImages.segments(of: text, visualize: true)
+        #expect(segments == [.markdown("Here.\n"), .visualize(page), .markdown("\nDone.")], "got \(segments)")
+        #expect(MarkdownImages.segments(of: "```visualize\n\(page)\n```", visualize: true) == [.visualize(page)])
+    }
+
+    private static func keepsUnfinishedOrOtherFencesAsCode() {
+        let page = "<p>x</p>"
+        for (text, visualize) in [
+            ("```nuphos-visualize\n\(page)\n```", false),
+            ("Hi\n```nuphos-visualize\n\(page)", true),
+            ("```html\n\(page)\n```", true),
+            ("```visualize\n\n```", true),
+            ("```visualize\n" + String(repeating: "x", count: Visualize.htmlMax + 1) + "\n```", true),
+            ("    ```visualize\n\(page)\n```", true),
+        ] {
+            #expect(MarkdownImages.segments(of: text, visualize: visualize) == [.markdown(text)], Comment(rawValue: text))
+        }
+    }
+}
