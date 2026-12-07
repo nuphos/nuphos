@@ -345,8 +345,8 @@ enum PermissionMode: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .auto: "Auto Mode"
-        case .bypass: "Full Access"
+        case .auto: String(localized: "Auto Mode")
+        case .bypass: String(localized: "Full Access")
         }
     }
 

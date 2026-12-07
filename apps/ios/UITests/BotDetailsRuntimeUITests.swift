@@ -4,7 +4,7 @@ import XCTest
 final class BotDetailsRuntimeUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    private func launch(owner: Bool, textSize: String? = nil, botRead adjust: (inout [String: Any]) -> Void = { _ in },
+    private func launch(owner: Bool, textSize: String? = nil, language: String? = nil, botRead adjust: (inout [String: Any]) -> Void = { _ in },
                         responses extra: (inout [String: Any]) throws -> Void = { _ in }) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
@@ -55,6 +55,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
             + (textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
+            + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch
@@ -166,6 +167,15 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertLessThan(app.descendants(matching: .any)["bot-details-runtime"].frame.minY, credentials.frame.minY)
         assertDesktopSections(app)
         shot("bot-details-ios-owner-aligned")
+    }
+
+    /// The mode name is translated, as on Desktop.
+    func testPermissionRowIsLocalized() throws {
+        let app = try launch(owner: true, language: "zh-Hant", responses: quota(used: 38))
+        openDetails(app)
+        XCTAssertTrue(app.staticTexts["自動模式"].waitForExistence(timeout: 15), "The permission mode is not localized")
+        XCTAssertFalse(app.staticTexts["Auto Mode"].exists)
+        shot("bot-details-ios-owner-zh-hant")
     }
 
     /// Desktop labels the row with the mode itself, not with "Permission mode".
