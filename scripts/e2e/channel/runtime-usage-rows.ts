@@ -1,5 +1,6 @@
 // #6248: the runtime menu, the composer chip and Bot details show a runtime's 5-hour and weekly
 // usage on a line each. A made-up computer reports six agents' usage to the real backend and Desktop.
+import { openBotChat } from '../channel-quotes.ts'
 import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
 import { artifacts } from '../processes.ts'
 import { newTask, pickInRow, setBotDetails } from '../ui.ts'
@@ -66,6 +67,7 @@ const scenario: Scenario = {
 
     try {
       // Bot details: the Runtime section.
+      await openBotChat(page)
       await pickRuntime(page, COMPUTER, /^Claude Code/)
       await setBotDetails(page, true)
       const details = page.getByRole('complementary', { name: 'Bot details' })
