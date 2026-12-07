@@ -144,9 +144,6 @@
     <string name="chat_upload_remove">移除附件訊息</string>
     <string name="chat_read_only_task">唯讀任務</string>
     <string name="chat_computers_and_runtimes">電腦與執行環境</string>
-    <string name="chat_always_allow_title">一律允許</string>
-    <string name="chat_always_allow_body">符合此描述的指令將直接執行，不再詢問。</string>
-    <string name="chat_allow">允許</string>
     <string name="chat_agent_fallback_title">任務</string>
     <string name="chat_memory_updated">已更新記憶</string>
     <string name="chat_reasoning_thinking">正在思考…</string>
@@ -159,6 +156,15 @@
     <string name="chat_tool_auto_prior_grant">已自動授權：先前已核准。</string>
     <string name="chat_authorization_required_reason">需要授權：%1$s</string>
     <string name="chat_authorization_required">需要授權</string>
+    <string name="chat_reasoning_thinking_seconds">思考中 %1$d 秒</string>
+    <string name="chat_reasoning_thought_seconds">思考了 %1$d 秒</string>
+    <string name="chat_tool_preparing">正在準備工具…</string>
+    <string name="chat_tool_preparing_command">正在準備指令…</string>
+    <string name="chat_tool_you_declined">你已拒絕此指令。</string>
+    <string name="chat_approval_waiting_newer">正在等待較新的請求。</string>
+    <string name="chat_tool_auto_rule">依規則自動授權：%1$s</string>
+    <string name="chat_tool_auto_judge">已自動授權：%1$s</string>
+    <string name="chat_tool_judged_safe">判定為安全</string>
     <string name="chat_show_less">收合</string>
     <string name="chat_show_more">顯示更多</string>
     <string name="chat_collapse">收合</string>
@@ -177,15 +183,6 @@
     </plurals>
     <plurals name="chat_tool_run_calls">
         <item quantity="other">· %1$d 次呼叫</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_authorization">
-        <item quantity="other">· %1$d 次呼叫 · 需要授權</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_failed">
-        <item quantity="other">· %1$d 次呼叫 · 失敗</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_running">
-        <item quantity="other">· %1$d 次呼叫 · 執行中</item>
     </plurals>
     <string name="chat_work_duration">處理了 %1$s</string>
     <string name="chat_work">已處理</string>

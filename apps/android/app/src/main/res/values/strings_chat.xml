@@ -146,9 +146,6 @@
     <string name="chat_upload_remove">Remove attachment message</string>
     <string name="chat_read_only_task">Read-only task</string>
     <string name="chat_computers_and_runtimes">Computers and runtimes</string>
-    <string name="chat_always_allow_title">Always allow</string>
-    <string name="chat_always_allow_body">Commands matching this description will run without asking.</string>
-    <string name="chat_allow">Allow</string>
     <string name="chat_agent_fallback_title">Task</string>
     <string name="chat_memory_updated">Memory updated</string>
     <string name="chat_reasoning_thinking">Thinking…</string>
@@ -161,6 +158,15 @@
     <string name="chat_tool_auto_prior_grant">Auto-authorized: previously approved.</string>
     <string name="chat_authorization_required_reason">Authorization required — %1$s</string>
     <string name="chat_authorization_required">Authorization required</string>
+    <string name="chat_reasoning_thinking_seconds">Thinking %1$ds</string>
+    <string name="chat_reasoning_thought_seconds">Thought for %1$ds</string>
+    <string name="chat_tool_preparing">Preparing tool…</string>
+    <string name="chat_tool_preparing_command">Preparing command…</string>
+    <string name="chat_tool_you_declined">You declined this command.</string>
+    <string name="chat_approval_waiting_newer">Waiting on a newer request.</string>
+    <string name="chat_tool_auto_rule">Auto-authorized by rule: %1$s</string>
+    <string name="chat_tool_auto_judge">Auto-authorized: %1$s</string>
+    <string name="chat_tool_judged_safe">judged safe</string>
     <string name="chat_show_less">Show less</string>
     <string name="chat_show_more">Show more</string>
     <string name="chat_collapse">Collapse</string>
@@ -179,20 +185,8 @@
         <item quantity="other">waiting for %1$d more</item>
     </plurals>
     <plurals name="chat_tool_run_calls">
-        <item quantity="one">· %1$d calls</item>
+        <item quantity="one">· %1$d call</item>
         <item quantity="other">· %1$d calls</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_authorization">
-        <item quantity="one">· %1$d calls · Authorization required</item>
-        <item quantity="other">· %1$d calls · Authorization required</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_failed">
-        <item quantity="one">· %1$d calls · Failed</item>
-        <item quantity="other">· %1$d calls · Failed</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_running">
-        <item quantity="one">· %1$d calls · Running</item>
-        <item quantity="other">· %1$d calls · Running</item>
     </plurals>
     <string name="chat_work_duration">Worked for %1$s</string>
     <string name="chat_work">Worked</string>

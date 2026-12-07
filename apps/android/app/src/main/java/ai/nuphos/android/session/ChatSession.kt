@@ -745,12 +745,12 @@ class ChatSession(
         startTurn(TurnOptions(streamId = newId(), resumeReason = if (reply) "runtime-reply" else null, permissionMode = if (wasEmpty) permissionMode.raw else null, initialSessionConfig = if (wasEmpty) initialModelPick else null))
     }
 
-    enum class ApprovalDecision { Once, Session, Always, Deny }
+    /** iOS `ApprovalDecision`: a call is approved once or denied. */
+    enum class ApprovalDecision { Once, Deny }
 
-    fun decide(toolCallId: String, decision: ApprovalDecision, alwaysRule: String = "") {
+    fun decide(toolCallId: String, decision: ApprovalDecision) {
         observationClock = RuntimeObservation.now()
-        val createsPolicy = decision == ApprovalDecision.Session || decision == ApprovalDecision.Always
-        if (!permissions.writable || (createsPolicy && !canManage) || (isNative && !canReply) || submissionPending) return
+        if (!permissions.writable || (isNative && !canReply) || submissionPending) return
         val found = findTool(toolCallId) ?: return
         val (mi, pi, part) = found
         if (part.state != ChatPart.Tool.State.ApprovalRequested) return
@@ -765,16 +765,11 @@ class ChatSession(
         error = null
         scope.launch {
             try {
-                if (!permissions.writable || (createsPolicy && !canManage)) {
+                if (!permissions.writable) {
                     submissionPending = false
                     replySubmissionPending = false
                     replaceTool(mi, pi, part)
                     return@launch
-                }
-                when (decision) {
-                    ApprovalDecision.Session -> part.command?.let { AgentChatApi.approveForSession(token, sessionId, it) }
-                    ApprovalDecision.Always -> AgentChatApi.createPolicyRule(token, alwaysRule)
-                    else -> Unit
                 }
                 startTurn(TurnOptions(streamId = newId(), continueAfterInterruption = true, resumeReason = "approval-decision"))
             } catch (e: Exception) {
