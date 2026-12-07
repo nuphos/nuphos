@@ -5,9 +5,9 @@ import { pipeline } from 'node:stream/promises'
 
 import { BrowserWindow, dialog } from 'electron'
 
-import { accountSignal, signedIn, stillCurrent } from '../account-request'
+import { accountSignal, signedIn, stillCurrent } from '../account-request.ts'
 
-import { buildAtlasError } from './error'
+import { buildAtlasError } from './error.ts'
 
 import type { IpcMainInvokeEvent } from 'electron'
 

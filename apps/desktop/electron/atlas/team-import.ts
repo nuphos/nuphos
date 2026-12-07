@@ -3,13 +3,13 @@ import { createReadStream } from 'node:fs'
 
 import { BrowserWindow, dialog } from 'electron'
 
-import { accountSignal, signedIn, stillCurrent } from '../account-request'
+import { accountSignal, signedIn, stillCurrent } from '../account-request.ts'
 
-import { buildAtlasError } from './error'
+import { buildAtlasError } from './error.ts'
 
 import type { AtlasTeam } from '../../src/types'
 import type { TeamImportPreview } from '../../src/types/team-migration'
-import type { SignedIn } from '../account-request'
+import type { SignedIn } from '../account-request.ts'
 import type { IpcMainInvokeEvent } from 'electron'
 
 const pending = new Map<
