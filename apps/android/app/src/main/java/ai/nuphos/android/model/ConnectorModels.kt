@@ -154,7 +154,7 @@ object ConnectorCatalog {
         ConnectorProvider("plaud", "Plaud", "plaud-accounts", oauth = true),
         form("notion", "Notion", "notion-integrations", label(), secret("token", R.string.connectors_field_integration_token, 300)),
         form("upstash", "Upstash", "upstash-accounts", label(), ConnectorField("email", R.string.connectors_field_account_email, ConnectorFieldKind.Email, max = 200), secret("apiKey", R.string.connectors_field_management_api_key, 400)),
-        form("teable", "Teable", "teable-accounts", label(), secret("token", R.string.connectors_field_personal_access_token, 512), ConnectorField("baseUrl", R.string.connectors_field_base_url, ConnectorFieldKind.Url, required = false)),
+        form("teable", "Teable", "teable-accounts", label(), secret("token", R.string.connectors_field_personal_access_token, 400), ConnectorField("baseUrl", R.string.connectors_field_base_url, ConnectorFieldKind.Url, required = false)),
         form("resend", "Resend", "resend-integrations", label(), secret("apiKey", R.string.connectors_field_api_key, 300)),
         ConnectorProvider("huawei", "Huawei Cloud"), ConnectorProvider("posthog", "PostHog"), ConnectorProvider("slack", "Slack"), ConnectorProvider("lark", "Lark"), ConnectorProvider("discord", "Discord"),
     )

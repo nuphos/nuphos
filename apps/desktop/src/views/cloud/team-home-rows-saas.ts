@@ -19,6 +19,7 @@ import type {
   SecureframeIntegration,
   SonarqubeIntegration,
   TencentAccount,
+  TeableAccount,
   UpstashAccount,
   VantaIntegration,
   VolcengineAccount,

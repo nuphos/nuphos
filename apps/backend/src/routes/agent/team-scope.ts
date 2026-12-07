@@ -234,7 +234,7 @@ function normalizeProviders<P extends string>(
   field: string,
   known: readonly P[],
 ) {
-  if (raw[field] == null) return
+  if (raw[field] == null) return undefined
 
   return normalizeStringList(raw[field], field).filter((id): id is P => known.includes(id as P))
 }

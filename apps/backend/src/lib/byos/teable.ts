@@ -1,16 +1,15 @@
 import { decryptTeableSecret } from '@/lib/byos/secrets'
+import { blockedUrlReason, pinnedFetch } from '@/lib/net/safe-outbound'
 import { teamByosBindings } from '@/models'
 
 import type { TeableAccountBinding } from '@/models'
 import type { ObjectId } from 'mongodb'
-
 
 // Teable public API (help.teable.ai/en/api-doc/token). Auth is a personal
 // access token sent as `Authorization: Bearer <token>`; no OAuth. Teable Cloud
 // serves it at app.teable.ai/api, a self-hosted instance at its own /api URL.
 export const TEABLE_CLOUD_BASE_URL = 'https://app.teable.ai/api'
 const FETCH_TIMEOUT_MS = 30_000
-const MAX_ERROR_DETAIL = 200
 
 export class TeableApiError extends Error {
   constructor(
@@ -27,17 +26,15 @@ export type TeableCredentials = {
   token: string
 }
 
-/** Blank means Teable Cloud; anything else must be an http(s) URL. */
+/** Blank means Teable Cloud; anything else must be a public http(s) URL. */
 export function resolveTeableBaseUrl(input: string | undefined): string {
   const trimmed = input?.trim()
 
   if (!trimmed) return TEABLE_CLOUD_BASE_URL
 
-  const url = new URL(trimmed)
+  const reason = blockedUrlReason(trimmed)
 
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new Error('Teable base URL must start with http:// or https://')
-  }
+  if (reason) throw new Error(`Teable base URL refused: ${reason}`)
 
   let end = trimmed.length
 
@@ -65,8 +62,10 @@ export function credentialsFromBinding(binding: TeableAccountBinding): TeableCre
   }
 }
 
+// Never reflect the upstream body: the host is team-configured, so its
+// response is not ours to relay.
 async function teableGet<T>(creds: TeableCredentials, path: string): Promise<T> {
-  const res = await fetch(`${creds.baseUrl}${path}`, {
+  const res = await pinnedFetch(`${creds.baseUrl}${path}`, {
     headers: {
       Authorization: `Bearer ${creds.token}`,
       Accept: 'application/json',
@@ -75,19 +74,8 @@ async function teableGet<T>(creds: TeableCredentials, path: string): Promise<T> 
   })
 
   if (!res.ok) {
-    let detail = `HTTP ${String(res.status)}`
-    const body = await res.text().catch(() => '')
-
-    if (body) {
-      try {
-        const parsed = JSON.parse(body) as { message?: string; error?: string }
-
-        detail = parsed.message || parsed.error || body
-      } catch {
-        detail = body
-      }
-    }
-    throw new TeableApiError(res.status, `Teable API error: ${detail.slice(0, MAX_ERROR_DETAIL)}`)
+    await res.body?.cancel()
+    throw new TeableApiError(res.status, `Teable API error: HTTP ${String(res.status)}`)
   }
 
   return res.json() as Promise<T>
@@ -103,9 +91,4 @@ export async function listTeableBases(creds: TeableCredentials): Promise<TeableB
   const body = await teableGet<TeableBase[] | null>(creds, '/base/access/all')
 
   return (Array.isArray(body) ? body : []).map(({ id, name, spaceId }) => ({ id, name, spaceId }))
-}
-
-/** Verify a token by issuing a cheap read; surfaces 401 distinctly. */
-export async function verifyTeableCredentials(creds: TeableCredentials): Promise<void> {
-  await listTeableBases(creds)
 }

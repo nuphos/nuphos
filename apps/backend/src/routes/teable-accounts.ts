@@ -9,10 +9,10 @@ import {
   credentialsFromBinding,
   listTeableBases,
   resolveTeableBaseUrl,
-  verifyTeableCredentials,
   TeableApiError,
 } from '@/lib/byos/teable'
 import { AppError } from '@/lib/errors'
+import { OutboundBlockedError } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import {
@@ -72,21 +72,20 @@ teableAccountsRoutes.post(
 
     try {
       baseUrl = resolveTeableBaseUrl(rawBaseUrl)
-    } catch {
-      throw new AppError(
-        400,
-        'invalid_teable_base_url',
-        'The Teable base URL must be an http(s) URL such as https://app.teable.ai/api.',
-      )
+    } catch (err) {
+      throw new AppError(400, 'invalid_teable_base_url', (err as Error).message)
     }
 
-    await verifyTeableCredentials({ baseUrl, token }).catch((err: unknown) => {
+    await listTeableBases({ baseUrl, token }).catch((err: unknown) => {
       if (err instanceof TeableApiError && (err.status === 401 || err.status === 403)) {
         throw new AppError(
           400,
           'invalid_teable_credentials',
           'The Teable token is invalid, expired or lacks the base|read_all permission.',
         )
+      }
+      if (err instanceof OutboundBlockedError) {
+        throw new AppError(400, 'invalid_teable_base_url', err.message)
       }
       const message = err instanceof Error ? err.message : 'unknown error'
 
@@ -166,6 +165,9 @@ accountScoped.get('/bases', requireTeableMemberAccess(), async (c) => {
           'invalid_teable_credentials',
           'The stored Teable token is no longer valid. Re-bind the account.',
         )
+      }
+      if (err instanceof OutboundBlockedError) {
+        throw new AppError(400, 'invalid_teable_base_url', err.message)
       }
       throw new AppError(502, 'teable_api_error', (err as Error).message)
     },

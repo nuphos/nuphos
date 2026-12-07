@@ -255,7 +255,7 @@ extension Connector {
             bind: .form(path: "teable-accounts", fields: [
                 .init(key: "label", title: "Label", placeholder: "Teable"),
                 .init(key: "token", title: "Personal access token", kind: .secret),
-                .init(key: "baseUrl", title: "Base URL", placeholder: "https://app.teable.ai", kind: .url, required: false),
+                .init(key: "baseUrl", title: "Base URL", placeholder: "https://app.teable.ai/api", kind: .url, required: false),
             ]),
             detailKeys: ["baseUrl"]
         ),

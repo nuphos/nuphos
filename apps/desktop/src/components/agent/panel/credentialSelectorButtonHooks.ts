@@ -16,7 +16,6 @@ import {
 } from './credentialSections'
 import {
   buildAsanaCredentialSections,
-  buildAwsCredentialSections,
   buildAzureCredentialSections,
   buildBetterStackCredentialSections,
   buildJiraCredentialSections,
@@ -45,6 +44,7 @@ import {
   buildSonarqubeCredentialSections,
   buildTeableCredentialSections,
   buildUpstashCredentialSections,
+  buildAwsCredentialSections,
 } from './credentialSectionsC'
 
 import type { CredentialSelectorControl } from './credentialSections'
