@@ -43,11 +43,6 @@ spec:
                   name: {{ include "nuphos.secretName" . }}
                   key: RUNTIME_JOIN_TOKEN
                   optional: true
-          livenessProbe:
-            exec:
-              command: [pgrep, -x, openab]
-            initialDelaySeconds: 60
-            periodSeconds: 20
           resources:
             {{- toYaml .Values.runtime.resources | nindent 12 }}
           volumeMounts:

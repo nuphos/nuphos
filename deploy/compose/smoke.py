@@ -93,7 +93,7 @@ join = compose('exec', '-T', 'backend', 'nuphos-admin', 'join-token', '--team', 
 join_token = re.search(r'nbj_[A-Za-z0-9_-]{20,}', join).group(0)
 print('PASS: nuphos-admin bootstrap signs in to its team and issues a join token', flush=True)
 
-# The runtime idles until it has a token. Keep it exported so the later
+# The runtime stays unjoined until it has a token. Keep it exported so the later
 # `compose` calls keep it set, as a `.env` entry would.
 os.environ['NUPHOS_JOIN_TOKEN'] = join_token
 compose('up', '-d', 'runtime')
@@ -111,13 +111,15 @@ def computers():
 
 def wait_for_computer(what):
     for _ in range(60):
-        if computers():
-            return
+        found = computers()
+        if found:
+            return found
         time.sleep(5)
     raise AssertionError(f'The runtime did not join as a computer {what}')
 
 
-wait_for_computer('after the token was set')
+joined = wait_for_computer('after the token was set')
+assert len(joined) == 1, joined
 print('PASS: the runtime joined the team as an online computer', flush=True)
 
 payload = b'Compose storage round trip\n'
@@ -136,7 +138,8 @@ compose('restart')
 compose('up', '-d', '--wait', '--wait-timeout', '300')
 assert api('/health/ready')['status'] == 'ok'
 assert api('/health/redis')['status'] == 'disabled'
-wait_for_computer('again after restart')
+again = wait_for_computer('again after restart')
+assert [r['id'] for r in again] == [r['id'] for r in joined], 'The runtime rejoined as a new computer'
 download = api(root + f"/file-transfers/{group['groupId']}/download")
 assert transfer(download['files'][0]['downloadUrl']) == payload
 print('PASS: sign-in, team, joined computer and stored file survive restart', flush=True)

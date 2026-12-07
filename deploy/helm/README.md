@@ -44,7 +44,7 @@ The install notes print the next steps: sign in from Desktop with
 
 The runtime pod starts `nuphos agent --join` and appears under Settings →
 Computers like any server. It listens on no port, so it has no ingress, host name
-or password; it reaches the backend at its in-cluster address. It idles until you
+or password; it reaches the backend at its in-cluster address. It stays unjoined until you
 give it a join token, created after the first team exists:
 
 ```sh

@@ -103,6 +103,10 @@ runtime keeps its own credential on the home volume, but without a token it disc
 credential and starts unjoined. Keep the home volume when redeploying: it contains the
 credential, the Claude login and workspaces.
 
+### Upgrading a console-paired runtime
+
+The runtime no longer has a domain, password or console, so `RUNTIME_DOMAIN` and `RUNTIME_PASSWORD` are replaced by `NUPHOS_API_URL` and `NUPHOS_JOIN_TOKEN`. After redeploying, the old connection stops working: remove the runtime in Settings → Computers and join it as above. Its home volume and Claude login are kept.
+
 ## Validation and scope
 
 ```sh

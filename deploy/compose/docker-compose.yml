@@ -146,7 +146,7 @@ services:
     environment:
       OPENAB_STREAM_EDIT_INTERVAL_MS: '300'
       # The runtime joins the backend as a computer (see README). Until a token is
-      # set it idles; once joined it keeps its own credential on runtime-home.
+      # set it starts unjoined; once joined it keeps its own credential on runtime-home.
       NUPHOS_API_URL: ${NUPHOS_API_URL:-http://backend:3000}
       NUPHOS_JOIN_TOKEN: ${NUPHOS_JOIN_TOKEN:-}
     volumes:

@@ -15,7 +15,7 @@ Mongo sits only on the internal `data` network, reachable by services on that ne
 
 The runtime joins your team as a computer with a one-time token, like any server (see [Connect the runtime](#connect-the-runtime)). It signs in to Claude itself, once; the login lives on its `runtime-home` volume. It publishes no port.
 
-This page covers the full stack with no dev server. `bun run dev` at the repository root reuses the same service definitions through `docker-compose.dev.yml`: it starts only `mongo`, `rustfs` and `runtime` (compose project `nuphos-dev`, with volumes separate from this stack), publishes Mongo on `127.0.0.1`, runs the backend on the host with hot reload, and starts the runtime idle: create a token in Settings → Computers and run `bun run dev:join <token>` to join it to the team. Stop one stack before starting the other, since both bind RustFS to port 9000 (`bun run dev:stop` stops the dev one). See the root README.
+This page covers the full stack with no dev server. `bun run dev` at the repository root reuses the same service definitions through `docker-compose.dev.yml`: it starts only `mongo`, `rustfs` and `runtime` (compose project `nuphos-dev`, with volumes separate from this stack), publishes Mongo on `127.0.0.1`, runs the backend on the host with hot reload, and starts the runtime unjoined: create a token in Settings → Computers and run `bun run dev:join <token>` to join it to the team. Stop one stack before starting the other, since both bind RustFS to port 9000 (`bun run dev:stop` stops the dev one). See the root README.
 
 ## Prerequisites
 
@@ -34,7 +34,7 @@ docker compose ps             # wait until rustfs and backend are healthy
 
 Without `init-env.sh`, copy `.env.example` to `.env` and fill each value with the `openssl` command noted on its line.
 
-The runtime stays idle until you join it (see [Connect the runtime](#connect-the-runtime)).
+The runtime stays unjoined until you give it a token (see [Connect the runtime](#connect-the-runtime)).
 
 To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.95-claude-code`), then run `docker compose up -d runtime`.
 
@@ -79,6 +79,10 @@ It joins as the team owner's computer. The compose runtime does this for you (se
 (`NUPHOS_API_URL=<backend-url> nuphos agent --join -`) and paste the token; see
 [the CLI README](../../apps/cli/README.md#on-a-server) for running it under systemd.
 
+## Upgrading a console-paired runtime
+
+The runtime no longer serves a console on `RUNTIME_PORT` or takes a pairing code, and `RUNTIME_PORT` is gone from `.env`. After upgrading, the old connection stops working: remove the runtime in Settings → Computers and join it as described in [Connect the runtime](#connect-the-runtime). Its volume and Claude login are kept.
+
 ## Point Nuphos Desktop at the stack
 
 Desktop accepts plain http on localhost, so no TLS or self-signed CA is needed.
@@ -113,7 +117,7 @@ The `runtime` service starts `nuphos agent --join`, so it appears under Settings
    docker compose up -d runtime
    ```
 
-   Leave the token in `.env`. The runtime saves its own credential on the `runtime-home` volume the first time and uses that on later starts; the token itself is single use. With no token set, the runtime discards that credential and idles. `NUPHOS_API_URL` defaults to `http://backend:3000`, the address the runtime reaches inside the compose network (the URL `join-token` prints is for hosts outside it).
+   Leave the token in `.env`. The runtime saves its own credential on the `runtime-home` volume the first time and uses that on later starts; the token itself is single use. With no token set, the runtime discards that credential and starts unjoined (serving its setup console on port 8080, which is not published). `NUPHOS_API_URL` defaults to `http://backend:3000`, the address the runtime reaches inside the compose network (the URL `join-token` prints is for hosts outside it).
 
 3. Sign the runtime in to Claude once, with:
 
