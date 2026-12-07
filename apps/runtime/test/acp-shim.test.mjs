@@ -24,6 +24,7 @@ rl.on('line', (line) => {
     GROK_HOME: process.env.GROK_HOME, NUPHOS_AGENT_HOME: process.env.NUPHOS_AGENT_HOME,
     XDG_DATA_HOME: process.env.XDG_DATA_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
     OPENCODE_DISABLE_AUTOUPDATE: process.env.OPENCODE_DISABLE_AUTOUPDATE,
+    OPENCODE_CONFIG_CONTENT: process.env.OPENCODE_CONFIG_CONTENT,
     DSH_HOME: process.env.DSH_HOME, OPENAB_CREDENTIALS_DIR: process.env.OPENAB_CREDENTIALS_DIR,
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
     AGENT_CLI_CREDENTIAL_STORE: process.env.AGENT_CLI_CREDENTIAL_STORE }, cwd: process.cwd() }
@@ -154,6 +155,30 @@ test('a teammate reloading the session restarts the agent in their own home, and
     assert.equal(back.env.HOME, owner.env.HOME)
     assert.notEqual(back.pid, guest.pid)
     assert.equal(children.length, 4)
+  })
+})
+
+test('OpenCode restarts when the session hides other skills, and only then', async () => {
+  await withShim('opencode', async ({ call }) => {
+    const load = (hidden) => {
+      const params = session('Be Nuphos.')
+      const env = { ...params._meta[SESSION_META].env, NUPHOS_HIDDEN_SKILLS: hidden }
+      return call('session/load', {
+        ...params,
+        sessionId: 's1',
+        _meta: { [SESSION_META]: { ...params._meta[SESSION_META], env } },
+      })
+    }
+    await call('initialize', { protocolVersion: 1 })
+    const first = (await load('aws')).result.seen
+    const again = (await load('aws')).result.seen
+    const other = (await load('jira')).result.seen
+    const denied = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission?.skill
+
+    assert.deepEqual(denied(first), { aws: 'deny' })
+    assert.deepEqual(denied(other), { jira: 'deny' })
+    assert.equal(again.pid, first.pid)
+    assert.notEqual(other.pid, first.pid)
   })
 })
 

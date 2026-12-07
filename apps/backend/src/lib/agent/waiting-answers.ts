@@ -127,3 +127,15 @@ export function waitingNote(waiting: Pick<WaitingAnswer, 'cause' | 'resetsAt'>, 
 
   return `Answered · waiting for ${agent} (${why})`
 }
+
+/**
+ * The line each answered card shows, for the answers still waiting. One being
+ * delivered waits for nothing: its turn has it (deliver-waiting-answers.ts).
+ */
+export function waitingNotes(waitingAnswers: unknown, runtimeLabel: unknown) {
+  const agent = (typeof runtimeLabel === 'string' && runtimeLabel) || 'the agent'
+
+  return (Array.isArray(waitingAnswers) ? (waitingAnswers as WaitingAnswer[]) : [])
+    .filter((waiting) => !waiting.deliveringAt)
+    .map((waiting) => ({ requestId: waiting.requestId, note: waitingNote(waiting, agent) }))
+}

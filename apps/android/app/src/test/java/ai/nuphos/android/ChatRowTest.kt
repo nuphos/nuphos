@@ -42,36 +42,64 @@ class ChatRowTest {
         assertTrue(sent.none { it is ChatRow.Failed })
     }
 
+    /** iOS `ChatRow.assistantRows`: one fold per turn, narration included, ending at the answer. */
     @Test
-    fun separateWorkGroupsHaveUniqueStableKeysAndPreserveHistory() {
+    fun aFinishedTurnFoldsIntoOneWorkGroupWithAStableKey() {
         val rows = ChatRow.rows(listOf(message()))
         assertEquals("LazyColumn keys must be unique", rows.size, rows.map { it.id }.distinct().size)
-        val groups = rows.filterIsInstance<ChatRow.Work>()
-        assertEquals(2, groups.size)
-        assertEquals(listOf("first", "second"), groups.flatMap { group ->
-            group.rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId }
-        })
-        assertEquals(listOf("Intermediate result", "Final result"), rows.filterIsInstance<ChatRow.AssistantText>().map { it.text })
+        val work = rows.filterIsInstance<ChatRow.Work>().single()
+        assertEquals(listOf("first", "second"), work.rows.filterIsInstance<ChatRow.ToolRun>()
+            .flatMap { run -> run.rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId } })
+        assertEquals(listOf("Intermediate result"), work.rows.filterIsInstance<ChatRow.AssistantText>().map { it.text })
+        assertEquals(listOf("Final result"), rows.filterIsInstance<ChatRow.AssistantText>().map { it.text })
         val streamedTextUpdate = message().copy(parts = message().parts.dropLast(1) + ChatPart.Text(text = "Final result updated"))
-        assertEquals(groups.map { it.id }, ChatRow.rows(listOf(streamedTextUpdate)).filterIsInstance<ChatRow.Work>().map { it.id })
+        assertEquals(work.id, ChatRow.rows(listOf(streamedTextUpdate)).filterIsInstance<ChatRow.Work>().single().id)
+    }
+
+    /** A single step is not folded: the fold needs two steps, and narration is not one. */
+    @Test
+    fun oneStepIsNotFolded() {
+        val parts = listOf(tool("only"), ChatPart.Text(text = "Narration"), ChatPart.Text(text = "Final"))
+        val rows = ChatRow.rows(listOf(ChatMessage(id = "one", parts = parts)))
+        assertTrue(rows.none { it is ChatRow.Work })
+        assertEquals("only", rows.filterIsInstance<ChatRow.ToolRun>().single().rows.filterIsInstance<ChatRow.Tool>().single().part.toolCallId)
+    }
+
+    /** A cut-short turn folds up to its notice; a failed call no longer keeps the turn unfolded. */
+    @Test
+    fun interruptedAndFailedTurnsFoldLikeIos() {
+        val failed = tool("b").copy(state = ChatPart.Tool.State.OutputError)
+        val interruption = ChatPart.Other(JsonValue.parse("""{"type":"turn-interrupted","id":"x","reason":"error","message":"Runtime lost"}""")!!)
+        val rows = ChatRow.rows(listOf(ChatMessage(id = "cut", parts = listOf(tool("a"), ChatPart.Text(text = "Mid"), failed,
+            ChatPart.Text(text = "Partial answer"), interruption))))
+        val work = rows.filterIsInstance<ChatRow.Work>().single()
+        assertEquals(2, work.rows.sumOf { ChatRow.workSteps(it) })
+        assertEquals(listOf("Partial answer"), rows.filterIsInstance<ChatRow.AssistantText>().map { it.text })
+        assertTrue(rows.indexOfFirst { it is ChatRow.Hint } > rows.indexOfFirst { it is ChatRow.AssistantText })
+        val stopped = ChatRow.rows(listOf(ChatMessage(id = "stopped", parts = listOf(tool("a"), tool("b")), stoppedByUser = true)))
+        assertEquals(1, stopped.count { it is ChatRow.Work })
     }
 
     @Test
     fun liveWorkRemainsVisibleUntilTheTurnFinishes() {
         val rows = ChatRow.rows(listOf(message()), isStreaming = true)
         assertTrue(rows.none { it is ChatRow.Work })
-        assertEquals(2, rows.filterIsInstance<ChatRow.Tool>().size)
+        assertEquals(2, rows.filterIsInstance<ChatRow.ToolRun>().size)
+        assertTrue(rows.filterIsInstance<ChatRow.ToolRun>().none { it.live })
         assertTrue(rows.any { it is ChatRow.Activity })
     }
     @Test fun adjacentCallsKeepChronologyNamesAndStableRunKey() {
-        val parts = listOf(ChatPart.Reasoning(text = "Before"), tool("one"), ChatPart.Reasoning(text = "Between"), tool("two"))
+        val running = tool("two").copy(state = ChatPart.Tool.State.InputAvailable)
+        val parts = listOf(ChatPart.Reasoning(text = "Before"), tool("one"), ChatPart.Reasoning(text = "Between"), running)
         val message = ChatMessage(id = "run", parts = parts)
-        val single = ChatRow.rows(listOf(message.copy(parts = parts.take(2))), isStreaming = true).filterIsInstance<ChatRow.Tool>().single()
+        val single = ChatRow.rows(listOf(message.copy(parts = parts.take(2))), isStreaming = true).filterIsInstance<ChatRow.ToolRun>().single()
         val grouped = ChatRow.rows(listOf(message), isStreaming = true).filterIsInstance<ChatRow.ToolRun>().single()
         assertEquals(single.id, grouped.id)
         assertEquals(listOf("one", "two"), grouped.rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId })
         assertEquals(listOf("Between"), grouped.rows.filterIsInstance<ChatRow.Reasoning>().map { it.part.text })
         assertTrue(grouped.live)
+        val finishedCalls = message.copy(parts = parts.dropLast(1) + tool("two"))
+        assertTrue(ChatRow.rows(listOf(finishedCalls), isStreaming = true).filterIsInstance<ChatRow.ToolRun>().single().let { !it.live })
         val updated = message.copy(parts = parts.dropLast(1) + tool("two").copy(state = ChatPart.Tool.State.OutputError))
         assertEquals(grouped.id, ChatRow.rows(listOf(updated), isStreaming = true).filterIsInstance<ChatRow.ToolRun>().single().id)
         assertEquals(grouped.id, ChatRow.rows(listOf(message)).filterIsInstance<ChatRow.ToolRun>().single().id)
@@ -83,9 +111,33 @@ class ChatRowTest {
         val parts = listOf(tool("a"), tool("b"), ChatPart.Text(text = "Narration"),
             tool("c"), question, tool("d"), plan, tool("e"), tool("f"))
         val rows = ChatRow.rows(listOf(ChatMessage(id = "boundaries", parts = parts)), isStreaming = true)
-        assertEquals(2, rows.filterIsInstance<ChatRow.ToolRun>().size)
+        // iOS `ToolRuns.segments`: a single plain call is a run too.
+        assertEquals(listOf(listOf("a", "b"), listOf("c"), listOf("d"), listOf("e", "f")), rows.filterIsInstance<ChatRow.ToolRun>()
+            .map { run -> run.rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId } })
         assertTrue(rows.any { it is ChatRow.AssistantText && it.text == "Narration" })
-        assertEquals(listOf("c", "question", "d", "plan"), rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId })
+        assertEquals(listOf("question", "plan"), rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId })
+    }
+
+    /** iOS `ToolLineRow.label` and `ReasoningText.headline`. */
+    @Test fun lineLabelsMatchIos() {
+        assertEquals("ls -la /tmp", ChatRow.toolLineLabel("ls   -la\n /tmp"))
+        assertEquals("a".repeat(95) + "…", ChatRow.toolLineLabel("a".repeat(120)))
+        assertEquals("Checking the pods", ai.nuphos.android.model.ReasoningText.headline("\n## **Checking** the pods\nmore"))
+        assertEquals("read file_name", ai.nuphos.android.model.ReasoningText.headline("read `file_name`"))
+        assertEquals(null, ai.nuphos.android.model.ReasoningText.headline("  \n "))
+    }
+
+    @Test fun anIntegrationQuestionNamedByALabelStaysItsOwnRow() {
+        val ask = tool("ask").copy(toolName = "Request user decision", input = JsonValue.Obj(mapOf(
+            "category" to JsonValue.Str("integration"), "question" to JsonValue.Str("Connect Trello?"),
+            "providers" to JsonValue.Arr(listOf(JsonValue.Str("trello"))))))
+        assertEquals(ChatPart.Tool.Kind.Question, ask.kind)
+        assertEquals(listOf("trello"), ask.integrationProviders)
+        val rows = ChatRow.rows(listOf(ChatMessage(id = "labelled", parts = listOf(tool("a"), tool("b"), ask, tool("c"), tool("d")))), isStreaming = true)
+        // Grouped with the calls around it, the question would hide in a collapsed run.
+        assertEquals(listOf("a", "b"), rows.filterIsInstance<ChatRow.ToolRun>().first().rows.filterIsInstance<ChatRow.Tool>().map { it.part.toolCallId })
+        assertTrue(rows.any { it is ChatRow.Tool && it.part.toolCallId == "ask" })
+        assertTrue(rows.filterIsInstance<ChatRow.ToolRun>().none { run -> run.rows.any { it is ChatRow.Tool && it.part.toolCallId == "ask" } })
     }
 
     /** The desktop's label: the duration as `2m 37s`, no step count, and `Worked` with no duration. */
@@ -103,8 +155,8 @@ class ChatRowTest {
         val parts = listOf(tool("a"), ChatPart.Reasoning(text = "Between"), tool("b"), ChatPart.Text(text = "Final"))
         val finished = ChatRow.rows(listOf(ChatMessage(id = "complete", parts = parts)))
         val work = finished.filterIsInstance<ChatRow.Work>().single()
-        assertEquals(3, work.rows.size)
-        assertEquals(1, ChatRow.toolRuns(work.rows, live = false).filterIsInstance<ChatRow.ToolRun>().size)
+        assertEquals(3, work.rows.filterIsInstance<ChatRow.ToolRun>().single().rows.size)
+        assertEquals(2, work.rows.sumOf { ChatRow.workSteps(it) })
         assertEquals("Final", finished.filterIsInstance<ChatRow.AssistantText>().single().text)
         val pending = parts.take(2) + tool("b").copy(state = ChatPart.Tool.State.ApprovalRequested) + parts.last()
         val row = ChatRow.rows(listOf(ChatMessage(id = "pending", parts = pending))).filterIsInstance<ChatRow.ToolRun>().single()
@@ -130,9 +182,10 @@ class ChatRowTest {
         frame("""{"type":"text-delta","id":"final","delta":"Final narration"}""")
         frame("""{"type":"text-end","id":"final"}""")
         val finished = ChatRow.rows(listOf(reducer.message))
-        assertTrue(finished.none { it is ChatRow.Work })
+        // As on iOS, a failed call folds with the rest of the finished turn.
+        val work = finished.filterIsInstance<ChatRow.Work>().single()
         assertEquals("Final narration", finished.filterIsInstance<ChatRow.AssistantText>().single().text)
-        val history = finished.filterIsInstance<ChatRow.ToolRun>().single()
+        val history = work.rows.filterIsInstance<ChatRow.ToolRun>().single()
         assertEquals(liveFailure.id, history.id)
         assertEquals(pending.id, history.id)
         assertEquals(ChatPart.Tool.State.OutputError, history.rows.filterIsInstance<ChatRow.Tool>().last().part.state)

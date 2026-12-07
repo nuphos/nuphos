@@ -274,19 +274,6 @@ class RuntimeSessionRegressionTest {
         assertFalse(session.send("duplicate"))
     }
 
-    @Test fun nonOwnerCannotCreateSessionOrAlwaysApprovalPolicies() {
-        Dispatchers.setMain(StandardTestDispatcher())
-        for (decision in listOf(ChatSession.ApprovalDecision.Session, ChatSession.ApprovalDecision.Always)) {
-            val session = ChatSession.fresh("fixture", "team")
-            metadata(session, AgentConversationDetail(agentRuntime = "openab", isOwner = false, canRespondToRun = true, runtimeState = waitingSnapshot()))
-            state(session, "messages", listOf(ChatMessage(id = "assistant", role = ChatMessage.Role.Assistant, parts = listOf(waitingTool()))))
-            assertTrue(session.canReply)
-            session.decide("call", decision, "fixture rule")
-            assertEquals(ChatPart.Tool.State.ApprovalRequested, (session.messages.single().parts.single() as ChatPart.Tool).state)
-            assertTrue(session.canReply)
-        }
-    }
-
     @Test fun nativeSteeringCanEnqueueWhileOriginalSubmissionRemainsPending() {
         Dispatchers.setMain(StandardTestDispatcher())
         var controlCalls = 0

@@ -216,25 +216,48 @@ fun ChannelScreen(
         store.creationRuntimes, store.agentDevices)
     var detailsOpen by remember(session.channelId) { mutableStateOf(false) }
     // The Bot's own agent list: from its details, or from the offline strip, as on its Task screen.
-    var switching by remember(bot) { mutableStateOf(false) }
+    var switchingBot by remember(bot) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
+    // One of your Bots tapped among a group chat's members: its details open over the chat once the members
+    // have gone, as iOS (ChannelView.swift:87-90, 216-221).
+    var memberBotId by remember(session.channelId) { mutableStateOf<String?>(null) }
+    val memberBot = remember(store, memberBotId) {
+        memberBotId?.let { id ->
+            store.session(id, session.agents.firstOrNull { it.sessionId == id }?.title.orEmpty())
+                .also { s -> store.botRow(id)?.let(s::seedFromListRow) }
+        }
+    }
+    LaunchedEffect(memberBot) { if (memberBot?.needsLoad == true) memberBot.load() }
     var showMembers by remember(session.channelId) { mutableStateOf(false) }
     val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) } }
     val leftNotice = stringResource(R.string.chats_members_left, session.title)
     if (showMembers && members != null) ChannelMembersSheet(members, session.title, session.agents, viewerId,
         yourBots = store.addableBots,
         teamName = store.selectedTeam?.name, canSend = !session.readOnly,
-        onLeft = { showMembers = false; store.notice = leftNotice; onBack() }) { showMembers = false }
-    if (detailsOpen && bot != null && auth.token != null) {
-        ai.nuphos.android.ui.chat.TaskSummarySheet(bot, auth.token!!, tasks,
+        onLeft = { showMembers = false; store.notice = leftNotice; onBack() },
+        onOpenBot = { id -> showMembers = false; memberBotId = id }) { showMembers = false }
+    // The Bot's details: this chat's own Bot, or one of yours from a group chat's members.
+    val shown = if (detailsOpen) bot else memberBot
+    if (shown != null && auth.token != null) {
+        val own = shown === bot
+        val agent = session.agents.firstOrNull { it.sessionId == shown.sessionId }
+        val faces = if (own) session.faces else listOfNotNull(agent?.let {
+            ai.nuphos.android.model.ChatFace(it.sessionId, it.title, agent = ai.nuphos.android.model.ChatFace.Agent(it.avatar, it.provider, it.avatarBackground))
+        })
+        val title = if (own) session.title else agent?.title ?: shown.title
+        // A group chat's Bot is listed as openable only when it is yours, and so is its Task.
+        val openShown: (() -> Unit)? = if (own) openBotTask
+            else if (onOpenTask != null && auth.aiAllowed && viewerId != null && agent?.ownerId == viewerId) { { openTask(shown.sessionId) } } else null
+        val close = { detailsOpen = false; memberBotId = null }
+        ai.nuphos.android.ui.chat.TaskSummarySheet(shown, auth.token!!, if (own) tasks else store.tasks(under = shown.sessionId, teamId = session.teamId),
             allowed = { auth.aiAllowed && store.selectedTeam?.id == session.teamId },
-            onOpen = { id -> detailsOpen = false; openTask(id) },
-            onDismiss = { detailsOpen = false },
+            onOpen = { id -> close(); openTask(id) },
+            onDismiss = close,
             lead = {
-                BotDetailsCard(session, openTask = openBotTask?.let { open -> { detailsOpen = false; open() } })
-                BotRuntimeCard(session, bot, onSwitchAgent = { detailsOpen = false; switching = true })
-                BotInstructionsCard(bot.sessionId, onLink = { link -> detailsOpen = false; onLink(link) })
+                BotDetailsCard(faces, title, openTask = openShown?.let { open -> { close(); open() } })
+                BotRuntimeCard(session, shown, onSwitchAgent = { close(); switchingBot = shown })
+                BotInstructionsCard(shown.sessionId, onLink = { link -> close(); onLink(link) })
             },
-            canManage = bot.canManage)
+            canManage = shown.canManage)
     }
     var desktop by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
     var dock by remember(bot, store.workspaceRevision) { mutableStateOf(false) }
@@ -253,11 +276,12 @@ fun ChannelScreen(
     } }
     val items = ChannelPost.items(session.posts, session.events, typing, session.questions, cards)
     val quotas = ai.nuphos.android.ui.agent.rememberRuntimeQuotas(auth.token, session.teamId)
-    if (switching && bot != null && auth.token != null && auth.aiAllowed) {
+    val switching = switchingBot
+    if (switching != null && auth.token != null && auth.aiAllowed) {
         val workspaceRevision = store.workspaceRevision
-        ai.nuphos.android.ui.chat.ConversationAgentSheet(bot, auth.token!!, quotas,
+        ai.nuphos.android.ui.chat.ConversationAgentSheet(switching, auth.token!!, quotas,
             isCurrent = { auth.aiAllowed && store.workspaceRevision == workspaceRevision && store.selectedTeam?.id == session.teamId },
-            onDismiss = { switching = false })
+            onDismiss = { switchingBot = null })
     }
     ai.nuphos.android.desktop.ConversationDesktopLayout(bot, store, desktop, onClose = { desktop = false }) {
     Scaffold(
@@ -342,7 +366,7 @@ fun ChannelScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // iOS `HintRow`: a footnote in the muted colour.
                     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = IosText.footnote)
-                    if (own && auth.aiAllowed) ai.nuphos.android.ui.chat.SwitchRuntimeButton { switching = true }
+                    if (own && auth.aiAllowed) ai.nuphos.android.ui.chat.SwitchRuntimeButton { switchingBot = bot }
                 }
             }
             if (writable) session.replying?.let { ReplyChip(it) { session.replying = null } }
@@ -390,11 +414,11 @@ private fun BotStateLine(tasks: List<AgentConversation>, wake: String? = null) {
 
 /** The card that leads a Bot's details, as on Desktop: its face, name, and the way into the Bot's own Task. */
 @Composable
-private fun BotDetailsCard(session: ChannelSession, openTask: (() -> Unit)?) {
+private fun BotDetailsCard(faces: List<ai.nuphos.android.model.ChatFace>, title: String, openTask: (() -> Unit)?) {
     // As iOS's BotDetailsCard: 8dp between the 64dp face, the 17sp name and the Task button.
     ai.nuphos.android.ui.chat.SummaryCard(horizontalAlignment = Alignment.CenterHorizontally, spacing = 8.dp) {
-        ChatIcon(session.faces, session.title, 64.dp)
-        Text(session.title, maxLines = 2, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface,
+        ChatIcon(faces, title, 64.dp)
+        Text(title, maxLines = 2, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         // iOS's bordered button: a tinted fill, not a ring, 30 tall, with a 14dp icon and the panel's footnote.
         if (openTask != null) FilledTonalButton(onClick = openTask, modifier = Modifier.height(30.dp).testTag("bot-task-entry"),
@@ -665,6 +689,8 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
     val clipboard = LocalClipboardManager.current
     val canReply = !session.readOnly && !post.sending
     val selectText = stringResource(R.string.chats_select_text)
+    // Swiping the post sideways replies to it too, as iOS (ChannelView.swift:448, 477); not while its words are being selected.
+    SwipeToReply(enabled = canReply && !selecting, onReply = { session.reply(post) }) {
     // The other side keeps 48 free, as iOS (ChannelView.swift:674-704); the row's width is the bubble's limit.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (mine) Spacer(Modifier.width(48.dp))
@@ -702,11 +728,14 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             }
             // A person's files show above their words, as on iOS.
             if (post.uploads.isNotEmpty()) ChannelFiles(post.uploads, mine, session::transferGroup, allowed, downloads)
-            // A post on its way shows the files it is uploading.
-            if (post.sending) session.sendingAttachments[post.id]?.forEach { attachment ->
-                Text(attachment.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 4.dp))
+            // A post on its way shows the photos and files it is uploading: up to four 84dp thumbnails, 6 apart,
+            // 12 corners, as iOS (ChannelView.swift:781-788).
+            if (post.sending) session.sendingAttachments[post.id]?.takeIf { it.isNotEmpty() }?.let { attachments ->
+                Row(Modifier.testTag("channel-sending-attachments"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    attachments.take(4).forEach { attachment ->
+                        Box(Modifier.testTag("channel-sending-thumbnail")) { ai.nuphos.android.ui.chat.AttachmentThumbnail(attachment, size = 84.dp, ring = false) }
+                    }
+                }
             }
             // A bubble is as wide as its words, up to the column's width. A table takes the column's width:
             // its renderer can't answer the intrinsic measurement that sizing to the words needs.
@@ -728,15 +757,15 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     }
                 }
             }
-            // A post on its way says how far its files have uploaded, then that it is sending, as on iOS.
+            // A post on its way shows how far its files have got as a thin bar under it, as iOS (ChannelView.swift:685).
             if (post.sending) session.sendingProgress[post.id]?.let { progress ->
-                Text(if (progress.filesSent) stringResource(R.string.chat_upload_sending) else ai.nuphos.android.ui.chat.uploadProgressText(progress), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp).testTag("channel-upload-progress"))
+                ai.nuphos.android.ui.chat.UploadProgressBar(progress, Modifier.testTag("channel-upload-progress"))
             }
             // An agent's files show below its words, every group in one grid.
             if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
         }
         if (!mine) Spacer(Modifier.width(48.dp))
+    }
     }
 }
 

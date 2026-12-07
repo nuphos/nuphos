@@ -19,7 +19,6 @@
     <string name="composer_computers">Ordinateurs</string>
     <string name="composer_loading_computers">Chargement des ordinateurs…</string>
     <string name="composer_computer_pick_failed">Sélection d’ordinateur indisponible. IAM n’a pas été modifié.</string>
-    <string name="composer_rejected_retained">Un message refusé est conservé. Videz ce brouillon pour le restaurer.</string>
     <string name="composer_reading_files">Lecture des fichiers…</string>
     <string name="composer_model">Modèle</string>
     <string name="composer_credentials">Identifiants</string>
@@ -39,6 +38,10 @@
     <string name="composer_open_file_failed">Impossible d’ouvrir le fichier sélectionné.</string>
     <string name="composer_clear_all">Tout effacer</string>
     <string name="composer_select_all">Tout sélectionner</string>
+    <string name="composer_all_credentials">Tous les identifiants</string>
+    <string name="composer_all_computers">Tous les ordinateurs</string>
+    <string name="composer_all_credentials_footer">Inclut les identifiants ajoutés ultérieurement.</string>
+    <string name="composer_all_computers_footer">Inclut les ordinateurs ajoutés ultérieurement.</string>
     <string name="composer_choose_computers">Choisir des ordinateurs</string>
     <string name="composer_clear">Effacer</string>
     <string name="composer_retry">Réessayer</string>

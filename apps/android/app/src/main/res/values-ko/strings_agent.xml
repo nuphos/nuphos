@@ -97,6 +97,7 @@
     <string name="agent_limit_reached">한도 도달</string>
     <string name="agent_percent_left">%1$s%% 남음</string>
     <string name="agent_window_percent_left">%1$s: %2$s%% 남음</string>
+    <string name="agent_window_limit_reached">%1$s: 한도 도달</string>
     <string name="agent_resets_in_minutes">%1$d분 후 초기화</string>
     <string name="agent_resets_in_hours">%1$d시간 %2$d분 후 초기화</string>
     <string name="agent_resets_in_days">%1$d일 %2$d시간 후 초기화</string>

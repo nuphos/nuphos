@@ -14,7 +14,9 @@ import { mentionedMembers, optionChip } from './composerMentionChips'
 import { MentionPicker } from './composerMentionOptions'
 import { announceTimelineChange } from './timelineEvents'
 
+import type { ChannelAgent } from '../../../api/agent-types'
 import type { ComputerUseRequest } from '../computerUse'
+import type { MentionSession } from './composerMention'
 import type { ComposerSend, MentionOption } from './composerMentionChips'
 import type { CredentialSelectorControl } from './credentialSections'
 import type { TeamMember } from '../../../types'
@@ -46,7 +48,7 @@ export function useComposerMentions(
     teamId: string
     sessionId?: string
     /** A chat's own people and agents: only those people are offered, and not the sender. */
-    only?: { agentIds: string[]; selfId: string }
+    only?: { agents: ChannelAgent[]; selfId: string }
   },
   credentials?: Pick<CredentialSelectorControl, 'options' | 'value' | 'onChange'>,
 ) {
@@ -74,6 +76,17 @@ export function useComposerMentions(
   const members = (team.data ?? []).filter(
     (m) => !here || (here.has(m.id) && m.id !== only?.selfId),
   )
+  // A chat's agents are offered whoever's they are: they are not all in the viewer's chats.
+  const agents: MentionSession[] = (only?.agents ?? []).map((agent) => ({
+    ...agent,
+    agentRuntime: agent.provider,
+  }))
+  const sessions = [
+    ...agents,
+    ...(chats.data ?? []).filter(
+      (chat) => !agents.some((agent) => agent.sessionId === chat.sessionId),
+    ),
+  ]
   const loading = team.isLoading || access.isLoading || chats.isLoading
   const matches: MentionOption[] =
     query === null || loading
@@ -86,9 +99,10 @@ export function useComposerMentions(
           ...matchDevices(credentials?.options.devices ?? [], query).map(
             (device): MentionOption => ({ kind: 'device', device }),
           ),
-          ...matchSessions(chats.data ?? [], query, scope?.sessionId).map(
-            (session): MentionOption => ({ kind: 'session', session }),
-          ),
+          ...matchSessions(sessions, query, scope?.sessionId).map((session): MentionOption => ({
+            kind: 'session',
+            session,
+          })),
         ]
 
   function onInput() {
@@ -116,7 +130,11 @@ export function useComposerMentions(
     range.setStart(caret.node, caret.offset - query.length - 1)
     range.setEnd(caret.node, caret.offset)
     range.deleteContents()
-    const chip = optionChip(option, scope.teamId, scope.only?.agentIds)
+    const chip = optionChip(
+      option,
+      scope.teamId,
+      scope.only?.agents.map((agent) => agent.sessionId),
+    )
 
     if (
       option.kind === 'device' &&

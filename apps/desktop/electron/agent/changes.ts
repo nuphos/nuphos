@@ -10,7 +10,12 @@ import { abortableSleep } from './stream-errors.ts'
  * `sessionId` null with `connected`: the stream came up (whatever is on screen reads again)
  * or went down (the team's chats poll until it is back).
  */
-export type AgentChange = { teamId: string; sessionId: string | null; connected?: boolean }
+export type AgentChange = {
+  teamId: string
+  sessionId: string | null
+  connected?: boolean
+  groupPhotoChanged?: boolean
+}
 
 // The backend's heartbeat is 5 s: three missed is a dead stream.
 const SILENT_MS = 15_000
@@ -113,10 +118,17 @@ async function listen(teamId: string, signal: AbortSignal, opened: () => void) {
 
         buffer = buffer.slice(end + 2)
         if (!data) continue
-        const { sessionId } = JSON.parse(data.slice(6)) as { sessionId?: unknown }
+        const { sessionId, groupPhotoChanged } = JSON.parse(data.slice(6)) as {
+          sessionId?: unknown
+          groupPhotoChanged?: unknown
+        }
 
         if (typeof sessionId === 'string')
-          broadcast('agent:changes', { teamId, sessionId } satisfies AgentChange)
+          broadcast('agent:changes', {
+            teamId,
+            sessionId,
+            ...(groupPhotoChanged === true && { groupPhotoChanged }),
+          } satisfies AgentChange)
       }
     }
   } finally {

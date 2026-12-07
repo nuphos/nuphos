@@ -1,6 +1,6 @@
 import { Button as BaseButton } from '@base-ui/react/button'
-import clsx from 'clsx'
 import { Children, forwardRef } from 'react'
+import { twMerge } from 'tailwind-merge'
 
 import { capCenterClass } from './input-group'
 
@@ -22,8 +22,6 @@ const baseClasses =
   'focus-visible:ring-offset-surface-sheet ' +
   'disabled:cursor-not-allowed data-[disabled]:cursor-not-allowed'
 
-// Size classes are joined with clsx, not merged: a caller's h-/px-/text- class does
-// not reliably beat these (the stylesheet order decides), so add a size instead.
 const sizeClasses: Record<ButtonSize, string> = {
   'icon-sm': 'h-6 w-6 rounded-md p-0 text-[13px]',
   // Compact, for an action inside a slim row such as the composer status banner.
@@ -64,7 +62,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <BaseButton
       ref={ref}
-      className={clsx(baseClasses, sizeClasses[size], variantClasses[variant], className)}
+      className={twMerge(baseClasses, sizeClasses[size], variantClasses[variant], className)}
       {...props}
     >
       {/* A text label as its own block, so it can be trimmed to cap height and center like a field's. */}

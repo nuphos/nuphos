@@ -12,6 +12,7 @@ import { useAgentTranscript } from '@/lib/test/doubles/agent-transcript'
 import { useClaudeCodePreviewRuntime } from '@/lib/test/doubles/claude-code-preview-runtime'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { usePushNotify } from '@/lib/test/doubles/push-notify'
 import { useRedis } from '@/lib/test/doubles/redis'
 
 import { startConversationTurn } from './conversation-turn'
@@ -40,6 +41,8 @@ let ranTool = true
 let prompts = 0
 /** The fires the Trigger shows as missed. */
 const missed: Date[] = []
+/** What the Trigger's owner was told. */
+const nudges: { userIds: string[]; title?: string; body?: string }[] = []
 /** What the turn stored in the transcript. */
 const persisted: { role: string; parts: unknown[] }[][] = []
 
@@ -64,12 +67,25 @@ useDb({
       find: () => cursor(),
       updateOne: async () => ({ matchedCount: 1, modifiedCount: 1 }),
       findOneAndUpdate: async (_filter: unknown, update: { $set?: { missedRunAt?: Date } }) => {
-        if (update.$set?.missedRunAt) missed.push(update.$set.missedRunAt)
+        if (!update.$set?.missedRunAt) return null
+        missed.push(update.$set.missedRunAt)
 
-        return null
+        // The Trigger as it was before the write: no earlier missed run, so its owner is told.
+        return {
+          _id: TRIGGER,
+          name: 'Nightly',
+          userId: 'owner',
+          teamId: TEAM,
+          targetSessionId: 'task',
+        }
       },
     }),
   })) as unknown as typeof dbActual.db,
+})
+usePushNotify({
+  notifyNudge: (userIds, push) => {
+    nudges.push({ userIds, title: push.title, body: push.body })
+  },
 })
 useAgentDb({
   agentMessages: () => ({ findOne: async () => null, find: () => cursor() }),
@@ -137,6 +153,7 @@ const queued = async () => (await listPendingUserMessages('owner', 'task')).map(
 beforeEach(() => {
   prompts = 0
   missed.length = 0
+  nudges.length = 0
   persisted.length = 0
   reattachRestarted()
 })
@@ -157,6 +174,16 @@ test('a Trigger fire whose turn already wrote a file is not queued again after a
   expect(await queued()).toEqual([])
   // The Trigger shows it as missed, so its owner hears of it and the next good run clears it.
   expect(missed).toHaveLength(1)
+  // Its tools ran, so the owner is told it was cut off, not that it did not run.
+  expect(nudges).toEqual([
+    {
+      userIds: ['owner'],
+      title: 'Trigger run cut off',
+      body: expect.stringMatching(
+        /^Nightly started at .+ and a restart cut it off after it ran tools\. Check what it did before running it again\.$/,
+      ),
+    },
+  ])
 })
 
 // #5370: a fire cut off before it produced anything still runs again.
@@ -167,4 +194,5 @@ test('a Trigger fire a restart cut off before any output goes back to the queue'
   expect(prompts).toBe(1)
   expect(await queued()).toEqual(['fire'])
   expect(missed).toEqual([])
+  expect(nudges).toEqual([])
 })

@@ -29,8 +29,6 @@
     <string name="switch_page">切換頁面</string>
     <string name="approve">核准</string>
     <string name="approve_once">核准一次</string>
-    <string name="for_session">此任務內允許</string>
-    <string name="always_allow">一律允許…</string>
     <string name="deny">拒絕</string>
     <string name="auto_mode">自動模式</string>
     <string name="bypass_permissions">略過權限檢查</string>

@@ -97,6 +97,7 @@
     <string name="agent_limit_reached">上限に達しました</string>
     <string name="agent_percent_left">残り %1$s%%</string>
     <string name="agent_window_percent_left">%1$s：残り %2$s%%</string>
+    <string name="agent_window_limit_reached">%1$s：上限に達しました</string>
     <string name="agent_resets_in_minutes">%1$d 分後にリセット</string>
     <string name="agent_resets_in_hours">%1$d 時間 %2$d 分後にリセット</string>
     <string name="agent_resets_in_days">%1$d 日 %2$d 時間後にリセット</string>

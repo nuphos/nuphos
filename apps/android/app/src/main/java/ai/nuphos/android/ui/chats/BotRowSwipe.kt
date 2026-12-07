@@ -34,8 +34,9 @@ import ai.nuphos.android.ui.theme.IosText
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
 
-/** One button a swipe reveals. */
-internal class BotSwipeAction(val id: String, val label: String, val icon: Painter, val enabled: Boolean = true, val invoke: () -> Unit)
+/** One button a swipe reveals: iOS's grey with an icon, or [color] (a destructive red) with its word only. */
+internal class BotSwipeAction(val id: String, val label: String, val icon: Painter?, val enabled: Boolean = true,
+    val color: Color? = null, val invoke: () -> Unit)
 
 private enum class Swipe { Leading, Closed, Trailing }
 
@@ -93,7 +94,7 @@ internal fun BotRowSwipe(
             }
         }) {
         fun Modifier.button(action: BotSwipeAction) = this.fillMaxHeight().width(SwipeButtonWidth)
-            .background(Color(0xFF8E8E93))
+            .background(action.color ?: Color(0xFF8E8E93))
             .clickable(enabled = action.enabled) { interactions.dismiss(); action.invoke() }
             .testTag("swipe-${action.id}:$id")
         val showLeading = offset * sign > 0.5f
@@ -111,9 +112,11 @@ internal fun BotRowSwipe(
 @Composable
 private fun SwipeButton(action: BotSwipeAction, modifier: Modifier) {
     Column(modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(action.icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(action.label, color = Color.White, style = IosText.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        action.icon?.let {
+            Icon(it, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.height(4.dp))
+        }
+        Text(action.label, color = Color.White, style = if (action.icon == null) IosText.body else IosText.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

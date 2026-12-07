@@ -95,7 +95,7 @@ data class ChannelPost(
             val type = sender["type"]?.stringValue ?: return null
             val record = type == "system" && sender["id"]?.stringValue in RECORDS
             if (type != "user" && type != "agent" && !record) return null
-            val senderId = (metadata["sourceSessionId"]?.stringValue ?: sender["id"]?.stringValue)
+            val senderId = sender["id"]?.stringValue
                 ?.takeIf { it.isNotEmpty() } ?: return null
             val name = sender["displayName"]?.stringValue?.takeIf { it.isNotBlank() } ?: return null
             val display = TransferUpload.display(message.parts)

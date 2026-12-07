@@ -7,11 +7,9 @@ import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { BindGithubDialog } from '../../views/BindGithubDialog'
 import { BindGitlabDialog } from '../../views/BindGitlabDialog'
-import { ConnectAgentDialog } from '../../views/settings/ConnectAgentDialog'
 import { announcePersonalCredential } from '../../views/settings/personalCredentials'
 
 import type { WorkspaceController } from './useWorkspaceController'
-import type { ConnectAgentLink } from '../../lib/connectAgentLink'
 
 export function WorkspaceBindDialogs({ ws }: { ws: WorkspaceController }) {
   const {
@@ -20,10 +18,7 @@ export function WorkspaceBindDialogs({ ws }: { ws: WorkspaceController }) {
     bindGitlabTarget,
     setBindGitlabTarget,
     updateTab,
-    teams,
     currentTeam,
-    switchTeam,
-    openSettingsSection,
     onSidebarSelect,
   } = ws
   const [template, setTemplate] = useState<{ id: string; version: string } | null>(() => {
@@ -37,9 +32,6 @@ export function WorkspaceBindDialogs({ ws }: { ws: WorkspaceController }) {
   })
 
   useEffect(() => api.onBotTemplateDeepLink(setTemplate), [])
-  const [connectAgent, setConnectAgent] = useState<ConnectAgentLink | null>(null)
-
-  useEffect(() => api.onConnectAgentDeepLink(setConnectAgent), [])
   useEffect(() => api.onPersonalCredentialDeepLink(announcePersonalCredential), [])
   useEffect(
     () =>
@@ -70,20 +62,6 @@ export function WorkspaceBindDialogs({ ws }: { ws: WorkspaceController }) {
             // Its chat is listed under Bots, so the sidebar turns there as it opens.
             setSidebarMode(currentTeam.id, 0)
             ws.workspaceActions.selectSession(id)
-          }}
-        />
-      )}
-      {connectAgent && (
-        <ConnectAgentDialog
-          key={`${connectAgent.url}:${connectAgent.code}`}
-          link={connectAgent}
-          teams={teams}
-          currentTeamId={currentTeam?.id}
-          onClose={() => setConnectAgent(null)}
-          onConnected={(teamId) => {
-            setConnectAgent(null)
-            switchTeam(teamId)
-            openSettingsSection('workspace.computers')
           }}
         />
       )}

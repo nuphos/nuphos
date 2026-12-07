@@ -100,6 +100,7 @@
     <string name="agent_limit_reached">Límite alcanzado</string>
     <string name="agent_percent_left">Queda un %1$s %%</string>
     <string name="agent_window_percent_left">%1$s: queda un %2$s %%</string>
+    <string name="agent_window_limit_reached">%1$s: Límite alcanzado</string>
     <string name="agent_resets_in_minutes">se restablece en %1$d min</string>
     <string name="agent_resets_in_hours">se restablece en %1$d h %2$d min</string>
     <string name="agent_resets_in_days">se restablece en %1$d d %2$d h</string>

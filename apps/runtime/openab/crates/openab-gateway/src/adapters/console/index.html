@@ -25,7 +25,7 @@
 
   <section class="card" id="view-setup" hidden>
     <h2>Set up this agent</h2>
-    <p>Choose the password that protects this console. You need it to connect the agent to Nuphos and to manage it later.</p>
+    <p>Choose the password that protects this console. You need it to manage the agent later.</p>
     <p class="muted" id="setup-window"></p>
     <form id="setup-form" class="stack">
       <label>Password <input type="password" id="setup-password" autocomplete="new-password" minlength="12" required></label>
@@ -58,29 +58,6 @@
   </section>
 
   <div id="view-console" hidden>
-    <section class="card">
-      <h2>Connect to Nuphos</h2>
-      <p>Opens Nuphos Desktop so you can pick the team this agent should join. The pairing code works once and expires after 10 minutes.</p>
-      <button type="button" id="connect">Connect to Nuphos</button>
-      <div id="pairing" class="stack" hidden>
-        <p class="muted" id="pairing-hint"></p>
-        <div class="row"><span class="label">Agent URL</span><code id="pairing-url"></code><button type="button" class="secondary" data-copy="pairing-url">Copy</button></div>
-        <div class="row"><span class="label">Pairing code</span><code id="pairing-code"></code><button type="button" class="secondary" data-copy="pairing-code">Copy</button></div>
-        <p class="muted" id="pairing-expiry"></p>
-      </div>
-      <details>
-        <summary>Agent URL Nuphos connects to</summary>
-        <form id="url-form" class="stack">
-          <p class="muted" id="url-source"></p>
-          <label>Public URL <input type="text" id="public-url" placeholder="wss://agent.example.com/acp" autocomplete="off"></label>
-          <div class="row">
-            <button type="submit" class="secondary">Save URL</button>
-            <button type="button" class="link" id="url-reset">Use the detected URL</button>
-          </div>
-        </form>
-      </details>
-    </section>
-
     <section class="card">
       <h2>Connected Nuphos teams</h2>
       <ul class="list" id="bindings"></ul>

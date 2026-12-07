@@ -194,7 +194,16 @@ export function portabilityDb() {
 
           return cursor
         },
-        sort: () => cursor,
+        // Only a descending sort reorders; the rest keep insertion order.
+        sort: (spec?: Record<string, number>) => {
+          const [key, direction] = Object.entries(spec ?? {})[0] ?? []
+          const unsorted = docs
+
+          if (key && direction === -1)
+            docs = () => unsorted().toSorted((a, b) => (b[key] as number) - (a[key] as number))
+
+          return cursor
+        },
         limit: (count: number) => {
           const unlimited = docs
 

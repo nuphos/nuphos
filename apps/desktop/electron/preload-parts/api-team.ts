@@ -69,6 +69,8 @@ export const teamApi = {
     ipcRenderer.invoke('designs:get', teamId, designId),
   designsCreate: (teamId: string, input: unknown) =>
     ipcRenderer.invoke('designs:create', teamId, input),
+  boardsCreate: (teamId: string, input: unknown) =>
+    ipcRenderer.invoke('boards:create', teamId, input),
   designsReplace: (teamId: string, designId: string, patch: unknown) =>
     ipcRenderer.invoke('designs:replace', teamId, designId, patch),
   designsApplyOps: (teamId: string, designId: string, ops: unknown) =>
