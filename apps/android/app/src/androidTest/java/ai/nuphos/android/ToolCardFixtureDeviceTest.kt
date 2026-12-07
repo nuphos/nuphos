@@ -51,6 +51,7 @@ class ToolCardFixtureDeviceTest {
     private var savedAccess: Any? = null
     /** The viewer is in the chat but does not own the Bot and cannot read its Task. */
     @Volatile private var stranger = false
+    @Volatile private var settings = false
     /** The Bot is still getting started, as a new customer's Bot is in its first chat. */
     @Volatile private var onboarding = false
     private val reply = "I opened the itinerary and the budget chart beside the chat."
@@ -66,6 +67,8 @@ class ToolCardFixtureDeviceTest {
     private val settingsChange = """{"updated":["title","avatar","instructions"],"changes":{"name":{"from":"Helper","to":"Release Helper"},
         "avatar":{"from":"05-rembrandt","to":"03-mona-lisa"},
         "instructions":{"from":"Be brief.\nWatch CI.\nReply in English.","to":"Be brief.\nWatch CI and releases.\nReply in English."}}}"""
+    private val updateSelf = """{"type":"tool-update_self","toolCallId":"t-self","state":"output-available","completedAt":1794131732000,
+           "input":{"label":"Update my settings","name":"Release Helper","avatar":"03-mona-lisa"},"output":$settingsChange},"""
     private val bot get() = """{"sessionId":"bot-trip","title":"Trip planner","avatar":"05-rembrandt","isOwner":true,"canManage":true,"readOnly":false${onboarding()},"messages":[
         {"id":"t-u","role":"user","parts":[{"type":"text","text":"Make me an itinerary page and a budget chart."}]},
         {"id":"t-a","role":"assistant","parts":[
@@ -74,9 +77,7 @@ class ToolCardFixtureDeviceTest {
              "content":"<!doctype html><html><body><h1>Lisbon, two days</h1><p>Day 1: Alfama and the castle. Day 2: Belem and LX Factory.</p></body></html>"},
            "output":{"artifactId":"lisbon-itinerary","title":"Lisbon itinerary","kind":"html","shown":"The artifact is open beside the chat."}},
           {"type":"tool-render_chart","toolCallId":"t-chart","state":"output-available","completedAt":1794131731000,"input":$chart,"output":$chart},
-          {"type":"tool-update_self","toolCallId":"t-self","state":"output-available","completedAt":1794131732000,
-           "input":{"label":"Update my settings","name":"Release Helper","avatar":"03-mona-lisa"},"output":$settingsChange},
-          {"type":"text","text":"$reply"}]}],
+${if (settings) updateSelf else ""}          {"type":"text","text":"$reply"}]}],
         "runtimeState":{"schemaVersion":2,"state":"idle","phase":"idle","actions":{"send":true}}}"""
 
     private fun onboarding() = if (onboarding) ""","botOnboarding":"active"""" else ""
@@ -185,6 +186,7 @@ class ToolCardFixtureDeviceTest {
     }
 
     @Test fun aBotsSettingsChangeIsACardWithItsDiff() {
+        settings = true
         render(task = false)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("settings-change-card").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Settings changed").assertExists()
