@@ -30,7 +30,6 @@
     <string name="shell_two_factor_title">兩步驟驗證</string>
     <string name="shell_two_factor_body">請輸入驗證器 App 顯示的 6 位數驗證碼。</string>
     <string name="shell_sign_in_expired">此次登入已過期。請重新登入。</string>
-    <string name="shell_back_to_sign_in">返回登入</string>
     <string name="shell_email_invalid">請輸入有效的電子郵件地址。</string>
     <string name="shell_email_too_many_codes">要求驗證碼的次數過多。請稍後再試。</string>
     <string name="shell_email_send_failed">無法傳送驗證碼。請檢查網路連線後再試一次。</string>
@@ -163,4 +162,8 @@
     <string name="shell_voice_prompt_help">提示詞會引導拼寫與書寫風格。錄音會透過 Nuphos 由 OpenAI 轉寫。</string>
     <string name="desktop_fit_window">符合最前方的視窗</string>
     <string name="desktop_show_whole">顯示整個桌面</string>
+    <string name="shell_use_passkey">改用密碼金鑰</string>
+    <string name="shell_use_recovery_code">改用復原碼</string>
+    <string name="shell_use_authenticator">改用驗證器 App</string>
+    <string name="shell_verifying">正在驗證…</string>
 </resources>

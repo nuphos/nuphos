@@ -2,6 +2,11 @@ package ai.nuphos.android.ui.login
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.sp
@@ -199,11 +204,16 @@ fun SplashScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun MfaLoginContent(auth: ai.nuphos.android.session.AuthSession) {
     androidx.activity.compose.BackHandler { auth.cancelMfa() }
-    Column(Modifier.fillMaxSize().padding(24.dp).padding(top = 72.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.shell_two_factor_title), style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground)
-        Text(stringResource(R.string.shell_two_factor_body), style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val palette = loginPalette()
+    // As iOS `mfaScreen`: a 24 point padded column of title, subtitle and the code entry under the navigation bar's back button.
+    Box(Modifier.fillMaxSize().background(palette.canvas), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.systemBarsPadding().imePadding().widthIn(max = LoginMetrics.ContentMaxWidth).fillMaxWidth()
+        .verticalScroll(rememberScrollState()).padding(LoginMetrics.SectionSpacing).padding(top = LoginMetrics.ToolbarInset),
+        verticalArrangement = Arrangement.spacedBy(LoginMetrics.SectionSpacing)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LoginMetrics.LabelSpacing)) {
+            Text(stringResource(R.string.shell_two_factor_title), style = LoginText.Title, color = palette.heading)
+            Text(stringResource(R.string.shell_two_factor_body), style = LoginText.Body, color = palette.body)
+        }
         val activity = androidx.activity.compose.LocalActivity.current
         val expiredMessage = stringResource(R.string.shell_sign_in_expired)
         ai.nuphos.android.ui.MfaCodeForm(stringResource(R.string.sign_in), onSubmit = { code ->
@@ -220,6 +230,9 @@ private fun MfaLoginContent(auth: ai.nuphos.android.session.AuthSession) {
                 auth.verifyMfaPasskey(answer) { message -> done.resumeWith(Result.failure(Exception(message))) }
             }
         }))
-        TextButton(onClick = auth::cancelMfa) { Text(stringResource(R.string.shell_back_to_sign_in)) }
+    }
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = LoginMetrics.ToolbarMargin)) {
+        LoginToolbarButton(R.drawable.login_chevron_left, stringResource(R.string.chats_back), true, auth::cancelMfa)
+    }
     }
 }
