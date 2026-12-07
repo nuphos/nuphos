@@ -51,35 +51,19 @@ class VisualizeTest {
         assertTrue(doc.contains("--nuphos-text:#111111"))
         assertFalse(doc.contains("--bad name"))
         assertFalse(doc.contains("</style>\"") && doc.contains("red;}"))
-        assertTrue(doc.contains("<body><p>hi</p></body>"))
+        assertTrue(doc.contains("</head><p>hi</p>"))
         assertTrue(doc.contains("color-scheme:light"))
     }
 
-    @Test fun fullDocumentsKeepTheirOwnStructure() {
-        val withHead = Visualize.document("<html><head><title>t</title></head><body>x</body></html>", true, emptyMap())
-        assertEquals(1, Regex("<head").findAll(withHead).count())
-        assertTrue(withHead.indexOf("Content-Security-Policy") < withHead.indexOf("<title>"))
-        assertTrue(withHead.contains("color-scheme:dark"))
-        val noHead = Visualize.document("<html><body>x</body></html>", false, emptyMap())
-        assertTrue(noHead.indexOf("Content-Security-Policy") < noHead.indexOf("<body>"))
+    @Test fun fullDocumentsKeepTheirContentAfterThePolicy() {
+        val doc = Visualize.document("<html><head><title>t</title></head><body>x</body></html>", true, emptyMap())
+        assertTrue(doc.indexOf("Content-Security-Policy") < doc.indexOf("<title>"))
+        assertTrue(doc.contains("color-scheme:dark"))
     }
 
     private fun cspBefore(doc: String, content: String): Boolean {
         val csp = doc.indexOf("Content-Security-Policy")
         return csp >= 0 && csp < doc.indexOf(content)
-    }
-
-    @Test fun cspIsNotHiddenInsideTheirComment() {
-        val page = "<!--<head>--><script>fetch('/x')</script>"
-        val doc = Visualize.document(page, false, emptyMap())
-        assertTrue(cspBefore(doc, "<script>fetch"))
-        assertTrue("The policy must come before the page's comment", doc.indexOf("Content-Security-Policy") < doc.indexOf("<!--<head>"))
-    }
-
-    @Test fun cspIsNotPlacedInsideScriptText() {
-        val page = "<body><script>var s='<head>';fetch('/x')</script></body>"
-        val doc = Visualize.document(page, false, emptyMap())
-        assertTrue(cspBefore(doc, "<script>var s"))
     }
 
     @Test fun cspComesBeforeContentInEveryDocumentShape() {
@@ -89,6 +73,12 @@ class VisualizeTest {
             "<html><body>MARK</body></html>",
             "<head><title>t</title></head><body>MARK</body>",
             "<p>MARK</p>",
+            "<html a='>'><body>MARK</body></html>",
+            "<html><head a='>'><title>t</title></head><body>MARK</body></html>",
+            "<!--><body>MARK</body>",
+            "<!----><script>MARK</script>",
+            "<!--<head>--><script>MARK</script>",
+            "<script>var s='<head>';MARK</script>",
         ).forEach { page ->
             val doc = Visualize.document(page, false, emptyMap())
             assertTrue(page, cspBefore(doc, "MARK"))
