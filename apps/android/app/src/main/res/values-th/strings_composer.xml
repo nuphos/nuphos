@@ -19,7 +19,6 @@
     <string name="composer_computers">คอมพิวเตอร์</string>
     <string name="composer_loading_computers">กำลังโหลดคอมพิวเตอร์…</string>
     <string name="composer_computer_pick_failed">เลือกคอมพิวเตอร์ไม่ได้ IAM ไม่มีการเปลี่ยนแปลง</string>
-    <string name="composer_rejected_retained">เก็บข้อความที่ถูกปฏิเสธไว้แล้ว ล้างฉบับร่างนี้เพื่อกู้คืน</string>
     <string name="composer_reading_files">กำลังอ่านไฟล์…</string>
     <string name="composer_model">โมเดล</string>
     <string name="composer_credentials">ข้อมูลรับรอง</string>

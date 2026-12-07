@@ -20,7 +20,6 @@
     <string name="composer_computers">Computers</string>
     <string name="composer_loading_computers">Loading computers…</string>
     <string name="composer_computer_pick_failed">Computer selection unavailable. IAM was not changed.</string>
-    <string name="composer_rejected_retained">A rejected message is retained. Clear this draft to restore it.</string>
     <string name="composer_reading_files">Reading files…</string>
     <string name="composer_model">Model</string>
     <string name="composer_credentials">Credentials</string>
