@@ -1,0 +1,50 @@
+name: Turn stop probe
+on:
+  push:
+    branches: [probe-turn-stop-main]
+permissions:
+  contents: read
+  attestations: read
+jobs:
+  probe:
+    name: Stop and archive during a turn (source)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - uses: ./.github/actions/openab-binaries
+      - name: Stage the local runtime
+        working-directory: apps/desktop
+        run: node local-runtime/prepare.mjs --targets linux-x64 --require
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile
+          (cd apps/backend && bun install --frozen-lockfile)
+          (cd apps/desktop && pnpm install --frozen-lockfile)
+      - run: docker pull mongo:8.0.32
+      - name: Stop and archive during a turn
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-turn-stop
+          OPENAB: ${{ github.workspace }}/apps/desktop/build/local-runtime/linux-x64/openab
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun scripts/e2e/run-turn-stop.ts 2>&1 | tee "$RUNNER_TEMP/out.txt"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: turn-stop
+          path: |
+            ${{ runner.temp }}/out.txt
+            ${{ runner.temp }}/e2e-turn-stop
+          if-no-files-found: warn

@@ -1,11 +1,13 @@
 // Deterministic model substitute, behind the real OpenAB executable and ACP transport.
 // No network tools, GitHub credentials, or real inference are used.
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 import { nuphosApplyRuntimeDefaults } from '../../apps/runtime/image/runtime-defaults.mjs'
+import { nuphosSessionHomeEnv } from '../../apps/runtime/image/session-home.mjs'
 
 import { formSteps } from './acp-fixture-form.mjs'
 import { askSteps, credentialsSelected } from './fixture-ask.mjs'
@@ -52,6 +54,8 @@ const log = (entry) =>
 
 // A prompt containing E2E_HOLD stays in its turn until the client cancels it.
 const held = new Map()
+// The environment each session opened with, which names its conversation and so its home.
+const sessionEnvs = new Map()
 // The thread E2E_THREAD started last, for E2E_POKE to message.
 let thread
 
@@ -192,6 +196,25 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   if (text.includes('E2E_LATE_INSTRUCTION'))
     await instruction({ log, send, sessionId, marker, late: true })
   if (text.includes('E2E_RECHECK')) await recheck({ log, sessionId })
+  // A turn that ignores session/cancel, with a tool in its process group and a daemonized
+  // process out of it, both in the session's home as Claude Code's tools are. Their pids and
+  // that home go beside the ACP log.
+  if (text.includes('E2E_STUBBORN')) {
+    const label = /E2E_DELIVERY:([a-z0-9-]+)/.exec(text)?.[1] ?? 'stubborn'
+    const home = nuphosSessionHomeEnv(sessionEnvs.get(sessionId) ?? {}).HOME
+    const idle = ['-e', 'setTimeout(() => {}, 600_000)']
+    const env = { ...process.env, HOME: home }
+    const tool = spawn(process.execPath, idle, { env, stdio: 'ignore' })
+    const daemon = spawn(process.execPath, idle, { env, detached: true, stdio: 'ignore' })
+
+    daemon.unref()
+    writeFileSync(
+      join(dirname(process.env.E2E_ACP_LOG), `${label}.pids.json`),
+      JSON.stringify({ agent: process.pid, tool: tool.pid, daemon: daemon.pid, home }),
+    )
+    reportWorking(send, sessionId)
+    await new Promise(() => {})
+  }
   if (text.includes('E2E_HOLD')) {
     reportWorking(send, sessionId)
     await new Promise((resolve) => held.set(sessionId, resolve))
@@ -245,6 +268,7 @@ async function answer(request) {
         }),
       }
 
+      sessionEnvs.set(sessionId, request.params._meta?.claudeCode?.options?.env)
       log({ sessionId, event: 'session', defaults, ...opening(request.params) })
 
       return nuphosApplyRuntimeDefaults(agent, heldDefaults(sessionId, request.params), {
