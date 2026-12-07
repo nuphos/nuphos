@@ -133,7 +133,7 @@ export function RuntimeUsageRows({ quota, wide }: { quota?: RuntimeQuota; wide?:
       <span
         className={`grid ${
           (wide ?? rows.some((row) => row.scope))
-            ? 'grid-cols-[7rem_4rem_4ch_4.5rem]'
+            ? 'grid-cols-[7rem_4rem_4ch_4rem]'
             : 'grid-cols-[2.5rem_4rem_4ch_4.5rem]'
         } items-center gap-x-2 gap-y-1 text-xs tabular-nums`}
       >
