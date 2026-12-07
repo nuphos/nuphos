@@ -392,6 +392,12 @@ class AgentStore(
         openingBotId = botId
         clearBotChatError()
         try {
+            // `channels` is the first 100 chats and may be a stale read: only the whole listing says there is none.
+            val listed = BotChatLookup.find(botId) { scope, cursor ->
+                NuphosApi.conversations(token, team, cursor = cursor, limit = 100, scope = scope, channels = true)
+            }
+            if (!current()) return null
+            listed?.let { read(); return it.sessionId }
             return makeBotChat(team, botId, ::current)?.also { read() }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
