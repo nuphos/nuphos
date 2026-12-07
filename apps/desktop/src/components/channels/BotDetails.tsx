@@ -30,7 +30,7 @@ import { BotRuntimeSection } from './BotRuntimeSection'
 import { ChatHeaderIcon } from './channelParts'
 import { GroupPhotoButton } from './GroupPhotoButton'
 
-import type { ChannelAgent, ChannelFace } from '../../api'
+import type { AgentConversation, ChannelAgent, ChannelFace } from '../../api'
 import type { RuntimeExecution } from '../../lib/runtimeExecution'
 import type { CredentialSelectorControl } from '../agent/panel/credentialSections'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
@@ -97,7 +97,6 @@ export function ChannelHeading({
   chat,
   title,
   visible,
-  slackLinked = false,
 }: {
   teamId: string
   /** Undefined while the chat loads. */
@@ -108,11 +107,11 @@ export function ChannelHeading({
         faces?: ChannelFace[]
         group?: true
         groupPhoto?: string
+        external?: AgentConversation['external']
       }
     | undefined
   title: string
   visible: boolean
-  slackLinked?: boolean
 }) {
   const bot = botOfChannel(chat)
 
@@ -120,7 +119,7 @@ export function ChannelHeading({
 
   return (
     <>
-      {chat?.isOwner && !slackLinked ? (
+      {chat?.isOwner && !chat.external ? (
         <GroupPhotoButton key={chat.sessionId} teamId={teamId} chat={chat} title={title} />
       ) : (
         <ChatHeaderIcon
