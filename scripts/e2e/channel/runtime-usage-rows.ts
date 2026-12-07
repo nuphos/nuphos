@@ -153,6 +153,9 @@ const scenario: Scenario = {
           font: getComputedStyle(root).fontFamily,
           usageClipped: usage instanceof HTMLElement && usage.scrollWidth > usage.clientWidth,
           apart: rects.every((rect, i) => !rects[i - 1] || rect.left >= rects[i - 1].right - 0.5),
+          edges: [bounds, ...rects].map(
+            (rect) => `${Math.round(rect.left)}-${Math.round(rect.right)}`,
+          ),
           inside: rects.every(
             (rect) => rect.left >= bounds.left && rect.right <= bounds.right + 0.5,
           ),
