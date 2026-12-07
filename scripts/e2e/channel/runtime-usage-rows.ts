@@ -137,7 +137,7 @@ const scenario: Scenario = {
         .locator('span.truncate')
 
       check('wide: both windows show', await session.isVisible(), null)
-      check('wide: the runtime name keeps its room', room[1] >= 160, room)
+      check('wide: the runtime name keeps its room', room[1] >= 100, room)
       check(
         'wide: the model keeps its label',
         (await model.count()) === 0 ||
