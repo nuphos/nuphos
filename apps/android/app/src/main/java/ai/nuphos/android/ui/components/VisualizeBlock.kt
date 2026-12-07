@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -72,9 +72,14 @@ internal object Visualize {
 
     private val LINK = Regex("^(?:https?://|mailto:)", RegexOption.IGNORE_CASE)
     private val CSS_NAME = Regex("^--[\\w-]+$")
-    private val FULL_DOCUMENT = Regex("<(?:!doctype|html)\\b", RegexOption.IGNORE_CASE)
-    private val HEAD_OPEN = Regex("<head\\b[^>]*>", RegexOption.IGNORE_CASE)
-    private val HTML_OPEN = Regex("<html\\b[^>]*>", RegexOption.IGNORE_CASE)
+
+    // Only what may come before a document's content: blanks, comments, the doctype and the opening
+    // <html> and <head> tags. A "<head>" further in (in a comment or a script string) is the page's text.
+    private const val GAP = "(?:\\s|<!--[\\s\\S]*?-->)*"
+    private val PROLOGUE = Regex(
+        "^$GAP(<!doctype[^>]*>)?$GAP(<html(?:\\s[^>]*)?>)?$GAP(<head(?:\\s[^>]*)?>)?",
+        RegexOption.IGNORE_CASE,
+    )
 
     /** Whether a code fence is run as a page: its language, and a document the renderer will take. */
     fun runs(language: String?, code: String): Boolean =
@@ -109,6 +114,7 @@ var max=$PROMPT_MAX,listeners=[];
 function prompt(type,text){
 if(typeof text!=='string')return false;text=text.trim();
 if(!text||text.length>max){console.warn('nuphos.'+type+'Prompt: text must be 1-'+max+' characters');return false}
+var ua=navigator.userActivation;if(ua&&!ua.isActive){console.warn('nuphos.'+type+'Prompt only works from a click');return false}
 NuphosBridge.prompt(text);return true}
 var api={theme:'__THEME__',
 sendPrompt:function(t){return prompt('send',t)},
@@ -123,7 +129,8 @@ if(el){e.preventDefault();var s=el.getAttribute('data-nuphos-send');
 if(s!==null)api.sendPrompt(s);else api.insertPrompt(el.getAttribute('data-nuphos-insert'));return}
 var a=t.closest('a[href]');if(!a)return;e.preventDefault();var h=a.getAttribute('href')||'';
 if(h.charAt(0)==='#'){var to=document.getElementById(h.slice(1));if(to)to.scrollIntoView();return}
-if(/^(https?:|mailto:)/i.test(a.href)&&a.href.length<=$LINK_MAX)NuphosBridge.open(a.href)});
+var ua2=navigator.userActivation;
+if(/^(https?:|mailto:)/i.test(a.href)&&a.href.length<=$LINK_MAX&&(!ua2||ua2.isActive))NuphosBridge.open(a.href)});
 window.__nuphosTheme=function(d){
 if(!d||!d.vars)return;var root=document.documentElement;root.setAttribute('data-theme',d.theme);root.style.colorScheme=d.theme;
 for(var k in d.vars)if(/^--[\w-]+${'$'}/.test(k))root.style.setProperty(k,String(d.vars[k]));
@@ -139,16 +146,28 @@ window.addEventListener('load',size);
 root.setAttribute('data-theme',api.theme);
 })();"""
 
-    /** The page's document: [html] with the CSP, theme and bridge first in its head. */
-    fun document(html: String, dark: Boolean, vars: Map<String, String>): String {
-        val head = "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-            "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" + themeStyle(dark, vars) +
-            "<script>${BRIDGE.replace("__THEME__", if (dark) "dark" else "light")}</script>"
-        HEAD_OPEN.find(html)?.let { return html.replaceRange(it.range.last + 1, it.range.last + 1, head) }
-        HTML_OPEN.find(html)?.let { return html.replaceRange(it.range.last + 1, it.range.last + 1, "<head>$head</head>") }
-        return if (FULL_DOCUMENT.containsMatchIn(html)) "<head>$head</head>$html"
-        else "<!doctype html><html><head>$head</head><body>$html</body></html>"
+    /** [html] with [head] ahead of everything the page loads. */
+    fun withHead(html: String, head: String): String {
+        val prologue = PROLOGUE.find(html)!!
+        val (doctype, openHtml, openHead) = prologue.destructured
+        val opening = prologue.value
+        val rest = html.substring(opening.length)
+        return when {
+            openHead.isNotEmpty() -> "$opening$head$rest"
+            openHtml.isNotEmpty() || doctype.isNotEmpty() -> "$opening<head>$head</head>$rest"
+            // A fragment: give it a document, so it renders in standards mode.
+            else -> "<!doctype html><html><head>$head</head><body>$html</body></html>"
+        }
     }
+
+    /** The page's document: [html] with the CSP, theme and bridge first in its head. */
+    fun document(html: String, dark: Boolean, vars: Map<String, String>): String = withHead(
+        html,
+        "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">" +
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
+            "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+            themeStyle(dark, vars) + "<script>${BRIDGE.replace("__THEME__", if (dark) "dark" else "light")}</script>",
+    )
 
     /** What the running page is told when the app's theme changes. */
     fun themeMessage(dark: Boolean, vars: Map<String, String>): String = buildJsonObject {
@@ -195,9 +214,28 @@ private class VisualizeBridge(
     @JavascriptInterface fun open(url: String?) { main.post { onOpen(url.orEmpty()) } }
 }
 
-/** A prompt counts only just after a touch of the page, and one per touch: a page cannot fill the composer on its own. */
-private const val TOUCH_WINDOW_MS = 1500L
-private const val PROMPT_GAP_MS = 800L
+/** A press that stayed put and let go quickly: not a scroll, a drag or a long press. */
+internal fun isTap(dx: Float, dy: Float, ms: Long, slop: Float) = dx * dx + dy * dy <= slop * slop && ms <= 500
+
+/**
+ * What a page may do on its own: a prompt or a link only counts just after a real tap, one action per tap,
+ * and at most one per [gap] ms. A page cannot fill the composer or open the browser by itself.
+ */
+internal class TapGate(private val now: () -> Long, private val window: Long = 1500, private val gap: Long = 800) {
+    private var tappedAt: Long? = null
+    private var actedAt: Long? = null
+
+    fun tap() { tappedAt = now() }
+
+    /** Whether the page may act now. The tap is used up either way. */
+    fun take(): Boolean {
+        val t = now()
+        val tapped = tappedAt?.let { t - it <= window } == true
+        tappedAt = null
+        val rested = actedAt?.let { t - it >= gap } != false
+        return (tapped && rested).also { if (it) actedAt = t }
+    }
+}
 
 /**
  * A `nuphos-visualize` reply block drawn as its page. [fallback] is the code view, shown when the page
@@ -220,8 +258,7 @@ internal fun VisualizeBlock(html: String, fallback: @Composable () -> Unit) {
         AndroidView(
             modifier = Modifier.fillMaxWidth().height(height.dp).testTag("visualize-block"),
             factory = { context ->
-                var touchedAt = 0L
-                var promptedAt = 0L
+                val gate = TapGate(android.os.SystemClock::uptimeMillis)
                 WebView(context).apply {
                     settings.javaScriptEnabled = true
                     settings.allowFileAccess = false
@@ -230,21 +267,22 @@ internal fun VisualizeBlock(html: String, fallback: @Composable () -> Unit) {
                     settings.javaScriptCanOpenWindowsAutomatically = false
                     settings.setSupportMultipleWindows(false)
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+                    var downX = 0f
+                    var downY = 0f
+                    var downAt = 0L
                     setOnTouchListener { _, event ->
-                        if (event.actionMasked == MotionEvent.ACTION_UP) touchedAt = android.os.SystemClock.uptimeMillis()
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; downAt = event.eventTime }
+                            MotionEvent.ACTION_UP ->
+                                if (isTap(event.x - downX, event.y - downY, event.eventTime - downAt, slop)) gate.tap()
+                        }
                         false
                     }
                     addJavascriptInterface(VisualizeBridge(
                         onHeight = { height = Visualize.clampHeight(it) },
-                        onPrompt = { text ->
-                            val now = android.os.SystemClock.uptimeMillis()
-                            val accepted = Visualize.acceptPrompt(text)
-                            if (accepted != null && now - touchedAt <= TOUCH_WINDOW_MS && now - promptedAt >= PROMPT_GAP_MS) {
-                                promptedAt = now
-                                prompt?.invoke(accepted)
-                            }
-                        },
-                        onOpen = { url -> Visualize.acceptLink(url)?.let { runCatching { openLink.openUri(it) } } },
+                        onPrompt = { text -> Visualize.acceptPrompt(text)?.let { if (gate.take()) prompt?.invoke(it) } },
+                        onOpen = { url -> Visualize.acceptLink(url)?.let { if (gate.take()) runCatching { openLink.openUri(it) } } },
                     ), "NuphosBridge")
                     webViewClient = object : WebViewClient() {
                         // The page's own links go through the bridge; nothing replaces the document.
