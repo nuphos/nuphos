@@ -233,7 +233,7 @@ ENV OPENAB_BUILD_SHA="${OPENAB_BUILD_SHA}" \
 # rather than drop the line, or those platforms are denied instead.
 #
 # The runtime console serves `GET /`: a fresh volume opens a setup page, and each
-# Nuphos team connects with its own revocable key through a pairing code. The console
+# Nuphos team joins the runtime as a computer. The console
 # keeps its state beside the tools on the home volume. Override with
 # OPENAB_RUNTIME_CONSOLE=false and a password in OPENAB_ACP_AUTH_KEY.
 ENV OPENAB_ACP_ENABLED=true \
@@ -241,8 +241,7 @@ ENV OPENAB_ACP_ENABLED=true \
     OPENAB_ACP_STREAMING=true \
     GATEWAY_ALLOWED_USERS=acp_client \
     OPENAB_RUNTIME_CONSOLE=true \
-    OPENAB_RUNTIME_STATE_DIR=/home/node/.nuphos-runtime \
-    OPENAB_RUNTIME_CONNECT_URL_TEMPLATE="nuphos://connect-runtime?url={url}&code={code}&exp={exp}"
+    OPENAB_RUNTIME_STATE_DIR=/home/node/.nuphos-runtime
 
 # What `_openab/runtime/login` runs, and where the credential it produces lands. Empty
 # unless the build supplies them, which makes the runtime report "cannot tell" rather

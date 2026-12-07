@@ -131,7 +131,7 @@ export type OpenAbRuntimeStatus = {
   credentialExpiresAt?: string
   /** Signed in with an API key rather than an account. */
   apiKey?: true
-  /** The agent's owner revoked this team's pairing; only a new pairing code restores it. */
+  /** The agent's owner revoked this team's connection; the runtime has to be joined again as a computer. */
   credentialRevoked?: boolean
 }
 
