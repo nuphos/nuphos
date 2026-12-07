@@ -150,9 +150,14 @@ final class ChannelSession {
         }
     }
 
+    private var readsStarted = 0
+    private var lastApplied = 0
+
     /// Who is here, then the probe and the full read when the chat changed; `force` reads
     /// it without the probe, and no `probe` skips both. Files whose links ran out are read again.
     func refresh(force: Bool = false, probe: Bool = true) async {
+        readsStarted += 1
+        let ticket = readsStarted
         do {
             // Who is here is read every time: a computer coming back changes their
             // presence but not the chat, so the probe would never see it.
@@ -168,7 +173,11 @@ final class ChannelSession {
                 // A post this device sent replaces its sending row with its files read, so they
                 // never drop out and come back; the rest show first and read theirs after.
                 await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
-                apply(read, agents: try await listed)
+                let people = try await listed
+                // A read that started before the one on screen is older, however late it lands.
+                guard ticket > lastApplied else { return }
+                lastApplied = ticket
+                apply(read, agents: people)
                 reads += 1
             } else {
                 let people = try await listed
