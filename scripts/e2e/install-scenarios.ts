@@ -277,7 +277,9 @@ export const installScenarios: Scenario[] = [
         await shot(page, 'agy-2-failed')
         // Leave the sheet, or its backdrop covers the next scenario's first click.
         await page.keyboard.press('Escape')
-        await page.getByRole('button', { name: 'Copy install command' }).waitFor({ state: 'hidden' })
+        await page
+          .getByRole('button', { name: 'Copy install command' })
+          .waitFor({ state: 'hidden' })
       } finally {
         await computer.stop()
       }
