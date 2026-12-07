@@ -1358,11 +1358,11 @@ jobs:
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
       # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
       # this step writes a fictional one and removes it again.
-      - name: Check R8 keeps WorkManager's database
+      - name: Check R8 keeps what WorkManager creates by reflection
         working-directory: apps/android
         run: |
           printf '%s' '{"project_info":{"project_number":"123456789012","project_id":"ci-fictional","storage_bucket":"ci-fictional.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef","android_client_info":{"package_name":"ai.nuphos.android"}},"oauth_client":[],"api_key":[{"current_key":"AIzaFictionalKeyForCiOnly00000000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > app/google-services.json
-          ./gradlew --no-daemon :app:verifyReleaseKeepsWorkDatabase
+          ./gradlew --no-daemon :app:verifyReleaseKeepsWorkManager
           rm app/google-services.json
 
   # The emulator run is the longest job here, so the merge queue and releases skip it: a pull
