@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { isSettingsChangePart, lineDiff, settingsChanges } from './settingsChanges.ts'
+import { avatarFace, isSettingsChangePart, lineDiff, settingsChanges } from './settingsChanges.ts'
 
 import type { ToolPart } from './parts.ts'
 
@@ -48,4 +48,35 @@ test('lineDiff keeps shared lines and marks the rest', () => {
   ])
   assert.deepEqual(lineDiff('', 'new'), [{ kind: 'added', text: 'new' }])
   assert.deepEqual(lineDiff('old', ''), [{ kind: 'removed', text: 'old' }])
+})
+
+test('lineDiff keeps the shared start and end of a long text, and reads CRLF as lines', () => {
+  const long = Array.from({ length: 401 }, (_, i) => `line ${i}`)
+  const edited = long.with(200, 'changed')
+  const diff = lineDiff(long.join('\n'), edited.join('\n'))
+
+  assert.equal(diff.filter((line) => line.kind === 'same').length, 400)
+  assert.deepEqual(
+    diff.filter((line) => line.kind !== 'same'),
+    [
+      { kind: 'removed', text: 'line 200' },
+      { kind: 'added', text: 'changed' },
+    ],
+  )
+  assert.deepEqual(lineDiff('a\r\nb', 'a\r\nc'), [
+    { kind: 'same', text: 'a' },
+    { kind: 'removed', text: 'b' },
+    { kind: 'added', text: 'c' },
+  ])
+  // Past the limit with nothing shared, every line is replaced.
+  const all = lineDiff(long.join('\n'), long.map((l) => `${l}!`).join('\n'))
+
+  assert.equal(all.filter((line) => line.kind === 'removed').length, 401)
+})
+
+test('a stored face is a catalog character or a photo', () => {
+  assert.deepEqual(avatarFace('05-rembrandt'), { file: '05-rembrandt.svg', label: 'Rembrandt' })
+  assert.equal(avatarFace('https://example.com/p.png'), null)
+  assert.equal(avatarFace('stored-file'), null)
+  assert.equal(avatarFace(''), null)
 })

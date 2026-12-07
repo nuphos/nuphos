@@ -17,6 +17,7 @@ const part = {
     updated: ['title', 'instructions'],
     changes: {
       name: { from: 'Helper', to: 'Release Helper' },
+      avatar: { from: '05-rembrandt', to: 'https://cdn.example.com/photos/abc.png' },
       instructions: { from: 'Be brief.\nWatch CI.', to: 'Be brief.\nWatch CI and releases.' },
     },
   },
@@ -51,9 +52,22 @@ test('the card shows a name before and after, and the instructions diff only whe
     assert.match(text(), /Settings changed/)
     assert.match(text(), /Helper→Release Helper/)
     assert.doesNotMatch(text(), /Watch CI/)
+    // The face by its name, and an uploaded photo without its address.
+    assert.match(text(), /Rembrandt→Custom/)
+    assert.doesNotMatch(text(), /cdn\.example\.com|05-rembrandt/)
     await act(async () => container.querySelector('button')?.click())
-    assert.match(text(), /Watch CI\n?Watch CI and releases\.|Watch CI and releases\./)
-    assert.equal(container.querySelectorAll('pre span').length, 3)
+    // Every changed line has a sign and a spoken cue besides its colour.
+    const lines = Array.from(container.querySelectorAll('pre > span')).map((line) => [
+      line.children[0]?.textContent,
+      line.children[1]?.textContent,
+      line.children[2]?.textContent,
+    ])
+
+    assert.deepEqual(lines, [
+      [' ', '', 'Be brief.'],
+      ['−', 'Removed', 'Watch CI.'],
+      ['+', 'Added', 'Watch CI and releases.'],
+    ])
   } finally {
     await act(() => root.unmount())
     for (const [key, descriptor] of originals)

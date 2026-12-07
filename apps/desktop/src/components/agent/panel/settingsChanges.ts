@@ -1,3 +1,5 @@
+import { BOT_AVATARS, botAvatarLabel } from '../../../lib/botAvatars.ts'
+
 import type { Part, ToolPart } from './parts.ts'
 
 export type SettingsChangeField = 'name' | 'avatar' | 'instructions'
@@ -75,14 +77,40 @@ function lcsTable(a: string[], b: string[]): number[][] {
   return lcs
 }
 
+// How many lines the two texts share at the start and at the end.
+function commonEnds(a: string[], b: string[]): [number, number] {
+  let head = 0
+
+  while (head < a.length && head < b.length && a[head] === b[head]) head += 1
+  let tail = 0
+
+  while (
+    tail < a.length - head &&
+    tail < b.length - head &&
+    a[a.length - 1 - tail] === b[b.length - 1 - tail]
+  )
+    tail += 1
+
+  return [head, tail]
+}
+
 /** The lines of `from` and `to` in order, each marked as kept, removed or added. */
 export function lineDiff(from: string, to: string): DiffLine[] {
-  const a = from === '' ? [] : from.split('\n')
-  const b = to === '' ? [] : to.split('\n')
+  const all = [from, to].map((text) => (text === '' ? [] : text.split(/\r?\n/)))
+  const [head, tail] = commonEnds(all[0], all[1])
+  const a = all[0].slice(head, all[0].length - tail)
+  const b = all[1].slice(head, all[1].length - tail)
+  const kept = (lines: string[]): DiffLine[] => lines.map((text) => ({ kind: 'same', text }))
 
-  if (a.length > DIFF_LIMIT || b.length > DIFF_LIMIT) return replaced(a, b)
+  if (a.length > DIFF_LIMIT || b.length > DIFF_LIMIT) {
+    return [
+      ...kept(all[0].slice(0, head)),
+      ...replaced(a, b),
+      ...kept(all[0].slice(all[0].length - tail)),
+    ]
+  }
   const lcs = lcsTable(a, b)
-  const lines: DiffLine[] = []
+  const lines: DiffLine[] = kept(all[0].slice(0, head))
   let i = 0
   let j = 0
 
@@ -100,5 +128,12 @@ export function lineDiff(from: string, to: string): DiffLine[] {
     }
   }
 
-  return lines
+  return [...lines, ...kept(all[0].slice(all[0].length - tail))]
+}
+
+/** A stored face: a catalog character shows by its file and name; any other value is a photo someone uploaded. */
+export function avatarFace(value: string): { file: string; label: string } | null {
+  const file = BOT_AVATARS.find((candidate) => candidate === `${value}.svg`)
+
+  return file ? { file, label: botAvatarLabel(file) } : null
 }
