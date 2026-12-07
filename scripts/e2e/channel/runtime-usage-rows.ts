@@ -60,6 +60,19 @@ const light = (page: Page) =>
     document.documentElement.classList.add('light')
   })
 
+const measure = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('.composer-surface [role="progressbar"]')
+    const toolbar = bar?.closest('.\\@container')
+    const label = [...(toolbar?.querySelectorAll('span.truncate') ?? [])].map((el) => [
+      el.textContent,
+      el.scrollWidth,
+      el.clientWidth,
+    ])
+
+    return { toolbar: toolbar?.clientWidth, label, window: innerWidth }
+  })
+
 const scenario: Scenario = {
   name: 'the runtime menu, chip and Bot details show the 5-hour and weekly usage on a line each',
   run: async (page, stack) => {
@@ -128,6 +141,7 @@ const scenario: Scenario = {
 
       await week.waitFor({ timeout: 30_000 })
       await page.mouse.move(0, 0)
+      console.log('MEASURE', JSON.stringify(await measure(page)))
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-wide-light.png` })
       const cdp = await page.context().newCDPSession(page)
       const height = await page.evaluate(() => window.innerHeight)
@@ -143,6 +157,7 @@ const scenario: Scenario = {
           deviceScaleFactor: 0,
           mobile: false,
         })
+        console.log('MEASURE', JSON.stringify(await measure(page)), await session.isVisible())
         if (!(await session.isVisible())) break
       }
       check(
