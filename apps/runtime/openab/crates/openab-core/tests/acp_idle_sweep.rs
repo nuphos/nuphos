@@ -11,7 +11,10 @@ while IFS= read -r line; do
   id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
   case "$line" in
     *'"initialize"'*)
-      printf '{"jsonrpc":"2.0","id":%s,"result":{"agentInfo":{"name":"fake","version":"0"},"agentCapabilities":{}}}\n' "$id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"agentInfo":{"name":"fake","version":"0"},"agentCapabilities":{"loadSession":true}}}\n' "$id"
+      ;;
+    *'"session/load"'*)
+      printf '{"jsonrpc":"2.0","id":%s,"result":{}}\n' "$id"
       ;;
     *'"session/new"'*)
       printf '{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"sess_fake_%s"}}\n' "$id" "$$"
@@ -39,9 +42,15 @@ async fn sweep_spares_live_agent_turns_and_reaps_idle_sessions() {
         inherit_env: vec![],
         command_explicit: true,
     };
-    let pool = SessionPool::new(config, 3, 60, HashMap::new());
+    let pool = SessionPool::new(config, 5, 60, HashMap::new());
 
-    for key in ["acp:relaying", "acp:awaiting", "acp:idle"] {
+    for key in [
+        "acp:relaying",
+        "acp:awaiting",
+        "acp:idle",
+        "acp:newer",
+        "acp:tool",
+    ] {
         pool.get_or_create(key, None, &[], None)
             .await
             .expect("create session");
@@ -59,9 +68,6 @@ async fn sweep_spares_live_agent_turns_and_reaps_idle_sessions() {
     activity("acp:relaying").await.mark_agent_relay();
     activity("acp:awaiting").await.begin_agent_permission_wait();
 
-    // A zero TTL makes every session past the cutoff.
-    pool.cleanup_idle(0).await;
-
     let connected = |key: &'static str| {
         let pool = &pool;
         async move {
@@ -70,6 +76,37 @@ async fn sweep_spares_live_agent_turns_and_reaps_idle_sessions() {
                 .is_ok()
         }
     };
+    activity("acp:tool")
+        .await
+        .execution
+        .observe(Some(&serde_json::json!({
+            "update":{"sessionUpdate":"tool_call","toolCallId":"work","status":"in_progress"}
+        })));
+    let native_id = pool
+        .with_connection("acp:idle", |conn| {
+            Box::pin(async move { Ok(conn.acp_session_id.clone().unwrap()) })
+        })
+        .await
+        .unwrap();
+    pool.reclaim_oldest_idle().await;
+    assert!(!connected("acp:idle").await);
+    for key in ["acp:relaying", "acp:awaiting", "acp:newer", "acp:tool"] {
+        assert!(connected(key).await);
+    }
+    pool.get_or_create("acp:idle", None, &[], None)
+        .await
+        .unwrap();
+    let restored = pool
+        .with_connection("acp:idle", |conn| {
+            Box::pin(async move { Ok(conn.acp_session_id.clone().unwrap()) })
+        })
+        .await
+        .unwrap();
+    assert_eq!(native_id, restored);
+
+    // A zero TTL makes every session past the cutoff.
+    pool.cleanup_idle(0).await;
+
     assert!(
         connected("acp:relaying").await,
         "a relaying agent turn must survive the sweep"
