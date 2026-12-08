@@ -10,6 +10,7 @@ import { useClaimOrEnqueue } from '@/lib/test/doubles/claim-or-enqueue'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
 import { useDecisionAnswer } from '@/lib/test/doubles/decision-answer'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useMessageAttribution } from '@/lib/test/doubles/message-attribution'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
@@ -17,6 +18,7 @@ import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store
 import { useTriggerRunExecute } from '@/lib/test/doubles/trigger-run-execute'
 
 import type { AgentConversation } from '@/lib/agent/db'
+import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
 
 const session = (userId = 'a'.repeat(24)) =>
   ({ sessionId: 's1', userId, teamId: 't1', title: 'Fix the importer' }) as AgentConversation
@@ -78,9 +80,15 @@ useDecisionAnswer({
     answered.push({ requestId, answer, actor: actor.id })
   },
 })
+let queuedBehind: Partial<PendingUserMessage>[] | undefined
+
+usePendingQueue({
+  listPendingUserMessages: async () => (queuedBehind ?? []) as PendingUserMessage[],
+})
 useClaimOrEnqueue({
   claimAgentRunOrEnqueue: async ({ userId, message }) => {
     claims.push({ userId, actorUserId: message.actorUserId })
+    if (queuedBehind) return { mode: 'queued' }
 
     return { mode: 'run', release: () => undefined, carried: [] }
   },
@@ -143,6 +151,7 @@ beforeEach(() => {
   runs = []
   events = []
   claims = []
+  queuedBehind = undefined
   steps = []
   bots = {}
   last = null
@@ -166,6 +175,31 @@ describe('nuphos_ask request_id', () => {
 
     expect(result.isError).toBe(true)
     expect(result.content[0]).toMatchObject({ text: 'Answer this question in its own card' })
+  })
+})
+
+describe('nuphos_ask while the session is queued', () => {
+  test('behind a usage-held head with no run, it says so instead of "already working"', async () => {
+    const until = new Date(Date.now() + 3_600_000).toISOString()
+
+    queuedBehind = [{ usageHold: { until } }]
+    const result = body(
+      await nuphosAsk({ prompt: 'status?', team_id: 't1', session_id: 's1' }, ctx),
+    )
+
+    expect(result).toMatchObject({ status: 'running', held: { reason: 'usage_limit', until } })
+    expect(result.progress.message).toContain('waiting for its usage limit')
+    expect(result.progress.message).not.toContain('already working')
+  })
+
+  test('behind a head that is not held, it is just queued', async () => {
+    queuedBehind = [{}]
+    const result = body(
+      await nuphosAsk({ prompt: 'status?', team_id: 't1', session_id: 's1' }, ctx),
+    )
+
+    expect(result.held).toBeUndefined()
+    expect(result.progress.message).toContain('is queued')
   })
 })
 

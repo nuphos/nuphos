@@ -10,6 +10,7 @@ import { getLiveTurn } from '@/lib/agent/live-turn'
 import { queuedAnswers } from '@/lib/agent/pending-queue'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { hasActiveAgentRunForSession } from '@/routes/agent'
+import { holdNote, queueHold } from '@/routes/mcp/queue-hold'
 import { toolAuthorizations } from '@/routes/mcp/tool-authorizations'
 import { partsToText } from '@/routes/mcp/transcript'
 
@@ -86,6 +87,17 @@ export async function nuphosCheck(
       status: 'running',
       ...details,
       progress: { message: 'The Nuphos Agent is still working on this request.' },
+    })
+  }
+  // Queued behind a usage limit: no turn runs, but it continues once the limit resets.
+  const held = await queueHold(conversation.userId, sessionId)
+
+  if (held) {
+    return toolResult({
+      status: 'running',
+      ...details,
+      held,
+      progress: { message: `No turn is running.${holdNote(held)}` },
     })
   }
   // Stopped on a question: nothing more happens until it is answered.
