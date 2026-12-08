@@ -67,7 +67,7 @@ export const localModelCatalogSchema = z.object({
         description: z.string().max(1000).optional(),
       }),
     )
-    .max(200),
+    .max(500),
   // Empty on a controls-only report, which names no model to default to.
   defaultModel: z.string().max(500),
   controls: z.record(z.string().max(500), modelControlsSchema),
