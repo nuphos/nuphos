@@ -17,8 +17,10 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -282,7 +284,10 @@ private fun SignInSteps(store: RuntimeSetupStore, attempt: RuntimeLogin, name: S
 
 @Composable
 private fun SignInAnswer(attempt: RuntimeLogin, step: RuntimeLoginStep?, code: String, onCode: (String) -> Unit, label: String?, enabled: Boolean) {
-    OutlinedTextField(code, onCode, Modifier.fillMaxWidth(), label = label?.let { { Text(it) } },
+    // A sign-in code is never a saved credential. Opting out of autofill keeps password managers
+    // from opening their overlay on focus, which takes focus and hides the keyboard.
+    OutlinedTextField(code, onCode, Modifier.fillMaxWidth().semantics { contentDataType = ContentDataType.None },
+        label = label?.let { { Text(it) } },
         placeholder = { step?.placeholder?.let { Text(it) } }, singleLine = true,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
             keyboardType = if (step?.secret == true) KeyboardType.Password else KeyboardType.Text),

@@ -1,6 +1,8 @@
 package ai.nuphos.android
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -189,6 +191,8 @@ class RuntimeSetupFixtureDeviceTest {
     @Test fun claudeCodeStaysEphemeralAndConnectedRequiresCatalogRead() {
         provider = "claude-code"; catalog = "[${runtime()}]"; render(); select(); signIn()
         waitText("Authorization code"); click("Open sign-in page"); assertEquals(listOf("https://example.test/claude"), browsers)
+        // Password managers must not treat the one-time code as a fillable credential.
+        compose.onNodeWithText("Authorization code").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDataType, ContentDataType.None))
         compose.onNodeWithText("Authorization code").performScrollTo().performTextInput("synthetic#state")
         click("Continue")
         compose.waitUntil(5_000) { codeSubmitted && !store.state.busy }
