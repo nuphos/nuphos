@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom'
 
 import { SESSION_DRAG_TYPE } from '../../app/workspace/splitLayout'
 import { t } from '../../i18n'
-import { StatusDot } from '../ui/status-dot'
 
 import { BOT_PIN_DRAG_TYPE } from './bot-pin-drag'
 import { bubbled, bubbleSpan, LANE, previewPinOrder } from './bot-pin-order'
@@ -29,21 +28,6 @@ type Props = {
   onSelect: (key: string) => void
   teamId: string
   children: ReactNode
-}
-
-/** The error mark wins; otherwise one ink dot, so a pinned face never shows the attention red. */
-function PinMark({ bot }: { bot: Item }) {
-  return (
-    <span className="absolute -right-1 top-0">
-      {bot.trailing ??
-        (bot.dot && (
-          <StatusDot
-            tone="unread"
-            label={bot.dot === 'waiting' ? t('Needs your input') : t('Unread reply')}
-          />
-        ))}
-    </span>
-  )
 }
 
 /** Pins share the existing personal, team-scoped Favorites store. */
@@ -101,7 +85,7 @@ export function SidebarBotPins({
   const faceSize = Math.min(66, cellWidth - 10)
   const cellHeight = Math.max(cellWidth, faceSize + 60) + LANE - 8
   const faces = displayPins.map((pin): PinFace =>
-    bubbled(pin) ? 'bubble' : pin.trailing || pin.dot ? 'mark' : undefined,
+    bubbled(pin) ? 'bubble' : pin.trailing ? 'mark' : undefined,
   )
 
   const dropBot = (data: DataTransfer) =>
@@ -202,7 +186,7 @@ export function SidebarBotPins({
               >
                 <span className="relative">
                   <BotPinFace item={bot} size={faceSize} />
-                  {!bubbled(bot) && <PinMark bot={bot} />}
+                  {bot.trailing && <span className="absolute -right-1 top-0">{bot.trailing}</span>}
                 </span>
                 {bubbled(bot) && (
                   <PinBubble

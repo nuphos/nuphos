@@ -19,7 +19,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -105,8 +104,7 @@ internal fun PinShelf(rows: List<AgentConversation>, status: (AgentConversation)
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
         items(rows, key = { it.sessionId }) { row ->
             val title = if (row.isChannel) row.displayTitleForChat else row.displayTitle
-            val state = status(row)
-            val label = state?.let { stringResource(it.label) }.orEmpty()
+            val label = status(row)?.let { stringResource(it.label) }.orEmpty()
             var menu by remember(row.sessionId) { mutableStateOf(false) }
             Box {
                 Column(Modifier.width(76.dp).heightIn(min = 100.dp)
@@ -115,17 +113,9 @@ internal fun PinShelf(rows: List<AgentConversation>, status: (AgentConversation)
                     .testTag("pinned-bot:${row.sessionId}")
                     .semantics(mergeDescendants = true) { contentDescription = listOf(title, label).filter { it.isNotBlank() }.joinToString(", ") },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box {
-                        if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 64.dp)
-                        else AgentAvatar(row.sessionId, row.agentRuntime, 64.dp)
-                        // Like iOS, a Bot at work wears no dot, and a question wears the same ink dot as
-                        // an unread reply, never the attention red; accessibility still hears each state.
-                        if (state != null && state != PinStatus.Running) {
-                            Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .testTag("pin-status:${row.sessionId}"))
-                        }
-                    }
+                    // Like iOS, a face never wears a dot; accessibility still hears each state.
+                    if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 64.dp)
+                    else AgentAvatar(row.sessionId, row.agentRuntime, 64.dp)
                     Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }

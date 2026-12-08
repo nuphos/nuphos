@@ -155,20 +155,13 @@ function pins(item: Item) {
   })
 }
 
-for (const [dot, label] of [
-  ['unread', 'Unread reply'],
-  ['waiting', 'Needs your input'],
-] as const) {
-  test(`a pinned Bot with a ${dot} dot shows it on its face`, async () => {
+for (const dot of ['unread', 'waiting'] as const) {
+  test(`a pinned Bot with a ${dot} dot wears no dot on its face`, async () => {
     await withDom(pins({ ...bot, dot }), (container) => {
       const face = container.querySelector('[data-bot-pin-key]')
 
       assert.ok(face)
-      assert.deepEqual(
-        [...face.querySelectorAll('[role=img]')].map((mark) => mark.getAttribute('aria-label')),
-        [label],
-      )
-      assert.equal(face.querySelector('.bg-status-attention'), null)
+      assert.equal(face.querySelector('[role=img]'), null)
     })
   })
 }
@@ -226,12 +219,7 @@ test("a waiting pinned Bot never says the viewer's own newest post", async () =>
       const face = container.querySelector('[data-bot-pin-key]')
 
       assert.ok(!container.textContent?.includes('My own words'))
-      assert.deepEqual(
-        [...(face?.querySelectorAll('[role=img]') ?? [])].map((mark) =>
-          mark.getAttribute('aria-label'),
-        ),
-        ['Needs your input'],
-      )
+      assert.equal(face?.querySelector('[role=img]'), null)
     },
   )
 })
