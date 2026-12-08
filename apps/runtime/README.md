@@ -236,7 +236,6 @@ whoever opens the page first chooses it.
 
 From then on the same page is the runtime's console. Sign in with the password to:
 
-- connect the runtime to a Nuphos team (see [Connecting it to Nuphos](#connecting-it-to-nuphos));
 - see every connected team, who connected it, when it was connected and last
   used, and revoke any of them;
 - sign the agent's provider account in;
@@ -280,11 +279,10 @@ The volume also keeps the account the runtime signs in with
 (`/home/node/.claude` for Claude Code, `/home/node/.codex` for Codex) and the
 command-line tools it installs on first use across container replacement.
 
-ACP is then served at `ws://<host>:8080/acp`, and Nuphos connects to it over
-**`wss://`** — put TLS in front of the port. Most hosts terminate TLS for you
-(Zeabur, for one, gives every service an HTTPS domain), so this is usually
-nothing more than using the address they hand you; on a bare VPS, a reverse
-proxy such as Caddy does it in one line.
+ACP is then served at `ws://<host>:8080/acp`. Nuphos no longer connects to it: a
+runtime joins a team as a computer and connects out to the Nuphos backend (see
+[Connecting it to Nuphos](#connecting-it-to-nuphos)), so the port needs no public
+address or TLS.
 
 The page at the base URL answers in every state and always shows the runtime's
 provider and version, never a password or key, so it doubles as a status page.
@@ -421,7 +419,8 @@ switch. If you also enable Discord, Slack or LINE on the same container, **add**
 their sender ids to it rather than replacing the baked value, or those platforms
 are denied instead.
 
-To rotate a team's key, revoke it in the console and connect again. A runtime
+To rotate a team's key, remove the runtime in Settings → Computers and join it again
+with a new token. A runtime
 without the console rotates its password by changing `OPENAB_ACP_AUTH_KEY` (or
 replacing the stored file and restarting) and then updating it in Nuphos.
 
