@@ -7,6 +7,12 @@ import SwiftUI
 import UIKit
 #endif
 
+extension EnvironmentValues {
+    /// Set where a message's text can take a reaction: its selection menu offers
+    /// Add reaction, which calls this. Nil where it cannot.
+    @Entry var addReaction: (() -> Void)?
+}
+
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
 /// wants a full-width column frames it. Wraps the package's
 /// `MarkdownTextView` directly (its SwiftUI `MarkdownView` wires no link
@@ -211,6 +217,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         view.setContentCompressionResistancePriority(.required, for: .vertical)
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.textLabelView.delegate = context.coordinator
         view.linkHandler = { [weak coordinator = context.coordinator] payload, _, _ in
             let url: URL? = switch payload {
             case .url(let u): u
@@ -226,6 +233,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         context.coordinator.onLink = onLink
         context.coordinator.plain = plain
         context.coordinator.keepsLineBreaks = keepsLineBreaks
+        context.coordinator.addReaction = context.environment.addReaction
         (view as? LinkUnderliningMarkdownTextView)?.underlinesLinks = underlinesLinks
         view.textLabelView.isSelectable = selectable
         context.coordinator.setTextThrottled(text, theme: theme, on: view)
@@ -242,12 +250,25 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
     /// applies text at most 20×/s and answers SwiftUI's width probes with
     /// the last concrete width so a resize never lays out for a stale one.
     @MainActor
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, TextLabelViewDelegate {
         static let throttleInterval: TimeInterval = 1 / 20
 
         var onLink: ((URL) -> Void)?
         var plain = false
         var keepsLineBreaks = false
+        var addReaction: (() -> Void)?
+
+        /// The system's menu for the selection, with Add reaction first where the
+        /// message can take one, as a channel post's menu offers it.
+        func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection _: NSRange,
+                           suggestedActions: [UIMenuElement]) -> UIMenu? {
+            guard addReaction != nil else { return nil }
+            let add = UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
+                textLabelView?.selectionRange = nil
+                self?.addReaction?()
+            }
+            return UIMenu(children: [add] + suggestedActions)
+        }
         private var lastSelectionRequest = 0
 
         func selectText(request: Int, in view: MarkdownTextView) {

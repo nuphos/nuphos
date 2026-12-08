@@ -13,32 +13,28 @@ struct MessageReactionsView: View {
     /// The server's reactions on the message.
     let server: [MessageReaction]
     var trailing = false
-    /// Whether the add button shows on a message no one reacted to yet, where
-    /// no menu offers it (a chat whose text is selectable in place).
-    var offersAddAlone = false
-    /// Opens the picker; nil where the viewer cannot react.
+    /// Opens the picker; nil where the viewer cannot react. Next to the chips,
+    /// so a message no one reacted to shows none: a menu offers the first one.
     var onAdd: (() -> Void)?
 
     var body: some View {
         let shown = reactions.shown(messageId, server: server)
-        let canAdd = onAdd != nil && reactions.viewer != nil
-        if !shown.isEmpty || (offersAddAlone && canAdd) {
+        if !shown.isEmpty {
             FlowLayout(spacing: 6, trailing: trailing) {
                 ForEach(shown, id: \.emoji) { group in chip(group) }
-                if canAdd, let onAdd { add(onAdd, alone: shown.isEmpty) }
+                if reactions.viewer != nil, let onAdd { add(onAdd) }
             }
             .padding(.horizontal, 2)
             .accessibilityElement(children: .contain)
         }
     }
 
-    /// Next to chips it is one of them; alone, only the faint icon.
-    private func add(_ action: @escaping () -> Void, alone: Bool) -> some View {
+    private func add(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             LucideIcon("smile-plus", size: 14)
-                .foregroundStyle(alone ? Theme.muted.opacity(0.7) : Theme.muted)
-                .frame(width: alone ? 28 : 34, height: 28)
-                .overlay(Capsule().strokeBorder(alone ? .clear : Theme.outline))
+                .foregroundStyle(Theme.muted)
+                .frame(width: 34, height: 28)
+                .overlay(Capsule().strokeBorder(Theme.outline))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
