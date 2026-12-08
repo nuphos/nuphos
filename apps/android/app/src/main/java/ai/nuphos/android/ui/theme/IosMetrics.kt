@@ -28,6 +28,8 @@ object IosText {
     val body = TextStyle(fontSize = 17.sp, lineHeight = 22.sp)
     /** `.headline`: 17 semibold. */
     val headline = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    /** `.callout` (`Theme.Text.body`): 16. */
+    val callout = TextStyle(fontSize = 16.sp, lineHeight = 21.sp)
     /** `.subheadline`: 15. */
     val subheadline = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
     /** `.footnote`: 13. */
@@ -51,4 +53,6 @@ object IosColor {
     val link: Color @Composable @ReadOnlyComposable get() = if (dark) BrandTextDark else BrandTextLight
     /** UIKit `systemRed`: a destructive swipe. */
     val destructive: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
+    /** UIKit `separator`: a list's and a `Divider`'s hairline. */
+    val separator: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0x99545458) else Color(0x4A3C3C43)
 }

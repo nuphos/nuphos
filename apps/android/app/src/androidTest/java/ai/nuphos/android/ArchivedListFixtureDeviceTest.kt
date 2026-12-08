@@ -217,7 +217,7 @@ class ArchivedListFixtureDeviceTest {
         // Each opening reads the list again; it has no pull of its own, as on iOS.
         compose.waitUntil(5_000) { archivedReads() >= before + 1 }
         compose.onNodeWithTag("archived-refresh").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithTag("archived-done").assertTextEquals("Done").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("archived-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("tasks-archived").performClick()
         compose.waitUntil(5_000) { archivedReads() >= before + 2 }
@@ -237,6 +237,44 @@ class ArchivedListFixtureDeviceTest {
         compose.waitForIdle()
         compose.onNodeWithTag("archived-sheet").assertDoesNotExist()
         assertTrue(requests.none { it.method != "GET" })
+    }
+
+    /** `ArchivedList.swift`'s inline bar, row and separator measures, read back from the layout. */
+    @Test fun syntheticArchivedSheetUsesTheIosMeasures() {
+        tasks = liveTasks
+        archivedRows = manyArchived
+        render("Ship the API")
+        compose.onNodeWithTag("tasks-archived").performClick()
+        waitText("Migrate the old database")
+        val density = compose.activity.resources.displayMetrics.density
+        fun dp(px: Float) = px / density
+        val sheet = compose.onNodeWithTag("archived-sheet").fetchSemanticsNode().boundsInRoot
+        // Inline: the title centred in the bar, Done at its end, and no close mark.
+        val title = compose.onNodeWithTag("archived-title").assertTextEquals("Archived").fetchSemanticsNode().boundsInRoot
+        assertEquals(sheet.center.x, title.center.x, density)
+        assertEquals(28f, dp(title.center.y - sheet.top), 1f)
+        val done = compose.onNodeWithTag("archived-done").assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertEquals(title.center.y, done.center.y, density)
+        assertTrue(done.right <= sheet.right && done.left > title.right)
+        compose.onNodeWithContentDescription("Close").assertDoesNotExist()
+        // A row: at least 44 tall inside its 4dp margins, the title 3 over the time, both 16 in.
+        val row = compose.onNodeWithTag("archived-row:agent-old").fetchSemanticsNode().boundsInRoot
+        assertTrue(dp(row.height) >= 44f + 2 * 4f - 0.5f)
+        val rowTitle = compose.onNodeWithText("Migrate the old database", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val time = compose.onNodeWithText(HistoryTime.format(manyArchived.first().lastActiveAt), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(3f, dp(time.top - rowTitle.bottom), 0.5f)
+        assertEquals(16f, dp(rowTitle.left - row.left), 0.5f)
+        assertEquals(16f, dp(time.left - row.left), 0.5f)
+        // Separators: none above the first row, a hairline under each from the text's inset to the edge.
+        val dividers = compose.onAllNodesWithTag("archived-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertTrue(dividers.isNotEmpty())
+        assertTrue(dividers.none { it.bottom <= row.top + 0.5f })
+        val under = dividers.first { it.top >= row.bottom - 0.5f }
+        assertEquals(row.bottom, under.top, 1f)
+        assertEquals(16f, dp(under.left - sheet.left), 0.5f)
+        assertEquals(sheet.right, under.right, 1f)
+        assertTrue(under.height <= 1f)
+        shot("measures")
     }
 
     @Test fun syntheticArchivedListPagesByThirtyAndLoadsMore() {
@@ -285,7 +323,7 @@ class ArchivedListFixtureDeviceTest {
         render("Ship the API")
         compose.onNodeWithTag("tasks-archived").performClick()
         waitText("Migrate the old database")
-        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithTag("archived-done").assertTextEquals("Done").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("archived-sheet").fetchSemanticsNodes().isEmpty() }
         archivedFails = true
         // Opening again reads the first page, which fails: the rows read before stay.
