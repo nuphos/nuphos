@@ -10,6 +10,7 @@ import { useClaimOrEnqueue } from '@/lib/test/doubles/claim-or-enqueue'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
 import { useDecisionAnswer } from '@/lib/test/doubles/decision-answer'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useMessageAttribution } from '@/lib/test/doubles/message-attribution'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
@@ -80,8 +81,10 @@ useDecisionAnswer({
     answered.push({ requestId, answer, actor: actor.id })
   },
 })
+let running = false
 let queuedBehind: Partial<PendingUserMessage>[] | undefined
 
+useAgentRunStore({ getActiveAgentRunForSession: async () => (running ? {} : null) })
 usePendingQueue({
   listPendingUserMessages: async () => (queuedBehind ?? []) as PendingUserMessage[],
 })
@@ -152,6 +155,7 @@ beforeEach(() => {
   events = []
   claims = []
   queuedBehind = undefined
+  running = false
   steps = []
   bots = {}
   last = null
@@ -190,6 +194,17 @@ describe('nuphos_ask while the session is queued', () => {
     expect(result).toMatchObject({ status: 'running', held: { reason: 'usage_limit', until } })
     expect(result.progress.message).toContain('waiting for its usage limit')
     expect(result.progress.message).not.toContain('already working')
+  })
+
+  test('with a run in progress, the prompt is handed to it', async () => {
+    queuedBehind = [{ usageHold: { until: new Date(Date.now() + 3_600_000).toISOString() } }]
+    running = true
+    const result = body(
+      await nuphosAsk({ prompt: 'status?', team_id: 't1', session_id: 's1' }, ctx),
+    )
+
+    expect(result.held).toBeUndefined()
+    expect(result.progress.message).toContain('already working')
   })
 
   test('behind a head that is not held, it is just queued', async () => {

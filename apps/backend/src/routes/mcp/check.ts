@@ -89,7 +89,12 @@ export async function nuphosCheck(
       progress: { message: 'The Nuphos Agent is still working on this request.' },
     })
   }
+  // Stopped on a question: nothing more happens until it is answered.
+  if (requests.length) {
+    return toolResult({ status: 'waiting_for_input', ...details, answer: answer ?? '' })
+  }
   // Queued behind a usage limit: no turn runs, but it continues once the limit resets.
+  // An open question still comes first: that is what the caller can act on.
   const held = await queueHold(conversation.userId, sessionId)
 
   if (held) {
@@ -99,10 +104,6 @@ export async function nuphosCheck(
       held,
       progress: { message: `No turn is running.${holdNote(held)}` },
     })
-  }
-  // Stopped on a question: nothing more happens until it is answered.
-  if (requests.length) {
-    return toolResult({ status: 'waiting_for_input', ...details, answer: answer ?? '' })
   }
   if (interrupted) {
     return toolResult({

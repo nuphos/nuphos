@@ -272,6 +272,15 @@ describe('nuphos_check', () => {
     expect(result.answer).toBeUndefined()
   })
 
+  test('an open question comes before a usage-held queue', async () => {
+    stored = session({ inputRequests: [question] })
+    pending = [{ usageHold: {} }]
+    const result = body(await nuphosCheck({ session_id: 's1' }, ctx))
+
+    expect(result.status).toBe('waiting_for_input')
+    expect(result.held).toBeUndefined()
+  })
+
   test('a running session reports what the turn has done so far', async () => {
     running = true
     const result = body(await nuphosCheck({ session_id: 's1' }, ctx))
