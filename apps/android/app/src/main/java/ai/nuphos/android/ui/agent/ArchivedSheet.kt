@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,15 +32,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import kotlinx.coroutines.launch
@@ -79,15 +79,16 @@ fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        // iOS's large sheet stops 8dp under the status bar, and a plain `.sheet` shows no grabber.
-        modifier = Modifier.statusBarsPadding().padding(top = 8.dp),
+        // iOS's large sheet starts right under the status bar, and a plain `.sheet` shows no grabber.
+        modifier = Modifier.statusBarsPadding(),
         dragHandle = null,
     ) {
         // Full height whatever the row count, as iOS presents it.
         Column(Modifier.fillMaxSize().testTag("archived-sheet")) {
-            // `.navigationBarTitleDisplayMode(.inline)`: the title centred at 17 semibold in a 56dp sheet bar,
-            // with Done as the confirmation action at its end.
-            Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            // `.navigationBarTitleDisplayMode(.inline)` in a sheet: a 70dp bar with the title, 17 semibold, centred
+            // 38 under the sheet's top, and Done as the confirmation action 20 from its end.
+            Box(Modifier.fillMaxWidth().height(ArchivedListMetrics.BAR.dp).padding(top = ArchivedListMetrics.BAR_TOP.dp)
+                .padding(horizontal = ArchivedListMetrics.BAR_HORIZONTAL.dp), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.agent_archived), style = IosText.headline, color = MaterialTheme.colorScheme.primary,
                     maxLines = 1, modifier = Modifier.testTag("archived-title"))
                 TextButton(onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
@@ -96,8 +97,9 @@ fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
                 }
             }
             LazyColumn(Modifier.fillMaxWidth().testTag("archived-list")) {
-                // A plain iOS list: no rule above the first row, one under every row, Load more and Retry included.
-                items(store.archived, key = { it.sessionId }) { row ->
+                // A plain iOS list: a rule above the first row and one under every row, Load more and Retry included.
+                itemsIndexed(store.archived, key = { _, row -> row.sessionId }) { index, row ->
+                    if (index == 0) ArchivedDivider()
                     ArchivedConversationRow(row) {
                         // The chat reads its title from the row: the Tasks list does not hold archived rows.
                         store.session(row)
@@ -107,6 +109,7 @@ fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
                 }
                 if (store.archivedFailed) {
                     item(key = "archived:retry") {
+                        if (store.archived.isEmpty()) ArchivedDivider()
                         ArchivedActionRow(stringResource(R.string.shell_retry)) { scope.launch { store.loadArchived(more = store.archivedFailedMore) } }
                         ArchivedDivider()
                     }
@@ -138,10 +141,14 @@ private fun ArchivedConversationRow(row: AgentConversation, onClick: () -> Unit)
     }
 }
 
-/** A plain list's separator: a hairline from the text's inset to the trailing edge. */
+/**
+ * A plain list's separator as iOS 26 draws it: 1 thick, inset 16 at both ends, in black at 9% (white at 12% in
+ * dark), lighter than a `Divider`'s hairline.
+ */
 @Composable
-private fun ArchivedDivider() = HorizontalDivider(Modifier.padding(start = ArchivedListMetrics.INSET.dp).testTag("archived-divider"),
-    thickness = Dp.Hairline, color = IosColor.separator)
+private fun ArchivedDivider() = HorizontalDivider(
+    Modifier.padding(horizontal = ArchivedListMetrics.INSET.dp).testTag("archived-divider"),
+    thickness = 1.dp, color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0x1FFFFFFF) else Color(0x17000000))
 
 /** Load more and Retry: a plain row in the list, as iOS shows them, in the list's tint at body size. */
 @Composable
@@ -149,8 +156,8 @@ private fun ArchivedActionRow(label: String, enabled: Boolean = true, onClick: (
     Text(label, style = IosText.body,
         color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.38f),
         modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = ArchivedListMetrics.INSET.dp, vertical = ArchivedListMetrics.ROW_VERTICAL.dp)
-            .heightIn(min = ArchivedListMetrics.ROW_MIN_HEIGHT.dp).wrapContentHeight(Alignment.CenterVertically))
+            .padding(horizontal = ArchivedListMetrics.INSET.dp)
+            .heightIn(min = ArchivedListMetrics.ACTION_ROW_MIN_HEIGHT.dp).wrapContentHeight(Alignment.CenterVertically))
 }
 
 /** iOS `ArchivedList.swift`'s measures, in points, which the device test reads back. */
@@ -161,6 +168,12 @@ internal object ArchivedListMetrics {
     const val ROW_MIN_HEIGHT = 44
     /** The `VStack(spacing: 3)` between the title and the time. */
     const val LINE_SPACING = 3
-    /** A list cell's own top and bottom margin around that frame. */
-    const val ROW_VERTICAL = 4
+    /** A plain list cell's own top and bottom margin around that frame: a two-line row is 74 tall. */
+    const val ROW_VERTICAL = 15
+    /** A plain list row with one line of body text, as Load more and Retry: 51 tall. */
+    const val ACTION_ROW_MIN_HEIGHT = 51
+    /** The sheet's inline bar: 70 tall, its title and Done centred 38 under the sheet's top, Done 20 from the edge. */
+    const val BAR = 70
+    const val BAR_TOP = 6
+    const val BAR_HORIZONTAL = 20
 }

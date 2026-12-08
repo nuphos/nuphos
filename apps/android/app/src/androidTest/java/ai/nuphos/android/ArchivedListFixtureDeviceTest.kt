@@ -252,28 +252,34 @@ class ArchivedListFixtureDeviceTest {
         // Inline: the title centred in the bar, Done at its end, and no close mark.
         val title = compose.onNodeWithTag("archived-title").assertTextEquals("Archived").fetchSemanticsNode().boundsInRoot
         assertEquals(sheet.center.x, title.center.x, density)
-        assertEquals(28f, dp(title.center.y - sheet.top), 1f)
+        assertEquals(38f, dp(title.center.y - sheet.top), 1f)
         val done = compose.onNodeWithTag("archived-done").assertHasClickAction().fetchSemanticsNode().boundsInRoot
         assertEquals(title.center.y, done.center.y, density)
-        assertTrue(done.right <= sheet.right && done.left > title.right)
+        assertTrue(done.left > title.right)
+        assertEquals(20f, dp(sheet.right - done.right), 0.5f)
         compose.onNodeWithContentDescription("Close").assertDoesNotExist()
-        // A row: at least 44 tall inside its 4dp margins, the title 3 over the time, both 16 in.
+        // A row: 74 tall (44 inside the cell's 15 margins), the title 3 over the time, both 16 in.
         val row = compose.onNodeWithTag("archived-row:agent-old").fetchSemanticsNode().boundsInRoot
-        assertTrue(dp(row.height) >= 44f + 2 * 4f - 0.5f)
+        assertEquals(74f, dp(row.height), 0.5f)
         val rowTitle = compose.onNodeWithText("Migrate the old database", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val time = compose.onNodeWithText(HistoryTime.format(manyArchived.first().lastActiveAt), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals(3f, dp(time.top - rowTitle.bottom), 0.5f)
         assertEquals(16f, dp(rowTitle.left - row.left), 0.5f)
         assertEquals(16f, dp(time.left - row.left), 0.5f)
-        // Separators: none above the first row, a hairline under each from the text's inset to the edge.
+        // Separators: one at the list's top, above the first row, and one under each, 1 thick and inset 16 at both ends.
+        val list = compose.onNodeWithTag("archived-list").fetchSemanticsNode().boundsInRoot
+        assertEquals(70f, dp(list.top - sheet.top), 1f)
         val dividers = compose.onAllNodesWithTag("archived-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-        assertTrue(dividers.isNotEmpty())
-        assertTrue(dividers.none { it.bottom <= row.top + 0.5f })
+        val above = dividers.first()
+        assertEquals(list.top, above.top, 1f)
+        assertEquals(above.bottom, row.top, 1f)
         val under = dividers.first { it.top >= row.bottom - 0.5f }
         assertEquals(row.bottom, under.top, 1f)
-        assertEquals(16f, dp(under.left - sheet.left), 0.5f)
-        assertEquals(sheet.right, under.right, 1f)
-        assertTrue(under.height <= 1f)
+        for (divider in listOf(above, under)) {
+            assertEquals(16f, dp(divider.left - sheet.left), 0.5f)
+            assertEquals(16f, dp(sheet.right - divider.right), 0.5f)
+            assertEquals(1f, dp(divider.height), 0.5f)
+        }
         shot("measures")
     }
 

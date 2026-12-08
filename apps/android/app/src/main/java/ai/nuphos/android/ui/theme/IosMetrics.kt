@@ -53,6 +53,4 @@ object IosColor {
     val link: Color @Composable @ReadOnlyComposable get() = if (dark) BrandTextDark else BrandTextLight
     /** UIKit `systemRed`: a destructive swipe. */
     val destructive: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
-    /** UIKit `separator`: a list's and a `Divider`'s hairline. */
-    val separator: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0x99545458) else Color(0x4A3C3C43)
 }
