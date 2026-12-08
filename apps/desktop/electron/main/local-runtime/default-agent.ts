@@ -1,9 +1,5 @@
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
-import {
-  ANTIGRAVITY_SIGN_OUT,
-  credentialsLeft,
-  deleteDefaultCredentials,
-} from './agent-credentials.ts'
+import { credentialsLeft, deleteDefaultCredentials } from './agent-credentials.ts'
 import { deleteDefaultLogin } from './agent-home.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { agentHomeName } from './providers.ts'
@@ -30,11 +26,10 @@ export type DefaultAgentControl = {
   agents?: Record<LocalAgentProvider, Agent>
 }
 
-/** A default agent whose login Nuphos may delete: never Antigravity's shared OS sign-in. */
+/** A default agent whose login Nuphos may delete. */
 function deletableProvider(provider: unknown): LocalAgentProvider {
   if (!LOCAL_AGENT_PROVIDERS.includes(provider as LocalAgentProvider))
     throw new Error('Invalid runtime provider')
-  if (provider === 'antigravity') throw new Error(ANTIGRAVITY_SIGN_OUT)
 
   return provider as LocalAgentProvider
 }
