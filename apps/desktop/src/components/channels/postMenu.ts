@@ -1,4 +1,4 @@
-import { Copy, CornerUpLeft, TextSelect } from 'lucide-react'
+import { Copy, CornerUpLeft } from 'lucide-react'
 
 import { t } from '../../i18n'
 
@@ -15,37 +15,25 @@ export type PostMenu = {
   copyImage?: () => void
 }
 
-/** Copy the image, copy what is selected, copy the whole post, then reply; each only where it applies. */
+/**
+ * What the one Copy item copies, by what was right-clicked: the image under the pointer, else the
+ * text selected in the post, else the whole post. Undefined when there is nothing to copy.
+ */
+function copyAction({ copyImage, selection, text }: PostMenu): (() => void) | undefined {
+  if (copyImage) return copyImage
+  if (selection) return () => copy(selection)
+  if (text) return () => copy(text)
+}
+
+/** A single Copy item for what was right-clicked, then Reply; each only where it applies. */
 export function postMenuItems(
   menu: PostMenu,
   onReply?: (reply: AgentMessageReply) => void,
 ): ContextMenuItem[] {
-  const { copyImage } = menu
-  const copying: ContextMenuItem[] = [
-    ...(copyImage
-      ? [{ key: 'copy-image', label: t('Copy image'), icon: Copy, onSelect: copyImage }]
-      : []),
-    ...(menu.selection
-      ? [
-          {
-            key: 'copy-selection',
-            label: t('Copy selected text'),
-            icon: TextSelect,
-            onSelect: () => copy(menu.selection),
-          },
-        ]
-      : []),
-    ...(menu.text
-      ? [
-          {
-            key: 'copy-message',
-            label: t('Copy message'),
-            icon: Copy,
-            onSelect: () => copy(menu.text),
-          },
-        ]
-      : []),
-  ]
+  const onCopy = copyAction(menu)
+  const copying: ContextMenuItem[] = onCopy
+    ? [{ key: 'copy', label: t('Copy'), icon: Copy, onSelect: onCopy }]
+    : []
   const { reply } = menu
   const replying: ContextMenuItem[] =
     reply && onReply

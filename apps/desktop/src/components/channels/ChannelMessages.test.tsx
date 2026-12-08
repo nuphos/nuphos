@@ -29,7 +29,7 @@ mock.module('../agent/AgentAvatar', () => ({
   },
 }))
 
-// The images Copy image was asked for, as the post menu described them.
+// The images the post menu's Copy was asked for, as the menu described them.
 const imageCopies: unknown[] = []
 
 mock.module('../agent/panel/copyTransferImage', () => ({
@@ -133,7 +133,7 @@ test('another chat in the same place opens with its latest drawn', () => {
 })
 
 // #5107: Desktop has no native menu, so a post's own menu copies its text or the selection in it.
-test('right-clicking a post copies the selection in it or the whole post, beside Reply', async () => {
+test('right-clicking a post offers one Copy, for the selection in it or the whole post, beside Reply', async () => {
   const copied: string[] = []
   const replies: AgentMessageReply[] = []
 
@@ -171,13 +171,13 @@ test('right-clicking a post copies the selection in it or the whole post, beside
   }
 
   assert.ok(code)
-  // Nothing selected: the whole post, then Reply.
+  // Nothing selected: one Copy for the whole post, then Reply.
   rightClick()
-  assert.deepEqual(labels(), ['Copy message', 'Reply'])
-  await choose('Copy message')
+  assert.deepEqual(labels(), ['Copy', 'Reply'])
+  await choose('Copy')
   assert.deepEqual(copied, ['Run `bun test`, then check the **log**.'])
 
-  // A selection in the post: that text first.
+  // A selection in the post: the same one Copy now copies that text.
   const range = document.createRange()
   const selection = window.getSelection()
 
@@ -185,8 +185,8 @@ test('right-clicking a post copies the selection in it or the whole post, beside
   selection?.removeAllRanges()
   selection?.addRange(range)
   rightClick()
-  assert.deepEqual(labels(), ['Copy selected text', 'Copy message', 'Reply'])
-  await choose('Copy selected text')
+  assert.deepEqual(labels(), ['Copy', 'Reply'])
+  await choose('Copy')
   assert.equal(copied.at(-1), 'bun test')
 
   rightClick()
@@ -202,7 +202,9 @@ test('right-clicking a post copies the selection in it or the whole post, beside
   selection?.removeAllRanges()
   selection?.addRange(range)
   rightClick()
-  assert.deepEqual(labels(), ['Copy message', 'Reply'])
+  assert.deepEqual(labels(), ['Copy', 'Reply'])
+  await choose('Copy')
+  assert.equal(copied.at(-1), 'Run `bun test`, then check the **log**.')
   selection?.removeAllRanges()
   elsewhere.remove()
   chat.close()
@@ -217,12 +219,12 @@ test('a chat the viewer cannot reply in still lets them copy a post', () => {
   })
   assert.deepEqual(
     [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent),
-    ['Copy message'],
+    ['Copy'],
   )
   chat.close()
 })
 
-test('right-clicking an image in a post copies that image, read from its data-transfer attributes', async () => {
+test('right-clicking an image in a post offers one Copy for that image, read from its data-transfer attributes', async () => {
   const [first] = posts
   const teammate = {
     ...first,
@@ -254,15 +256,29 @@ test('right-clicking an image in a post copies that image, read from its data-tr
       )
     })
 
-  rightClick(image)
-  assert.deepEqual(labels(), ['Copy image', 'Copy message', 'Reply'])
-  const copyImage = menuItems().find((item) => item.textContent === 'Copy image')
+  const choose = async (label: string) => {
+    const item = menuItems().find((element) => element.textContent === label)
 
-  assert.ok(copyImage instanceof HTMLElement)
-  await act(async () => {
-    copyImage.click()
-    await Promise.resolve()
-  })
+    assert.ok(item instanceof HTMLElement, label)
+    await act(async () => {
+      item.click()
+      await Promise.resolve()
+    })
+  }
+
+  // Even with text selected in the post, a right-click on the image copies the image.
+  const range = document.createRange()
+  const selection = window.getSelection()
+  const text = post?.querySelector('p')
+
+  assert.ok(text)
+  range.selectNodeContents(text)
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+  rightClick(image)
+  assert.deepEqual(labels(), ['Copy', 'Reply'])
+  await choose('Copy')
+  selection?.removeAllRanges()
   assert.deepEqual(imageCopies, [
     {
       teamId: 't',
@@ -274,12 +290,13 @@ test('right-clicking an image in a post copies that image, read from its data-tr
     },
   ])
 
-  // The post's text is not an image, and a thumbnail without its transfer ids is not copyable.
-  rightClick(post?.querySelector('p'))
-  assert.deepEqual(labels(), ['Copy message', 'Reply'])
+  // The post's text is not an image, and a thumbnail without its transfer ids is not copyable:
+  // there the one Copy falls back to the post's text.
+  rightClick(text)
+  assert.deepEqual(labels(), ['Copy', 'Reply'])
   delete thumbnail.dataset.transferGroupId
   rightClick(image)
-  assert.deepEqual(labels(), ['Copy message', 'Reply'])
+  assert.deepEqual(labels(), ['Copy', 'Reply'])
   assert.equal(imageCopies.length, 1)
   thumbnail.remove()
   chat.close()
