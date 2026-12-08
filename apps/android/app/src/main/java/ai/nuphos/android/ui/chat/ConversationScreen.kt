@@ -403,18 +403,6 @@ fun ConversationScreen(
                                 }
                             }
                         }
-                        if (session.queued.isNotEmpty()) {
-                            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                session.queued.forEachIndexed { i, item ->
-                                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(item, maxLines = 1, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, false).widthIn(max = 180.dp))
-                                            TextButton(onClick = { session.removeQueued(i) }) { Text("×") }
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                     val draftAuth = ai.nuphos.android.ui.LocalAuthSession.current
                     val draftAccount = draftAuth.user?.id
@@ -502,8 +490,8 @@ fun ConversationScreen(
                     var recalledFiles by remember(session, queueGeneration, queueWorkspace, queueConsent) {
                         mutableStateOf(emptyList<ai.nuphos.android.model.ComposerAttachment>())
                     }
-                    ServerQueuedMessages(session.serverQueue, writable = !session.readOnly && !session.isArchived,
-                        canSteer = session.canSteer, onRecall = { recalled ->
+                    // Puts a queued message back into the composer, after whatever is already typed.
+                    val recall: (ai.nuphos.android.data.AgentChatApi.QueueRecall) -> Boolean = { recalled ->
                             if (draft == null) false else runCatching {
                                 val files = recalled.files.map { file ->
                                     require(file.mediaType == "image/jpeg" && file.url.startsWith("data:image/jpeg;base64,")) {
@@ -522,7 +510,35 @@ fun ConversationScreen(
                                 if (saved) recalledFiles = (recalledFiles + files).distinctBy { it.id }
                                 saved
                             }.getOrDefault(false)
-                        })
+                        }
+                    // One strip for what this device holds and what the server queued, as on iOS (ConversationView.swift:417-431).
+                    val serverQueue = session.serverQueue
+                    val queueScope = rememberCoroutineScope()
+                    val queueReady = !session.readOnly && !session.isArchived && serverQueue.busy.isEmpty()
+                    QueuedStrip(
+                        // The composer keeps its height on a short screen with the keyboard up; the queue scrolls in what is left.
+                        modifier = Modifier.weight(1f, fill = false).background(chatCanvas),
+                        items = queuedStripItems(session.queued, serverQueue.items, serverQueue.steering) { !session.canTakeQueued(it) },
+                        hold = usageHoldNotice(serverQueue.held),
+                        canSteer = session.canSteer && !session.readOnly && !session.isArchived,
+                        enabled = queueReady,
+                        canEdit = queueReady && draft != null && serverQueue.recoveredText == null,
+                        onEdit = { item ->
+                            val index = item.localIndex
+                            if (index == null) queueScope.launch { serverQueue.take(item.id, recall) }
+                            // The text goes back first, so a draft that cannot be saved leaves the message queued.
+                            else if (session.canTakeQueued(index) &&
+                                recall(ai.nuphos.android.data.AgentChatApi.QueueRecall(session.queued[index]))) session.removeQueued(index)
+                        },
+                        onSteer = { item -> queueScope.launch { serverQueue.sendIntoTurn(item.id) } },
+                        onRemove = { item ->
+                            val index = item.localIndex
+                            if (index == null) queueScope.launch { serverQueue.take(item.id) } else session.removeQueued(index)
+                        },
+                        notices = if (serverQueue.error == null && serverQueue.recoveredText == null) null else ({
+                            QueueNotices(serverQueue, onRefresh = { queueScope.launch { serverQueue.refresh() } }, onRestore = { serverQueue.restoreRecovered(recall) })
+                        }),
+                    )
                     ChatComposer(
                         promptSuggestion = { session.promptSuggestion },
                         modelSettings = session.modelSettings,
@@ -555,6 +571,11 @@ fun ConversationScreen(
                         onSend = session::send,
                         canSubmit = session.canSubmit && session.uploadDraft == null,
                         sendQueues = session.sendQueues,
+                        // iOS: `isStreaming` is the runtime's turn for a native runtime, and it takes a message
+                        // unless the send would queue (ConversationView.swift:433-439).
+                        runtimeTurnActive = session.runtimeTurnActive,
+                        sendsDuringTurn = session.isNative && !session.sendQueues,
+                        canSteer = session.canSteer,
                         rejectedSubmission = editing,
                         onRejectedRestored = { editing = null },
                         onStop = if (session.canCancel) session::stop else null,
