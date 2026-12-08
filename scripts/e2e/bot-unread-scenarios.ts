@@ -198,10 +198,16 @@ export const botUnreadScenarios: Scenario[] = [
       await send(page, own)
       await transcriptPost(page, own).waitFor()
       await bots.getByText('E2E side chat').first().click()
-      await pins.locator('[aria-label="Needs your input"]').waitFor()
+      // The face shows the typing dots while the Bot is on it, else the waiting mark; never the attention red.
+      await pins
+        .locator('[role=status][aria-label="Thinking…"], [aria-label="Needs your input"]')
+        .first()
+        .waitFor()
       await page.waitForTimeout(2_000)
       if ((await pins.getByText(own).count()) !== 0)
         throw new Error("The pinned face says the person's own message")
+      if ((await pins.locator('.bg-status-attention').count()) !== 0)
+        throw new Error('The pinned face shows the attention red')
       await shot(page, 'pin-waiting-own-post-light')
       // Once the Bot replies, its reply is the newest and the bubble says it.
       writeFileSync(release, '')
