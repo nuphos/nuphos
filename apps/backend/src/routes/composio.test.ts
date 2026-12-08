@@ -156,10 +156,17 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
     )
   }
   if (path === '/tools/GMAIL_REPLY_TO_THREAD') {
+    // The declared parameters of the real tool (docs.composio.dev/toolkits/gmail): there is no `body`.
+    const names = ['thread_id', 'cc', 'bcc', 'is_html', 'user_id', 'timezone', 'attachment']
+
+    names.push('message_body', 'recipient_email', 'extra_recipients', 'include_signature')
+
     return Promise.resolve(
       Response.json({
         input_parameters: {
-          properties: { thread_id: {}, message_body: {}, recipient_email: {}, is_html: {} },
+          type: 'object',
+          required: ['thread_id'],
+          properties: Object.fromEntries(names.map((n) => [n, {}])),
         },
       }),
     )
