@@ -108,7 +108,7 @@ const scenario: Scenario = {
         aligned.sameGauge && aligned.resetsInside,
         aligned,
       )
-      check('a scoped runtime widens the submenu to 336', Math.round(box?.width ?? 0) === 336, box)
+      check('a scoped runtime widens the submenu to 368', Math.round(box?.width ?? 0) === 368, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
 
       await pickInRow(page, COMPUTER, /^Claude Code/)
