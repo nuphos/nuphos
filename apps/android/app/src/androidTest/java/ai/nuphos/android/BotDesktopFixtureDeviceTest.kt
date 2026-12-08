@@ -289,7 +289,8 @@ class BotDesktopFixtureDeviceTest {
 
     /**
      * The Browser Dock, from the Bot's Task menu: as on iOS, a Bot's chat has no Dock button of its own (#6155),
-     * so the Dock is reached where iOS reaches it, from the Bot's Task.
+     * so the Dock is reached where iOS reaches it, from the Bot's Task. [openDock] taps Task actions, then the
+     * menu's Work tools item (`chat_menu_work_tools`, `TaskMenu.Item.WorkTools`), which opens the Dock.
      */
     private fun renderDock(onLink: (String) -> Unit = {}, onOpenConnectors: () -> Unit = {}) {
         inst.runOnMainSync { store.refresh() }
