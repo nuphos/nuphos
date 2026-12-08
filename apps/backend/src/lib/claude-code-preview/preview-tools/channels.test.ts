@@ -543,6 +543,62 @@ test('channel_invite adds teammates and public Bots to a chat the agent is in', 
   ).toMatchObject({ isError: true })
 })
 
+// The running turns steered, as `steerMembershipNotice` reaches them.
+async function steered(act: () => unknown) {
+  const steers: { sessionId: string; text: string }[] = []
+  const steer = spyOn(executionState, 'steerConversationRuntime').mockImplementation(
+    async (conversation, { text }) => {
+      steers.push({ sessionId: conversation.sessionId, text })
+
+      return text
+    },
+  )
+
+  try {
+    return { result: await act(), steers }
+  } finally {
+    steer.mockRestore()
+  }
+}
+
+test('channel_invite tells a running Bot it joined, and no one already there', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  const { steers } = await steered(() =>
+    tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: CHANNEL,
+      agents: ['alice-public', 'agent-b'],
+    }),
+  )
+
+  expect(steers).toEqual([
+    {
+      sessionId: 'alice-public',
+      text: `You were added to a Nuphos channel (channelId ${CHANNEL}). channel_post now reaches the people there.`,
+    },
+  ])
+})
+
+test('channel_create tells the running Bots it brings in, not the agent opening it', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  const { result, steers } = await steered(() =>
+    tools('agent-a').channel_create?.({
+      label: 'x',
+      name: 'Agent A and Alice’s Bot',
+      agents: ['alice-public'],
+    }),
+  )
+  const { channelId } = content(result) as { channelId: string }
+
+  // agent-a learns of the chat from the tool's answer.
+  expect(steers).toEqual([
+    {
+      sessionId: 'alice-public',
+      text: `You were added to a Nuphos channel (channelId ${channelId}). channel_post now reaches the people there.`,
+    },
+  ])
+})
+
 test('answering a teammate’s chat, an agent names no private Bot and brings no one in (#5683)', async () => {
   await agentConversations().updateOne({ sessionId: 'agent-b' }, { $set: { public: true } })
   await seed(ALICE_DM, {
