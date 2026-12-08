@@ -14,11 +14,8 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
-import {
-  composioRoutes,
-  personalCredentialRoutes,
-  personalCredentialTokenRoutes,
-} from './personal-credentials'
+import { composioRoutes, personalCredentialTokenRoutes } from './personal-credential-handouts'
+import { personalCredentialRoutes } from './personal-credentials'
 
 import type { EncryptedSecret } from '@/lib/byos/secrets'
 import type { AuthVariables } from '@/middleware/auth'
