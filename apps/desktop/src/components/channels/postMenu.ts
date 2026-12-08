@@ -7,14 +7,24 @@ import type { ContextMenuItem } from '../ContextMenu'
 
 const copy = (text: string) => void navigator.clipboard.writeText(text)
 
-export type PostMenu = { selection: string; text: string; reply?: AgentMessageReply }
+export type PostMenu = {
+  selection: string
+  text: string
+  reply?: AgentMessageReply
+  /** Set when the right-click landed on an image in the post. */
+  copyImage?: () => void
+}
 
-/** Copy what is selected, copy the whole post, then reply; each only where it applies. */
+/** Copy the image, copy what is selected, copy the whole post, then reply; each only where it applies. */
 export function postMenuItems(
   menu: PostMenu,
   onReply?: (reply: AgentMessageReply) => void,
 ): ContextMenuItem[] {
+  const { copyImage } = menu
   const copying: ContextMenuItem[] = [
+    ...(copyImage
+      ? [{ key: 'copy-image', label: t('Copy image'), icon: Copy, onSelect: copyImage }]
+      : []),
     ...(menu.selection
       ? [
           {
