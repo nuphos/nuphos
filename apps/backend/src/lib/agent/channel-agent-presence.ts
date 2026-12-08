@@ -42,9 +42,8 @@ async function presences<T extends Listed>(teamId: string, agents: T[]) {
     ),
     Promise.all(owners.map((owner) => isActiveTeamMember(owner, teamId))),
     Promise.all(
-      agents.map(
-        async (agent) =>
-          usageHeld((await listPendingUserMessages(agent.ownerId, agent.sessionId))[0]),
+      agents.map(async (agent) =>
+        usageHeld((await listPendingUserMessages(agent.ownerId, agent.sessionId))[0]),
       ),
     ),
   ])
