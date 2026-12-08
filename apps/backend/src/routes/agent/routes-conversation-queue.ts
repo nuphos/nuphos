@@ -2,7 +2,7 @@
 // run, in order. Only a message's sender can take it back or move it.
 
 import { getReadableConversation } from '@/lib/agent/db'
-import { TRANSCRIPT_SOURCES } from '@/lib/agent/pending-message-types'
+import { TRANSCRIPT_SOURCES, usageHeld } from '@/lib/agent/pending-message-types'
 import { removePendingUserMessage } from '@/lib/agent/pending-messages'
 import { listPendingUserMessages } from '@/lib/agent/pending-queue'
 import { reorderPendingUserMessages } from '@/lib/agent/pending-reorder'
@@ -35,16 +35,6 @@ export async function queued(conversation: { userId: string; sessionId: string }
   return (await listPendingUserMessages(conversation.userId, conversation.sessionId)).filter(
     inTranscript,
   )
-}
-
-/** The usage limit holding the queue: its reset only when known, and none once it has passed. */
-export function usageHeld(head: PendingUserMessage | undefined) {
-  const hold = head?.usageHold
-  const until = hold?.until
-
-  if (!hold || (until && Date.parse(until) <= Date.now())) return undefined
-
-  return { reason: 'usage_limit' as const, ...(until ? { until } : {}) }
 }
 
 agent.get('/conversations/:sessionId/queue', async (c) => {

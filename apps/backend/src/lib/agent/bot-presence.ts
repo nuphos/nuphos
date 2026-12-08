@@ -34,6 +34,8 @@ export function botPresence(signals: {
   runtime: BotRuntime | null
   /** A turn of the Bot's is running. */
   busy: boolean
+  /** The usage limit holding its queue, if any (`usageHeld`). */
+  usageHold?: { until?: string }
 }): BotPresence {
   const offline = (reason: BotOfflineReason, resetsAt?: string): BotPresence => ({
     state: 'offline',
@@ -50,6 +52,9 @@ export function botPresence(signals: {
   const spent = usedUp(quota, model)
 
   if (spent) return offline('usage_limit', spent.resetsAt)
+
+  // A refusal says so before any quota read does, and a cloud runtime's quota is never read.
+  if (signals.usageHold) return offline('usage_limit', signals.usageHold.until)
 
   return { state: signals.busy ? 'busy' : 'online' }
 }

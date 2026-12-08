@@ -109,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">管理者にサインインを依頼してください</string>
     <string name="agent_runtime_gone_body">このランタイムは現在のチームにありません。続行する前にランタイムを更新してください。</string>
     <string name="agent_runtime_disabled_body">このランタイムは無効になっているか、削除中です。保存済みの状態を確認するよう管理者に依頼してください。</string>
-    <string name="agent_teammate_sign_in_body">%1$s はチームメンバーのものなので、その人だけがサインインできます。そのコンピュータで Nuphos を開き、ランタイムページで「サインイン」を選ぶよう依頼してください。</string>
-    <string name="agent_host_sign_in_body">%1$s で Nuphos を開き、ランタイムページでこのランタイムの「サインイン」を選択してください。</string>
-    <string name="agent_admin_sign_in_body">チームの管理者が、自分のコンピュータの Nuphos のランタイムページからサインインできます。</string>
+    <string name="agent_teammate_sign_in_body">%1$s はチームメンバーのものなので、その人だけがサインインできます。ランタイムページでこのランタイムの「サインイン」を選ぶよう依頼してください。</string>
+    <string name="agent_host_sign_in_body">ここか %1$s の Nuphos で、ランタイムページからこのランタイムの「サインイン」を選択してください。</string>
+    <string name="agent_admin_sign_in_body">チームの管理者が、ランタイムページからサインインできます。</string>
     <string name="agent_back_to_runtimes">ランタイムに戻る</string>
     <string name="agent_runtime">ランタイム</string>
     <string name="agent_runtime_removed">このランタイムは削除されました。</string>

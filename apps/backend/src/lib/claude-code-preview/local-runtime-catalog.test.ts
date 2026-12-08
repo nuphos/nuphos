@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { localRuntimeId, parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
+import { localRuntimeStatusSchema } from '@/lib/agent/devices/local-runtime/protocol'
 
 import { listOwnLocalRuntimes, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { localRuntimeModels } from './local-runtime-report'
@@ -588,6 +589,35 @@ describe('a computer that reports settings without a model list', () => {
 
     expect(catalog.models.map((entry) => entry.id)).toEqual(['opus'])
     expect(catalog.controls?.modelId).toBe('opus')
+  })
+
+  test('a 417-model catalog, as it arrives over the wire, reaches the picker whole', async () => {
+    const models = Array.from({ length: 417 }, (_, i) => ({
+      id: `openrouter/vendor-${i}/model-${i}`,
+      name: `Vendor ${i}: Model ${i}`,
+      description: 'A model offered by a provider.',
+    }))
+    // What the computer sends is JSON; parse it with the schema the tunnel uses.
+    const status = localRuntimeStatusSchema.parse(
+      JSON.parse(
+        JSON.stringify({
+          agents: {
+            'claude-code': {
+              cli: { installed: true, loggedIn: true },
+              models: { models, defaultModel: models[0]?.id, controls: {} },
+            },
+          },
+        }),
+      ),
+    )
+
+    presence = { conn: 'c1', seenAt: Date.now(), status } as LocalRuntimePresence
+    const catalog = await localRuntimeModels(runtimeId, undefined, {
+      getPresence: async () => presence,
+    })
+
+    expect(catalog.models).toHaveLength(417)
+    expect(catalog.reason).toBeUndefined()
   })
 })
 

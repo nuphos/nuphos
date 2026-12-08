@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">エージェントのファイルを更新できませんでした。</string>
     <string name="convtext_attachment_access_unavailable">添付ファイルにアクセスできません</string>
     <string name="convtext_move_wait">送信中のメッセージまたはアップロードが完了してから、ランタイムを切り替えてください。</string>
     <string name="convtext_move_choose_runtime">利用可能なランタイムを選択してください。</string>
@@ -54,7 +53,7 @@
     <string name="convtext_conflict_not_resumable">前の応答は再開できなくなりました。</string>
     <string name="convtext_conflict_stream">そのストリームは別のタスクのものです。</string>
     <string name="convtext_conflict_busy">このタスクは別の応答を処理中です。</string>
-    <string name="convtext_runtime_signed_out">このランタイムはサインアウトしています。実行しているコンピューターの Nuphos からサインインするか、別のランタイムに切り替えてください。</string>
+    <string name="convtext_runtime_signed_out">このランタイムはサインアウトしています。ランタイムページからサインインするか、別のランタイムに切り替えてください。</string>
     <string name="convtext_runtime_disabled">このタスクのランタイムは無効になっています。続けるには別のランタイムに切り替えてください。</string>
     <string name="convtext_runtime_not_found">このランタイムはこのチームで利用できなくなりました。続けるには別のランタイムに切り替えてください。</string>
     <string name="convtext_runtime_offline">このランタイムを実行しているコンピューターはオフラインです。そのコンピューターで Nuphos を開くか、別のランタイムに切り替えてください。</string>

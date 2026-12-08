@@ -109,6 +109,7 @@
   "DELETE /teams/:teamId/members/:memberId": "admin",
   "DELETE /teams/:teamId/notion-integrations/:integrationId": "admin",
   "DELETE /teams/:teamId/onprem-clusters/:clusterId": "admin",
+  "GET /agent-sessions/:sessionId/teams/:teamId/personal-credentials/:provider/token": "user",
   "DELETE /teams/:teamId/plaud-accounts/:bindingId": "admin",
   "DELETE /teams/:teamId/plaud-accounts/start-oauth/:state": "admin",
   "DELETE /teams/:teamId/posthog-integrations/:integrationId": "admin",
