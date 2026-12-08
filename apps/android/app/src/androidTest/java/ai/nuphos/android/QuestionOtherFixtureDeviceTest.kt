@@ -115,7 +115,8 @@ class QuestionOtherFixtureDeviceTest {
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(3)
         compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
         capture("inbox-grouped")
-        compose.onNodeWithText(staging.request.question).performClick()
+        // A Bot's group follows the question with " · <Task title>", as on iOS.
+        compose.onNodeWithText(staging.request.question, substring = true).performClick()
         capture("inbox-detail")
         compose.onNodeWithTag("bot-question-answer").assertIsDisplayed().performTextInput("The arm64 pool")
         compose.onNodeWithTag("bot-question-send").performClick()
