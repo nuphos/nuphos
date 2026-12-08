@@ -33,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.LocalDarkTheme
 import ai.nuphos.android.ui.theme.LocalMuted
 import kotlinx.coroutines.launch
 
@@ -89,8 +89,10 @@ fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
             // 38 under the sheet's top, and Done as the confirmation action 20 from its end.
             Box(Modifier.fillMaxWidth().height(ArchivedListMetrics.BAR.dp).padding(top = ArchivedListMetrics.BAR_TOP.dp)
                 .padding(horizontal = ArchivedListMetrics.BAR_HORIZONTAL.dp), contentAlignment = Alignment.Center) {
+                // Kept clear of Done on both sides, so a large font ends the title before it reaches the button.
                 Text(stringResource(R.string.agent_archived), style = IosText.headline, color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1, modifier = Modifier.testTag("archived-title"))
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = ArchivedListMetrics.TITLE_CLEARANCE.dp).testTag("archived-title"))
                 TextButton(onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
                     modifier = Modifier.align(Alignment.CenterEnd).testTag("archived-done")) {
                     Text(stringResource(R.string.done), style = IosText.headline, color = MaterialTheme.colorScheme.primary)
@@ -148,7 +150,7 @@ private fun ArchivedConversationRow(row: AgentConversation, onClick: () -> Unit)
 @Composable
 private fun ArchivedDivider() = HorizontalDivider(
     Modifier.padding(horizontal = ArchivedListMetrics.INSET.dp).testTag("archived-divider"),
-    thickness = 1.dp, color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0x1FFFFFFF) else Color(0x17000000))
+    thickness = 1.dp, color = if (LocalDarkTheme.current) Color(0x1FFFFFFF) else Color(0x17000000))
 
 /** Load more and Retry: a plain row in the list, as iOS shows them, in the list's tint at body size. */
 @Composable
@@ -176,4 +178,6 @@ internal object ArchivedListMetrics {
     const val BAR = 70
     const val BAR_TOP = 6
     const val BAR_HORIZONTAL = 20
+    /** Room the centred title leaves at each end of the bar for Done. */
+    const val TITLE_CLEARANCE = 72
 }
