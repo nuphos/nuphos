@@ -312,7 +312,7 @@ class BotDesktopFixtureDeviceTest {
 
     private fun openDock() {
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_task_actions)).performClick()
-        compose.onNodeWithText(compose.activity.getString(R.string.chat_dock_browser_tabs)).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.chat_menu_work_tools)).performClick()
     }
 
     @Test fun computerPageOpensDirectDesktop() {
