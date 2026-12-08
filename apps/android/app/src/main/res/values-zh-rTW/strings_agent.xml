@@ -142,7 +142,9 @@
     <string name="agent_manage_computers_runtimes">管理電腦與執行環境</string>
     <string name="agent_refresh_runtimes">重新整理執行環境</string>
     <string name="agent_change_runtime">變更執行環境</string>
-    <string name="agent_other_unconfirmed_sign_in">另一個執行環境有未確認的登入。請選取該執行環境並重新整理其登入，再開始另一個登入。</string>
+    <string name="agent_other_sign_in_unconfirmed">%1$s 有尚未確認的登入。請先檢查，再開始另一個登入。</string>
+    <string name="agent_other_sign_in_pending">%1$s 仍在登入中。請先完成或取消該登入。</string>
+    <string name="agent_check_sign_in">檢查登入</string>
     <string name="agent_continuing_sign_in">正在繼續登入…</string>
     <string name="agent_browser_error">無法開啟供應商的瀏覽器頁面。</string>
     <string name="agent_redirect_address">重新導向網址</string>

@@ -142,7 +142,9 @@
     <string name="agent_manage_computers_runtimes">コンピュータとランタイムを管理</string>
     <string name="agent_refresh_runtimes">ランタイムを更新</string>
     <string name="agent_change_runtime">ランタイムを変更</string>
-    <string name="agent_other_unconfirmed_sign_in">別のランタイムに未確認のサインインがあります。そのランタイムを選択してサインインを更新してから、別のサインインを開始してください。</string>
+    <string name="agent_other_sign_in_unconfirmed">%1$s に未確認のサインインがあります。確認してから別のサインインを開始してください。</string>
+    <string name="agent_other_sign_in_pending">%1$s はまだサインイン中です。先にそのサインインを完了するかキャンセルしてください。</string>
+    <string name="agent_check_sign_in">サインインを確認</string>
     <string name="agent_continuing_sign_in">サインインを続行中…</string>
     <string name="agent_browser_error">プロバイダのブラウザを開けませんでした。</string>
     <string name="agent_redirect_address">リダイレクト先アドレス</string>

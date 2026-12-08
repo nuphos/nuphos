@@ -142,7 +142,9 @@
     <string name="agent_manage_computers_runtimes">管理电脑和运行环境</string>
     <string name="agent_refresh_runtimes">刷新运行环境</string>
     <string name="agent_change_runtime">更改运行环境</string>
-    <string name="agent_other_unconfirmed_sign_in">另一个运行环境有未确认的登录。请选择该运行环境并刷新其登录，再开始新的登录。</string>
+    <string name="agent_other_sign_in_unconfirmed">%1$s 有尚未确认的登录。请先检查，再开始新的登录。</string>
+    <string name="agent_other_sign_in_pending">%1$s 仍在登录中。请先完成或取消该登录。</string>
+    <string name="agent_check_sign_in">检查登录</string>
     <string name="agent_continuing_sign_in">正在继续登录…</string>
     <string name="agent_browser_error">无法打开提供方的浏览器页面。</string>
     <string name="agent_redirect_address">重定向地址</string>

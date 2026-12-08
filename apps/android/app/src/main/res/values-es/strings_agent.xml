@@ -145,7 +145,9 @@
     <string name="agent_manage_computers_runtimes">Administrar computadoras y entornos de ejecución</string>
     <string name="agent_refresh_runtimes">Actualizar entornos de ejecución</string>
     <string name="agent_change_runtime">Cambiar entorno de ejecución</string>
-    <string name="agent_other_unconfirmed_sign_in">Otro entorno de ejecución tiene un inicio de sesión sin confirmar. Selecciónalo y actualiza su inicio de sesión antes de empezar otro.</string>
+    <string name="agent_other_sign_in_unconfirmed">%1$s tiene un inicio de sesión sin confirmar. Compruébalo antes de empezar otro.</string>
+    <string name="agent_other_sign_in_pending">%1$s todavía está iniciando sesión. Termina o cancela ese inicio de sesión primero.</string>
+    <string name="agent_check_sign_in">Comprobar inicio de sesión</string>
     <string name="agent_continuing_sign_in">Continuando con el inicio de sesión…</string>
     <string name="agent_browser_error">No se pudo abrir el navegador del proveedor.</string>
     <string name="agent_redirect_address">Dirección de redirección</string>
