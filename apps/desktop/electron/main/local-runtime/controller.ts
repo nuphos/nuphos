@@ -197,12 +197,11 @@ export class LocalRuntimeController {
     return this.agents[provider].runtime
   }
   /** The running agent, for a stream that asks for it. One whose CLI is missing or gone is looked
-   *  for again (the Claude app deletes its old copy as it updates), unless it is being installed. */
+   *  for again (the Claude app deletes its old copy as it updates). */
   runtimeForStream(provider: LocalAgentProvider) {
     const agent = this.agents[provider]
     const path = cliPath(agent.cli)
 
-    if (agent.install?.installing) return null
     if (agent.cli?.installed !== false && (!path || executable(path))) return agent.runtime
     agent.recheck ??= this.launch(provider, true).finally(() => {
       agent.recheck = undefined
