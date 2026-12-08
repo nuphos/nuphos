@@ -656,6 +656,17 @@ final class AgentStore {
         return "Model"
     }
 
+    /// Saves what changed in Edit Bot; the error says which part the server refused.
+    func saveBot(_ botId: String, title: String?, face: (avatar: String, background: String)?, instructions: String?) async throws {
+        guard let team = selectedTeam?.id else { return }
+        if let title { try await AgentChatAPI.rename(token: token, teamId: team, sessionId: botId, title: title) }
+        if let face { try await AgentChatAPI.setAvatar(token: token, teamId: team, sessionId: botId, avatar: face.avatar, background: face.background) }
+        if let instructions {
+            _ = try await AgentChatAPI.setBotInstructions(token: token, teamId: team, sessionId: botId, instructions: instructions)
+        }
+        await reload(afterChange: true)
+    }
+
     func loadNewModelConfig() async {
         guard let team = selectedTeam, let runtime = newConversationRuntime, canConfigureNewModel else {
             newModelConfig = nil

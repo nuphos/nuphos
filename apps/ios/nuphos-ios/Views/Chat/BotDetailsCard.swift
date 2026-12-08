@@ -9,6 +9,8 @@ struct BotDetailsCard: View {
     let openTask: (() -> Void)?
     /// Nil unless the Bot's owner can open its desktop now.
     var openDesktop: (() -> Void)?
+    /// Nil unless the viewer owns the Bot.
+    var edit: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 8) {
@@ -21,6 +23,14 @@ struct BotDetailsCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding(Theme.Space.large)
+        .overlay(alignment: .topTrailing) {
+            if let edit {
+                Button(action: edit) { LucideIcon("pencil", size: 16).frame(width: 44, height: 44) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Edit Bot")
+                    .accessibilityIdentifier("bot-edit-entry")
+            }
+        }
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(Theme.hairline, lineWidth: 1))
     }

@@ -18,6 +18,7 @@ struct ChannelView: View {
     /// The Bot whose details show, opened from its name (#2983): this chat's own,
     /// or one of yours tapped in a group chat, on its post or among the members.
     @State private var shownBot: ChatSession?
+    @State private var editingBot: ChatSession?
     /// A Bot tapped among the members: its details open once they have closed.
     @State private var memberBot: String?
     @State private var botSession: ChatSession?
@@ -107,7 +108,8 @@ struct ChannelView: View {
                            openDesktop: canOpenDesktop(of: bot.sessionId) ? {
                                shownBot = nil
                                desktop = DesktopSession(teamId: channel.teamId, sessionId: bot.sessionId, token: store.token)
-                           } : nil)
+                           } : nil,
+                           edit: bot.ownsChat ? { editingBot = bot } : nil)
             BotRuntimeCard(bot: bot) { runtime in
                 Task {
                     do { try await bot.move(to: runtime); await store.reload() }
@@ -119,6 +121,13 @@ struct ChannelView: View {
             open(task.sessionId, title: task.displayTitle)
         }
         .environment(store)
+        .sheet(isPresented: Binding(get: { editingBot != nil }, set: { if !$0 { editingBot = nil } })) {
+            let row = store.bots.first { $0.sessionId == bot.sessionId }
+            EditBotSheet(title: title, avatar: row?.avatar ?? agent?.avatar ?? "", background: row?.avatarBackground ?? agent?.avatarBackground,
+                         instructions: row?.instructions) { name, face, text in
+                try await store.saveBot(bot.sessionId, title: name, face: face, instructions: text)
+            }
+        }
     }
 
     /// Opens a Task over this chat, so Back returns here.

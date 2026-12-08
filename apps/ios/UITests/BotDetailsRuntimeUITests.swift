@@ -4,7 +4,7 @@ import XCTest
 final class BotDetailsRuntimeUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    private func launch(owner: Bool, textSize: String? = nil, language: String? = nil, botRead adjust: (inout [String: Any]) -> Void = { _ in },
+    private func launch(owner: Bool, textSize: String? = nil, language: String? = nil, requests: URL? = nil, botRead adjust: (inout [String: Any]) -> Void = { _ in },
                         responses extra: (inout [String: Any]) throws -> Void = { _ in }) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
@@ -57,6 +57,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
             + (textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
             + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        if let requests { app.launchEnvironment["NUPHOS_PREVIEW_REQUESTS"] = requests.path }
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15)); row.tap()
@@ -99,6 +100,57 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         model.tap()
         XCTAssertFalse(app.buttons["Opus"].waitForExistence(timeout: 2), "The model row of a Bot you can't manage should not open")
         shot("bot-details-ios-member-model")
+    }
+
+    /// Only the owner can edit the Bot, as on Desktop's Edit Bot.
+    func testOnlyTheOwnerCanEditTheBot() throws {
+        let member = try launch(owner: false)
+        openDetails(member)
+        XCTAssertFalse(member.buttons["bot-edit-entry"].exists, "A member can edit the Bot")
+    }
+
+    /// Edit Bot changes name, background and instructions, and saves only those.
+    func testOwnerEditsTheBot() throws {
+        let sent = URL.temporaryDirectory.appending(path: "edit-bot-\(UUID()).jsonl")
+        addTeardownBlock { try? FileManager.default.removeItem(at: sent) }
+        let app = try launch(owner: true, requests: sent, responses: { responses in
+            responses["PATCH /agent/conversations/bot-plain/title"] = ["status": 200, "body": [:]]
+            responses["PATCH /agent/conversations/bot-plain/avatar"] = ["status": 200, "body": [:]]
+            responses["PATCH /agent/conversations/bot-plain/instructions"] = ["status": 200, "body": ["instructions": "Be brief."]]
+        })
+        openDetails(app)
+        shot("bot-details-ios-owner-edit-entry")
+        app.buttons["bot-edit-entry"].tap()
+        let name = app.textFields["edit-bot-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        shot("edit-bot-ios")
+        name.tap()
+        name.typeText(" v2")
+        app.buttons["sky"].tap()
+        let text = app.textViews["edit-bot-instructions"]
+        text.tap()
+        text.typeText("Be brief.")
+        shot("edit-bot-ios-edited")
+        app.buttons["Save"].tap()
+        XCTAssertFalse(name.waitForExistence(timeout: 5), "The sheet stayed open after saving")
+        let log = try String(contentsOf: sent, encoding: .utf8).replacingOccurrences(of: "\\/", with: "/")
+        XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/title") && log.contains("Release notes v2"), log)
+        XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/avatar") && log.contains("\"background\":\"sky\"") && log.contains("02-leonardo"), log)
+        XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/instructions") && log.contains("Be brief."), log)
+    }
+
+    /// Nothing changed, nothing sent.
+    func testSavingUntouchedSendsNothing() throws {
+        let sent = URL.temporaryDirectory.appending(path: "edit-bot-\(UUID()).jsonl")
+        addTeardownBlock { try? FileManager.default.removeItem(at: sent) }
+        let app = try launch(owner: true, requests: sent)
+        openDetails(app)
+        app.buttons["bot-edit-entry"].tap()
+        XCTAssertTrue(app.textFields["edit-bot-name"].waitForExistence(timeout: 10))
+        app.buttons["Save"].tap()
+        XCTAssertFalse(app.textFields["edit-bot-name"].waitForExistence(timeout: 3))
+        let log = ((try? String(contentsOf: sent, encoding: .utf8)) ?? "").replacingOccurrences(of: "\\/", with: "/")
+        XCTAssertFalse(log.contains("PATCH"), log)
     }
 
     private func quota(used: Int) -> (inout [String: Any]) -> Void {
