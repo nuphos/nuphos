@@ -248,7 +248,7 @@ function report(): void {
     const agent = agents[provider]
     let detail = 'starting…'
 
-    if (agent.online && agent.cli?.installed && !agent.cli.loggedIn)
+    if (agent.online && agent.cli?.installed && agent.cli.loggedIn === false)
       detail = 'not signed in; run `nuphos agent` in a terminal to sign in'
     else if (agent.online) detail = 'online'
     else if (agent.error) detail = agent.error

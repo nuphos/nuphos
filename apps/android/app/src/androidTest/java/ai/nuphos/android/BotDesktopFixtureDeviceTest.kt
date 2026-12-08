@@ -11,6 +11,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -254,7 +255,6 @@ class BotDesktopFixtureDeviceTest {
         taskNavigation: Boolean = false,
         listBots: Boolean = false,
         onLink: (String) -> Unit = {},
-        onOpenConnectors: () -> Unit = {},
     ) {
         // As Home loads it: where a Bot's face and runtime come from.
         if (listBots) {
@@ -266,8 +266,7 @@ class BotDesktopFixtureDeviceTest {
         compose.setContent {
             NuphosTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    if (!taskNavigation) ChannelScreen(chatId, onBack = { fail("The chat closed itself") }, onLink = onLink,
-                        onOpenConnectors = onOpenConnectors)
+                    if (!taskNavigation) ChannelScreen(chatId, onBack = { fail("The chat closed itself") }, onLink = onLink)
                     else {
                         val nav = rememberNavController()
                         NavHost(nav, startDestination = "chat") {
@@ -286,7 +285,36 @@ class BotDesktopFixtureDeviceTest {
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithText(bots.getValue(chatId).answer).fetchSemanticsNodes().isNotEmpty() }
     }
-    private val button = hasContentDescription("Desktop") and hasClickAction()
+    private val button = hasText("Desktop") and hasClickAction()
+
+    /**
+     * The Browser Dock, from the Bot's Task menu: as on iOS, a Bot's chat has no Dock button of its own (#6155),
+     * so the Dock is reached where iOS reaches it, from the Bot's Task. [openDock] taps Task actions, then the
+     * menu's Work tools item (`chat_menu_work_tools`, `TaskMenu.Item.WorkTools`), which opens the Dock.
+     */
+    private fun renderDock(onLink: (String) -> Unit = {}, onOpenConnectors: () -> Unit = {}) {
+        inst.runOnMainSync { store.refresh() }
+        var listed = false
+        repeat(100) { if (!listed) { inst.runOnMainSync { listed = store.bots.isNotEmpty() }; Thread.sleep(50) } }
+        assertTrue("The synthetic Bots listing did not load", listed)
+        lateinit var bot: ai.nuphos.android.session.ChatSession
+        inst.runOnMainSync { bot = store.session("bot-box", "Sign-in helper").also { s -> store.botRow("bot-box")?.let(s::seedFromListRow) } }
+        compose.setContent {
+            NuphosTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
+                    androidx.compose.runtime.LaunchedEffect(bot) { if (bot.needsLoad) bot.load() }
+                    ai.nuphos.android.ui.chat.ConversationMenu(bot, store, onArchived = {}, onOpenDesktop = {},
+                        onOpenConversation = onLink, onOpenConnectors = onOpenConnectors)
+                }
+            }
+        }
+        compose.waitUntil(5_000) { bot.isOwner && bot.canManage }
+    }
+
+    private fun openDock() {
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_task_actions)).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.chat_menu_work_tools)).performClick()
+    }
 
     @Test fun computerPageOpensDirectDesktop() {
         compose.setContent {
@@ -303,9 +331,8 @@ class BotDesktopFixtureDeviceTest {
 
     @Test fun browserDockListsOpensAndClosesTabs() {
         val openLabel = compose.activity.getString(R.string.chat_dock_open_address, "https://example.com/")
-        render("chat-box", listBots = true)
-        compose.waitUntilExactlyOneExists(hasContentDescription("Dock"))
-        compose.onNodeWithContentDescription("Dock").performClick()
+        renderDock()
+        openDock()
         compose.waitUntilExactlyOneExists(hasTestTag("dock-web-address"), timeoutMillis = 5_000)
         compose.onNodeWithText("Fixture page").assertDoesNotExist()
         compose.onNodeWithTag("dock-web-address").performClick().performTextReplacement("https://example.com")
@@ -324,8 +351,8 @@ class BotDesktopFixtureDeviceTest {
 
     @Test fun browserDockNewTabShowsSixRecentPagesAndOpensWorkspaceDestinations() {
         dockHistory = true
-        render("chat-box", listBots = true)
-        compose.onNodeWithContentDescription("Dock").performClick()
+        renderDock()
+        openDock()
         compose.waitUntilExactlyOneExists(hasText("Recent page 1"), timeoutMillis = 5_000)
         capture("dock-new-tab")
 
@@ -350,16 +377,14 @@ class BotDesktopFixtureDeviceTest {
         dockSources = true
         val openedConnectors = java.util.concurrent.atomic.AtomicInteger()
         val openedConversation = java.util.concurrent.atomic.AtomicReference<String>()
-        render("chat-box", listBots = true, onLink = { openedConversation.set(it) },
-            onOpenConnectors = { openedConnectors.incrementAndGet() })
-        val dock = compose.onNodeWithContentDescription("Dock")
-        dock.performClick()
+        renderDock(onLink = { openedConversation.set(it) }, onOpenConnectors = { openedConnectors.incrementAndGet() })
+        openDock()
         compose.waitUntilExactlyOneExists(hasText("Pinned release chat"), timeoutMillis = 5_000)
         compose.onNodeWithText("Favorites").assertIsDisplayed()
         capture("dock-favorites")
         compose.onNodeWithText("Pinned release chat").performClick()
         assertEquals("https://nuphos.ai/teams/${team.id}/agent/chat-plain", openedConversation.get())
-        dock.performClick()
+        openDock()
         compose.waitUntilExactlyOneExists(hasText("Preview Engineering"), timeoutMillis = 5_000)
         compose.onNodeWithText("Preview Notes").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Source control").assertIsDisplayed()
@@ -372,10 +397,8 @@ class BotDesktopFixtureDeviceTest {
 
     @Test fun browserDockOpensUnsupportedRecentAndLegacyFavoritesOnMac() {
         dockFallbacks = true
-        render("chat-box", listBots = true)
-        val dock = compose.activity.getString(R.string.chat_dock_browser_tabs)
-        compose.waitUntilExactlyOneExists(hasContentDescription(dock), timeoutMillis = 5_000)
-        compose.onNodeWithContentDescription(dock).performClick()
+        renderDock()
+        openDock()
         compose.waitUntilExactlyOneExists(hasText("Legacy favorite"), timeoutMillis = 5_000)
         compose.onNodeWithText("Legacy favorite").performClick()
         compose.waitUntilExactlyOneExists(hasText("Legacy favorite is open on your Mac."), timeoutMillis = 5_000)
@@ -390,8 +413,8 @@ class BotDesktopFixtureDeviceTest {
     @Test fun browserDockSearchesBeyondRecentPreviewAndOpensSearchOrWorkspace() {
         dockHistory = true
         dockSources = true
-        render("chat-box", listBots = true)
-        compose.onNodeWithContentDescription("Dock").performClick()
+        renderDock()
+        openDock()
         compose.waitUntilExactlyOneExists(hasText("Recent page 6"), timeoutMillis = 5_000)
         compose.onNodeWithText("Recent page 7").assertDoesNotExist()
         val search = compose.onNodeWithTag("dock-web-address")
@@ -418,10 +441,8 @@ class BotDesktopFixtureDeviceTest {
 
     @Test fun browserDockConnectsToSelectedTabWithoutFocusingOnMac() {
         dockOpen.set(true)
-        render("chat-box", listBots = true)
-        val dock = compose.activity.getString(R.string.chat_dock_browser_tabs)
-        compose.waitUntilExactlyOneExists(hasContentDescription(dock))
-        compose.onNodeWithContentDescription(dock).performClick()
+        renderDock()
+        openDock()
         compose.waitUntilExactlyOneExists(hasText("Fixture page"))
         compose.onNodeWithText("Fixture page").performClick()
         compose.waitUntil(5_000) { "view" in dockWrites }
@@ -465,7 +486,6 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(5_000) { store.session("bot-plain", "Release notes")?.readAllowed == true }
         compose.onNodeWithText("Release notes draft: Shared Bot Tasks keep the conversation and working context together.").assertExists()
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_resources_unavailable)).assertDoesNotExist()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         capture("6-bot-own-task")
         compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_task_actions)).performClick()
@@ -483,9 +503,10 @@ class BotDesktopFixtureDeviceTest {
 
     @Test fun titleBarTaskButtonOpensBotTaskAndReturns() {
         render("chat-plain", taskNavigation = true)
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-bot-task").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-more").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("chat-more").performClick()
         compose.onNodeWithTag("chat-bot-task")
-            .assert(hasContentDescription(inst.targetContext.getString(R.string.chat_task_fallback_title)) and hasClickAction())
+            .assert(hasText(inst.targetContext.getString(R.string.chat_task_fallback_title)) and hasClickAction())
         capture("11-title-bar-task-button")
         compose.onNodeWithTag("chat-bot-task").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
@@ -494,7 +515,7 @@ class BotDesktopFixtureDeviceTest {
         }
         compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_back)).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("chat-bot-task").assertExists()
+        compose.onNodeWithTag("chat-more").assertExists()
     }
 
     // A way into the product from a Bot's chat (#4205), as HomeNavigationFixtureDeviceTest has for home.
@@ -509,6 +530,7 @@ class BotDesktopFixtureDeviceTest {
         val task = inst.targetContext.getString(R.string.chat_task_fallback_title)
         val ownTask = "Release notes draft: Shared Bot Tasks keep the conversation and working context together."
         fun opensOwnTask(entry: String) {
+            if (entry == "chat-bot-task") compose.onNodeWithTag("chat-more").performClick()
             compose.onNodeWithTag(entry).performClick()
             assertTrue("$entry did not leave the Bot's chat", runCatching {
                 compose.waitUntil(8_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
@@ -518,8 +540,10 @@ class BotDesktopFixtureDeviceTest {
             reach("Back from the Bot's own Task did not return to its chat") { compose.onAllNodesWithTag("channel-transcript") }
         }
         // One tap from the title bar.
-        reach("The Bot's chat has no Task in its title bar") { compose.onAllNodesWithTag("chat-bot-task") }
-        compose.onNodeWithTag("chat-bot-task").assert(hasContentDescription(task) and hasClickAction())
+        reach("The Bot's chat has no ⋯ in its title bar") { compose.onAllNodesWithTag("chat-more") }
+        compose.onNodeWithTag("chat-more").performClick()
+        compose.onNodeWithTag("chat-bot-task").assert(hasText(task) and hasClickAction())
+        androidx.test.espresso.Espresso.pressBack()
         opensOwnTask("chat-bot-task")
         // And from Bot details, as on Desktop and iOS.
         reach("The Bot's chat has no way into Bot details") { compose.onAllNodesWithTag("bot-details-entry") }
@@ -542,7 +566,8 @@ class BotDesktopFixtureDeviceTest {
         try {
             inst.runOnMainSync { app.updateBotAvatars(avatars) }
             render("chat-plain", taskNavigation = true)
-            compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-bot-task").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-more").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("chat-more").performClick()
             compose.onNodeWithTag("chat-bot-task").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
             compose.waitUntil(5_000) { compose.onAllNodesWithText("Fixture Box", substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -561,7 +586,8 @@ class BotDesktopFixtureDeviceTest {
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         assertTrue(compose.onAllNodes(button).fetchSemanticsNodes().isEmpty())
-        // Nowhere to open a Task: no Task button either.
+        // Nowhere to open a Task: no Task item either, so no ⋯ at all.
+        compose.onNodeWithTag("chat-more").assertDoesNotExist()
         compose.onNodeWithTag("chat-bot-task").assertDoesNotExist()
         // Nothing dispatched: nothing under the name.
         compose.onNodeWithTag("bot-state", useUnmergedTree = true).assertDoesNotExist()
@@ -608,11 +634,25 @@ class BotDesktopFixtureDeviceTest {
         capture("11-bot-details-no-changes")
     }
 
+    /** iOS ChannelView `header`: a 44pt capsule with a 32pt face, and the Bot's other ways out behind one ⋯. */
+    @Test fun theTitleIsACapsuleAndTheRestSitsBehindMore() {
+        render("chat-box")
+        compose.onNodeWithTag("bot-details-entry").assertHeightIsEqualTo(44.dp)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-more").fetchSemanticsNodes().isNotEmpty() }
+        // No separate Desktop or Dock icons in the bar.
+        compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_dock_browser_tabs)).assertDoesNotExist()
+        compose.onNodeWithTag("chat-desktop").assertDoesNotExist()
+        compose.onNodeWithTag("chat-more").performClick()
+        compose.onNodeWithTag("chat-desktop").assert(hasText("Desktop") and hasClickAction())
+    }
+
     @Test fun aBotWithADesktopOpensItFromTheHeader() {
         render("chat-box")
-        compose.waitUntil(5_000) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-more").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("chat-more").performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("chat-desktop"))
         capture("3-desktop-button")
-        compose.onNode(button).performClick()
+        compose.onNodeWithTag("chat-desktop").performClick()
         // The Task screen's own viewer, for the Bot's session.
         val close = inst.targetContext.getString(R.string.shell_close)
         compose.waitUntilExactlyOneExists(hasContentDescription(close), timeoutMillis = 5_000)

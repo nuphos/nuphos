@@ -64,7 +64,7 @@ const COMMANDS: [(&str, &str); 9] = [
     ("/new", "start a new task"),
     ("/resume", "continue a previous task"),
     ("/archive", "archive this task and start a new one"),
-    ("/logout", "sign out of Nuphos here and in the desktop app"),
+    ("/logout", "sign the CLI out of Nuphos; the desktop app stays signed in"),
     ("/quit", "exit"),
 ];
 
@@ -1041,12 +1041,18 @@ impl App {
                 Some("/archive") => self.archive(),
                 Some("/resume") => self.open_conversation_picker(),
                 Some("/logout") => {
-                    // The TUI is closing anyway; wait for the sign-out to finish.
-                    let _ = tokio::task::block_in_place(|| {
+                    // The TUI closes once signed out; wait for the sign-out to finish.
+                    let signed_out = tokio::task::block_in_place(|| {
                         tokio::runtime::Handle::current().block_on(crate::login::logout())
                     });
-                    self.is_new = true;
-                    self.quit = true;
+                    match signed_out {
+                        Ok(()) => {
+                            self.is_new = true;
+                            self.quit = true;
+                        }
+                        // Still signed in: say so rather than close as if signed out.
+                        Err(e) => self.notice = Some(format!("Could not sign out: {e:#}")),
+                    }
                 }
                 Some("/quit") => self.quit = true,
                 _ => self.notice = Some(format!("Unknown command {name}")),
@@ -2057,5 +2063,34 @@ fn phase_label(phase: &str) -> String {
     match chars.next() {
         Some(first) => format!("{}{}…", first.to_uppercase(), chars.as_str()).replace("……", "…"),
         None => "Working…".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::App;
+    use crate::{api::Api, config::tests::CONFIG_ENV, config::Prefs};
+
+    #[test]
+    fn logout_stays_open_when_the_sign_out_cannot_be_saved() {
+        let _env = CONFIG_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        // A file where the sign-in's folder should be, so nothing can be saved there.
+        let blocker = dir.path().join("not-a-folder");
+        std::fs::write(&blocker, b"").unwrap();
+        std::env::set_var("NUPHOS_CLI_CONFIG", blocker.join("cli.yaml"));
+        let mut app = App::new(Api::new("http://127.0.0.1:9".into(), String::new()), Prefs::default());
+        app.team = json!({ "id": "t1" });
+        app.input = "/logout".into();
+
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        runtime.block_on(app.submit());
+        std::env::remove_var("NUPHOS_CLI_CONFIG");
+
+        assert!(!app.quit, "/logout closed the TUI although the sign-out was not saved");
+        let notice = app.notice.unwrap_or_default();
+        assert!(notice.starts_with("Could not sign out: could not save the local sign-out"), "{notice}");
     }
 }

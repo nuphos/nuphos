@@ -195,6 +195,9 @@ class ChannelEmptyFixtureDeviceTest {
         render()
         compose.waitUntil(8_000) { has("Try again") }
         compose.onNodeWithTag("chat-empty").assertDoesNotExist()
+        // iOS's "Couldn't load this chat", with Android's Try again under the reason.
+        compose.onNodeWithTag("chat-load-failed").assertIsDisplayed()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chats_load_failed_title)).assertIsDisplayed()
         failFullReads = false
         compose.onNodeWithText("Try again").performClick()
         compose.waitUntil(8_000) { has(words) }

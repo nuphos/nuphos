@@ -140,8 +140,6 @@ export type Agent = {
   paused?: Promise<unknown>
   /** The last model read, which runs the agent's CLI on its home. */
   probing?: Promise<unknown>
-  /** Its missing CLI being installed at a teammate's request, or why that failed. */
-  install?: { installing?: true; error?: string }
 }
 
 export function userDir(dataDir: string, userId: string, ...parts: string[]): string {

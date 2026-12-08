@@ -7,7 +7,6 @@ import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import {
   createLocalAgentInstance,
-  installLocalDefaultAgent,
   removeLocalAgentInstance,
 } from '@/lib/agent/devices/local-runtime/instances'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
@@ -57,7 +56,6 @@ export type DeviceAgentRouteDeps = {
   isMember: typeof isActiveTeamMember
   getPresence: ReturnType<typeof runtimePresenceStore>['get']
   createInstance: typeof createLocalAgentInstance
-  installDefault: typeof installLocalDefaultAgent
   removeInstance: typeof removeLocalAgentInstance
   forgetAgent: typeof removeDeviceAgent
   renameAgent: typeof renameDeviceAgent
@@ -76,7 +74,6 @@ export function createDeviceAgentRoutes(
     isMember: isActiveTeamMember,
     getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
     createInstance: createLocalAgentInstance,
-    installDefault: installLocalDefaultAgent,
     removeInstance: removeLocalAgentInstance,
     ...vaultTokenDeps,
     forgetAgent: removeDeviceAgent,
@@ -146,19 +143,6 @@ export function createDeviceAgentRoutes(
       )
     const { deviceId } = target
 
-    // Its sign-in is the computer's one OS sign-in, so adding it installs the computer's own.
-    if (body.provider === 'antigravity') {
-      await deps.installDefault(target, body.provider)
-
-      return c.json(
-        {
-          provider: body.provider,
-          label: runtimeLabel(body.provider),
-          runtimeId: localRuntimeId({ userId: device.userId, deviceId, provider: body.provider }),
-        },
-        201,
-      )
-    }
     const instanceId = body.instanceId ?? randomUUID()
     // The host answers an id it has as a retry, so only a new agent is noted, and before the
     // host makes it: a status report then never lists the agent without its addition.

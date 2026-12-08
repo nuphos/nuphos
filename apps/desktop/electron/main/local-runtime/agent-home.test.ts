@@ -296,9 +296,7 @@ test('a free Box’s OpenCode signed out of its gifted OpenRouter key falls back
   for (const json of kept) assert.deepEqual(prepared(json), json)
 })
 
-test('on macOS an agent’s home reaches the account’s login Keychain, as a session home does', (t) => {
-  if (process.platform !== 'darwin') return t.skip('macOS only')
-
+test('an Antigravity home is its own, with no link to the account’s login Keychain', (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'shim-home-'))
 
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -306,14 +304,5 @@ test('on macOS an agent’s home reaches the account’s login Keychain, as a se
   const home = prepareShimHome('antigravity', dir)
 
   assert.ok(home)
-
-  const link = path.join(home, 'Library', 'Keychains')
-  const keychains = path.join(os.userInfo().homedir, 'Library', 'Keychains')
-
-  assert.equal(readlinkSync(link), keychains)
-  // Preparing it again keeps the link.
-  assert.equal(prepareShimHome('antigravity', dir), home)
-  assert.equal(readlinkSync(link), keychains)
-  // Every other agent keeps its login in its own home.
-  assert.equal(existsSync(path.join(prepareShimHome('cursor', dir) ?? '', 'Library')), false)
+  assert.equal(existsSync(path.join(home, 'Library')), false)
 })

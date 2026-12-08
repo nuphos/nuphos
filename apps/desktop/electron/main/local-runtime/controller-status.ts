@@ -22,18 +22,7 @@ export function tunnelStatusOf(
     const agent = running[provider]
 
     if (!agent.runtime || !agent.cli?.installed) {
-      const { install } = agent
-      const failure =
-        install && !agent.cli?.installed
-          ? {
-              cli: {
-                installed: false,
-                loggedIn: false,
-                ...(install.installing ? { installing: true as const } : {}),
-                ...(install.error ? { installError: install.error } : {}),
-              },
-            }
-          : probeFailure(agent.cli)
+      const failure = probeFailure(agent.cli)
 
       if (failure) agents[provider] = failure
       continue

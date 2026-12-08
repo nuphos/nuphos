@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -80,6 +81,7 @@ import androidx.compose.ui.Alignment
 import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -200,11 +202,10 @@ fun ConversationScreen(
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { session.pollWhileIdle() }
     }
 
-    // Initial entry, foreground and manual refresh work even during an active turn.
+    // Initial entry and foreground work even during an active turn; the Task summary refreshes by hand.
     // Turn completion is a separate event, never a resource polling loop.
     val resourcesAllowed = resumed && auth.aiAllowed && selectedTeamId == session.teamId && session.loaded && session.loadError == null
-    var refreshResources by remember(session) { mutableStateOf(0) }
-    LaunchedEffect(session, resourcesAllowed, auth.generation, AiAccess.revision, refreshResources) {
+    LaunchedEffect(session, resourcesAllowed, auth.generation, AiAccess.revision) {
         if (resourcesAllowed) session.refreshResources()
         else session.linkedResources.invalidate(clear = resumed)
     }
@@ -263,6 +264,12 @@ fun ConversationScreen(
                 nav.navigate("conversation/${android.net.Uri.encode(child)}")
             },
             onDismiss = { showSummary = false },
+            // As the Task menu's Archive: once it is archived, the summary closes and the Task is left.
+            onArchive = {
+                store.archive(session, true)
+                showSummary = false
+                onBack()
+            },
         )
     }
     val chatCanvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
@@ -325,25 +332,18 @@ fun ConversationScreen(
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = 720.dp),
         ) {
-            if (resourcesAllowed) SessionResourceStrip(
-                resources = session.linkedResources.resources,
-                loading = session.linkedResources.loading,
-                failed = session.linkedResources.failed,
-                onRefresh = { refreshResources++ },
-            )
-            if (session.canReadDownloads && session.downloadsError != null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(session.downloadsError.orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                val retryScope = rememberCoroutineScope()
-                TextButton(onClick = { retryScope.launch { session.refreshDownloads() } }) { Text(stringResource(R.string.chat_retry_files)) }
-            }
             // The transcript runs on behind what's laid over its bottom edge, down to the composer's rounded card.
             var bottomInset by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    !session.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                    // iOS `ProgressView().tint(Theme.muted)` (ConversationView.swift:155).
+                    !session.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.testTag("task-loading"), color = LocalMuted.current)
+                    }
+                    // iOS `ContentUnavailableView("Couldn't load this task")` (ConversationView.swift:158), with no retry of its own.
                     session.loadError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(session.loadError ?: "", color = MaterialTheme.colorScheme.error)
+                        ChatLoadFailed(stringResource(R.string.chat_load_failed_title), session.loadError.orEmpty())
                     }
                     else -> CompositionLocalProvider(LocalVisualizePrompt provides { triggerEditDraft = it }) { key(session) {
                         TranscriptList(
@@ -394,19 +394,6 @@ fun ConversationScreen(
                                     if (session.uploadBusy) TextButton(onClick = session::cancelUpload) { Text(stringResource(R.string.chat_upload_cancel)) }
                                     else TextButton(enabled = session.canSubmit, onClick = session::retryUpload) { Text(stringResource(R.string.chat_upload_retry)) }
                                     TextButton(onClick = session::discardUpload) { Text(stringResource(R.string.chat_upload_remove)) }
-                                }
-                            }
-                        }
-                        if (session.readOnly) Text(stringResource(R.string.chat_read_only_task), modifier = Modifier.padding(horizontal = 16.dp))
-                        if (session.queued.isNotEmpty()) {
-                            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                session.queued.forEachIndexed { i, item ->
-                                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(item, maxLines = 1, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, false).widthIn(max = 180.dp))
-                                            TextButton(onClick = { session.removeQueued(i) }) { Text("×") }
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -497,8 +484,8 @@ fun ConversationScreen(
                     var recalledFiles by remember(session, queueGeneration, queueWorkspace, queueConsent) {
                         mutableStateOf(emptyList<ai.nuphos.android.model.ComposerAttachment>())
                     }
-                    ServerQueuedMessages(session.serverQueue, writable = !session.readOnly && !session.isArchived,
-                        canSteer = session.canSteer, onRecall = { recalled ->
+                    // Puts a queued message back into the composer, after whatever is already typed.
+                    val recall: (ai.nuphos.android.data.AgentChatApi.QueueRecall) -> Boolean = { recalled ->
                             if (draft == null) false else runCatching {
                                 val files = recalled.files.map { file ->
                                     require(file.mediaType == "image/jpeg" && file.url.startsWith("data:image/jpeg;base64,")) {
@@ -517,7 +504,35 @@ fun ConversationScreen(
                                 if (saved) recalledFiles = (recalledFiles + files).distinctBy { it.id }
                                 saved
                             }.getOrDefault(false)
-                        })
+                        }
+                    // One strip for what this device holds and what the server queued, as on iOS (ConversationView.swift:417-431).
+                    val serverQueue = session.serverQueue
+                    val queueScope = rememberCoroutineScope()
+                    val queueReady = !session.readOnly && !session.isArchived && serverQueue.busy.isEmpty()
+                    QueuedStrip(
+                        // The composer keeps its height on a short screen with the keyboard up; the queue scrolls in what is left.
+                        modifier = Modifier.weight(1f, fill = false).background(chatCanvas),
+                        items = queuedStripItems(session.queued, serverQueue.items, serverQueue.steering) { !session.canTakeQueued(it) },
+                        hold = usageHoldNotice(serverQueue.held),
+                        canSteer = session.canSteer && !session.readOnly && !session.isArchived,
+                        enabled = queueReady,
+                        canEdit = queueReady && draft != null && serverQueue.recoveredText == null,
+                        onEdit = { item ->
+                            val index = item.localIndex
+                            if (index == null) queueScope.launch { serverQueue.take(item.id, recall) }
+                            // The text goes back first, so a draft that cannot be saved leaves the message queued.
+                            else if (session.canTakeQueued(index) &&
+                                recall(ai.nuphos.android.data.AgentChatApi.QueueRecall(session.queued[index]))) session.removeQueued(index)
+                        },
+                        onSteer = { item -> queueScope.launch { serverQueue.sendIntoTurn(item.id) } },
+                        onRemove = { item ->
+                            val index = item.localIndex
+                            if (index == null) queueScope.launch { serverQueue.take(item.id) } else session.removeQueued(index)
+                        },
+                        notices = if (serverQueue.error == null && serverQueue.recoveredText == null) null else ({
+                            QueueNotices(serverQueue, onRefresh = { queueScope.launch { serverQueue.refresh() } }, onRestore = { serverQueue.restoreRecovered(recall) })
+                        }),
+                    )
                     ChatComposer(
                         promptSuggestion = { session.promptSuggestion },
                         modelSettings = session.modelSettings,
@@ -550,6 +565,11 @@ fun ConversationScreen(
                         onSend = session::send,
                         canSubmit = session.canSubmit && session.uploadDraft == null,
                         sendQueues = session.sendQueues,
+                        // iOS: `isStreaming` is the runtime's turn for a native runtime, and it takes a message
+                        // unless the send would queue (ConversationView.swift:433-439).
+                        runtimeTurnActive = session.runtimeTurnActive,
+                        sendsDuringTurn = session.isNative && !session.sendQueues,
+                        canSteer = session.canSteer,
                         rejectedSubmission = editing,
                         onRejectedRestored = { editing = null },
                         onStop = if (session.canCancel) session::stop else null,
@@ -586,13 +606,7 @@ private fun ChatRowView(
     onOpenConnectors: (() -> Unit)? = null,
 ) {
     when (row) {
-        is ChatRow.Timestamp -> Text(
-            ChatTime.label(row.date),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
+        is ChatRow.Timestamp -> TimestampLabel(row.date)
         is ChatRow.Event -> AgentEventRow(row, onLink, onOpenChannel) {
             UserAttachments(row.content, session)
         }
@@ -1066,6 +1080,19 @@ private fun WorkGroup(row: ChatRow.Work, content: @Composable (ChatRow) -> Unit)
     }
 }
 
+/** iOS `TimestampLabel` (ConversationView.swift:833-842): centred caption in the muted colour, 4 below the row above. */
+@Composable
+internal fun TimestampLabel(date: java.time.Instant) {
+    Text(
+        ChatTime.label(date),
+        style = IosText.caption,
+        color = LocalMuted.current,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("transcript-timestamp"),
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** iOS `UserBubble` (ConversationView.swift:609-672): `Theme.bubble` (sunken), radius 18, 16 by 12 inside. */
 @Composable
 internal fun UserMessageBubble(text: String) {
     var expanded by remember(text) { mutableStateOf(false) }
@@ -1074,15 +1101,21 @@ internal fun UserMessageBubble(text: String) {
     Surface(
         modifier = Modifier.padding(start = 56.dp).widthIn(max = 640.dp).testTag("user-bubble"),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // iOS `Theme.sunken`.
+        color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Selection must never copy an abbreviated preview as the full message.
             if (folded) Text(preview.orEmpty(), color = MaterialTheme.colorScheme.onSurface)
             else SelectionContainer { Text(text, color = MaterialTheme.colorScheme.onSurface) }
-            if (preview != null) TextButton(onClick = { expanded = !expanded }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                Text(if (expanded) stringResource(R.string.chat_show_less) else stringResource(R.string.chat_show_more), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            // iOS: a plain button, footnote (13) medium in the muted colour, no larger than its words.
+            if (preview != null) Text(
+                if (expanded) stringResource(R.string.chat_show_less) else stringResource(R.string.chat_show_more),
+                style = IosText.footnote.copy(fontWeight = FontWeight.Medium),
+                color = LocalMuted.current,
+                modifier = Modifier.testTag("user-bubble-toggle")
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { expanded = !expanded },
+            )
         }
     }
 }

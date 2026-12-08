@@ -120,7 +120,7 @@ export const TOOL_DEFINITIONS = [
     name: 'nuphos_check',
     description:
       'See where a session stands. status is "running" (with in_progress, what ' +
-      'the turn has done so far), "waiting_for_input" (it stopped on the questions ' +
+      'the turn has done so far; held when it waits out a usage limit), "waiting_for_input" (it stopped on the questions ' +
       'or tool calls awaiting your approval, category tool_authorization, in ' +
       'requests; answer one with nuphos_ask request_id), "completed" (with the ' +
       'answer) or "failed". Use this after nuphos_ask times out, to follow a ' +

@@ -78,15 +78,7 @@
     <string name="chat_video_ready">พร้อมเล่น</string>
     <string name="chat_video_loading">กำลังโหลดวิดีโอ</string>
     <string name="chat_video_load_failed">ไม่สามารถโหลดวิดีโอได้ โปรดลองอีกครั้ง</string>
-    <string name="chat_resources_loading">กำลังโหลดทรัพยากรที่ลิงก์</string>
-    <string name="chat_resources_unavailable">ไม่สามารถใช้ทรัพยากรที่ลิงก์</string>
     <string name="chat_retry">ลองอีกครั้ง</string>
-    <string name="chat_resources_refresh">รีเฟรชทรัพยากรที่ลิงก์</string>
-    <string name="chat_resource_open_failed">ไม่สามารถเปิดลิงก์นี้ได้</string>
-    <string name="chat_resource_description_link_unavailable">%1$s, %2$s, %3$s, ลิงก์ใช้งานไม่ได้</string>
-    <string name="chat_resource_link_unavailable">ลิงก์ใช้งานไม่ได้</string>
-    <string name="chat_resources_hide_finished">%1$s, ซ่อนลิงก์ที่เสร็จสิ้นแล้ว</string>
-    <string name="chat_resources_show_finished">%1$s, แสดงลิงก์ที่เสร็จสิ้นแล้ว</string>
     <string name="chat_share_clip_label">ลิงก์งาน</string>
     <string name="chat_share_task">แชร์งาน</string>
     <string name="chat_share_copied">คัดลอกแล้ว</string>
@@ -122,7 +114,6 @@
     <string name="chat_show_task_triggers">แสดงทริกเกอร์ของงาน</string>
     <string name="chat_runtime_description">รันไทม์: %1$s</string>
     <string name="chat_back">ย้อนกลับ</string>
-    <string name="chat_retry_files">โหลดไฟล์อีกครั้ง</string>
     <string name="chat_delivery_check_needed">ต้องตรวจสอบการส่งข้อความก่อนส่งอีกครั้ง</string>
     <string name="chat_check_delivery">ตรวจสอบการส่ง</string>
     <string name="chat_steering_rejected">การปรับทิศทางถูกปฏิเสธ ข้อความที่ยังไม่ได้ส่งยังอยู่</string>
@@ -140,7 +131,6 @@
     <string name="chat_upload_cancel">ยกเลิกการอัปโหลด</string>
     <string name="chat_upload_retry">ลองส่งข้อความพร้อมไฟล์แนบอีกครั้ง</string>
     <string name="chat_upload_remove">นำข้อความพร้อมไฟล์แนบออก</string>
-    <string name="chat_read_only_task">งานแบบอ่านอย่างเดียว</string>
     <string name="chat_computers_and_runtimes">คอมพิวเตอร์และรันไทม์</string>
     <string name="chat_agent_fallback_title">งาน</string>
     <string name="chat_memory_updated">อัปเดตความจำแล้ว</string>
@@ -163,6 +153,7 @@
     <string name="chat_tool_auto_rule">อนุญาตอัตโนมัติตามกฎ: %1$s</string>
     <string name="chat_tool_auto_judge">อนุญาตอัตโนมัติ: %1$s</string>
     <string name="chat_tool_judged_safe">ประเมินว่าปลอดภัย</string>
+    <string name="chat_load_failed_title">โหลดงานนี้ไม่สำเร็จ</string>
     <string name="chat_show_less">แสดงน้อยลง</string>
     <string name="chat_show_more">แสดงเพิ่มเติม</string>
     <string name="chat_collapse">ยุบ</string>
@@ -208,7 +199,9 @@
     <string name="chat_summary_close_question">ปิดคำถาม</string>
     <string name="chat_summary_needs_input">ต้องการคำตอบจากคุณ</string>
     <string name="chat_summary_no_questions">ไม่มีคำถามที่รอคุณอยู่</string>
-    <string name="chat_summary_background">Background work</string>
+    <string name="chat_summary_background">งานเบื้องหลัง</string>
+    <string name="chat_summary_empty_title">ยังไม่มีรายการ</string>
+    <string name="chat_summary_empty_body">คำถาม การเปลี่ยนแปลง งานย่อย และไฟล์ของงานนี้จะแสดงที่นี่เมื่อมีความคืบหน้า</string>
     <string name="chat_summary_command">คำสั่ง</string>
     <string name="chat_summary_running">กำลังทำงาน</string>
     <string name="chat_summary_open">สรุปงาน</string>
