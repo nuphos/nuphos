@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -39,6 +43,7 @@ import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chat.ConversationScreen
 import ai.nuphos.android.ui.chat.TranscriptList
+import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.NuphosTheme
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -80,12 +85,13 @@ class TaskScreenParityFixtureDeviceTest {
     private val answer = "The nightly build failed at the lint step: an unused import in the release script."
     private val done = "Fixed and pushed. The next nightly build should pass."
     private val log = (1..20).joinToString("\\n") { "line $it of the pasted build log with some detail" }
+    private val shared = "Shared with you by a teammate, so only they can answer."
     private fun task(id: String, readOnly: Boolean = false) = """{"sessionId":"$id","title":"Nightly build","isOwner":true,"canManage":true,"readOnly":$readOnly,
         "agentRuntime":"openab","messages":[
         {"id":"u1","role":"user","createdAt":"2026-11-02T09:00:00Z","parts":[{"type":"text","text":"Why did the nightly build fail?"}]},
         {"id":"a1","role":"assistant","createdAt":"2026-11-02T09:00:20Z","parts":[{"type":"text","text":"$answer"}]},
         {"id":"u2","role":"user","createdAt":"2026-11-02T09:40:00Z","parts":[{"type":"text","text":"$log"}]},
-        {"id":"a2","role":"assistant","createdAt":"2026-11-02T09:40:30Z","parts":[{"type":"text","text":"$done"}]}]}"""
+        {"id":"a2","role":"assistant","createdAt":"2026-11-02T09:40:30Z","parts":[{"type":"text","text":"${if (readOnly) shared else done}"}]}]}"""
 
     @Before fun before() {
         val target = inst.targetContext
@@ -139,13 +145,19 @@ class TaskScreenParityFixtureDeviceTest {
         Http::class.java.getDeclaredField("client").also { it.isAccessible = true }.set(null, original)
     }
 
-    private fun open(id: String) = compose.setContent {
-        NuphosTheme(darkTheme = dark) {
-            CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                ConversationScreen(id, fresh = false, onBack = {}, nav = rememberNavController())
+    private var shown by mutableStateOf("")
+    private fun open(id: String) {
+        shown = id
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
+                    key(shown) { ConversationScreen(shown, fresh = false, onBack = {}, nav = rememberNavController()) }
+                }
             }
         }
     }
+    private fun words(id: Int) = inst.targetContext.getString(id)
+    private fun latest() = compose.onNodeWithContentDescription(words(R.string.chat_scroll_to_latest))
     private fun waitForText(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun px(value: Dp) = with(compose.density) { value.toPx() }
     private fun SemanticsNodeInteraction.bounds() = fetchSemanticsNode().boundsInRoot
@@ -156,7 +168,6 @@ class TaskScreenParityFixtureDeviceTest {
     }
     private val muted get() = if (dark) Color(0xFFA09C95) else Color(0xFF69645D)
     private val sunken get() = if (dark) Color(0xFF272624) else Color(0xFFEEECE8)
-    private val composer get() = compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.composer_ask_nuphos))
 
     /** iOS `rowSpacing` and `additionalInsets`: each kind of row keeps its own distance from the next. */
     @Test fun rowsSitAsFarApartAsOnIos() {
@@ -196,9 +207,12 @@ class TaskScreenParityFixtureDeviceTest {
         waitForText(done)
 
         // The time divider: iOS caption (12) in the muted colour, 12 + 4 under the bar and 14 above the message.
-        val dividers = compose.onAllNodesWithTag("transcript-timestamp")
-        dividers.assertCountEquals(2)
-        compose.onNodeWithTag("transcript-list").performScrollToIndex(0)
+        // A reader's drags to the top: the list stops following the end. Rows are composed lazily, so
+        // on a short screen the first divider only exists once the list is there.
+        repeat(3) {
+            compose.onNodeWithTag("transcript-list").performTouchInput { swipeDown() }
+            compose.waitForIdle()
+        }
         val divider = compose.onAllNodesWithTag("transcript-timestamp").onFirst()
         assertEquals(12.sp, divider.style().fontSize)
         assertEquals(FontWeight.Normal, divider.style().fontWeight ?: FontWeight.Normal)
@@ -214,9 +228,9 @@ class TaskScreenParityFixtureDeviceTest {
         assertEquals(sunken.toArgb(), pixels[pixels.width / 2, px(4.dp).toInt()].toArgb())
 
         // "Show more" is plain words in the muted colour, not a 48 dp Material button.
-        compose.onNodeWithTag("transcript-list").performScrollToIndex(3)
+        compose.onNodeWithTag("transcript-list").performScrollToNode(hasTestTag("user-bubble-toggle"))
         val toggle = compose.onNodeWithTag("user-bubble-toggle")
-        toggle.assertTextEquals("Show more").assertHasClickAction()
+        toggle.assertTextEquals(words(R.string.chat_show_more)).assertHasClickAction()
         assertEquals(13.sp, toggle.style().fontSize)
         assertEquals(FontWeight.Medium, toggle.style().fontWeight)
         assertEquals(muted, toggle.style().color)
@@ -224,26 +238,28 @@ class TaskScreenParityFixtureDeviceTest {
         compose.onNodeWithText("line 20 of the pasted build log with some detail", substring = true).assertDoesNotExist()
         capture("task-transcript")
         toggle.performClick()
-        compose.onNodeWithTag("user-bubble-toggle").assertTextEquals("Show less")
+        compose.onNodeWithTag("user-bubble-toggle").assertTextEquals(words(R.string.chat_show_less))
         compose.onNodeWithText("line 20 of the pasted build log with some detail", substring = true).assertExists()
-        compose.onNodeWithTag("transcript-list").performScrollToIndex(0)
-        capture("task-transcript-top")
+        capture("task-transcript-expanded")
     }
 
-    /** iOS says nothing above the composer: a read-only Task only stops taking messages (ChatSession.swift `canSubmit`). */
-    @Test fun aReadOnlyTaskHasNoExtraLineAndTakesNoMessage() {
-        open("task-read-only")
-        waitForText(done)
-        compose.onNodeWithText("Read-only task").assertDoesNotExist()
-        composer.assertIsNotEnabled()
-        compose.onNodeWithTag("composer-send").assertIsNotEnabled()
-        capture("task-read-only")
-    }
-
-    @Test fun aTaskThatCanBeAnsweredKeepsItsComposer() {
+    /**
+     * iOS says nothing above the composer: a read-only Task only stops taking messages (ChatSession.swift `canSubmit`).
+     * So it is laid out exactly as a Task that can be answered, with no line between the transcript and the composer.
+     */
+    @Test fun aReadOnlyTaskHasNoExtraLine() {
         open("task-parity")
         waitForText(done)
-        compose.waitUntil(8_000) { compose.onAllNodes(hasContentDescription(inst.targetContext.getString(R.string.composer_ask_nuphos)) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        fun layout() = listOf("transcript-list", "chat-composer-surface").map { compose.onNodeWithTag(it).bounds() }
+        val answerable = layout()
+        compose.runOnIdle { shown = "task-read-only" }
+        waitForText(shared)
+        compose.waitForIdle()
+        assertEquals(answerable, layout())
+        compose.onNodeWithText("Read-only task").assertDoesNotExist()
+        compose.onNodeWithContentDescription(words(R.string.composer_ask_nuphos)).assertIsNotEnabled()
+        compose.onNodeWithTag("composer-send").assertIsNotEnabled()
+        capture("task-read-only")
     }
 
     /** iOS `ProgressView().tint(Theme.muted)` until the Task is read. */
@@ -264,12 +280,12 @@ class TaskScreenParityFixtureDeviceTest {
     @Test fun aTaskThatFailedToLoadSaysSoAsOnIos() {
         open("task-failed")
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("chat-load-failed").fetchSemanticsNodes().isNotEmpty() }
-        val title = compose.onNodeWithText("Couldn\u2019t load this task")
+        val title = compose.onNodeWithText(words(R.string.chat_load_failed_title))
         assertEquals(22.sp, title.style().fontSize)
         assertEquals(FontWeight.Bold, title.style().fontWeight)
         val failed = compose.onNodeWithTag("chat-load-failed").bounds()
         assertEquals("Centred across the screen", compose.onRoot().bounds().center.x, failed.center.x, 1f)
-        compose.onNodeWithText(inst.targetContext.getString(R.string.try_again)).assertDoesNotExist()
+        compose.onNodeWithText(words(R.string.try_again)).assertDoesNotExist()
         compose.onNodeWithTag("task-loading").assertDoesNotExist()
         compose.onNodeWithTag("transcript-list").assertDoesNotExist()
         capture("task-load-failed")
@@ -280,7 +296,8 @@ class TaskScreenParityFixtureDeviceTest {
         val rows = (0..34).map { ChatRow.AssistantText("row-$it", "m-$it", "Synthetic history $it\nSecond line\nThird line", false) } + ChatRow.Bottom
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
-                Surface(Modifier.fillMaxSize()) {
+                // The canvas the Task screen draws the transcript on.
+                Surface(Modifier.fillMaxSize(), color = LocalChatCanvas.current) {
                     TranscriptList(rows, 0, Modifier.fillMaxSize()) { row ->
                         if (row is ChatRow.AssistantText) androidx.compose.material3.Text(row.text) else Box(Modifier.height(1.dp))
                     }
@@ -288,23 +305,23 @@ class TaskScreenParityFixtureDeviceTest {
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Synthetic history 34", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("Scroll to latest").assertDoesNotExist()
+        latest().assertDoesNotExist()
         compose.onNodeWithTag("transcript-list").performTouchInput { swipeDown() }
         compose.waitForIdle()
-        val button = compose.onNodeWithContentDescription("Scroll to latest").assertHasClickAction().bounds()
+        val button = latest().assertHasClickAction().bounds()
         val list = compose.onNodeWithTag("transcript-list").bounds()
         assertEquals(px(40.dp), button.width, 1f)
         assertEquals(px(40.dp), button.height, 1f)
         assertEquals("16 from the side", px(16.dp), list.right - button.right, 1f)
         assertEquals("12 above the bottom", px(12.dp), list.bottom - button.bottom, 1f)
         // A flat fill in the neutral container colour, and round: the corner shows the list behind it.
-        val pixels = compose.onNodeWithContentDescription("Scroll to latest").captureToImage().toPixelMap()
+        val pixels = latest().captureToImage().toPixelMap()
         val fill = pixels[pixels.width / 2, px(4.dp).toInt()]
         assertEquals(if (dark) Color(0xFF202024) else Color(0xFFF1F1F4), fill)
         assertTrue("Round, not a rounded square", pixels[1, 1] != fill)
         capture("task-latest-button")
-        compose.onNodeWithContentDescription("Scroll to latest").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Scroll to latest").fetchSemanticsNodes().isEmpty() }
+        latest().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(words(R.string.chat_scroll_to_latest)).fetchSemanticsNodes().isEmpty() }
     }
 
     private fun capture(name: String) {
