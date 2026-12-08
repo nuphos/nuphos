@@ -63,16 +63,16 @@ struct ChannelView: View {
         return bot
     }
 
-    /// What the Bot's Tasks are doing, under its name: those the viewer can see.
-    /// An offline Bot says so first: nothing it runs moves until it is back.
-    private var state: (text: String, waiting: Bool)? {
+    /// Under the Bot's name only when it cannot answer yet: its computer is
+    /// starting, paused or offline. Otherwise the name stands alone.
+    private var state: String? {
         guard let bot = channel.botId else { return nil }
-        if channel.wakingPostId != nil { return (String(localized: "Starting computer…"), true) }
-        if pausedBox != nil { return (String(localized: "Paused"), true) }
+        if channel.wakingPostId != nil { return String(localized: "Starting computer…") }
+        if pausedBox != nil { return String(localized: "Paused") }
         if let presence = channel.agents.first(where: { $0.sessionId == bot })?.presence, presence.state == "offline" {
-            return (presence.tag.word, true)
+            return presence.tag.word
         }
-        return store.stateLine(under: bot, team: channel.teamId)
+        return nil
     }
 
     @State private var membersOpen = false
@@ -300,9 +300,9 @@ struct ChannelView: View {
                         .foregroundStyle(Theme.heading)
                         .lineLimit(1)
                     if let state {
-                        Text(state.text)
+                        Text(state)
                             .font(.caption2)
-                            .foregroundStyle(state.waiting ? Theme.attention : Theme.muted)
+                            .foregroundStyle(Theme.attention)
                             .lineLimit(1)
                     }
                 }
