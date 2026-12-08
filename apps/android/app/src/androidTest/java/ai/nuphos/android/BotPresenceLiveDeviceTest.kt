@@ -138,8 +138,8 @@ class BotPresenceLiveDeviceTest {
         compose.onNodeWithTag("offline-strip").assertIsDisplayed()
         // Only the Bot's owner moves it, from its own chat.
         compose.onNodeWithText("Switch runtime").assertDoesNotExist()
-        // Its title shows that it opens the chat's Bots.
-        compose.onNodeWithTag("chat-bots-entry", useUnmergedTree = true).assertIsDisplayed()
+        // Its title opens the chat's members, as on iOS.
+        compose.onNodeWithTag("chat-title").assertIsDisplayed().assertHasClickAction()
         shoot("presence-group")
     }
 
@@ -147,8 +147,10 @@ class BotPresenceLiveDeviceTest {
         open(args.getString("presenceBotChat")!!)
         waitFor("The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
         compose.onNodeWithText("Switch runtime").assertIsDisplayed()
-        // A Bot's chat title opens its details (#3987), not a list of Bots.
-        compose.onNodeWithTag("chat-bots-entry", useUnmergedTree = true).assertDoesNotExist()
+        // A Bot's chat title opens its details (#3987), not a list of Bots, and says it is offline under its name.
+        compose.onNodeWithTag("chat-title").assertDoesNotExist()
+        compose.onNodeWithTag("bot-details-entry").assertIsDisplayed()
+        compose.onNodeWithTag("bot-state", useUnmergedTree = true).assertTextEquals("Offline")
         shoot("presence-bot-chat")
     }
 
