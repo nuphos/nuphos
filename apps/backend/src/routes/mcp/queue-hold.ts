@@ -1,6 +1,5 @@
-import { listPendingUserMessages } from '@/lib/agent/pending-queue'
+import { listPendingUserMessages, usageHeld } from '@/lib/agent/pending-queue'
 import { hasActiveAgentRunForSession } from '@/routes/agent'
-import { usageHeld } from '@/routes/agent/routes-conversation-queue'
 
 /** The usage limit the session's queue waits out, if its head is held by one. */
 export async function queueHold(ownerUserId: string, sessionId: string) {

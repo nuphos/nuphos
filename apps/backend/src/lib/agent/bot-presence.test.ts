@@ -42,10 +42,6 @@ describe('a Bot whose queue a usage limit holds', () => {
       resetsAt: '2999-01-01T00:00:00.000Z',
     })
   })
-
-  test('is online again once the reset has passed', () => {
-    expect(held({ until: RESETS })).toEqual({ state: 'online' })
-  })
 })
 
 describe('a Bot that can reply', () => {

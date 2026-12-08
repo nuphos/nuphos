@@ -41,6 +41,16 @@ export async function listPendingUserMessages(
   return [...(localQueues.get(key) ?? []), ...stored]
 }
 
+/** The usage limit holding the queue: its reset only when known, and none once it has passed. */
+export function usageHeld(head: PendingUserMessage | undefined) {
+  const hold = head?.usageHold
+  const until = hold?.until
+
+  if (!hold || (until && Date.parse(until) <= Date.now())) return undefined
+
+  return { reason: 'usage_limit' as const, ...(until ? { until } : {}) }
+}
+
 /**
  * The questions queued messages answer or dismiss, each with the message: a
  * reply typed in the chat, or the notice of a card's answer.

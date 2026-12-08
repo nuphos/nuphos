@@ -5,7 +5,7 @@ import { logError } from '@/lib/observability'
 import { botPresence, botRuntimes } from './bot-presence'
 import { agentConversations } from './db/shared'
 import { isActiveTeamMember } from './devices/store'
-import { listPendingUserMessages } from './pending-queue'
+import { listPendingUserMessages, usageHeld } from './pending-queue'
 import { getLocalActiveAgentRun } from './run-admission'
 import { getActiveAgentRunsForSessions } from './run-store'
 
@@ -44,7 +44,7 @@ async function presences<T extends Listed>(teamId: string, agents: T[]) {
     Promise.all(
       agents.map(
         async (agent) =>
-          (await listPendingUserMessages(agent.ownerId, agent.sessionId))[0]?.usageHold,
+          usageHeld((await listPendingUserMessages(agent.ownerId, agent.sessionId))[0]),
       ),
     ),
   ])
