@@ -140,7 +140,6 @@
     <string name="chat_upload_cancel">Batalkan unggahan</string>
     <string name="chat_upload_retry">Coba lagi pesan lampiran</string>
     <string name="chat_upload_remove">Hapus pesan lampiran</string>
-    <string name="chat_read_only_task">Tugas hanya-baca</string>
     <string name="chat_computers_and_runtimes">Komputer dan runtime</string>
     <string name="chat_agent_fallback_title">Tugas</string>
     <string name="chat_memory_updated">Memori diperbarui</string>
@@ -163,6 +162,7 @@
     <string name="chat_tool_auto_rule">Diotorisasi otomatis oleh aturan: %1$s</string>
     <string name="chat_tool_auto_judge">Diotorisasi otomatis: %1$s</string>
     <string name="chat_tool_judged_safe">dinilai aman</string>
+    <string name="chat_load_failed_title">Tidak dapat memuat tugas ini</string>
     <string name="chat_show_less">Tampilkan lebih sedikit</string>
     <string name="chat_show_more">Tampilkan lebih banyak</string>
     <string name="chat_collapse">Ciutkan</string>

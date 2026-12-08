@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -80,6 +81,7 @@ import androidx.compose.ui.Alignment
 import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -341,9 +343,13 @@ fun ConversationScreen(
             val density = LocalDensity.current
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    !session.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                    // iOS `ProgressView().tint(Theme.muted)` (ConversationView.swift:155).
+                    !session.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.testTag("task-loading"), color = LocalMuted.current)
+                    }
+                    // iOS `ContentUnavailableView("Couldn't load this task")` (ConversationView.swift:158), with no retry of its own.
                     session.loadError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(session.loadError ?: "", color = MaterialTheme.colorScheme.error)
+                        ChatLoadFailed(stringResource(R.string.chat_load_failed_title), session.loadError.orEmpty())
                     }
                     else -> CompositionLocalProvider(LocalVisualizePrompt provides { triggerEditDraft = it }) { key(session) {
                         TranscriptList(
@@ -397,7 +403,6 @@ fun ConversationScreen(
                                 }
                             }
                         }
-                        if (session.readOnly) Text(stringResource(R.string.chat_read_only_task), modifier = Modifier.padding(horizontal = 16.dp))
                         if (session.queued.isNotEmpty()) {
                             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 session.queued.forEachIndexed { i, item ->
@@ -586,13 +591,7 @@ private fun ChatRowView(
     onOpenConnectors: (() -> Unit)? = null,
 ) {
     when (row) {
-        is ChatRow.Timestamp -> Text(
-            ChatTime.label(row.date),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
+        is ChatRow.Timestamp -> TimestampLabel(row.date)
         is ChatRow.Event -> AgentEventRow(row, onLink, onOpenChannel) {
             UserAttachments(row.content, session)
         }
@@ -1045,6 +1044,19 @@ private fun WorkGroup(row: ChatRow.Work, content: @Composable (ChatRow) -> Unit)
     }
 }
 
+/** iOS `TimestampLabel` (ConversationView.swift:833-842): centred caption in the muted colour, 4 below the row above. */
+@Composable
+internal fun TimestampLabel(date: java.time.Instant) {
+    Text(
+        ChatTime.label(date),
+        style = IosText.caption,
+        color = LocalMuted.current,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("transcript-timestamp"),
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** iOS `UserBubble` (ConversationView.swift:609-672): `Theme.bubble` (sunken), radius 18, 16 by 12 inside. */
 @Composable
 internal fun UserMessageBubble(text: String) {
     var expanded by remember(text) { mutableStateOf(false) }
@@ -1053,15 +1065,21 @@ internal fun UserMessageBubble(text: String) {
     Surface(
         modifier = Modifier.padding(start = 56.dp).widthIn(max = 640.dp).testTag("user-bubble"),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // iOS `Theme.sunken`.
+        color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Selection must never copy an abbreviated preview as the full message.
             if (folded) Text(preview.orEmpty(), color = MaterialTheme.colorScheme.onSurface)
             else SelectionContainer { Text(text, color = MaterialTheme.colorScheme.onSurface) }
-            if (preview != null) TextButton(onClick = { expanded = !expanded }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                Text(if (expanded) stringResource(R.string.chat_show_less) else stringResource(R.string.chat_show_more), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            // iOS: a plain button, footnote (13) medium in the muted colour, no larger than its words.
+            if (preview != null) Text(
+                if (expanded) stringResource(R.string.chat_show_less) else stringResource(R.string.chat_show_more),
+                style = IosText.footnote.copy(fontWeight = FontWeight.Medium),
+                color = LocalMuted.current,
+                modifier = Modifier.testTag("user-bubble-toggle")
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { expanded = !expanded },
+            )
         }
     }
 }
