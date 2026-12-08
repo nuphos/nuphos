@@ -9,6 +9,7 @@ enum SessionMentionTests {
         matchesDeviceLabels()
         filtersListedSessions()
         offersTheChatsOwnAgents()
+        picksTheChatsOwnAgentsByName()
         sendsPickedNamesAsLinks()
         showsKnownLinksByName()
         print("Session mention passed")
@@ -59,6 +60,16 @@ enum SessionMentionTests {
         #expect(offered.map(\.sessionId) == ["scribe", "deploy", "notes"])
         #expect(SessionMention.sessions(offered, matching: "scr").map(\.sessionId) == ["scribe"])
         #expect(SessionMention.offered(agents, teamId: "t1", then: nil, excluding: nil) == nil)
+    }
+
+    /// A pick of the chat's own agent is sent as its `@Name`, any other Bot or Task as its link, as desktop (#6301).
+    private static func picksTheChatsOwnAgentsByName() {
+        let row = { (id: String) in
+            try! JSONDecoder().decode(AgentConversation.self, from: Data(#"{"sessionId":"\#(id)","title":"\#(id.capitalized)"}"#.utf8))
+        }
+        let source = MentionSource(teamId: "t1", chatAgentIds: ["scribe"])
+        #expect(SessionMention.link(for: row("scribe"), in: source) == nil)
+        #expect(SessionMention.link(for: row("notes"), in: source) == URL(string: "https://nuphos.ai/teams/t1/agent/notes"))
     }
 
     private static func sendsPickedNamesAsLinks() {

@@ -394,12 +394,13 @@ struct ChannelView: View {
                 text: $draft,
                 canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
                 editRequest: $channel.unsent,
-                // `@` offers the chat's own agents, then the viewer's other Bots and tasks, as their links.
+                // `@` offers the chat's own agents, by name, then the viewer's other Bots and tasks, as their links.
                 mentions: MentionSource(
                     teamId: channel.teamId,
                     sessions: SessionMention.offered(channel.agents, teamId: channel.teamId,
                                                      then: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
                                                      excluding: channel.botId),
+                    chatAgentIds: Set(channel.agents.map(\.sessionId)),
                     refresh: { await store.loadMentionableSessions(teamId: channel.teamId) }
                 ),
                 voiceTeamId: channel.teamId,

@@ -378,10 +378,11 @@ struct ChatComposerBar<Controls: View>: View {
     }
 
     private func pickMention(_ conversation: AgentConversation) {
-        guard let source = mentions,
-              let link = SessionLink.url(teamId: conversation.teamId ?? source.teamId, sessionId: conversation.sessionId)
-        else { return }
+        guard let source = mentions else { return }
+        let link = SessionMention.link(for: conversation, in: source)
+        guard link != nil || source.chatAgentIds.contains(conversation.sessionId) else { return }
         let name = "@" + (conversation.title.isEmpty ? conversation.sessionId : conversation.title)
+        // The chat's own agent goes as the name, dropping a link an earlier pick gave it.
         mentionLinks[name] = link
         text = SessionMention.insert(name, into: text)
     }

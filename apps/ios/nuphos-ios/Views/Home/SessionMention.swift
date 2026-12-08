@@ -65,6 +65,13 @@ enum SessionMention {
         return own + mine.filter { row in row.sessionId != excluded && !own.contains { $0.sessionId == row.sessionId } }
     }
 
+    /// The link a picked session is sent as: none for the chat's own agent, which goes
+    /// as its `@Name` as on desktop; any other Bot or Task's own link.
+    static func link(for conversation: AgentConversation, in source: MentionSource) -> URL? {
+        guard !source.chatAgentIds.contains(conversation.sessionId) else { return nil }
+        return SessionLink.url(teamId: conversation.teamId ?? source.teamId, sessionId: conversation.sessionId)
+    }
+
     /// Whether a device's label answers the query, as desktop matches it.
     static func matches(_ label: String, _ query: String) -> Bool {
         query.isEmpty || label.localizedCaseInsensitiveContains(query)
@@ -79,6 +86,8 @@ struct MentionSource {
     var pickDevice: @MainActor (CredentialCatalog.Item) -> Void = { _ in }
     /// Every Bot and Task it may offer, listed before the `@`; nil until then.
     var sessions: [AgentConversation]?
+    /// The chat's own agents, picked by name rather than sent as links; none outside a chat.
+    var chatAgentIds: Set<String> = []
     /// Lists the sessions (and devices) again, in the background as the composer appears.
     var refresh: @MainActor () async -> Void = {}
 }
