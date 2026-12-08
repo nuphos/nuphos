@@ -118,14 +118,11 @@ internal fun PinShelf(rows: List<AgentConversation>, status: (AgentConversation)
                     Box {
                         if (row.isChannel) ChatIcon(row.faces.orEmpty(), title, 64.dp)
                         else AgentAvatar(row.sessionId, row.agentRuntime, 64.dp)
-                        state?.let {
-                            // Like iOS, a Bot at work wears no dot; accessibility still hears "Running".
-                            val color = when (it) {
-                                PinStatus.Waiting -> MaterialTheme.colorScheme.error
-                                PinStatus.Unread -> MaterialTheme.colorScheme.primary
-                                PinStatus.Running -> null
-                            } ?: return@let
-                            Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(CircleShape).background(color)
+                        // Like iOS, a Bot at work wears no dot, and a question wears the same ink dot as
+                        // an unread reply, never the attention red; accessibility still hears each state.
+                        if (state != null && state != PinStatus.Running) {
+                            Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
                                 .testTag("pin-status:${row.sessionId}"))
                         }
                     }

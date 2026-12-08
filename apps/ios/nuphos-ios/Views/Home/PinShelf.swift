@@ -46,16 +46,16 @@ struct PinShelf: View {
                             let before = Self.reach(peers, i, -1)
                             let after = Self.reach(peers, i, 1)
                             PinBubble(text: typing(row) ? nil : row.lastMessage?.text ?? "", title: store.title(of: row),
-                                      waiting: store.pinState(row) == .waiting, below: !top[i],
+                                      below: !top[i],
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 // A lower bubble ends 2pt above the name: face 64, spacing 6.
                                 .frame(width: before + Self.tile + after, height: Self.lane + (top[i] ? Self.overlap : 68))
                                 .offset(x: CGFloat(i) * Self.pitch - before)
                         } else if marked[i] {
-                            let waiting = store.pinState(row) == .waiting
-                            ListRowMetrics.dot(waiting ? Theme.attention : Theme.unread)
+                            // One ink dot either way: a pinned face never shows the attention red.
+                            ListRowMetrics.dot(Theme.unread)
                                 .accessibilityElement()
-                                .accessibilityLabel(waiting ? String(localized: "Needs your input") : String(localized: "Unread reply"))
+                                .accessibilityLabel(store.pinState(row) == .waiting ? String(localized: "Needs your input") : String(localized: "Unread reply"))
                                 .accessibilityIdentifier("PinMark-\(row.sessionId)")
                                 .offset(x: CGFloat(i) * Self.pitch + Self.tile - 12, y: Self.lane)
                         }
@@ -152,7 +152,6 @@ private struct PinBubble: View {
     let text: String?
     /// Its face's name, for VoiceOver while it types.
     let title: String
-    let waiting: Bool
     /// Over the lower half of the face, its tail pointing up.
     let below: Bool
     let center: CGFloat
@@ -163,9 +162,6 @@ private struct PinBubble: View {
     var body: some View {
         BubbleLayout(center: center, below: below) {
             HStack(alignment: .top, spacing: 4) {
-                if waiting {
-                    Circle().fill(Theme.attention).frame(width: 7, height: 7).padding(.top, 4)
-                }
                 switch text {
                 case nil:
                     TypingDots(size: 5).frame(height: 15).accessibilityLabel("\(title) is thinking")

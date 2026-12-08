@@ -168,6 +168,7 @@ for (const [dot, label] of [
         [...face.querySelectorAll('[role=img]')].map((mark) => mark.getAttribute('aria-label')),
         [label],
       )
+      assert.equal(face.querySelector('.bg-status-attention'), null)
     })
   })
 }
@@ -209,17 +210,12 @@ test('a pinned Bot whose chat types shows the typing dots in its bubble, as its 
   )
 })
 
-test('a waiting pinned Bot leads its bubble with the attention dot', async () => {
+test('a waiting pinned Bot says its question in a bubble without a dot', async () => {
   await withDom(pins({ ...bot, dot: 'waiting', preview: 'Which region?' }), (container) => {
     const face = container.querySelector('[data-bot-pin-key]')
 
     assert.ok(face?.textContent?.includes('Which region?'))
-    assert.deepEqual(
-      [...(face?.querySelectorAll('[role=img]') ?? [])].map((mark) =>
-        mark.getAttribute('aria-label'),
-      ),
-      ['Needs your input'],
-    )
+    assert.equal(face?.querySelector('[role=img]'), null)
   })
 })
 

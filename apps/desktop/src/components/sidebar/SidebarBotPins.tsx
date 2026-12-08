@@ -31,17 +31,15 @@ type Props = {
   children: ReactNode
 }
 
-/** The error mark wins; otherwise the row's gutter dot, as SidebarNavItem draws it. */
+/** The error mark wins; otherwise one ink dot, so a pinned face never shows the attention red. */
 function PinMark({ bot }: { bot: Item }) {
-  const waiting = bot.dot === 'waiting'
-
   return (
     <span className="absolute -right-1 top-0">
       {bot.trailing ??
         (bot.dot && (
           <StatusDot
-            tone={waiting ? 'attention' : 'unread'}
-            label={waiting ? t('Needs your input') : t('Unread reply')}
+            tone="unread"
+            label={bot.dot === 'waiting' ? t('Needs your input') : t('Unread reply')}
           />
         ))}
     </span>

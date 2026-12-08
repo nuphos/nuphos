@@ -355,7 +355,7 @@ final class BotPinsUITests: XCTestCase {
     }
 
     /// With nothing to say, a pin still marks its face, as Desktop's `PinMark`:
-    /// the attention dot for a question, the unread dot otherwise.
+    /// one ink dot, labelled for a question or an unread reply, never the attention red.
     func testAPinWithNothingToSayMarksItsFace() throws {
         let app = try launchPins(["desk": ("mine", "Use the Tokyo region for the staging deploy."),
                                   "atlas": ("mine-unread", "Ship the v2.4 notes after lunch.")])
