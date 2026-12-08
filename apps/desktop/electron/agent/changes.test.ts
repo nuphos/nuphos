@@ -13,7 +13,9 @@ mock.module('./http.ts', {
     }),
   },
 })
-mock.module('./notify.ts', { namedExports: { broadcast: () => undefined } })
+const broadcast = mock.fn((_channel: string, _payload: unknown) => true)
+
+mock.module('./notify.ts', { namedExports: { broadcast } })
 
 const { followAgentChanges, unfollowAgentChanges } = await import('./changes.ts')
 
@@ -38,6 +40,53 @@ test('a team the backend refuses is not asked for again until a window follows i
     assert.equal(fetched.mock.callCount(), 2)
   } finally {
     unfollowAgentChanges('gone')
+    fetched.mock.restore()
+  }
+})
+
+test('the team stream relays Boards events and preserves conversation changes', async () => {
+  broadcast.mock.resetCalls()
+  const events = [
+    ['board-change', { boardId: 'board' }],
+    ['board-folder-change', { folderId: 'folder' }],
+    ['board-change', { sessionId: 'must-not-relay' }],
+    ['board-folder-change', { sessionId: 'must-not-relay' }],
+    ['message', { sessionId: 'chat' }],
+    ['message', { sessionId: 'group', groupPhotoChanged: true }],
+    ['message', { sessionId: 'done' }],
+  ]
+  const fetched = mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response(
+        events
+          .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+          .join(''),
+      ),
+  )
+
+  try {
+    followAgentChanges('team')
+    await until(() =>
+      broadcast.mock.calls.some(
+        ({ arguments: [, payload] }) => (payload as { sessionId?: string }).sessionId === 'done',
+      ),
+    )
+    assert.deepEqual(
+      broadcast.mock.calls
+        .map((call) => call.arguments)
+        .filter(([, payload]) => (payload as { sessionId?: string | null }).sessionId !== null),
+      [
+        ['teamBoards:changed', { teamId: 'team', boardId: 'board' }],
+        ['teamBoards:changed', { teamId: 'team' }],
+        ['agent:changes', { teamId: 'team', sessionId: 'chat' }],
+        ['agent:changes', { teamId: 'team', sessionId: 'group', groupPhotoChanged: true }],
+        ['agent:changes', { teamId: 'team', sessionId: 'done' }],
+      ],
+    )
+  } finally {
+    unfollowAgentChanges('team')
     fetched.mock.restore()
   }
 })
