@@ -4,55 +4,15 @@ import { openBotChat } from '../channel-quotes.ts'
 import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
 import { artifacts } from '../processes.ts'
 import { newTask, pickInRow, setBotDetails } from '../ui.ts'
+import { agents, claude } from '../usage-fixtures.ts'
 
 import type { Page } from 'playwright-core'
 import type { Scenario } from '../ui.ts'
 
 const COMPUTER = 'Studio Mac'
-const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
-const ready = { cli: { installed: true, loggedIn: true }, usageAt: new Date().toISOString() }
 
 function check(name: string, ok: boolean, detail: unknown) {
   if (!ok) throw new Error(`${name}: ${JSON.stringify(detail)}`)
-}
-
-const codexWindow = (used: number, seconds: number, resetHours: number) => ({
-  used_percent: used,
-  limit_window_seconds: seconds,
-  reset_after_seconds: resetHours * 3600,
-})
-const agents = {
-  codex: {
-    ...ready,
-    usage: {
-      plan_type: 'plus',
-      rate_limit: {
-        primary_window: codexWindow(38, 18_000, 1.2),
-        secondary_window: codexWindow(100, 604_800, 53),
-      },
-    },
-  },
-  dsh: {
-    ...ready,
-    usage: {
-      usage: {
-        rolling: { percent: 10, resetsAt: inHours(3.1) },
-        weekly: { percent: 25, resetsAt: inHours(101) },
-      },
-    },
-  },
-  antigravity: { cli: ready.cli },
-  grok: {
-    ...ready,
-    usage: {
-      config: { creditUsagePercent: 45, currentPeriod: { type: 'USAGE_PERIOD_TYPE_MONTHLY' } },
-    },
-  },
-}
-const claude = {
-  five_hour: { utilization: 0, resets_at: inHours(4.8) },
-  seven_day: { utilization: 82, resets_at: inHours(53) },
-  seven_day_opus: { utilization: 88, resets_at: inHours(101) },
 }
 
 const light = (page: Page) =>
@@ -114,13 +74,41 @@ const scenario: Scenario = {
       check('Claude Code: 5h 100%, Week 18%', /5h.*100%.*Week.*18%/u.test(text), text)
       check('Codex: 5h 62%, Week 0%', /5h.*62%.*Week.*0%/u.test(text), text)
       check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
-      check('Antigravity says it reports no usage', /Usage not reported/u.test(text), text)
+      check(
+        'Antigravity: its tightest 5h and Week windows, named by model',
+        /5h Claude & GPT.*0%.*Week Gemini.*85%/u.test(text),
+        text,
+      )
       check('Grok: Month 55%', /Month.*55%/u.test(text), text)
       check('the Opus window stays out of the lines', !/12%/u.test(text), text)
       const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
 
       check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
-      check('the submenu keeps its width', Math.round(box?.width ?? 0) === 288, box)
+      const aligned = await submenu.evaluate((root) => {
+        const edge = root.getBoundingClientRect().right
+        const bars = [...root.querySelectorAll('[role="progressbar"]')].map((el) =>
+          el.getBoundingClientRect(),
+        )
+        const resets = [...root.querySelectorAll('svg.lucide-rotate-cw')].map(
+          (el) => el.parentElement?.getBoundingClientRect().right ?? 0,
+        )
+
+        return {
+          sameGauge: bars.every(
+            (r) =>
+              Math.round(r.left) === Math.round(bars[0].left) &&
+              Math.round(r.width) === Math.round(bars[0].width),
+          ),
+          resetsInside: resets.every((right) => right <= edge),
+        }
+      })
+
+      check(
+        'every runtime shares one gauge column and no reset overflows',
+        aligned.sameGauge && aligned.resetsInside,
+        aligned,
+      )
+      check('a scoped runtime widens the submenu to 336', Math.round(box?.width ?? 0) === 336, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
 
       await pickInRow(page, COMPUTER, /^Claude Code/)
@@ -239,6 +227,12 @@ const scenario: Scenario = {
         await composer.textContent(),
       )
       await page.screenshot({ path: `${artifacts}/usage-rows-chip-exhausted-light.png` })
+
+      // Quota per model: the tightest window, with its model.
+      await pickRuntime(page, COMPUTER, /^Antigravity/)
+      await composer.getByText(/Claude & GPT/u).waitFor({ timeout: 30_000 })
+      await page.mouse.move(0, 0)
+      await page.screenshot({ path: `${artifacts}/usage-rows-chip-per-model-light.png` })
     } finally {
       forget()
     }
