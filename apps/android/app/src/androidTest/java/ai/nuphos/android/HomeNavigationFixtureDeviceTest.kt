@@ -757,7 +757,7 @@ class HomeNavigationFixtureDeviceTest {
         assertEquals(28f, dp(avatar.height), 0.5f)
         assertEquals(8f, dp(avatar.left - first.left), 0.5f)
         assertEquals(first.center.y, avatar.center.y, density)
-        val name = compose.onNodeWithText(a.name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val name = compose.onNode(hasText(a.name) and hasAnyAncestor(hasTestTag("team-option-${a.id}")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals(12f, dp(name.left - avatar.right), 0.5f)
         // The check: 16, 8 from the row's end, only on the current team.
         val check = compose.onNodeWithTag("team-current", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
