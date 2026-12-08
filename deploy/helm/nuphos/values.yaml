@@ -6,8 +6,20 @@ backend:
     repository: ghcr.io/nuphos/backend
     tag: '' # defaults to v{{ .Chart.AppVersion }}
     pullPolicy: IfNotPresent
+  # Where the backend reads a request's client IP from, which is what every
+  # per-IP rate limit keys on. `forwarded:<N>` counts from the right of
+  # X-Forwarded-For, so N is the number of proxies between the client and the
+  # backend. The default, forwarded:1, is right for ingress-nginx with its
+  # default settings, which replaces the header with the address that reached
+  # it. Use `cloudflare` behind Cloudflare (hosted Nuphos), `socket` when
+  # nothing is in front and forwarding headers must be ignored, and a higher
+  # count when another load balancer sits before the ingress.
+  # See docs/client-ip.md before changing it: a wrong count either puts every
+  # user in one bucket or reads an address the caller wrote.
+  clientIpSource: forwarded:1
   # Extra env vars, e.g. ATLAS_ADMIN_TEAM_ID, Bedrock credentials or the opt-in
-  # NUPHOS_TELEMETRY_KEY (see deploy/compose/README.md).
+  # NUPHOS_TELEMETRY_KEY (see deploy/compose/README.md). A CLIENT_IP_SOURCE
+  # entry here wins over clientIpSource above, which is then not rendered.
   extraEnv: []
   resources:
     requests:
