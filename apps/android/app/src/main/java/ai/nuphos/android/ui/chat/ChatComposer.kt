@@ -703,7 +703,8 @@ fun ChatComposer(
                             // Recheck the current draft; never insert a result from a replaced query.
                             if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
                                 val name = "@" + row.displayTitle
-                                mentionLinks[name] = SessionMention.link(mentions.teamId, row.sessionId)
+                                val link = SessionMention.pickedLink(mentions, row.sessionId)
+                                if (link == null) mentionLinks.remove(name) else mentionLinks[name] = link
                                 updateText(SessionMention.insert(text, name))
                             }
                         }) { AgentAvatar(row.sessionId, row.agentRuntime, 20.dp) }

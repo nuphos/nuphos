@@ -242,6 +242,7 @@ export const channelScenarios: Scenario[] = [
         const bot = await page
           .getByRole('complementary', { name: 'Bot details' })
           .getByRole('progressbar', { name: 'Usage remaining' })
+          .first()
           .waitFor({ timeout: 30_000 })
           .then(() => true)
           .catch(() => false)

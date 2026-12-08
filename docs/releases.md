@@ -125,4 +125,9 @@ Environment secrets:
   project and `ExportOptions.plist`. If it lacks Push Notifications, the build ships without push
   and the run warns.
 - `APPLE_WIDGETS_APPSTORE_PROFILE_BASE64`, the App Store provisioning profile
-  for the Live Activity extension, `ai.nuphos.ios.widgets`, named the same way.
+  for the widget extension (the Live Activity and the Home Screen and Lock
+  Screen widgets), `ai.nuphos.ios.widgets`, named the same way. The widgets
+  read the app's data from the `group.ai.nuphos.ios` App Group, so enable App
+  Groups with that group on the `ai.nuphos.ios.widgets` App ID before
+  generating the profile. Unlike push, the run does not work around a profile
+  without it: the archive fails.

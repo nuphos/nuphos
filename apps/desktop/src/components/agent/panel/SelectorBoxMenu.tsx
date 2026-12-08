@@ -2,9 +2,10 @@ import clsx from 'clsx'
 import { Box, Check, ChevronRight, Laptop, LogIn } from 'lucide-react'
 
 import { t } from '../../../i18n'
+import { quotaRows } from '../../../lib/runtimeQuota'
 import { SHARED_COMPUTER_PRIVACY } from '../../../lib/sharedComputerDisclosure'
 import { agentProvider } from '../../../types/runtime'
-import { RuntimeUsageBar } from '../../../views/settings/RuntimeUsageBar'
+import { RuntimeUsageRows } from '../../../views/settings/RuntimeUsageBar'
 import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
 import { MenuContent, MenuItem, MenuSubmenu, MenuSubmenuTrigger } from '../../ui/menu'
 
@@ -160,7 +161,14 @@ function AgentRow({
               .filter(Boolean)
               .join(' · ')}
           </span>
-          <RuntimeUsageBar quota={quotas?.get(instance.id)} />
+        </span>
+        <span className="mt-1 block pr-1">
+          {instance.provider === 'antigravity' &&
+          quotaRows(quotas?.get(instance.id)).length === 0 ? (
+            <span className="text-xs text-tertiary">{t('Usage not reported')}</span>
+          ) : (
+            <RuntimeUsageRows quota={quotas?.get(instance.id)} />
+          )}
         </span>
       </span>
     </MenuItem>
