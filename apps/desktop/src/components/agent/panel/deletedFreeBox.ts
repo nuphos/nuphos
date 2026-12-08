@@ -19,7 +19,13 @@ export function useDeletedFreeBox(
     void api
       .atlasListTeams()
       .then((teams) => {
-        if (live) setDeleted(wasDeletedFreeBox(teams.find((team) => team.id === teamId), runtimeId))
+        if (live)
+          setDeleted(
+            wasDeletedFreeBox(
+              teams.find((team) => team.id === teamId),
+              runtimeId,
+            ),
+          )
       })
       .catch(() => undefined)
 

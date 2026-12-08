@@ -16,6 +16,10 @@ mock.module('./usePickerFixes', () => ({
 mock.module('./useComputerNotice', () => ({
   useComputerNotice: () => ({ notice: null, device: undefined, reload: noop }),
 }))
+// What the team says about a deleted free Box is read by this hook; here it is the test's own.
+let boxDeleted = false
+
+mock.module('./deletedFreeBox', () => ({ useDeletedFreeBox: () => boxDeleted }))
 mock.module('./useShareApprovalWait', () => ({ useShareApprovalWait: () => null }))
 mock.module('./signInAsks', () => ({
   rememberSignInAsk: noop,
@@ -82,6 +86,26 @@ test('moving off an offline computer closes the banner on the old computer’s w
   assert.equal(banner().getAttribute('aria-hidden'), 'true')
   assert.doesNotMatch(banner().textContent ?? '', /New Mac/)
   assert.match(banner().textContent ?? '', /Old Mac is offline\./)
+
+  await act(() => root.unmount())
+})
+
+// A Task whose free Box the cleanup deleted says so, rather than that its share was removed.
+test('a gone runtime on a deleted free Box says the Box was deleted', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const control = { ...on('local_old'), options: [], unavailable: true } as RuntimeControl
+  const render = () =>
+    act(() => root.render(createElement(AgentStatusBanner, { control, onSwitchAgent: noop })))
+  const text = () => (container.querySelector('[role=status]') as Element).textContent ?? ''
+
+  await render()
+  assert.match(text(), /removed, or its computer is no longer shared with you/)
+  boxDeleted = true
+  await render()
+  assert.match(text(), /was deleted because its free Box went unused for several days/)
 
   await act(() => root.unmount())
 })
