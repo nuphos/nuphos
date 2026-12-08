@@ -33,6 +33,9 @@ for sdk in $SLICES; do
   log "libgit2 $LIBGIT2_VERSION + lg2 $(echo "$LG2_REV" | cut -c1-10): $sdk"
   rm -rf "$build"
   (
+    # Hide the host's pkg-config files (Homebrew's libssh2 on CI runners) so libgit2 uses the
+    # iOS libssh2 given below.
+    export PKG_CONFIG_LIBDIR=$build/no-pkgconfig PKG_CONFIG_PATH=
     # Configure without the shim (it would break the feature probes), then build with it.
     cmake -S "$src" -B "$build" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDK" \
       -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$IOS_MIN" -DCMAKE_BUILD_TYPE=Release \
