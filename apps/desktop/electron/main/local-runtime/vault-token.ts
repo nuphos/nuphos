@@ -185,7 +185,9 @@ export const claudeSignedIn = (vault: ComputerVault, ref: VaultRef) =>
     (value) => value.trim().startsWith(CLAUDE_TOKEN_PREFIX),
     (error: unknown) => {
       if (error instanceof VaultItemGone) return false
-      console.warn('[local-runtime] could not read the Vault token', String(error).split('\n')[0])
+      const reason = (error as { killed?: boolean }).killed ? 'timed out' : String(error)
+
+      console.warn('[local-runtime] could not read the Vault token:', reason.replace(/\s+/gu, ' '))
 
       return null
     },
