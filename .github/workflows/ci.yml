@@ -1398,6 +1398,8 @@ jobs:
         working-directory: apps/android
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       # The fixture tests only. The live smoke test skips itself without its opt-in arguments.
+      # The emulator is disposable and starts with no account, so the conversation link fixture,
+      # which skips by default to protect a developer's signed-in emulator, is opted in here.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -1405,7 +1407,7 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/android
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
