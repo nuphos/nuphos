@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -338,7 +337,7 @@ fun ChannelScreen(
                     val consent = AiAccess.revision
                     ChannelTranscript(session, items, viewerId, onLink, allowed = {
                         AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed
-                    }, viewer = auth.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) })
+                    })
                 }
             }
             // A word as the chat opens, as when a new group chat couldn't bring everyone in; gone after 5 s.
@@ -577,7 +576,7 @@ private fun EmptyChat(faces: List<ai.nuphos.android.model.ChatFace>, title: Stri
 /** Newest at the bottom; the list opens there and keeps the reader's place while reading older posts. */
 @Composable
 internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>, viewerId: String?, onLink: (String) -> Unit, allowed: () -> Boolean = { true },
-                                downloads: TransferDownloads = remember { TransferDownloads() }, viewer: ai.nuphos.android.model.Reactor? = null) {
+                                downloads: TransferDownloads = remember { TransferDownloads() }) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val connect = rememberQuestionConnect(session.open, allowed)
@@ -648,7 +647,7 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         is ChannelItem.Post -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             WakeRow(session, item.post.id, scope)
                             PostRow(session, item.post, item.first && item.post.senderId != session.botId, item.post.isMine(viewerId), onLink, allowed, downloads,
-                                flashed = flashed == item.post.id, onQuote = jump, viewer = viewer)
+                                flashed = flashed == item.post.id, onQuote = jump)
                         }
                         is ChannelItem.Time -> TimeDivider(item.at)
                         is ChannelItem.Paused -> PausedLine(item.text)
@@ -681,8 +680,7 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, mine: Boolean, onLink: (String) -> Unit, allowed: () -> Boolean,
-                    downloads: TransferDownloads, flashed: Boolean = false, onQuote: (ChannelReply) -> Unit = {},
-                    viewer: ai.nuphos.android.model.Reactor? = null) {
+                    downloads: TransferDownloads, flashed: Boolean = false, onQuote: (ChannelReply) -> Unit = {}) {
     // Long-press opens the post's menu: Reply where the viewer can post, Select Text and Copy, as on iOS.
     var menu by remember { mutableStateOf(false) }
     // Select Text makes the words selectable, so a long-press there picks a passage instead of opening the menu.
@@ -691,11 +689,6 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
     val clipboard = LocalClipboardManager.current
     val canReply = !session.readOnly && !post.sending
     val selectText = stringResource(R.string.chats_select_text)
-    // Whoever may post may react, as on Desktop; a record Nuphos left is not a post to react to.
-    val canReact = canReply && viewer != null
-    val reactions = session.reactionDrafts.shown(post.id, post.reactions)
-    var picking by remember(post.id) { mutableStateOf(false) }
-    val setReaction = ai.nuphos.android.ui.chat.rememberReactionSetter { emoji, add -> viewer != null && session.react(post, emoji, viewer, add) }
     // Swiping the post sideways replies to it too, as iOS (ChannelView.swift:448, 477); not while its words are being selected.
     SwipeToReply(enabled = canReply && !selecting, onReply = { session.reply(post) }) {
     // The other side keeps 48 free, as iOS (ChannelView.swift:674-704); the row's width is the bubble's limit.
@@ -718,8 +711,6 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chats_reply)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null) },
                     onClick = { menu = false; session.reply(post) })
-                if (canReact) DropdownMenuItem(text = { Text(stringResource(R.string.reactions_add)) }, leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
-                    onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
                 if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
                     onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
                 if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.chats_copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
@@ -772,14 +763,6 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             }
             // An agent's files show below its words, every group in one grid.
             if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
-            // Under the bubble on its side, as on Desktop; the add button joins the chips once there are some.
-            ai.nuphos.android.ui.chat.ReactionChips(reactions, viewer, if (canReact) setReaction else null,
-                if (canReact) ({ picking = true }) else null, alignEnd = mine)
-            if (picking && viewer != null) ai.nuphos.android.ui.chat.ReactionPicker(onPick = { emoji ->
-                picking = false
-                // Picking one the viewer already gave keeps it: the chip takes it back.
-                if (reactions.none { it.emoji == emoji && it.reactedBy(viewer) }) setReaction(emoji, true)
-            }, onDismiss = { picking = false })
         }
         if (!mine) Spacer(Modifier.width(48.dp))
     }
