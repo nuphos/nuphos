@@ -214,28 +214,35 @@ export const channelAwayScenarios: Scenario[] = [
     run: async (page, stack) => {
       const post = poster(stack)
       const channelId = agentLog(stack).find((entry) => entry.event === 'channel')?.detail ?? ''
-      const tooLong = () =>
+      const causes = () =>
         JSON.parse(
           inDatabase(
             stack.mongoUri,
             `const row = await db.collection('agent_conversations').findOne({ sessionId: process.argv[2] })
-            console.log(JSON.stringify((row?.timelineEvents ?? []).filter((e) => e.kind === 'agent_reply_failed' && e.cause === 'context_too_long').map((e) => e.at)))`,
+            console.log(JSON.stringify((row?.timelineEvents ?? []).filter((e) => e.kind === 'agent_reply_failed').map((e) => e.cause ?? null)))`,
             channelId,
           ),
-        ) as string[]
+        ) as (string | null)[]
+      const since = new Date().toISOString()
 
       await post('Summarize everything E2E_TOO_LONG')
-      await until('the post’s too-long record', async () => tooLong().length === 1, 60_000)
-      const failedAt = tooLong()[0]!
+      await until(
+        'the post’s couldn’t-reply record',
+        async () => failures(stack, channelId).some((at) => at > since),
+        60_000,
+      )
+      const failed = failures(stack, channelId)
 
       await stack.restartAgentHost()
       // Long enough for the reconnect's wake to fail again, as it did before #6296.
       await new Promise((settle) => setTimeout(settle, 60_000))
       await page.screenshot({ path: `${artifacts}/bot-too-long-reconnected-light.png` })
-      const after = tooLong()
+      const after = failures(stack, channelId)
 
-      if (after.length !== 1 || after[0] !== failedAt)
-        throw new Error(`The reconnect woke the Bot again: records ${JSON.stringify(after)}`)
+      if (JSON.stringify(after) !== JSON.stringify(failed))
+        throw new Error(`The reconnect woke the Bot again: ${JSON.stringify([failed, after])}`)
+      if (JSON.stringify(causes()) !== '["context_too_long"]')
+        throw new Error(`Expected one too-long record, got ${JSON.stringify(causes())}`)
       // The person starts over, as told: the post is read and its record gone, for what follows.
       inDatabase(
         stack.mongoUri,
