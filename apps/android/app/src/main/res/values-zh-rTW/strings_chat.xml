@@ -16,6 +16,7 @@
     <string name="chat_task_actions">任務操作</string>
     <string name="chat_share">分享</string>
     <string name="chat_menu_desktop">桌面</string>
+    <string name="chat_menu_work_tools">工作工具</string>
     <string name="chat_menu_unwatch">取消關注</string>
     <string name="chat_menu_watch">關注</string>
     <string name="chat_menu_rename">重新命名</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">重新命名任務</string>
     <string name="chat_rename_title_label">標題</string>
     <string name="chat_save">儲存</string>
-    <string name="chat_restore_task_title">要還原任務嗎？</string>
-    <string name="chat_archive_task_title">要封存任務嗎？</string>
-    <string name="chat_restore_task_body">將此任務移回「進行中」。</string>
-    <string name="chat_archive_task_body">它會從任務清單中移除。再次開啟即可還原。</string>
-    <string name="chat_action_failed_title">操作失敗</string>
+    <string name="chat_update_task_failed">無法更新任務</string>
     <string name="chat_ok">確定</string>
     <string name="chat_triggers_load_failed">無法載入觸發條件</string>
     <string name="chat_triggers_update_failed">無法更新觸發條件</string>
@@ -125,7 +122,6 @@
     <string name="chat_show_task_triggers">顯示任務觸發條件</string>
     <string name="chat_runtime_description">執行環境：%1$s</string>
     <string name="chat_back">上一頁</string>
-    <string name="chat_archived_task">已封存的任務</string>
     <string name="chat_retry_files">重新載入檔案</string>
     <string name="chat_delivery_check_needed">再次傳送前，需要先確認訊息是否已送達。</string>
     <string name="chat_check_delivery">確認送達狀態</string>

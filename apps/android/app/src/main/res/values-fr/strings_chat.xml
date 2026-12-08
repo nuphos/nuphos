@@ -16,6 +16,7 @@
     <string name="chat_task_actions">Actions de la tâche</string>
     <string name="chat_share">Partager</string>
     <string name="chat_menu_desktop">Desktop</string>
+    <string name="chat_menu_work_tools">Outils de travail</string>
     <string name="chat_menu_unwatch">Ne plus suivre</string>
     <string name="chat_menu_watch">Surveiller</string>
     <string name="chat_menu_rename">Renommer</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">Renommer la tâche</string>
     <string name="chat_rename_title_label">Titre</string>
     <string name="chat_save">Enregistrer</string>
-    <string name="chat_restore_task_title">Restaurer la tâche ?</string>
-    <string name="chat_archive_task_title">Archiver la tâche ?</string>
-    <string name="chat_restore_task_body">Cette tâche sera déplacée vers Actif.</string>
-    <string name="chat_archive_task_body">Elle quitte la liste Tâches. Rouvrez-la pour la restaurer.</string>
-    <string name="chat_action_failed_title">Échec de l’action</string>
+    <string name="chat_update_task_failed">Impossible de mettre à jour la tâche</string>
     <string name="chat_ok">OK</string>
     <string name="chat_triggers_load_failed">Impossible de charger les déclencheurs</string>
     <string name="chat_triggers_update_failed">Impossible de mettre à jour le déclencheur</string>
@@ -125,7 +122,6 @@
     <string name="chat_show_task_triggers">Afficher les déclencheurs de la tâche</string>
     <string name="chat_runtime_description">Runtime : %1$s</string>
     <string name="chat_back">Retour</string>
-    <string name="chat_archived_task">Tâche archivée</string>
     <string name="chat_retry_files">Réessayer les fichiers</string>
     <string name="chat_delivery_check_needed">La remise du message doit être vérifiée avant un nouvel envoi.</string>
     <string name="chat_check_delivery">Vérifier la remise</string>
