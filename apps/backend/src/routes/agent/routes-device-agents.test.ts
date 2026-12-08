@@ -35,9 +35,6 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     removeInstance: async (target, agent) => {
       calls.push({ target, removed: agent })
     },
-    installDefault: async (target, provider) => {
-      calls.push({ target, installed: provider })
-    },
     vaultTokens: async (_target, agent) => ({
       ...(agent && { current: { owner: 'owner', item: 'claude' } }),
       vaults: ['owner'],
@@ -414,19 +411,19 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-cli/0.33.0').create({ provider: 'codebuddy' })).status).toBe(409)
   expect((await host('nuphos-desktop/0.147.0').create({ provider: 'codebuddy' })).status).toBe(201)
   expect((await host('nuphos-cli/0.33.1').create({ provider: 'codebuddy' })).status).toBe(201)
-  // Installing Antigravity came after these.
-  const agy = await host('nuphos-desktop/0.149.0').create({ provider: 'antigravity' })
+  // Antigravity's several accounts came after these: an older host refuses every create.
+  const agy = await host('nuphos-desktop/0.157.0').create({ provider: 'antigravity' })
 
   expect(agy.status).toBe(409)
   expect(await agy.json()).toEqual({
     error:
       'Nuphos on this computer is too old to add Antigravity. Update it there, then try again.',
   })
-  expect((await host('nuphos-cli/0.35.0').create({ provider: 'antigravity' })).status).toBe(409)
-  expect((await host('nuphos-desktop/0.150.0').create({ provider: 'antigravity' })).status).toBe(
+  expect((await host('nuphos-cli/0.37.2').create({ provider: 'antigravity' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.157.1').create({ provider: 'antigravity' })).status).toBe(
     201,
   )
-  expect((await host('nuphos-cli/0.36.0').create({ provider: 'antigravity' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.37.3').create({ provider: 'antigravity' })).status).toBe(201)
 })
 
 test('the computer lists its Vault tokens, and its agents sign in with one by reference', async () => {

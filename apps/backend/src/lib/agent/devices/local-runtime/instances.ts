@@ -166,11 +166,6 @@ export async function commitLocalAgentInstance(
   await requestInstances(target, { method: 'commit', ...agent }, options)
 }
 
-/** Has the computer install its own agent's missing CLI, which runs on after this answers. */
-export async function installLocalDefaultAgent(target: Target, provider: LocalAgentProvider) {
-  await requestInstances(target, { method: 'install', provider }, {})
-}
-
 /** Stops an agent and deletes what it stored. Removing a gone agent succeeds. */
 export async function removeLocalAgentInstance(
   target: Target,

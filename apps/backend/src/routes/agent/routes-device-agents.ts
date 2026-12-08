@@ -7,7 +7,6 @@ import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import {
   createLocalAgentInstance,
-  installLocalDefaultAgent,
   removeLocalAgentInstance,
 } from '@/lib/agent/devices/local-runtime/instances'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
@@ -57,7 +56,6 @@ export type DeviceAgentRouteDeps = {
   isMember: typeof isActiveTeamMember
   getPresence: ReturnType<typeof runtimePresenceStore>['get']
   createInstance: typeof createLocalAgentInstance
-  installDefault: typeof installLocalDefaultAgent
   removeInstance: typeof removeLocalAgentInstance
   forgetAgent: typeof removeDeviceAgent
   renameAgent: typeof renameDeviceAgent
@@ -76,7 +74,6 @@ export function createDeviceAgentRoutes(
     isMember: isActiveTeamMember,
     getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
     createInstance: createLocalAgentInstance,
-    installDefault: installLocalDefaultAgent,
     removeInstance: removeLocalAgentInstance,
     ...vaultTokenDeps,
     forgetAgent: removeDeviceAgent,
