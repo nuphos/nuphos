@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_runtime_channel">このスマートフォンのランタイム</string>
+    <string name="phone_runtime_notification_title">Nuphos がこのスマートフォンで実行中です</string>
+    <string name="phone_runtime_notification_text">Nuphos がバックグラウンドにあってもエージェントは作業を続けられます。</string>
+</resources>
