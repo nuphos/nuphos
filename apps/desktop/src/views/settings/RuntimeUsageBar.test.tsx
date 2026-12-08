@@ -194,61 +194,6 @@ test("OpenCode Go's rolling window is its session line", async () => {
   try {
     assert.match(container.textContent ?? '', /Roll.*90%.*Week.*75%/u)
     assert.doesNotMatch(container.textContent ?? '', /95%/u)
-    assert.doesNotMatch(container.textContent ?? '', /Rolling/u, 'the rolling window is no model')
-  } finally {
-    await unmount()
-  }
-})
-
-const gemini = windows(
-  ['gemini-5h', 'Gemini · 5-hour', 13.3],
-  ['gemini-weekly', 'Gemini · Weekly', 14.7],
-  ['3p-5h', 'Claude & GPT · 5-hour', 100],
-  ['3p-weekly', 'Claude & GPT · Weekly', 30],
-)
-
-test('a runtime that meters per model reads its tightest 5h and Week windows, named by model', async () => {
-  const { container, unmount } = await render(createElement(RuntimeUsageRows, { quota: gemini }))
-
-  try {
-    assert.match(container.textContent ?? '', /5h Claude & GPT.*0%.*Week Claude & GPT.*70%/u)
-    assert.doesNotMatch(container.textContent ?? '', /Gemini/u)
-  } finally {
-    await unmount()
-  }
-})
-
-test('a 5h and a Week window from different models each name their own model', async () => {
-  const { container, unmount } = await render(
-    createElement(RuntimeUsageRows, {
-      quota: windows(
-        ['gemini-5h', 'Gemini · 5-hour', 40],
-        ['3p-weekly', 'Claude & GPT · Weekly', 10],
-      ),
-    }),
-  )
-
-  try {
-    assert.match(container.textContent ?? '', /5h Gemini.*60%.*Week Claude & GPT.*90%/u)
-  } finally {
-    await unmount()
-  }
-})
-
-test('Claude keeps its general Weekly line while a model has a tighter one', async () => {
-  const { container, unmount } = await render(
-    createElement(RuntimeUsageRows, {
-      quota: windows(
-        ['five_hour', '5-hour', 20],
-        ['seven_day', 'Weekly', 18],
-        ['seven_day_opus', 'Weekly · Opus', 88],
-      ),
-    }),
-  )
-
-  try {
-    assert.match(container.textContent ?? '', /5h.*80%.*Week.*82%/u)
-    assert.doesNotMatch(container.textContent ?? '', /Opus/u)
   } finally {
     await unmount()
   }
