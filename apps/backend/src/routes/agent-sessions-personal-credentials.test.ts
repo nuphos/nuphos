@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test'
 import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentsIdentity } from '@/lib/test/doubles/agents-identity'
+// Loaded before the router so it binds the auth double, not the real requireAuth, for later suites in this process.
+import '@/lib/test/doubles/auth-middleware'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
