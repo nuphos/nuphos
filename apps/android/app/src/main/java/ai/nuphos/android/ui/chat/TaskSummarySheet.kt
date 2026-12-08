@@ -33,6 +33,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -149,12 +154,20 @@ internal fun TaskSummarySheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // The large detent stops 8dp under the status bar, with the Task dimmed above it.
+        modifier = Modifier.statusBarsPadding().padding(top = 8.dp),
         // The sheet sits on the page's canvas with its cards on the surface, as on iOS.
         containerColor = MaterialTheme.colorScheme.background,
+        // iOS's grabber: 36 by 5, its middle 7dp under the sheet's edge. Material pads its handle by 22dp, so it
+        // is laid out past a 14dp box and the title sits where iOS's does.
+        dragHandle = {
+            Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
+        },
     ) {
         BackHandler(enabled = selected != null) { selectedId = null }
         // iOS `.refreshable`: a pull reads the questions, links, files and triggers again.
-        PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
+        // `.presentationDetents([.large])`: the sheet is as tall with one card as with seven.
+        PullToRefreshBox(isRefreshing = refreshing, modifier = Modifier.fillMaxHeight(), onRefresh = {
             if (!refreshing) scope.launch {
                 refreshing = true
                 try { refreshTaskSummary(allowed, *reads) } finally { refreshing = false }
@@ -163,13 +176,15 @@ internal fun TaskSummarySheet(
         Column(
             // The keyboard takes its height off the sheet, so an editor's buttons scroll above it (#4084).
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
-                // iOS's 16dp around and between the cards (AgentSummaryPanel.swift).
-                .padding(horizontal = 16.dp, vertical = 12.dp).testTag("task-summary"),
+                // iOS's 16dp around and between the cards (AgentSummaryPanel.swift). The title bar is the top edge.
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag("task-summary"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // As iOS's inline title: the name centred at 17sp, with Done where a Bot's details are confirmed
             // and a close mark on a Task's summary and on a question.
-            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+            // The bar is as tall as its 48dp button and leaves 24dp over the first card, which puts the title 38dp
+            // and the card 86dp under the sheet's edge, where iOS's bar puts them.
+            Box(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                 Text(
                     stringResource(when {
                         selected != null -> R.string.chat_summary_question
@@ -373,8 +388,9 @@ private fun SummaryEmpty() = Column(
     Modifier.fillMaxWidth().padding(vertical = 16.dp).testTag("task-summary-empty"),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    Icon(painterResource(R.drawable.ic_task_summary_layers), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(stringResource(R.string.chat_summary_empty_title), style = IosText.title2Bold, color = MaterialTheme.colorScheme.onSurface,
+    Icon(painterResource(R.drawable.ic_task_summary_layers), null, Modifier.size(32.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+    Text(stringResource(R.string.chat_summary_empty_title), style = IosText.title2Bold, color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center)
     Text(stringResource(R.string.chat_summary_empty_body), style = IosText.subheadline, color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center)
