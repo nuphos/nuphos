@@ -1,9 +1,13 @@
 # Connector image sources
 
-All 35 bundled marks were copied byte-for-byte from the existing iOS asset catalog
+Every bundled mark was copied byte-for-byte from the existing iOS asset catalog
 in this repository. Only filenames were changed for the Android light/dark asset
 lookup. No external downloads or SVG transformations were used. Existing brand
 ownership and licensing remain unchanged.
+
+The AWS marks no longer match their iOS sources byte-for-byte. #4780 removed the
+`width="800px" height="800px"` attributes from the root `<svg>` element of both iOS
+files, and the Android copies still carry them. The `viewBox` and paths are the same.
 
 Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 
@@ -14,6 +18,7 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-azure-light.svg`: `logo-azure.imageset/azure.svg`
 - `logo-betterstack-light.svg`: `logo-betterstack.imageset/betterstack.svg`
 - `logo-cloudflare-light.svg`: `logo-cloudflare.imageset/cloudflare.svg`
+- `logo-discord-light.svg`: `logo-discord.imageset/logo-discord.svg`
 - `logo-figma-light.svg`: `logo-figma.imageset/figma.svg`
 - `logo-supabase-light.svg`: `logo-supabase.imageset/supabase.svg`
 - `logo-vercel-dark.svg`: `logo-vercel.imageset/vercel-dark.svg`
@@ -22,6 +27,9 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-github-dark.svg`: `logo-github.imageset/github-dark.svg`
 - `logo-github-light.svg`: `logo-github.imageset/github-light.svg`
 - `logo-gitlab-light.svg`: `logo-gitlab.imageset/gitlab.svg`
+- `logo-gmail-light.svg`: `logo-gmail.imageset/logo-gmail.svg`
+- `logo-google-calendar-light.svg`: `logo-google-calendar.imageset/logo-google-calendar.svg`
+- `logo-google-drive-light.svg`: `logo-google-drive.imageset/logo-google-drive.svg`
 - `logo-grafana-light.svg`: `logo-grafana.imageset/grafana.svg`
 - `logo-hetzner-light.svg`: `logo-hetzner.imageset/hetzner.svg`
 - `logo-jira-light.svg`: `logo-jira.imageset/jira.svg`
@@ -35,10 +43,12 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-resend-light.svg`: `logo-resend.imageset/resend.svg`
 - `logo-secureframe-light.png`: `logo-secureframe.imageset/secureframe.png`
 - `logo-sentry-light.svg`: `logo-sentry.imageset/sentry.svg`
+- `logo-slack-light.svg`: `logo-slack.imageset/logo-slack.svg`
 - `logo-sonarqube-light.svg`: `logo-sonarqube.imageset/sonarqube.svg`
 - `logo-tailscale-dark.svg`: `logo-tailscale.imageset/tailscale-dark.svg`
 - `logo-tailscale-light.svg`: `logo-tailscale.imageset/tailscale-light.svg`
 - `logo-tencent-light.svg`: `logo-tencent.imageset/tencent.svg`
+- `logo-trello-light.svg`: `logo-trello.imageset/trello.svg`
 - `logo-upstash-light.svg`: `logo-upstash.imageset/upstash.svg`
 - `logo-uptime-kuma-light.svg`: `logo-uptime-kuma.imageset/uptime-kuma.svg`
 - `logo-vanta-light.png`: `logo-vanta.imageset/vanta.png`
