@@ -50,6 +50,7 @@ export function GalleryTile({
   onRemove: () => void
 }) {
   const descriptionId = useId()
+  const statusId = useId()
   const Icon = card.icon
   const count = cardsOnHome(layout, card.kind)
   const removes = card.add === 'once' && count > 0
@@ -79,7 +80,10 @@ export function GalleryTile({
             {card.description}
           </p>
           {status && (
-            <div className="mt-1.5 flex items-center gap-1 text-[11.5px] text-secondary">
+            <div
+              id={statusId}
+              className="mt-1.5 flex items-center gap-1 text-[11.5px] text-secondary"
+            >
               {!unavailable && <Check className="h-3 w-3 text-success" strokeWidth={2.2} />}
               {status}
             </div>
@@ -114,26 +118,25 @@ export function GalleryTile({
   return (
     <li
       className={clsx(
-        'flex flex-col overflow-hidden rounded-lg border border-main bg-surface/40 transition-colors hover:border-line-control focus-within:border-line-control',
+        'relative flex flex-col overflow-hidden rounded-lg border border-main bg-surface/40 transition-colors hover:border-line-control focus-within:border-line-control',
         // A full-width card gets the full row, so its preview stays readable.
         card.size.w === GRID_COLUMNS && '@lg:col-span-2',
       )}
     >
-      {picks ? (
+      {body}
+      {picks && (
+        // The button covers the tile, so its content stays out of a button
+        // and its status is read through aria-describedby.
         <button
           type="button"
           data-tile=""
           data-kind={card.kind}
-          disabled={Boolean(unavailable)}
-          aria-label={card.title}
-          aria-describedby={descriptionId}
+          aria-describedby={status ? `${descriptionId} ${statusId}` : descriptionId}
           onClick={onAdd}
-          className="flex flex-1 cursor-pointer flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus"
+          className="absolute inset-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus"
         >
-          {body}
+          <span className="sr-only">{card.title}</span>
         </button>
-      ) : (
-        body
       )}
     </li>
   )
