@@ -126,7 +126,9 @@
 
     <!-- Inbox -->
     <string name="shell_inbox_empty_title">You\'re all caught up</string>
-    <string name="shell_inbox_empty_body">When an agent needs you to decide something, it shows up here. Answer it and it leaves the Inbox.</string>
+    <string name="shell_inbox_empty_body">When a Bot or task needs you to decide something, it shows up here. Answer it and it leaves the Inbox.</string>
+    <string name="shell_inbox_no_team_body">Your Inbox will show requests from your team once you join one.</string>
+    <string name="shell_inbox_no_team_title">No team yet</string>
 
     <!-- Components -->
     <string name="shell_clear">Clear</string>
