@@ -544,6 +544,7 @@ struct ConversationView: View {
         case .assistantText(_, _, let text, let streaming):
             AssistantMarkdown(text: text, streaming: streaming, onLink: open(link:),
                               resolveTransfer: { try await session.transferGroup($0) })
+                .environment(\.visualizePrompt, { draft = $0 })
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .reasoning(_, let part):
             ReasoningTile(part: part)

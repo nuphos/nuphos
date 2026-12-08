@@ -28,8 +28,9 @@ import { botOfChannel } from './botChats'
 import { BotDetailsCard } from './BotDetailsCard'
 import { BotRuntimeSection } from './BotRuntimeSection'
 import { ChatHeaderIcon } from './channelParts'
+import { GroupPhotoButton } from './GroupPhotoButton'
 
-import type { ChannelAgent, ChannelFace } from '../../api'
+import type { AgentConversation, ChannelAgent, ChannelFace } from '../../api'
 import type { RuntimeExecution } from '../../lib/runtimeExecution'
 import type { CredentialSelectorControl } from '../agent/panel/credentialSections'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
@@ -99,7 +100,16 @@ export function ChannelHeading({
 }: {
   teamId: string
   /** Undefined while the chat loads. */
-  chat: { sessionId: string; isOwner?: boolean; faces?: ChannelFace[]; group?: true } | undefined
+  chat:
+    | {
+        sessionId: string
+        isOwner?: boolean
+        faces?: ChannelFace[]
+        group?: true
+        groupPhoto?: string
+        external?: AgentConversation['external']
+      }
+    | undefined
   title: string
   visible: boolean
 }) {
@@ -109,7 +119,16 @@ export function ChannelHeading({
 
   return (
     <>
-      <ChatHeaderIcon faces={chat?.faces} title={title} loading={!chat} />
+      {chat?.isOwner && !chat.external ? (
+        <GroupPhotoButton key={chat.sessionId} teamId={teamId} chat={chat} title={title} />
+      ) : (
+        <ChatHeaderIcon
+          faces={chat?.faces}
+          groupPhoto={chat?.groupPhoto}
+          title={title}
+          loading={!chat}
+        />
+      )}
       <span className="flex min-w-0 text-main">
         <EditableConversationTitle
           sessionId={chat?.sessionId ?? null}

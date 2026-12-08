@@ -41,6 +41,10 @@
     <!-- CredentialSheets -->
     <string name="composer_clear_all">Clear all</string>
     <string name="composer_select_all">Select all</string>
+    <string name="composer_all_credentials">All credentials</string>
+    <string name="composer_all_computers">All computers</string>
+    <string name="composer_all_credentials_footer">Includes credentials added later.</string>
+    <string name="composer_all_computers_footer">Includes computers added later.</string>
     <string name="composer_choose_computers">Choose computers</string>
     <string name="composer_clear">Clear</string>
     <string name="composer_retry">Retry</string>

@@ -94,6 +94,8 @@
     <string name="chat_share_task">แชร์งาน</string>
     <string name="chat_share_copied">คัดลอกแล้ว</string>
     <string name="chat_share_copy_link">คัดลอกลิงก์</string>
+    <string name="chat_menu_copy_task_id">คัดลอก ID งาน</string>
+    <string name="chat_menu_copy_bot_id">คัดลอก ID บอท</string>
     <string name="chat_share_link">แชร์ลิงก์</string>
     <string name="chat_share_retry">ลองแชร์อีกครั้ง</string>
     <string name="chat_share_general_access">การเข้าถึงทั่วไป</string>
@@ -187,6 +189,16 @@
     <string name="chat_work_duration">ทำงาน %1$s</string>
     <string name="chat_work">ทำงานเสร็จแล้ว</string>
     <string name="tool_card_open">เปิด</string>
+    <string name="settings_changed">เปลี่ยนการตั้งค่าแล้ว</string>
+    <string name="settings_changed_name">ชื่อ</string>
+    <string name="settings_changed_avatar">อวตาร</string>
+    <string name="settings_changed_instructions">คำสั่ง</string>
+    <string name="settings_changed_show">แสดงการเปลี่ยนแปลง</string>
+    <string name="settings_changed_hide">ซ่อนการเปลี่ยนแปลง</string>
+    <string name="settings_changed_added">เพิ่ม</string>
+    <string name="settings_changed_removed">ลบ</string>
+    <string name="settings_changed_custom">กำหนดเอง</string>
+    <string name="settings_changed_empty">ว่าง</string>
     <string name="tool_card_document">เอกสาร</string>
     <string name="tool_card_code">โค้ด</string>
     <string name="chat_share_access_invited">เฉพาะผู้ที่ได้รับเชิญ</string>

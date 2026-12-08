@@ -22,6 +22,7 @@ private val logos = mapOf(
         "tencent" to ("logo-tencent-light.svg" to "logo-tencent-light.svg"),
         "aliyun" to ("logo-aliyun-light.svg" to "logo-aliyun-light.svg"),
         "volcengine" to ("logo-volcengine-light.svg" to "logo-volcengine-light.svg"),
+        "huawei" to ("logo-huawei-light.svg" to "logo-huawei-light.svg"),
         "zeabur" to ("logo-zeabur-light.svg" to "logo-zeabur-dark.svg"),
         "betterstack" to ("logo-betterstack-light.svg" to "logo-betterstack-light.svg"),
         "grafana" to ("logo-grafana-light.svg" to "logo-grafana-light.svg"),

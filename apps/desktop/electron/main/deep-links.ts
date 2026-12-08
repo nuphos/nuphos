@@ -1,6 +1,5 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 
-import { isConnectAgentLink, parseConnectAgentLink } from '../../src/lib/connectAgentLink'
 import * as agentChatDeepLink from '../agent-chat-deeplink'
 import { captureMain } from '../analytics'
 import * as appOpenDeepLink from '../app-open-deeplink'
@@ -79,7 +78,6 @@ export function findDeepLinkInArgv(argv: readonly string[]): string | null {
     if (agentChatDeepLink.isAgentChatUrl(arg)) return arg
     if (appOpenDeepLink.isAppOpenUrl(arg)) return arg
     if (personalCredentialDeepLink.isPersonalCredentialUrl(arg)) return arg
-    if (isConnectAgentLink(arg)) return arg
   }
 
   return null
@@ -208,14 +206,6 @@ export function handleDeepLink(url: string) {
       .then((result) => {
         if (result) queueDeepLink('deep-link:personal-credential', result)
       })
-
-    return
-  }
-  if (isConnectAgentLink(url)) {
-    const payload = parseConnectAgentLink(url)
-
-    captureMain('deep_link_opened', { kind: 'connect_agent', valid: Boolean(payload) })
-    if (payload) queueDeepLink('deep-link:connect-agent', payload)
   }
 }
 

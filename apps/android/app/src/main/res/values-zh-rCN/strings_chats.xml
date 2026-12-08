@@ -105,6 +105,9 @@
     <string name="chats_new_group_failed_title">无法创建群聊</string>
     <string name="chats_new_group_failed_body">%1$s 没有创建任何内容；你的名称和选择都已保留，可以再试一次。</string>
     <string name="chats_new_group_partial">部分人员或 Bot 未能添加。请在“成员”中添加。</string>
+    <string name="chats_wake_starting">正在启动电脑…</string>
+    <string name="chats_wake_paused">已暂停</string>
+    <string name="chats_wake_failed">无法唤醒电脑。</string>
     <string name="chat_integration_pick_hint">选择一个已连接的账号，让这个任务可以使用它。</string>
     <string name="chat_integration_owner_hint">任务所有者可以为此任务选择凭据。</string>
     <string name="chat_integration_connect_hint_admin">账号还没连接？请先在连接器中添加，再回到这里选择。</string>

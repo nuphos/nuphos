@@ -94,6 +94,8 @@
     <string name="chat_share_task">共享任务</string>
     <string name="chat_share_copied">已复制</string>
     <string name="chat_share_copy_link">复制链接</string>
+    <string name="chat_menu_copy_task_id">复制任务 ID</string>
+    <string name="chat_menu_copy_bot_id">复制 Bot ID</string>
     <string name="chat_share_link">分享链接</string>
     <string name="chat_share_retry">重试共享</string>
     <string name="chat_share_general_access">常规访问权限</string>
@@ -187,6 +189,16 @@
     <string name="chat_work_duration">处理了 %1$s</string>
     <string name="chat_work">已处理</string>
     <string name="tool_card_open">打开</string>
+    <string name="settings_changed">设置已更改</string>
+    <string name="settings_changed_name">名称</string>
+    <string name="settings_changed_avatar">头像</string>
+    <string name="settings_changed_instructions">指令</string>
+    <string name="settings_changed_show">显示更改</string>
+    <string name="settings_changed_hide">隐藏更改</string>
+    <string name="settings_changed_added">已添加</string>
+    <string name="settings_changed_removed">已删除</string>
+    <string name="settings_changed_custom">自定义</string>
+    <string name="settings_changed_empty">空</string>
     <string name="tool_card_document">文档</string>
     <string name="tool_card_code">代码</string>
     <string name="chat_share_access_invited">仅限受邀者</string>

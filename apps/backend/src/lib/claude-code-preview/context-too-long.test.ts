@@ -26,6 +26,11 @@ const overflows = {
     "**Internal Error** (code: -32603)\nInternal error: This model's maximum context length is 128000 tokens. However, your messages resulted in 130512 tokens.",
     -32603,
   ),
+  // DeepSeek's 8 MB request cap through OpenCode, as the backend logs it (#6296).
+  deepseek: new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: The total text input size exceeds 8 MB\n> {"errorName":"APIError","service":"session"}',
+    -32603,
+  ),
   codex: new CodexTurnFailedError(
     "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.",
   ),

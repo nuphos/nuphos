@@ -38,7 +38,7 @@ export type ClaudeCodeRuntimeDoc = {
   authKeyEnvelope?: EncryptedEnvelope
   /** Envelope-encrypted operator credential, when it is not derived from the password. */
   controlKeyEnvelope?: EncryptedEnvelope
-  /** Set when the runtime issued this row its own binding through a pairing code. */
+  /** Set when the runtime issued this row its own binding through a pairing code (no longer created). */
   pairing?: RuntimePairing
   /** The device its pod joined as: dialled through that tunnel; `url` still pins conversations. */
   device?: LocalRuntimeRef

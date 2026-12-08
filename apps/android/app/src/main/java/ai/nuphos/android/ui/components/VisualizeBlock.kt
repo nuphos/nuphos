@@ -73,14 +73,6 @@ internal object Visualize {
     private val LINK = Regex("^(?:https?://|mailto:)", RegexOption.IGNORE_CASE)
     private val CSS_NAME = Regex("^--[\\w-]+$")
 
-    // Only what may come before a document's content: blanks, comments, the doctype and the opening
-    // <html> and <head> tags. A "<head>" further in (in a comment or a script string) is the page's text.
-    private const val GAP = "(?:\\s|<!--[\\s\\S]*?-->)*"
-    private val PROLOGUE = Regex(
-        "^$GAP(<!doctype[^>]*>)?$GAP(<html(?:\\s[^>]*)?>)?$GAP(<head(?:\\s[^>]*)?>)?",
-        RegexOption.IGNORE_CASE,
-    )
-
     /** Whether a code fence is run as a page: its language, and a document the renderer will take. */
     fun runs(language: String?, code: String): Boolean =
         language?.trim()?.substringBefore(' ')?.lowercase() in LANGUAGES && code.isNotBlank() && code.length <= HTML_MAX
@@ -146,28 +138,17 @@ window.addEventListener('load',size);
 root.setAttribute('data-theme',api.theme);
 })();"""
 
-    /** [html] with [head] ahead of everything the page loads. */
-    fun withHead(html: String, head: String): String {
-        val prologue = PROLOGUE.find(html)!!
-        val (doctype, openHtml, openHead) = prologue.destructured
-        val opening = prologue.value
-        val rest = html.substring(opening.length)
-        return when {
-            openHead.isNotEmpty() -> "$opening$head$rest"
-            openHtml.isNotEmpty() || doctype.isNotEmpty() -> "$opening<head>$head</head>$rest"
-            // A fragment: give it a document, so it renders in standards mode.
-            else -> "<!doctype html><html><head>$head</head><body>$html</body></html>"
-        }
-    }
-
-    /** The page's document: [html] with the CSP, theme and bridge first in its head. */
-    fun document(html: String, dark: Boolean, vars: Map<String, String>): String = withHead(
-        html,
-        "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">" +
+    /**
+     * The page's document: our head (CSP, theme, bridge) always comes first, then the page. The parser
+     * merges a page's own doctype, html and head tags, so nothing the page writes can precede the CSP.
+     */
+    fun document(html: String, dark: Boolean, vars: Map<String, String>): String =
+        "<!doctype html><html><head>" +
+            "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">" +
             "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
             "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-            themeStyle(dark, vars) + "<script>${BRIDGE.replace("__THEME__", if (dark) "dark" else "light")}</script>",
-    )
+            themeStyle(dark, vars) + "<script>${BRIDGE.replace("__THEME__", if (dark) "dark" else "light")}</script></head>" +
+            html
 
     /** What the running page is told when the app's theme changes. */
     fun themeMessage(dark: Boolean, vars: Map<String, String>): String = buildJsonObject {

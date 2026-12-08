@@ -3,7 +3,6 @@ import type { LarkBindInput } from '../types/messaging.ts'
 import type {
   AgentProvider,
   ExternalRuntimeProviderProbe,
-  PairExternalRuntimeInput,
   RegisterExternalRuntimeInput,
   RuntimeQuotaHistoryRange,
   UpdateRuntimeInput,
@@ -67,8 +66,6 @@ export const teamApi = {
     window.api.atlasProbeExternalRuntimeProvider(teamId, url, password),
   atlasRegisterExternalRuntime: (teamId: string, input: RegisterExternalRuntimeInput) =>
     window.api.atlasRegisterExternalRuntime(teamId, input),
-  atlasPairExternalRuntime: (teamId: string, input: PairExternalRuntimeInput) =>
-    window.api.atlasPairExternalRuntime(teamId, input),
   atlasUpdateRuntimeInstance: (teamId: string, runtimeId: string, input: UpdateRuntimeInput) =>
     window.api.atlasUpdateRuntimeInstance(teamId, runtimeId, input),
   atlasRemoveRuntimeInstance: (teamId: string, runtimeId: string) =>
