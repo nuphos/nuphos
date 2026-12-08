@@ -59,6 +59,16 @@ export function wakeUpKey(message: PendingUserMessage): string {
   return url ? `${url} ${message.renderedText}` : ''
 }
 
+/** The usage limit holding the queue: its reset only when known, and none once it has passed. */
+export function usageHeld(head: PendingUserMessage | undefined) {
+  const hold = head?.usageHold
+  const until = hold?.until
+
+  if (!hold || (until && Date.parse(until) <= Date.now())) return undefined
+
+  return { reason: 'usage_limit' as const, ...(until ? { until } : {}) }
+}
+
 /** A chat a turn shows typing in though no post there woke it: an answered question's, or a new Bot's own. */
 export const speaksInOf = (message: PendingUserMessage) =>
   message.answers?.channelId ?? message.speaksIn
