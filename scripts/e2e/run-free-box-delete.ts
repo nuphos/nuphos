@@ -120,14 +120,14 @@ function recorded(mongoUri: string, teamId: string): string[] {
   ) as string[]
 }
 
-/** Makes the stack's signed-in user a member of `teamId`, so GET /teams lists it for them. */
+/** Makes the stack's signed-in user a member of `teamId`, which GET /teams can only list with an owner and a creation time. */
 function join(mongoUri: string, fromTeam: string, teamId: string) {
   const script = `
     import { MongoClient, ObjectId } from 'mongodb'
     const client = await new MongoClient(process.argv[1]).connect()
     const teams = client.db('nuphos_e2e').collection('teams')
-    const { members } = await teams.findOne({ _id: new ObjectId(process.argv[2]) })
-    await teams.updateOne({ _id: new ObjectId(process.argv[3]) }, { $set: { members } })
+    const { members, ownerID, createdAt } = await teams.findOne({ _id: new ObjectId(process.argv[2]) })
+    await teams.updateOne({ _id: new ObjectId(process.argv[3]) }, { $set: { members, ownerID, createdAt } })
     await client.close()`
 
   execFileSync('bun', ['-e', script, mongoUri, fromTeam, teamId], {
@@ -141,6 +141,7 @@ async function listed(stack: Stack, teamId: string): Promise<string[]> {
   const response = await fetch(`${stack.apiUrl}/teams`, {
     headers: { authorization: `Bearer ${stack.token}` },
   })
+  must(response.ok, `GET /teams to answer, got ${String(response.status)}`)
   const { teams } = (await response.json()) as {
     teams: { id: string; freeBoxesDeleted?: { deviceId: string }[] }[]
   }
