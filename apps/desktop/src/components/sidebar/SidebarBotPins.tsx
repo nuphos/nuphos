@@ -154,6 +154,9 @@ export function SidebarBotPins({
                 draggable
                 title={bot.label}
                 aria-label={bot.label}
+                aria-description={
+                  bot.dot && (bot.dot === 'waiting' ? t('Needs your input') : t('Unread reply'))
+                }
                 onClick={(event) =>
                   bot.onActivate
                     ? bot.onActivate(event.metaKey || event.ctrlKey)

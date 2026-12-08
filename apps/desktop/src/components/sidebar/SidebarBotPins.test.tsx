@@ -156,12 +156,16 @@ function pins(item: Item) {
 }
 
 for (const dot of ['unread', 'waiting'] as const) {
-  test(`a pinned Bot with a ${dot} dot wears no dot on its face`, async () => {
+  test(`a pinned Bot with a ${dot} dot wears no dot on its face but still says its state`, async () => {
     await withDom(pins({ ...bot, dot }), (container) => {
       const face = container.querySelector('[data-bot-pin-key]')
 
       assert.ok(face)
       assert.equal(face.querySelector('[role=img]'), null)
+      assert.equal(
+        face.getAttribute('aria-description'),
+        dot === 'waiting' ? 'Needs your input' : 'Unread reply',
+      )
     })
   })
 }
