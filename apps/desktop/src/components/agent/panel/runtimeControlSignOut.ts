@@ -1,6 +1,7 @@
 import { t } from '../../../i18n/index.ts'
 import { usable } from '../../../lib/agentName.ts'
 import { agentDisplayName } from '../../../views/settings/agentPresentation.ts'
+import { localRuntimeDevice } from './agentSignInModel.ts'
 
 import type { RuntimeControl } from './RuntimeSelector'
 import type { AtlasTeam } from '../../../types/team.ts'
@@ -121,10 +122,9 @@ export function wasDeletedFreeBox(
   team: Pick<AtlasTeam, 'freeBoxesDeleted'> | undefined,
   runtimeId: string | undefined,
 ): boolean {
-  return Boolean(
-    runtimeId?.startsWith('local_') &&
-    team?.freeBoxesDeleted?.some(({ deviceId }) => runtimeId.includes(`_${deviceId}`)),
-  )
+  const device = localRuntimeDevice(runtimeId)
+
+  return Boolean(device && team?.freeBoxesDeleted?.some(({ deviceId }) => deviceId === device))
 }
 
 export function deletedFreeBoxText(name: string): string {

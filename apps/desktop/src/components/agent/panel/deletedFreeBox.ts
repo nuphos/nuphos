@@ -10,22 +10,23 @@ export function useDeletedFreeBox(
   runtimeId: string | undefined,
   gone: boolean,
 ): boolean {
-  const [deleted, setDeleted] = useState(false)
+  const [deletedRuntime, setDeletedRuntime] = useState<string>()
 
   useEffect(() => {
-    if (!gone || !teamId) return setDeleted(false)
+    if (!gone || !teamId || !runtimeId) return
     let live = true
 
     void api
       .atlasListTeams()
       .then((teams) => {
-        if (live)
-          setDeleted(
-            wasDeletedFreeBox(
-              teams.find((team) => team.id === teamId),
-              runtimeId,
-            ),
+        if (
+          live &&
+          wasDeletedFreeBox(
+            teams.find((team) => team.id === teamId),
+            runtimeId,
           )
+        )
+          setDeletedRuntime(runtimeId)
       })
       .catch(() => undefined)
 
@@ -34,5 +35,5 @@ export function useDeletedFreeBox(
     }
   }, [gone, teamId, runtimeId])
 
-  return deleted
+  return gone && deletedRuntime === runtimeId
 }

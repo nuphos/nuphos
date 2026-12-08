@@ -223,12 +223,12 @@ export async function deleteUnstartedFreeBoxes(
             // its row gone nothing would retry, so the team could never get a Box again.
             await deps.kill(userId, deviceId)
             await deps.delete(userId, deviceId)
-            await deps.record(teamId, deviceId, new Date(nowMs))
             logEvent('info', 'agent.box.free_deleted', {
               team_id: teamId,
               device_id: deviceId,
               days,
             })
+            await deps.record(teamId, deviceId, new Date(nowMs))
           } catch (error) {
             logError('agent.box.free_delete_failed', error, {
               team_id: teamId,

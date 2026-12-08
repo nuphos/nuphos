@@ -200,6 +200,7 @@ test('a runtime on a free Box the cleanup deleted is told apart from any other m
   assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-1'), true)
   assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-1_codex'), true)
   assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-2'), false)
+  assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-10'), false)
   assert.equal(wasDeletedFreeBox(team, 'cloud_runtime'), false)
   assert.equal(wasDeletedFreeBox({}, 'local_user-1_dev-1'), false)
 })
