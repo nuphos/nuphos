@@ -9,7 +9,9 @@ import { backendLog } from './backend-log.ts'
 import { must } from './binding-access-scenarios.ts'
 import { instaboxKill, instaboxMachines } from './instabox-stub.ts'
 import { artifacts, stopAll, until } from './processes.ts'
-import { startStack, type Stack } from './stack.ts'
+import { startStack } from './stack.ts'
+
+import type { Stack } from './stack.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const DAY_MS = 86_400_000
@@ -139,10 +141,9 @@ async function listed(stack: Stack, teamId: string): Promise<string[]> {
   const response = await fetch(`${stack.apiUrl}/teams`, {
     headers: { authorization: `Bearer ${stack.token}` },
   })
-  const teams = (await response.json()) as {
-    id: string
-    freeBoxesDeleted?: { deviceId: string }[]
-  }[]
+  const { teams } = (await response.json()) as {
+    teams: { id: string; freeBoxesDeleted?: { deviceId: string }[] }[]
+  }
   const team = teams.find(({ id }) => id === teamId)
 
   must(team !== undefined, 'the member to see the team in GET /teams')
