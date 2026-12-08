@@ -25,11 +25,6 @@ struct IntegrationActions: View {
         (session.credentialAccess ?? CredentialSelection()).reaching(store.credentialCatalog)
     }
 
-    private var title: String {
-        guard providers.count == 1, let name = providers.first?.title else { return String(localized: "Connect apps to continue") }
-        return accounts(of: providers[0]).isEmpty ? String(localized: "Connect \(name)") : String(localized: "Choose a \(name) account")
-    }
-
     private func divider() -> some View {
         Rectangle().fill(Theme.hairline.opacity(0.6)).frame(height: 0.5)
     }
@@ -88,17 +83,11 @@ struct IntegrationActions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Theme.heading)
-                    .accessibilityAddTraits(.isHeader)
-                Text(part.input?["question"]?.stringValue ?? "")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.leading, 10)
-                    .overlay(alignment: .leading) { Rectangle().fill(Theme.hairline).frame(width: 2) }
-            }
+            Text(part.input?["question"]?.stringValue ?? "")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.muted)
+                .padding(.leading, 10)
+                .overlay(alignment: .leading) { Rectangle().fill(Theme.hairline).frame(width: 2) }
             .padding(EdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16))
             ForEach(providers) { provider in
                 ForEach(accounts(of: provider)) { item in
