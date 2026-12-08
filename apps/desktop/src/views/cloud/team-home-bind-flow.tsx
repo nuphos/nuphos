@@ -4,6 +4,7 @@ import { AddIntegrationModal } from '../AddIntegrationModal'
 import { BindFigmaDialog } from '../BindFigmaDialog'
 import { BindSupabaseDialog } from '../BindSupabaseDialog'
 import { BindVercelDialog } from '../BindVercelDialog'
+import { BindCanvaDialog } from '../BindCanvaDialog'
 import { BindPlaudDialog } from '../BindPlaudDialog'
 import { BindTrelloDialog } from '../BindTrelloDialog'
 import { useResetOnKey } from '../useResetOnKey'
@@ -59,6 +60,7 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindFigmaOpen, setBindFigmaOpen] = useState(false)
   const [bindSupabaseOpen, setBindSupabaseOpen] = useState(false)
   const [bindVercelOpen, setBindVercelOpen] = useState(false)
+  const [bindCanvaOpen, setBindCanvaOpen] = useState(false)
   const [bindSentryOpen, setBindSentryOpen] = useState(false)
   const [bindPosthogOpen, setBindPosthogOpen] = useState(false)
   const [bindPlaudOpen, setBindPlaudOpen] = useState(false)
@@ -133,6 +135,9 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'vercel':
         setBindVercelOpen(true)
+        break
+      case 'canva':
+        setBindCanvaOpen(true)
         break
       case 'plaud':
         setBindPlaudOpen(true)
@@ -241,6 +246,15 @@ export const TeamHomeBindFlow = forwardRef<
         onClose={() => setBindVercelOpen(false)}
         onBound={() => {
           setBindVercelOpen(false)
+          onChanged()
+        }}
+      />
+      <BindCanvaDialog
+        open={bindCanvaOpen}
+        teamId={teamId}
+        onClose={() => setBindCanvaOpen(false)}
+        onBound={() => {
+          setBindCanvaOpen(false)
           onChanged()
         }}
       />

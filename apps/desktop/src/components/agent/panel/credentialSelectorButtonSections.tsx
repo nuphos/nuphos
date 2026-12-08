@@ -261,6 +261,12 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, vercelIntegrationIds: ids })}
       />
       <CredentialSectionGroup
+        sections={sections.canvaSections}
+        selectedIds={value.canvaIntegrationIds}
+        newIds={unseen?.canvaIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, canvaIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
         sections={sections.upstashSections}
         selectedIds={value.upstashAccountIds}
         newIds={unseen?.upstashAccountIds}

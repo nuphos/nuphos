@@ -2,6 +2,7 @@ import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
 import { POSTHOG_REGION_LABELS } from '../../types/posthog'
 
+import { loadCanvaInfo } from './canvaLoader'
 import { loadFigmaInfo } from './figmaLoader'
 import { loadSupabaseInfo } from './supabaseLoader'
 import { loadVercelInfo } from './vercelLoader'
@@ -92,9 +93,7 @@ export const devToolLoaders: ConnectorInfoLoaders = {
     }
   },
   trello: loadTrelloInfo,
-  figma: loadFigmaInfo,
-  supabase: loadSupabaseInfo,
-  vercel: loadVercelInfo,
+  ...{ figma: loadFigmaInfo, supabase: loadSupabaseInfo, vercel: loadVercelInfo, canva: loadCanvaInfo },
   linear: async (teamId, connectorId) => {
     const item = (await api.atlasListLinearWorkspaces(teamId)).find((row) => row.id === connectorId)
 

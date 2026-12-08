@@ -9,6 +9,7 @@ import { persistDiscordBinding } from '@/routes/discord-app'
 import { persistFigmaBinding } from '@/routes/figma-integrations'
 import { persistSupabaseBinding } from '@/routes/supabase-integrations'
 import { persistVercelBinding } from '@/routes/vercel-integrations'
+import { persistCanvaBinding } from '@/routes/canva-integrations'
 import { persistGitlabBinding } from '@/routes/gitlab-app'
 import { persistJiraBinding } from '@/routes/jira-app'
 import { persistLinearBinding } from '@/routes/linear-app'
@@ -29,6 +30,7 @@ const PERSISTS = {
   figma: persistFigmaBinding,
   supabase: persistSupabaseBinding,
   vercel: persistVercelBinding,
+  canva: persistCanvaBinding,
   gitlab: persistGitlabBinding,
   jira: persistJiraBinding,
   linear: persistLinearBinding,

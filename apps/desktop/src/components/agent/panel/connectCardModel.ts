@@ -27,6 +27,7 @@ export const CONNECT_SELECTION_KEY = {
   figma: 'figmaIntegrationIds',
   supabase: 'supabaseIntegrationIds',
   vercel: 'vercelIntegrationIds',
+  canva: 'canvaIntegrationIds',
   upstash: 'upstashAccountIds',
   resend: 'resendIntegrationIds',
   trello: 'trelloIntegrationIds',

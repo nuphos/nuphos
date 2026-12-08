@@ -7,6 +7,7 @@ import { resendScoped, sentryScoped } from '@/routes/agent-sessions/resend-sentr
 import { supabaseScoped } from '@/routes/agent-sessions/supabase'
 import { trelloScoped } from '@/routes/agent-sessions/trello'
 import { vercelScoped } from '@/routes/agent-sessions/vercel'
+import { canvaScoped } from '@/routes/agent-sessions/canva'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -23,3 +24,4 @@ sessionScopedConnectors.route('/plaud-accounts/:bindingId', plaudScoped)
 sessionScopedConnectors.route('/figma-integrations/:integrationId', figmaScoped)
 sessionScopedConnectors.route('/supabase-integrations/:integrationId', supabaseScoped)
 sessionScopedConnectors.route('/vercel-integrations/:integrationId', vercelScoped)
+sessionScopedConnectors.route('/canva-integrations/:integrationId', canvaScoped)

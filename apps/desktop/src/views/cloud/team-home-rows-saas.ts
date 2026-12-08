@@ -10,6 +10,7 @@ import type {
   FigmaIntegration,
   SupabaseIntegration,
   VercelIntegration,
+  CanvaIntegration,
   NotionIntegration,
   ResendIntegration,
   TrelloIntegration,
@@ -30,6 +31,7 @@ export function buildSaasConnectorRows({
   figmaIntegrations,
   supabaseIntegrations,
   vercelIntegrations,
+  canvaIntegrations,
   upstashAccounts,
   resendIntegrations,
   trelloIntegrations,
@@ -49,6 +51,7 @@ export function buildSaasConnectorRows({
   figmaIntegrations: FigmaIntegration[]
   supabaseIntegrations: SupabaseIntegration[]
   vercelIntegrations: VercelIntegration[]
+  canvaIntegrations: CanvaIntegration[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
@@ -62,9 +65,9 @@ export function buildSaasConnectorRows({
 }): IntegrationPlatformRow[] {
   // Composio connectors share one row shape; only the provider and unbind call differ.
   const composioRows = (
-    provider: 'figma' | 'supabase' | 'vercel',
+    provider: 'figma' | 'supabase' | 'vercel' | 'canva',
     fallback: string,
-    integrations: (FigmaIntegration | SupabaseIntegration | VercelIntegration)[],
+    integrations: (FigmaIntegration | SupabaseIntegration | VercelIntegration | CanvaIntegration)[],
     unbind: (teamId: string, integrationId: string) => Promise<void>,
   ) =>
     integrations.map((integration) => ({
@@ -151,24 +154,10 @@ export function buildSaasConnectorRows({
         }),
       onDelete: () => api.atlasUnbindNotionIntegration(teamId, integration.id),
     })),
-    ...composioRows(
-      'figma',
-      t('Figma account'),
-      figmaIntegrations,
-      api.atlasUnbindFigmaIntegration,
-    ),
-    ...composioRows(
-      'supabase',
-      t('Supabase account'),
-      supabaseIntegrations,
-      api.atlasUnbindSupabaseIntegration,
-    ),
-    ...composioRows(
-      'vercel',
-      t('Vercel account'),
-      vercelIntegrations,
-      api.atlasUnbindVercelIntegration,
-    ),
+    ...composioRows('figma', t('Figma account'), figmaIntegrations, api.atlasUnbindFigmaIntegration),
+    ...composioRows('supabase', t('Supabase account'), supabaseIntegrations, api.atlasUnbindSupabaseIntegration),
+    ...composioRows('vercel', t('Vercel account'), vercelIntegrations, api.atlasUnbindVercelIntegration),
+    ...composioRows('canva', t('Canva account'), canvaIntegrations, api.atlasUnbindCanvaIntegration),
     ...upstashAccounts.map((account) => ({
       key: `upstash:${account.id}`,
       provider: 'upstash' as const,
