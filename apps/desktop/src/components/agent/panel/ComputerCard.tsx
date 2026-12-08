@@ -11,7 +11,7 @@ import { useLiveDesktop } from '../../../views/useLiveDesktop'
 import { AgentAvatar } from '../AgentAvatar'
 
 import { DecisionBody, WhyNotOpen } from './ChoiceCard'
-import { useChatPane, useDesktopRatio } from './computerCardLayout'
+import { useDesktopRatio, useHostPane } from './computerCardLayout'
 import { computerOutcome } from './computerCardModel'
 import { CardConversationContext, ConnectCardContext } from './connectCardContext'
 import { DecisionAnswersContext } from './decisionAnswers'
@@ -33,7 +33,7 @@ const outlined = clsx(
 /**
  * A `computer` card: the agent hands a person its desktop for a step only they
  * can do. While it is open it shows that desktop live, never a stored picture,
- * and keeps it once answered in this card. Take over fills the chat pane with it
+ * and keeps it once answered in this card. Take over fills the view it is in, under that view's header,
  * and pauses the agent's input tools there; I'm done hands it back and answers
  * the card, Skip answers it untouched.
  * The screen this window is on is not streamed: the person is already at it.
@@ -69,7 +69,7 @@ export function ComputerCard({
   const interactive = Boolean(ctx?.answer) && state === 'open' && !chosen
   const outcome = computerOutcome(recorded?.option)
   const holding = live.holding && interactive
-  const pane = useChatPane(live.host, holding)
+  const pane = useHostPane(live.host, holding, () => live.hold(false))
   const ratio = useDesktopRatio(live.host, live.phase.kind === 'connected')
   const bot = conversation?.name ?? t('the Bot')
   const answer = (option: string) => {
@@ -186,7 +186,7 @@ export function ComputerCard({
   )
 }
 
-/** The Bot, then the computer, and that the person now holds it. */
+/** The Bot, then the computer, and that the person holds it; clear of the dock toggle above. */
 function TakeoverBar({
   sessionId,
   bot,
@@ -197,7 +197,7 @@ function TakeoverBar({
   computer: string
 }) {
   return (
-    <div className="flex h-[52px] shrink-0 items-center gap-2 px-4 text-[13px]">
+    <div className="flex h-[52px] shrink-0 items-center gap-2 pl-4 pr-[var(--dock-toggle-pad)] text-[13px]">
       {sessionId && <AgentAvatar agentId={sessionId} size={22} />}
       <span className="truncate font-medium text-[#F5F4F2]">{bot}</span>
       <span className="text-[#8C877F]">·</span>

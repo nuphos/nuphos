@@ -18,7 +18,6 @@
     <string name="profile_edit_remove_photo">写真を削除</string>
     <string name="profile_name">名前</string>
     <string name="profile_username">ユーザー名</string>
-    <string name="profile_email">メール</string>
     <string name="profile_deletion_title">アカウントを削除</string>
     <string name="profile_privacy_policy">プライバシーポリシー</string>
     <string name="profile_deletion_received">リクエストを受け付けました</string>
@@ -86,7 +85,6 @@
     <string name="profile_group_app_icon">アプリアイコン</string>
     <string name="profile_group_privacy">プライバシー</string>
     <string name="profile_withdraw_action">AI 共有への同意を撤回</string>
-    <string name="profile_deletion_request_action">アカウント削除のリクエスト</string>
     <string name="profile_ai_sharing_off">AI データ共有はオフです。お知らせを読むには「アカウント」を閉じてください。</string>
     <string name="profile_edit_image_unreadable">この画像を読み込めませんでした。</string>
     <string name="profile_edit_photo_failed">写真を更新できませんでした。もう一度お試しください。</string>
@@ -117,11 +115,14 @@
     <string name="profile_devices_sign_out_device_confirm">%1$s からサインアウトしますか？</string>
     <string name="profile_accounts_options">%1$s のアカウントオプション</string>
     <string name="profile_two_factor_remove_passkey_body">「%1$s」はこのアカウントで使えなくなります。確認のためコードを入力してください。</string>
-    <string name="profile_copy_user_id">ユーザー ID をコピー</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">他の %1$d 台のデバイスからサインアウトしました。</item>
     </plurals>
     <plurals name="profile_two_factor_recovery_codes_left">
         <item quantity="other">リカバリーコード残り %1$d 個</item>
     </plurals>
+    <string name="account_danger_zone">危険な操作</string>
+    <string name="account_delete_account">アカウントを削除</string>
+    <string name="profile_usage_data">利用状況データを送信</string>
+    <string name="profile_usage_data_help">この設定はこのデバイスに保存されます。Android 版 Nuphos はまだ利用状況データを送信しません。</string>
 </resources>

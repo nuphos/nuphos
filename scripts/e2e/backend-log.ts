@@ -21,12 +21,20 @@ const HOST_STOPPED =
 // A resume that lost the race with a finished stream, which Desktop starts afresh from (#3684).
 const NOT_RESUMABLE = /code":"stream_not_resumable"/
 
+// A computer card's desktop stream that a card may ask for before the computer reports the
+// screen it just opened (404), or that its view leaves before the stream opens as a scenario
+// moves on, which the backend answers 499 client_closed (#5879). Any other 499 there counts.
+export const DESKTOP_STREAM_LEFT =
+  /\/runtime-desktop\/[^"]+","status":(?:404|499,"error_code":"client_closed")/u
+
 /** The lines the backend logged since `from` lines in. */
 export function backendLog(from = 0): string[] {
   return readFileSync(logPath('backend'), 'utf8').split('\n').slice(from)
 }
 
-export const backendLines = () => backendLog().length
+// The log ends in a newline, so the last element of the split is the line still to come.
+// Counting it would make `backendLog(backendLines())` skip the first line logged after the mark.
+export const backendLines = () => backendLog().length - 1
 
 /** The backend's refused or failed requests and logged errors since `from` lines in, but those `expected` of the scenario asking. */
 export function backendFailures(from: number, expected?: RegExp): string[] {

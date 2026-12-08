@@ -61,7 +61,14 @@ jobs:
           # concurrency limit is 15; the rest stay free for ci.yml runs and releases.
           LANES: 6
         run: |
-          echo "lane=$(( ${PR:-$GITHUB_RUN_NUMBER} % LANES ))" >> "$GITHUB_OUTPUT"
+          # The least busy lane, from the `Lane <n>` step of every unfinished run's scope job.
+          for status in requested queued pending waiting in_progress; do
+            gh run list --workflow ios-ui.yml --status "$status" --limit 100 --json databaseId --jq '.[].databaseId'
+          done | while read -r run; do
+            gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "Approved iOS change") | .steps[].name'
+          done | sed -nE 's/^Lane ([0-9]+)$/\1/p' > "$RUNNER_TEMP/busy"
+          lane=$(jq -s --argjson lanes "$LANES" '. as $busy | [range($lanes)] | min_by(. as $lane | $busy | map(select(. == $lane)) | length)' "$RUNNER_TEMP/busy")
+          echo "lane=$lane" >> "$GITHUB_OUTPUT"
           if [ -z "$PR" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
           for run in $(gh run list --workflow ios-ui.yml --commit "$SHA" --status success --json databaseId --jq '.[].databaseId'); do
             if gh api "repos/$GH_REPO/actions/runs/$run/artifacts" --jq '.artifacts[].name' | grep -qx ios-ui-results; then
@@ -76,13 +83,17 @@ jobs:
             echo "No iOS navigation, list or toolbar change; skipping." >> "$GITHUB_STEP_SUMMARY"
             echo run=false >> "$GITHUB_OUTPUT"
           fi
+      # Marks the lane busy for the next run's pick, only when the suite runs.
+      - name: Lane ${{ steps.files.outputs.lane }}
+        if: steps.files.outputs.run == 'true'
+        run: 'true'
 
   ui:
     name: iOS UI tests (simulator)
     needs: scope
     if: needs.scope.outputs.run == 'true'
     # Standard hosted Macs cost nothing on a public repository, but macOS jobs have a
-    # concurrency limit, so the suite takes one of `LANES` lanes (see `scope`).
+    # concurrency limit, so the suite takes the least busy of `LANES` lanes (see `scope`).
     concurrency:
       group: ios-ui-shared-${{ needs.scope.outputs.lane }}
       queue: max

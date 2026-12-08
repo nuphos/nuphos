@@ -29,12 +29,9 @@ import type { CreatedTrigger } from '@/lib/agent/message-created-triggers'
 export async function checkImportDestination(owner: ImportOwner) {
   const runtime = await requireRuntimeInstance(owner.teamId, owner.runtimeId, owner.userId)
 
-  if (
-    runtime.status !== 'active' ||
-    runtime.provider !== owner.agentRuntime ||
-    runtime.notReady ||
-    (runtime.local && !runtime.local.online)
-  )
+  // A Bot is only recorded against its runtime, so one that is paused or offline takes it too;
+  // its workspace files need the runtime up, which the preview checks when there are any.
+  if (runtime.status !== 'active' || runtime.provider !== owner.agentRuntime)
     throw new AppError(
       409,
       'import_destination_unavailable',
@@ -162,7 +159,15 @@ async function saveAvatar(
     throw new Error('Bot avatar destination not found')
   const avatar = await storeAvatar(bot._id.toHexString(), bytes)
 
-  if (!(await updateBotSelf(item.sessionId, batch.userId, batch.teamId, { avatar }, 'bot_import')))
+  if (
+    !(await updateBotSelf(
+      item.sessionId,
+      batch.userId,
+      batch.teamId,
+      { avatar },
+      { via: 'bot_import' },
+    ))
+  )
     throw new Error('Bot avatar could not be saved')
 }
 
@@ -196,9 +201,13 @@ export function importOperations(
         )
       else if (existing.userId !== batch.userId || existing.teamId !== batch.teamId)
         throw new Error('Destination ownership changed')
-      await updateBotSelf(item.sessionId, batch.userId, batch.teamId, {
-        instructions: importedFileReferences(source.instructions, source.files, item.sessionId),
-      })
+      await updateBotSelf(
+        item.sessionId,
+        batch.userId,
+        batch.teamId,
+        { instructions: importedFileReferences(source.instructions, source.files, item.sessionId) },
+        { via: 'bot_import' },
+      )
       await saveTemplateOrigin(batch, item)
       await saveAvatar(batch, item, source, archive)
       await skills(batch, item, source, archive)

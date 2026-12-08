@@ -1,17 +1,21 @@
 #!/usr/bin/env bun
 
-// `bun run dev:stop | dev:reset | dev:logs [service] | dev:ps | dev:login | dev:runtime-password`
+// `bun run dev:stop | dev:reset | dev:logs [service] | dev:ps | dev:login | dev:join <token> [backend-port]`
 // for the shared dev stack, and `dev:instances [rm <name>]` for the launchers running on it.
 import { spawnSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 
 import {
   COMPOSE,
   COMPOSE_DIR,
+  COMPOSE_ENV,
   RESET_ARGS,
   STACK_USAGE,
   clearDevSignIn,
+  hostBackendUrl,
   parseStackCommand,
+  withEnv,
 } from './dev-compose.ts'
 import {
   formatKb,
@@ -86,6 +90,25 @@ if (command.kind === 'instances') {
 
 if (command.kind === 'run') {
   process.exit(compose(command.args))
+}
+if (command.kind === 'join') {
+  const live = readInstances().filter((r) => r.pid && r.backend && processIsAlive(r.pid))
+  const port = command.port ?? (live.length === 1 ? live[0]!.backend : null)
+
+  if (!port) {
+    process.stderr.write('Name the backend port: bun run dev:join <token> <backend-port>\n')
+    process.exit(2)
+  }
+  // The runtime keeps this token in its environment; once joined it uses the credential it saved.
+  writeFileSync(
+    COMPOSE_ENV,
+    withEnv(readFileSync(COMPOSE_ENV, 'utf8'), {
+      NUPHOS_API_URL: hostBackendUrl(port),
+      NUPHOS_JOIN_TOKEN: command.token,
+    }),
+    { mode: 0o600 },
+  )
+  process.exit(compose(['up', '-d', 'runtime']))
 }
 const result = await runReset({
   confirm: () => (command.confirmed ? Promise.resolve(true) : confirmReset()),

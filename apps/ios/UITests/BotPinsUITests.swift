@@ -175,6 +175,15 @@ final class BotPinsUITests: XCTestCase {
         shot("bot-task-options")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Work tools").firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "Share").firstMatch.exists)
+        // A Bot's Task cannot be shared, but its link and ID still copy, as on Desktop. The test does not
+        // read the clipboard back: from the runner process that raises iOS's paste prompt.
+        for item in ["Copy link", "Copy Bot ID"] {
+            let button = app.descendants(matching: .any).matching(identifier: item).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), item)
+            button.tap()
+            XCTAssertTrue(app.buttons["Task options"].waitForExistence(timeout: 5))
+            app.buttons["Task options"].tap()
+        }
         app.descendants(matching: .any).matching(identifier: "Rename").firstMatch.tap()
         XCTAssertTrue(app.alerts["Rename task"].waitForExistence(timeout: 5))
         app.alerts["Rename task"].buttons["Cancel"].tap()
@@ -331,6 +340,60 @@ final class BotPinsUITests: XCTestCase {
         }
     }
 
+    /// A pin whose newest post is the viewer's own never says it back to them,
+    /// whether the Bot waits on them or the chat is unread (#5788).
+    func testAPinNeverBubblesTheViewersOwnPost() throws {
+        let asked = "Use the Tokyo region for the staging deploy."
+        let unread = "Ship the v2.4 notes after lunch."
+        let app = try launchPins(["desk": ("mine", asked), "atlas": ("mine-unread", unread)])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.buttons["PinnedBot-desk"].value as? String, "Needs your input")
+        XCTAssertEqual(app.buttons["PinnedBot-atlas"].value as? String, "Unread posts")
+        shot("pin-own-post")
+        XCTAssertFalse(app.staticTexts[asked].exists, "A waiting pin says the viewer's own post")
+        XCTAssertFalse(app.staticTexts[unread].exists, "An unread pin says the viewer's own post")
+    }
+
+    /// With nothing to say, a pin still marks its face, as Desktop's `PinMark`:
+    /// the attention dot for a question, the unread dot otherwise.
+    func testAPinWithNothingToSayMarksItsFace() throws {
+        let app = try launchPins(["desk": ("mine", "Use the Tokyo region for the staging deploy."),
+                                  "atlas": ("mine-unread", "Ship the v2.4 notes after lunch.")])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        let desk = app.descendants(matching: .any)["PinMark-desk"]
+        XCTAssertTrue(desk.waitForExistence(timeout: 5), "A pin waiting on the viewer shows no mark")
+        XCTAssertEqual(desk.label, "Needs your input")
+        XCTAssertEqual(app.descendants(matching: .any)["PinMark-atlas"].label, "Unread reply")
+    }
+
+    /// A neighbour's bubble never borrows a marked face's column, so the dot stays in view,
+    /// as Desktop's `bubbleSpan` keeps a marked column.
+    func testANeighbourBubbleLeavesTheMarkInView() throws {
+        let desk = "Ready to tag v2.4 when CI is green.", scout = "Found 3 competitor launches this week."
+        let app = try launchPins(["desk": ("unread", desk), "atlas": ("mine-unread", "Ship the v2.4 notes after lunch."),
+                                  "scout": ("unread", scout)])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        let mark = app.descendants(matching: .any)["PinMark-atlas"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "Atlas shows no mark")
+        let before = app.staticTexts[desk].firstMatch, after = app.staticTexts[scout].firstMatch
+        XCTAssertTrue(before.waitForExistence(timeout: 5) && after.exists, "A neighbour lost its bubble")
+        shot("pin-mark-between-bubbles")
+        XCTAssertLessThan(before.frame.maxX, mark.frame.minX, "Release Desk's bubble covers Atlas's mark")
+        XCTAssertGreaterThan(after.frame.minX, mark.frame.maxX, "Scout's bubble covers Atlas's mark")
+    }
+
+    /// Someone else's newest post still bubbles, and its face carries no mark.
+    func testAnotherPostStillBubbles() throws {
+        let asked = "Approve the v2.4 release notes?"
+        let unread = "Prices updated on all three plans."
+        let app = try launchPins(["desk": ("waiting", asked), "atlas": ("unread", unread)])
+        XCTAssertTrue(app.scrollViews["PinnedBotsShelf"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts[asked].firstMatch.waitForExistence(timeout: 5), "A waiting pin no longer says the Bot's post")
+        XCTAssertTrue(app.staticTexts[unread].firstMatch.exists, "An unread pin no longer says the Bot's post")
+        XCTAssertFalse(app.descendants(matching: .any)["PinMark-desk"].exists, "A bubbled pin also shows a mark")
+        XCTAssertFalse(app.descendants(matching: .any)["PinMark-atlas"].exists, "A bubbled pin also shows a mark")
+    }
+
     /// Opening an unread pin and going back leaves it read, as the list's rows are.
     /// Desk is a pinned Bot with its chat, Atlas a pinned Bot whose chat the list
     /// has not loaded, so its pin stays a Bot, and design-review an unpinned chat, the control.
@@ -468,6 +531,56 @@ final class BotPinsUITests: XCTestCase {
         }
     }
 
+    /// A pinned Bot leaves the list, so its face says what its row would have:
+    /// once its chat types, the face's bubble shows the typing dots, and they
+    /// go when the turn ends.
+    func testAPinnedBotThatStartsAReplyTypesOverItsFace() throws {
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/bot-desktop-responses.json")
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        let team = "64b5f1c2e4b0a1d2c3e4f5a6"
+        responses["GET /teams/\(team)/favorites"] = ["status": 200, "body": [
+            "entries": [["label": "Release notes", "href": "/teams/\(team)/agent/chat-bot-plain"]], "revision": 1]]
+        let live = URL.temporaryDirectory.appending(path: "pin-typing-\(UUID()).json")
+        addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+        // The preview transport reads the file on every request, so rewriting it is the Bot at work;
+        // each state carries a newer revision, as the runtime's do, or the app keeps the older one.
+        func write(working: Bool, revision: Int) throws {
+            var all = responses
+            var list = try XCTUnwrap(all["GET /agent/conversations"] as? [String: Any])
+            var body = try XCTUnwrap(list["body"] as? [String: Any])
+            var rows = try XCTUnwrap(body["conversations"] as? [[String: Any]])
+            for i in rows.indices where rows[i]["sessionId"] as? String == "bot-plain" {
+                rows[i]["runtimeState"] = working
+                    ? ["schemaVersion": 2, "epoch": "test", "revision": revision, "state": "active", "phase": "working", "channelIds": ["chat-bot-plain"]]
+                    : ["schemaVersion": 2, "epoch": "test", "revision": revision, "state": "idle", "phase": "idle"]
+            }
+            body["conversations"] = rows
+            list["body"] = body
+            all["GET /agent/conversations"] = list
+            try JSONSerialization.data(withJSONObject: all).write(to: live, options: .atomic)
+        }
+        try write(working: false, revision: 1)
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        app.launch()
+        XCTAssertTrue(app.buttons["PinnedBot-chat-bot-plain"].waitForExistence(timeout: 15))
+        let typing = app.descendants(matching: .any)["Release notes is thinking"].firstMatch
+        XCTAssertFalse(typing.exists, "An idle pin types")
+        shot("pin-typing-idle")
+
+        try write(working: true, revision: 2)
+        XCTAssertTrue(typing.waitForExistence(timeout: 15), "A pinned Bot that starts a reply shows no typing over its face")
+        let face = app.buttons["PinnedBot-chat-bot-plain"].frame
+        XCTAssertLessThan(typing.frame.maxY, face.minY + 43, "The typing bubble sits over its face")
+        shot("pin-typing-working")
+
+        try write(working: false, revision: 3)
+        XCTAssertTrue(typing.waitForNonExistence(timeout: 15), "The typing stays after the turn ends")
+        app.terminate()
+    }
+
     private func launchPins(_ states: [String: (state: String, text: String)],
                             newest: [String] = ["atlas", "desk", "scout", "herald"]) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -486,9 +599,12 @@ final class BotPinsUITests: XCTestCase {
             ]
             guard let state = states[id] else { return row }
             // A quiet pin is unread but has no newest post to say.
-            if state.state != "quiet" { row["lastMessage"] = ["text": state.text] }
+            if state.state.hasPrefix("mine") { row["lastMessage"] = ["text": state.text, "mine": true] }
+            else if state.state != "quiet" { row["lastMessage"] = ["text": state.text] }
             switch state.state {
-            case "unread", "quiet": row["readSeq"] = 1
+            case "unread", "quiet", "mine-unread": row["readSeq"] = 1
+            // The viewer answered in words while the Bot's question is still open.
+            case "mine": row["inputRequests"] = [["id": "q-\(id)", "question": "Which region?", "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
             case "waiting": row["inputRequests"] = [["id": "q-\(id)", "question": state.text, "options": [String](), "askedAt": "2026-11-03T09:40:00Z"]]
             default: row["runtimeState"] = ["schemaVersion": 2, "epoch": "test", "revision": 2, "state": "active", "phase": "running"]
             }

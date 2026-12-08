@@ -137,12 +137,13 @@ useAgentDb({
   updateBotSelf: async (sessionId, userId, teamId, update) => {
     selfUpdates.push(update)
 
-    return (
+    const saved =
       (sessionId === 'c' ||
         (instructionsSaved && shells.some((shell) => shell.sessionId === sessionId))) &&
       userId === 'u' &&
       teamId === 'team'
-    )
+
+    return saved ? { name: { from: 'Old', to: 'New' } } : null
   },
   upsertConversationShell: async (data) => {
     shells.push(data)
@@ -351,7 +352,10 @@ test('update_self changes only the fields it is given, on the current conversati
     { toolCallId: 'self', messages: [] },
   )
 
-  expect(result).toEqual({ updated: ['title', 'avatar'] })
+  expect(result).toEqual({
+    updated: ['title', 'avatar'],
+    changes: { name: { from: 'Old', to: 'New' } },
+  })
   expect(selfUpdates.at(-1)).toEqual({ title: 'Release Helper', avatar: '07-ada' })
 })
 
@@ -386,6 +390,7 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
     // What its maker may use, never more: not everything its owner may, as "+" gives.
     credentialAccess: callerAccess,
     bot: {
+      // Private unless the agent is asked to make it public (#5683).
       avatar: '07-ada',
       // The record says which conversation's agent made it.
       change: {
@@ -405,6 +410,7 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
     session_id: result.session_id,
     name: 'Release Helper',
     avatar: '07-ada',
+    public: false,
     full_access: true,
     _links: { web: `/teams/team/agent/${result.session_id}` },
   })

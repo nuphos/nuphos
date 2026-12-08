@@ -247,12 +247,6 @@ struct HomeView: View {
                 } else if let openChat, let chatSession = openChat.session {
                     ConversationView(session: chatSession, initialPrompt: openChat.prompt, onArchived: { self.openChat = nil })
                         .id(openChat.id)
-                        // A link to a chat opens as a session until its kind is known.
-                        .onChange(of: chatSession.isChannel) { _, isChannel in
-                            guard isChannel, let store else { return }
-                            self.openChat = AgentPage.OpenChat(channel: store.channel(
-                                sessionId: chatSession.sessionId, title: chatSession.title, teamId: chatSession.teamId))
-                        }
                         // Wide layouts expose the same task-creation sheet.
                         .toolbar { newAgentItem }
                 } else if page == .inbox, let inbox, let question = inbox.list.first(where: { $0.id == inbox.selected }) {
@@ -382,6 +376,8 @@ struct HomeView: View {
         .onChange(of: store?.selectedTeam?.id) { _, teamID in
             Analytics.shared.screen(page.rawValue, teamID: teamID)
         }
+        // The widgets show what the Bots page shows, written whenever it changes (#5803).
+        .onChange(of: store?.channelsLoaded == true ? store?.widgetBots : nil, initial: true) { _, bots in if let bots { store?.publishWidgets(bots) } }
         // Off the lists, a notification or link opens over the list it is on: Tasks lists no Bot,
         // chat or Bot's Task (#2708), so anything but a listed Task returns to Bots.
         .onChange(of: PushNotifications.shared.pendingTarget, initial: true) { _, target in

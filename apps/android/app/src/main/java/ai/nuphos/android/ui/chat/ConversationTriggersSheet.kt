@@ -76,7 +76,7 @@ fun ConversationTriggersSheet(
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(trigger.name, style = MaterialTheme.typography.titleSmall)
                         Text(trigger.schedule, style = MaterialTheme.typography.bodySmall)
-                        Text(nextRunLabel(trigger), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        nextRunLabel(trigger)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     val enableLabel = stringResource(R.string.chat_trigger_enable, trigger.name)
                     Switch(checked = trigger.enabled, enabled = trigger.canManage && trigger.id !in pending,
@@ -102,8 +102,9 @@ fun ConversationTriggersSheet(
     }
 }
 
+/** When the Trigger runs next; none for an email or calendar Trigger, whose schedule line already names the event it waits for. */
 @Composable
-private fun nextRunLabel(trigger: ConversationTrigger): String {
+private fun nextRunLabel(trigger: ConversationTrigger): String? {
     val next = trigger.nextRunAt?.let { runCatching {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(Instant.parse(it))
     }.getOrNull() }
@@ -111,6 +112,7 @@ private fun nextRunLabel(trigger: ConversationTrigger): String {
         !trigger.enabled -> stringResource(R.string.chat_trigger_paused)
         next != null -> stringResource(R.string.chat_trigger_next_run, next)
         trigger.triggerType == "webhook" -> stringResource(R.string.chat_trigger_waiting_webhook)
+        trigger.triggerType == "composio" -> null
         else -> stringResource(R.string.chat_trigger_no_upcoming_runs)
     }
 }
@@ -141,7 +143,7 @@ private fun TriggerDetails(trigger: ConversationTrigger, onBack: () -> Unit, onE
             }
             TriggerGroup {
                 Text(trigger.schedule, style = MaterialTheme.typography.bodyMedium)
-                Text(nextRunLabel(trigger), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                nextRunLabel(trigger)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (onEdit != null) {
                 val draft = stringResource(R.string.chat_trigger_edit_draft, trigger.name)

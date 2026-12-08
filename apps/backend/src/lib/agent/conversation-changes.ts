@@ -14,10 +14,10 @@ import type { ChangeStreamDocument } from 'mongodb'
 export type ChangedConversation = Pick<
   AgentConversation,
   'sessionId' | 'teamId' | 'userId' | 'generalAccess' | 'kind' | 'participantIds' | 'avatar'
-> & { transcriptUpdatedAt?: Date }
+> & { transcriptUpdatedAt?: Date; groupPhotoChanged?: true }
 
 /** What a viewer hears: which conversation changed, never what it says. */
-export type ConversationChange = { sessionId: string; revision: string }
+export type ConversationChange = { sessionId: string; revision: string; groupPhotoChanged?: true }
 
 /** A member's membership is checked again at least this often, so a removed member stops hearing. */
 export const MEMBERSHIP_RECHECK_MS = 30_000
@@ -71,9 +71,12 @@ export function relay(
   const conversation = 'fullDocument' in event ? event.fullDocument : undefined
 
   if (!conversation?.teamId) return
-  publish(conversation)
   const updated = 'updateDescription' in event ? event.updateDescription.updatedFields : undefined
 
+  const removed = 'updateDescription' in event ? event.updateDescription.removedFields : undefined
+  const groupPhotoChanged = 'groupPhoto' in (updated ?? {}) || removed?.includes('groupPhoto')
+
+  publish(groupPhotoChanged ? { ...conversation, groupPhotoChanged: true } : conversation)
   if (!SHOWN_IN_CHATS.some((field) => updated && field in updated)) return
   void chatsOf(conversation).then(
     (chats) => {
@@ -94,6 +97,8 @@ export const onConversationChange = teamChangeWatcher<AgentConversation, Changed
           $match: {
             $or: [
               { operationType: 'insert' },
+              { 'updateDescription.updatedFields.groupPhoto': { $exists: true } },
+              { 'updateDescription.removedFields': 'groupPhoto' },
               ...WATCHED.map((field) => ({
                 [`updateDescription.updatedFields.${field}`]: { $exists: true },
               })),
@@ -102,6 +107,8 @@ export const onConversationChange = teamChangeWatcher<AgentConversation, Changed
         },
         {
           $project: Object.fromEntries([
+            ['updateDescription.updatedFields.groupPhoto', 1],
+            ['updateDescription.removedFields', 1],
             ...GRANTS.map((field) => [`fullDocument.${field}`, 1] as const),
             ...SHOWN_IN_CHATS.map(
               (field) => [`updateDescription.updatedFields.${field}`, 1] as const,
@@ -119,11 +126,14 @@ export const onConversationChange = teamChangeWatcher<AgentConversation, Changed
   },
 )
 
+type SubscribeIds = (teamId: string, listener: (id: string) => void) => () => void
+
 type StreamDeps = {
   teamId: string
   viewerId: string
   subscribe?: (teamId: string, listener: Listener) => () => void
-  subscribeBoards?: (teamId: string, listener: (boardId: string) => void) => () => void
+  subscribeBoards?: SubscribeIds
+  subscribeBoardFolders?: SubscribeIds
   isMember: () => Promise<boolean>
   heartbeatMs: number
   now?: () => number
@@ -138,6 +148,7 @@ export function conversationChangesBody({
   viewerId,
   subscribe,
   subscribeBoards,
+  subscribeBoardFolders,
   isMember,
   heartbeatMs,
   now = Date.now,
@@ -145,6 +156,7 @@ export function conversationChangesBody({
   const encoder = new TextEncoder()
   let unsubscribe: (() => void) | undefined
   let unsubscribeBoards: (() => void) | undefined
+  let unsubscribeBoardFolders: (() => void) | undefined
   let pendingMembership: Promise<boolean> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let closed = false
@@ -154,6 +166,7 @@ export function conversationChangesBody({
     closed = true
     unsubscribe?.()
     unsubscribeBoards?.()
+    unsubscribeBoardFolders?.()
     clearInterval(timer)
   }
 
@@ -194,6 +207,10 @@ export function conversationChangesBody({
         const change: ConversationChange = {
           sessionId: conversation.sessionId,
           revision: conversation.transcriptUpdatedAt?.toISOString() ?? '',
+          ...(conversation.groupPhotoChanged &&
+          (conversation.userId === viewerId || isParticipant(conversation, viewerId))
+            ? { groupPhotoChanged: true as const }
+            : {}),
         }
 
         void stillMember().then((member) => {
@@ -203,6 +220,11 @@ export function conversationChangesBody({
       unsubscribeBoards = subscribeBoards?.(teamId, (boardId) => {
         void stillMember().then((member) => {
           if (member) send(`event: board-change\ndata: ${JSON.stringify({ boardId })}\n\n`)
+        })
+      })
+      unsubscribeBoardFolders = subscribeBoardFolders?.(teamId, (folderId) => {
+        void stillMember().then((member) => {
+          if (member) send(`event: board-folder-change\ndata: ${JSON.stringify({ folderId })}\n\n`)
         })
       })
       send(': ready\n\n')

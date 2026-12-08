@@ -22,6 +22,8 @@ struct AgentPage: View {
     @State private var renamedTitle = ""
     @State private var refreshing = false
     @State private var pulling = false
+    /// The unlisted chat a link names while its kind is being read.
+    @State private var openingLink: String?
     #if DEBUG
     /// `-preview-agent-login`: the authorization-code step with a canned attempt.
     @State private var previewLogin = false
@@ -44,6 +46,7 @@ struct AgentPage: View {
         @Bindable var store = store
 
         content
+            .overlay { if openingLink != nil { ProgressView().tint(Theme.muted) } }
             // On the switch, so the empty and error states refresh too.
             .refreshable {
                 // An alert shown before the pull has settled leaves the spinner running for good.
@@ -191,7 +194,7 @@ struct AgentPage: View {
                 store.unread.readAll(team: channel.teamId, session: botId)
             }
         } catch {
-            store.rowActionFailure = .init(title: "Couldn't open chat", message: error.localizedDescription) {
+            store.rowActionFailure = .init(title: String(localized: "Couldn't open chat"), message: error.localizedDescription) {
                 await openBotChat(botId)
             }
         }
@@ -202,16 +205,28 @@ struct AgentPage: View {
         PushNotifications.shared.pendingTarget = nil
         // The chat on screen already has this session loaded. A new session
         // with the same id keeps the view's identity, so it would never load.
-        guard target.sessionId != openChat?.id else { return }
+        guard target.sessionId != openChat?.id, target.sessionId != openingLink else { return }
         if let team = store.teams.first(where: { $0.id == target.teamId }) { store.select(team: team) }
         endEditing()
-        // A chat not listed yet opens as a session first; HomeView switches it once loaded.
         if let channel = store.channels.first(where: { $0.sessionId == target.sessionId }) {
             openChat = OpenChat(channel: store.channel(for: channel))
             return
         }
-        let session = store.session(sessionId: target.sessionId, title: target.title, teamId: target.teamId)
-        openChat = OpenChat(session: session)
+        // Not listed yet: learn whether it is a chat or a Task, and open that screen
+        // directly (#5799). The read is cached, so the screen then shows at once. A failed
+        // read falls back to the last one kept on this device.
+        let before = openChat?.id
+        openingLink = target.sessionId
+        Task {
+            let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: target.teamId, sessionId: target.sessionId, displayed: false)
+            defer { if openingLink == target.sessionId { openingLink = nil } }
+            // Another link or chat may have opened while this read was on its way.
+            guard openingLink == target.sessionId, openChat?.id == before else { return }
+            let known = detail ?? NuphosAPI.cachedConversationDetail(token: store.token, sessionId: target.sessionId)
+            openChat = known?.isChannel == true
+                ? OpenChat(channel: store.channel(sessionId: target.sessionId, title: target.title, teamId: target.teamId))
+                : OpenChat(session: store.session(sessionId: target.sessionId, title: target.title, teamId: target.teamId))
+        }
     }
 
     @ViewBuilder
@@ -225,11 +240,13 @@ struct AgentPage: View {
             // content the bar paints an opaque system-black edge.
             ScrollView {
                 VStack(spacing: 0) {
+                    // Centred on the whole page, as the Inbox's states are.
                     status
-                        .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
+                        .containerRelativeFrame(.vertical)
                 }
             }
-            .background(Theme.surface)
+            // The canvas, as the Inbox's empty state.
+            .background(Theme.canvas)
             .onAppear { titleCollapsed = false }
         }
     }
@@ -265,17 +282,19 @@ struct AgentPage: View {
                 .tint(Theme.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded where store.listedConversations.isEmpty:
-            ContentUnavailableView {
-                Label(store.search.isEmpty ? "No tasks yet" : "No matches", image: "lucide-message-circle")
-            } description: {
-                if !store.search.isEmpty { Text("No tasks match your search.") }
-            } actions: {
+            PageEmptyState(image: "home-tab-tasks",
+                           title: store.search.isEmpty ? "No tasks yet" : "No matches",
+                           message: store.search.isEmpty
+                               ? "Tasks you start, and the ones your Bots start, show up here. Tap + to start one."
+                               : "No tasks match your search.",
+                           identifier: "tasks.empty") {
                 // With no live Tasks the list, and its Archived row, is gone.
                 if page != .chats, store.search.isEmpty, !store.archived.isEmpty || store.archivedFailed {
                     Button { showArchived = true } label: {
                         Label { Text("Archived") } icon: { LucideIcon("archive") }
                             .font(Theme.Text.label.weight(.medium))
                             .foregroundStyle(Theme.muted)
+                            .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
                 }
@@ -557,8 +576,25 @@ struct AgentPage: View {
         }
         .listRowSeparator(.hidden)
         .scrollContentBackground(.hidden)
-        .background(Theme.surface)
+        // Bots always lists, so its "+" can make the first one: an empty one says so, as the Inbox does.
+        .overlay { if botsEmpty { botsEmptyState } }
+        .background(botsEmpty ? Theme.canvas : Theme.surface)
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var botsEmpty: Bool {
+        page == .chats && store.nestedBots.isEmpty && (store.pins.isEmpty || !store.search.isEmpty)
+    }
+
+    private var botsEmptyState: some View {
+        PageEmptyState(image: "home-tab-bots",
+                       title: store.search.isEmpty ? "No Bots yet" : "No matches",
+                       message: store.search.isEmpty
+                           ? "A Bot is a teammate you chat with and hand work to. Tap + to make your first one."
+                           : "No Bots match your search.",
+                       identifier: "bots.empty")
+            // The list under it still takes the pull to refresh.
+            .allowsHitTesting(false)
     }
 }
 

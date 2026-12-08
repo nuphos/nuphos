@@ -1,71 +1,95 @@
+import { useState } from 'react'
+
 import { t } from '../../i18n'
 import { useAgentRuntimeStates } from '../../lib/agentRuntimeStates'
-import { chatTyping } from '../../lib/runtimeExecution'
-import { AgentAvatar } from '../agent/AgentAvatar'
+import { runtimeTypingIn } from '../../lib/runtimeExecution'
+import { LoadingText } from '../agent/panel/partChrome'
 
-import type { ChannelAgent } from '../../api'
+import { heldWords } from './botWork'
+import { ChatIcon } from './channelParts'
+
+import type { ChannelAgent, ChannelFace } from '../../api'
+
+const faceOf = (agent: ChannelAgent): ChannelFace => ({
+  id: agent.sessionId,
+  name: agent.title,
+  agent,
+})
 
 /**
- * iMessage-style work dots for the private Bot, or a group agent replying here.
- * Each agent's bubble opens and closes in place, after a beat, so an agent
- * that reads the post and has nothing to say never flashes them.
+ * What the line says while several agents work at once: who they are. One step
+ * cannot speak for all of them, and six steps are six lines, so the crowd is
+ * named instead and the chat keeps its one line.
  */
-export function Typing({
-  agents,
-  channelId,
-  botId,
-}: {
-  agents: ChannelAgent[]
-  channelId: string
-  botId?: string
-}) {
+function crowdWords(names: string[]): string {
+  const [first = '', second = '', ...rest] = names
+
+  if (rest.length === 0) return t('{first} and {second} are working…', { first, second })
+
+  return rest.length === 1
+    ? t('{first}, {second} and 1 other are working…', { first, second })
+    : t('{first}, {second} and {count} others are working…', { first, second, count: rest.length })
+}
+
+/**
+ * One line under the chat while agents work: their faces, and — when one works
+ * alone — what it is doing in its own words. The line is the agent panel's
+ * shimmering `LoadingText`, so a step gives way to the next in place rather than
+ * redrawing the chat, and the faces are the chat's own icon, which already draws
+ * a crowd as one cluster of three.
+ */
+export function Typing({ agents, channelId }: { agents: ChannelAgent[]; channelId: string }) {
   const states = useAgentRuntimeStates()
+  const working = agents.filter((agent) => {
+    const snapshot = states.get(agent.sessionId)
 
-  // Closed rows take no room: each open one brings its own gap.
+    // A turn held on a question or on a tool approval runs no step, whatever its
+    // held call's status says: the card it put in the chat is what answers it.
+    return runtimeTypingIn(snapshot, channelId) && !snapshot?.requests?.length
+  })
+  const open = working.length > 0
+  // Kept across renders, so a step that describes nothing leaves the last words
+  // standing, and the faces stay put while the line closes.
+  const [held, setHeld] = useState({ crew: '', words: '', faces: [] as ChannelFace[] })
+  const crew = working.map((agent) => agent.sessionId).join(' ')
+  const crowd = working.length > 1 ? crowdWords(working.map((agent) => agent.title)) : ''
+  // Working alone, it says what it is doing, and keeps its last words through a
+  // step that describes none — its own last words: a crew that changed is
+  // another speaker, and its sentence is not theirs to go on saying. A crew of
+  // one is that one's session id.
+  const previous = crew === held.crew ? held.words : ''
+  const words = crowd || heldWords(previous, states.get(crew), working.length === 1)
+  const faces = open ? working.map(faceOf) : held.faces
+
+  if (crew !== held.crew || words !== held.words) setHeld({ crew, words, faces })
+  // Opens after a beat, so an agent that reads the post and has nothing to say
+  // never flashes a line.
+  const transitionDelay = open ? '800ms' : '0ms'
+
   return (
-    <div className="-mt-3">
-      {agents.map((agent) => {
-        const snapshot = states.get(agent.sessionId)
-        const open = String(chatTyping(snapshot, channelId, agent.sessionId === botId))
-        const transitionDelay = open === 'true' ? '800ms' : '0ms'
-
-        return (
-          <div
-            key={agent.sessionId}
-            className="t-collapse"
-            data-open={open}
-            style={{ transitionDelay }}
-            aria-hidden={open !== 'true'}
-          >
-            <div className="t-collapse-inner">
-              <div
-                className="t-panel-slide flex origin-bottom-left items-end gap-2.5 pt-3 pb-1.5 [--panel-translate-y:8px]"
-                data-open={open}
-                style={{ transitionDelay }}
-                role="status"
-                aria-label={t('{name} is thinking', { name: agent.title })}
-              >
-                <AgentAvatar
-                  agentId={agent.sessionId}
-                  avatar={agent.avatar}
-                  avatarBackground={agent.avatarBackground}
-                  provider={agent.provider}
-                  size={33}
-                />
-                <div className="flex items-center gap-1 rounded-2xl rounded-bl-md bg-state-selected px-3.5 py-3 text-tertiary">
-                  {[0, 160, 320].map((delay) => (
-                    <span
-                      key={delay}
-                      className="t-typing-dot h-1.5 w-1.5 rounded-full bg-current"
-                      style={{ animationDelay: `${String(delay)}ms` }}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      })}
+    <div
+      className="t-collapse -mt-3"
+      data-open={String(open)}
+      style={{ transitionDelay }}
+      aria-hidden={!open}
+    >
+      <div className="t-collapse-inner">
+        <div
+          className="t-panel-slide flex origin-bottom-left items-center gap-2.5 pt-3 pb-1.5 [--panel-translate-y:8px]"
+          data-open={String(open)}
+          style={{ transitionDelay }}
+          role="status"
+          // Named for who is at work rather than for the step, and silent as it
+          // changes: the steps pass every few seconds, and the role's own live
+          // region would read every one of them over whatever is being read.
+          aria-live="off"
+          aria-label={faces.length === 1 ? t('{name} is thinking', { name: faces[0].name }) : words}
+        >
+          {faces[0] && <ChatIcon faces={faces} title={faces[0].name} size={33} />}
+          {/* Until the agent says what it is at, the line says it is thinking. */}
+          <LoadingText className="min-w-0">{words || t('Thinking…')}</LoadingText>
+        </div>
+      </div>
     </div>
   )
 }

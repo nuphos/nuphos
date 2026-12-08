@@ -10,6 +10,7 @@ import { withLinearAccessToken } from '@/lib/byos/linear-tokens'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
+import { withAllExpanded } from '@/routes/agent/credential-access'
 
 import { agentConversations, credentialSource } from './db'
 import { resolveGithubIssue } from './github-issue-lookup'
@@ -30,7 +31,12 @@ export async function resourceCredentialAllowed(
 ) {
   if (!conversation.teamId || !(await getTeamMembership(conversation.userId, conversation.teamId)))
     return false
-  const { credentialAccess: access } = await credentialSource(conversation)
+  // "All" covers what the owner can use now, as list_credentials shows it.
+  const access = await withAllExpanded(
+    (await credentialSource(conversation)).credentialAccess,
+    conversation.teamId,
+    conversation.userId,
+  )
   const selected = {
     github: access?.githubInstallationIds,
     gitlab: access?.gitlabBindingIds,

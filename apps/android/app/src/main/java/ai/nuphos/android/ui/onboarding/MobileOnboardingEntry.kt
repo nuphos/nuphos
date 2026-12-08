@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import ai.nuphos.android.BuildConfig
 import ai.nuphos.android.R
 import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.NuphosApi
+import ai.nuphos.android.data.OnboardingBotChat
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.LaunchLists
 import ai.nuphos.android.session.MobileOnboardingGate
@@ -52,6 +54,8 @@ private enum class EntryPhase { Checking, Onboarding, Home }
  *
  * The tour follows the system language: iOS's in-tour language picker is not ported, since Android
  * already lets each app pick its language in system settings.
+ *
+ * [home] receives the first Bot's chat when the tour set one up, as iOS `firstBotChat`, so Home opens on it.
  */
 @Composable
 internal fun MobileOnboardingEntry(
@@ -59,7 +63,7 @@ internal fun MobileOnboardingEntry(
     token: String,
     currentToken: () -> String?,
     onSignOut: () -> Unit,
-    home: @Composable () -> Unit,
+    home: @Composable (OnboardingBotChat?) -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val account = remember(user.id, token) { MobileOnboardingGate.account(BackendOrigin.forToken(token), user.id) }
@@ -67,6 +71,15 @@ internal fun MobileOnboardingEntry(
     val forcedPage = remember { MobileOnboardingSwitch.tourPage }
     var phase by rememberSaveable(account) {
         mutableStateOf(if (forcedPage != null) EntryPhase.Onboarding else knownPhase(context, account, token) ?: EntryPhase.Checking)
+    }
+
+    var firstBotChat by rememberSaveable(stateSaver = botChatSaver) { mutableStateOf<OnboardingBotChat?>(null) }
+
+    // Finishing the tour settles this account; a tour a debug launch forced open does not.
+    fun finish(target: OnboardingBotChat?) {
+        if (forcedPage == null) MobileOnboardingGate.Settled.preferences(context).settle(account)
+        firstBotChat = target
+        phase = EntryPhase.Home
     }
 
     LaunchedEffect(account) {
@@ -83,17 +96,20 @@ internal fun MobileOnboardingEntry(
             EntryPhase.Checking -> SplashScreen(Modifier.testTag("onboarding.checking"))
             EntryPhase.Onboarding -> CloudOnboardingTour(
                 more = { MoreMenu(onSignOut) },
-                onFinish = {
-                    // Finishing the tour settles this account; a tour a debug launch forced open does not.
-                    if (forcedPage == null) MobileOnboardingGate.Settled.preferences(context).settle(account)
-                    phase = EntryPhase.Home
-                },
+                onFinish = { finish(null) },
                 startPage = forcedPage ?: 0,
+                token = token.takeIf { it.isNotEmpty() },
+                onOpenBot = { finish(it) },
             )
-            EntryPhase.Home -> home()
+            EntryPhase.Home -> home(firstBotChat)
         }
     }
 }
+
+private val botChatSaver = Saver<OnboardingBotChat?, List<String>>(
+    save = { chat -> chat?.let { listOf(it.teamId, it.sessionId, it.title, it.botId) + it.connectorKeys } ?: emptyList() },
+    restore = { values -> if (values.size < 4) null else OnboardingBotChat(values[0], values[1], values[2], values[3], values.drop(4)) },
+)
 
 /** Home without a network read: the entry off, a server with no free computer, a settled account, or one with a workspace last launch. */
 private fun knownPhase(context: Context, account: String, token: String): EntryPhase? {

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.ui.semantics.*
 import androidx.compose.material3.*
@@ -240,8 +241,10 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                                             runtime.deleting -> Text(stringResource(R.string.agent_deleting), style = MaterialTheme.typography.bodySmall)
                                             runtime.status != "active" -> Text(stringResource(R.string.agent_disabled), style = MaterialTheme.typography.bodySmall)
                                             runtime.local?.online == false || group.device?.online == false -> Text(stringResource(offlineWords(group.device)), style = MaterialTheme.typography.bodySmall)
+                                            runtime.signedIn == false || store.quotas[runtime.id]?.needsSignIn == true -> Text(stringResource(R.string.agent_signed_out),
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        RuntimeInventoryQuota(store.quotas[runtime.id], runtime.signedIn == false)
+                                        RuntimeInventoryQuota(store.quotas[runtime.id])
                                     }
                                     Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.KeyboardArrowRight, null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -328,19 +331,29 @@ private fun InventoryMeter(title: String, percent: Double, modifier: Modifier) {
 }
 
 @Composable
-private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?, needsSignIn: Boolean) {
+private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?) {
     val tightest = quota?.takeIf { it.available }?.windows?.maxByOrNull { it.usedPercent }
     if (tightest != null) {
         val left = tightest.leftPercent
-        val tint = if (left == 0) MaterialTheme.colorScheme.error else if (left <= 20) androidx.compose.ui.graphics.Color(0xFFAF601A) else MaterialTheme.colorScheme.onSurface
+        val tint = if (tightest.isExhausted) MaterialTheme.colorScheme.error else if (left <= 20) androidx.compose.ui.graphics.Color(0xFFAF601A) else MaterialTheme.colorScheme.onSurface
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp), itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Box(Modifier.width(44.dp)) { ContinuousUsageBar(left / 100f, color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant) }
-            Text(listOfNotNull(if (left == 0) stringResource(R.string.agent_limit_reached) else stringResource(R.string.agent_percent_left, left.toString()),
+            Text(listOfNotNull(if (tightest.isExhausted) stringResource(R.string.agent_limit_reached) else stringResource(R.string.agent_percent_left, left.toString()),
                 resetsInText(ResetsIn.of(tightest.resetsAt))).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = if (left <= 20) tint else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    } else if (needsSignIn || quota?.needsSignIn == true) Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall,
-        color = androidx.compose.ui.graphics.Color(0xFFAF601A))
+    } else if (quota?.needsSignIn == true) RuntimeSignInRequired()
+}
+
+/** The warning under "Signed out" when the runtime's quota says it needs a sign-in, as iOS's QuotaLine draws it. */
+@Composable
+private fun RuntimeSignInRequired() {
+    val warning = androidx.compose.ui.graphics.Color(0xFFAF601A)
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(14.dp), tint = warning)
+        Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = warning)
+    }
 }
 internal fun inventoryProviderName(provider: String) = ai.nuphos.android.model.RuntimeIdentity.name(provider)
 

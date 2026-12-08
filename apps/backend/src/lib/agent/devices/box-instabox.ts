@@ -167,6 +167,17 @@ export async function runOnBox(
   }
 }
 
+/** Kills the Box's machine, throwing when instabox refuses, unlike destroyBox. */
+export async function killBox(userId: string, deviceId: string): Promise<void> {
+  const device = requireBox(await getAgentDevice(userId, deviceId), deviceId)
+
+  await killBoxMachine(
+    await boxConnection(device.box, QUICK_TIMEOUT_MS),
+    device.box.sandboxId,
+    deviceId,
+  )
+}
+
 /**
  * Deletes the machine and its disks; the caller then removes the device row. A row that
  * never got its machine id (the backend went away mid-create) may still own a

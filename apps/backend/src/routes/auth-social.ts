@@ -115,6 +115,19 @@ socialAuth.get('/:provider/start', async (c) => {
   return c.redirect(url.toString())
 })
 
+// The callback is a browser navigation, so a failure must read as a page, not as raw JSON.
+// `c.error` still goes through the app's error handler first, which logs it.
+socialAuth.use('/:provider/callback', async (c, next) => {
+  await next()
+  if (!(c.error instanceof AppError)) return
+  const { status, message } = c.error
+
+  c.res = c.html(
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sign-in problem</title><style>body{font:18px system-ui;max-width:360px;margin:15vh auto;padding:24px}a{display:block;padding:16px;margin:16px 0;border:1px solid;border-radius:8px;color:inherit;text-decoration:none}</style><h1>Sign-in problem</h1><p>${escapeHtml(message)}</p><a href="/auth/social/login">Try again</a><a href="nuphos://google-callback">Return to the Nuphos app</a><p>If you started from the app, return to it and sign in again.</p></html>`,
+    status,
+  )
+})
+
 socialAuth.on(['GET', 'POST'], '/:provider/callback', async (c) => {
   const provider = parseProvider(c.req.param('provider'))
   const input = c.req.method === 'POST' ? await c.req.parseBody() : c.req.query()

@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 
+import { LAYERS } from '../../../lib/layers'
 import { queryClient } from '../../../lib/query/client'
 
 import { AgentSetupFlow } from './AgentSetupFlow'
@@ -17,7 +18,7 @@ export function showRuntimeSetupPreview() {
   Object.assign(container.style, {
     position: 'fixed',
     inset: '0',
-    zIndex: '999',
+    zIndex: String(LAYERS.screen),
     background: document.documentElement.classList.contains('light') ? '#f5f5f7' : '#18181b',
   })
   document.body.append(container)

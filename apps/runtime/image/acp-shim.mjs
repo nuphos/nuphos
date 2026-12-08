@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
-import { openCodeEndpoint, openCodeRefusal } from './opencode-session.mjs'
+import { openCodeEndpoint, openCodeHiddenSkills, openCodeRefusal } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
@@ -68,6 +68,10 @@ export const PROVIDERS = {
     }),
     // Appended to Grok's own system prompt.
     instruct: (meta, text) => ({ ...meta, rules: text }),
+    // Grok answers before it connects a session's MCP servers. It reports the connecting
+    // (also on a load whose servers changed) and then that they have all settled.
+    mcpConnecting: '_x.ai/mcp/init_progress',
+    mcpReady: '_x.ai/mcp_initialized',
   },
   antigravity: {
     name: 'Antigravity',
@@ -87,7 +91,12 @@ export const PROVIDERS = {
   opencode: {
     name: 'OpenCode',
     command: ['opencode', 'acp'],
-    home: () => ({ OPENCODE_DISABLE_AUTOUPDATE: '1' }),
+    home: (_, __, env, session) => ({
+      OPENCODE_DISABLE_AUTOUPDATE: '1',
+      ...openCodeHiddenSkills(env, session?.NUPHOS_HIDDEN_SKILLS),
+    }),
+    // The hidden skills are read when OpenCode starts: another list needs another process.
+    boundTo: (session) => session?.NUPHOS_HIDDEN_SKILLS ?? '',
     // OpenCode keeps its login (auth.json) and its sessions in XDG_DATA_HOME/opencode,
     // and provider settings such as Bedrock's region in XDG_CONFIG_HOME/opencode. Only
     // those directories are shared with the runtime home; the rest of the XDG
@@ -197,7 +206,12 @@ export function agentEnv(provider, context, runtimeEnv = process.env) {
     ...runtimeEnv,
     ...env,
     ...sessionHome,
-    ...PROVIDERS[provider].home(runtimeHome, sessionHome.NUPHOS_SESSION_HOME, runtimeEnv),
+    ...PROVIDERS[provider].home(
+      runtimeHome,
+      sessionHome.NUPHOS_SESSION_HOME,
+      runtimeEnv,
+      context?.env,
+    ),
   }
 }
 
@@ -319,6 +333,8 @@ export function runShim({
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
   readOpenCodeRefusal = openCodeRefusal,
+  // How long a prompt waits for its session's MCP servers (spec.mcpReady).
+  mcpReadyMs = 20_000,
   // Where a turn the agent has gone quiet in is described, and after how long (#4521).
   log = (line) => process.stderr.write(`acp-shim: ${line}\n`),
   stallLogMs = 300_000,
@@ -350,6 +366,24 @@ export function runShim({
   const heard = new Map()
   const activityVersion = new Map()
   const sessionDirectories = new Map()
+  // Prompts held, by session, while the agent connects the session's MCP servers.
+  const mcpWaiting = new Map()
+  const mcpWait = (sessionId) => {
+    if (mcpWaiting.has(sessionId)) return
+    const timer = setTimeout(() => mcpRelease(sessionId), mcpReadyMs)
+    timer.unref?.()
+    mcpWaiting.set(sessionId, { prompts: [], timer })
+  }
+  const mcpRelease = (sessionId) => {
+    const waiting = mcpWaiting.get(sessionId)
+    if (!waiting) return
+    clearTimeout(waiting.timer)
+    mcpWaiting.delete(sessionId)
+    for (const prompt of waiting.prompts)
+      handle(prompt).catch((error) =>
+        write({ jsonrpc: '2.0', id: prompt.id, error: { code: -32603, message: error.message } }),
+      )
+  }
   // The last frames each way and the open tool calls, structure only, for a turn that stalls.
   const frames = []
   const tools = new Map()
@@ -488,6 +522,10 @@ export function runShim({
       activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
     }
     const kind = message.params?.update?.sessionUpdate
+    if (sessionId && spec.mcpReady && message.method === spec.mcpReady) mcpRelease(sessionId)
+    if (sessionId && spec.mcpConnecting && message.method === spec.mcpConnecting) {
+      if (message.params.connected < message.params.total) mcpWait(sessionId)
+    }
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
@@ -658,12 +696,13 @@ export function runShim({
     // This process's own, which its credential bridge and skill sync read.
     if (spawnEnv) Object.assign(runtimeEnv, spawnEnv)
     const env = context?.env || spawnEnv ? agentEnv(provider, context, runtimeEnv) : undefined
-    if (env && (spawnEnv || (env.NUPHOS_SESSION_HOME ?? '') !== boundHome)) {
+    const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env) ?? ''}`
+    if (env && (spawnEnv || bound !== boundHome)) {
       // The agent runs under the runtime's own env (a warmed one under the pool's), or
       // the previous actor's when a teammate now acts in the conversation; restart it
       // under this one's before it opens the session. The client already holds the
       // initialize answer.
-      boundHome = env.NUPHOS_SESSION_HOME ?? ''
+      boundHome = bound
       if (!(await adopt(env, message.params?.cwd))) {
         await start(env)
         if (restarting) await restarting
@@ -687,6 +726,8 @@ export function runShim({
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
+      // A new session's first prompt can come before the agent reports it is connecting.
+      if (spec.mcpReady && !params.sessionId && params.mcpServers.length) mcpWait(sessionId)
       if (text && !spec.instruct) pendingInstructions.set(sessionId, text)
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),
@@ -748,8 +789,11 @@ export function runShim({
       for (const waiting of queued.get(sessionId) ?? [])
         write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
       queued.delete(sessionId)
+      for (const waiting of mcpWaiting.get(sessionId)?.prompts.splice(0) ?? [])
+        write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
     }
     if (message.method !== 'session/prompt') return send(message)
+    if (mcpWaiting.has(sessionId)) return void mcpWaiting.get(sessionId).prompts.push(message)
     if (spec.serialPrompts && prompting(sessionId)) {
       if (!queued.has(sessionId)) queued.set(sessionId, [])
       return void queued.get(sessionId).push(message)

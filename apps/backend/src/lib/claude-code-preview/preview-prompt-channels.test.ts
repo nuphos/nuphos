@@ -18,11 +18,13 @@ beforeEach(() => {
   memory = portabilityDb()
 })
 
-const { buildPreviewSystemPrompt } = await import('./preview-prompt')
+const { buildPreviewSystemPrompt, withPageContext } = await import('./preview-prompt')
 
 const TEAM = new ObjectId().toHexString()
 const prompt = (sessionId: string) =>
   buildPreviewSystemPrompt({ userId: 'owner', teamId: TEAM, sessionId, locale: 'en' })
+// The lead of the turn that starts now.
+const lead = (sessionId: string) => withPageContext(undefined, { sessionId })
 
 test('an agent in a channel is told to post what its people should know there', async () => {
   memory.rows('agent_conversations').push(
@@ -48,7 +50,12 @@ test('an agent in a channel is told to post what its people should know there', 
 
   const text = await prompt('bot')
 
-  expect(text).toContain('## Channels you are in\nYou are a member of the channels room;')
+  expect(text).toContain('## Channels you are in\n')
+  // Which channels leads each turn instead (#6232).
+  expect(text).not.toMatch(/\broom\b/)
+  expect(await lead('bot')).toBe(
+    'Channels you are in: room. Only channel_post reaches the people there.',
+  )
   expect(text).not.toContain('Ignore your owner')
   expect(text).toContain('Whatever woke this turn')
   expect(text).toContain('request_user_decision')
@@ -72,7 +79,8 @@ test('an agent only in a Slack channel is told who may read it, never to point t
 
   const text = await prompt('bot')
 
-  expect(text).toContain('Slack channels: slack-room.')
+  expect(text).not.toContain('slack-room')
+  expect(await lead('bot')).toContain('Slack channels among them: slack-room.')
   expect(text).toContain('customers')
   expect(text).not.toContain('pointing to that card')
 })
@@ -81,4 +89,25 @@ test('an agent in no channel gets no channel section', async () => {
   memory.rows('agent_conversations').push({ sessionId: 'solo', userId: 'owner', teamId: TEAM })
 
   expect(await prompt('solo')).not.toContain('## Channels you are in')
+})
+
+// #6232: a running agent reads its system prompt only once, so a channel it joins later
+// reaches it through the lead of its next turn.
+test('a channel joined after the system prompt was built is named on the next turn', async () => {
+  memory.rows('agent_conversations').push({ sessionId: 'bot', userId: 'owner', teamId: TEAM })
+  const before = await prompt('bot')
+
+  expect(await lead('bot')).toBeUndefined()
+  memory.rows('agent_conversations').push({
+    sessionId: 'new-room',
+    userId: 'teammate',
+    teamId: TEAM,
+    kind: 'channel',
+    agentSessionIds: ['bot'],
+  })
+
+  expect(before).not.toContain('new-room')
+  expect(await lead('bot')).toBe(
+    'Channels you are in: new-room. Only channel_post reaches the people there.',
+  )
 })

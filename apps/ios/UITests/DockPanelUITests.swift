@@ -9,7 +9,7 @@ final class DockPanelUITests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/dock-responses.json")
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/dock-a"]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-no-animations", "-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/dock-a"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
         app.launch()
         // A fresh simulator asks once about notifications.
@@ -44,6 +44,31 @@ final class DockPanelUITests: XCTestCase {
         for _ in 0..<8 where !onScreen() {
             let from = window.coordinate(withNormalizedOffset: CGVector(dx: sideways ? 0.85 : 0.7, dy: sideways ? row : 0.8))
             from.press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: sideways ? 0.35 : 0.7, dy: sideways ? row : 0.4)))
+        }
+    }
+
+    /// A regular Task's menu copies its link and ID. The test does not read the clipboard back: from
+    /// the runner process that raises iOS's paste prompt. Saves a screenshot to `NUPHOS_SHOTS` when set.
+    func testTaskOptionsCopiesLinkAndTaskID() {
+        let app = launch()
+        let options = app.buttons["Task options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 10))
+        options.tap()
+        XCTAssertTrue(app.buttons["Work tools"].waitForExistence(timeout: 10))
+        let screenshot = XCUIScreen.main.screenshot()
+        let capture = XCTAttachment(screenshot: screenshot)
+        capture.name = "task-options"
+        capture.lifetime = .keepAlways
+        add(capture)
+        if let dir = ProcessInfo.processInfo.environment["NUPHOS_SHOTS"] {
+            try? screenshot.pngRepresentation.write(to: URL(filePath: dir).appending(path: "task-options.png"))
+        }
+        for item in ["Copy link", "Copy task ID"] {
+            let button = app.descendants(matching: .any).matching(identifier: item).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), item)
+            button.tap()
+            XCTAssertTrue(options.waitForExistence(timeout: 5))
+            options.tap()
         }
     }
 

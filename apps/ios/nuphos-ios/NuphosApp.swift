@@ -11,6 +11,11 @@ struct NuphosApp: App {
     #if DEBUG
     init() {
         PreviewIsolation.installIfPreview()
+        #if canImport(UIKit)
+        // `-no-animations`: UI tests wait for the app to go idle after each tap, and an
+        // animating toolbar menu could keep them waiting a full minute.
+        if CommandLine.arguments.contains("-no-animations") { UIView.setAnimationsEnabled(false) }
+        #endif
         // `-open-links <url>…`: open each link as if tapped, two seconds apart from
         // launch. A link tapped at launch waits for the workspace, not for its lists.
         if let i = CommandLine.arguments.firstIndex(of: "-open-links") {

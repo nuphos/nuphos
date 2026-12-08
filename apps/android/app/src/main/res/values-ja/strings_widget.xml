@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_bot_name">ボット</string>
+    <string name="widget_bots_name">ボット</string>
+    <string name="widget_bot_description">Bot の最新の投稿。対応が必要な Bot を表示します。Bot を選ぶこともできます。</string>
+    <string name="widget_bots_description">Bot の最新の投稿。対応が必要な Bot から表示します。</string>
+    <string name="widget_bot_pick_hint">空欄のままにすると、対応が必要な Bot を表示します。</string>
+    <string name="widget_bots_pick_hint">空欄のままにすると、対応が必要な Bot から表示します。</string>
+    <string name="widget_caught_up">すべて確認済み</string>
+    <string name="widget_bot_not_found">Bot が見つかりません</string>
+    <string name="widget_pick_another">長押しして別の Bot を選択します。</string>
+    <string name="widget_no_bots">Bot はまだありません</string>
+    <string name="widget_create_bot">Nuphos で Bot を作成すると、最新の投稿がここに表示されます。</string>
+    <string name="widget_sign_in">Nuphos にサインイン</string>
+    <string name="widget_signed_out_message">Bot と最新の投稿がここに表示されます。</string>
+    <string name="widget_working">作業中…</string>
+    <string name="widget_new_post">新しい投稿</string>
+    <string name="widget_no_new_posts">新しい投稿はありません</string>
+    <string name="widget_no_posts_yet">まだ投稿はありません</string>
+</resources>

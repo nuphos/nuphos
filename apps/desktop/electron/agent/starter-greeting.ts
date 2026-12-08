@@ -119,6 +119,19 @@ const WORDS: Record<string, Words> = {
     picked: (names) =>
       `Has elegido ${names}. Elige abajo una herramienta para conectarla y prueba una tarea pequeña con tu crédito de prueba.`,
   },
+  fr: {
+    list: [', ', ' et ', ' et '],
+    introduction:
+      'Bienvenue ! Voici votre première Box, un ordinateur fourni par Nuphos. Elle inclut des crédits d’essai IA gratuits : confiez-moi une petite tâche pour voir ce qu’un Bot sait faire.',
+    trial:
+      'Cette Box est à vous pour l’essayer. Quand vous voudrez continuer, je vous aiderai à connecter votre propre abonnement IA ou à utiliser l’ordinateur sur lequel vous êtes en ce moment.',
+    none: 'Que voulez-vous essayer en premier ?',
+    google: ' Les outils Google se connectent avec votre propre compte Google.',
+    one: (name) =>
+      `Vous avez choisi ${name}. Cliquez sur Connecter ${name} ci-dessous pour essayer une petite tâche avec vos crédits d’essai.`,
+    picked: (names) =>
+      `Vous avez choisi ${names}. Choisissez un outil ci-dessous pour le connecter et essayez une petite tâche avec vos crédits d’essai.`,
+  },
 }
 
 /** The tools that sign in to the member's own Google account rather than a team connector. */

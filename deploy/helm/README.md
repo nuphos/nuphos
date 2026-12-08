@@ -7,7 +7,7 @@ the backend runs as one replica in in-memory mode.
 ## Prerequisites
 
 - Kubernetes 1.27+ with a default StorageClass and an Ingress controller.
-- Three DNS names with TLS: backend, storage and runtime. Presigned file URLs
+- Two DNS names with TLS: backend and storage. Presigned file URLs
   name the storage host, so Desktop and the runtime must reach it directly.
 - Optional: a Resend API key and a sender on a domain verified in Resend, to
   email sign-in codes. Without them email sign-in is off and an operator issues
@@ -22,8 +22,6 @@ backend:
   url: https://api.nuphos.example.com
 storage:
   url: https://storage.nuphos.example.com
-runtime:
-  url: https://runtime.nuphos.example.com
 ingress:
   className: nginx
   annotations:
@@ -35,15 +33,30 @@ ingress:
       hosts:
         - api.nuphos.example.com
         - storage.nuphos.example.com
-        - runtime.nuphos.example.com
 EOF
 helm install nuphos deploy/helm/nuphos -n nuphos --create-namespace -f values.local.yaml
 ```
 
 The install notes print the next steps: sign in from Desktop with
-**Self-hosted? Set API endpoint**, read the runtime console password from the
-Secret, set the runtime's public URL to `wss://<runtime-host>/acp`, pair it with
-your team and sign in to Claude from the console.
+**Self-hosted? Set API endpoint**, then join the runtime to your team (below).
+
+## Join the runtime
+
+The runtime pod starts `nuphos agent --join` and appears under Settings →
+Computers like any server. It listens on no port, so it has no ingress, host name
+or password; it reaches the backend at its in-cluster address. It stays unjoined until you
+give it a join token, created after the first team exists:
+
+```sh
+kubectl -n nuphos exec deploy/nuphos-backend -- \
+  nuphos-admin join-token --team <team-id> --label k8s-runtime
+helm upgrade nuphos deploy/helm/nuphos -n nuphos --reuse-values \
+  --set secrets.runtimeJoinToken=<nbj_...>
+```
+
+Keep the value set. The token is single use and the runtime then keeps its own
+credential on its home volume, but without a token it discards that credential
+and starts unjoined. Sign in to Claude from Settings → Computers.
 
 ## First user and team
 
@@ -101,13 +114,13 @@ does not offer OIDC yet.
 
 ## Secrets
 
-The chart generates the JWT secret, Mongo password, storage secret key, runtime
-password and runtime token encryption key on first install, keeps them on
+The chart generates the JWT secret, Mongo password, storage secret key
+and runtime token encryption key on first install, keeps them on
 upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
 access (`helm template`, Argo CD, Flux with `--dry-run`) regenerate them on every
 render. For those, set `secrets.existingSecret` to a Secret you manage with the
 keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`,
-`RUNTIME_AUTH_KEY`, `RUNTIME_TOKEN_ENCRYPTION_KEY` and, optionally, `RESEND_API_KEY` and `GOOGLE_OAUTH_CLIENT_SECRET`. Keep the Mongo password
+`RUNTIME_TOKEN_ENCRYPTION_KEY` and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY` and `GOOGLE_OAUTH_CLIENT_SECRET`. Keep the Mongo password
 alphanumeric: it is placed in the connection URI as is.
 `RUNTIME_TOKEN_ENCRYPTION_KEY` is base64 of 32 random bytes
 (`openssl rand -base64 32`). It seals the runtime credentials the backend
@@ -115,6 +128,15 @@ stores, so changing it disconnects every runtime. `extraObjects` renders any man
 as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment
 variables and never calls a secrets manager itself.
+
+## Upgrading a console-paired runtime
+
+The runtime no longer serves a console or takes a pairing code, and
+`runtime.url`, its ingress host and `RUNTIME_AUTH_KEY` are gone (remove `runtime.url`
+from your values and the runtime host from `ingress.tls`). After upgrading, the old
+connection stops working: remove the runtime from Settings → Computers and join it
+as described in [Join the runtime](#join-the-runtime). Its home volume and Claude
+login are kept.
 
 ## Upgrading to 0.3.0
 
@@ -135,7 +157,7 @@ With an unverified sender, sign-in codes are not delivered.
 ## Isolation
 
 The runtime executes agent code. Its pod gets no service account token and
-reads only its own password from the Secret, and a NetworkPolicy admits only
+reads only its join token from the Secret, and a NetworkPolicy admits only
 the backend to MongoDB. The policy needs a CNI that enforces NetworkPolicy. For
 stronger separation, set `runtime.enabled=false` and run the runtime on other
 infrastructure, for example with the

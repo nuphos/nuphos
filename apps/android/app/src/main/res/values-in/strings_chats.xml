@@ -26,15 +26,18 @@
     <string name="chats_file_open">Buka %1$s</string>
     <string name="chats_file_save">Simpan %1$s</string>
     <string name="chats_ok">OK</string>
-    <string name="chats_search_bots">Cari Bot</string>
     <string name="chats_bots">Bot</string>
     <string name="chats_bot">Bot</string>
     <string name="chats_new_bot">Bot baru</string>
-    <string name="chats_first_bot_title">Mulai dengan Bot pertama Anda</string>
-    <string name="chats_first_bot_body">Rekan yang akrab untuk pekerjaan berkelanjutan. Beri nama dan ajak tim Anda bergabung.</string>
-    <string name="chats_archive_bot">Arsipkan Bot</string>
+    <string name="chats_empty_title">Belum ada Bot</string>
+    <string name="chats_empty_body">Bot adalah rekan tim yang bisa Anda ajak mengobrol dan serahi pekerjaan. Ketuk + untuk membuat yang pertama.</string>
     <string name="chats_more_actions">Tindakan lainnya</string>
     <string name="chats_is_typing">%1$s sedang mengetik</string>
+    <string name="chats_is_thinking">%1$s sedang berpikir</string>
+    <string name="chats_working_two">%1$s dan %2$s sedang bekerja…</string>
+    <plurals name="chats_working_others">
+        <item quantity="other">%1$s, %2$s, dan %3$d lainnya sedang bekerja…</item>
+    </plurals>
     <string name="chats_unread_posts">ada pesan belum dibaca</string>
     <string name="chats_opening">sedang dibuka</string>
     <string name="chats_untitled_chat">Obrolan tanpa judul</string>
@@ -76,10 +79,8 @@
     <string name="chats_members_add_bot">Tambah Bot</string>
     <string name="chats_members_your_bots">Bot Anda</string>
     <string name="chats_members_add_bot_note">Menambahkan Bot Anda membuat semua orang di sini bisa berbicara dengannya. Apa pun yang perlu persetujuan tetap menunggu Anda di chatnya sendiri.</string>
-    <string name="chats_members_no_bots">Semua Bot Anda sudah ada di sini.</string>
     <string name="chats_members_owner_only">Hanya pemilik yang dapat menambahkan orang.</string>
     <string name="chats_members_you">%1$s (Anda)</string>
-    <string name="chats_members_more">Opsi lain untuk %1$s</string>
     <string name="chats_members_add">Tambahkan %1$s</string>
     <string name="chats_members_leave">Keluar dari chat</string>
     <string name="chats_members_leave_title">Keluar dari “%1$s”?</string>
@@ -94,4 +95,21 @@
     <string name="chats_members_remove_failed">Tidak dapat menghapus</string>
     <string name="chats_members_load_failed">Tidak dapat memuat anggota</string>
     <string name="chats_members_retry">Coba lagi</string>
+    <!-- New Group Chat (#5825), as on iOS. -->
+    <string name="chats_new_group_chat">Obrolan Grup Baru</string>
+    <string name="chats_new_group_name">Nama (opsional)</string>
+    <string name="chats_new_group_name_note">Tanpa nama, obrolan dinamai sesuai orang-orang di dalamnya.</string>
+    <string name="chats_new_group_search">Cari rekan tim dan Bot</string>
+    <string name="chats_new_group_alone_title">Untuk saat ini hanya Anda</string>
+    <string name="chats_new_group_alone_body">Belum ada orang lain di %1$s dan Anda belum punya Bot. Buat obrolan sekarang, lalu tambahkan orang atau Bot nanti dari Anggota.</string>
+    <string name="chats_new_group_failed_title">Tidak dapat membuat obrolan grup</string>
+    <string name="chats_new_group_failed_body">%1$s Tidak ada yang dibuat; nama dan pilihan Anda tetap disimpan, jadi Anda bisa mencoba lagi.</string>
+    <string name="chats_new_group_partial">Beberapa orang atau Bot tidak dapat ditambahkan. Tambahkan dari Anggota.</string>
+    <string name="chats_wake_starting">Memulai komputer…</string>
+    <string name="chats_wake_paused">Dijeda</string>
+    <string name="chats_wake_failed">Tidak dapat membangunkan komputer.</string>
+    <string name="chat_integration_pick_hint">Pilih akun yang terhubung agar tugas ini dapat menggunakannya.</string>
+    <string name="chat_integration_owner_hint">Pemilik tugas dapat memilih kredensial untuk tugas ini.</string>
+    <string name="chat_integration_connect_hint_admin">Akun belum terhubung? Tambahkan di Konektor, lalu kembali ke sini dan pilih.</string>
+    <string name="chat_integration_connect_hint_member">Akun belum terhubung? Minta administrator tim menambahkannya di Konektor, lalu kembali ke sini dan pilih.</string>
 </resources>

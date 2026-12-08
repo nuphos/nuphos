@@ -1,6 +1,9 @@
 import { spawn } from 'node:child_process'
 
-import { RUNTIME_FILE_PROGRAM } from '../../../../backend/src/lib/claude-code-preview/runtime-file-program.ts'
+import {
+  RUNTIME_FILE_OUTPUT_MAX,
+  RUNTIME_FILE_PROGRAM,
+} from '../../../../backend/src/lib/claude-code-preview/runtime-file-program.ts'
 
 import type { LocalRuntimeState } from './controller-types.ts'
 import type { SocketEvent, SocketLike } from './tunnel-client.ts'
@@ -76,7 +79,7 @@ export class LocalFileStream implements SocketLike {
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => {
       output += chunk
-      if (output.length > 750_000) this.close()
+      if (output.length > RUNTIME_FILE_OUTPUT_MAX) this.close()
     })
     child.on('error', () => this.close())
     child.stdin.on('error', () => this.close())

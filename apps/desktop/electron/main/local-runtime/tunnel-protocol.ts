@@ -28,7 +28,8 @@ export type BackendFrame =
     }
   | { t: 'data'; s: string; d: string }
   | { t: 'close'; s: string; reason?: string }
-  | { t: 'ping' }
+  /** `every`: how often the backend pings, which older backends leave out. */
+  | { t: 'ping'; every?: number }
 
 /** Why this computer gave up its last tunnel; the backend never sees that close itself. */
 export type TunnelDrop = {

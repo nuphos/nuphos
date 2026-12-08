@@ -3,17 +3,13 @@
     <string name="shell_close">Cerrar</string>
     <string name="shell_save">Guardar</string>
     <string name="shell_retry">Reintentar</string>
-    <string name="shell_search">Buscar</string>
     <string name="shell_profile">Perfil</string>
     <string name="shell_page_bots">Bots</string>
     <string name="shell_page_inbox">Bandeja de entrada</string>
-    <string name="shell_page_runtimes">Entornos de ejecución</string>
     <string name="shell_page_connectors">Conectores</string>
     <string name="shell_page_unavailable">Página no disponible</string>
     <string name="shell_page_gone">Esta página ya no está disponible en la app móvil.</string>
     <string name="shell_back_to_tasks">Volver a Tareas</string>
-    <string name="shell_expanded">Expandido</string>
-    <string name="shell_collapsed">Contraído</string>
     <string name="shell_inbox_badge">%1$d en la Bandeja de entrada</string>
     <string name="shell_start_new_task">Empezar una tarea nueva</string>
     <string name="shell_choose_workspace">Elige o configura un equipo para empezar.</string>
@@ -29,7 +25,6 @@
     <string name="shell_server_address">Dirección del servidor</string>
     <string name="shell_use_nuphos_cloud">Usar Nuphos Cloud</string>
     <string name="shell_server_save_failed">No se pudo guardar el servidor. Inténtalo de nuevo.</string>
-    <string name="shell_cancel_adding_account">Cancelar la adición de la cuenta</string>
     <string name="shell_retry_sign_in_options">Reintentar opciones de inicio de sesión</string>
     <string name="shell_or">o</string>
     <string name="shell_continue_with">Continuar con %1$s</string>

@@ -5,12 +5,16 @@ import {
   fetchRuntimeQuota,
   normalizeClaudeUsage,
   normalizeCodexUsage,
+  normalizePiUsage,
 } from './runtime-quota'
+import { normalizeAntigravityUsage } from './runtime-quota-antigravity'
+import { normalizeCodebuddyUsage, normalizeCursorUsage } from './runtime-quota-local'
 import {
   parseQuotaReading,
   RUNTIME_QUOTA_SENTINEL,
   RUNTIME_QUOTA_PROBE,
 } from './runtime-quota-probe'
+import { normalizeHermesUsage, normalizeOpenCodeGoUsage } from './runtime-quota-windows'
 import { RuntimeCapabilityError } from './team-openab-runtime'
 
 import type { RuntimeInstance } from './runtime-instances'
@@ -96,6 +100,26 @@ test('normalizes Codex usage windows with relative resets', () => {
   ])
 })
 
+test('an out-of-range Codex reset reads as no reset time', () => {
+  const quota = normalizeCodexUsage(
+    codex,
+    {
+      rate_limit: {
+        primary_window: {
+          used_percent: 10,
+          limit_window_seconds: 18_000,
+          reset_after_seconds: 1e15,
+        },
+      },
+    },
+    fetchedAt,
+  )
+
+  expect(quota.windows).toEqual([
+    { id: 'primary', label: '5-hour', usedPercent: 10, resetsAt: null },
+  ])
+})
+
 test('unrecognized bodies are unavailable rather than thrown', () => {
   expect(normalizeClaudeUsage(claude, 'nope', fetchedAt).available).toBe(false)
   expect(normalizeCodexUsage(codex, { rate_limit: null }, fetchedAt)).toMatchObject({
@@ -158,19 +182,33 @@ test("the agent's own reason is what the user sees", async () => {
 
 test('an agent without a usage API is never probed', async () => {
   const { deps, calls } = probing({ error: 'Sign in required' })
-  const antigravity: RuntimeInstance = {
+  const opencode: RuntimeInstance = {
     ...claude,
-    id: 'agy-1',
-    provider: 'antigravity',
-    label: 'Antigravity',
+    id: 'oc-1',
+    provider: 'opencode',
+    label: 'OpenCode',
   }
 
-  expect(await fetchRuntimeQuota('t', antigravity, Date.now, deps)).toMatchObject({
+  expect(await fetchRuntimeQuota('t', opencode, Date.now, deps)).toMatchObject({
     available: false,
-    reason: 'Antigravity does not report usage',
+    reason: 'OpenCode does not report usage',
   })
   expect(calls()).toBe(0)
 })
+
+test.each(['hermes', 'dsh', 'pi'] as const)(
+  'a hosted %s agent does not report usage and is never probed',
+  async (provider) => {
+    const { deps, calls } = probing({ error: 'Sign in required' })
+    const hosted: RuntimeInstance = { ...claude, id: `${provider}-1`, provider, label: provider }
+
+    expect(await fetchRuntimeQuota('t', hosted, Date.now, deps)).toMatchObject({
+      available: false,
+      reason: expect.stringContaining('does not report usage'),
+    })
+    expect(calls()).toBe(0)
+  },
+)
 
 test("normalizes Grok's billing period", async () => {
   const grok: RuntimeInstance = { ...claude, id: 'grok-1', provider: 'grok', label: 'Grok' }
@@ -224,6 +262,49 @@ test('reads a Grok period with no credit use yet as 0%', async () => {
         resetsAt: '2026-11-24T06:37:43.943694+00:00',
       },
     ],
+  })
+})
+
+test("normalizes Antigravity's usage buckets", async () => {
+  const body = {
+    status: 'SUCCESS',
+    command: {
+      data: {
+        groups: [
+          {
+            buckets: [
+              { id: 'gemini-5h', remaining_fraction: 0.867, reset_time: '2026-09-25T14:51:03Z' },
+              {
+                id: 'gemini-weekly',
+                remaining_fraction: 0.853,
+                reset_time: '2026-09-30T06:16:21Z',
+              },
+            ],
+          },
+          { buckets: [{ id: '3p-5h', reset_time: '2026-09-25T15:00:00Z' }] },
+          { buckets: [{ id: 'future-group', remaining_fraction: 0.5 }] },
+        ],
+      },
+    },
+  }
+
+  expect(normalizeAntigravityUsage(claude, body, '2026-09-25T14:00:00Z')).toMatchObject({
+    available: true,
+    windows: [
+      {
+        id: 'gemini-5h',
+        label: 'Gemini · 5-hour',
+        usedPercent: 13.3,
+        resetsAt: '2026-09-25T14:51:03Z',
+      },
+      { id: 'gemini-weekly', label: 'Gemini · Weekly', usedPercent: 14.7 },
+      { id: '3p-5h', usedPercent: 100, resetsAt: '2026-09-25T15:00:00Z' },
+    ],
+  })
+  expect(
+    normalizeAntigravityUsage(claude, { status: 'ERROR' }, '2026-09-25T14:00:00Z'),
+  ).toMatchObject({
+    available: false,
   })
 })
 
@@ -428,4 +509,189 @@ test('an agent on your own computer keeps its readings in the history like any o
   // No instant to key it by, so nothing is kept rather than a row per poll.
   await fetchRuntimeQuota('t', onOwnComputer(usage), Date.now, { ...deps, record })
   expect(recorded).toEqual(['local-1@2026-09-15T12:00:00.000Z'])
+})
+
+test("normalizes Cursor's billing cycle and CodeBuddy's credits", () => {
+  const cursor = {
+    ...claude,
+    id: 'cursor-1',
+    provider: 'cursor',
+    label: 'Cursor',
+  } as RuntimeInstance
+  const codebuddy = {
+    ...cursor,
+    id: 'cb-1',
+    provider: 'codebuddy',
+    label: 'CodeBuddy',
+  } as RuntimeInstance
+
+  expect(
+    normalizeCursorUsage(
+      cursor,
+      { billingCycleEnd: '1798761600000', planUsage: { totalPercentUsed: 41.54 } },
+      fetchedAt,
+    ),
+  ).toMatchObject({
+    available: true,
+    windows: [{ id: 'period', usedPercent: 41.5, resetsAt: '2027-01-01T00:00:00.000Z' }],
+  })
+  // Nothing used yet: the field is left out, not zero.
+  expect(normalizeCursorUsage(cursor, { planUsage: {} }, fetchedAt).windows[0]?.usedPercent).toBe(0)
+  expect(normalizeCursorUsage(cursor, {}, fetchedAt).available).toBe(false)
+
+  expect(
+    normalizeCodebuddyUsage(
+      codebuddy,
+      {
+        code: 0,
+        data: {
+          SubscriptionPackageName: 'Free',
+          Packages: [
+            { CycleTotalCapacity: '100', CycleRemainCapacity: '60.5', CapacityUnit: 'credits' },
+            { CycleTotalCapacity: '100', CycleRemainCapacity: '100', CapacityUnit: 'credits' },
+          ],
+        },
+      },
+      fetchedAt,
+    ),
+  ).toMatchObject({
+    available: true,
+    plan: 'Free',
+    windows: [{ id: 'period', usedPercent: 19.8, resetsAt: null }],
+  })
+  expect(normalizeCodebuddyUsage(codebuddy, { data: { Packages: [] } }, fetchedAt).available).toBe(
+    false,
+  )
+})
+
+test('Cursor and CodeBuddy are read on the computer only, never probed in the cloud', async () => {
+  const hosted = {
+    ...claude,
+    id: 'cursor-2',
+    provider: 'cursor',
+    label: 'Cursor',
+  } as RuntimeInstance
+  const { deps, calls } = probing({ usage: {} })
+
+  expect(await fetchRuntimeQuota('t', hosted, frozen, deps)).toMatchObject({
+    available: false,
+    reason: 'Cursor does not report usage',
+  })
+  expect(calls()).toBe(0)
+})
+
+const packages = (remain: unknown) => ({
+  data: { Packages: [{ CycleTotalCapacity: '100', CycleRemainCapacity: remain }] },
+})
+
+test('a reading that cannot be trusted is unavailable, never a made-up zero', () => {
+  const cursor = {
+    ...claude,
+    id: 'cursor-3',
+    provider: 'cursor',
+    label: 'Cursor',
+  } as RuntimeInstance
+  const codebuddy = {
+    ...cursor,
+    id: 'cb-3',
+    provider: 'codebuddy',
+    label: 'CodeBuddy',
+  } as RuntimeInstance
+
+  for (const remain of [undefined, null, '--', '', '-5'])
+    expect(normalizeCodebuddyUsage(codebuddy, packages(remain), fetchedAt).available).toBe(false)
+  // Rollover: more left than granted reads as nothing used.
+  expect(
+    normalizeCodebuddyUsage(codebuddy, packages('150'), fetchedAt).windows[0]?.usedPercent,
+  ).toBe(0)
+
+  // A cycle end Date cannot hold is no reset, and does not throw.
+  expect(
+    normalizeCursorUsage(
+      cursor,
+      { billingCycleEnd: '99999999999999999', planUsage: { totalPercentUsed: 10 } },
+      fetchedAt,
+    ).windows[0]?.resetsAt,
+  ).toBeNull()
+})
+
+test('normalizes the windows Hermes reports, one series per provider and label', () => {
+  const hermes: RuntimeInstance = { ...claude, id: 'h-1', provider: 'hermes', label: 'Hermes' }
+
+  expect(
+    normalizeHermesUsage(
+      hermes,
+      {
+        provider: 'openai-codex',
+        plan: 'Plus',
+        windows: [
+          { label: 'Session', used_percent: 37, resets_at: '2026-09-15T14:30:00+00:00' },
+          { label: 'Weekly', used_percent: 120, resets_at: null },
+        ],
+      },
+      fetchedAt,
+    ),
+  ).toMatchObject({
+    available: true,
+    plan: 'Plus',
+    windows: [
+      { id: 'openai-codex-session', usedPercent: 37, resetsAt: '2026-09-15T14:30:00+00:00' },
+      { id: 'openai-codex-weekly', usedPercent: 100, resetsAt: null },
+    ],
+  })
+  expect(
+    normalizeHermesUsage(
+      hermes,
+      {
+        windows: [
+          { label: 'Weekly', used_percent: null },
+          { label: 'Daily', used_percent: 5 },
+        ],
+      },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'daily', usedPercent: 5 }])
+  expect(normalizeHermesUsage(hermes, { windows: [] }, fetchedAt).available).toBe(false)
+  expect(normalizeHermesUsage(hermes, 'nope', fetchedAt).available).toBe(false)
+})
+
+test('normalizes the OpenCode Go windows DeepSeek Harness reports', () => {
+  const dsh: RuntimeInstance = { ...claude, id: 'd-1', provider: 'dsh', label: 'DSH' }
+
+  expect(
+    normalizeOpenCodeGoUsage(
+      dsh,
+      {
+        usage: {
+          rolling: { status: 'ok', percent: 3, resetsAt: '2026-09-16T21:44:55.176Z' },
+          monthly: { status: 'ok', percent: 2, resetsAt: '2026-10-13T02:13:38.176Z' },
+        },
+      },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([
+    { id: 'rolling', label: 'Rolling window', usedPercent: 3 },
+    { id: 'monthly', label: 'Monthly', usedPercent: 2 },
+  ])
+  expect(normalizeOpenCodeGoUsage(dsh, { type: 'error' }, fetchedAt).available).toBe(false)
+})
+
+test('Pi reports the usage of the subscription it is signed in to', () => {
+  const pi: RuntimeInstance = { ...claude, id: 'pi-1', provider: 'pi', label: 'Pi' }
+
+  expect(
+    normalizePiUsage(
+      pi,
+      { via: 'anthropic', usage: { seven_day: { utilization: 12, resets_at: null } } },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'seven_day', usedPercent: 12 }])
+  expect(
+    normalizePiUsage(
+      pi,
+      { via: 'openai-codex', usage: { rate_limit: { primary_window: { used_percent: 5 } } } },
+      fetchedAt,
+    ).windows,
+  ).toMatchObject([{ id: 'primary', usedPercent: 5 }])
+  expect(normalizePiUsage(pi, { via: 'xai', usage: {} }, fetchedAt).available).toBe(false)
 })

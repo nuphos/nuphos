@@ -101,6 +101,7 @@ export type {
   AgentEventDoc,
   AgentMessage,
   AgentMessageFeedback,
+  AgentMessageReaction,
   BackgroundWorkLoss,
 } from './db/shared'
 export type {

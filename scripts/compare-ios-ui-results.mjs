@@ -1,7 +1,7 @@
 // Compares a pull request's iOS UI test results with main's latest nightly run, both as written by
 // `xcrun xcresulttool get test-results tests`. A new failure is a test that fails on the pull
 // request and passed on main, or that the pull request adds; only those fail it.
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 /** Each test case's result, by its identifier (`Suite/testName()`). */
@@ -22,8 +22,15 @@ export function addedTests(diff) {
   return new Set([...diff.matchAll(/^\+(?!\+\+).*\bfunc (test\w+)\(/gm)].map((match) => match[1]))
 }
 
-/** `added`: the test functions (`testName`) this pull request's own diff adds. */
-export function compare(branch, main, added = new Set()) {
+/** The test functions (`testName`) Swift sources define. */
+export function definedTests(source) {
+  return new Set([...source.matchAll(/\bfunc (test\w+)\(/g)].map((match) => match[1]))
+}
+
+const testName = (test) => test.split('/').at(-1).replace(/\(\)$/, '')
+
+/** `added`: tests the pull request's own diff adds. `defined`: tests its checkout has, if known. */
+export function compare(branch, main, added = new Set(), defined) {
   const newFailures = []
   const stillFailing = []
   const fixed = []
@@ -36,15 +43,16 @@ export function compare(branch, main, added = new Set()) {
     if (result !== 'Failed') continue
     if (before === 'Failed') stillFailing.push(test)
     // Main has no such test: the branch's if it adds it, else taken from main after the nightly.
-    else if (before === undefined && !added.has(test.split('/').at(-1).replace(/\(\)$/, '')))
-      notOnMain.push(test)
+    else if (before === undefined && !added.has(testName(test))) notOnMain.push(test)
     else newFailures.push(test)
   }
   // Fewer tests than main means the run stopped partway, as when the app crashes: a test that
-  // passed on main and never ran here counts as failing. A renamed test keeps the count.
+  // passed on main and never ran here counts as failing. A renamed test keeps the count, and a test
+  // added to main after this checkout's merge ref is not in it.
   if (branch.size < main.size) {
     for (const [test, before] of main)
-      if (before === 'Passed' && !branch.has(test)) newFailures.push(`${test} (did not run)`)
+      if (before === 'Passed' && !branch.has(test) && (!defined || defined.has(testName(test))))
+        newFailures.push(`${test} (did not run)`)
   }
 
   return {
@@ -79,7 +87,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const main = results(JSON.parse(readFileSync(mainFile, 'utf8')))
   // The pull request's own diff: a test it took from main is not in it.
   const added = addedTests(readFileSync(process.env.PR_DIFF, 'utf8'))
-  const outcome = compare(branch, main, added)
+  const tests = new URL('../apps/ios/UITests/', import.meta.url)
+  const defined = definedTests(
+    readdirSync(tests, { recursive: true })
+      .filter((file) => file.endsWith('.swift'))
+      .map((file) => readFileSync(new URL(file, tests), 'utf8'))
+      .join('\n'),
+  )
+  const outcome = compare(branch, main, added, defined)
   const text = summary(outcome, branch.size)
 
   console.log(text)

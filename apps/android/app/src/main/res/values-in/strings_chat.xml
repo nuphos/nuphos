@@ -94,6 +94,8 @@
     <string name="chat_share_task">Bagikan tugas</string>
     <string name="chat_share_copied">Disalin</string>
     <string name="chat_share_copy_link">Salin tautan</string>
+    <string name="chat_menu_copy_task_id">Salin ID tugas</string>
+    <string name="chat_menu_copy_bot_id">Salin ID Bot</string>
     <string name="chat_share_link">Bagikan tautan</string>
     <string name="chat_share_retry">Coba bagikan lagi</string>
     <string name="chat_share_general_access">Akses umum</string>
@@ -144,9 +146,6 @@
     <string name="chat_upload_remove">Hapus pesan lampiran</string>
     <string name="chat_read_only_task">Tugas hanya-baca</string>
     <string name="chat_computers_and_runtimes">Komputer dan runtime</string>
-    <string name="chat_always_allow_title">Selalu izinkan</string>
-    <string name="chat_always_allow_body">Perintah yang cocok dengan deskripsi ini akan berjalan tanpa bertanya.</string>
-    <string name="chat_allow">Izinkan</string>
     <string name="chat_agent_fallback_title">Tugas</string>
     <string name="chat_memory_updated">Memori diperbarui</string>
     <string name="chat_reasoning_thinking">Berpikir…</string>
@@ -159,6 +158,15 @@
     <string name="chat_tool_auto_prior_grant">Diotorisasi otomatis: sudah disetujui sebelumnya.</string>
     <string name="chat_authorization_required_reason">Perlu otorisasi — %1$s</string>
     <string name="chat_authorization_required">Perlu otorisasi</string>
+    <string name="chat_reasoning_thinking_seconds">Berpikir %1$d dtk</string>
+    <string name="chat_reasoning_thought_seconds">Berpikir selama %1$d dtk</string>
+    <string name="chat_tool_preparing">Menyiapkan tool…</string>
+    <string name="chat_tool_preparing_command">Menyiapkan perintah…</string>
+    <string name="chat_tool_you_declined">Anda menolak perintah ini.</string>
+    <string name="chat_approval_waiting_newer">Menunggu permintaan yang lebih baru.</string>
+    <string name="chat_tool_auto_rule">Diotorisasi otomatis oleh aturan: %1$s</string>
+    <string name="chat_tool_auto_judge">Diotorisasi otomatis: %1$s</string>
+    <string name="chat_tool_judged_safe">dinilai aman</string>
     <string name="chat_show_less">Tampilkan lebih sedikit</string>
     <string name="chat_show_more">Tampilkan lebih banyak</string>
     <string name="chat_collapse">Ciutkan</string>
@@ -178,18 +186,19 @@
     <plurals name="chat_tool_run_calls">
         <item quantity="other">· %1$d panggilan</item>
     </plurals>
-    <plurals name="chat_tool_run_calls_authorization">
-        <item quantity="other">· %1$d panggilan · Perlu otorisasi</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_failed">
-        <item quantity="other">· %1$d panggilan · Gagal</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_running">
-        <item quantity="other">· %1$d panggilan · Berjalan</item>
-    </plurals>
     <string name="chat_work_duration">Bekerja selama %1$s</string>
     <string name="chat_work">Selesai bekerja</string>
     <string name="tool_card_open">Buka</string>
+    <string name="settings_changed">Pengaturan diubah</string>
+    <string name="settings_changed_name">Nama</string>
+    <string name="settings_changed_avatar">Avatar</string>
+    <string name="settings_changed_instructions">Instruksi</string>
+    <string name="settings_changed_show">Tampilkan perubahan</string>
+    <string name="settings_changed_hide">Sembunyikan perubahan</string>
+    <string name="settings_changed_added">Ditambahkan</string>
+    <string name="settings_changed_removed">Dihapus</string>
+    <string name="settings_changed_custom">Kustom</string>
+    <string name="settings_changed_empty">Kosong</string>
     <string name="tool_card_document">Dokumen</string>
     <string name="tool_card_code">Kode</string>
     <string name="chat_share_access_invited">Hanya orang yang diundang</string>

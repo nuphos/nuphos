@@ -1,4 +1,9 @@
-import { useContext } from 'react'
+import { useContext, useEffect } from 'react'
+
+import {
+  connectPersonalCredential,
+  PERSONAL_CREDENTIALS_CHANGED,
+} from '../../../views/settings/personalCredentials'
 
 import { WhyNotOpen } from './ChoiceCard'
 import { ConnectCardContext } from './connectCardContext'
@@ -13,7 +18,8 @@ import type { PersonalCredentialProvider } from '../../../types'
 /**
  * The Connect card of a question naming the member's own credentials: only
  * selecting one in this conversation answers it, never a team binding. One not
- * connected yet is connected in Connectors, not here.
+ * connected yet signs in here first; once the sign-in lands, the options reload
+ * and it is ready to use.
  */
 export function PersonalConnectCard({
   toolCallId,
@@ -31,6 +37,15 @@ export function PersonalConnectCard({
 }) {
   const credentials = useContext(ConnectCardContext)?.credentials
   const interactive = Boolean(credentials && teamId) && state === 'open'
+  const reload = credentials?.onOpen
+
+  // A Bot chat or Inbox card has no picker to reload its options, so the sign-in does.
+  useEffect(() => {
+    if (!reload) return
+    window.addEventListener(PERSONAL_CREDENTIALS_CHANGED, reload)
+
+    return () => window.removeEventListener(PERSONAL_CREDENTIALS_CHANGED, reload)
+  }, [reload])
   const statusOf = (provider: PersonalCredentialProvider): ConnectRowStatus =>
     credentials
       ? personalConnectStatus(provider, credentials.value, credentials.options.personalCredentials)
@@ -52,7 +67,8 @@ export function PersonalConnectCard({
               key={provider}
               provider={provider}
               status={status}
-              interactive={interactive && status !== 'idle'}
+              interactive={interactive}
+              onConnect={() => void connectPersonalCredential(provider, teamId)}
               onUse={() =>
                 credentials?.onChange(setPersonalOnly(credentials.value, provider, true))
               }

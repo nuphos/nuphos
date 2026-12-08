@@ -221,6 +221,16 @@ describe('nuphos_ask with a Bot’s agent token', () => {
     })
     finishRun()
   })
+
+  test('a token bound to a Bot starts its run under the person’s run token, not the token itself', async () => {
+    const principal = { id: 'bot-1', kind: 'agent', teamId: 't1', botSessionId: 'b1', name: 'Bot' }
+    const bound = { userId: ME, cliToken: { principal, token: 'nup_bound' } } as never
+
+    await nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, bound)
+
+    expect(runs[0]!.nuphosToken).not.toBe('nup_bound')
+    finishRun()
+  })
 })
 
 describe('nuphos_ask wait', () => {

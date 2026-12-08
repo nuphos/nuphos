@@ -8,8 +8,10 @@ import { cssDurationMs } from '../lib/motion'
 
 import { useModalFocus } from './modalFocus'
 import { ModalScrollFade } from './modalScroll'
+import { useModalEscape } from './useModalEscape'
 import { useModalScroll } from './useModalScroll'
 
+import type { Layer } from '../lib/layers'
 import type { ReactNode } from 'react'
 
 type Props = {
@@ -59,7 +61,18 @@ type Props = {
   scrollResetKey?: string
   /** Keep the title for screen readers only, when the body already shows it as a heading. */
   titleHidden?: boolean
+  /**
+   * The z-index layer (lib/layers.ts). Dialogs share `modal`, where the one
+   * opened last is on top. Only the step-up prompt, which an action inside any
+   * dialog can ask for, goes above them all on `stepUp`.
+   */
+  layer?: ModalLayer
 }
+
+type ModalLayer = Extract<Layer, 'modal' | 'stepUp'>
+
+// Literal class names, so Tailwind generates them.
+const LAYER_CLASS: Record<ModalLayer, string> = { modal: 'z-modal', stepUp: 'z-step-up' }
 
 export function Modal({
   open,
@@ -81,6 +94,7 @@ export function Modal({
   headerInset = 'default',
   titleHidden = false,
   scrollResetKey,
+  layer = 'modal',
 }: Props) {
   const isLight = surface === 'light'
   const isPrompt = appearance === 'prompt'
@@ -123,30 +137,16 @@ export function Modal({
     return () => clearTimeout(timer)
   }, [open])
 
-  useEffect(() => {
-    if (!open || !onClose) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return
-      // A modal opened over this one (a bind dialog, a confirm over Connectors) takes Escape for
-      // itself; only the topmost layer closes. Toasts are non-modal alert dialogs and don't count.
-      const dialogs = document.querySelectorAll(
-        '[role="dialog"][aria-modal="true"], [role="alertdialog"]:not([aria-modal="false"])',
-      )
-      const topmost = dialogs.item(dialogs.length - 1) as Element | null
-
-      if (topmost && panelRef.current && topmost !== panelRef.current) return
-      onClose?.()
-    }
-    document.addEventListener('keydown', onKey)
-
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose, panelRef])
+  useModalEscape(open, onClose, panelRef)
 
   if (!mounted) return null
 
   return createPortal(
     <div
-      className="titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center"
+      className={clsx(
+        'titlebar-no-drag fixed inset-0 flex items-center justify-center',
+        LAYER_CLASS[layer],
+      )}
       // Electron drag regions punch through normal z-index. Keep the whole
       // portal explicitly no-drag so a tall modal never lands its close button
       // over the app titlebar's drag hit-area.

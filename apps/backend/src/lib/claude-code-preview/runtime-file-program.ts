@@ -1,11 +1,13 @@
 // Fixed program shared by the cloud job and Desktop's local file stream.
 // Request data is JSON, never interpolated into executable code or a shell.
-export const RUNTIME_FILE_LIMIT = 512 * 1024
+// A file is printed as base64 in JSON, so this stays well inside the 1 MiB of output a runtime job may print.
+export const RUNTIME_FILE_LIMIT = 750 * 1024
+export const RUNTIME_FILE_OUTPUT_MAX = 1024 * 1024
 export const RUNTIME_FILE_PROGRAM = String.raw`
 const fs = await import('node:fs/promises');
 const path = await import('node:path');
 const constants = (await import('node:fs')).constants;
-const limit = 512 * 1024;
+const limit = ${RUNTIME_FILE_LIMIT};
 let handle;
 try {
   const input = process.argv[2]

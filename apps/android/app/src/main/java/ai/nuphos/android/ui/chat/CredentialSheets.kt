@@ -29,6 +29,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Switch
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,9 +73,13 @@ fun CredentialPickerSheet(
     // and rebound since launch must not be offered under its old id. The cached
     // catalog stays visible while this refresh is in flight or if it fails.
     LaunchedEffect(store, store.workspaceRevision) { store.loadCredentialOptions(force = true) }
+    // An integration question picks one credential to connect: no All there, as on iOS (#6101).
+    val allSwitches = providers == null
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
         if (computersOnly) {
             val allSelected = catalog?.let(selection::containsAllComputers) == true
+            // All has nothing to pick: the list and Select all show once the switch is off.
+            val listHidden = allSwitches && selection.allDevices
             val actionFontScale = maxOf(androidx.compose.ui.platform.LocalDensity.current.fontScale,
                 androidx.compose.ui.platform.LocalConfiguration.current.fontScale)
             val compactActions = actionFontScale >= 1.5f
@@ -88,11 +93,13 @@ fun CredentialPickerSheet(
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("credential-picker-title")) },
                 navigationIcon = {
-                    if (compactActions) androidx.compose.material3.IconButton(onClick = bulkAction,
-                        enabled = catalog != null && !catalog.isEmpty, modifier = Modifier.testTag("computer-picker-bulk")) {
-                        Icon(if (allSelected) Icons.Outlined.ClearAll else Icons.Outlined.SelectAll, bulkLabel)
-                    } else TextButton(onClick = bulkAction, enabled = catalog != null && !catalog.isEmpty,
-                        modifier = Modifier.testTag("computer-picker-bulk")) { Text(bulkLabel, maxLines = 1) }
+                    if (!listHidden) {
+                        if (compactActions) androidx.compose.material3.IconButton(onClick = bulkAction,
+                            enabled = catalog != null && !catalog.isEmpty, modifier = Modifier.testTag("computer-picker-bulk")) {
+                            Icon(if (allSelected) Icons.Outlined.ClearAll else Icons.Outlined.SelectAll, bulkLabel)
+                        } else TextButton(onClick = bulkAction, enabled = catalog != null && !catalog.isEmpty,
+                            modifier = Modifier.testTag("computer-picker-bulk")) { Text(bulkLabel, maxLines = 1) }
+                    }
                 },
                 actions = {
                     if (compactActions) androidx.compose.material3.IconButton(onClick = onConfirm ?: onDismiss,
@@ -128,7 +135,12 @@ fun CredentialPickerSheet(
             catalog == null -> Text(if (computersOnly) stringResource(R.string.composer_loading_computers) else stringResource(R.string.composer_loading_iam), modifier = Modifier.padding(24.dp))
             catalog.isEmpty -> Text(if (computersOnly) stringResource(R.string.composer_no_computers) else stringResource(R.string.composer_no_computers_or_iam), modifier = Modifier.padding(24.dp))
             else -> LazyColumn {
+                if (allSwitches) item { AllSwitch(devices = computersOnly, selection, catalog, onSelectionChange, card = computersOnly) }
                 catalog.sections.forEach { section ->
+                    val devices = section.provider.optionsKey == "devices"
+                    val hidden = allSwitches && selection.isAll(devices)
+                    // A hidden credential section goes whole; the IAM sheet's computers keep their own switch.
+                    if (hidden && !(devices && !computersOnly)) return@forEach
                     val rows = section.items.filter { !it.unavailable || selection.contains(it) }
                     if (rows.isEmpty()) return@forEach
                     item {
@@ -140,7 +152,7 @@ fun CredentialPickerSheet(
                                 "personalCredentials" -> stringResource(R.string.storetext_credentials_personal)
                                 else -> section.provider.title
                             }, style = MaterialTheme.typography.titleSmall, color = if (computersOnly) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-                            if (!computersOnly && section.provider.optionsKey == "devices") {
+                            if (!computersOnly && devices && !hidden) {
                                 val allSelected = selection.containsAllComputers(catalog)
                                 TextButton(onClick = {
                                     onSelectionChange(if (allSelected) selection.clearComputers() else selection.selectAllComputers(catalog))
@@ -150,8 +162,9 @@ fun CredentialPickerSheet(
                     }
                     if (!computersOnly && section.provider.optionsKey == "devices") {
                         item { Text(stringResource(R.string.composer_allow_computers), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall) }
+                        if (allSwitches) item { AllSwitch(devices = true, selection, catalog, onSelectionChange) }
                     }
-                    itemsIndexed(rows, key = { _, item -> item.id }) { index, item ->
+                    if (!hidden) itemsIndexed(rows, key = { _, item -> item.id }) { index, item ->
                         if (computersOnly) {
                             Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                 color = MaterialTheme.colorScheme.surface,
@@ -169,6 +182,31 @@ fun CredentialPickerSheet(
                 }
             }
         }
+    }
+}
+
+/** The All switch, as iOS `CredentialPickerSheet.allSwitch` (#6101): ones added later included. */
+@Composable
+private fun AllSwitch(devices: Boolean, selection: CredentialSelection, catalog: CredentialCatalog,
+    onSelectionChange: (CredentialSelection) -> Unit, card: Boolean = false) {
+    val on = selection.isAll(devices)
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        Surface(Modifier.fillMaxWidth().padding(horizontal = if (card) 16.dp else 0.dp),
+            color = if (card) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
+            shape = RoundedCornerShape(if (card) 16.dp else 0.dp)) {
+            Row(Modifier.fillMaxWidth()
+                .toggleable(value = on, role = Role.Switch) { onSelectionChange(selection.setAll(it, catalog, devices)) }
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag(if (devices) "all-computers-switch" else "all-credentials-switch"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(if (devices) R.string.composer_all_computers else R.string.composer_all_credentials),
+                    style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = on, onCheckedChange = null)
+            }
+        }
+        Text(stringResource(if (devices) R.string.composer_all_computers_footer else R.string.composer_all_credentials_footer),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = if (card) 32.dp else 16.dp, vertical = 4.dp))
     }
 }
 

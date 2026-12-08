@@ -23,7 +23,6 @@
     <string name="agent_watch_failed">Watch update failed</string>
     <string name="agent_refresh_failed">Could not refresh tasks. Showing last loaded history.</string>
     <string name="agent_retry_history">Retry history</string>
-    <string name="agent_no_search_matches">No tasks match your search.</string>
     <string name="agent_start_task_beside">Start a task in the pane beside this list.</string>
     <string name="agent_load_more_tasks">Load more tasks</string>
     <string name="agent_load_more">Load more</string>
@@ -95,6 +94,7 @@
     <string name="agent_selected_runtime_named">Selected %1$s</string>
     <string name="agent_use_runtime_named">Use %1$s</string>
     <string name="agent_computer_offline">Computer offline</string>
+    <string name="agent_signed_out">Signed out</string>
     <string name="agent_sign_in_required">Sign in required</string>
     <string name="agent_details_for">Details for %1$s</string>
     <string name="agent_selected_runtime">Selected runtime</string>
@@ -110,6 +110,7 @@
     <string name="agent_limit_reached">Limit reached</string>
     <string name="agent_percent_left">%1$s%% left</string>
     <string name="agent_window_percent_left">%1$s: %2$s%% left</string>
+    <string name="agent_window_limit_reached">%1$s: Limit reached</string>
     <string name="agent_resets_in_minutes">resets in %1$dm</string>
     <string name="agent_resets_in_hours">resets in %1$dh %2$dm</string>
     <string name="agent_resets_in_days">resets in %1$dd %2$dh</string>

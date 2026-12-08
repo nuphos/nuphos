@@ -630,7 +630,7 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-details-entry").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-details-runtime").assertHasClickAction()
-        // The runtime's full name wraps rather than being cut short, even at 320 dp.
+        // Its value keeps to one line, as on iOS; the full name is still what it says.
         compose.onNodeWithText("Claude Code · Fixture Box").assertIsDisplayed()
         captureComposer("bot-details-android-owner")
         compose.onNodeWithTag("bot-details-model").performClick()
@@ -647,7 +647,8 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-details-runtime").assertHasNoClickAction()
         compose.onNodeWithText("Claude Code · Fixture Box").assertIsDisplayed()
-        compose.onNodeWithText("Only the owner can change model settings.").assertIsDisplayed()
+        // As on iOS, the read-only rows carry no note of their own.
+        compose.onNodeWithText("Only the owner can change model settings.").assertDoesNotExist()
         captureComposer("bot-details-android-member")
     }
 

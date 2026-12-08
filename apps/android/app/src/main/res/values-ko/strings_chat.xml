@@ -94,6 +94,8 @@
     <string name="chat_share_task">작업 공유</string>
     <string name="chat_share_copied">복사됨</string>
     <string name="chat_share_copy_link">링크 복사</string>
+    <string name="chat_menu_copy_task_id">태스크 ID 복사</string>
+    <string name="chat_menu_copy_bot_id">봇 ID 복사</string>
     <string name="chat_share_link">링크 공유</string>
     <string name="chat_share_retry">공유 다시 시도</string>
     <string name="chat_share_general_access">일반 액세스</string>
@@ -144,9 +146,6 @@
     <string name="chat_upload_remove">첨부 파일 메시지 제거</string>
     <string name="chat_read_only_task">읽기 전용 작업</string>
     <string name="chat_computers_and_runtimes">컴퓨터 및 런타임</string>
-    <string name="chat_always_allow_title">항상 허용</string>
-    <string name="chat_always_allow_body">이 설명과 일치하는 명령은 묻지 않고 실행됩니다.</string>
-    <string name="chat_allow">허용</string>
     <string name="chat_agent_fallback_title">작업</string>
     <string name="chat_memory_updated">메모리 업데이트됨</string>
     <string name="chat_reasoning_thinking">생각 중…</string>
@@ -159,6 +158,15 @@
     <string name="chat_tool_auto_prior_grant">자동 승인됨: 이전에 승인함</string>
     <string name="chat_authorization_required_reason">승인 필요 — %1$s</string>
     <string name="chat_authorization_required">승인 필요</string>
+    <string name="chat_reasoning_thinking_seconds">생각 중 %1$d초</string>
+    <string name="chat_reasoning_thought_seconds">%1$d초 동안 생각함</string>
+    <string name="chat_tool_preparing">도구 준비 중…</string>
+    <string name="chat_tool_preparing_command">명령 준비 중…</string>
+    <string name="chat_tool_you_declined">이 명령을 거부했습니다.</string>
+    <string name="chat_approval_waiting_newer">더 최근 요청을 기다리는 중입니다.</string>
+    <string name="chat_tool_auto_rule">규칙에 따라 자동 승인됨: %1$s</string>
+    <string name="chat_tool_auto_judge">자동 승인됨: %1$s</string>
+    <string name="chat_tool_judged_safe">안전하다고 판단됨</string>
     <string name="chat_show_less">간략히 보기</string>
     <string name="chat_show_more">더 보기</string>
     <string name="chat_collapse">접기</string>
@@ -178,18 +186,19 @@
     <plurals name="chat_tool_run_calls">
         <item quantity="other">· 호출 %1$d회</item>
     </plurals>
-    <plurals name="chat_tool_run_calls_authorization">
-        <item quantity="other">· 호출 %1$d회 · 승인 필요</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_failed">
-        <item quantity="other">· 호출 %1$d회 · 실패</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_running">
-        <item quantity="other">· 호출 %1$d회 · 실행 중</item>
-    </plurals>
     <string name="chat_work_duration">%1$s 동안 작업함</string>
     <string name="chat_work">작업 완료</string>
     <string name="tool_card_open">열기</string>
+    <string name="settings_changed">설정 변경됨</string>
+    <string name="settings_changed_name">이름</string>
+    <string name="settings_changed_avatar">아바타</string>
+    <string name="settings_changed_instructions">지침</string>
+    <string name="settings_changed_show">변경 사항 보기</string>
+    <string name="settings_changed_hide">변경 사항 숨기기</string>
+    <string name="settings_changed_added">추가됨</string>
+    <string name="settings_changed_removed">삭제됨</string>
+    <string name="settings_changed_custom">사용자 지정</string>
+    <string name="settings_changed_empty">비어 있음</string>
     <string name="tool_card_document">문서</string>
     <string name="tool_card_code">코드</string>
     <string name="chat_share_access_invited">초대된 사용자만</string>

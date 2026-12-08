@@ -1,0 +1,6 @@
+<resources>
+    <string name="box_delete">Supprimer l’ordinateur</string>
+    <string name="box_delete_named">Supprimer %1$s ?</string>
+    <string name="box_delete_failed">Impossible de supprimer l’ordinateur</string>
+    <string name="box_delete_body">Cela supprime définitivement l’ordinateur, ses fichiers et les connexions de ses environnements d’exécution, et arrête les tâches qui s’y exécutent. L’historique de vos tâches reste dans Nuphos.</string>
+</resources>

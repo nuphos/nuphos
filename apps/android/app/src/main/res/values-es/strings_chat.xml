@@ -94,6 +94,8 @@
     <string name="chat_share_task">Compartir tarea</string>
     <string name="chat_share_copied">Copiado</string>
     <string name="chat_share_copy_link">Copiar enlace</string>
+    <string name="chat_menu_copy_task_id">Copiar ID de la tarea</string>
+    <string name="chat_menu_copy_bot_id">Copiar ID del bot</string>
     <string name="chat_share_link">Compartir enlace</string>
     <string name="chat_share_retry">Reintentar compartir</string>
     <string name="chat_share_general_access">Acceso general</string>
@@ -146,9 +148,6 @@
     <string name="chat_upload_remove">Quitar mensaje con adjuntos</string>
     <string name="chat_read_only_task">Tarea de solo lectura</string>
     <string name="chat_computers_and_runtimes">Computadoras y entornos de ejecución</string>
-    <string name="chat_always_allow_title">Permitir siempre</string>
-    <string name="chat_always_allow_body">Los comandos que coincidan con esta descripción se ejecutarán sin preguntar.</string>
-    <string name="chat_allow">Permitir</string>
     <string name="chat_agent_fallback_title">Tarea</string>
     <string name="chat_memory_updated">Memoria actualizada</string>
     <string name="chat_reasoning_thinking">Pensando…</string>
@@ -161,6 +160,15 @@
     <string name="chat_tool_auto_prior_grant">Autorizado automáticamente: aprobado anteriormente.</string>
     <string name="chat_authorization_required_reason">Se requiere autorización: %1$s</string>
     <string name="chat_authorization_required">Se requiere autorización</string>
+    <string name="chat_reasoning_thinking_seconds">Pensando %1$d s</string>
+    <string name="chat_reasoning_thought_seconds">Pensó durante %1$d s</string>
+    <string name="chat_tool_preparing">Preparando herramienta…</string>
+    <string name="chat_tool_preparing_command">Preparando comando…</string>
+    <string name="chat_tool_you_declined">Rechazaste este comando.</string>
+    <string name="chat_approval_waiting_newer">Esperando una solicitud más reciente.</string>
+    <string name="chat_tool_auto_rule">Autorizado automáticamente por la regla: %1$s</string>
+    <string name="chat_tool_auto_judge">Autorizado automáticamente: %1$s</string>
+    <string name="chat_tool_judged_safe">considerado seguro</string>
     <string name="chat_show_less">Mostrar menos</string>
     <string name="chat_show_more">Mostrar más</string>
     <string name="chat_collapse">Contraer</string>
@@ -182,21 +190,19 @@
         <item quantity="one">· %1$d llamada</item>
         <item quantity="other">· %1$d llamadas</item>
     </plurals>
-    <plurals name="chat_tool_run_calls_authorization">
-        <item quantity="one">· %1$d llamada · Se requiere autorización</item>
-        <item quantity="other">· %1$d llamadas · Se requiere autorización</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_failed">
-        <item quantity="one">· %1$d llamada · Error</item>
-        <item quantity="other">· %1$d llamadas · Error</item>
-    </plurals>
-    <plurals name="chat_tool_run_calls_running">
-        <item quantity="one">· %1$d llamada · En curso</item>
-        <item quantity="other">· %1$d llamadas · En curso</item>
-    </plurals>
     <string name="chat_work_duration">Trabajó durante %1$s</string>
     <string name="chat_work">Trabajó</string>
     <string name="tool_card_open">Abrir</string>
+    <string name="settings_changed">Ajustes cambiados</string>
+    <string name="settings_changed_name">Nombre</string>
+    <string name="settings_changed_avatar">Avatar</string>
+    <string name="settings_changed_instructions">Instrucciones</string>
+    <string name="settings_changed_show">Mostrar cambios</string>
+    <string name="settings_changed_hide">Ocultar cambios</string>
+    <string name="settings_changed_added">Añadido</string>
+    <string name="settings_changed_removed">Eliminado</string>
+    <string name="settings_changed_custom">Personalizado</string>
+    <string name="settings_changed_empty">Vacío</string>
     <string name="tool_card_document">Documento</string>
     <string name="tool_card_code">Código</string>
     <string name="chat_share_access_invited">Solo las personas invitadas</string>
