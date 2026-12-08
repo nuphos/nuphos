@@ -142,7 +142,6 @@
     <string name="chat_upload_cancel">Cancel upload</string>
     <string name="chat_upload_retry">Retry attachment message</string>
     <string name="chat_upload_remove">Remove attachment message</string>
-    <string name="chat_read_only_task">Read-only task</string>
     <string name="chat_computers_and_runtimes">Computers and runtimes</string>
     <string name="chat_agent_fallback_title">Task</string>
     <string name="chat_memory_updated">Memory updated</string>
@@ -165,6 +164,7 @@
     <string name="chat_tool_auto_rule">Auto-authorized by rule: %1$s</string>
     <string name="chat_tool_auto_judge">Auto-authorized: %1$s</string>
     <string name="chat_tool_judged_safe">judged safe</string>
+    <string name="chat_load_failed_title">Couldn’t load this task</string>
     <string name="chat_show_less">Show less</string>
     <string name="chat_show_more">Show more</string>
     <string name="chat_collapse">Collapse</string>
