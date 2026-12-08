@@ -19,7 +19,7 @@ import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> = {
   'claude-code': ['.credentials.json', '.nuphos-oauth-token.json'],
   codex: ['auth.json', '.nuphos-auth-revision'],
-  // The CLI's file token store, which sits in the home as long as the CLI does not use the OS keyring.
+  // The CLI's token file: Nuphos forces file storage (AGY_CLI_FORCE_FILE_TOKEN_STORAGE), so it stays in the home.
   antigravity: ['.gemini/antigravity-cli/antigravity-oauth-token'],
   // OpenCode 1.x; 2.x keeps its credentials in a database, which logoutOpenCode empties.
   opencode: ['.local/share/opencode/auth.json'],
