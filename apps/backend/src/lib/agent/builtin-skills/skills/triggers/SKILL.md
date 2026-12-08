@@ -124,8 +124,10 @@ composio_triggers_unavailable`).
   decide whether it matters instead.
 - The target must be a Bot you own, and the account must be your own Personal
   Credential (`gmail` or `google-calendar`) connected in this team. Without
-  one, create answers `400 composio_credential_required`: ask your owner to
-  connect it, then create the Trigger.
+  one, create answers `400 composio_credential_required`: ask for it with
+  `request_user_decision` (category `integration`, `credentials`
+  `[{provider: "personal", id: "gmail"}]` or `google-calendar`), never with
+  `providers`, then create the Trigger once the card is answered.
 - Leave out `composio.credentialId` to watch your only connected account of
   that provider. With several connected, create answers `400
   composio_credential_ambiguous`; ask which account to watch and pass its id.
