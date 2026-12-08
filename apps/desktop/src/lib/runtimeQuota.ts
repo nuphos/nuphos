@@ -14,6 +14,34 @@ export function mostConstrainedWindow(quota: RuntimeQuota | undefined): RuntimeQ
   return worst
 }
 
+const windowHours = (window: RuntimeQuotaWindow) => /^(\d+)-hour$/u.exec(window.label)?.[1]
+
+export type QuotaRow = { name: string; window: RuntimeQuotaWindow }
+
+/** The lines a runtime's usage is read from: the session window (the shortest hour-window, or
+ *  OpenCode Go's rolling one) and the general weekly one. Every other window stays in the tooltip.
+ *  A runtime with neither (a monthly credit period, say) reads its one most constrained window
+ *  under its own name. */
+export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
+  if (!quota?.available) return []
+  const rolling = quota.windows.find((window) => window.label === 'Rolling window')
+  const session: RuntimeQuotaWindow | undefined = quota.windows
+    .filter((window) => windowHours(window))
+    .sort((a, b) => Number(windowHours(a)) - Number(windowHours(b)))
+    .at(0)
+  const week = quota.windows.find((window) => window.label === 'Weekly')
+  const rows: QuotaRow[] = []
+
+  if (session) rows.push({ name: t('{h}h', { h: windowHours(session) ?? '' }), window: session })
+  if (!session && rolling) rows.push({ name: t('Roll'), window: rolling })
+  if (week) rows.push({ name: t('Week'), window: week })
+  if (rows.length > 0) return rows
+  const only = mostConstrainedWindow(quota)
+  const names: Record<string, string> = { Monthly: t('Month'), Daily: t('Day') }
+
+  return only ? [{ name: names[only.label] ?? only.label, window: only }] : []
+}
+
 export function quotaWindowTone(window: RuntimeQuotaWindow): QuotaTone {
   if (window.usedPercent >= 100) return 'exhausted'
 
