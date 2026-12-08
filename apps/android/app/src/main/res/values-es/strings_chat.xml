@@ -78,15 +78,7 @@
     <string name="chat_video_ready">Listo para reproducir</string>
     <string name="chat_video_loading">Cargando video</string>
     <string name="chat_video_load_failed">No se pudo cargar el video. Inténtalo de nuevo.</string>
-    <string name="chat_resources_loading">Cargando recursos vinculados</string>
-    <string name="chat_resources_unavailable">Recursos vinculados no disponibles</string>
     <string name="chat_retry">Reintentar</string>
-    <string name="chat_resources_refresh">Actualizar recursos vinculados</string>
-    <string name="chat_resource_open_failed">No se pudo abrir este enlace.</string>
-    <string name="chat_resource_description_link_unavailable">%1$s, %2$s, %3$s, enlace no disponible</string>
-    <string name="chat_resource_link_unavailable">Enlace no disponible</string>
-    <string name="chat_resources_hide_finished">%1$s, ocultar enlaces finalizados</string>
-    <string name="chat_resources_show_finished">%1$s, mostrar enlaces finalizados</string>
     <string name="chat_share_clip_label">Enlace de la tarea</string>
     <string name="chat_share_task">Compartir tarea</string>
     <string name="chat_share_copied">Copiado</string>
@@ -122,7 +114,6 @@
     <string name="chat_show_task_triggers">Mostrar disparadores de la tarea</string>
     <string name="chat_runtime_description">Entorno de ejecución: %1$s</string>
     <string name="chat_back">Atrás</string>
-    <string name="chat_retry_files">Reintentar archivos</string>
     <string name="chat_delivery_check_needed">Hay que comprobar la entrega del mensaje antes de volver a enviarlo.</string>
     <string name="chat_check_delivery">Comprobar entrega</string>
     <string name="chat_steering_rejected">Se rechazó la redirección. Se conserva el texto no enviado.</string>
@@ -212,7 +203,9 @@
     <string name="chat_summary_close_question">Cerrar pregunta</string>
     <string name="chat_summary_needs_input">Necesita tu respuesta</string>
     <string name="chat_summary_no_questions">No hay preguntas esperando tu respuesta.</string>
-    <string name="chat_summary_background">Background work</string>
+    <string name="chat_summary_background">Tareas en segundo plano</string>
+    <string name="chat_summary_empty_title">Todavía no hay nada aquí</string>
+    <string name="chat_summary_empty_body">Las preguntas, cambios, subtareas y archivos de esta tarea aparecerán aquí a medida que avance el trabajo.</string>
     <string name="chat_summary_command">Comando</string>
     <string name="chat_summary_running">En curso</string>
     <string name="chat_summary_open">Resumen de la tarea</string>

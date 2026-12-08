@@ -78,15 +78,7 @@
     <string name="chat_video_ready">可以播放</string>
     <string name="chat_video_loading">正在加载视频</string>
     <string name="chat_video_load_failed">无法加载视频，请重试。</string>
-    <string name="chat_resources_loading">正在加载关联资源</string>
-    <string name="chat_resources_unavailable">关联资源不可用</string>
     <string name="chat_retry">重试</string>
-    <string name="chat_resources_refresh">刷新关联资源</string>
-    <string name="chat_resource_open_failed">无法打开此链接。</string>
-    <string name="chat_resource_description_link_unavailable">%1$s，%2$s，%3$s，链接不可用</string>
-    <string name="chat_resource_link_unavailable">链接不可用</string>
-    <string name="chat_resources_hide_finished">%1$s，隐藏已结束的链接</string>
-    <string name="chat_resources_show_finished">%1$s，显示已结束的链接</string>
     <string name="chat_share_clip_label">任务链接</string>
     <string name="chat_share_task">共享任务</string>
     <string name="chat_share_copied">已复制</string>
@@ -122,7 +114,6 @@
     <string name="chat_show_task_triggers">显示任务触发器</string>
     <string name="chat_runtime_description">运行环境：%1$s</string>
     <string name="chat_back">后退</string>
-    <string name="chat_retry_files">重新加载文件</string>
     <string name="chat_delivery_check_needed">再次发送前，需要先确认消息是否已送达。</string>
     <string name="chat_check_delivery">检查送达状态</string>
     <string name="chat_steering_rejected">引导被拒绝，未发送的文本已保留。</string>
@@ -208,7 +199,9 @@
     <string name="chat_summary_close_question">关闭问题</string>
     <string name="chat_summary_needs_input">需要你的回复</string>
     <string name="chat_summary_no_questions">没有等待你回复的问题。</string>
-    <string name="chat_summary_background">Background work</string>
+    <string name="chat_summary_background">后台任务</string>
+    <string name="chat_summary_empty_title">暂无内容</string>
+    <string name="chat_summary_empty_body">此任务的问题、变更、子任务和文件会随工作进度显示在这里。</string>
     <string name="chat_summary_command">命令</string>
     <string name="chat_summary_running">运行中</string>
     <string name="chat_summary_open">任务摘要</string>

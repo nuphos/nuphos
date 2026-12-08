@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">無法重新整理 Agent 檔案。</string>
     <string name="convtext_attachment_access_unavailable">無法存取附件</string>
     <string name="convtext_move_wait">請等正在送出的訊息或上傳完成，再切換執行環境。</string>
     <string name="convtext_move_choose_runtime">請選擇可用的執行環境。</string>

@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">无法刷新 Agent 文件。</string>
     <string name="convtext_attachment_access_unavailable">无法访问附件</string>
     <string name="convtext_move_wait">请等正在发送的消息或上传完成，再切换运行环境。</string>
     <string name="convtext_move_choose_runtime">请选择可用的运行环境。</string>

@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">Impossible d’actualiser les fichiers de l’agent.</string>
     <string name="convtext_attachment_access_unavailable">Accès aux pièces jointes indisponible</string>
     <string name="convtext_move_wait">Attendez la fin de l’envoi du message ou du téléversement, puis changez d’environnement d’exécution.</string>
     <string name="convtext_move_choose_runtime">Choisissez un environnement d’exécution disponible.</string>

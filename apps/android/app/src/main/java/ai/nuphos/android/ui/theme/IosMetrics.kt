@@ -22,6 +22,8 @@ object NuphosRadius {
  * iOS reads the same sizes instead of the nearest Material role.
  */
 object IosText {
+    /** `.title2` bold: 22 bold, a `ContentUnavailableView`'s title. */
+    val title2Bold = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
     /** `.body`: 17. */
     val body = TextStyle(fontSize = 17.sp, lineHeight = 22.sp)
     /** `.headline`: 17 semibold. */
