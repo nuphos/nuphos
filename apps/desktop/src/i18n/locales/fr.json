@@ -384,7 +384,6 @@
   "Answered in Inbox": "Répondu dans la boîte de réception",
   "Answered {answered} from the Inbox": "Répondu {answered} depuis la boîte de réception",
   "Answered: {answer}": "Réponse : {answer}",
-  "Antigravity shares Google sign-in with other Antigravity apps under the same OS account. Signing in or using the CLI to sign out may affect them. Separate runtime accounts are not supported.": "Antigravity partage la connexion Google avec les autres apps Antigravity du même compte système. Se connecter, ou se déconnecter via la CLI, peut les affecter. Les comptes séparés par environnement d’exécution ne sont pas pris en charge.",
   "Anyone who can use a computer you share with can read this item.": "Toute personne pouvant utiliser un ordinateur avec lequel vous partagez peut lire cet élément.",
   "App": "App",
   "App ID": "App ID",
