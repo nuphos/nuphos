@@ -97,6 +97,7 @@
     <string name="agent_limit_reached">已达上限</string>
     <string name="agent_percent_left">剩余 %1$s%%</string>
     <string name="agent_window_percent_left">%1$s：剩余 %2$s%%</string>
+    <string name="agent_window_limit_reached">%1$s：已达上限</string>
     <string name="agent_resets_in_minutes">%1$d 分钟后重置</string>
     <string name="agent_resets_in_hours">%1$d 小时 %2$d 分钟后重置</string>
     <string name="agent_resets_in_days">%1$d 天 %2$d 小时后重置</string>

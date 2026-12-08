@@ -28,7 +28,8 @@ import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.ConversationLink
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
-import ai.nuphos.android.ui.chat.ConversationScreen
+import ai.nuphos.android.ui.chat.rememberLinkHandler
+import ai.nuphos.android.ui.chats.ChannelScreen
 import ai.nuphos.android.ui.theme.NuphosTheme
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -44,7 +45,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Synthetic chat only: a link in a chat's post goes where the same link in a Task goes. The chat is opened
- * the way the app opens one, through the conversation route. Never touches a live API.
+ * the way the app opens one, through the channel route. Never touches a live API.
  */
 @RunWith(AndroidJUnit4::class)
 class ChannelLinksFixtureDeviceTest {
@@ -129,10 +130,10 @@ class ChannelLinksFixtureDeviceTest {
             NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("darkTheme") == "true") {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth, LocalUriHandler provides browser) {
                     val nav = rememberNavController()
-                    NavHost(nav, startDestination = "conversation/chat-a") {
-                        composable("conversation/{id}") { entry ->
-                            ConversationScreen(entry.arguments!!.getString("id")!!, fresh = false,
-                                onBack = { fail("The chat closed itself") }, nav = nav)
+                    NavHost(nav, startDestination = "channel/chat-a") {
+                        composable("channel/{id}") { entry ->
+                            ChannelScreen(entry.arguments!!.getString("id")!!, onBack = { fail("The chat closed itself") },
+                                onLink = rememberLinkHandler(nav))
                         }
                         composable("plan/{id}") { entry -> Text("Plan page ${entry.arguments!!.getString("id")}") }
                     }

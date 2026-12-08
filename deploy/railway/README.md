@@ -7,10 +7,11 @@ specifications, with no Redis:
 - `.railway/railway.ts`: backend, authenticated single-node MongoDB replica set,
   and RustFS, with persistent data volumes.
 - `.railway/runtime.ts`: one Claude Code runtime in a **different project**.
-  Its single home volume also stores `/workspace`; initialization drops root
-  privileges before starting the agent.
+  It joins your team as a computer with `nuphos agent --join` and exposes no
+  port or domain. Its single home volume also stores `/workspace`; initialization
+  drops root privileges before starting the agent.
 
-These are source templates. Only the runtime has a published marketplace template (see below).
+These are source templates.
 
 ## Deploy the data project
 
@@ -73,7 +74,7 @@ agent out of the data project's private network.
 cd deploy/railway
 cp runtime.env.example runtime.env
 chmod 600 runtime.env
-# Edit runtime.env: supply a third hostname and a random password of 32+ characters.
+# Edit runtime.env: supply the backend's HTTPS origin and a join token (see below).
 set -a
 . ./runtime.env
 set +a
@@ -87,23 +88,24 @@ applying. The Dockerfile source defaults to `nuphos/nuphos` on `main`. To test a
 unmerged branch or deploy a fork, set `NUPHOS_GITHUB_REPO` and
 `NUPHOS_GITHUB_BRANCH` in this shell before planning. The source must contain
 `deploy/railway/runtime/Dockerfile`. The spec explicitly selects the Dockerfile
-builder. Verify the deployed commit before pairing the runtime.
+builder. Verify the deployed commit before joining the runtime.
 
-Set the runtime domain's DNS record. Open its HTTPS console using
-`RUNTIME_PASSWORD`, set the public URL to `wss://<RUNTIME_DOMAIN>/acp`, pair it with
-your team using the single-use code, and sign in to your own Claude account.
-Keep the home volume when redeploying: it contains credentials and workspaces.
+Create the join token in the **data project** before applying, and put it in `runtime.env`
+as `NUPHOS_JOIN_TOKEN`, with the backend's HTTPS origin as `NUPHOS_API_URL`:
 
-The runtime is also published as a one-click marketplace template,
-[Nuphos Agent Runtime](https://railway.com/deploy/nuphos-agent-runtime). It runs the
-public `ghcr.io/nuphos/runtime` image directly instead of building this directory:
-`RAILWAY_RUN_UID=0` and a start command do what `runtime/start.sh` does.
-`OPENAB_ACP_AUTH_KEY` is a generated template variable
-(`${{secret(64, "abcdef0123456789")}}`), so a fresh deployment is never open for its
-first visitor to claim: read the console password from the service's Variables. After a
-runtime release, update the template's image tag with
-[`railway templates`](https://docs.railway.com/cli/templates). This repository does
-not publish or create Railway resources in CI.
+```sh
+railway ssh --service backend -- nuphos-admin join-token --team <team-id> --label railway-runtime
+```
+
+The runtime appears under Settings → Computers once it starts; sign in to your own
+Claude account from there. Keep `NUPHOS_JOIN_TOKEN` set: the token is single use and the
+runtime keeps its own credential on the home volume, but without a token it discards that
+credential and starts unjoined. Keep the home volume when redeploying: it contains the
+credential, the Claude login and workspaces.
+
+### Upgrading a console-paired runtime
+
+The runtime no longer has a domain, password or console, so `RUNTIME_DOMAIN` and `RUNTIME_PASSWORD` are replaced by `NUPHOS_API_URL` and `NUPHOS_JOIN_TOKEN`. After redeploying, the old connection stops working: remove the runtime in Settings → Computers and join it as above. Its home volume and Claude login are kept.
 
 ## Validation and scope
 
@@ -113,6 +115,7 @@ npm run check
 npm test
 # Docker required: tests the Mongo bootstrap across a restart, and verifies the
 # runtime wrapper starts as uid 1000 and preserves home/workspace.
+# Joining a team needs a backend and is not covered.
 python3 smoke.py
 ```
 

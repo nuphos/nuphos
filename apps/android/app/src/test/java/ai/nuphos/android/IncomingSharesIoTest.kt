@@ -98,16 +98,12 @@ class IncomingSharesIoTest {
         val root = Files.createTempDirectory("share-io-startup").toFile()
         val io = Executors.newSingleThreadExecutor { Thread(it, "share-storage") }.asCoroutineDispatcher()
         val ui = Executors.newSingleThreadExecutor { Thread(it, "share-ui") }.asCoroutineDispatcher()
-        val legacy = mutableMapOf(key() to "stale already-restored text", key(team = "ordinary") to "ordinary draft")
-        val memory = legacy.toMutableMap()
+        val memory = mutableMapOf(key() to "stale already-restored text", key(team = "ordinary") to "ordinary draft")
         var shares: IncomingShares? = null
         try {
             seed(ShareDraftStore(root))
             java.io.File(root, "state.json").writeText("{corrupt")
-            val box = IncomingShares(ShareDraftStore(root, discardLegacyText = { keys ->
-                assertThread("share-storage")
-                keys.forEach(legacy::remove); true
-            }), ioDispatcher = io, uiDispatcher = ui, onLegacyErased = { keys ->
+            val box = IncomingShares(ShareDraftStore(root), ioDispatcher = io, uiDispatcher = ui, onLegacyErased = { keys ->
                 assertThread("share-ui")
                 keys.forEach(memory::remove)
             })
@@ -115,7 +111,6 @@ class IncomingSharesIoTest {
             box.bindAccount("A")
             assertNull(box.text(key()) ?: memory[key()])
             assertEquals("ordinary draft", box.text(key(team = "ordinary")) ?: memory[key(team = "ordinary")])
-            assertEquals("ordinary draft", legacy[key(team = "ordinary")])
         } finally { shares?.close(); io.close(); ui.close(); root.deleteRecursively() }
     }
     @Test(timeout = 20_000) fun cleanupUsesFileIdentityAndNeverDeletesAcceptedSessionFiles() = runBlocking {

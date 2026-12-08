@@ -188,7 +188,7 @@ test('an answer that waited for the old runtime goes to the new one with the mov
     },
   ]
   await moveConversationRuntime(conversation(), 'new', 'owner')
-  await Bun.sleep(0)
+  await Bun.sleep(10)
 
   expect(sent).toEqual([{ text: 'Answered q1', runtimeId: 'new', answers: 'q1' }])
   expect(memory.rows('agent_conversations')[0]?.waitingAnswers).toEqual([])

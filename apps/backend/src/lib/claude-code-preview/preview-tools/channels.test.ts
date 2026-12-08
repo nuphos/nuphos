@@ -623,3 +623,44 @@ test('an agent invites no one to a chat its owner is not in', async () => {
     'agent-a',
   ])
 })
+
+test('a read leaves nothing to read again, but history re-reads earlier posts without moving the place', async () => {
+  const chat = '00000000-0000-4000-8000-000000000010'
+
+  await seed(chat, { kind: 'channel', agentSessionIds: ['agent-a'], messageCount: 6 })
+  for (const [index, text] of ['one', 'two', 'three', 'four', 'five', 'six'].entries())
+    await agentMessages().insertOne({
+      sessionId: chat,
+      userId: 'owner',
+      index,
+      messageId: `h${String(index)}`,
+      role: 'user',
+      parts: [{ type: 'text', text }],
+      metadata: {
+        version: 1,
+        sender: { type: 'user', id: 'mei', displayName: 'Mei' },
+        source: 'nuphos',
+        sentAt: new Date().toISOString(),
+      },
+    } as never)
+  const read = (extra: object = {}) =>
+    tools('agent-a').channel_read?.({ label: 'x', channelId: chat, ...extra }) as Promise<{
+      structuredContent: { messages: { index: number }[]; more: boolean }
+    }>
+  const indexes = async (extra?: object) => {
+    const result = await read(extra)
+
+    expect(result).not.toHaveProperty('isError')
+
+    return result.structuredContent.messages.map((m) => m.index)
+  }
+
+  expect(await indexes()).toEqual([0, 1, 2, 3, 4, 5])
+  expect(await indexes()).toEqual([])
+  // The latest N, then a page further back; reading history leaves the place where it was.
+  expect(await indexes({ limit: 2 })).toEqual([4, 5])
+  expect(await indexes({ before: 4, limit: 2 })).toEqual([2, 3])
+  expect((await read({ before: 2, limit: 1 })).structuredContent.more).toBe(true)
+  expect((await read({ before: 1, limit: 1 })).structuredContent.more).toBe(false)
+  expect(await indexes()).toEqual([])
+})

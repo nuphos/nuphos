@@ -24,6 +24,8 @@ export type Message = {
   createdAt?: number
   /** Viewer's stored thumbs reaction (assistant messages only). */
   feedback?: MessageRating
+  /** Emoji reactions from the server, apart from the rating; never uploaded back. */
+  reactions?: import('../../../api/agent-types').AgentMessageReaction[]
 }
 
 export type AgentPromptSeed = {

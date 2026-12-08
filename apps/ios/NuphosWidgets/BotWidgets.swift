@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 // Home and Lock Screen widgets that show what the viewer's Bots just posted (#5803).
-// They read only `BotWidgetSnapshot`, which the app and pushes keep current.
+// They read `BotWidgetSnapshot`, which the app and pushes keep current, and each reload lists the Bots first (#6057).
 
 typealias WidgetBot = BotWidgetSnapshot.Bot
 
@@ -71,8 +71,8 @@ struct BotEntry: TimelineEntry {
     let content: Content
 }
 
-/// One entry per reload; the app and pushes reload on every change, and a
-/// half-hourly reload catches anything they missed.
+/// One entry per reload. Each reload lists the Bots again (#6057), so a force-quit app or a push
+/// without an alert cannot leave it stale; the snapshot file is the fallback when that fails.
 struct BotProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> BotEntry { BotEntry(date: .now, content: .bot(WidgetBot.samples[0])) }
 
@@ -81,12 +81,12 @@ struct BotProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: BotIntent, in context: Context) async -> Timeline<BotEntry> {
-        Timeline(entries: [entry(configuration)], policy: .after(.now.addingTimeInterval(30 * 60)))
+        Timeline(entries: [entry(configuration, snapshot: await BotWidgetFeed.snapshot())], policy: .after(.now.addingTimeInterval(30 * 60)))
     }
 
     /// A picked Bot always, read or not; otherwise the Bot that needs the viewer, or All caught up.
-    func entry(_ configuration: BotIntent, now: Date = .now) -> BotEntry {
-        guard let snapshot = BotWidgetSnapshot.load() else { return BotEntry(date: now, content: .signedOut) }
+    func entry(_ configuration: BotIntent, snapshot: BotWidgetSnapshot? = BotWidgetSnapshot.load(), now: Date = .now) -> BotEntry {
+        guard let snapshot else { return BotEntry(date: now, content: .signedOut) }
         guard !snapshot.bots.isEmpty else { return BotEntry(date: now, content: .noBots) }
         if let picked = configuration.bot {
             let bot = snapshot.bots.first { $0.id == picked.id }
@@ -105,12 +105,12 @@ struct BotsProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: BotsIntent, in context: Context) async -> Timeline<BotEntry> {
-        Timeline(entries: [entry(configuration)], policy: .after(.now.addingTimeInterval(30 * 60)))
+        Timeline(entries: [entry(configuration, snapshot: await BotWidgetFeed.snapshot())], policy: .after(.now.addingTimeInterval(30 * 60)))
     }
 
     /// Picked Bots in the order picked, then the Bots that need the viewer first, three in all.
-    func entry(_ configuration: BotsIntent, now: Date = .now) -> BotEntry {
-        guard let snapshot = BotWidgetSnapshot.load() else { return BotEntry(date: now, content: .signedOut) }
+    func entry(_ configuration: BotsIntent, snapshot: BotWidgetSnapshot? = BotWidgetSnapshot.load(), now: Date = .now) -> BotEntry {
+        guard let snapshot else { return BotEntry(date: now, content: .signedOut) }
         guard !snapshot.bots.isEmpty else { return BotEntry(date: now, content: .noBots) }
         return BotEntry(date: now, content: .bots(snapshot.columns(picked: (configuration.bots ?? []).map(\.id))))
     }

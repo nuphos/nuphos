@@ -269,4 +269,15 @@ class EmailLoginFixtureDeviceTest {
         compose.waitUntil { requests == 2 }
         assertEquals(0, submits)
     }
+
+    @Test fun fieldIsAsTallAsTheIosOne() {
+        render()
+        val field = compose.onNodeWithTag("login-field", useUnmergedTree = true)
+        field.assertExists()
+        val height = field.fetchSemanticsNode().size.height / compose.density.density
+        assertEquals("iOS text fields are 52 points tall", 52f, height, 0.5f)
+        // The email field stays reachable by its label, with the label above the field.
+        typeEmail()
+        compose.onNodeWithText("fixture@example.com").assertExists()
+    }
 }

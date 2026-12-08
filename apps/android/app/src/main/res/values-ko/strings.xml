@@ -1,10 +1,8 @@
 <resources>
-    <string name="chat_bot_settings_owner_only">소유자만 모델 설정을 변경할 수 있습니다.</string>
     <string name="welcome_body">로그인하거나 계정을 만드세요.</string>
     <string name="sign_in">로그인</string>
     <string name="signing_in">로그인하는 중…</string>
     <string name="sign_out">로그아웃</string>
-    <string name="sign_out_confirm">Nuphos에서 로그아웃할까요?</string>
     <string name="account">계정</string>
     <string name="done">완료</string>
     <string name="cancel">취소</string>
@@ -12,7 +10,6 @@
     <string name="search_plans">플랜 검색</string>
     <string name="filter_chats">작업 필터</string>
     <string name="filter_plans">플랜 필터</string>
-    <string name="my_chats">내 작업</string>
     <string name="team_chats">팀 작업</string>
     <string name="show_dismissed">닫은 항목 표시</string>
     <string name="ask_nuphos">Nuphos에게 무엇이든 물어보세요…</string>
@@ -32,8 +29,6 @@
     <string name="switch_page">페이지 전환</string>
     <string name="approve">승인</string>
     <string name="approve_once">이번만 승인</string>
-    <string name="for_session">이 작업에서 허용</string>
-    <string name="always_allow">항상 허용…</string>
     <string name="deny">거부</string>
     <string name="auto_mode">자동 모드</string>
     <string name="bypass_permissions">권한 확인 건너뛰기</string>

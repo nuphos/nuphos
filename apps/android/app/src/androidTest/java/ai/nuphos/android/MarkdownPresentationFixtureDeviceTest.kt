@@ -108,4 +108,26 @@ class MarkdownPresentationFixtureDeviceTest {
         awaitText("Plain paragraph")
         compose.onNodeWithText(hint).assertDoesNotExist()
     }
+
+    @Test fun orderedListDrawsNumbersInCirclesUpToFiftyAsIos() {
+        compose.setContent { NuphosTheme { MarkdownText("1. First\n2. Second\n\nThen\n\n51. Late", compact = true) } }
+        awaitText("Second")
+        compose.onNodeWithContentDescription("1.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("2.").assertIsDisplayed()
+        compose.onNodeWithText("1.").assertDoesNotExist()
+        // Past 50 the number is written and hangs from the column's trailing edge, as on iOS.
+        compose.onNodeWithText("51.").assertIsDisplayed()
+    }
+
+    @Test fun listMarkerSitsBesideItsTextOneIndentIn() {
+        compose.setContent { NuphosTheme { Box(Modifier.width(300.dp)) { MarkdownText("1. First item", compact = true) } } }
+        awaitText("First item")
+        val marker = compose.onNodeWithContentDescription("1.").fetchSemanticsNode().boundsInRoot
+        val text = compose.onNodeWithText("First item", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val density = compose.density.density
+        // iOS: a 16 pt marker column, then 8 pt before the text, 24 pt in all.
+        assertEquals(16f, marker.width / density, 0.5f)
+        assertEquals(24f, (text.left - marker.left) / density, 0.5f)
+        assertTrue("The marker must sit within the first line", marker.top >= text.top && marker.bottom <= text.top + 26 * density * compose.density.fontScale + 1)
+    }
 }

@@ -65,30 +65,48 @@ final class AgentStore {
             token: token, teamId: team.id, limit: 100, search: query, bots: true
         ) else { return }
         guard team.id == selectedTeam?.id, query == search, !Task.isCancelled else { return }
-        let listed = Dictionary(channels.map { ($0.sessionId, $0.messageCount) }, uniquingKeysWith: { a, _ in a })
         channels = rows.sorted { $0.lastActiveAt > $1.lastActiveAt }
         bots = botPage.conversations
         // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
         if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
         if query.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         channelsLoaded = true
-        // A chat the device keeps, which the list now shows has new posts, is read now:
-        // opened, it shows them at once, as its preview already does (#5791).
-        // A read still running is left to finish; a later change is picked up by a later list read.
-        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil
-            && listed[row.sessionId].map({ $0 != row.messageCount }) == true
-            && (openedChannels[row.sessionId] != nil || LaunchCache.chat(row.sessionId, token: token) != nil) {
-            let kept = channel(for: row), id = row.sessionId
+        // A chat the device keeps, which is behind the posts its preview shows, is read now:
+        // opened, it shows them at once, as its preview already does (#5791). It is compared
+        // with what it holds, not with the last list, so a read that failed or never ran is
+        // made by the next list read. A read still running is left to finish.
+        for row in channels where row.sessionId != polledChannel && catchUps[row.sessionId] == nil {
+            let id = row.sessionId
+            guard let kept = openedChannels[id] ?? (LaunchCache.chat(id, token: token) != nil ? channel(for: row) : nil),
+                  kept.revision?.messageCount.map({ $0 != row.messageCount }) == true else { continue }
             catchUps[id] = Task {
                 await kept.refresh(force: true)
-                // Only `poll` cancels one, and it has already removed the entry.
-                if !Task.isCancelled { catchUps[id] = nil }
+                catchUps[id] = nil
             }
         }
     }
 
-    /// Kept chats being read because the list showed them changed, one read at a time per chat;
-    /// the open chat's own poll replaces its read.
+    /// Every chat, all pages of both listings.
+    private func allChats(teamId: String) async throws -> [AgentConversation] {
+        var rows: [AgentConversation] = []
+        for scope in ["mine", "shared"] {
+            var cursor: String?
+            var cursors: Set<String> = []
+            while true {
+                let page = try await NuphosAPI.conversations(
+                    token: token, teamId: teamId, cursor: cursor, limit: 100, scope: scope, channels: true
+                )
+                let seen = Set(rows.map(\.sessionId))
+                rows += page.conversations.filter { !seen.contains($0.sessionId) }
+                guard page.hasMore, let next = page.nextCursor, cursors.insert(next).inserted else { break }
+                cursor = next
+            }
+        }
+        return rows
+    }
+
+    /// Kept chats being read because the list showed them changed, one read at a time per chat.
+    /// Opening one leaves its read running: a read that lands after a newer one is dropped.
     private var catchUps: [String: Task<Void, Never>] = [:]
     /// The chat `poll` reads, which needs no read from the list.
     private var polledChannel: String?
@@ -119,7 +137,6 @@ final class AgentStore {
     func poll(_ channel: ChannelSession?) {
         channelPoll?.cancel()
         polledChannel = channel?.channelId
-        if let id = polledChannel { catchUps.removeValue(forKey: id)?.cancel() }
         channelPoll = channel.map { channel in Task { await channel.poll() } }
     }
 
@@ -440,6 +457,10 @@ final class AgentStore {
         guard let teamId = selectedTeam?.id, !creatingBot else { return nil }
         creatingBot = true
         defer { creatingBot = false }
+        // `channels` is the first 100 chats and may be a stale read: only the whole listing says there is none.
+        if let chat = try await allChats(teamId: teamId).first(where: { $0.botId == botId }) {
+            return channel(for: chat)
+        }
         let scope = workspaceScope
         let id = try await AgentChatAPI.createBotChannel(token: token, teamId: teamId, botId: botId)
         guard scope == workspaceScope else { return nil }

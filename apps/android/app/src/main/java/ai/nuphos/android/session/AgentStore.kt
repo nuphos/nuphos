@@ -215,10 +215,19 @@ class AgentStore(
     private var runtimesListedFor: Long? = null
     private var runtimesListing: kotlinx.coroutines.Job? = null
     /** The workspace's devices as Home's refresh last read them, for whether a Box is on its way. Null until read. */
-    private var agentDevices: List<ai.nuphos.android.data.RuntimeDevice>? = null
+    var agentDevices by mutableStateOf<List<ai.nuphos.android.data.RuntimeDevice>?>(null)
+        private set
+    /** The last read of the devices failed, so a Bot's chat stops waiting on it to tell a paused computer from an offline one. */
+    var agentDevicesFailed by mutableStateOf(false)
+        private set
     private var devicesListing: kotlinx.coroutines.Job? = null
 
     fun refreshRuntimes() = listRuntimes(force = true)
+    /** A Bot's chat reads the runtimes and devices again whenever its Bot's presence changes, for whether its computer is a paused Box, as iOS (ChannelView.swift:210-214). */
+    fun refreshRuntimeDevices() {
+        if (runtimesListing?.isActive == true) return
+        listRuntimes(force = true, devices = true)
+    }
     /**
      * Home's periodic refresh, as iOS's poll does: while no runtime is usable and a Box is on its way, the
      * runtimes and devices are read again. A listing still on its way is not started again.
@@ -236,7 +245,10 @@ class AgentStore(
         devicesListing = storeScope.launch {
             val devices = try { ai.nuphos.android.data.AgentRuntimeApi(token, team.id).devices(metrics = false) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            if (devices != null && !disposed && selectedTeam?.id == team.id && workspaceRevision == workspace) agentDevices = devices
+            if (!disposed && selectedTeam?.id == team.id && workspaceRevision == workspace) {
+                if (devices != null) agentDevices = devices
+                agentDevicesFailed = devices == null
+            }
         }
     }
     /** `devices`: read the devices whatever the catalog says, as Home's refresh does while a Box is on its way. */
@@ -260,6 +272,7 @@ class AgentStore(
                 workspaceRevision == workspace && generation == runtimesGeneration
             // A failed catalog still keeps the devices, so the refresh goes on while a Box is on its way.
             if (current && listed != null) agentDevices = listed
+            if (current && (devices || catalog?.isEmpty() == true)) agentDevicesFailed = listed == null
             if (catalog != null && current) {
                 hasRuntimes = catalog.isNotEmpty()
                 creationRuntimes = catalog
@@ -392,6 +405,12 @@ class AgentStore(
         openingBotId = botId
         clearBotChatError()
         try {
+            // `channels` is the first 100 chats and may be a stale read: only the whole listing says there is none.
+            val listed = BotChatLookup.find(botId) { scope, cursor ->
+                NuphosApi.conversations(token, team, cursor = cursor, limit = 100, scope = scope, channels = true)
+            }
+            if (!current()) return null
+            listed?.let { read(); return it.sessionId }
             return makeBotChat(team, botId, ::current)?.also { read() }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -638,6 +657,7 @@ class AgentStore(
         creationRuntimes = null
         startingBox = null
         agentDevices = null
+        agentDevicesFailed = false
         channelGeneration++
         channels = emptyList()
         bots = emptyList()
@@ -726,6 +746,7 @@ class AgentStore(
             if (!valid()) return false
             require(confirmed.title == validTitle) { "The updated title could not be confirmed. Refresh and try again." }
             conversations = conversations.map { if (it.sessionId == current.sessionId && (it.teamId ?: team) == team) it.copy(title = confirmed.title) else it }
+            bots = bots.map { if (it.sessionId == current.sessionId && (it.teamId ?: team) == team) it.copy(title = confirmed.title) else it }
             sessions[SessionKey(team, current.sessionId)]?.applyConfirmedTitle(validTitle)
             return true
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -741,7 +762,9 @@ class AgentStore(
     private fun currentActionRow(row: AgentConversation): AgentConversation? {
         val team = selectedTeam?.id ?: return null
         if (disposed || !hasAiAccess() || (row.teamId != null && row.teamId != team)) return null
+        // A Bot whose history page isn't loaded yet acts from the Bots listing, as iOS's bot(of:) reads both.
         return conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: team) == team }
+            ?: bots.firstOrNull { it.sessionId == row.sessionId && it.isBot && (it.teamId ?: team) == team }
     }
 
     /** Read fresh server metadata without opening a chat or resuming its active turn. */
@@ -894,7 +917,7 @@ class AgentStore(
 
     suspend fun setWatching(row: AgentConversation) {
         val team = selectedTeam?.id ?: return
-        val current = conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: team) == team } ?: return
+        val current = currentActionRow(row) ?: return
         if (!canWatch(current) || current.watching != row.watching) return
         changeWatching(team, current.sessionId, !requireNotNull(current.watching))
     }
@@ -935,6 +958,7 @@ class AgentStore(
             loadGeneration++
             isLoadingMore = false
             conversations = conversations.map { if (it.sessionId == id && (it.teamId ?: team) == team) it.copy(watching = watching) else it }
+            bots = bots.map { if (it.sessionId == id && (it.teamId ?: team) == team) it.copy(watching = watching) else it }
             val affected = sessions.values.filter { it.teamId == team }.toList()
             affected.forEach { if (it.sessionId == id) it.applyWatching(watching) else it.watchingChangedElsewhere() }
             // The item can be used again while the reads below run.
@@ -970,7 +994,7 @@ class AgentStore(
     suspend fun unlinkParent(row: AgentConversation) {
         val teamId = selectedTeam?.id ?: return
         // Re-resolve the loaded row, rather than trusting a retained menu/confirmation.
-        val current = conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: teamId) == teamId } ?: return
+        val current = currentActionRow(row) ?: return
         if (!canUnlink(current) || current.parentSessionId != row.parentSessionId || unlinkingSessionId != null) return
         val revision = workspaceRevision
         fun isCurrent() = !disposed && hasAiAccess() && workspaceRevision == revision && selectedTeam?.id == teamId

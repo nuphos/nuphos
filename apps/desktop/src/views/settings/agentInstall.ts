@@ -23,6 +23,11 @@ export const AGENT_INSTALL: Partial<
     install: 'curl -fsSL https://x.ai/cli/install.sh | bash',
     windows: 'irm https://x.ai/cli/install.ps1 | iex',
   },
+  antigravity: {
+    maker: 'antigravity.google',
+    install: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+    windows: 'irm https://antigravity.google/cli/install.ps1 | iex',
+  },
   hermes: {
     maker: 'nousresearch.com',
     install:

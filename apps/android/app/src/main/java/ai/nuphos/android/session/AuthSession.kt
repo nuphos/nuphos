@@ -168,7 +168,7 @@ class AuthSession(
     var mfaChallenge: String? by mutableStateOf(null)
         private set
     val aiAllowed: Boolean get() = token?.let { AiAccess.allows(it) } == true
-    val composerDrafts = ComposerDrafts(ai.nuphos.android.data.ComposerDraftPreferences(app))
+    val composerDrafts = ComposerDrafts()
     val runtimeSelections = RuntimeSelections()
     var workspaceWriteReview = WorkspaceWriteReview()
         private set

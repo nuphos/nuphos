@@ -177,19 +177,6 @@ object AgentChatApi {
 
     internal fun snoozeBody(until: Instant?) = JsonValue.obj("until" to (until?.let { JsonValue.Str(it.toString()) } ?: JsonValue.Null))
 
-    suspend fun approveForSession(token: String, sessionId: String, command: String) {
-        send("POST", "agent/auto-mode/session-approvals", token, body = JsonValue.obj(
-            "sessionId" to JsonValue.Str(sessionId),
-            "command" to JsonValue.Str(command),
-        ))
-    }
-
-    suspend fun createPolicyRule(token: String, description: String) {
-        send("POST", "agent/auto-mode/policy/rules", token, body = JsonValue.obj(
-            "description" to JsonValue.Str(description.take(200)),
-        ))
-    }
-
     suspend fun activatePolicyRule(token: String, ruleId: String) {
         send("POST", "agent/auto-mode/policy/rules/$ruleId/activate", token)
     }

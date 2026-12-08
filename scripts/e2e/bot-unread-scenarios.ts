@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 
 import { agentEvents, agentLog } from './agent-log.ts'
 import { updateBot } from './bot-access-db.ts'
+import { openDetailsFromPost } from './bot-post-details.ts'
 import { botSubtaskModelScenarios } from './bot-subtask-model-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, send, transcriptPost } from './ui.ts'
@@ -70,6 +71,7 @@ export const botUnreadScenarios: Scenario[] = [
       // On the same agent: the runtime scenarios expect the second one unused.
       await send(page, 'Hand this off E2E_SUBTASK E2E_DELIVERY:bot-handoff')
       await transcriptPost(page, 'POSTED E2E_DELIVERY:bot-handoff').waitFor()
+      await openDetailsFromPost(page, 'E2E Bot', 'POSTED E2E_DELIVERY:bot-handoff')
       await until('the sub-Task to reply', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:bot-kid'),
       )

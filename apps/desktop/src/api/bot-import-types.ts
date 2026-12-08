@@ -1,4 +1,6 @@
 export type BotImportTarget = { teamId: string; runtimeId: string; agentRuntime: string }
+/** Where an import starts: a preview that names no runtime takes the one a new Bot would, and returns it in `target`. */
+export type BotImportStart = { teamId: string } | BotImportTarget
 export type StarterBotOptions = {
   name: string
   locale: string

@@ -7,8 +7,6 @@ import {
   isInternalRuntimeUrl,
   requirePublicBackendUrl,
 } from '@/lib/claude-code-preview/runtime-backend-url'
-import { pairTeamRuntime } from '@/lib/claude-code-preview/runtime-pairing'
-import { PAIRING_CODE_PATTERN } from '@/lib/claude-code-preview/runtime-pairing-client'
 import { OPENAB_PROVIDERS } from '@/lib/claude-code-preview/runtime-provider'
 import { probeExternalRuntimeProvider } from '@/lib/claude-code-preview/runtime-provider-probe'
 import {
@@ -43,15 +41,6 @@ export const registerRuntimeSchema = z
 export const registerExternalRuntimeSchema = registerRuntimeSchema.extend({
   provider: z.enum(OPENAB_PROVIDERS).optional(),
 })
-
-export const pairRuntimeSchema = z
-  .object({
-    url: z.string().trim().min(6).max(500),
-    code: z.string().trim().toUpperCase().regex(PAIRING_CODE_PATTERN, 'Invalid pairing code'),
-    label: z.string().trim().max(120).optional(),
-    replaceRuntimeId: z.string().trim().min(1).max(200).optional(),
-  })
-  .strict()
 
 export const rotateRuntimeKeysSchema = z
   .object({ authKey: runtimeKeySchema, controlKey: runtimeKeySchema.optional() })
@@ -132,24 +121,13 @@ export function registerExternalRuntimeRoute(teamScoped: Hono<{ Variables: TeamA
       return registerExternalRuntime(c, provider, body)
     },
   )
-  teamScoped.post(
-    '/agent-runtimes/pair',
-    requireTeamRole('ADMINISTRATOR'),
-    zv('json', pairRuntimeSchema),
-    async (c) => {
-      const body = c.req.valid('json')
-      const runtime = await pairTeamRuntime({
-        teamId: c.get('teamId'),
-        userId: c.get('userId'),
-        url: body.url,
-        code: body.code,
-        ...(body.label ? { label: body.label } : {}),
-        ...(body.replaceRuntimeId ? { replaceRuntimeId: body.replaceRuntimeId } : {}),
-      })
-
-      return c.json(runtime, runtime.replaced ? 200 : 201)
-    },
-  )
+  teamScoped.post('/agent-runtimes/pair', requireTeamRole('ADMINISTRATOR'), () => {
+    throw new AppError(
+      410,
+      'runtime_pairing_removed',
+      'Connecting a runtime by address and pairing code is no longer supported. Join it as a computer instead: create a token with `nuphos-admin join-token`, then start the runtime with `nuphos agent --join`.',
+    )
+  })
 }
 
 const runtimeStatusSchema = z.object({ status: z.enum(['active', 'disabled']) }).strict()

@@ -128,11 +128,7 @@ export const botPersonalConnectScenarios: Scenario[] = [
         )
         await page.getByRole('tab', { name: 'Tasks' }).click()
         await page.getByRole('tab', { name: /^Bots/ }).click()
-        await page
-          .locator('[data-sidebar-row]')
-          .filter({ hasText: 'Support triage' })
-          .first()
-          .click()
+        await page.locator('[data-sidebar-row]').filter({ hasText: BOT }).first().click()
         // The card is there whichever state its account is in; the last scenario left Gmail unlinked.
         await card(page).waitFor()
         await page.evaluate(() => window.dispatchEvent(new Event('personal-credentials:changed')))

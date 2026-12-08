@@ -2,7 +2,9 @@ import { AppWindow, ChartColumn, FileCode2, FileText, Image, Shapes } from 'luci
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import { PageMeta } from '../app/pageMeta'
+import { api } from '../api'
 import { AddToDesignDialog } from '../components/agent/artifacts/AddToDesignDialog'
+import { saveToBoards } from '../components/agent/artifacts/artifactActions'
 import { ArtifactFrame } from '../components/agent/artifacts/ArtifactFrame'
 import { artifactSourceLanguage, fencedSource } from '../components/agent/artifacts/artifactPayload'
 import { svgDataUrl } from '../components/agent/artifacts/artifactSandbox'
@@ -132,6 +134,9 @@ export function ArtifactView({
             onAskAgent={onAskAgent}
             // A design runs its screens' scripts; a file's preview never does.
             onAddToDesign={onOpenDesign && !file ? () => setAddingToDesign(true) : undefined}
+            onSaveToBoards={
+              file ? undefined : () => void saveToBoards(api.boardsCreate, teamId, current)
+            }
           />
           {onOpenDesign && addingToDesign && !file && (
             <AddToDesignDialog

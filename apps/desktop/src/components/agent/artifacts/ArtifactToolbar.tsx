@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Eye,
+  Kanban,
   LayoutTemplate,
   SquareArrowOutUpRight,
   Wrench,
@@ -46,6 +47,8 @@ export type ArtifactToolbarProps = {
   onAskAgent: (prompt: string) => void
   /** Put this page on a design canvas as a screen; absent when there is no team to add it to. */
   onAddToDesign?: () => void
+  /** Save this page as a team Board; absent for a file preview. */
+  onSaveToBoards?: () => void
 }
 
 /** The title takes whatever room is left, so it is the last thing to shorten. */
@@ -110,6 +113,7 @@ export function ArtifactToolbar(props: ArtifactToolbarProps) {
                 current={current}
                 link={props.link}
                 onAddToDesign={props.onAddToDesign}
+                onSaveToBoards={props.onSaveToBoards}
               />
             ) : (
               <MoreMenu {...props} {...steps} />
@@ -172,10 +176,12 @@ function InlineActions({
   current,
   link,
   onAddToDesign,
+  onSaveToBoards,
 }: {
   current: ArtifactVersion
   link: string | null
   onAddToDesign?: () => void
+  onSaveToBoards?: () => void
 }) {
   return (
     <>
@@ -189,6 +195,19 @@ function InlineActions({
             onClick={onAddToDesign}
           >
             <LayoutTemplate className="h-3.5 w-3.5" />
+          </Button>
+        </Tooltip>
+      )}
+      {current.kind === 'html' && onSaveToBoards && (
+        <Tooltip content={t('Save this page as a team Board')}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="h-7 w-7"
+            aria-label={t('Save to Boards')}
+            onClick={onSaveToBoards}
+          >
+            <Kanban className="h-3.5 w-3.5" />
           </Button>
         </Tooltip>
       )}

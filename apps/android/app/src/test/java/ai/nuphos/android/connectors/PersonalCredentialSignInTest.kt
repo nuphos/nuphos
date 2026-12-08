@@ -53,8 +53,6 @@ class PersonalCredentialSignInTest {
     private fun render(value: JsonValue): String =
         (value as JsonValue.Obj).value.entries.sortedBy { it.key }.joinToString(",", "{", "}") { "${it.key}=${it.value.stringValue}" }
 
-    private fun mismatch() = PersonalSignIn.Failed("The provider came back with a mismatched request. Please try again.")
-
     /** Starts, then the return reaches the store with no screen involved, as Home hands it over. */
     private suspend fun signIn(returnUri: String): PersonalSignIn? {
         assertEquals("https://accounts.example/o/oauth2/auth?x=1", store.startPersonal("gmail", "team1"))
@@ -138,20 +136,50 @@ class PersonalCredentialSignInTest {
         assertNull(store.personalOutcome)
     }
 
-    @Test fun aReturnForAnotherStateIsRefusedWithoutClaiming() = runTest {
-        assertEquals(mismatch(), signIn("nuphos://personal-credential?provider=gmail&state=other&code=c1"))
-        assertFalse(calls.any { it.contains("/complete") })
+    /** Starts, then an unrelated return, which leaves the sign-in pending for the real one. */
+    private suspend fun ignored(returnUri: String) {
+        store.startPersonal("gmail", "team1")
+        store.handlePersonalCallback(returnUri)
+        assertNull(store.personalOutcome)
+        assertEquals("s1", store.personalPending?.state)
+        store.handlePersonalCallback("nuphos://personal-credential?provider=gmail&state=s1&code=c1")
+        assertEquals(PersonalSignIn.Saved, store.personalOutcome?.result)
+        assertEquals(1, calls.count { it.contains("/complete") })
+    }
+
+    @Test fun aSignInStaysUpAfterAnUnrelatedReturnResumedTheApp() = runTest {
+        store.startPersonal("gmail", "team1")
+        store.handlePersonalCallback("nuphos://personal-credential?provider=gmail&state=other&code=x")
+        store.settlePersonal()
+        assertNull(store.personalOutcome)
+        assertEquals("s1", store.personalPending?.state)
+    }
+
+    @Test fun aSignInWithNoReturnAtAllIsCancelledOnceTheAppIsBack() = runTest {
+        store.startPersonal("gmail", "team1")
+        store.settlePersonal()
+        assertEquals(PersonalSignIn.Cancelled, store.personalOutcome?.result)
         assertNull(store.personalPending)
     }
 
-    @Test fun aReturnForAnotherProviderIsRefusedWithoutClaiming() = runTest {
-        assertEquals(mismatch(), signIn("nuphos://personal-credential?provider=google-drive&state=s1&code=c1"))
-        assertFalse(calls.any { it.contains("/complete") })
+    @Test fun aReturnForAnotherStateIsIgnored() = runTest {
+        ignored("nuphos://personal-credential?provider=gmail&state=other&code=c1")
     }
 
-    @Test fun aRepeatedKeyIsRefused() = runTest {
-        assertEquals(mismatch(), signIn("nuphos://personal-credential?provider=gmail&state=s1&state=s2&code=c1"))
-        assertFalse(calls.any { it.contains("/complete") })
+    @Test fun aReturnForAnotherProviderIsIgnored() = runTest {
+        ignored("nuphos://personal-credential?provider=google-drive&state=s1&code=c1")
+    }
+
+    @Test fun aRepeatedKeyIsIgnored() = runTest {
+        ignored("nuphos://personal-credential?provider=gmail&state=s1&state=s2&code=c1")
+    }
+
+    @Test fun anErrorForAnotherStateIsIgnored() = runTest {
+        ignored("nuphos://personal-credential?provider=gmail&state=other&error=access_denied")
+    }
+
+    @Test fun anErrorWithoutStateIsIgnored() = runTest {
+        ignored("nuphos://personal-credential?provider=gmail&error=access_denied")
     }
 
     @Test fun aReturnWithoutCodeSaysSo() = runTest {
@@ -162,13 +190,13 @@ class PersonalCredentialSignInTest {
 
     @Test fun theProvidersRefusalReadsAsCancelled() = runTest {
         assertEquals(PersonalSignIn.Failed("Authorization canceled. Refreshed connectors show the current saved state."),
-            signIn("nuphos://personal-credential?provider=gmail&error=access_denied&error_description=Shown+by+anyone"))
+            signIn("nuphos://personal-credential?provider=gmail&state=s1&error=access_denied&error_description=Shown+by+anyone"))
         assertFalse(calls.any { it.contains("/complete") })
     }
 
     @Test fun anotherErrorCodeReadsAsUnconfirmedNotAsItsText() = runTest {
         assertEquals(PersonalSignIn.Failed("Could not confirm authorization. Refresh and review connectors before starting again."),
-            signIn("nuphos://personal-credential?provider=gmail&error=exchange_failed&error_description=Shown+by+anyone"))
+            signIn("nuphos://personal-credential?provider=gmail&state=s1&error=exchange_failed&error_description=Shown+by+anyone"))
         assertFalse(calls.any { it.contains("/complete") })
     }
 

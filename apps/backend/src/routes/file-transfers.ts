@@ -8,6 +8,8 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
+import { getReadableConversation } from '@/lib/agent/db'
+import { AppError } from '@/lib/errors'
 import {
   createTransfer,
   finalizeTransfer,
@@ -15,12 +17,14 @@ import {
   listTransferGroups,
   resolveDownloads,
 } from '@/lib/file-transfer/service'
+import { getTeamMembership } from '@/lib/identity'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamMember } from '@/middleware/auth'
 
 import type { TransferScope } from '@/lib/file-transfer/service'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { AuthVariables, TeamAuthVariables } from '@/middleware/auth'
+import type { MiddlewareHandler } from 'hono'
 
 export type FileTransferVariables = TeamAuthVariables & {
   // Set by the agent-session mount; undefined for team-level (Desktop) calls.
@@ -92,3 +96,25 @@ fileTransfersRoutes.get('/:groupId/download', async (c) => {
 
   return c.json(result)
 })
+
+// A conversation's file cards for anyone who may read it (#6237). Mounted on
+// the agent-session router ahead of its owner gate, which guards the credential
+// routes: this returns metadata only, for a conversation the caller can already
+// open. Runtime and panel tokens keep the owner path.
+export const readerDownloads: MiddlewareHandler<{
+  Variables: AuthVariables & { agent?: unknown; previewConversationOwnerUserId?: string }
+}> = async (c, next) => {
+  if (c.get('agent') || c.get('previewConversationOwnerUserId')) return next()
+  const userId = c.get('userId')
+  const teamId = parseObjectId(c.req.param('teamId') ?? '', 'teamId')
+  const sessionId = c.req.param('sessionId') ?? ''
+
+  if (!(await getTeamMembership(userId, teamId.toHexString()))) {
+    throw new AppError(403, 'forbidden', 'You are not a member of this team')
+  }
+  if (!(await getReadableConversation(sessionId, userId, teamId.toHexString()))) {
+    throw new AppError(403, 'forbidden', 'Session not found or not readable by caller')
+  }
+
+  return c.json({ groups: await listTransferGroups({ teamId, userId, sessionId }, 'download') })
+}

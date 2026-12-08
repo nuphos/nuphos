@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +40,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,6 +65,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.NuphosRadius
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -129,15 +135,25 @@ internal fun TaskSummarySheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // Bot details sits on the page's canvas with its cards on the surface, as on iOS.
+        containerColor = if (lead != null) MaterialTheme.colorScheme.background else BottomSheetDefaults.ContainerColor,
     ) {
         BackHandler(enabled = selected != null) { selectedId = null }
         Column(
             // The keyboard takes its height off the sheet, so an editor's buttons scroll above it (#4084).
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp).testTag("task-summary"),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                // Bot details: iOS's 16dp around and between its cards (AgentSummaryPanel.swift).
+                .padding(horizontal = if (lead != null) 16.dp else 20.dp, vertical = 12.dp).testTag("task-summary"),
+            verticalArrangement = Arrangement.spacedBy(if (lead != null) 16.dp else 12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // As iOS's inline title: the name centred at 17sp, with Done where the sheet is confirmed.
+            if (lead != null && selected == null) Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.chat_bot_details_title), style = IosText.headline,
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("bot-details-title"))
+                TextButton(onClick = onDismiss, Modifier.align(Alignment.CenterEnd).testTag("bot-details-done")) {
+                    Text(stringResource(R.string.done), style = IosText.headline)
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(when {
                         selected != null -> R.string.chat_summary_question
@@ -170,13 +186,32 @@ internal fun TaskSummarySheet(
                 val boxed = lead != null
                 // Bot details shows its questions only when there are some.
                 if (lead == null || questions.isNotEmpty()) SummarySection(boxed) {
-                Text(stringResource(R.string.chat_summary_needs_input), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.chat_summary_needs_input), style = sectionTitle(boxed))
                 when {
                     !inbox.loaded && !attempted -> CircularProgressIndicator()
                     !inbox.loaded -> TextButton(onClick = { scope.launch { inbox.refresh() } }) {
                         Text(stringResource(R.string.shell_retry))
                     }
                     questions.isEmpty() -> Text(stringResource(R.string.chat_summary_no_questions))
+                    // In a Bot's details, iOS's summary row: a 14dp mark, the question, then the Task.
+                    boxed -> questions.forEach { question ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { selectedId = question.id }.padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.padding(top = 3.dp).size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(question.request.question, style = IosText.subheadline.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(question.title, style = IosText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                inbox.failures[question.id]?.let { failure ->
+                                    Text(failure, style = IosText.caption, color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
                     else -> questions.forEach { question ->
                         Column(
                             Modifier.fillMaxWidth().clickable { selectedId = question.id }.padding(vertical = 8.dp),
@@ -190,12 +225,8 @@ internal fun TaskSummarySheet(
                     }
                 }
                 }
-                if (lead != null && children.isNotEmpty()) SummarySection(boxed) {
-                    Text(stringResource(R.string.chat_summary_children), style = MaterialTheme.typography.titleMedium)
-                    children.forEach { task -> BotTaskRow(task) { if (allowed()) onOpen(task.sessionId) } }
-                }
                 if (background.isNotEmpty()) SummarySection(boxed) {
-                    Text(stringResource(R.string.chat_summary_background), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.chat_summary_background), style = sectionTitle(boxed))
                     background.forEach { work ->
                         key(work.id) {
                             var expanded by remember { mutableStateOf(false) }
@@ -223,10 +254,15 @@ internal fun TaskSummarySheet(
                         }
                     }
                 }
+                // After background work, as iOS orders them.
+                if (lead != null && children.isNotEmpty()) SummarySection(boxed) {
+                    Text(stringResource(R.string.chat_summary_children), style = sectionTitle(boxed))
+                    children.forEach { task -> BotTaskRow(task) { if (allowed()) onOpen(task.sessionId) } }
+                }
                 // Bot details leaves out Changes, as on Desktop (#4080): they belong to the Bot's tasks.
                 val changes = session.linkedResources.resources.filter { it.supported }
                 if (lead == null && changes.isNotEmpty()) SummarySection(boxed) {
-                    Text(stringResource(R.string.chat_summary_changes), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.chat_summary_changes), style = sectionTitle(boxed))
                     changes.forEach { change ->
                         val url = change.safeUrl
                         SummaryContextRow(change.title, "${change.chip} · ${change.state}",
@@ -238,7 +274,7 @@ internal fun TaskSummarySheet(
                     }
                 }
                 if (lead == null && children.isNotEmpty()) {
-                    Text(stringResource(R.string.chat_summary_children), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.chat_summary_children), style = sectionTitle(boxed))
                     children.forEach { child ->
                         val status = when {
                             questions.any { it.sessionId == child.sessionId } -> R.string.chat_summary_needs_input
@@ -252,7 +288,7 @@ internal fun TaskSummarySheet(
                     }
                 }
                 if (session.canReadDownloads && session.downloads.isNotEmpty()) SummarySection(boxed) {
-                    Text(stringResource(R.string.chat_summary_files), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.chat_summary_files), style = sectionTitle(boxed))
                     session.downloads.forEach { group ->
                         key(group.groupId) {
                             val canDownload = { allowed() && session.canReadDownloads }
@@ -267,7 +303,7 @@ internal fun TaskSummarySheet(
                     }
                 }
                 SummarySection(boxed) {
-                Text(stringResource(R.string.chat_summary_triggers), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.chat_summary_triggers), style = sectionTitle(boxed))
                 val listedTriggers = triggers
                 when {
                     triggersFailed && listedTriggers.isNullOrEmpty() -> TextButton(
@@ -275,7 +311,7 @@ internal fun TaskSummarySheet(
                     ) { Text(stringResource(R.string.shell_retry)) }
                     listedTriggers == null -> CircularProgressIndicator()
                     listedTriggers.isEmpty() -> if (boxed) Text(stringResource(R.string.chat_bot_details_no_triggers),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        style = IosText.footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else Text(stringResource(R.string.chat_summary_no_triggers))
                     else -> listedTriggers.forEach { trigger ->
                         SummaryContextRow(trigger.name,
@@ -306,15 +342,25 @@ private fun SummaryContextRow(title: String, subtitle: String, @DrawableRes icon
     }
 }
 
-/** The outlined card a Bot's details are laid out in, its card and each section alike. */
+/**
+ * The card a Bot's details are laid out in, its card and each section alike, as iOS's SummaryCard:
+ * the surface, a 14dp corner with a hairline ring, 16dp inside and 12dp between its rows.
+ */
 @Composable
 internal fun SummaryCard(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    spacing: androidx.compose.ui.unit.Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) = Column(
-    Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium).padding(16.dp),
-    horizontalAlignment = horizontalAlignment, verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
+    Modifier.fillMaxWidth().testTag("summary-card").background(MaterialTheme.colorScheme.surface, NuphosRadius.card)
+        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), NuphosRadius.card).padding(16.dp),
+    horizontalAlignment = horizontalAlignment, verticalArrangement = Arrangement.spacedBy(spacing), content = content,
 )
+
+/** A section's title: iOS's 15sp semibold in a Bot details card, the Task summary's own otherwise. */
+@Composable
+private fun sectionTitle(boxed: Boolean) =
+    if (boxed) IosText.subheadline.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.titleMedium
 
 /** A section: in its own card in Bot details, laid out as before in the Task summary. */
 @Composable
@@ -328,20 +374,21 @@ private fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
     val state = LocalAgentStore.current.taskState(task)
     val waiting = state == AgentStore.TaskState.Waiting
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp).testTag("bot-task-row"),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp).testTag("bot-task-row"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RuntimeMark(task.agentRuntime, 22.dp)
-        Column(Modifier.weight(1f)) {
-            Text(task.displayTitle, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(task.displayTitle, style = IosText.subheadline.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when (state) {
                     AgentStore.TaskState.Waiting -> stringResource(R.string.chat_summary_needs_input)
                     AgentStore.TaskState.Running -> stringResource(R.string.chat_summary_running)
                     AgentStore.TaskState.Idle -> stringResource(R.string.chat_summary_idle_since, HistoryTime.format(task.lastActiveAt))
                 },
-                style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                style = IosText.caption, maxLines = 1,
                 color = if (waiting) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -355,7 +402,7 @@ private fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
                 AgentStore.TaskState.Idle -> {}
             }
         }
-        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

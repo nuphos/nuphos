@@ -1,11 +1,12 @@
 import type { AgentCredentialAccess } from './agent-credential-types.ts'
 import type { AgentInputRequest } from './agent-input-request.ts'
 import type { AgentChannelPost, AgentMessageMention, AgentMessageReply } from './mention-types.ts'
+import type { AgentMessageReaction } from './reaction-types.ts'
 import type { SessionResource } from './session-resource-types'
 import type { AgentProvider } from '../types/runtime.ts'
 
 export type { AgentMessageMention, AgentMessageReply, ChannelMention } from './mention-types.ts'
-export type { AgentInputRequest }
+export type { AgentInputRequest, AgentMessageReaction }
 
 /** Someone on a conversation: its owner, or a teammate who joined it. */
 export type AgentConversationPerson = {
@@ -81,8 +82,10 @@ export type AgentConversation = {
   waitingAnswers?: { requestId: string; note: string }[]
   /** A channel: a place where people and agents talk. It runs no agent of its own. */
   kind?: 'channel'
+  external?: 'slack'
   /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
   group?: true
+  groupPhoto?: string
   faces?: ChannelFace[]
   /** A channel's agents, as their session ids. */
   agentSessionIds?: string[]
@@ -102,8 +105,7 @@ export type AgentConversation = {
   tokenUsage?: AgentTokenUsageSummary
   /** Stable, server-normalized creation origin plus any linked Slack surface. */
   activitySource?: AgentConversationActivitySource
-  /** Present when a trigger fired this conversation. Such conversations are a
-   *  Trigger's run history and never appear in Chats. */
+  /** Trigger-run conversations appear only in the trigger's history. */
   triggerRun?: AgentConversationTriggerRun
   isOwner?: boolean
   readOnly?: boolean
@@ -256,11 +258,12 @@ export type AgentPersistedMessage = {
   turnOrigin?: 'autonomous'
   turnKind?: 'plan-approval'
   stoppedByUser?: boolean
-  /** ISO time the message was first persisted — turn start for user
-   *  messages, turn end for assistant messages. */
+  /** First persisted at turn start for a user message, or turn end for an assistant message. */
   createdAt?: string
   /** Viewer's stored reaction to this assistant message. */
   feedback?: 'up' | 'down'
+  /** Emoji reactions, grouped by emoji in first-seen order. Apart from `feedback`. */
+  reactions?: AgentMessageReaction[]
 }
 
 export type {

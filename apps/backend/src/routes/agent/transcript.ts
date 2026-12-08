@@ -1,5 +1,5 @@
 import { appendTranscriptMessages } from '@/lib/agent/db'
-import { waitingNote } from '@/lib/agent/waiting-answers'
+import { waitingNotes } from '@/lib/agent/waiting-answers'
 import { openInputRequests } from '@/lib/agent/db/pending-decision'
 import { persistedImagePart } from '@/lib/agent/image-parts'
 import { stripInlineFileData } from '@/lib/agent/inbound-files'
@@ -8,7 +8,6 @@ import { parseAgentMessageOrigin } from '@/lib/agent/message-origin'
 import { withCostUsd } from '@/lib/agent/model-pricing'
 import { AppError } from '@/lib/errors'
 
-import type { WaitingAnswer } from '@/lib/agent/waiting-answers'
 import type { ConversationTriggerRun } from '@/lib/agent/conversation-trigger-run'
 import type { AgentClientMeta, AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
 import type { ConversationInputRequests } from '@/lib/agent/db/pending-decision'
@@ -273,8 +272,8 @@ export function serializeConversationDoc(
     timelineEvents: _timelineEvents,
     // Sent per viewer as `watching` (conversation-view.ts).
     watcherIds: _watcherIds,
-    // Sent per viewer as `archivedAt` (conversation-view.ts).
     memberArchivedAt: _memberArchivedAt,
+    groupPhoto: _groupPhoto,
     // Sent as the open requests only. pendingDecision is the field documents
     // kept before inputRequests; it is no longer read or sent.
     pendingDecision: _pendingDecision,
@@ -286,11 +285,9 @@ export function serializeConversationDoc(
   const open = openInputRequests(conversation as ConversationInputRequests, answering)
 
   if (open.length > 0) rest.inputRequests = open
-  if (Array.isArray(waitingAnswers) && waitingAnswers.length > 0)
-    rest.waitingAnswers = (waitingAnswers as WaitingAnswer[]).map((waiting) => ({
-      requestId: waiting.requestId,
-      note: waitingNote(waiting, (conversation.runtimeLabel as string | undefined) || 'the agent'),
-    }))
+  const waiting = waitingNotes(waitingAnswers, conversation.runtimeLabel)
+
+  if (waiting.length > 0) rest.waitingAnswers = waiting
 
   if (rest.tokenUsage && typeof rest.tokenUsage === 'object') {
     rest.tokenUsage = withCostUsd(rest.tokenUsage as AgentTokenUsageSummary)

@@ -110,14 +110,18 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
     desktopCallbackResponse(c, DESKTOP_RETURN, params)
 
   if (!state || error || (!code && composio !== 'success')) {
-    return back({ provider, error: error ?? 'missing_code' })
+    return back({ provider, ...(state ? { state } : {}), error: error ?? 'missing_code' })
   }
   try {
     return back({ provider, ...(await stagePersonalCredentialOAuth(provider, state, code)) })
   } catch (error) {
     logError('personal_credential.callback_failed', error, { provider })
 
-    return back({ provider, error: error instanceof AppError ? error.code : 'exchange_failed' })
+    return back({
+      provider,
+      state,
+      error: error instanceof AppError ? error.code : 'exchange_failed',
+    })
   }
 })
 

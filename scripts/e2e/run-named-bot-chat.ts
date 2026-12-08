@@ -144,7 +144,7 @@ try {
   await turn(dm, 'dm-after-plain')
   await report('C-plain')
 
-  // Known trade-off: a Bot's own chat renamed before renaming moved to the Bot stores its name.
+  // D. A Bot's own chat given a title stays the Bot's chat.
   const old = await chatWith()
 
   notes['old Bot chat'] = 'Fictional note old-dm-post'
