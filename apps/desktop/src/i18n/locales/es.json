@@ -5695,6 +5695,7 @@
   "Your email domain, taken from your account.": "El dominio de tu correo, tomado de tu cuenta.",
   "Your first Bot’s face": "La cara de tu primer Bot",
   "Your first device is trusted as soon as you add it.": "Tu primer dispositivo es de confianza en cuanto lo añades.",
+  "Your free Box was shut down because it went unused for several days.": "Tu Box gratuito se apagó porque estuvo sin uso durante varios días.",
   "Your gateway or a compatible API. https://, or http:// to this computer.": "Tu gateway o una API compatible. https://, o http:// hacia este equipo.",
   "Your identity in the archive": "Tu identidad en el archivo",
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "Tus teclas y clics van a {computer}. Elige Ya terminé para devolvérsela a {bot}.",

@@ -142,7 +142,6 @@
     <string name="chat_upload_cancel">Cancelar subida</string>
     <string name="chat_upload_retry">Reintentar mensaje con adjuntos</string>
     <string name="chat_upload_remove">Quitar mensaje con adjuntos</string>
-    <string name="chat_read_only_task">Tarea de solo lectura</string>
     <string name="chat_computers_and_runtimes">Computadoras y entornos de ejecución</string>
     <string name="chat_agent_fallback_title">Tarea</string>
     <string name="chat_memory_updated">Memoria actualizada</string>
@@ -165,6 +164,7 @@
     <string name="chat_tool_auto_rule">Autorizado automáticamente por la regla: %1$s</string>
     <string name="chat_tool_auto_judge">Autorizado automáticamente: %1$s</string>
     <string name="chat_tool_judged_safe">considerado seguro</string>
+    <string name="chat_load_failed_title">No se pudo cargar esta tarea</string>
     <string name="chat_show_less">Mostrar menos</string>
     <string name="chat_show_more">Mostrar más</string>
     <string name="chat_collapse">Contraer</string>

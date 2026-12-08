@@ -322,7 +322,7 @@ fun ChannelScreen(
                 !session.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = LocalMuted.current)
                 session.loadError != null && items.isEmpty() -> {
                     val scope = rememberCoroutineScope()
-                    ChatLoadFailed(session.loadError.orEmpty(), Modifier.align(Alignment.Center)) { scope.launch { session.refresh(force = true) } }
+                    ai.nuphos.android.ui.chat.ChatLoadFailed(stringResource(R.string.chats_load_failed_title), session.loadError.orEmpty(), Modifier.align(Alignment.Center)) { scope.launch { session.refresh(force = true) } }
                 }
                 // Nothing posted yet: say what kind of place this is, as on iOS. A Bot with earlier work
                 // points to its Task, where that work is.
@@ -427,19 +427,6 @@ private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, titl
                 }
             }
         }
-    }
-}
-
-/** iOS `ContentUnavailableView("Couldn't load this chat")`, keeping Android's Try again. */
-@Composable
-private fun ChatLoadFailed(detail: String, modifier: Modifier = Modifier, onRetry: () -> Unit) {
-    Column(modifier.padding(24.dp).testTag("chat-load-failed"), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(painterResource(R.drawable.chat_lucide_message_circle_warning), null, Modifier.size(44.dp), tint = LocalMuted.current)
-        Text(stringResource(R.string.chats_load_failed_title), style = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
-        Text(detail, style = IosText.subheadline, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
     }
 }
 

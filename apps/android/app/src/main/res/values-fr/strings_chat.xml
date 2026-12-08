@@ -142,7 +142,6 @@
     <string name="chat_upload_cancel">Annuler l’envoi</string>
     <string name="chat_upload_retry">Réessayer le message avec pièces jointes</string>
     <string name="chat_upload_remove">Retirer le message avec pièces jointes</string>
-    <string name="chat_read_only_task">Tâche en lecture seule</string>
     <string name="chat_computers_and_runtimes">Ordinateurs et runtimes</string>
     <string name="chat_agent_fallback_title">Tâche</string>
     <string name="chat_memory_updated">Mémoire mise à jour</string>
@@ -165,6 +164,7 @@
     <string name="chat_tool_auto_rule">Autorisé automatiquement par la règle : %1$s</string>
     <string name="chat_tool_auto_judge">Autorisé automatiquement : %1$s</string>
     <string name="chat_tool_judged_safe">jugé sûr</string>
+    <string name="chat_load_failed_title">Impossible de charger cette tâche</string>
     <string name="chat_show_less">Afficher moins</string>
     <string name="chat_show_more">Afficher plus</string>
     <string name="chat_collapse">Réduire</string>

@@ -140,7 +140,6 @@
     <string name="chat_upload_cancel">アップロードをキャンセル</string>
     <string name="chat_upload_retry">添付ファイル付きメッセージを再試行</string>
     <string name="chat_upload_remove">添付ファイル付きメッセージを削除</string>
-    <string name="chat_read_only_task">読み取り専用のタスク</string>
     <string name="chat_computers_and_runtimes">コンピュータとランタイム</string>
     <string name="chat_agent_fallback_title">タスク</string>
     <string name="chat_memory_updated">メモリを更新しました</string>
@@ -163,6 +162,7 @@
     <string name="chat_tool_auto_rule">ルールにより自動承認：%1$s</string>
     <string name="chat_tool_auto_judge">自動承認：%1$s</string>
     <string name="chat_tool_judged_safe">安全と判定</string>
+    <string name="chat_load_failed_title">このタスクを読み込めませんでした</string>
     <string name="chat_show_less">表示を減らす</string>
     <string name="chat_show_more">もっと見る</string>
     <string name="chat_collapse">折りたたむ</string>

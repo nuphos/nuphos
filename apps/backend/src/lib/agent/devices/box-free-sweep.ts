@@ -137,6 +137,8 @@ export type FreeDeleteDeps = {
   /** Kills the Box's machine; throws when instabox refuses, so the row stays for the next run. */
   kill: (userId: string, deviceId: string) => Promise<void>
   delete: (userId: string, deviceId: string) => Promise<unknown>
+  /** Keeps that the Box was deleted, so the team's Tasks on it can say why it is gone. */
+  record: (teamId: string, deviceId: string, at: Date) => Promise<unknown>
 }
 
 const defaultDeleteDeps: FreeDeleteDeps = {
@@ -169,6 +171,11 @@ const defaultDeleteDeps: FreeDeleteDeps = {
       : fn(),
   kill: killBox,
   delete: deleteBox,
+  record: (teamId, deviceId, at) =>
+    teams().updateOne(
+      { _id: new ObjectId(teamId) },
+      { $push: { freeBoxesDeleted: { $each: [{ deviceId, at }], $slice: -5 } } },
+    ),
 }
 
 /**
@@ -221,6 +228,7 @@ export async function deleteUnstartedFreeBoxes(
               device_id: deviceId,
               days,
             })
+            await deps.record(teamId, deviceId, new Date(nowMs))
           } catch (error) {
             logError('agent.box.free_delete_failed', error, {
               team_id: teamId,

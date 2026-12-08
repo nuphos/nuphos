@@ -140,7 +140,6 @@
     <string name="chat_upload_cancel">取消上傳</string>
     <string name="chat_upload_retry">重試附件訊息</string>
     <string name="chat_upload_remove">移除附件訊息</string>
-    <string name="chat_read_only_task">唯讀任務</string>
     <string name="chat_computers_and_runtimes">電腦與執行環境</string>
     <string name="chat_agent_fallback_title">任務</string>
     <string name="chat_memory_updated">已更新記憶</string>
@@ -163,6 +162,7 @@
     <string name="chat_tool_auto_rule">依規則自動授權：%1$s</string>
     <string name="chat_tool_auto_judge">已自動授權：%1$s</string>
     <string name="chat_tool_judged_safe">判定為安全</string>
+    <string name="chat_load_failed_title">無法載入這個任務</string>
     <string name="chat_show_less">收合</string>
     <string name="chat_show_more">顯示更多</string>
     <string name="chat_collapse">收合</string>
