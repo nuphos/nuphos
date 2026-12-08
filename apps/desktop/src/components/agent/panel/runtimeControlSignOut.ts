@@ -127,9 +127,8 @@ export function wasDeletedFreeBox(
   return Boolean(device && team?.freeBoxesDeleted?.some(({ deviceId }) => deviceId === device))
 }
 
-export function deletedFreeBoxText(name: string): string {
+export function deletedFreeBoxText(): string {
   return t(
-    '{name} was deleted because its free Box went unused for several days. Its files are gone.',
-    { name },
+    'Your free Box was shut down because it went unused for several days. A new one is starting for you.',
   )
 }

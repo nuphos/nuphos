@@ -162,6 +162,7 @@ export function AgentStatusBanner({
   const [said, setSaid] = useState({ kind: active, control })
   const { kind: shown, control: spoken } = said
   const boxDeleted = useDeletedFreeBox(spoken.teamId, spoken.value?.id, shown === 'gone')
+  const restarting = shown === 'gone' && boxDeleted
   const selected = spoken.options?.find((instance) => instance.id === spoken.value?.id)
   // The same fix the picker offers for this agent, so the two never disagree.
   const { fixes, dialogs } = usePickerFixes({
@@ -181,7 +182,8 @@ export function AgentStatusBanner({
 
   if (active && (active !== shown || control !== spoken)) setSaid({ kind: active, control })
   if (notice && JSON.stringify(notice) !== JSON.stringify(noticed)) setNoticed(notice)
-  const variant = shown ? BANNER[shown] : null
+  // A Box the cleanup deleted is being replaced, so it reads as progress, not as an error.
+  const variant = shown ? BANNER[restarting ? 'paused' : shown] : null
   let copy: BannerCopy = { text: '', action: null }
 
   if (shown && isNotice(shown))
@@ -200,15 +202,18 @@ export function AgentStatusBanner({
       { ...fixes, ...(askedName && { askedName }) },
       onSwitchAgent,
     )
-  if (shown === 'gone' && boxDeleted)
-    copy = { ...copy, text: deletedFreeBoxText(spoken.value?.label ?? t('The runtime')) }
+  if (restarting) copy = { ...copy, text: deletedFreeBoxText() }
   if (shown === 'offline' && !unreachableOf(spoken) && spoken.offlineAgent)
     copy = {
       text: t('{name}’s computer is offline.', { name: spoken.offlineAgent }),
       action: null,
     }
   const { text, action } = copy
-  const Icon = shown === 'signIn' && selected?.local?.probeError ? CircleAlert : variant?.Icon
+  const Icon = restarting
+    ? Loader2
+    : shown === 'signIn' && selected?.local?.probeError
+      ? CircleAlert
+      : variant?.Icon
   // Only the disk and low-credit warnings are the person's to put away: the rest fail the message.
   const putAway =
     shown === 'disk' && noticed?.kind === 'disk'
@@ -247,7 +252,10 @@ export function AgentStatusBanner({
             <span aria-hidden className={clsx('absolute inset-0', variant.tint)} />
             {/* A long reason wraps and the tab grows upward, never under the input. */}
             <div className="relative flex min-h-8 min-w-0 items-center gap-2 px-3 py-1 text-[12.5px] leading-snug text-secondary">
-              <Icon aria-hidden className={clsx('h-3.5 w-3.5 shrink-0', variant.icon)} />
+              <Icon
+                aria-hidden
+                className={clsx('h-3.5 w-3.5 shrink-0', variant.icon, restarting && 'animate-spin')}
+              />
               <span className="min-w-0 flex-1">{text}</span>
               {credit && <CreditMeter credit={credit} />}
               {action && (

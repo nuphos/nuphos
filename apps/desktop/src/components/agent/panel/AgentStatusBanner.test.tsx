@@ -105,7 +105,13 @@ test('a gone runtime on a deleted free Box says the Box was deleted', async () =
   assert.match(text(), /removed, or its computer is no longer shared with you/)
   boxDeleted = true
   await render()
-  assert.match(text(), /was deleted because its free Box went unused for several days/)
+  assert.match(
+    text(),
+    /free Box was shut down because it went unused for several days. A new one is starting/,
+  )
+  // It reads as progress, not as the error it was.
+  assert.ok(container.querySelector('[role=status] .animate-spin'))
+  assert.equal(container.querySelector('[role=status] .text-error'), null)
 
   await act(() => root.unmount())
 })
