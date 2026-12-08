@@ -109,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">ขอให้ผู้ดูแลลงชื่อเข้าใช้</string>
     <string name="agent_runtime_gone_body">รันไทม์นี้ไม่อยู่ในทีมปัจจุบันแล้ว รีเฟรชรันไทม์ก่อนดำเนินการต่อ</string>
     <string name="agent_runtime_disabled_body">รันไทม์นี้ถูกปิดใช้งานหรือกำลังถูกนำออก ขอให้ผู้ดูแลตรวจสอบสถานะที่บันทึกไว้</string>
-    <string name="agent_teammate_sign_in_body">%1$s เป็นของเพื่อนร่วมทีม จึงมีเพียงเขาที่ลงชื่อเข้าใช้ได้ ขอให้เขาเปิด Nuphos บนเครื่องนั้นแล้วเลือกลงชื่อเข้าใช้ในหน้ารันไทม์</string>
-    <string name="agent_host_sign_in_body">บน %1$s ให้เปิด Nuphos ไปที่หน้ารันไทม์ แล้วเลือกลงชื่อเข้าใช้สำหรับรันไทม์นี้</string>
-    <string name="agent_admin_sign_in_body">ผู้ดูแลทีมสามารถลงชื่อเข้าใช้ได้จากหน้ารันไทม์ใน Nuphos บนคอมพิวเตอร์ของตน</string>
+    <string name="agent_teammate_sign_in_body">%1$s เป็นของเพื่อนร่วมทีม จึงมีเพียงเขาที่ลงชื่อเข้าใช้ได้ ขอให้เขาเลือกลงชื่อเข้าใช้สำหรับรันไทม์นี้ในหน้ารันไทม์</string>
+    <string name="agent_host_sign_in_body">เลือกลงชื่อเข้าใช้สำหรับรันไทม์นี้ในหน้ารันไทม์ ที่นี่หรือใน Nuphos บน %1$s</string>
+    <string name="agent_admin_sign_in_body">ผู้ดูแลทีมสามารถลงชื่อเข้าใช้ได้จากหน้ารันไทม์</string>
     <string name="agent_back_to_runtimes">กลับไปที่รันไทม์</string>
     <string name="agent_runtime">รันไทม์</string>
     <string name="agent_runtime_removed">รันไทม์นี้ถูกนำออกแล้ว</string>

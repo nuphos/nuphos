@@ -124,9 +124,9 @@
     <string name="agent_ask_admin_sign_in">Ask an administrator to sign in</string>
     <string name="agent_runtime_gone_body">This runtime is no longer in the current team. Refresh runtimes before continuing.</string>
     <string name="agent_runtime_disabled_body">This runtime is disabled or being removed. Ask an administrator to check its saved state.</string>
-    <string name="agent_teammate_sign_in_body">%1$s belongs to a teammate, so only they can sign it in. Ask them to open Nuphos on it and choose Sign in on the Runtimes page.</string>
-    <string name="agent_host_sign_in_body">On %1$s, open Nuphos, go to the Runtimes page and choose Sign in for this runtime.</string>
-    <string name="agent_admin_sign_in_body">A team administrator can sign it in from the Runtimes page in Nuphos on their computer.</string>
+    <string name="agent_teammate_sign_in_body">%1$s belongs to a teammate, so only they can sign it in. Ask them to choose Sign in for this runtime on the Runtimes page.</string>
+    <string name="agent_host_sign_in_body">Choose Sign in for this runtime on the Runtimes page, here or in Nuphos on %1$s.</string>
+    <string name="agent_admin_sign_in_body">A team administrator can sign it in from the Runtimes page.</string>
 
     <!-- Runtime details -->
     <string name="agent_back_to_runtimes">Back to runtimes</string>
