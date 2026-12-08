@@ -229,7 +229,10 @@ test('a Box resets a default agent: it is stopped and its logins go, its session
   const restarted = await start()
 
   assert.deepEqual(signedIn(restarted), { 'claude-code': false, codex: false })
-  assert.deepEqual(await restarted.instanceRequest({ method: 'reset', provider: 'antigravity' }), {})
+  assert.deepEqual(
+    await restarted.instanceRequest({ method: 'reset', provider: 'antigravity' }),
+    {},
+  )
 })
 
 test('a person’s computer never resets a default agent or touches its login', async (t) => {
