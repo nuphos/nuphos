@@ -78,10 +78,6 @@ export function deriveControlKey(authKey: string): string {
   return createHmac('sha256', authKey).update('nuphos-runtime-control-v1').digest('hex')
 }
 
-function tomlString(value: string): string {
-  return JSON.stringify(value)
-}
-
 type AgentCliLaunch = Pick<LocalRuntimeLaunch, 'provider' | 'cliPath' | 'agentHome' | 'env'>
 
 /** Nuphos sessions run as the team's agent, never with the owner's personal config or connectors. */
@@ -139,13 +135,13 @@ export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
 export function openabConfigToml(launch: LocalRuntimeLaunch): string {
   return [
     '[agent]',
-    `command = ${tomlString(launch.nodeExecPath)}`,
-    `args = [${tomlString(launch.adapter.entry)}]`,
-    `working_dir = ${tomlString(launch.workspace)}`,
+    `command = ${JSON.stringify(launch.nodeExecPath)}`,
+    `args = [${JSON.stringify(launch.adapter.entry)}]`,
+    `working_dir = ${JSON.stringify(launch.workspace)}`,
     `inherit_env = ${JSON.stringify(Object.keys(launch.secretEnv ?? {}))}`,
     '',
     '[agent.env]',
-    ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${tomlString(value)}`),
+    ...Object.entries(agentEnv(launch)).map(([key, value]) => `${key} = ${JSON.stringify(value)}`),
     '',
     `[pool]\nsession_ttl_hours = 1\n${launch.provider === 'cursor' ? 'prewarm = true\n' : ''}`, // idle agents (~250 MB each) exit after 1 h, not 4; Cursor keeps one warm (#5158)
   ].join('\n')
@@ -186,6 +182,9 @@ export function agentLoginEnv(launch: LocalRuntimeLaunch): Record<string, string
 /** openab listens on loopback only; the backend reaches it through the desktop's tunnel. */
 export function openabEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   return {
+    ...(launch.provider === 'claude-code' && launch.env.NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT
+      ? { OPENAB_HOST_MEMORY_RECLAIM_PERCENT: launch.env.NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT }
+      : {}),
     ...agentLoginEnv(launch),
     PATH: launch.env.PATH ?? process.env.PATH ?? '',
     ...(launch.env.USER ? { USER: launch.env.USER } : {}),
