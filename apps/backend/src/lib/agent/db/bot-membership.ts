@@ -1,5 +1,7 @@
 import { AppError } from '@/lib/errors'
 
+import { steerMembershipNotice } from '../channel-membership-notice'
+
 import { isBotChat, withdrawQuestionsAbout } from './archive'
 import { closeGuestSpan, guestOf } from './bot-guests'
 import { pushArchiveLog } from './archive-log'
@@ -101,8 +103,10 @@ export async function setBotPublic(
       })
       .toArray()
 
-    for (const chat of chats.filter((one) => guestOf(one, sessionId, userId)))
+    for (const chat of chats.filter((one) => guestOf(one, sessionId, userId))) {
       await leaveChat(chat, sessionId)
+      await steerMembershipNotice(sessionId, teamId, chat, false)
+    }
   }
 
   return true
