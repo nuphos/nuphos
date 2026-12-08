@@ -3,11 +3,9 @@ import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 
 import { t } from '../../../i18n'
-import { isMac } from '../../../lib/platform'
 
 import { AppDemoPage } from './AppDemoPage'
 import { FirstBotPage } from './FirstBotPage'
-import { MacPermissionsPage } from './MacPermissionsPage'
 import { NotificationsPage } from './NotificationsPage'
 import { RuntimesPage } from './RuntimesPage'
 import { ToolsPage } from './ToolsPage'
@@ -21,14 +19,11 @@ import type { AtlasTeam } from '../../../types'
 const FADE_IN = { duration: 0.25, ease: 'easeOut' } as const
 const FADE_OUT = { duration: 0.15, ease: 'easeOut' } as const
 const STILL = { duration: 0 } as const
-/** After the intro pages, one more on a Mac for its remote-control grants. */
-const FIRST_BOT = isMac ? 5 : 4
 
 /**
  * The first run, as on iOS: what Bots, Tasks and the Inbox are, that runtimes run
  * on computers and the ones this one has with the computer Nuphos gives them, the
- * tools to reach, notifications, on a Mac the grants that let it be controlled, then a
- * face and a name for the first Bot.
+ * tools to reach, notifications, then a face and a name for the first Bot.
  */
 export function CloudTour({
   onCreateWorkspace,
@@ -68,8 +63,7 @@ export function CloudTour({
           {page === 1 && <RuntimesPage onNext={next} />}
           {page === 2 && <ToolsPage picks={picks} onPicks={setPicks} onNext={next} />}
           {page === 3 && <NotificationsPage onNext={next} />}
-          {isMac && page === 4 && <MacPermissionsPage onNext={next} />}
-          {page === FIRST_BOT && (
+          {page === 4 && (
             <FirstBotPage
               picks={picks}
               onCreateWorkspace={onCreateWorkspace}
