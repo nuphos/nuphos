@@ -109,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">请管理员登录</string>
     <string name="agent_runtime_gone_body">此运行环境已不在当前团队中。请先刷新运行环境再继续。</string>
     <string name="agent_runtime_disabled_body">此运行环境已停用或正在移除。请管理员检查它已保存的状态。</string>
-    <string name="agent_teammate_sign_in_body">%1$s 属于一位队友，只有对方能登录。请对方在该电脑上打开 Nuphos，并在“运行环境”页面选择“登录”。</string>
-    <string name="agent_host_sign_in_body">在 %1$s 上打开 Nuphos，前往“运行环境”页面，并为此运行环境选择“登录”。</string>
-    <string name="agent_admin_sign_in_body">团队管理员可以在自己电脑上的 Nuphos“运行环境”页面登录。</string>
+    <string name="agent_teammate_sign_in_body">%1$s 属于一位队友，只有对方能登录。请对方在“运行环境”页面为此运行环境选择“登录”。</string>
+    <string name="agent_host_sign_in_body">在这里或 %1$s 上的 Nuphos，前往“运行环境”页面，并为此运行环境选择“登录”。</string>
+    <string name="agent_admin_sign_in_body">团队管理员可以在“运行环境”页面登录。</string>
     <string name="agent_back_to_runtimes">返回运行环境</string>
     <string name="agent_runtime">运行环境</string>
     <string name="agent_runtime_removed">此运行环境已移除。</string>

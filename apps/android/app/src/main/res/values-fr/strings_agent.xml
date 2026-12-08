@@ -115,9 +115,9 @@
     <string name="agent_ask_admin_sign_in">Demandez à un administrateur de se connecter</string>
     <string name="agent_runtime_gone_body">Cet environnement d’exécution ne fait plus partie de l’équipe actuelle. Actualisez les environnements d’exécution avant de continuer.</string>
     <string name="agent_runtime_disabled_body">Cet environnement d’exécution est désactivé ou en cours de suppression. Demandez à un administrateur de vérifier son état enregistré.</string>
-    <string name="agent_teammate_sign_in_body">%1$s appartient à un coéquipier : lui seul peut le connecter. Demandez-lui d’y ouvrir Nuphos et de choisir Se connecter sur la page Environnements d’exécution.</string>
-    <string name="agent_host_sign_in_body">Sur %1$s, ouvrez Nuphos, accédez à la page Environnements d’exécution et choisissez Se connecter pour cet environnement d’exécution.</string>
-    <string name="agent_admin_sign_in_body">Un administrateur de l’équipe peut le connecter depuis la page Environnements d’exécution de Nuphos sur son ordinateur.</string>
+    <string name="agent_teammate_sign_in_body">%1$s appartient à un coéquipier : lui seul peut le connecter. Demandez-lui de choisir Se connecter pour cet environnement d’exécution sur la page Environnements d’exécution.</string>
+    <string name="agent_host_sign_in_body">Choisissez Se connecter pour cet environnement d’exécution sur la page Environnements d’exécution, ici ou dans Nuphos sur %1$s.</string>
+    <string name="agent_admin_sign_in_body">Un administrateur de l’équipe peut le connecter depuis la page Environnements d’exécution.</string>
     <string name="agent_back_to_runtimes">Retour aux environnements d’exécution</string>
     <string name="agent_runtime">Runtime</string>
     <string name="agent_runtime_removed">Cet environnement d’exécution a été retiré.</string>

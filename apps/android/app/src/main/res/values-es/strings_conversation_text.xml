@@ -53,7 +53,7 @@
     <string name="convtext_conflict_not_resumable">La respuesta anterior ya no se puede reanudar.</string>
     <string name="convtext_conflict_stream">Ese flujo pertenece a otra tarea.</string>
     <string name="convtext_conflict_busy">Esta tarea está ocupada con otra respuesta.</string>
-    <string name="convtext_runtime_signed_out">Este entorno de ejecución cerró sesión. Inicia sesión desde Nuphos en el ordenador donde se ejecuta o cambia a otro entorno de ejecución.</string>
+    <string name="convtext_runtime_signed_out">Este entorno de ejecución cerró sesión. Inicia sesión desde la página Entornos de ejecución o cambia a otro entorno de ejecución.</string>
     <string name="convtext_runtime_disabled">El entorno de ejecución de esta tarea está desactivado. Cambia a otro entorno de ejecución para continuar.</string>
     <string name="convtext_runtime_not_found">Este entorno de ejecución ya no está disponible en este equipo. Cambia a otro entorno de ejecución para continuar.</string>
     <string name="convtext_runtime_offline">El ordenador que ejecuta este entorno de ejecución está sin conexión. Abre Nuphos en él o cambia a otro entorno de ejecución.</string>
