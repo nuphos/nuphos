@@ -1,5 +1,4 @@
 <resources>
-    <string name="chats_question_from">De %1$s</string>
     <string name="chats_question_credentials_and">%1$s y %2$s</string>
     <string name="chats_question_use_own">Usar tus propias credenciales de %1$s</string>
     <string name="chats_question_choose_credentials">Elegir credenciales</string>
@@ -16,12 +15,6 @@
         <item quantity="one">Responde %1$d más</item>
         <item quantity="other">Responde %1$d más</item>
     </plurals>
-    <string name="chats_question_heading_approval">Se necesita aprobación</string>
-    <string name="chats_question_heading_preference">Tu elección</string>
-    <string name="chats_question_heading_credential">Se necesita una credencial</string>
-    <string name="chats_question_heading_integration">Se necesita una integración</string>
-    <string name="chats_question_heading_tradeoff">Sopesa las opciones</string>
-    <string name="chats_question_heading_decision">Se necesita una decisión</string>
     <string name="chats_file_save_failed">No se pudo guardar el archivo. Inténtalo de nuevo.</string>
     <string name="chats_retry_attachments">Reintentar adjuntos</string>
     <string name="chats_file_open">Abrir %1$s</string>

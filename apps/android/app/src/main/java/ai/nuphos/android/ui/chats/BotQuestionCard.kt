@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
@@ -73,10 +72,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.sp
-import ai.nuphos.android.ui.components.MarkdownText
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.draw.clipToBounds
 import ai.nuphos.android.R
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.NuphosRadius
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 
 /**
@@ -112,28 +114,25 @@ internal fun BotQuestionCard(
     /** Sets the question aside until a time; only the Inbox offers it. */
     onSnooze: ((Instant) -> Unit)? = null,
 ) {
-    // In a chat or a Task, #2879's head leads the card. The Inbox, which alone answers in place and snoozes, keeps its own.
+    // In a chat or a Task, #2879's head leads the card. The Inbox, which alone answers in place and snoozes, keeps its one-line title.
     val chat = !answersInPlace && onSnooze == null
     val replies = cardReplies(question)
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("bot-question"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (showsFrom && !chat) Row(Modifier.clickable(onClick = onOpen).testTag("bot-question-from"), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.chats_question_from, question.title), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // iOS `raisedCard`: the raised surface, a hairline ring and a soft shadow, radius 14 (BotQuestionCard.swift:95-97).
+        val shape = NuphosRadius.card
+        Surface(shape = shape, color = questionCardColor(), border = BorderStroke(1.dp, questionHairline()),
+            modifier = Modifier.fillMaxWidth().shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))) {
+            Column(Modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 10.dp)) {
                 if (chat) ChatQuestionHead(question, showsFrom, onOpen, onLink)
                 else {
-                // One line, cut with an ellipsis, as on Desktop and iOS; a tap shows it in full.
-                var open by rememberSaveable(question.id) { mutableStateOf(false) }
-                Text(question.request.question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface, maxLines = if (open) Int.MAX_VALUE else 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { open = !open }.semantics { heading() }.testTag("bot-question-title"))
-                Text(categoryLabel(question.request.category), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("bot-question-category"))
-                question.ownBody?.let { QuestionBody(question.id, it, onLink) }
+                    // Who asked sits inside the card, as on iOS.
+                    if (showsFrom) QuestionSourceRow(question, onOpen)
+                    // One line, cut with an ellipsis, as on Desktop and iOS; a tap shows it in full.
+                    var open by rememberSaveable(question.id) { mutableStateOf(false) }
+                    Text(question.request.question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface, maxLines = if (open) Int.MAX_VALUE else 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { open = !open }.semantics { heading() }.testTag("bot-question-title"))
+                    question.ownBody?.let { Spacer(Modifier.height(4.dp)); QuestionBody(question.id, it, onLink) }
                 }
                 val desktop = question.request.desktop?.takeIf {
                     question.request.category == "computer" && it.display in 0..65535
@@ -141,34 +140,40 @@ internal fun BotQuestionCard(
                 if (desktop != null) {
                     val store = ai.nuphos.android.ui.LocalAgentStore.current
                     store.selectedTeam?.id?.let { teamId ->
-                        Text(desktop.title, style = MaterialTheme.typography.labelMedium)
-                        ai.nuphos.android.desktop.QuestionDesktop(teamId, question.sessionId, desktop.display, desktop.deviceId, store)
-                    }
-                }
-                val form = question.form
-                val secret = question.secretPart
-                // Asked for Dismiss's reason: the field under the row, and Dismiss is its send button.
-                var dismissing by rememberSaveable(question.id) { mutableStateOf(false) }
-                // Kept while the field is put away, so Dismiss again finds what was typed.
-                var reason by rememberSaveable(question.id) { mutableStateOf("") }
-                val asides: @Composable () -> Unit = {
-                    SetAside(onDismiss.takeUnless { dismissing }, asksReason, onSnooze) { dismissing = true }
-                }
-                if (form != null) QuestionForm(question.id, form, onForm, asides)
-                else if (replies != null && secret == null) QuestionOptions(question.id, DecisionQuestion(question.request.question, replies.map { it.second }),
-                    question.typed, answersInPlace, onAnswer, asides)
-                else {
-                    if (secret != null) AskedSecretCard(question, secret)
-                    else {
-                        val own = question.personalCredentials?.map(::ownCredentialName)
-                            ?.foldIndexed("") { index, all, name -> if (index == 0) name else stringResource(R.string.chats_question_credentials_and, all, name) }
-                        OutlinedButton(onClick = onConnect, modifier = Modifier.testTag("bot-question-connect")) {
-                            Text(own?.let { stringResource(R.string.chats_question_use_own, it) } ?: stringResource(R.string.chats_question_choose_credentials))
+                        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(desktop.title, style = MaterialTheme.typography.labelMedium)
+                            ai.nuphos.android.desktop.QuestionDesktop(teamId, question.sessionId, desktop.display, desktop.deviceId, store)
                         }
                     }
-                    if (onDismiss != null || onSnooze != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { asides() }
                 }
-                if (dismissing && onDismiss != null) DismissReason(reason, { reason = it }, onDismiss) { dismissing = false }
+                // A long body's full-width "Show more" is its own 44dp of room above the answers, as on iOS (:92-93).
+                val longBody = question.ownBody?.let(::isLongBody) == true
+                Column(Modifier.padding(top = if (longBody) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val form = question.form
+                    val secret = question.secretPart
+                    // Asked for Dismiss's reason: the field under the row, and Dismiss is its send button.
+                    var dismissing by rememberSaveable(question.id) { mutableStateOf(false) }
+                    // Kept while the field is put away, so Dismiss again finds what was typed.
+                    var reason by rememberSaveable(question.id) { mutableStateOf("") }
+                    val asides: @Composable () -> Unit = {
+                        SetAside(onDismiss.takeUnless { dismissing }, asksReason, onSnooze) { dismissing = true }
+                    }
+                    if (form != null) QuestionForm(question.id, form, onForm, asides)
+                    else if (replies != null && secret == null) QuestionOptions(question.id, DecisionQuestion(question.request.question, replies.map { it.second }),
+                        question.typed, answersInPlace, onAnswer, asides)
+                    else {
+                        if (secret != null) AskedSecretCard(question, secret)
+                        else {
+                            val own = question.personalCredentials?.map(::ownCredentialName)
+                                ?.foldIndexed("") { index, all, name -> if (index == 0) name else stringResource(R.string.chats_question_credentials_and, all, name) }
+                            OutlinedButton(onClick = onConnect, modifier = Modifier.testTag("bot-question-connect")) {
+                                Text(own?.let { stringResource(R.string.chats_question_use_own, it) } ?: stringResource(R.string.chats_question_choose_credentials))
+                            }
+                        }
+                        if (onDismiss != null || onSnooze != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { asides() }
+                    }
+                    if (dismissing && onDismiss != null) DismissReason(reason, { reason = it }, onDismiss) { dismissing = false }
+                }
             }
         }
         if (failure != null) Text(stringResource(R.string.chats_question_send_failed, failure), Modifier.testTag("bot-question-failure"),
@@ -176,17 +181,14 @@ internal fun BotQuestionCard(
     }
 }
 
-/** The question's markdown body: a few lines at first, "Show more" for the rest, as on Desktop. */
+/** iOS `Theme.raised` (`#FFFFFE` / `#242321`), the question card's surface. */
 @Composable
-private fun QuestionBody(id: String, text: String, onLink: ((String) -> Unit)?) {
-    val long = isLongBody(text)
-    var expanded by rememberSaveable(id) { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        val clip = if (long && !expanded) Modifier.heightIn(max = 64.dp).clipToBounds() else Modifier
-        MarkdownText(text, clip.testTag("bot-question-body"), onLink = onLink, compact = true)
-        if (long) TextButton(onClick = { expanded = !expanded }) { Text(stringResource(if (expanded) R.string.chats_show_less else R.string.chats_show_more)) }
-    }
-}
+internal fun questionCardColor(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF242321) else Color(0xFFFFFFFE)
+
+/** iOS `Theme.hairline`: the heading colour at 8%. */
+@Composable
+internal fun questionHairline(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 
 /** An own credential's name on its card, as the onboarding tour names it ("Google Drive"); an id the table lacks as sent. */
 internal fun ownCredentialName(id: String): String = OnboardingConnectors.tool(id)?.title ?: id
@@ -244,13 +246,13 @@ private fun QuestionOptions(
             Button(
                 onClick = send,
                 enabled = answer.isNotEmpty(),
-                modifier = aboveKeyboard.buttons.testTag("bot-question-send"),
+                modifier = aboveKeyboard.buttons.heightIn(min = 44.dp).testTag("bot-question-send"),
                 // The row's one ink button, the pills' radius, as Desktop and iOS draw Send.
                 shape = RoundedCornerShape(9.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface,
                     contentColor = MaterialTheme.colorScheme.surface),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            ) { Text(stringResource(R.string.chats_question_send_answer)) }
+                contentPadding = PaddingValues(horizontal = 18.dp),
+            ) { Text(stringResource(R.string.chats_question_send_answer), style = sendStyle) }
         }
     }
 }
@@ -275,13 +277,14 @@ private fun QuestionForm(
     // Send, from its button or a field's return key, once every question is answered.
     val send = { if (left == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
     val aboveKeyboard = rememberAboveKeyboard()
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    // 24dp between questions, 12 under a question's head, 10 above its words and 16 above the footer, as iOS (:170-183, :208, :173).
+    Column {
         questions.forEachIndexed { index, item ->
             val entry = entries[index]
-            Column {
+            Column(Modifier.padding(top = if (index > 0) 24.dp else 0.dp)) {
                 if (questions.size > 1) {
                     FormQuestionHead(index, item, entry.answered)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item.options.orEmpty().forEach { option ->
@@ -296,7 +299,7 @@ private fun QuestionForm(
                     }
                 }
                 if (entry.other) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     // No send arrow of its own: return sends the card, once it is complete.
                     OutlinedTextField(entry.words, { entries[index] = entries[index].copy(words = it) },
                         Modifier.fillMaxWidth().then(aboveKeyboard.field).testTag("bot-question-answer"),
@@ -306,7 +309,7 @@ private fun QuestionForm(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().then(aboveKeyboard.buttons), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.padding(top = 16.dp).fillMaxWidth().then(aboveKeyboard.buttons), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             asides()
             Spacer(Modifier.weight(1f))
@@ -314,14 +317,15 @@ private fun QuestionForm(
             Button(
                 onClick = send,
                 enabled = left == 0,
-                modifier = Modifier.testTag("bot-question-send"),
+                modifier = Modifier.heightIn(min = 44.dp).testTag("bot-question-send"),
                 shape = RoundedCornerShape(9.dp),
                 colors = formSendColors(),
-                border = if (left == 0) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                border = if (left == 0) null else BorderStroke(1.dp, questionHairline()),
+                // iOS QuestionFooter (:226-234): 15 semibold, 18 at the sides once it sends, 16 while it counts.
+                contentPadding = PaddingValues(horizontal = if (left == 0) 18.dp else 16.dp),
             ) {
                 Text(if (left == 0) stringResource(R.string.send)
-                    else pluralStringResource(R.plurals.chats_question_answer_more, left, left))
+                    else pluralStringResource(R.plurals.chats_question_answer_more, left, left), style = sendStyle, maxLines = 1)
             }
         }
     }
@@ -410,6 +414,9 @@ private fun DismissReason(reason: String, onReason: (String) -> Unit, onDismiss:
     }
 }
 
+/** iOS Send: 15 semibold. */
+private val sendStyle = IosText.subheadline.copy(fontWeight = FontWeight.SemiBold)
+
 /** A text field's modifier, and its buttons' below it: they stay above the keyboard as it opens on a short screen. */
 private class AboveKeyboard(val field: Modifier, val buttons: Modifier)
 
@@ -429,23 +436,16 @@ private fun rememberAboveKeyboard(): AboveKeyboard {
  */
 @Composable
 private fun QuestionPill(title: String, checked: Boolean?, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(9.dp), color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shadowElevation = 1.dp,
-        modifier = modifier.semantics { if (checked != null) selected = checked }) {
-        Row(Modifier.heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+    // iOS QuestionPillLabel (:313-327): 15, 14/9 padding, 44 high, a 14 check, a hairline ring and a soft shadow.
+    val shape = RoundedCornerShape(9.dp)
+    Surface(onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, questionHairline()),
+        modifier = modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))
+            .semantics { if (checked != null) selected = checked }) {
+        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (checked == true) Icon(Icons.Filled.Check, null, Modifier.size(16.dp))
-            Text(title, style = MaterialTheme.typography.bodyMedium)
+            if (checked == true) Icon(Icons.Filled.Check, null, Modifier.size(14.dp))
+            Text(title, style = IosText.subheadline)
         }
     }
 }
-
-@Composable
-private fun categoryLabel(category: String?): String = stringResource(when (category) {
-    "approval" -> R.string.chats_question_heading_approval
-    "preference" -> R.string.chats_question_heading_preference
-    "credential" -> R.string.chats_question_heading_credential
-    "integration" -> R.string.chats_question_heading_integration
-    "risk_tradeoff" -> R.string.chats_question_heading_tradeoff
-    else -> R.string.chats_question_heading_decision
-})

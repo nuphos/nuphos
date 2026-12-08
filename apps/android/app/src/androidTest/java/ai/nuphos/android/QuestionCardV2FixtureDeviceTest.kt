@@ -79,7 +79,9 @@ class QuestionCardV2FixtureDeviceTest {
             assertEquals("Pill $i is as high as the first", pills[0].height, pill.height, 1f)
             assertTrue("Pill $i fits its label, not the card", pill.width < card.width / 2)
         }
-        assertEquals("The options and Other… start one row", pills[0].top, pills[2].top, 1f)
+        // At iOS's 15sp and 14dp sides, a 320dp phone wraps Other… under the options, as a 320pt iPhone does.
+        assertTrue("Other… follows the options in the row, or wraps under them", pills[2].top >= pills[0].top - 1)
+        assertTrue("Other… is not before the options", pills[2].top > pills[1].top + 1 || pills[2].left > pills[1].right)
         assertTrue("Dismiss follows in the row, or wraps under it", pills[3].top >= pills[0].top - 1)
     }
 
@@ -93,6 +95,20 @@ class QuestionCardV2FixtureDeviceTest {
         compose.onNodeWithTag("bot-question-more").performClick()
         compose.onNodeWithText("Show less").assertIsDisplayed()
         assertTrue("The body opens", bounds("bot-question-body").height > cut)
+    }
+
+    /** #6156: iOS `BotQuestionCard`'s frame: who asked inside the card, 16dp at the sides, 14 above; 44dp pills. */
+    @Test fun theCardTakesTheIosFrame() {
+        show()
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        val card = compose.onNodeWithTag("bot-question").onChildAt(0).fetchSemanticsNode().boundsInRoot
+        val from = bounds("bot-question-from")
+        assertTrue("Who asked sits inside the card", from.top >= card.top && from.bottom <= card.bottom)
+        assertEquals("16dp at the leading side", 16 * density, from.left - card.left, 2f)
+        assertEquals("14dp above who asked", 14 * density, from.top - card.top, 2f)
+        for (i in 0..1) assertTrue("Option $i is 44dp high", bounds("bot-question-option", i).height >= 44 * density - 1)
+        assertTrue("Dismiss is 44dp high", bounds("bot-question-dismiss").height >= 44 * density - 1)
+        compose.onNodeWithTag("bot-question-snooze").assertDoesNotExist()
     }
 
     @Test fun dismissClosesIt() {
