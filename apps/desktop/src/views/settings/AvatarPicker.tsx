@@ -97,7 +97,7 @@ export function AvatarPicker({
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
           className={clsx(
-            'group relative outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
+            'group relative outline-none focus-visible:ring-1 focus-visible:ring-line-focus',
             shape,
             dragging && 'ring-2 ring-line-focus ring-offset-2 ring-offset-surface-sheet',
           )}

@@ -49,7 +49,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
             'inline-flex shrink-0 cursor-pointer items-center justify-center text-tertiary outline-none',
             'transition-[background-color,color,transform] duration-150 ease-out',
             'enabled:hover:bg-state-hover enabled:hover:text-primary enabled:active:scale-[0.94]',
-            'focus-visible:ring-2 focus-visible:ring-line-focus',
+            'focus-visible:ring-1 focus-visible:ring-line-focus',
             'disabled:cursor-not-allowed disabled:opacity-40',
             sizeClasses[size],
             className,

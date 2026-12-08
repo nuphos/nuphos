@@ -29,7 +29,7 @@ export const Chart = memo(
               type="button"
               onClick={onOpen}
               title={t('Open beside the chat')}
-              className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-line-control px-2 text-[12px] leading-none text-secondary outline-none transition-colors duration-150 hover:bg-state-hover hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none"
+              className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-line-control px-2 text-[12px] leading-none text-secondary outline-none transition-colors duration-150 hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus motion-reduce:transition-none"
             >
               {t('Open')}
               <PanelRight className="size-3" strokeWidth={1.75} />

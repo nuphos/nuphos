@@ -131,7 +131,7 @@ export function AgentUsageRow({
       type="button"
       onClick={() => onSelect(instance.id)}
       className={clsx(
-        `t-agents-row grid w-full cursor-pointer ${AGENT_USAGE_COLUMNS} items-start rounded-md px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus`,
+        `t-agents-row grid w-full cursor-pointer ${AGENT_USAGE_COLUMNS} items-start rounded-md px-3 py-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus`,
         selected ? 'bg-action-primary/[0.07]' : 'hover:bg-state-hover',
       )}
     >

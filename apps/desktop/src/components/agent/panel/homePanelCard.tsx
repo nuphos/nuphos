@@ -15,7 +15,7 @@ import type { HomePanel } from './homeWidgetSettings'
 const REFRESH_MS = 60_000
 
 const LINK_CLASS =
-  'text-secondary underline-offset-2 hover:text-main hover:underline focus-visible:outline focus-visible:outline-2'
+  'text-secondary underline-offset-2 hover:text-main hover:underline focus-visible:outline focus-visible:outline-1'
 
 function readPin(teamId: string, dashboardId: string, panelId: string): Promise<PanelRead> {
   return api.dashboardsGet(teamId, dashboardId).then(
@@ -109,7 +109,7 @@ export function DashboardPanelCard({
         <BaseButton
           onClick={openDashboard}
           title={t('Open dashboard in dock')}
-          className="min-w-0 truncate text-left hover:text-main focus-visible:outline focus-visible:outline-2"
+          className="min-w-0 truncate text-left hover:text-main focus-visible:outline focus-visible:outline-1"
         >
           {panel?.title ?? t('Dashboard panel')}
         </BaseButton>

@@ -162,7 +162,7 @@ export function Conversation({
           hasHeaderOverlay ? 'pt-16' : 'pt-4',
         )}
         // Room at the end for the bars floating above the composer, so the last message stays whole.
-        style={{ paddingBottom: `calc(1rem + ${String(room)}px)` }}
+        style={{ paddingBottom: `calc(1rem + ${String(room + (jump.show ? 48 : 0))}px)` }}
       >
         <ChatColumn sidebar={sidebar}>
           <ConversationMessageList
@@ -187,7 +187,9 @@ export function Conversation({
         </ChatColumn>
       </div>
       <TurnRail messages={tab.messages} scrollRef={ref} onBeforeJump={lockScrollToHistory} />
-      {jump.show && <JumpToLatestButton unseen={jump.unseen} onClick={scrollToBottom} />}
+      {jump.show && (
+        <JumpToLatestButton unseen={jump.unseen} onClick={scrollToBottom} overlayHeight={room} />
+      )}
       {feedbackCommentFor && (
         <FeedbackCommentDialog
           onClose={() => setFeedbackCommentFor(null)}

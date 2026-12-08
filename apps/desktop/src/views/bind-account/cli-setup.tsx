@@ -203,7 +203,7 @@ export function CloudCliSetupChoice({
           type="button"
           onClick={check.continueManually}
           disabled={starting}
-          className="flex min-h-8 w-full items-center justify-between gap-3 rounded-md px-1 text-left text-[12px] text-secondary hover:text-main focus-visible:outline focus-visible:outline-2 focus-visible:outline-line-focus disabled:opacity-50"
+          className="flex min-h-8 w-full items-center justify-between gap-3 rounded-md px-1 text-left text-[12px] text-secondary hover:text-main focus-visible:outline focus-visible:outline-1 focus-visible:outline-line-focus disabled:opacity-50"
         >
           <span>
             {check.checking ? t('Continue with manual setup') : t('Set up manually instead')}

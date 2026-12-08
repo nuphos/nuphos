@@ -7,6 +7,7 @@ import { SidebarInboxPage } from './SidebarInboxPage'
 import { SidebarPageList } from './SidebarPageList'
 import { SidebarPageTabs } from './SidebarPageTabs'
 import { SidebarSwipePages } from './SidebarSwipePages'
+import { countUnreadTasks } from './unread-task-count'
 import { useInboxBadge } from './use-inbox-badge'
 import { useSidebarModeNavigation } from './useSidebarModeNavigation'
 
@@ -29,11 +30,7 @@ export function SidebarTeamPages({
   onScroll: UIEventHandler<HTMLElement>
 }) {
   // An open question counts on the Inbox alone, not again on the Bot or Task that asked.
-  const count = sections
-    .flatMap((section) => (section.title === 'Tasks' ? section.items : []))
-    .filter(
-      (item) => item.task && !item.bot && item.taskState === 'attention' && item.dot !== 'waiting',
-    ).length
+  const count = countUnreadTasks(sections)
   const botCount = new Set(
     sections
       .flatMap((section) => (section.title === 'Channels' ? section.items : []))

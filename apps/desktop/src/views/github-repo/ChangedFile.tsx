@@ -36,7 +36,7 @@ export function ChangedFile({ file }: { file: GithubPRFile }) {
       id={changedFileAnchor(file.filename)}
       className="scroll-mt-3 overflow-hidden rounded-lg border border-line-control/80 bg-state-selected"
     >
-      <Collapsible.Trigger className="group flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left outline-none transition-colors hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus">
+      <Collapsible.Trigger className="group flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left outline-none transition-colors hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus">
         <ChevronRight
           className="h-3.5 w-3.5 shrink-0 text-tertiary transition-transform group-data-[panel-open]:rotate-90"
           strokeWidth={2}
