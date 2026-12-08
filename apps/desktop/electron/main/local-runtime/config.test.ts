@@ -58,6 +58,7 @@ test('Claude Code runs from a config dir of Nuphos’s own, with the platform cr
 
 test('host memory reclamation is opt-in and only applies to Claude workers', () => {
   const env = { ...launch.env, NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT: '80' }
+
   assert.equal(openabEnv(launch).OPENAB_HOST_MEMORY_RECLAIM_PERCENT, undefined)
   assert.equal(openabEnv({ ...launch, env }).OPENAB_HOST_MEMORY_RECLAIM_PERCENT, '80')
   assert.equal(
