@@ -14,7 +14,7 @@ export const deleteTeamStepUpScenario: Scenario = {
   name: 'Desktop asks for a code over the Delete team confirm, and the team is deleted after it',
   expected: new RegExp(`${REFUSALS.source}|${FOLLOW_REFUSED.source}`),
   run: async (page, stack, desktop) => {
-    if (!desktop) throw new Error('This scenario switches teams in the app run.ts started')
+    if (!desktop) throw new Error('This scenario switches teams in the app chain.ts started')
     const as = await signIn(stack, stack.email)
     const created = await as('POST', '/teams', { name: 'E2E delete me' })
     const teamId = (created.body as { team: { id: string } }).team.id

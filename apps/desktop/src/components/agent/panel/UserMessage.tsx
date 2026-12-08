@@ -6,6 +6,7 @@ import { parseAtlasLink } from '../../../lib/atlasLinkMention'
 import { trustedAvatarURL } from '../../../lib/avatarUrl'
 import { pastedTextLabel, splitPastedText } from '../../../lib/pastedText'
 import { Avatar } from '../../Avatar'
+import { AddReactionButton, ReactionChips } from '../../reactions/MessageReactions'
 import { MessageResponse } from '../MessageResponse'
 import { PlanCard } from '../PlanTool'
 
@@ -23,6 +24,7 @@ import { UploadedFilesCard } from './uploadedFilesCard'
 import { useSentMessageMotion } from './useSentMessageMotion'
 
 import type { Message } from './model'
+import type { ReactionTarget } from '../../reactions/reactionStore'
 import type { ImageAttachmentPart, LocalFilePart, TextPart, TransferUploadPart } from './parts'
 import type { ReactNode } from 'react'
 
@@ -60,8 +62,11 @@ export const UserMessage = memo(
     onOpenNuphosLink,
     onEdit,
     teamId,
+    reactTo,
   }: {
     message: Message
+    /** Where the viewer reacts; absent where they may not. */
+    reactTo?: ReactionTarget
     /** Lets uploaded images and videos preview inline. */
     teamId?: string
     onOpenNuphosLink?: (href: string, beside?: boolean) => boolean
@@ -220,13 +225,21 @@ export const UserMessage = memo(
               </div>
             )}
             <PastedTextDialog text={viewingPaste} onClose={() => setViewingPaste(null)} />
-            {!editing && (copyableText || typeof message.createdAt === 'number') && (
+            {!editing && <ReactionChips target={reactTo} message={message} align="end" />}
+            {!editing && (copyableText || typeof message.createdAt === 'number' || reactTo) && (
               // Hidden until hover, so it takes the place of the gaps around it.
               <div className="-my-2 flex min-h-7 items-center justify-end gap-1 opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 transition-opacity">
                 {typeof message.createdAt === 'number' && (
                   <span className="pr-0.5 text-[11px] text-tertiary tabular-nums">
                     {formatMessageTimestamp(message.createdAt)}
                   </span>
+                )}
+                {reactTo && (
+                  <AddReactionButton
+                    target={reactTo}
+                    message={message}
+                    className="h-7 w-7 rounded-md"
+                  />
                 )}
                 {canEdit && <EditMessageButton onClick={() => setEditing(true)} />}
                 {copyableText && (

@@ -1,0 +1,28 @@
+import Foundation
+
+/// The widget's list rows read the keys `AgentConversation` reads, and decide a Bot, its chat and a waiting
+/// question the same way (#6057).
+@main
+enum BotWidgetFeedParityTests {
+    static func main() throws {
+        let fixtures = [
+            #"{"sessionId":"bot","avatar":"05-rembrandt","title":"Ada","inputRequests":[{"id":"q","question":"?","category":"approval"}]}"#,
+            #"{"sessionId":"task","title":"A task"}"#,
+            #"{"sessionId":"chat","kind":"channel","faces":[{"id":"ada","name":"Ada","agent":{"avatar":"05-rembrandt"}}]}"#,
+            #"{"sessionId":"group","kind":"channel","group":true,"faces":[{"id":"ada","name":"Ada","agent":{"avatar":"05-rembrandt"}}]}"#,
+            #"{"sessionId":"two","kind":"channel","faces":[{"id":"ada","name":"Ada","agent":{"avatar":"a"}},{"id":"u","name":"U"}]}"#,
+            #"{"sessionId":"pref","avatar":"a","botOnboarding":"active","inputRequests":[{"id":"q","question":"?","category":"preference"}]}"#,
+            #"{"sessionId":"pref2","avatar":"a","inputRequests":[{"id":"q","question":"?","category":"preference"}]}"#,
+        ]
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        for json in fixtures {
+            let data = Data(json.utf8)
+            let app = try decoder.decode(AgentConversation.self, from: data)
+            let row = try decoder.decode(BotWidgetFeed.Row.self, from: data)
+            precondition(app.isBot == row.isBot && app.botId == row.botId && app.isWaiting == row.isWaiting
+                && app.isChannel == row.isChannel && (row.name.isEmpty || row.name == app.displayTitle), json)
+        }
+        print("BotWidgetFeedParityTests passed")
+    }
+}

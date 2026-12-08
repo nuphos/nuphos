@@ -192,19 +192,19 @@ async function buildAdapter(provider) {
  * it. The Mac's archive is universal; Windows publishes one per architecture.
  */
 const CUA_DRIVER = {
-  version: '0.64.3',
+  version: '0.73.0',
   archives: {
     'darwin-universal': {
       ext: 'tar.gz',
-      sha256: '4f7a888cc3f60422680a84c1f9817ad87f530619fcec7aa13383c7ee0f56b758',
+      sha256: '9e2451ab3f2a41049c8fc6ff2ade97f30e37f0bdbfe28945c9fd8a85378f5035',
     },
     'windows-x86_64': {
       ext: 'zip',
-      sha256: '1e7c0ffc294dd8a97659db267d12a4c3a0719c120bb86c0fddc4078f9237a435',
+      sha256: '5b18998aabbd3e3f6b5d0f25473ff661dc167ec3d5e906daf614c22abf78cced',
     },
     'windows-arm64': {
       ext: 'zip',
-      sha256: '6e26f167d5cb999dde0882814d7f092fa28b1e2bc96b40e62ea29390a87b38b9',
+      sha256: '0426cf18d7be78191148ae001f6ed3b0c5848e3863e80a58ec5a1f67ae6a3665',
     },
   },
 }

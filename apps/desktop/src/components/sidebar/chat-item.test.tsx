@@ -179,11 +179,14 @@ test("a Bot's row shows typing dots exactly while its chat does, else its latest
     isValidElement<{ looping?: boolean }>(at(id).iconNode) && at(id).iconNode.props.looping
 
   assert.ok(markup(at('typing-chat').previewNode).includes('t-typing-dot'), 'the chat types')
+  // A pinned face has no preview line: it reads the same typing from the row.
+  assert.equal(at('typing-chat').typing, true, 'a pin of the chat types too')
   for (const [id, text] of [
     ['solo-bot', 'solo-bot own transcript'],
     ['resting-chat', 'The newest post'],
   ]) {
     assert.equal(at(id).previewNode, undefined, `${id} shows no typing dots`)
+    assert.ok(!at(id).typing, `${id}'s pin shows no typing dots`)
     assert.equal(at(id).preview, text, `${id} previews its latest message`)
   }
   for (const id of ['solo-bot', 'typing-chat', 'resting-chat']) {
@@ -314,6 +317,24 @@ test('a Bot question stays out of the preview, which keeps the newest post, and 
     assert.equal(row.previewNode, undefined)
     assert.equal(row.preview, 'The newest reply posted in this chat')
   }
+})
+
+test('a Bot says "Getting started" only until its setup chat is opened', () => {
+  const chat = { ...item(), key: 'chat', channel: true, preview: 'The newest reply' }
+  const previewNode = (botOnboarding: 'pending' | 'active' | 'completed') =>
+    botChatRows({
+      chat,
+      bot: { conversation: { ...conversation, botOnboarding }, runtimeState: undefined },
+      kids: [],
+      faces: [],
+      teamId: 'team-a',
+      unread: false,
+      openId: undefined,
+    })[0]?.previewNode
+
+  assert.notEqual(previewNode('pending'), undefined)
+  assert.equal(previewNode('active'), undefined)
+  assert.equal(previewNode('completed'), undefined)
 })
 
 test('finishing Bot work restores the latest chat post, never its older Task preview', () => {

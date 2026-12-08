@@ -14,6 +14,13 @@ val SurfaceLight = Color(0xFFFFFFFF)
 val SurfaceDark = Color(0xFF202024)
 val BubbleLight = Color(0xFFE9E9EC)
 val BubbleDark = Color(0xFF2A2A2E)
+val MutedLight = Color(0xFF69645D)
+val MutedDark = Color(0xFFA09C95)
+/** iOS `Theme.success` and `Theme.attention`. */
+val SuccessLight = Color(0xFF2B7346)
+val SuccessDark = Color(0xFF5FB57E)
+val AttentionLight = Color(0xFFB83A0A)
+val AttentionDark = Color(0xFFF47A3F)
 
 /**
  * The tints a Bot's character may sit on (`avatar.*` in packages/design-tokens). The characters are

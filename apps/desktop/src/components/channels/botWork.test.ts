@@ -239,3 +239,8 @@ test("a tool call the Bot's turn waits on asks its owner, by the tool's title", 
     kids: [],
   })
 })
+
+test('the pill keeps saying setup while it runs, so a stalled setup can be opened', () => {
+  for (const botOnboarding of ['pending', 'active'])
+    assert.equal(botWorkOf(run('bot', idle, { botOnboarding }), [], 'c')?.kind, 'onboarding')
+})

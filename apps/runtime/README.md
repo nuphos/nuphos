@@ -90,8 +90,8 @@ until someone re-reviews the patch.
 
 | Path in the image                           | What it does                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.334), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
-| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.173.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
+| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.337), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
+| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.174.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
 | `/usr/local/bin/nuphos-runtime-start`       | The entrypoint: checks a password set in the environment and derives the operator key from it, points openab's console at a password file from an earlier version, lays out `/workspace` the way a provisioned pod does, then becomes openab                                                                                                                   |
 | `/etc/openab/config.toml`                   | The gateway config openab reads, so the container starts with nothing mounted; a mount at this path replaces it                                                                                                                                                                                                                                                |
 | `/opt/runtime-defaults.mjs`                 | Applies a model, reasoning effort and fast-mode default to a new session                                                                                                                                                                                                                                                                                       |
@@ -236,7 +236,6 @@ whoever opens the page first chooses it.
 
 From then on the same page is the runtime's console. Sign in with the password to:
 
-- connect the runtime to a Nuphos team (see [Connecting it to Nuphos](#connecting-it-to-nuphos));
 - see every connected team, who connected it, when it was connected and last
   used, and revoke any of them;
 - sign the agent's provider account in;
@@ -280,11 +279,10 @@ The volume also keeps the account the runtime signs in with
 (`/home/node/.claude` for Claude Code, `/home/node/.codex` for Codex) and the
 command-line tools it installs on first use across container replacement.
 
-ACP is then served at `ws://<host>:8080/acp`, and Nuphos connects to it over
-**`wss://`** — put TLS in front of the port. Most hosts terminate TLS for you
-(Zeabur, for one, gives every service an HTTPS domain), so this is usually
-nothing more than using the address they hand you; on a bare VPS, a reverse
-proxy such as Caddy does it in one line.
+ACP is then served at `ws://<host>:8080/acp`. Nuphos no longer connects to it: a
+runtime joins a team as a computer and connects out to the Nuphos backend (see
+[Connecting it to Nuphos](#connecting-it-to-nuphos)), so the port needs no public
+address or TLS.
 
 The page at the base URL answers in every state and always shows the runtime's
 provider and version, never a password or key, so it doubles as a status page.
@@ -341,23 +339,11 @@ the app and does not report a sign-in state.
 
 ### Connecting it to Nuphos
 
-In the console, press **Connect to Nuphos**. Nuphos Desktop opens, shows the
-runtime's address and asks which team to connect it to. Only teams you administer
-can be picked. Confirm, and that team gets its own key for this runtime. To add the
-runtime to another team, press **Connect to Nuphos** again.
-
-The link carries a pairing code that works once and expires after 10 minutes. If
-Nuphos Desktop does not open, check that it is installed and signed in, then press
-**Connect to Nuphos** again. A Desktop run from source handles `nuphos://` links only
-with `ATLAS_REGISTER_NUPHOS_PROTOCOL=1`. **Settings → Computers → Add computer** does
-not accept a runtime's address or pairing code. Plain `ws://` is accepted only for an
-in-cluster `*.svc` host; anything reached over the internet has to be `wss://`.
-
-The URL Nuphos connects to is taken from the address you opened the console at. If
-Nuphos reaches the runtime at a different address, set it under **Agent URL Nuphos
-connects to** in the console, or with `OPENAB_RUNTIME_PUBLIC_URL`. The local compose
-stack is one example: your browser uses `127.0.0.1`, but the backend uses
-`ws://runtime:8080/acp`.
+A runtime joins a team as a computer: it connects out to the Nuphos backend, so Nuphos
+never needs its address. Create a one-time token with `nuphos-admin join-token`, then
+start the runtime with `nuphos agent --join` (see "Join a server as a computer" in
+`deploy/compose/README.md`). The console no longer pairs a runtime with a team by
+address, and the Nuphos backend rejects that request.
 
 A team's connection shows as waiting until Nuphos first uses it. Revoking it in the
 console closes its sessions at once, and Nuphos then reports the connection as
@@ -433,7 +419,8 @@ switch. If you also enable Discord, Slack or LINE on the same container, **add**
 their sender ids to it rather than replacing the baked value, or those platforms
 are denied instead.
 
-To rotate a team's key, revoke it in the console and connect again. A runtime
+To rotate a team's key, remove the runtime in Settings → Computers and join it again
+with a new token. A runtime
 without the console rotates its password by changing `OPENAB_ACP_AUTH_KEY` (or
 replacing the stored file and restarting) and then updating it in Nuphos.
 
@@ -451,11 +438,8 @@ the password can already run code in the container through the agent.
 `/home/node/.nuphos-runtime/auth-key` needs no setup: that password becomes the
 console password, and every team already connected with it keeps working. The
 console lists them together as "Connected with the runtime password". To give each
-team its own key, press **Connect to Nuphos**, choose to update the existing
-connection in Nuphos, then revoke the password connection in the console. The
-`auth-key` file is left in place and never rewritten. One-click connect needs a
-Nuphos release that supports pairing codes; the password keeps working with earlier
-ones.
+team its own connection, join the team as a computer, then revoke the password
+connection in the console. The `auth-key` file is left in place and never rewritten.
 
 #### Upgrading from 0.0.6 or earlier
 

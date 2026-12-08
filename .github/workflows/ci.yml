@@ -30,11 +30,6 @@ on:
         description: Run only the macOS jobs of the full suite, as the weekday schedule does
         type: boolean
         default: false
-      # Compares the two runners on one commit before run.ts goes (#5893).
-      playwright:
-        description: Run the main e2e scenarios on Playwright Test (scripts/e2e/chains) instead of run.ts
-        type: boolean
-        default: false
   # The release workflows run the full suite, the same as nightly, on the commit they
   # release, so no release is cut from a commit that fails it.
   workflow_call:
@@ -302,7 +297,7 @@ jobs:
               - 'apps/desktop/electron/main/local-runtime/rfb-input.ts'
               - 'apps/desktop/scripts/windows-screen-e2e.ts'
               - '.github/workflows/ci.yml'
-            # What `bun run e2e` starts: the backend, the Desktop app and OpenAB.
+            # What an e2e run starts: the backend, the Desktop app and OpenAB.
             e2e:
               - 'apps/desktop/**'
               - 'apps/backend/**'
@@ -731,11 +726,11 @@ jobs:
           cache-from: ${{ !inputs.no_cache && 'type=gha,scope=backend-image' || '' }}
 
   # The Desktop app driven against a real backend, MongoDB, file store and OpenAB,
-  # with a deterministic agent in place of a model: `bun run e2e`, the same command
-  # a contributor runs. It runs on pull requests and on main after a merge; the merge
-  # queue skips it (see `if`).
+  # with a deterministic agent in place of a model: `bun run e2e` with one chain,
+  # the same command a contributor runs. It runs on pull requests and on main after
+  # a merge; the merge queue skips it (see `if`).
   e2e:
-    # The five shards of the main scenarios (E2E_SHARD in scripts/e2e/shards.ts) and the suites
+    # The five chains of the main scenarios (E2E_SHARD names a file in scripts/e2e/chains) and the suites
     # that start a stack of their own run side by side; the first shard keeps the check name
     # and the `e2e` artifact. On a pull request a shard the change cannot reach skips its
     # steps (scripts/e2e/affected.ts).
@@ -880,15 +875,9 @@ jobs:
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e
           E2E_SHARD: ${{ matrix.part }}
-          # Only a dispatch that asks for it: pull requests and the merge queue keep run.ts.
-          E2E_PLAYWRIGHT: ${{ github.event_name == 'workflow_dispatch' && inputs.playwright && 'true' || '' }}
         run: |
           mkdir -p "$E2E_ARTIFACTS"
-          if [ -n "$E2E_PLAYWRIGHT" ]; then
-            xvfb-run --auto-servernum ./node_modules/.bin/playwright test -c scripts/e2e/playwright.config.ts "scripts/e2e/chains/$E2E_SHARD.ts"
-          else
-            xvfb-run --auto-servernum bun run e2e
-          fi
+          xvfb-run --auto-servernum bun run e2e "scripts/e2e/chains/$E2E_SHARD.ts"
       - name: Run Bot onboarding lifecycle scenarios
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
@@ -934,6 +923,30 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun scripts/e2e/run-steer-ack.ts
+      # A linked PR wakes its Task once per CI result, and unlinks once the Task's runtime is gone.
+      - name: A linked pull request wakes its Task
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-ci-wake
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun run e2e:ci-wake
+      # A free Box nobody started for a week is deleted; one that ran is kept (#6122).
+      - name: Delete an unstarted free Box
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-free-box-delete
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun scripts/e2e/run-free-box-delete.ts
+      # The sweep deletes an unused free Box; listing teams brings it back once, without a key (#6123).
+      - name: A user with no computer left gets the free Box again
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-free-box-reissue
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun scripts/e2e/run-free-box-reissue.ts
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && steps.plan.outputs.run == 'true'
@@ -967,6 +980,12 @@ jobs:
             ${{ runner.temp }}/e2e-host-cli
             !${{ runner.temp }}/e2e-host-cli/mongo
             !${{ runner.temp }}/e2e-host-cli/sign-in
+            ${{ runner.temp }}/e2e-ci-wake
+            !${{ runner.temp }}/e2e-ci-wake/mongo
+            !${{ runner.temp }}/e2e-ci-wake/sign-in
+            ${{ runner.temp }}/e2e-free-box-reissue
+            !${{ runner.temp }}/e2e-free-box-reissue/mongo
+            !${{ runner.temp }}/e2e-free-box-reissue/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
@@ -1221,12 +1240,14 @@ jobs:
         run: node --test scripts/fill-mobile-locales.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
+      - name: Test the iOS UI suite's lane pick
+        run: node --test scripts/ios-ui-lanes.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
-        run: node --test scripts/compare-ios-ui-results.test.mjs
+        run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
@@ -1309,7 +1330,9 @@ jobs:
     name: Android (tests, lint)
     needs: changes
     # Nightly, not before a release: a release never ran this check before it moved into ci.yml.
-    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.android == 'true') }}
+    # In the merge queue too, so a pull request cannot merge beside one that broke it on main,
+    # such as a locale missing the strings another one added (#5708).
+    if: ${{ !cancelled() && (inputs.nightly || needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -1333,6 +1356,14 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+      # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
+      # this step writes a fictional one and removes it again.
+      - name: Check R8 keeps what WorkManager creates by reflection
+        working-directory: apps/android
+        run: |
+          printf '%s' '{"project_info":{"project_number":"123456789012","project_id":"ci-fictional","storage_bucket":"ci-fictional.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef","android_client_info":{"package_name":"ai.nuphos.android"}},"oauth_client":[],"api_key":[{"current_key":"AIzaFictionalKeyForCiOnly00000000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > app/google-services.json
+          ./gradlew --no-daemon :app:verifyReleaseKeepsWorkManager
+          rm app/google-services.json
 
   # The emulator run is the longest job here, so the merge queue and releases skip it: a pull
   # request that changes Android and the nightly run cover it.
@@ -1367,6 +1398,8 @@ jobs:
         working-directory: apps/android
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       # The fixture tests only. The live smoke test skips itself without its opt-in arguments.
+      # The emulator is disposable and starts with no account, so the conversation link fixture,
+      # which skips by default to protect a developer's signed-in emulator, is opted in here.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -1374,7 +1407,7 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/android
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
@@ -1783,11 +1816,57 @@ jobs:
   # The one required check. Pull requests and the merge queue need the fast checks that ran
   # to pass (a job skipped because nothing it covers changed counts as passing); full mode,
   # nightly and before a release, needs every job to pass.
+  # The queue does not run the iOS UI suite, which takes hours of a scarce Mac. It reads the
+  # result of the run the pull request's approval started (ios-ui.yml), so a pull request whose
+  # run is still going or failed does not merge. A batched group's ref names only its last pull
+  # request; each earlier one is checked by the gate of its own entry, which fails it in seconds.
+  ios-ui-gate:
+    name: iOS UI tests passed
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the approval's iOS UI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # refs/heads/gh-readonly-queue/main/pr-<number>-<sha>
+          REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          pr=$(sed -nE 's#.*/pr-([0-9]+)-[0-9a-f]+$#\1#p' <<< "$REF")
+          # A fork's approval run waits for a maintainer and lists no jobs, so a pull request that
+          # changes none of the files the suite watches (`paths` in ios-ui.yml) passes here.
+          paths=$(sed -nE "s/^ *paths='(.+)'$/\1/p" .github/workflows/ios-ui.yml)
+          files=$(gh api --paginate "repos/$GH_REPO/pulls/$pr/files" --jq '.[].filename')
+          if ! grep -qE "$paths" <<< "$files"; then
+            echo "No iOS UI change in #$pr."; exit 0
+          fi
+          sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
+          # An approval decides within seconds whether the suite runs.
+          for _ in $(seq 30); do
+            for run in $(gh api "repos/$GH_REPO/actions/workflows/ios-ui.yml/runs?head_sha=$sha&event=pull_request_review&per_page=100" --jq '.workflow_runs[].id'); do
+              gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq "if .jobs == [] then {run: $run} else .jobs[] | {run: $run, name, status, conclusion} end"
+            done > "$RUNNER_TEMP/jobs.jsonl"
+            status=0
+            node scripts/ios-ui-merge-gate.mjs < "$RUNNER_TEMP/jobs.jsonl" || status=$?
+            [ "$status" = 2 ] || exit "$status"
+            sleep 10
+          done
+          echo "::error::The approval's iOS UI run did not decide in 5 minutes."
+          exit 1
+
   ok:
     name: ok
     needs:
       - format
       - dco
+      - ios-ui-gate
       - changes
       - ios
       - ios-suites
@@ -1828,10 +1907,11 @@ jobs:
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
             "desktop-checks", "android", "android-device", "deploy", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
-          # What a merge group must also pass: the e2e shards it reaches. A shard the group cannot
-          # reach skips its steps and passes; a cancelled or failed one fails the group (#5695).
+          # What a merge group must also pass: the e2e shards it reaches, and the pull request's
+          # iOS UI run. A shard the group cannot reach skips its steps and passes; a cancelled or
+          # failed one fails the group (#5695).
           QUEUE: ${{ github.event_name == 'merge_group' && 'true' || 'false' }}
-          QUEUE_REQUIRED: '["e2e"]'
+          QUEUE_REQUIRED: '["e2e", "ios-ui-gate"]'
         run: |
           bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" \
             --argjson queue "$QUEUE" --argjson queued "$QUEUE_REQUIRED" '

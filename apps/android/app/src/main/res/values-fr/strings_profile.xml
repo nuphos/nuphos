@@ -18,7 +18,6 @@
     <string name="profile_edit_remove_photo">Retirer la photo</string>
     <string name="profile_name">Nom</string>
     <string name="profile_username">Nom d’utilisateur</string>
-    <string name="profile_email">E-mail</string>
     <string name="profile_deletion_title">Supprimer le compte</string>
     <string name="profile_privacy_policy">Politique de confidentialité</string>
     <string name="profile_deletion_received">Demande reçue</string>
@@ -86,7 +85,6 @@
     <string name="profile_group_app_icon">Icône de l’app</string>
     <string name="profile_group_privacy">Confidentialité</string>
     <string name="profile_withdraw_action">Retirer le consentement au partage avec l’IA</string>
-    <string name="profile_deletion_request_action">Demande de suppression du compte</string>
     <string name="profile_ai_sharing_off">Le partage de données avec l’IA est désactivé. Fermez Compte pour lire l’avis.</string>
     <string name="profile_edit_image_unreadable">Impossible de lire cette image.</string>
     <string name="profile_edit_photo_failed">Impossible de mettre à jour votre photo. Veuillez réessayer.</string>
@@ -117,7 +115,6 @@
     <string name="profile_devices_sign_out_device_confirm">Déconnecter %1$s ?</string>
     <string name="profile_accounts_options">Options du compte %1$s</string>
     <string name="profile_two_factor_remove_passkey_body">« %1$s » ne fonctionnera plus pour ce compte. Saisissez un code pour confirmer.</string>
-    <string name="profile_copy_user_id">Copier l’ID utilisateur</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="one">%1$d autre appareil déconnecté.</item>
         <item quantity="many">%1$d autres appareils déconnectés.</item>
@@ -128,4 +125,8 @@
         <item quantity="many">%1$d codes de récupération restants</item>
         <item quantity="other">%1$d codes de récupération restants</item>
     </plurals>
+    <string name="account_danger_zone">Zone de danger</string>
+    <string name="account_delete_account">Supprimer le compte</string>
+    <string name="profile_usage_data">Envoyer les données d’utilisation</string>
+    <string name="profile_usage_data_help">Ce réglage est enregistré sur cet appareil. Nuphos pour Android n’envoie pas encore de données d’utilisation.</string>
 </resources>

@@ -7,7 +7,7 @@ import type { Locator, Page } from 'playwright-core'
 
 export type Scenario = {
   name: string
-  /** `desktop` is given by the main suite (run.ts) alone. */
+  /** `desktop` is given by the main scenarios (chain.ts) alone. */
   run: (page: Page, stack: Stack, desktop?: Desktop) => Promise<void>
   /** A backend failure this scenario alone is known to cause. */
   expected?: RegExp

@@ -80,7 +80,7 @@ internal fun NewBotSheet(
                         .border(2.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
                         .clickable(enabled = !botExists && !creating, role = Role.RadioButton) { face = option }
                         .testTag("new-bot-face:${option.removeSuffix(".svg")}")
-                        .semantics { contentDescription = faceName(option); this.selected = selected },
+                        .semantics { contentDescription = ai.nuphos.android.model.BotAvatars.label(option); this.selected = selected },
                         contentAlignment = Alignment.Center) { BotFace(option, 40.dp) }
                 }
             }
@@ -88,10 +88,6 @@ internal fun NewBotSheet(
         }
     }
 }
-
-/** `05-rembrandt.svg` as a screen reader should say it. */
-private fun faceName(file: String) = file.removeSuffix(".svg").substringAfter('-').replace('-', ' ')
-    .replaceFirstChar { it.uppercase() }
 
 @Composable
 internal fun CreateBotDialog(nav: NavHostController, requireCurrentRuntime: Boolean = false, onDismiss: () -> Unit) {

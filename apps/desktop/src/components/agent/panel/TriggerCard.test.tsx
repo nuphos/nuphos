@@ -87,6 +87,10 @@ async function footer(to: string, shownIn = 'task-here') {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   assert.ok(container.textContent?.includes('Hourly report'), 'the trigger loaded')
 
+  if (!trigger.enabled) {
+    assert.ok(container.textContent?.includes('Every hour'))
+    assert.doesNotMatch(container.textContent ?? '', /Next runs, your time|Next:/)
+  }
   const found = container.querySelector('footer')
 
   if (!found) return null
@@ -114,6 +118,7 @@ test('a Trigger that runs in the chat it is shown in has no link', async () => {
 })
 
 // #4705: a rule kept in New York read as 09:00 UTC on the card.
+// #4706: a day-of-month rule keeps that rule and names its next run after it.
 test('a cron rule in another zone is described in that zone', async () => {
   rule = { cronExpression: '0 9 1 * *', timeZone: 'America/New_York' }
   try {
@@ -122,7 +127,33 @@ test('a cron rule in another zone is described in that zone', async () => {
 
     assert.ok(text.includes('09:00 America/New_York'), text)
     assert.ok(!text.includes('09:00 UTC'), text)
+    assert.match(
+      text,
+      /Runs on day 1 of each month at 09:00 America\/New_York · Next: \w+ \d+/,
+      text,
+    )
   } finally {
     rule = {}
   }
+})
+
+// A fixed local clock is a recurrence; only the card's run list dates it.
+test('a weekday rule leads with its local recurrence, not a single date', async () => {
+  rule = { cronExpression: '0 14 * * 1-5', timeZone: 'UTC' }
+  try {
+    await footer('task-1')
+    const summary = dom.document.body.lastElementChild?.querySelector('p')?.textContent ?? ''
+
+    assert.match(summary, /^Weekdays at /, summary)
+    assert.ok(summary.includes('14:00 UTC'), summary)
+    assert.ok(!summary.includes('Next:'), summary)
+  } finally {
+    rule = {}
+  }
+})
+
+test('a paused card does not advertise future executions', async () => {
+  trigger.enabled = false
+  assert.equal(await footer('bot-1'), 'img svg: Metrics Bot')
+  trigger.enabled = true
 })

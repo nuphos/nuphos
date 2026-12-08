@@ -124,7 +124,7 @@ try {
 
   await post(
     dm,
-    `Make a room E2E_CALL channel_create ${JSON.stringify({ label: 'Make a room', name: 'E2E bot room', people: [owner], message: 'Fictional bot post in its room' })}`,
+    `Make a room E2E_CALL channel_create ${JSON.stringify({ label: 'Make a room', name: 'E2E bot room', people: [owner] })}`,
   )
   await until('the Bot room', async () => (await listed()).some((c) => c.title === 'E2E bot room'))
   const room = (await listed()).find((c) => c.title === 'E2E bot room')?.sessionId ?? ''
@@ -144,7 +144,7 @@ try {
   await turn(dm, 'dm-after-plain')
   await report('C-plain')
 
-  // Known trade-off: a Bot's own chat renamed before renaming moved to the Bot stores its name.
+  // D. A Bot's own chat given a title stays the Bot's chat.
   const old = await chatWith()
 
   notes['old Bot chat'] = 'Fictional note old-dm-post'

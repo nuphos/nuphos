@@ -29,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ai.nuphos.android.model.CredentialDraft
 
@@ -110,9 +109,6 @@ class AgentStore(
         bots = merged(bots)
     }
 
-    var search by mutableStateOf("")
-        private set
-
     private val refreshRequests = HistoryRefresh()
     val isRefreshing get() = refreshRequests.running
     private var isReloading = false
@@ -120,7 +116,6 @@ class AgentStore(
     /** Work belongs to the store, rather than to the current composition. */
     fun refresh() {
         if (disposed || !hasAiAccess() || isRefreshing) return
-        searchJob?.cancel()
         // Unlike a list poll, a refresh reads runtimes again: one added elsewhere replaces the prompt.
         if (selectedTeam != null) refreshRuntimes()
         refreshRequests.start(storeScope) {
@@ -220,10 +215,19 @@ class AgentStore(
     private var runtimesListedFor: Long? = null
     private var runtimesListing: kotlinx.coroutines.Job? = null
     /** The workspace's devices as Home's refresh last read them, for whether a Box is on its way. Null until read. */
-    private var agentDevices: List<ai.nuphos.android.data.RuntimeDevice>? = null
+    var agentDevices by mutableStateOf<List<ai.nuphos.android.data.RuntimeDevice>?>(null)
+        private set
+    /** The last read of the devices failed, so a Bot's chat stops waiting on it to tell a paused computer from an offline one. */
+    var agentDevicesFailed by mutableStateOf(false)
+        private set
     private var devicesListing: kotlinx.coroutines.Job? = null
 
     fun refreshRuntimes() = listRuntimes(force = true)
+    /** A Bot's chat reads the runtimes and devices again whenever its Bot's presence changes, for whether its computer is a paused Box, as iOS (ChannelView.swift:210-214). */
+    fun refreshRuntimeDevices() {
+        if (runtimesListing?.isActive == true) return
+        listRuntimes(force = true, devices = true)
+    }
     /**
      * Home's periodic refresh, as iOS's poll does: while no runtime is usable and a Box is on its way, the
      * runtimes and devices are read again. A listing still on its way is not started again.
@@ -241,7 +245,10 @@ class AgentStore(
         devicesListing = storeScope.launch {
             val devices = try { ai.nuphos.android.data.AgentRuntimeApi(token, team.id).devices(metrics = false) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            if (devices != null && !disposed && selectedTeam?.id == team.id && workspaceRevision == workspace) agentDevices = devices
+            if (!disposed && selectedTeam?.id == team.id && workspaceRevision == workspace) {
+                if (devices != null) agentDevices = devices
+                agentDevicesFailed = devices == null
+            }
         }
     }
     /** `devices`: read the devices whatever the catalog says, as Home's refresh does while a Box is on its way. */
@@ -265,6 +272,7 @@ class AgentStore(
                 workspaceRevision == workspace && generation == runtimesGeneration
             // A failed catalog still keeps the devices, so the refresh goes on while a Box is on its way.
             if (current && listed != null) agentDevices = listed
+            if (current && (devices || catalog?.isEmpty() == true)) agentDevicesFailed = listed == null
             if (catalog != null && current) {
                 hasRuntimes = catalog.isNotEmpty()
                 creationRuntimes = catalog
@@ -317,8 +325,8 @@ class AgentStore(
     val savingPins get() = botPins.saving
     fun clearPinActionError() = botPins.clearError()
     fun isPinned(row: AgentConversation) = pinnedIds?.contains(row.sessionId) == true
-    /** The Bots list rows. A pinned row sits in the pin shelf instead, as on iOS and Desktop; a search hides the shelf, so it lists them all. */
-    val listedBots: List<AgentConversation> get() = if (search.isEmpty()) botsList.filterNot(::isPinned) else botsList
+    /** The Bots list rows. A pinned row sits in the pin shelf instead, as on iOS and Desktop. */
+    val listedBots: List<AgentConversation> get() = botsList.filterNot(::isPinned)
     suspend fun loadFavorites() = botPins.load()
     suspend fun setPinned(row: AgentConversation, pinned: Boolean) {
         val team = selectedTeam?.id ?: return
@@ -397,6 +405,12 @@ class AgentStore(
         openingBotId = botId
         clearBotChatError()
         try {
+            // `channels` is the first 100 chats and may be a stale read: only the whole listing says there is none.
+            val listed = BotChatLookup.find(botId) { scope, cursor ->
+                NuphosApi.conversations(token, team, cursor = cursor, limit = 100, scope = scope, channels = true)
+            }
+            if (!current()) return null
+            listed?.let { read(); return it.sessionId }
             return makeBotChat(team, botId, ::current)?.also { read() }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -495,7 +509,7 @@ class AgentStore(
     }
 
     private fun rememberHasChats() {
-        if (search.isEmpty()) prefs.edit().putBoolean(HAS_CHATS_KEY, botsList.isNotEmpty()).apply()
+        prefs.edit().putBoolean(HAS_CHATS_KEY, botsList.isNotEmpty()).apply()
     }
 
     /** Whether the last listing had a chat or a Bot, so launch can open on Bots before it loads. */
@@ -505,7 +519,6 @@ class AgentStore(
         if (disposed || !hasAiAccess()) return
         val team = selectedTeam ?: return
         val generation = ++channelGeneration
-        val query = search
         val workspace = workspaceRevision
         val consent = AiAccess.revision
         fun current() = !disposed && hasAiAccess() && AiAccess.revision == consent && selectedTeam?.id == team.id &&
@@ -513,12 +526,12 @@ class AgentStore(
         try {
             val (rows, botRows) = kotlinx.coroutines.coroutineScope {
                 val chats = listOf(ConversationScope.Mine, ConversationScope.Shared).map { scope ->
-                    async { NuphosApi.conversations(token, team.id, limit = 100, scope = scope, search = query, channels = true).rows }
+                    async { NuphosApi.conversations(token, team.id, limit = 100, scope = scope, channels = true).rows }
                 }
                 // A failed Bots read keeps the Bots shown and still refreshes the chats.
                 val botPage = async {
                     try {
-                        NuphosApi.conversations(token, team.id, limit = 100, search = query, bots = true)
+                        NuphosApi.conversations(token, team.id, limit = 100, bots = true)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -530,7 +543,7 @@ class AgentStore(
             if (!current()) return
             if (botRows != null) bots = botRows.rows.filter { (it.teamId ?: team.id) == team.id }
             // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5751).
-            if (botRows != null && query.isEmpty() && !botRows.hasMore)
+            if (botRows != null && !botRows.hasMore)
                 BotShareShortcuts.reconcile(shortcutContext, bots.map { it.sessionId }.toSet())
             // A listing only ever shows chats; an agent row from an older server is left out.
             channels = rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
@@ -539,7 +552,7 @@ class AgentStore(
             channelsLoaded = true
             rememberHasChats()
             // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
-            if (query.isEmpty()) rememberLists(team, channels = channels, bots = bots,
+            rememberLists(team, channels = channels, bots = bots,
                 pins = botPins.favorites?.entries?.mapNotNull { it.sessionId })
             if (current()) loadFavorites()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -637,7 +650,6 @@ class AgentStore(
     private fun resetHistory() {
         botPins.reset()
         cachedPins = null
-        // A search clears the history as well, and the archived rows are not part of it.
         if (archivedTeam != selectedTeam?.id) clearArchived()
         runtimesGeneration++
         runtimesListedFor = null
@@ -645,6 +657,7 @@ class AgentStore(
         creationRuntimes = null
         startingBox = null
         agentDevices = null
+        agentDevicesFailed = false
         channelGeneration++
         channels = emptyList()
         bots = emptyList()
@@ -659,7 +672,6 @@ class AgentStore(
         inbox = null
         channelReads.clear()
         agentTurns = emptyMap()
-        searchJob?.cancel()
         refreshRequests.invalidate()
         isReloading = false
         loadGeneration++
@@ -734,6 +746,7 @@ class AgentStore(
             if (!valid()) return false
             require(confirmed.title == validTitle) { "The updated title could not be confirmed. Refresh and try again." }
             conversations = conversations.map { if (it.sessionId == current.sessionId && (it.teamId ?: team) == team) it.copy(title = confirmed.title) else it }
+            bots = bots.map { if (it.sessionId == current.sessionId && (it.teamId ?: team) == team) it.copy(title = confirmed.title) else it }
             sessions[SessionKey(team, current.sessionId)]?.applyConfirmedTitle(validTitle)
             return true
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -749,7 +762,9 @@ class AgentStore(
     private fun currentActionRow(row: AgentConversation): AgentConversation? {
         val team = selectedTeam?.id ?: return null
         if (disposed || !hasAiAccess() || (row.teamId != null && row.teamId != team)) return null
+        // A Bot whose history page isn't loaded yet acts from the Bots listing, as iOS's bot(of:) reads both.
         return conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: team) == team }
+            ?: bots.firstOrNull { it.sessionId == row.sessionId && it.isBot && (it.teamId ?: team) == team }
     }
 
     /** Read fresh server metadata without opening a chat or resuming its active turn. */
@@ -902,7 +917,7 @@ class AgentStore(
 
     suspend fun setWatching(row: AgentConversation) {
         val team = selectedTeam?.id ?: return
-        val current = conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: team) == team } ?: return
+        val current = currentActionRow(row) ?: return
         if (!canWatch(current) || current.watching != row.watching) return
         changeWatching(team, current.sessionId, !requireNotNull(current.watching))
     }
@@ -943,6 +958,7 @@ class AgentStore(
             loadGeneration++
             isLoadingMore = false
             conversations = conversations.map { if (it.sessionId == id && (it.teamId ?: team) == team) it.copy(watching = watching) else it }
+            bots = bots.map { if (it.sessionId == id && (it.teamId ?: team) == team) it.copy(watching = watching) else it }
             val affected = sessions.values.filter { it.teamId == team }.toList()
             affected.forEach { if (it.sessionId == id) it.applyWatching(watching) else it.watchingChangedElsewhere() }
             // The item can be used again while the reads below run.
@@ -978,7 +994,7 @@ class AgentStore(
     suspend fun unlinkParent(row: AgentConversation) {
         val teamId = selectedTeam?.id ?: return
         // Re-resolve the loaded row, rather than trusting a retained menu/confirmation.
-        val current = conversations.firstOrNull { it.sessionId == row.sessionId && (it.teamId ?: teamId) == teamId } ?: return
+        val current = currentActionRow(row) ?: return
         if (!canUnlink(current) || current.parentSessionId != row.parentSessionId || unlinkingSessionId != null) return
         val revision = workspaceRevision
         fun isCurrent() = !disposed && hasAiAccess() && workspaceRevision == revision && selectedTeam?.id == teamId
@@ -1021,7 +1037,6 @@ class AgentStore(
     var pendingPrompt: ai.nuphos.android.model.ComposerSubmission? = null
 
     private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var searchJob: Job? = null
     private var loadGeneration = 0
     private data class SessionKey(val teamId: String, val sessionId: String)
     // Insertion-ordered: the last one asked for is last, so the front is the least recently used.
@@ -1049,18 +1064,6 @@ class AgentStore(
         storeScope.launch {
             snapshotFlow { hasAiAccess() }.first { !it }
             disposeForConsent()
-        }
-    }
-
-    fun updateSearch(value: String) {
-        if (value == search) return
-        search = value
-        resetHistory()
-        searchJob?.cancel()
-        searchJob = storeScope.launch {
-            delay(250)
-            launch { loadChannels() }
-            reload()
         }
     }
 
@@ -1248,7 +1251,6 @@ class AgentStore(
                 limit = pageSize,
                 // Like iOS: only the user's own, non-archived agents.
                 scope = ConversationScope.Mine,
-                search = search,
             )
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
             observeHistory(page.rows, team.id, observedAt)
@@ -1261,7 +1263,7 @@ class AgentStore(
             phase = Phase.Loaded
             phaseError = null
             listsFromCache = false
-            if (search.isEmpty()) rememberLists(team, conversations = conversations)
+            rememberLists(team, conversations = conversations)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1297,7 +1299,6 @@ class AgentStore(
                 limit = pageSize,
                 // Like iOS: only the user's own, non-archived agents.
                 scope = ConversationScope.Mine,
-                search = search,
             )
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
             observeHistory(page.rows, team.id, observedAt)

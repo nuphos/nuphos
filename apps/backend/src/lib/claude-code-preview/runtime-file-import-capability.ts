@@ -21,7 +21,7 @@ export async function assertRuntimeFileImportSupported(
       throw new AppError(
         409,
         'file_import_unsupported',
-        'Update the destination Desktop before importing workspace files, or export without files',
+        'Importing workspace files needs your computer running and up to date. Start it and choose the ZIP again, or export without files',
       )
 
     return
@@ -38,6 +38,6 @@ export async function assertRuntimeFileImportSupported(
     throw new AppError(
       409,
       'file_import_unsupported',
-      'The destination agent does not support workspace file imports. Choose another agent or export without files.',
+      'This workspace agent cannot take workspace files. Export without files.',
     )
 }

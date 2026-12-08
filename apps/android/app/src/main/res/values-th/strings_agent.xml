@@ -20,7 +20,6 @@
     <string name="agent_watch_failed">อัปเดตการติดตามไม่สำเร็จ</string>
     <string name="agent_refresh_failed">รีเฟรชงานไม่สำเร็จ กำลังแสดงประวัติที่โหลดล่าสุด</string>
     <string name="agent_retry_history">โหลดประวัติอีกครั้ง</string>
-    <string name="agent_no_search_matches">ไม่มีงานที่ตรงกับการค้นหา</string>
     <string name="agent_start_task_beside">เริ่มงานในแผงข้างรายการนี้</string>
     <string name="agent_load_more_tasks">โหลดงานเพิ่มเติม</string>
     <string name="agent_load_more">โหลดเพิ่มเติม</string>
@@ -82,6 +81,7 @@
     <string name="agent_selected_runtime_named">เลือก %1$s อยู่</string>
     <string name="agent_use_runtime_named">ใช้ %1$s</string>
     <string name="agent_computer_offline">คอมพิวเตอร์ออฟไลน์</string>
+    <string name="agent_signed_out">ออกจากระบบแล้ว</string>
     <string name="agent_sign_in_required">ต้องลงชื่อเข้าใช้</string>
     <string name="agent_details_for">รายละเอียดของ %1$s</string>
     <string name="agent_selected_runtime">รันไทม์ที่เลือก</string>
@@ -97,6 +97,7 @@
     <string name="agent_limit_reached">ถึงขีดจำกัดแล้ว</string>
     <string name="agent_percent_left">เหลือ %1$s%%</string>
     <string name="agent_window_percent_left">%1$s: เหลือ %2$s%%</string>
+    <string name="agent_window_limit_reached">%1$s: ถึงขีดจำกัดแล้ว</string>
     <string name="agent_resets_in_minutes">รีเซ็ตในอีก %1$d นาที</string>
     <string name="agent_resets_in_hours">รีเซ็ตในอีก %1$d ชม. %2$d นาที</string>
     <string name="agent_resets_in_days">รีเซ็ตในอีก %1$d วัน %2$d ชม.</string>

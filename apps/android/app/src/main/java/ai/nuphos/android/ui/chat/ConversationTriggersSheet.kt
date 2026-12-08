@@ -60,7 +60,9 @@ fun ConversationTriggersSheet(
         finally { loading = false }
     }
     LaunchedEffect(token, team, session) { while (true) { reload(); delay(30_000) } }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    // iOS presents it at the large detent.
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = Modifier.fillMaxHeight()) {
         val openedTrigger = triggers.firstOrNull { it.id == opened }
         BackHandler(enabled = openedTrigger != null) { opened = null }
         if (openedTrigger != null) TriggerDetails(openedTrigger, onBack = { opened = null }, onEdit = onEdit?.let { edit -> { draft: String -> edit(draft); onDismiss() } })

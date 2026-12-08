@@ -66,6 +66,16 @@ final class InboxUITests: XCTestCase {
         XCTAssertNil(body["answeredIn"], "An answer in the chat says it was given in the Inbox")
     }
 
+    /// #5969: a named chat the backend asks a Bot's questions in shows them, as its push says.
+    func testANamedBotChatShowsTheBotsQuestion() throws {
+        let ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)], named: true)
+        shot("named-bot-chat")
+        app.buttons["Ship it"].firstMatch.tap()
+        let body = try answerBody(session: "bot-release", request: "q-deploy")
+        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+    }
+
     /// The body of the answer the app sent for a question, once it has gone.
     private func answerBody(session: String, request: String) throws -> [String: Any] {
         try sentBody("POST /agent/conversations/\(session)/decisions/\(request)/answer")
@@ -507,10 +517,14 @@ final class InboxUITests: XCTestCase {
     }
 
     /// Opens the release chat as a Bot's 1:1, where the Bot's questions and those under it show.
-    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?", extra: [String] = []) throws {
+    /// `named`: its owner named it, so it is a group to every client, yet the backend still asks the Bot's questions there.
+    private func openBotChat(listing: [[String: Any]], asking question: String = "Roll out 1.4 to production?", extra: [String] = [],
+                             named: Bool = false) throws {
         var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-release"] as? [String: Any])
         var body = try XCTUnwrap(detail["body"] as? [String: Any])
         body["faces"] = [["id": "bot-release", "name": "Release Lead", "agent": ["avatar": "05"]]]
+        body["questionsBotId"] = "bot-release"
+        if named { body["group"] = true }
         detail["body"] = body
         responses["GET /agent/conversations/chat-release"] = detail
         try listQuestions(listing)
@@ -555,6 +569,29 @@ final class InboxUITests: XCTestCase {
         openQuestion("Connect your own GitHub so I can push as you.")
         XCTAssertTrue(app.buttons["Use your own GitHub"].waitForExistence(timeout: 5),
                       "The own-GitHub question does not offer the member's credential")
+    }
+
+    /// A question naming the member's own Gmail, not connected yet, starts the Gmail sign-in from its
+    /// card rather than sending them to the desktop (#5895). The sign-in here fails, and the card says why.
+    func testAnOwnCredentialNotConnectedYetSignsInFromTheCard() throws {
+        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": []]]
+        responses["POST /personal-credentials/gmail/start"] = ["status": 503, "body": ["error": "Gmail sign-in is unavailable"]]
+        var gmail = deploy
+        gmail["inputRequests"] = [["id": "q-gmail", "category": "integration",
+                                   "question": "Connect your Gmail so I can summarize your mail.",
+                                   "credentials": [["provider": "personal", "id": "gmail"]],
+                                   "askedAt": "2026-11-03T09:41:00Z", "status": "open"]]
+        try listQuestions([gmail])
+        app = launch(page: "agent")
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
+        openQuestion("Connect your Gmail so I can summarize your mail.")
+        let own = app.buttons["Use your own Gmail"]
+        XCTAssertTrue(own.waitForExistence(timeout: 10), "The own-Gmail question does not offer the member's credential")
+        own.tap()
+
+        XCTAssertNotNil(try sentBody("POST /personal-credentials/gmail/start")["teamId"], "The card does not start the Gmail sign-in")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Nuphos Desktop")).firstMatch
+            .waitForExistence(timeout: 3), "The card still sends the member to the desktop")
     }
 
     /// An integration question's picker lists only the providers it asks for. Done says why when the

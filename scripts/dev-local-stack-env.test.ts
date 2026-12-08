@@ -1,26 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import {
-  localBackendEnv,
-  localRuntimeUrl,
-  localStackFromEnv,
-  parseEnvFile,
-} from './dev-local-stack-env.ts'
+import { localBackendEnv, localStackFromEnv, parseEnvFile } from './dev-local-stack-env.ts'
 
 const composeEnv = parseEnvFile(`
 # comment
 S3_ACCESS_KEY=nuphos-local
 S3_SECRET_KEY='secret'
 NUPHOS_JWT_SECRET='local-test-signing-key'
-RUNTIME_PORT=19000
 `)
 
 test('reads the compose .env, defaulting the ports it leaves out', () => {
   assert.deepEqual(localStackFromEnv(composeEnv), {
     mongoPort: 27117,
     rustfsPort: 9000,
-    runtimePort: 19000,
     s3AccessKey: 'nuphos-local',
     s3SecretKey: 'secret',
     jwtSecret: 'local-test-signing-key',
@@ -35,7 +28,6 @@ test('the backend env points every datastore at the local stack', () => {
   const stack = localStackFromEnv(composeEnv)!
   const env = localBackendEnv(stack)
 
-  assert.equal(localRuntimeUrl(stack), 'ws://localhost:19000/acp')
   assert.equal(env.MONGODB_URI, 'mongodb://127.0.0.1:27117/?directConnection=true')
   assert.equal(env.ATLAS_REDIS_ENABLED, 'false')
   assert.equal(env.NUPHOS_LOCAL_STACK, 'true')

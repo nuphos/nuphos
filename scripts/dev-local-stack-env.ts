@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs'
 export type LocalStack = {
   mongoPort: number
   rustfsPort: number
-  runtimePort: number
   s3AccessKey: string
   s3SecretKey: string
   jwtSecret: string
@@ -49,7 +48,6 @@ export function localStackFromEnv(env: Record<string, string>): LocalStack | nul
   return {
     mongoPort: port(env.MONGO_PORT, 27117),
     rustfsPort: port(env.RUSTFS_PORT, 9000),
-    runtimePort: port(env.RUNTIME_PORT, 18180),
     s3AccessKey: S3_ACCESS_KEY,
     s3SecretKey: S3_SECRET_KEY,
     jwtSecret: NUPHOS_JWT_SECRET,
@@ -62,10 +60,6 @@ export function readLocalStack(envPath: string): LocalStack | null {
   } catch {
     return null
   }
-}
-
-export function localRuntimeUrl(stack: LocalStack): string {
-  return `ws://localhost:${String(stack.runtimePort)}/acp`
 }
 
 export function localBackendEnv(stack: LocalStack): Record<string, string> {

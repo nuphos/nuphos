@@ -16,6 +16,8 @@ final class ChannelSession {
     var faces: [ChatFace] = []
     /// The Bot this is the 1:1 chat of; nil in a group chat, even one with only a Bot in it.
     var botId: String?
+    /// The Bot whose questions this chat shows: the backend's choice, named chat or not.
+    private(set) var questionsBotId: String?
     private(set) var stored: [ChannelPost] = []
     private(set) var events: [AgentConversationDetail.TimelineEvent] = []
     private(set) var agents: [ChannelAgent] = []
@@ -55,7 +57,7 @@ final class ChannelSession {
     var me: ChatMessage.Sender?
 
     private let token: String
-    private var revision: AgentConversationDetail.ChannelRevision?
+    private(set) var revision: AgentConversationDetail.ChannelRevision?
     /// A resend of the same post reuses its id, so a post that did land is not doubled.
     private var retry: (key: String, id: String)?
 
@@ -148,9 +150,14 @@ final class ChannelSession {
         }
     }
 
+    private var readsStarted = 0
+    private var lastApplied = 0
+
     /// Who is here, then the probe and the full read when the chat changed; `force` reads
     /// it without the probe, and no `probe` skips both. Files whose links ran out are read again.
     func refresh(force: Bool = false, probe: Bool = true) async {
+        readsStarted += 1
+        let ticket = readsStarted
         do {
             // Who is here is read every time: a computer coming back changes their
             // presence but not the chat, so the probe would never see it.
@@ -166,7 +173,11 @@ final class ChannelSession {
                 // A post this device sent replaces its sending row with its files read, so they
                 // never drop out and come back; the rest show first and read theirs after.
                 await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
-                apply(read, agents: try await listed)
+                let people = try await listed
+                // A read that started before the one on screen is older, however late it lands.
+                guard ticket > lastApplied else { return }
+                lastApplied = ticket
+                apply(read, agents: people)
                 reads += 1
             } else {
                 let people = try await listed
@@ -192,6 +203,7 @@ final class ChannelSession {
         if let title = detail.title, !title.isEmpty { self.title = title }
         faces = detail.faces
         botId = detail.botId
+        questionsBotId = detail.questionsBotId ?? detail.botId
         revision = detail.channelRevision
         loadError = nil
         loaded = true
@@ -252,9 +264,10 @@ final class ChannelSession {
 
     // MARK: - Questions
 
-    /// A Bot's chat reads the pending listing, as the desktop's does; any other chat has none.
+    /// The chat the backend asks a Bot's questions in reads the pending listing, as the desktop's does;
+    /// any other chat has none.
     func refreshQuestions() async {
-        guard let bot = botId else { return }
+        guard let bot = questionsBotId else { return }
         await questions.refresh { BotQuestions.under(bot: bot, rows: $0) }
     }
 

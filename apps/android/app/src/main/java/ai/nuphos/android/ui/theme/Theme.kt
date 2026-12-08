@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 val LocalChatCanvas = staticCompositionLocalOf { SurfaceLight }
 
 val LocalAvatarForeground = androidx.compose.runtime.staticCompositionLocalOf { Color.White }
+/** iOS `Theme.muted`: secondary words and marks, a step softer than `Theme.body` (the scheme's secondary). */
+val LocalMuted = staticCompositionLocalOf { MutedLight }
 val LocalAvatarGradient = androidx.compose.runtime.staticCompositionLocalOf { AvatarGradientLight }
 
 private val LightScheme = lightColorScheme(
@@ -125,6 +127,7 @@ fun NuphosTheme(
             LocalChatCanvas provides if (darkTheme) CanvasDark else SurfaceLight,
             LocalAvatarGradient provides if (darkTheme) AvatarGradientDark else AvatarGradientLight,
             LocalAvatarForeground provides if (darkTheme) Color(0xFF1C1A17) else Color.White,
+            LocalMuted provides if (darkTheme) MutedDark else MutedLight,
             content = content,
         ) },
     )

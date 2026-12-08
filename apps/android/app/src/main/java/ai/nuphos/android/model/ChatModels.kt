@@ -236,6 +236,14 @@ sealed class ChatPart {
                 !input?.get("question")?.stringValue.isNullOrBlank() &&
                 !(state == State.OutputError && errorText != Words(R.string.convtext_tool_interrupted))
 
+        /** An integration question, whatever the runtime names the call. */
+        val isIntegrationRequest: Boolean
+            get() = input?.get("category")?.stringValue == "integration" && !input["question"]?.stringValue.isNullOrBlank()
+
+        /** The providers an integration question names; none for one naming only the member's own accounts. */
+        val integrationProviders: List<String>
+            get() = input?.get("providers")?.arrayValue.orEmpty().mapNotNull { it.stringValue }
+
         /** The request id the decision's result names; the call id otherwise. */
         val decisionRequestId: String get() = output?.get("requestId")?.stringValue ?: toolCallId
 
@@ -260,7 +268,7 @@ sealed class ChatPart {
                 if (input["pattern"]?.stringValue != null) return Kind.Search
                 if (input["url"]?.stringValue != null) return Kind.Fetch
                 if (input["todos"]?.arrayValue != null) return Kind.Todos
-                if (input["questions"]?.arrayValue != null || lower == "request_user_decision") return Kind.Question
+                if (input["questions"]?.arrayValue != null || lower == "request_user_decision" || isIntegrationRequest) return Kind.Question
                 if (input["plan"]?.stringValue != null) return Kind.Plan
                 if (input["prompt"]?.stringValue != null && input["description"]?.stringValue != null) return Kind.Task
                 if (input["query"]?.stringValue != null) return Kind.Search

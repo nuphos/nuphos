@@ -20,7 +20,6 @@
     <string name="agent_watch_failed">Échec de la mise à jour du suivi</string>
     <string name="agent_refresh_failed">Impossible d’actualiser les tâches. Affichage du dernier historique chargé.</string>
     <string name="agent_retry_history">Recharger l’historique</string>
-    <string name="agent_no_search_matches">Aucune tâche ne correspond à votre recherche.</string>
     <string name="agent_start_task_beside">Lancez une tâche dans le panneau à côté de cette liste.</string>
     <string name="agent_load_more_tasks">Charger plus de tâches</string>
     <string name="agent_load_more">Charger plus</string>
@@ -88,6 +87,7 @@
     <string name="agent_selected_runtime_named">%1$s sélectionné</string>
     <string name="agent_use_runtime_named">Utiliser %1$s</string>
     <string name="agent_computer_offline">Ordinateur hors ligne</string>
+    <string name="agent_signed_out">Déconnecté</string>
     <string name="agent_sign_in_required">Connexion requise</string>
     <string name="agent_details_for">Détails de %1$s</string>
     <string name="agent_selected_runtime">Environnement d’exécution sélectionné</string>
@@ -103,6 +103,7 @@
     <string name="agent_limit_reached">Limite atteinte</string>
     <string name="agent_percent_left">%1$s %% restants</string>
     <string name="agent_window_percent_left">%1$s : %2$s %% restants</string>
+    <string name="agent_window_limit_reached">%1$s : Limite atteinte</string>
     <string name="agent_resets_in_minutes">réinitialisation dans %1$d min</string>
     <string name="agent_resets_in_hours">réinitialisation dans %1$d h %2$d min</string>
     <string name="agent_resets_in_days">réinitialisation dans %1$d j %2$d h</string>

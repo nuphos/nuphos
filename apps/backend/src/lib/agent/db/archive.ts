@@ -52,7 +52,6 @@ type Archivable = Pick<
   | 'teamId'
   | 'kind'
   | 'group'
-  | 'title'
   | 'avatar'
   | 'agentSessionIds'
   | 'participantIds'
@@ -65,23 +64,24 @@ const ARCHIVABLE = {
   teamId: 1,
   kind: 1,
   group: 1,
-  title: 1,
   avatar: 1,
   agentSessionIds: 1,
   participantIds: 1,
   archivedAt: 1,
 } as const
 
-/** A Bot's 1:1 chat: a channel whose only other member is one agent, called by its Bot.
- *  A named or group-marked one is a group chat, though made before the mark. */
+/** A Bot's 1:1 chat: a channel whose only other member is one agent, not a group chat. */
 export const isBotChat = (
-  channel: Omit<Archivable, 'sessionId' | 'teamId' | 'avatar' | 'archivedAt'>,
+  channel: Pick<Archivable, 'kind' | 'group' | 'agentSessionIds' | 'participantIds' | 'userId'>,
 ) =>
   channel.kind === 'channel' &&
   !channel.group &&
-  !channel.title &&
   channel.agentSessionIds?.length === 1 &&
   conversationParticipantIds(channel).length === 1
+
+/** A chat's own name. A Bot's 1:1 chat has none: it is called by its Bot. */
+export const chatName = (chat: Parameters<typeof isBotChat>[0] & { title?: string }) =>
+  isBotChat(chat) ? '' : (chat.title ?? '')
 
 /** What one archive or restore moved: the conversation, or a Bot with its chats. */
 export type ArchiveUnit = { sessionIds: string[]; botSessionId?: string }

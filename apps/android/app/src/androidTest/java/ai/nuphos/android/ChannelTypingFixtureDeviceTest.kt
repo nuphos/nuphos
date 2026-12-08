@@ -20,6 +20,16 @@ import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chats.ChannelScreen
+import ai.nuphos.android.ui.chats.TypingSlot
+import ai.nuphos.android.model.ChannelAgent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.runBlocking
 import ai.nuphos.android.ui.theme.NuphosTheme
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -170,6 +180,39 @@ class ChannelTypingFixtureDeviceTest {
         // A turn held on a question runs no step: its card answers, and the line goes.
         step = ""","requests":[{"id":"q1","kind":"question"}]"""
         compose.waitUntil(8_000) { !showing() }
+    }
+
+    /**
+     * The chat polls on the composition's clock and sees a turn end and the next begin seconds apart, so
+     * the line alone is set here: its agents change while the paused clock holds its exit where it is.
+     */
+    @Test fun aTurnThatStartsWhileTheLineLeavesBeginsWithoutTheLastTurnsWords() {
+        running = true
+        step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the release notes"}]"""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        val agent = ChannelAgent("agent-ops", "Release ops")
+        val agents = mutableStateOf(listOf(agent))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store) {
+                    Surface(Modifier.fillMaxWidth()) { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { TypingSlot(agents.value) } }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNode(dots).assertTextEquals("Drafting the release notes")
+        // The turn ends, and the line starts to leave: a few frames in, it is still there.
+        inst.runOnMainSync { agents.value = emptyList() }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        assertTrue(showing())
+        // The next turn starts before the line has gone, and has said nothing yet.
+        step = ""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        inst.runOnMainSync { agents.value = listOf(agent) }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNode(dots).assertTextEquals("Thinking…")
+        capture("channel-line-next-turn")
     }
 
     @Test fun theReplyArrivesAsTheDotsEndNeverAfter() {

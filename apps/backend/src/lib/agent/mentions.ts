@@ -5,6 +5,7 @@ import { notifyNudge } from '@/lib/push/notify'
 import { plainText, truncate } from '@/lib/push/turn-outcome'
 import { readingWatchers } from '@/lib/push/watchers'
 
+import { chatName } from './db/archive'
 import { inviteConversationParticipants } from './db/participants'
 import { agentConversations } from './db/shared'
 import { canReplyIn } from './devices/conversation-computer'
@@ -64,8 +65,8 @@ type Mentioning = { id: string; text: string; metadata: MessageMetadata }
 
 /**
  * Who this message @mentions among the conversation's people: each gets a push
- * now, and keeps an Inbox entry until they speak there. Someone who cannot reply
- * there could never clear it, so they get the push alone.
+ * now, and keeps an Inbox entry until they speak there or, in a channel, read it.
+ * Someone who cannot reply there could never clear it, so they get the push alone.
  */
 export async function noteMentions(
   conversation: AgentConversation & { teamId: string },
@@ -106,7 +107,7 @@ export async function noteMentions(
   )
   if (mentioned.length === 0) return
   // An unnamed chat's name is each reader's own view; the push goes to all of them alike.
-  const name = conversation.title
+  const name = chatName(conversation)
   const where = name ? ` in ${name}` : ''
 
   notifyNudge(mentioned, {
@@ -144,7 +145,7 @@ export async function notePost(
       sessionId: channel.sessionId,
       teamId: channel.teamId,
       title: senderLabel(post.metadata.sender),
-      ...(channel.title ? { subtitle: channel.title } : {}),
+      ...(chatName(channel) ? { subtitle: chatName(channel) } : {}),
       body: truncate(plainText(post.text)) || 'File',
       ...botFace(bot),
     })

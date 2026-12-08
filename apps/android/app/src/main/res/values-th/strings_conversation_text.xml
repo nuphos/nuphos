@@ -93,6 +93,7 @@
     <string name="convtext_minutes_ago">%1$d นาทีที่แล้ว</string>
     <string name="convtext_hours_ago">%1$d ชม. ที่แล้ว</string>
     <string name="convtext_yesterday_at">เมื่อวาน %1$s</string>
+    <string name="convtext_yesterday">เมื่อวาน</string>
     <string name="convtext_two_days_ago_at">2 วันที่แล้ว %1$s</string>
     <string name="convtext_time_day">%1$s, %2$s</string>
     <string name="convtext_time_date">%1$s %2$s</string>

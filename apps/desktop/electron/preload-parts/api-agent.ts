@@ -140,6 +140,8 @@ export const agentApi = {
       parts: unknown[]
     }[]
     import?: boolean
+    workspace?: { kind: 'folder'; path: string }
+    permissionMode?: 'auto' | 'bypass'
   }) =>
     // An import has no stored prefix: it goes whole, in chunks, from main.
     ipcRenderer.invoke(
@@ -155,6 +157,13 @@ export const agentApi = {
     comment?: string
     teamId?: string
   }) => ipcRenderer.invoke('agent:sendMessageFeedback', args),
+  agentSetMessageReaction: (args: {
+    sessionId: string
+    messageId: string
+    emoji: string
+    add: boolean
+    teamId?: string
+  }) => ipcRenderer.invoke('agent:setMessageReaction', args),
   agentListMemories: (
     cursor?: string,
     limit?: number,
@@ -245,11 +254,21 @@ export const agentApi = {
   /** Pushes `agent:changes` for the team's conversations until the app quits. */
   agentFollowChanges: (teamId: string) => ipcRenderer.invoke('agent:followChanges', teamId),
   onAgentChanges: (
-    cb: (change: { teamId: string; sessionId: string | null; connected?: boolean }) => void,
+    cb: (change: {
+      teamId: string
+      sessionId: string | null
+      connected?: boolean
+      groupPhotoChanged?: boolean
+    }) => void,
   ) => {
     const handler = (
       _e: unknown,
-      change: { teamId: string; sessionId: string | null; connected?: boolean },
+      change: {
+        teamId: string
+        sessionId: string | null
+        connected?: boolean
+        groupPhotoChanged?: boolean
+      },
     ) => cb(change)
 
     ipcRenderer.on('agent:changes', handler)

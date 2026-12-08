@@ -124,12 +124,14 @@ class RuntimesFixtureDeviceTest {
         shot("runtimes-normal.png")
         compose.onNodeWithTag("runtime-row-cloud").performScrollTo().performClick()
         assertEquals("cloud", details); assertEquals(1, detailClicks)
-        compose.onNodeWithText("Synthetic Box").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasText("Synthetic Box"))
+        compose.onNodeWithText("Synthetic Box").assertIsDisplayed()
         compose.onNodeWithContentDescription("CPU usage").assertExists()
         compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasText("Synthetic Mac"))
         compose.onNodeWithText("Offline", substring = false).assertIsDisplayed()
         shot("runtimes-computers.png")
-        compose.onNodeWithTag("runtime-row-local").performScrollTo().performClick()
+        compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-local"))
+        compose.onNodeWithTag("runtime-row-local").performClick()
         assertEquals("local", details)
         compose.onNodeWithText("Add runtime").assertDoesNotExist()
     }
@@ -137,7 +139,8 @@ class RuntimesFixtureDeviceTest {
     @Test fun anOwnerCanAddARuntimeToTheirBox() {
         owner = true
         render()
-        compose.onNodeWithTag("new-runtime-host").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("new-runtime-host"))
+        compose.onNodeWithTag("new-runtime-host").assertIsDisplayed()
         shot("runtimes-add-runtime-owner.png")
         compose.onNodeWithTag("new-runtime-host").performClick()
         assertEquals("host", added)
@@ -146,19 +149,19 @@ class RuntimesFixtureDeviceTest {
     @Test fun aStartingBoxSaysStartingThenConnectingNotOffline() {
         startingState = "creating"
         render()
-        compose.onNodeWithTag("runtime-row-local").performScrollTo()
+        compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-local"))
         compose.onNodeWithText("Starting…").assertIsDisplayed()
         shot("runtimes-box-starting-4192.png")
         startingState = "connecting"
         compose.runOnIdle { store.refresh() }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Connecting…").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Starting…").assertDoesNotExist()
-        compose.onNodeWithTag("runtime-row-local").performScrollTo()
+        compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-local"))
         shot("runtimes-box-connecting-4192.png")
         startingState = null
         compose.runOnIdle { store.refresh() }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Connecting…").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithTag("runtime-row-local").performScrollTo()
+        compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-local"))
         shot("runtimes-box-online-4192.png")
     }
     @Test fun firstLoadNeverShowsEmptyAndFailedRequestOffersRealRetry() {

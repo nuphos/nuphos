@@ -91,7 +91,6 @@ import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.chat.ChatComposer
 import ai.nuphos.android.ui.components.NuphosAvatar
-import ai.nuphos.android.ui.components.SearchField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -99,8 +98,6 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgentPage(
-    searching: Boolean,
-    onSearchingChange: (Boolean) -> Unit,
     nav: NavHostController,
     showComposer: Boolean = true,
     selectedSessionId: String? = null,
@@ -125,18 +122,14 @@ fun AgentPage(
     val authGeneration = auth.generation
     val rowInteractions = remember(store, revision, consentRevision, authGeneration, team?.id) { ConversationRowInteractions() }
     val rowOrder = store.conversations.map { it.sessionId to it.parentSessionId }
-    LaunchedEffect(rowOrder, store.search) { rowInteractions.dismiss() }
+    LaunchedEffect(rowOrder) { rowInteractions.dismiss() }
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) rowInteractions.dismiss() }
     var archiveTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
     var renameTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
     var botArchiveTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<String?>(null) }
     botArchiveTarget?.let { ArchiveBotDialog(store, it) { botArchiveTarget = null } }
     BotArchiveIssueDialog(store)
-    if (store.rowActionError != null && archiveTarget == null && renameTarget == null) AlertDialog(
-        onDismissRequest = { store.clearRowActionError() }, title = { Text(stringResource(R.string.agent_action_failed)) },
-        text = { Text(store.rowActionError.orEmpty()) },
-        confirmButton = { TextButton(onClick = { store.clearRowActionError(); scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_refresh)) } },
-    )
+    if (archiveTarget == null && renameTarget == null) RowActionErrorDialog(store)
     archiveTarget?.takeIf { store.canArchive(it) }?.let { target ->
         val busy = store.rowActionSessionId != null
         AlertDialog(onDismissRequest = { if (!busy) { archiveTarget = null; store.clearRowActionError() } },
@@ -153,26 +146,10 @@ fun AgentPage(
         )
     }
 
-    renameTarget?.takeIf { store.canRename(it) }?.let { target ->
-        var title by remember(target.sessionId) { mutableStateOf(target.displayTitle) }
-        val busy = store.rowActionSessionId != null
-        AlertDialog(onDismissRequest = { if (!busy) { renameTarget = null; store.clearRowActionError() } },
-            title = { Text(stringResource(if (target.isBot) R.string.agent_rename_bot else R.string.agent_rename_task)) },
-            text = { Column {
-                OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true,
-                    enabled = !busy, label = { Text(stringResource(R.string.agent_title)) }, isError = ai.nuphos.android.data.ConversationActions.validTitle(title) == null)
-                store.rowActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            } },
-            confirmButton = { TextButton(enabled = !busy && ai.nuphos.android.data.ConversationActions.validTitle(title) != null,
-                onClick = { scope.launch { if (store.rename(target, title)) renameTarget = null } }) { Text(stringResource(if (busy) R.string.agent_saving else R.string.agent_save)) } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { renameTarget = null; store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
+    renameTarget?.takeIf { store.canRename(it) }?.let { target -> RenameConversationDialog(store, target) { renameTarget = null } }
 
     var unlinkTarget by remember(store, revision, consentRevision, authGeneration) { mutableStateOf<AgentConversation?>(null) }
-    if (store.watchError != null) AlertDialog(onDismissRequest = { store.clearWatchError() },
-        title = { Text(stringResource(R.string.agent_watch_failed)) }, text = { Text(store.watchError.orEmpty()) },
-        confirmButton = { TextButton(onClick = { store.clearWatchError(); scope.launch { store.refreshWatchState() } }) { Text(stringResource(R.string.agent_refresh)) } })
+    WatchErrorDialog(store)
     val target = unlinkTarget
     if (target != null && store.canUnlink(target)) {
         UnlinkConfirmation(target, store.unlinkingSessionId == target.sessionId, store.unlinkError,
@@ -208,17 +185,6 @@ fun AgentPage(
     }
 
     Column(Modifier.fillMaxSize().dismissRowActionsOnOutsidePress(rowInteractions)) {
-        if (searching) {
-            SearchField(
-                value = store.search,
-                onValueChange = store::updateSearch,
-                placeholder = stringResource(R.string.search_chats),
-                onCancel = {
-                    store.updateSearch("")
-                    onSearchingChange(false)
-                },
-            )
-        }
         if (store.phase == AgentStore.Phase.Loaded && store.phaseError != null) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.agent_refresh_failed), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -256,18 +222,15 @@ fun AgentPage(
                     ) }
                 }
                 // With any task, the list stays, as on iOS.
-                store.hasRuntimes == false && store.conversations.isEmpty() && store.search.isEmpty() -> {
+                store.hasRuntimes == false && store.conversations.isEmpty() -> {
                     RefreshableHistoryState { FirstRuntimePrompt() }
                 }
                 store.conversations.isEmpty() -> {
                     RefreshableHistoryState { EmptyState(
                         icon = Icons.Outlined.ChatBubbleOutline,
-                        title = stringResource(if (store.search.isNotEmpty()) R.string.no_matches else R.string.no_chats),
-                        body = stringResource(if (store.search.isNotEmpty()) R.string.agent_no_search_matches
-                            else if (showComposer) R.string.no_chats_body
-                            else R.string.agent_start_task_beside),
-                        // A search has no archived rows to offer, as on iOS.
-                        footer = if (store.search.isEmpty() && showsArchived) {
+                        title = stringResource(R.string.no_chats),
+                        body = stringResource(if (showComposer) R.string.no_chats_body else R.string.agent_start_task_beside),
+                        footer = if (showsArchived) {
                             { ArchivedRow(openArchived, Modifier.padding(top = 16.dp), centered = true) }
                         } else null,
                     ) }
@@ -477,6 +440,45 @@ internal fun ConversationRow(conversation: AgentConversation, status: String?, t
 }
 
 /** Android adds an explicit confirmation; iOS performs the context-menu action directly. */
+/** A row action that failed, with a way to read the list again. Shared by the Tasks and Bots pages. */
+@Composable
+internal fun RowActionErrorDialog(store: AgentStore) {
+    val scope = rememberCoroutineScope()
+    if (store.rowActionError != null) AlertDialog(
+        onDismissRequest = { store.clearRowActionError() }, title = { Text(stringResource(R.string.agent_action_failed)) },
+        text = { Text(store.rowActionError.orEmpty()) },
+        confirmButton = { TextButton(onClick = { store.clearRowActionError(); scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_refresh)) } },
+    )
+}
+
+@Composable
+internal fun WatchErrorDialog(store: AgentStore) {
+    val scope = rememberCoroutineScope()
+    if (store.watchError != null) AlertDialog(onDismissRequest = { store.clearWatchError() },
+        title = { Text(stringResource(R.string.agent_watch_failed)) }, text = { Text(store.watchError.orEmpty()) },
+        confirmButton = { TextButton(onClick = { store.clearWatchError(); scope.launch { store.refreshWatchState() } }) { Text(stringResource(R.string.agent_refresh)) } })
+}
+
+/** iOS's Rename alert: one title field, saved only when it holds 1 to 120 characters. */
+@Composable
+internal fun RenameConversationDialog(store: AgentStore, target: AgentConversation, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var title by remember(target.sessionId) { mutableStateOf(target.displayTitle) }
+    val busy = store.rowActionSessionId != null
+    AlertDialog(onDismissRequest = { if (!busy) { onClose(); store.clearRowActionError() } },
+        title = { Text(stringResource(if (target.isBot) R.string.agent_rename_bot else R.string.agent_rename_task)) },
+        text = { Column {
+            OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true,
+                enabled = !busy, label = { Text(stringResource(R.string.agent_title)) }, isError = ai.nuphos.android.data.ConversationActions.validTitle(title) == null,
+                modifier = Modifier.testTag("rename-field"))
+            store.rowActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        } },
+        confirmButton = { TextButton(enabled = !busy && ai.nuphos.android.data.ConversationActions.validTitle(title) != null,
+            onClick = { scope.launch { if (store.rename(target, title)) onClose() } }) { Text(stringResource(if (busy) R.string.agent_saving else R.string.agent_save)) } },
+        dismissButton = { TextButton(enabled = !busy, onClick = { onClose(); store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
 @Composable
 internal fun UnlinkConfirmation(target: AgentConversation, busy: Boolean, error: String?, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(

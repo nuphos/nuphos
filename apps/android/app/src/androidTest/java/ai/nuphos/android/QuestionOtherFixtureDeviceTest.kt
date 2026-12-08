@@ -239,9 +239,10 @@ class QuestionOtherFixtureDeviceTest {
         }
         // One line, cut, with the body under it.
         val title = compose.onNodeWithTag("bot-question-title")
-        val category = compose.onNodeWithTag("bot-question-category")
         assertTrue(title.fetchSemanticsNode().config.contains(SemanticsProperties.Heading))
-        assertTrue(title.fetchSemanticsNode().boundsInRoot.bottom <= category.fetchSemanticsNode().boundsInRoot.top)
+        // No category label under it, as on iOS (#6156).
+        compose.onNodeWithTag("bot-question-category").assertDoesNotExist()
+        compose.onNodeWithText("Approval needed").assertDoesNotExist()
         assertEquals(1, layout(title).lineCount)
         assertTrue(layout(title).hasVisualOverflow)
         compose.onNodeWithText("Idle since the migration.", substring = true).assertExists()

@@ -107,13 +107,14 @@ service-dependent and are not added to the self-hosted backend by this client.
 
 ### Composer drafts and Agent usage
 
-Text drafts persist in app-private storage, separately for each account, workspace,
-existing conversation, and the new-conversation composer. Sending clears only the
+Text drafts are kept in memory while the app runs, like iOS, separately for each account, workspace,
+existing conversation, and the new-conversation composer. They are never written to disk and do not
+survive the process ending. Sending clears only the
 submitted draft; sign-out, identity replacement and consent withdrawal remove
 that account's drafts. Picker and clipboard attachments remain temporary and are not restored after
 leaving the composer or restarting the process. Shared attachment drafts follow
-the Sharesheet lifecycle described below. Draft preferences are explicitly excluded from cloud backup, device-to-device
-transfer, and legacy full backup by the XML backup rules.
+the Sharesheet lifecycle described below. Earlier versions saved text drafts in preferences; startup deletes
+that file, which stays excluded from cloud backup, device-to-device transfer, and legacy full backup by the XML backup rules.
 
 The Agent chip remains visible beside Send. New conversations open the Agent
 picker; existing conversations show their assigned Agent and open its usage details
@@ -544,20 +545,18 @@ restored, never provider URIs or persisted read grants. JPEGs remain file-backed
 and are streamed for upload. Only an explicit Send generates the existing inline
 JPEG wire representation, one file at a time; it is never persisted in metadata. No credentials or tokens are written to this journal.
 The old process-local directory is discarded once on upgrade because it had no
-recoverable metadata; existing text drafts remain compatible.
+recoverable metadata.
 
 Each saved record expires seven days after its last modification, checked at app
 startup. Across all shared drafts and one pending share the limits are 64 draft
 records, 128 retained payloads, 500 MiB of payload bytes and 1,000,000 text characters;
-metadata is limited to 8 MiB. Expiry, permission loss and send cleanup also erase
-older text preferences. An empty journal tombstone is kept if that erase fails,
-and expiry cleanup retries the erase at a later startup before that tombstone
-can be retired. Independent per-address authority markers survive journal loss;
-only confirmed legacy-text erasure allows an orphan marker to be retired at startup.
+metadata is limited to 8 MiB. Expiry, permission loss and send cleanup also drop
+any in-memory composer text for that address. Independent per-address authority markers survive journal loss;
+an orphan marker is retired at startup.
 Each marker contains an address and transaction epoch/revision, never text or payloads;
 at most 256 markers of 2 KiB each are accepted. A prepared marker whose publication
 never committed is distinguished by the prior journal revision, preserving ordinary drafts.
-Malformed markers suppress legacy fallback without deleting unidentified preferences. Physical quota checks also count in-flight and
+Malformed markers hide the text for that address and are kept. Physical quota checks also count in-flight and
 unreferenced copies, so repeated interrupted imports cannot grow storage without bound. Per-draft attachment limits still apply. Incomplete
 copies and unreferenced payloads are pruned at the next process start. Invalid,
 unknown-version, expired, missing or changed payload metadata fails closed. No
@@ -568,9 +567,9 @@ then be discarded too. Import/edit failures retain the prior committed snapshot.
 
 After restart a pending share requires explicit destination selection again and
 fresh access checks. Already imported text and attachments are one transaction:
-a crash before updating older text preferences cannot append the share twice.
+a crash mid-import cannot append the share twice.
 Subsequent edits update that shared draft journal. A single IO actor owns journal,
-authority and legacy-preference IO; UI callbacks read immutable projections.
+and authority IO; UI callbacks read immutable projections.
 Typing updates an optimistic in-memory value and coalesces only the trailing edit,
 never across a consumption/deletion/identity barrier. Consumption and send preflight
 wait for durable IO before updating the composer or accepting submission. Pending
@@ -591,8 +590,7 @@ identified content is never restored to a different account.
 
 Cancel removes the pending share. Removing an attachment removes its saved copy.
 Explicit Send transfers ownership to the existing local submission workflow and
-writes an empty draft tombstone, preventing older text preferences from restoring
-it. In-flight uploads/submissions are not resumed automatically after process
+writes an empty draft tombstone, so the sent text is not restored. In-flight uploads/submissions are not resumed automatically after process
 death; this journal is a draft store, not a durable message outbox. All restored
 content remains editable and nothing sends automatically.
 

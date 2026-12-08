@@ -73,7 +73,7 @@ enum WorkspaceAPI {
                 type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
             }
             guard size > 0, size <= 100 * 1024 * 1024 else {
-                throw NuphosAPI.Failure.http(400, message: "Choose files between 1 byte and 100 MB.")
+                throw NuphosAPI.Failure.http(400, message: "Choose files between 1 byte and 100 MiB.")
             }
             return ("\(index + 1)-" + attachment.uploadName.replacingOccurrences(of: "/", with: "_"), attachment.uploadName, size, type)
         }

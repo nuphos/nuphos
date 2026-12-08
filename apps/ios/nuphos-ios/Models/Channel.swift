@@ -103,7 +103,7 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
         let metadata = message.metadata
         guard let sender = metadata?["sender"], let type = sender["type"]?.stringValue,
               type == "user" || type == "agent" || sender["id"]?.stringValue.map(Self.records.contains) == true,
-              let senderId = metadata?["sourceSessionId"]?.stringValue ?? sender["id"]?.stringValue else { return nil }
+              let senderId = sender["id"]?.stringValue else { return nil }
         let attributed = message.sender
         guard attributed != nil || type == "system" else { return nil }
         let uploads = message.parts.compactMap(TransferUpload.init)

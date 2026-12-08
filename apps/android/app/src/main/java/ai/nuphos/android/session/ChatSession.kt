@@ -126,7 +126,7 @@ class ChatSession(
     /** What each answered question still waits for, by request id, already phrased by the backend. */
     var waitingAnswers by mutableStateOf<Map<String, String>>(emptyMap())
         private set
-    val canReadDownloads get() = hasAiAccess && loaded && loadError == null && isOwner
+    val canReadDownloads get() = hasAiAccess && loaded && loadError == null
     suspend fun refreshDownloads() {
         if (!canReadDownloads) { downloads = emptyList(); downloadsError = null; return }
         val generation = detailLoadGeneration
@@ -334,7 +334,9 @@ class ChatSession(
     )
     internal fun activateQueue(current: () -> Boolean) { serverQueue.invalidate(); queueCurrent = current }
     internal fun deactivateQueue() { queueCurrent = { false }; serverQueue.invalidate() }
-    val canSubmit get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
+    /** A message the server rejected waits for Retry or Edit first, as on iOS: sending something else would lose it. */
+    val canSubmit get() = rejectedSubmission == null && canSubmitNow
+    private val canSubmitNow get() = !fromDevice && serverQueue.busy.isEmpty() && !movingAgent && !runtimeRecoveryRequired && (!isNative || !steeringUnconfirmed) && permissions.writable && !uploadBusy && (!submissionPending || canEnqueueSteering) && (!isNative || canReply || canEnqueueSteering || runtimeObservation?.allows("send", RuntimeObservation.now()) == true || (runtimeObservation?.mayAcceptLater ?: true))
     val canCancel get() = permissions.cancel && !cancelRequested && (if (isNative) runtimeObservation?.allows("cancel", RuntimeObservation.now()) == true else isStreaming)
     val runtimeLabel get() = if (isNative) {
         val observation = runtimeObservation
@@ -556,8 +558,7 @@ class ChatSession(
         return reply.parts.filterIsInstance<ChatPart.Text>().joinToString("") { it.text }
     }
     /** A chat posts through its own route; this session never sends to `/agent/chat` for it. */
-    var isChannel by mutableStateOf(false)
-        private set
+    private var isChannel by mutableStateOf(false)
     var isBot by mutableStateOf(false)
         private set
     /** The conversation is known to exist from its list row, though its own read has not landed. */
@@ -694,6 +695,26 @@ class ChatSession(
 
     fun clearRejectedSubmission() { rejectedSubmission = null }
 
+    /** Retry only dispatches a new turn: while one is live it would queue the text and leave the bubble behind. */
+    val canRetryRejected get() = rejectedSubmission != null && canSubmitNow &&
+        !(isNative && canEnqueueSteering) && !(!isNative && isStreaming)
+
+    /** Sends the rejected message again, with the id it had. */
+    fun retryRejected() {
+        val rejected = rejectedSubmission?.takeIf { canRetryRejected } ?: return
+        rejectedSubmission = null
+        if (!sendPrepared(rejected)) rejectedSubmission = rejected
+    }
+
+    /** Takes the rejected message back to edit it; its reason goes with it. */
+    fun editRejected(): ComposerSubmission? {
+        val rejected = rejectedSubmission ?: return null
+        rejectedSubmission = null
+        error = null
+        blockedError = null
+        return rejected
+    }
+
     fun removeQueued(index: Int) {
         if (!permissions.writable || (index == 0 && (steeringPending || steeringUnconfirmed))) return
         if (index in queued.indices) queued = queued.toMutableList().also { it.removeAt(index) }
@@ -723,12 +744,12 @@ class ChatSession(
         startTurn(TurnOptions(streamId = newId(), resumeReason = if (reply) "runtime-reply" else null, permissionMode = if (wasEmpty) permissionMode.raw else null, initialSessionConfig = if (wasEmpty) initialModelPick else null))
     }
 
-    enum class ApprovalDecision { Once, Session, Always, Deny }
+    /** iOS `ApprovalDecision`: a call is approved once or denied. */
+    enum class ApprovalDecision { Once, Deny }
 
-    fun decide(toolCallId: String, decision: ApprovalDecision, alwaysRule: String = "") {
+    fun decide(toolCallId: String, decision: ApprovalDecision) {
         observationClock = RuntimeObservation.now()
-        val createsPolicy = decision == ApprovalDecision.Session || decision == ApprovalDecision.Always
-        if (!permissions.writable || (createsPolicy && !canManage) || (isNative && !canReply) || submissionPending) return
+        if (!permissions.writable || (isNative && !canReply) || submissionPending) return
         val found = findTool(toolCallId) ?: return
         val (mi, pi, part) = found
         if (part.state != ChatPart.Tool.State.ApprovalRequested) return
@@ -743,16 +764,11 @@ class ChatSession(
         error = null
         scope.launch {
             try {
-                if (!permissions.writable || (createsPolicy && !canManage)) {
+                if (!permissions.writable) {
                     submissionPending = false
                     replySubmissionPending = false
                     replaceTool(mi, pi, part)
                     return@launch
-                }
-                when (decision) {
-                    ApprovalDecision.Session -> part.command?.let { AgentChatApi.approveForSession(token, sessionId, it) }
-                    ApprovalDecision.Always -> AgentChatApi.createPolicyRule(token, alwaysRule)
-                    else -> Unit
                 }
                 startTurn(TurnOptions(streamId = newId(), continueAfterInterruption = true, resumeReason = "approval-decision"))
             } catch (e: Exception) {
@@ -1376,7 +1392,9 @@ class ChatSession(
                         if (type == "error") {
                             val code = frame["errorCode"]?.stringValue
                             if (code == "stream_unresumable") endedStreamId = options.streamId
-                            if (code == "stream_unresumable" && sawTurnComplete) return@collect
+                            // The stream is gone, not failed: the server holds what the run did, so the turn ends
+                            // quietly and the transcript is read, as for a run that completed.
+                            if (code == "stream_unresumable" && (sawTurnComplete || isNative)) return@collect
                             // Another turn took the runtime mid-start; the server put the message back at the head of the queue.
                             if (code == "message_queued") { queuedByServer = true; throw Terminal() }
                             lastErrorText = frame["errorText"]?.stringValue ?: Words(R.string.convtext_agent_error)
@@ -1445,6 +1463,11 @@ class ChatSession(
                         }
                         forceFresh = true
                         continue
+                    }
+                    // As with an expired stream frame: the run is gone, not failed, so the turn ends quietly.
+                    isNative && conflict is AgentChatApi.Conflict.StreamNotResumable -> {
+                        endedStreamId = options.streamId
+                        return TurnResult.Completed(sawTurnComplete = true, paused = null)
                     }
                     conflict is AgentChatApi.Conflict.TranscriptOutOfSync && !sendFullTranscript -> {
                         if (conflict.storedMessageCount != null && rebaseTo == null) rebaseTo = conflict.storedMessageCount else sendFullTranscript = true

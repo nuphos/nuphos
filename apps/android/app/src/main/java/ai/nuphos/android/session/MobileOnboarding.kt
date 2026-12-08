@@ -78,6 +78,27 @@ object MobileOnboardingGate {
 }
 
 /**
+ * Which signed-out screen opens, as iOS `MobileOnboardingGate.signedOutScreen`: on a server that
+ * onboards (Nuphos Cloud) the welcome comes first, then the sign-in form. A self-hosted server opens
+ * the form directly. [signingIn]: the welcome's sign-in was tapped. [failed]: signed out with a
+ * reason (an expired session, no connection), which only the form shows. No Android types.
+ */
+object SignedOutGate {
+    sealed interface Screen {
+        /** [backToAccount]: an account is being added, and Back returns to the one in use. */
+        data class Welcome(val backToAccount: Boolean) : Screen
+        /** [backToWelcome]: the form came after the welcome, so Back returns to it. */
+        data class SignIn(val backToWelcome: Boolean) : Screen
+    }
+
+    fun screen(onCloud: Boolean, anyServer: Boolean, signingIn: Boolean, failed: Boolean, addingAccount: Boolean): Screen = when {
+        !onCloud && !anyServer -> Screen.SignIn(backToWelcome = false)
+        signingIn || failed -> Screen.SignIn(backToWelcome = true)
+        else -> Screen.Welcome(backToAccount = addingAccount)
+    }
+}
+
+/**
  * Who sees the onboarding (#5679): every build, on Nuphos Cloud. As iOS `MobileOnboardingGate.anyServer`,
  * a debug launch can let another server stand in, to try the flow against a development backend, and
  * can open the tour on a given page for screenshots, as iOS `cloudTourPage` does:

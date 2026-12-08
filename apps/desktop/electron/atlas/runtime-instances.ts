@@ -10,8 +10,6 @@ import type {
   RuntimeQuotaHistoryRange,
   RuntimeQuotaHistorySeries,
   RuntimeQuota,
-  PairExternalRuntimeInput,
-  PairedExternalRuntime,
   RegisterExternalRuntimeInput,
   UpdateRuntimeInput,
 } from '../../src/types/runtime'
@@ -53,12 +51,6 @@ export function registerExternalRuntime(
     },
     { retry: false },
   )
-}
-export function pairExternalRuntime(
-  teamId: string,
-  input: PairExternalRuntimeInput,
-): Promise<PairedExternalRuntime> {
-  return call('POST', `${path(teamId)}/pair`, input, { retry: false })
 }
 export function updateRuntimeInstance(
   teamId: string,

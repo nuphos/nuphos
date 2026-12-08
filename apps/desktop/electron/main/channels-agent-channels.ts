@@ -4,6 +4,7 @@ import * as agent from '../agent'
 
 import type {
   BotImportSelection,
+  BotImportStart,
   BotImportTarget,
   StarterBotOptions,
 } from '../../src/api/bot-import-types'
@@ -17,7 +18,7 @@ export const agentChannelChannels = {
     agent.previewStarterBot(target, options),
   'agent:chooseBotImport': (
     _e: unknown,
-    target: BotImportTarget,
+    target: BotImportStart,
     newCopy?: boolean | string,
     template?: { id: string; version: string },
   ) => agent.chooseBotImport(target, newCopy, template),
