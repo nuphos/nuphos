@@ -24,6 +24,7 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-gitlab-light.svg`: `logo-gitlab.imageset/gitlab.svg`
 - `logo-grafana-light.svg`: `logo-grafana.imageset/grafana.svg`
 - `logo-hetzner-light.svg`: `logo-hetzner.imageset/hetzner.svg`
+- `logo-huawei-light.svg`: `logo-huawei.imageset/huawei.svg`
 - `logo-jira-light.svg`: `logo-jira.imageset/jira.svg`
 - `logo-kubernetes-light.svg`: `logo-kubernetes.imageset/kubernetes.svg`
 - `logo-linear-light.svg`: `logo-linear.imageset/linear.svg`
@@ -45,9 +46,6 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-volcengine-light.svg`: `logo-volcengine.imageset/volcengine.svg`
 - `logo-zeabur-dark.svg`: `logo-zeabur.imageset/zeabur-dark-bg.svg`
 - `logo-zeabur-light.svg`: `logo-zeabur.imageset/zeabur-light-bg.svg`
-
-Huawei currently has no matching mark in that iOS catalog and retains the explicit
-initials fallback. It is not represented by another provider’s logo.
 
 # Nuphos mark sources
 
