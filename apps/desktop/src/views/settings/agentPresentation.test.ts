@@ -253,6 +253,8 @@ test("a person's own default agent is removable only while its CLI is signed out
     'id-1',
   )
   assert.equal(localRemovalId({ ...computer, kind: 'managed', local: undefined }), undefined)
+  // Antigravity is removed like any other default agent: it keeps its login in its own home.
+  assert.equal(localRemovalId({ ...computer, provider: 'antigravity' }), 'antigravity')
 })
 
 test("a computer's agent goes by the name given to it, else its provider's", () => {
