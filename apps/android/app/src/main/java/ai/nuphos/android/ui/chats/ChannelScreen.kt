@@ -294,7 +294,7 @@ fun ChannelScreen(
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.chats_back)) } },
                 actions = {
-                    // One ⋯ for the Bot's own Task and its desktop, as on iOS. The Dock is in the Task's own menu.
+                    // One ⋯ for the Bot's own Task and its desktop, as on iOS. The Dock opens from Work tools in the Task's own menu.
                     val canDesktop = bot?.canOpenDesktop == true
                     if (openBotTask != null || canDesktop) Box {
                         var more by remember { mutableStateOf(false) }
