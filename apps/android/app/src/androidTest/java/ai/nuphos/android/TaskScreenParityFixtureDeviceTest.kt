@@ -297,7 +297,7 @@ class TaskScreenParityFixtureDeviceTest {
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 // The canvas the Task screen draws the transcript on.
-                Surface(Modifier.fillMaxSize(), color = LocalChatCanvas.current) {
+                Surface(Modifier.fillMaxSize(), color = LocalChatCanvas.current, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface) {
                     TranscriptList(rows, 0, Modifier.fillMaxSize()) { row ->
                         if (row is ChatRow.AssistantText) androidx.compose.material3.Text(row.text) else Box(Modifier.height(1.dp))
                     }
