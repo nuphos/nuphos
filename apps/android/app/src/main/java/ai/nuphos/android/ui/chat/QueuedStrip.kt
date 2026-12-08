@@ -154,10 +154,10 @@ private fun QueuedRow(
     // `Theme.body` on `Theme.sunken`.
     CompositionLocalProvider(LocalContentColor provides colors.secondary) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(QueuedStripMetrics.rowRadius)).background(colors.primaryContainer)
+            Modifier.fillMaxWidth().testTag("queued:${item.id}")
+                .clip(RoundedCornerShape(QueuedStripMetrics.rowRadius)).background(colors.primaryContainer)
                 .padding(start = QueuedStripMetrics.rowStart, end = QueuedStripMetrics.rowEnd)
-                .padding(vertical = QueuedStripMetrics.rowVertical)
-                .testTag("queued:${item.id}"),
+                .padding(vertical = QueuedStripMetrics.rowVertical),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(QueuedStripMetrics.rowSpacing),
         ) {

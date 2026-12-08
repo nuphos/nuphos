@@ -100,8 +100,9 @@ class QueuedStripFixtureDeviceTest {
         compose.onNodeWithTag("queued-strip-header").assertTextEquals("Queued messages · run after the turn ahead")
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         for (id in listOf("local.0", "m1", "m2")) {
-            // 28 buttons inside 4 of vertical padding make a 36 row, 16 from each edge.
-            val row = compose.onNodeWithTag("queued:$id").assertHeightIsEqualTo(36.dp).getUnclippedBoundsInRoot()
+            // 28 buttons inside 4 of vertical padding make a 36 row, 16 from each edge. Each of the
+            // three parts rounds to whole pixels, so the sum may be up to a pixel and a half over.
+            val row = compose.onNodeWithTag("queued:$id").assertHeightIsEqualTo(36.dp, 1.dp).getUnclippedBoundsInRoot()
             assertEquals(16f, (row.left - root.left).value, 0.5f)
             assertEquals(16f, (root.right - row.right).value, 0.5f)
             compose.onNodeWithTag("queued-remove:$id").assertWidthIsEqualTo(28.dp).assertHeightIsEqualTo(28.dp)
