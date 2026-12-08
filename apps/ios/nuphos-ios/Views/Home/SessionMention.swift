@@ -48,6 +48,23 @@ enum SessionMention {
         Array(rows.filter { matches($0.title, query) || matches($0.firstMessage, query) }.prefix(5))
     }
 
+    /// What an `@` in a chat offers, as desktop (#6254): the chat's own agents first,
+    /// whoever's they are, then the viewer's sessions not among them, none of them
+    /// `excluded`; nil until the viewer's are listed, so the list never opens part-filled.
+    static func offered(_ agents: [ChannelAgent], teamId: String, then mine: [AgentConversation]?,
+                        excluding excluded: String?) -> [AgentConversation]? {
+        guard let mine else { return nil }
+        let own = agents.filter { $0.sessionId != excluded }.map { agent in
+            var row = AgentConversation(sessionId: agent.sessionId, teamId: teamId, title: agent.title, messageCount: 0,
+                                        createdAt: .distantPast, lastActiveAt: .distantPast, isOwner: nil, readOnly: nil,
+                                        agentRuntime: agent.provider)
+            row.avatar = agent.avatar
+            row.avatarBackground = agent.avatarBackground
+            return row
+        }
+        return own + mine.filter { row in row.sessionId != excluded && !own.contains { $0.sessionId == row.sessionId } }
+    }
+
     /// Whether a device's label answers the query, as desktop matches it.
     static func matches(_ label: String, _ query: String) -> Bool {
         query.isEmpty || label.localizedCaseInsensitiveContains(query)

@@ -8,6 +8,7 @@ enum SessionMentionTests {
         replacesTheQueryWithTheLink()
         matchesDeviceLabels()
         filtersListedSessions()
+        offersTheChatsOwnAgents()
         sendsPickedNamesAsLinks()
         showsKnownLinksByName()
         print("Session mention passed")
@@ -44,6 +45,20 @@ enum SessionMentionTests {
         #expect(SessionMention.sessions(rows, matching: "DEPLOY").map(\.sessionId) == ["a", "b", "x1", "x2", "x3"])
         #expect(SessionMention.sessions(rows, matching: "review").map(\.sessionId) == ["c"])
         #expect(SessionMention.sessions(rows, matching: "").count == 5)
+    }
+
+    /// A chat's `@` offers its own agents first, another member's Bot too, then the viewer's other sessions once each (#6301).
+    private static func offersTheChatsOwnAgents() {
+        let mine = ["deploy", "notes"].map {
+            try! JSONDecoder().decode(AgentConversation.self, from: Data(#"{"sessionId":"\#($0)","title":"\#($0.capitalized)"}"#.utf8))
+        }
+        let agents = [ChannelAgent(sessionId: "scribe", title: "Pan's Scribe", ownerId: "u2"),
+                      ChannelAgent(sessionId: "deploy", title: "Deploy", ownerId: "u1"),
+                      ChannelAgent(sessionId: "one", title: "One", ownerId: "u1")]
+        let offered = SessionMention.offered(agents, teamId: "t1", then: mine, excluding: "one") ?? []
+        #expect(offered.map(\.sessionId) == ["scribe", "deploy", "notes"])
+        #expect(SessionMention.sessions(offered, matching: "scr").map(\.sessionId) == ["scribe"])
+        #expect(SessionMention.offered(agents, teamId: "t1", then: nil, excluding: nil) == nil)
     }
 
     private static func sendsPickedNamesAsLinks() {
