@@ -29,6 +29,17 @@ mock.module('../agent/AgentAvatar', () => ({
   },
 }))
 
+// The images Copy image was asked for, as the post menu described them.
+const imageCopies: unknown[] = []
+
+mock.module('../agent/panel/copyTransferImage', () => ({
+  copyTransferImage: (source: unknown) => {
+    imageCopies.push(source)
+
+    return Promise.resolve()
+  },
+}))
+
 const { ChannelMessages } = await import('./ChannelMessages')
 const { openChannelAtPost } = await import('./postJump')
 const { createRoot } = await import('react-dom/client')
@@ -208,6 +219,69 @@ test('a chat the viewer cannot reply in still lets them copy a post', () => {
     [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent),
     ['Copy message'],
   )
+  chat.close()
+})
+
+test('right-clicking an image in a post copies that image, read from its data-transfer attributes', async () => {
+  const [first] = posts
+  const teammate = {
+    ...first,
+    id: 'image-post',
+    metadata: {
+      ...(first?.metadata as object),
+      sender: { type: 'user', id: 'u2', displayName: 'Ana' },
+    },
+  } as AgentPersistedMessage
+  const chat = open('c10', [teammate], () => {})
+  const post = chat.host.querySelector('[data-post-id="image-post"]')
+  // The shape the chat's image thumbnail draws (messageInline's thumbnail button).
+  const thumbnail = document.createElement('button')
+
+  thumbnail.dataset.transferGroupId = 'upload-1'
+  thumbnail.dataset.transferFileId = 'file-7'
+  thumbnail.dataset.transferContentType = 'image/png'
+  const image = document.createElement('img')
+
+  image.alt = 'overview.png'
+  thumbnail.appendChild(image)
+  post?.appendChild(thumbnail)
+  const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')]
+  const labels = () => menuItems().map((item) => item.textContent)
+  const rightClick = (target: Element | null | undefined) =>
+    act(() => {
+      target?.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 }),
+      )
+    })
+
+  rightClick(image)
+  assert.deepEqual(labels(), ['Copy image', 'Copy message', 'Reply'])
+  const copyImage = menuItems().find((item) => item.textContent === 'Copy image')
+
+  assert.ok(copyImage instanceof HTMLElement)
+  await act(async () => {
+    copyImage.click()
+    await Promise.resolve()
+  })
+  assert.deepEqual(imageCopies, [
+    {
+      teamId: 't',
+      channelId: 'c10',
+      groupId: 'upload-1',
+      fileId: 'file-7',
+      fileName: 'overview.png',
+      contentType: 'image/png',
+    },
+  ])
+
+  // The post's text is not an image, and a thumbnail without its transfer ids is not copyable.
+  rightClick(post?.querySelector('p'))
+  assert.deepEqual(labels(), ['Copy message', 'Reply'])
+  delete thumbnail.dataset.transferGroupId
+  rightClick(image)
+  assert.deepEqual(labels(), ['Copy message', 'Reply'])
+  assert.equal(imageCopies.length, 1)
+  thumbnail.remove()
   chat.close()
 })
 
