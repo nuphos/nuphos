@@ -137,6 +137,14 @@ object AgentChatApi {
     }
 
     /**
+     * `PUT` adds and `DELETE` removes the viewer's [emoji] on a message:
+     * `/agent/conversations/:id/messages/:messageId/reactions/:emoji`. The emoji is one path segment.
+     */
+    suspend fun setReaction(token: String, teamId: String, sessionId: String, messageId: String, emoji: String, add: Boolean) {
+        send(if (add) "PUT" else "DELETE", "agent/conversations/$sessionId/messages/$messageId/reactions/$emoji", token, listOf("teamId" to teamId))
+    }
+
+    /**
      * `POST /agent/conversations/:id/secrets`: the value goes to a file on the
      * agent's runtime, and only its path comes back.
      */

@@ -22,6 +22,8 @@ sealed class ChatRow {
         val title: String
             get() = duration?.takeIf { it >= 1 }?.let { Words(R.string.chat_work_duration, formatWorkDuration(it.toInt())) } ?: Words(R.string.chat_work)
     }
+    /** The emoji on a finished message, below it; [mine] is a message sent from this side, shown at the end. */
+    data class Reactions(override val id: String, val messageId: String, val reactions: List<MessageReaction>, val mine: Boolean) : ChatRow()
     data class Downloads(override val id: String, val group: ai.nuphos.android.data.TransferDownloadGroup) : ChatRow()
     data class Memory(override val id: String, val created: Int, val updated: Int) : ChatRow()
     data class MemoryRecall(override val id: String, val entries: List<MemoryEntry>, val fetched: Int) : ChatRow()
@@ -98,6 +100,7 @@ sealed class ChatRow {
             presence = presence,
             sendQueued = session.serverQueue.items.isNotEmpty(),
             failed = session.rejectedSubmission?.let { it.text.trim().ifEmpty { Words(R.string.convtext_photo_title) } },
+            reactable = session.canReact,
         )
 
         internal fun rows(
@@ -120,6 +123,8 @@ sealed class ChatRow {
             sendQueued: Boolean = false,
             /** The text of a message the server rejected; [error] is its reason. */
             failed: String? = null,
+            /** The viewer may add a reaction: every finished message gets a row for its button. */
+            reactable: Boolean = false,
         ): List<ChatRow> {
             val rows = mutableListOf<ChatRow>()
             // Only a citation a row actually shows hides the card: a part still streaming stays Markdown.
@@ -139,6 +144,9 @@ sealed class ChatRow {
                 val id = part.data["id"]?.stringValue
                 val sender = MessageAttribution.parse(part.data["metadata"])
                 if (id != null && sender != null) steeringSenders.putIfAbsent(id, sender)
+            }
+            fun reactionRow(message: ChatMessage, mine: Boolean) {
+                if (reactable || message.reactions.isNotEmpty()) rows += Reactions("reactions.${message.id}", message.id, message.reactions, mine)
             }
             for ((index, message) in messages.withIndex()) {
                 if (index > 0 || !hasEarlier) rows += eventRows(index)
@@ -164,12 +172,14 @@ sealed class ChatRow {
                         } else if (text.isNotEmpty() || images.isNotEmpty() || display.uploads.isNotEmpty()) {
                             val user = User("user.${message.id}", message.id, text, images, display.uploads, sender)
                             rows += if (sender?.isEvent == true) Event("event.${message.id}", user) else user
+                            if (sender?.isEvent != true) reactionRow(message, mine = true)
                         }
                     }
                     ChatMessage.Role.Assistant -> {
                         val isLive = isStreaming && index == messages.lastIndex
                         rows += assistantRows(message, isLive, lastApprovalCallId, steeringIds, steeringSenders, groups)
                         rows += anchoredDownloads[message.id].orEmpty().map { Downloads("downloads.${it.groupId}", it) }
+                        if (!isLive && message.hasRenderableContent) reactionRow(message, mine = false)
                         if (message.stoppedByUser == true && !isLive && message.parts.none { interruption(it)?.reason == "cancelled" }) {
                             val calls = message.parts.count { it is ChatPart.Tool }
                             val text = if (calls == 0) Words(R.string.convtext_stopped_by_you) else Words.plural(R.plurals.convtext_stopped_by_you_calls, calls, calls)

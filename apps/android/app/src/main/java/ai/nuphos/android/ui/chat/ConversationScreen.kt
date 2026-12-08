@@ -706,8 +706,29 @@ private fun ChatRowView(
             }
         }
         is ChatRow.Failed -> FailedSubmission(row, session.canRetryRejected, session::retryRejected, onEditRejected)
+        is ChatRow.Reactions -> MessageReactionsRow(row, session)
         ChatRow.Bottom -> Spacer(Modifier.height(1.dp))
     }
+}
+
+/**
+ * A finished message's reactions, under it on its side, as on Desktop. There is no hover here and
+ * a long press selects the words, so where the viewer may react the add button shows under each one.
+ */
+@Composable
+private fun MessageReactionsRow(row: ChatRow.Reactions, session: ChatSession) {
+    val viewer = LocalAuthSession.current.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) }
+    val canReact = session.canReact && viewer != null
+    val shown = session.reactionDrafts.shown(row.messageId, row.reactions)
+    var picking by remember(row.messageId) { mutableStateOf(false) }
+    val set = rememberReactionSetter { emoji, add -> viewer != null && session.react(row.messageId, emoji, viewer, add) }
+    ReactionChips(shown, viewer, if (canReact) set else null, if (canReact) ({ picking = true }) else null,
+        Modifier.fillMaxWidth(), alignEnd = row.mine, addAlone = true)
+    if (picking && viewer != null) ReactionPicker(onPick = { emoji ->
+        picking = false
+        // Picking one the viewer already gave keeps it: the chip takes it back.
+        if (shown.none { it.emoji == emoji && it.reactedBy(viewer) }) set(emoji, true)
+    }, onDismiss = { picking = false })
 }
 
 /** A message the server never took, in the transcript with the reason, as on iOS. */
