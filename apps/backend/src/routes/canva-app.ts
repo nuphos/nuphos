@@ -45,12 +45,7 @@ canvaAppRoutes.get('/setup', async (c) => {
   if (c.req.query('status') !== 'success') return fail('access_denied')
   try {
     const userId = composioUserId(pending.teamId.toHexString(), pending.requesterUserId)
-    const profile = await executeCanvaTool(
-      pending.composioAccountId,
-      userId,
-      'CANVA_WHO_AM_I',
-      {},
-    )
+    const profile = await executeCanvaTool(pending.composioAccountId, userId, 'CANVA_WHO_AM_I', {})
     const user = canvaUser(profile.data)
 
     return back(

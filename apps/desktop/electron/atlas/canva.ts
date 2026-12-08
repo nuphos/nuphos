@@ -46,10 +46,7 @@ export async function cancelCanvaOAuth(teamId: string, state: string): Promise<v
   )
 }
 
-export async function unbindCanvaIntegration(
-  teamId: string,
-  integrationId: string,
-): Promise<void> {
+export async function unbindCanvaIntegration(teamId: string, integrationId: string): Promise<void> {
   await call<void>('DELETE', `/teams/${teamId}/canva-integrations/${integrationId}`, undefined, {
     retry: false,
   })
