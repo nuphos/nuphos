@@ -279,9 +279,7 @@ test('an administrator removing a computer from a team pulls its grant, audited 
   queue = [stored, null as never]
   db.exists = true
 
-  expect(
-    await removeTeamGrant('team', 'owner', 'mac', { actorUserId: 'admin', via: 'admin_remove' }),
-  ).toBe(true)
+  await removeTeamGrant('team', 'owner', 'mac', { actorUserId: 'admin', via: 'admin_remove' })
   expect(calls[0]?.update).toEqual({ $pull: { access: { teamId: 'team' } } })
   expect(audits[0]).toMatchObject({
     actorUserId: 'admin',
@@ -291,9 +289,4 @@ test('an administrator removing a computer from a team pulls its grant, audited 
   })
 
   queue = null
-  db.exists = false
-  expect(
-    await removeTeamGrant('team', 'owner', 'gone', { actorUserId: 'admin', via: 'admin_remove' }),
-  ).toBe(false)
-  db.exists = true
 })

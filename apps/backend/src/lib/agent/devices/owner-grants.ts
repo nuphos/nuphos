@@ -44,12 +44,12 @@ export async function removeTeamGrant(
   ownerId: string,
   deviceId: string,
   by: DeviceAccessChanger,
-): Promise<boolean> {
-  const filter = { userId: ownerId, deviceId, box: { $exists: false }, 'access.teamId': teamId }
-  const found = await agentDevices().findOne(filter)
-
-  if (!found) return false
-  await auditEach(teamId, by, filter, { $pull: { access: { teamId } } }, () => null)
-
-  return true
+): Promise<void> {
+  await auditEach(
+    teamId,
+    by,
+    { userId: ownerId, deviceId, box: { $exists: false }, 'access.teamId': teamId },
+    { $pull: { access: { teamId } } },
+    () => null,
+  )
 }

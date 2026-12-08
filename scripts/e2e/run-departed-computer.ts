@@ -34,6 +34,7 @@ const check = (label: string, pass: boolean) => {
   console.log(`${pass ? 'PASS' : 'FAIL'} ${label}`)
   if (!pass) failed = true
 }
+
 async function signIn(email: string): Promise<{ token: string; id: string }> {
   const post = async (path: string, body: unknown) =>
     (await (
@@ -70,6 +71,7 @@ try {
       role: 'EDITOR',
     })
   ).invitation
+
   await ok(member.token, 'POST', `/invitations/${String(invited.id)}/accept`)
 
   // The member joins two computers; one is shared with the whole team, one is not.
@@ -84,6 +86,7 @@ try {
     return { id: String(joined.deviceId), credential: String(joined.credential) }
   }
   const shared = await join('Shared server')
+
   await join('Private server')
 
   await ok(member.token, 'PUT', `/agent/devices/${shared.id}/share?teamId=${team}`, {

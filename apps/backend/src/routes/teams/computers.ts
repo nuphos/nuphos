@@ -59,8 +59,8 @@ export function registerTeamComputerRoutes(teamScoped: Hono<{ Variables: TeamAut
 
       await revokeBoxStreams([device], memberIds, teamId)
       await removeTeamGrant(teamId, ownerUserId, deviceId, by)
-      await dropDeviceShareApprovals(ownerUserId, deviceId)
-      await dropDeviceShareTrusts(ownerUserId, deviceId)
+      await dropDeviceShareApprovals(ownerUserId, deviceId, teamId)
+      await dropDeviceShareTrusts(ownerUserId, deviceId, teamId)
       // A person who left has no one to tell; one still here hears their computer was removed.
       if (memberIds.includes(ownerUserId) && ownerUserId !== c.get('userId'))
         notifyComputerChanged([ownerUserId], {
