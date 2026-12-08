@@ -141,6 +141,7 @@ async function listed(stack: Stack, teamId: string): Promise<string[]> {
   const response = await fetch(`${stack.apiUrl}/teams`, {
     headers: { authorization: `Bearer ${stack.token}` },
   })
+
   must(response.ok, `GET /teams to answer, got ${String(response.status)}`)
   const { teams } = (await response.json()) as {
     teams: { id: string; freeBoxesDeleted?: { deviceId: string }[] }[]
