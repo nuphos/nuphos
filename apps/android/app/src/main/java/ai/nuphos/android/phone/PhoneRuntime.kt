@@ -1,0 +1,88 @@
+package ai.nuphos.android.phone
+
+import ai.nuphos.android.NuphosApplication
+import ai.nuphos.android.data.BackendOrigin
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
+import android.os.Bundle
+import androidx.core.content.edit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Running a local runtime on this phone (#6328) stays off until the foreground service, the runtime
+ * executables (#6349) and the Play declaration are in place. While off, nothing here runs.
+ */
+object PhoneRuntimeFeature {
+    const val ENABLED = false
+}
+
+class PreferencesPhoneRuntimeStore(context: Context) : PhoneRuntimeStore {
+    private val preferences = context.getSharedPreferences("nuphos.phone-runtime", Context.MODE_PRIVATE)
+
+    override var enabledFor: String?
+        get() = preferences.getString(ENABLED_FOR, null)
+        set(value) {
+            preferences.edit { if (value == null) remove(ENABLED_FOR) else putString(ENABLED_FOR, value) }
+        }
+
+    private companion object {
+        const val ENABLED_FOR = "enabledFor"
+    }
+}
+
+/** Connects [PhoneRuntimeController] to the app: the signed-in account, app visibility and network changes. */
+object PhoneRuntime {
+    var controller: PhoneRuntimeController? = null
+        private set
+
+    fun install(app: NuphosApplication, host: PhoneRuntimeHost = UnavailablePhoneRuntimeHost) {
+        if (!PhoneRuntimeFeature.ENABLED || controller != null) return
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val runtime = PhoneRuntimeController(
+            scope = scope,
+            io = Dispatchers.IO,
+            host = host,
+            store = PreferencesPhoneRuntimeStore(app),
+            label = "Nuphos · " + Build.MODEL.take(64),
+        ) {
+            val token = app.authSession.token
+            val user = app.authSession.user?.id
+            if (token == null || user == null) null else PhoneAccount(BackendOrigin.forToken(token), user, token)
+        }
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            private var started = 0
+            override fun onActivityStarted(activity: Activity) {
+                if (started++ == 0) runtime.foregroundChanged(true)
+            }
+            override fun onActivityStopped(activity: Activity) {
+                started = maxOf(0, started - 1)
+                if (started == 0) runtime.foregroundChanged(false)
+            }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+        app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    scope.launch { runtime.networkAvailable() }
+                }
+            },
+        )
+        controller = runtime
+    }
+
+    /** Nuphos is signing out, switching accounts or losing AI access. */
+    fun identityReset() {
+        controller?.identityReset()
+    }
+}
