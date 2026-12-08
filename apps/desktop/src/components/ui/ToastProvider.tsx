@@ -6,13 +6,11 @@ import {
   Info as InfoIcon,
   X as XIcon,
 } from 'lucide-react'
-import { useState } from 'react'
 
 import { t } from '../../i18n'
 
 import { Button } from './button'
 import { toastManager } from './toast'
-import { ToastPortalTarget } from './toastPortalTarget'
 import { UiIcon } from './ui-icon'
 
 import type { ToastType, ToastData } from './toast'
@@ -24,16 +22,11 @@ const TONES = {
   info: { icon: InfoIcon, className: 'text-secondary' },
 } as const
 
-function ToastList({ inDialog }: { inDialog: boolean }) {
+function ToastList() {
   const { toasts } = Toast.useToastManager()
 
   return (
-    <Toast.Viewport
-      className={clsx(
-        'fixed right-4 z-[2000] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none',
-        inDialog ? 'bottom-14' : 'bottom-4',
-      )}
-    >
+    <Toast.Viewport className="fixed bottom-4 right-4 z-toast flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none">
       {toasts.map((item) => {
         const type: ToastType =
           (item.type as ToastType) in TONES ? (item.type as ToastType) : 'info'
@@ -95,13 +88,11 @@ function ToastList({ inDialog }: { inDialog: boolean }) {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [target, setTarget] = useState<HTMLElement | null>(null)
-
   return (
     <Toast.Provider toastManager={toastManager} timeout={0} limit={3}>
-      <ToastPortalTarget.Provider value={setTarget}>{children}</ToastPortalTarget.Provider>
-      <Toast.Portal container={target ?? undefined}>
-        <ToastList inDialog={target !== null} />
+      {children}
+      <Toast.Portal>
+        <ToastList />
       </Toast.Portal>
     </Toast.Provider>
   )
