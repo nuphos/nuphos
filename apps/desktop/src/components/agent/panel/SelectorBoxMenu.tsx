@@ -259,7 +259,7 @@ export function SelectorBoxMenu({
           </span>
         </span>
       </MenuSubmenuTrigger>
-      <MenuContent className={wide ? 'w-[21rem]' : 'w-72'}>
+      <MenuContent className={wide ? 'w-[23rem]' : 'w-72'}>
         <p className="truncate px-2.5 pb-1 pt-2 text-xs font-medium">{group.label}</p>
         {metrics && <p className="px-2.5 pb-2 text-[10px] text-tertiary">{metrics.capacity}</p>}
         {showSharedComputerDisclosure(group) && (
