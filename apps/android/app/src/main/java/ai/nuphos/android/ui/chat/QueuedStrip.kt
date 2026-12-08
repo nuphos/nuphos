@@ -126,8 +126,11 @@ internal fun QueuedStrip(
         }
         notices?.invoke(this)
         if (items.isNotEmpty()) {
+            // Where the screen is short the list gives way, not what follows the strip, as a SwiftUI
+            // ScrollView does under `frame(maxHeight: 136)`: the caller weights the strip for that.
             Column(
-                Modifier.heightIn(max = QueuedStripMetrics.listMaxHeight).verticalScroll(rememberScrollState()).testTag("queued-strip-list"),
+                Modifier.weight(1f, fill = false).heightIn(max = QueuedStripMetrics.listMaxHeight)
+                    .verticalScroll(rememberScrollState()).testTag("queued-strip-list"),
                 verticalArrangement = Arrangement.spacedBy(QueuedStripMetrics.spacing),
             ) {
                 items.forEachIndexed { index, item ->

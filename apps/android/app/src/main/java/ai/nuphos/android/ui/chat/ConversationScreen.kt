@@ -511,7 +511,8 @@ fun ConversationScreen(
                     val queueScope = rememberCoroutineScope()
                     val queueReady = !session.readOnly && !session.isArchived && serverQueue.busy.isEmpty()
                     QueuedStrip(
-                        modifier = Modifier.background(chatCanvas),
+                        // The composer keeps its height on a short screen with the keyboard up; the queue scrolls in what is left.
+                        modifier = Modifier.weight(1f, fill = false).background(chatCanvas),
                         items = queuedStripItems(session.queued, serverQueue.items, serverQueue.steering) { !session.canTakeQueued(it) },
                         hold = usageHoldNotice(serverQueue.held),
                         canSteer = session.canSteer && !session.readOnly && !session.isArchived,

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -186,6 +187,38 @@ class QueuedStripFixtureDeviceTest {
         strip(items = queuedStripItems(emptyList(), (1..8).map { server("m$it", "Message $it") }))
         compose.onNodeWithTag("queued-strip-list").assertHeightIsEqualTo(136.dp)
         compose.onNodeWithTag("queued:m8").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aShortScreenShrinksTheListAndKeepsWhatFollowsWhole() {
+        compose.setContent {
+            NuphosTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    // What a small phone leaves above its keyboard, laid out as the Task screen does:
+                    // the strip is weighted and the composer under it is not.
+                    Box(Modifier.fillMaxSize()) {
+                        Column(Modifier.height(180.dp).testTag("short-screen")) {
+                            QueuedStrip(items = queuedStripItems(emptyList(), (1..4).map { server("m$it", "Message $it") }), hold = null,
+                                canSteer = true, onEdit = { edited += it.id }, onSteer = { steered += it.id }, onRemove = { removed += it.id },
+                                modifier = Modifier.weight(1f, fill = false))
+                            Box(Modifier.fillMaxWidth().height(110.dp).testTag("composer-stand-in"))
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("composer-stand-in").assertHeightIsEqualTo(110.dp).assertIsDisplayed()
+        // 180 less the 110 under it leaves the strip 70: the header stays whole at the top, the strip
+        // still ends 6 above what follows, and the list has what is left.
+        val screen = compose.onNodeWithTag("short-screen").getUnclippedBoundsInRoot()
+        val header = compose.onNodeWithTag("queued-strip-header").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertEquals(0f, (header.top - screen.top).value, 0.5f)
+        val list = compose.onNodeWithTag("queued-strip-list").getUnclippedBoundsInRoot()
+        val under = compose.onNodeWithTag("composer-stand-in").getUnclippedBoundsInRoot()
+        assertEquals(6f, (under.top - list.bottom).value, 0.5f)
+        assertEquals(6f, (list.top - header.bottom).value, 0.5f)
+        assertTrue("the list is shorter than its 136", (list.bottom - list.top).value in 20f..60f)
+        compose.onNodeWithTag("queued-remove:m4").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("m4"), removed) }
     }
 
     @Test fun anEmptyQueueDrawsNothing() {

@@ -371,7 +371,8 @@ class RuntimeControlFixtureDeviceTest {
         compose.onNodeWithTag("queued-edit:local.0").assertIsNotEnabled()
         Assert.assertEquals(listOf("first", "next", "tail"), session.queued)
         compose.onAllNodesWithContentDescription("Take back").assertCountEquals(3)
-        compose.onNodeWithTag("queued-remove:local.2").assertIsEnabled().performClick()
+        // On a short screen with the keyboard up the third row may be below the fold of the queue.
+        compose.onNodeWithTag("queued-remove:local.2").performScrollTo().assertIsEnabled().performClick()
         compose.onNodeWithText("tail").assertDoesNotExist()
         Assert.assertEquals(listOf("first", "next"), session.queued)
         Assert.assertEquals(listOf("first"), calls.toList())
