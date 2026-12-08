@@ -245,8 +245,20 @@ class RuntimeSetupStore(
             if (!attempt.valid(now())) {
                 state = state.copy(attempt = attempt.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null),
                     message = Words(R.string.storetext_runtime_signin_expired))
-            } else refreshLogin()
+            } else pollLogin(attempt)
         }
+    }
+    /**
+     * A background read must not mark the sheet busy: that disables the answer field, which drops its focus
+     * and hides the keyboard every few seconds. Only a changed or unreadable attempt takes the regular path.
+     */
+    private suspend fun pollLogin(seen: RuntimeLogin) {
+        val ticket = generation
+        val id = selection.loginRuntimeId
+        val result = try { id?.let { api.login(it) } } catch (e: Exception) { if (e is CancellationException) throw e; null }
+        if (!current(ticket) || state.busy || !canSignIn || !loginTargetCurrent()) return
+        if (result != null && result == seen && result.attemptId == selection.loginAttemptId && state.attempt == seen) schedulePoll()
+        else refreshLogin()
     }
     companion object {
         const val WAKE_ATTEMPTS = 90

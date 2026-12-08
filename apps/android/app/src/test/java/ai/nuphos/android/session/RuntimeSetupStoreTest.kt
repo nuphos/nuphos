@@ -18,8 +18,8 @@ class RuntimeSetupStoreTest {
         var held: CompletableDeferred<Unit>? = null
         override suspend fun catalog(): List<AgentRuntime> { reads++; readError?.let { throw it }; return catalog }
         override suspend fun start(runtimeId: String): RuntimeLogin { starts++; held?.await(); error?.let { throw it }; return login }
-        var logins = 0
-        override suspend fun login(runtimeId: String): RuntimeLogin { logins++; readError?.let { throw it }; return login }
+        var logins = 0; var loginHeld: CompletableDeferred<Unit>? = null
+        override suspend fun login(runtimeId: String): RuntimeLogin { logins++; loginHeld?.await(); readError?.let { throw it }; return login }
         override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin { codes++; codeError?.let { throw it }; return login }
         override suspend fun cancel(runtimeId: String, attemptId: String) { cancels++ }
         var checks = 0; var wakes = 0; var onlineAfter = 0; var statusError: Exception? = null
@@ -239,6 +239,22 @@ class RuntimeSetupStoreTest {
         store.setForeground(false); advanceTimeBy(10_000); runCurrent(); assertFalse(store.state.busy)
         clock = attempt.expiresAt; store.setForeground(true); runCurrent()
         assertEquals("failed", store.state.attempt?.state); store.close(); advanceUntilIdle(); assertNull(store.state.attempt)
+    }
+
+    @Test fun backgroundPollingKeepsTheAnswerFieldEditable() = runTest {
+        val api = fixture(); api.login = attempt.copy(state = "awaiting_authorization", authorizationUrl = "https://example.test/auth")
+        val (store, _) = signInStore(api)
+        store.startLogin(); runCurrent(); store.setForeground(true); runCurrent()
+        val reads = api.logins; val held = CompletableDeferred<Unit>(); api.loginHeld = held
+        advanceTimeBy(3_001)
+        // The poll is in flight, yet the sheet is not busy, so the field keeps its focus and keyboard.
+        assertEquals(reads + 1, api.logins); assertFalse(store.state.busy); assertTrue(store.state.loginReconciled)
+        api.loginHeld = null; held.complete(Unit); runCurrent(); assertFalse(store.state.busy)
+        advanceTimeBy(3_001); assertEquals(reads + 2, api.logins); assertFalse(store.state.busy)
+        // A changed attempt still goes through the regular read.
+        api.login = api.login.copy(state = "connected"); advanceTimeBy(3_001); runCurrent()
+        assertEquals("connected", store.state.attempt?.state); assertFalse(store.state.busy)
+        store.close()
     }
 
     @Test fun sameIdProviderChangeCannotReusePendingAuthorization() = runTest {
