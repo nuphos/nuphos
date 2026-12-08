@@ -57,17 +57,19 @@ const modelControlsSchema = z.object({
   defaultEffort: z.string().max(100).optional(),
 })
 
+export const runtimeModelsSchema = z
+  .array(
+    z.object({
+      id: z.string().min(1).max(500),
+      name: z.string().min(1).max(200),
+      description: z.string().max(1000).optional(),
+    }),
+  )
+  .max(500)
+
 /** What the computer's agent advertises before any conversation. */
 export const localModelCatalogSchema = z.object({
-  models: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(500),
-        name: z.string().min(1).max(200),
-        description: z.string().max(1000).optional(),
-      }),
-    )
-    .max(500),
+  models: runtimeModelsSchema,
   // Empty on a controls-only report, which names no model to default to.
   defaultModel: z.string().max(500),
   controls: z.record(z.string().max(500), modelControlsSchema),
