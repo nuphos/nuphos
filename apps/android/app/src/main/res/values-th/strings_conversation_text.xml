@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">ไม่สามารถรีเฟรชไฟล์ของเอเจนต์ได้</string>
     <string name="convtext_attachment_access_unavailable">ไม่สามารถเข้าถึงไฟล์แนบได้</string>
     <string name="convtext_move_wait">รอให้ข้อความที่กำลังส่งหรือการอัปโหลดเสร็จก่อน แล้วจึงสลับรันไทม์</string>
     <string name="convtext_move_choose_runtime">เลือกรันไทม์ที่ใช้งานได้</string>

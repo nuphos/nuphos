@@ -37,14 +37,14 @@ class SessionResourcesTest {
         val state = SessionResourcesStore { listOf(pr, pr, pr.copy(id = "thread", provider = "slack")) }
         state.refresh(); assertTrue(state.hasLoaded); assertEquals(listOf(pr), state.resources)
         val empty = SessionResourcesStore { emptyList() }
-        empty.refresh(); assertFalse(empty.failed); assertFalse(empty.loading); assertTrue(empty.resources.isEmpty())
+        empty.refresh(); assertTrue(empty.hasLoaded); assertTrue(empty.resources.isEmpty())
     }
     @Test fun failureClearsStaleLinksAndCanRetry() = runTest {
         var denied = false
         val state = SessionResourcesStore { if (denied) throw NuphosApi.Failure.Http(403, "private error") else listOf(pr) }
         state.refresh(); denied = true; state.refresh()
-        assertTrue(state.failed); assertTrue(state.hasLoaded); assertFalse(state.loading); assertTrue(state.resources.isEmpty())
-        denied = false; state.refresh(); assertFalse(state.failed); assertEquals(listOf(pr), state.resources)
+        assertTrue(state.hasLoaded); assertTrue(state.resources.isEmpty())
+        denied = false; state.refresh(); assertEquals(listOf(pr), state.resources)
     }
     @Test fun olderResponseCannotReplaceNewRefreshOrRepublishAfterInvalidation() = runTest {
         val pending = CompletableDeferred<List<SessionResource>>()
@@ -64,13 +64,13 @@ class SessionResourcesTest {
         val state = SessionResourcesStore { late.await() }
         val job = async { state.refresh { allowed } }; yield(); allowed = false
         late.complete(listOf(pr)); job.await()
-        assertTrue(state.resources.isEmpty()); assertFalse(state.failed)
+        assertTrue(state.resources.isEmpty()); assertFalse(state.hasLoaded)
         var calls = 0
         val blocked = SessionResourcesStore { calls++; listOf(pr) }
         blocked.refresh { false }; assertEquals(0, calls)
         val never = CompletableDeferred<List<SessionResource>>()
         val cancelled = SessionResourcesStore { never.await() }
         val cancelledJob = async { cancelled.refresh() }; yield(); cancelledJob.cancel(); cancelledJob.join()
-        assertFalse(cancelled.hasLoaded); assertFalse(cancelled.failed); assertFalse(cancelled.loading); assertTrue(cancelled.resources.isEmpty())
+        assertFalse(cancelled.hasLoaded); assertTrue(cancelled.resources.isEmpty())
     }
 }

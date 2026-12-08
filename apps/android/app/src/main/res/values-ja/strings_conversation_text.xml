@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">エージェントのファイルを更新できませんでした。</string>
     <string name="convtext_attachment_access_unavailable">添付ファイルにアクセスできません</string>
     <string name="convtext_move_wait">送信中のメッセージまたはアップロードが完了してから、ランタイムを切り替えてください。</string>
     <string name="convtext_move_choose_runtime">利用可能なランタイムを選択してください。</string>

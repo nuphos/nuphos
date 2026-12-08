@@ -112,6 +112,7 @@ class ConversationWatchFixtureDeviceTest {
                     listing && req.url.queryParameter("teamId") == "B" -> """{"conversations":[],"hasMore":false}"""
                     listing && emptyTaskSummary && req.url.queryParameter("pendingDecision") == "true" ->
                         """{"conversations":[],"hasMore":false}"""
+                    listing && emptyTaskSummary -> """{"conversations":[{"sessionId":"parent","teamId":"A","title":"Synthetic shared parent","watching":${watching["parent"]},"readOnly":true,"isOwner":false},{"sessionId":"other","teamId":"A","title":"Synthetic other","isOwner":false,"readOnly":true,"watching":${watching["other"]}}],"hasMore":false}"""
                     listing && taskSummaryFixture && req.url.queryParameter("pendingDecision") == "true" ->
                         """{"conversations":[{"sessionId":"parent","teamId":"A","title":"Synthetic task","isOwner":true,
                             "inputRequests":[{"id":"q-summary","category":"preference","question":"Review the plan?","options":["Review"],"status":"open"}]}],"hasMore":false}"""
@@ -166,9 +167,10 @@ class ConversationWatchFixtureDeviceTest {
             state(store, "selectedTeam").value = Team(team, "Fixture A")
             store.acceptMemberships(listOf(Team(team, "Fixture A"), Team("B", "Fixture B")))
             state(store, "phase").value = AgentStore.Phase.Loaded
-            state(store, "conversations").value = listOf(
+            // A Task with a sub-task is never empty, so the empty summary's Task has none.
+            state(store, "conversations").value = listOfNotNull(
                 AgentConversation("parent", team, "Synthetic shared parent", watching = true, isOwner = false, readOnly = true),
-                AgentConversation("child", team, "Synthetic child", parentSessionId = "parent", watching = true, isOwner = false, readOnly = true),
+                AgentConversation("child", team, "Synthetic child", parentSessionId = "parent", watching = true, isOwner = false, readOnly = true).takeUnless { emptyTaskSummary },
                 AgentConversation("other", team, "Synthetic other", watching = true, isOwner = false, readOnly = true))
             val auth = AuthSession(app, app.tokenStore)
             AuthSession::class.java.getDeclaredField("token").also { it.isAccessible = true }.set(auth, token)
