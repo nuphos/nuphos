@@ -272,6 +272,8 @@ export class InstanceControllers {
     if (method !== 'create') throw new Error('Unsupported instance method')
     const metadata = parseInstance(request)
 
+    if (metadata.provider === 'antigravity')
+      throw new Error('Antigravity uses shared OS sign-in; use the computer’s default runtime')
     const existing = this.entries.get(metadata.instanceId)
 
     if (existing) {

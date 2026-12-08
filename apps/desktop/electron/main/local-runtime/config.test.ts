@@ -14,14 +14,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import {
-  agentCliEnv,
-  agentEnv,
-  agentLoginEnv,
-  deriveControlKey,
-  openabConfigToml,
-  openabEnv,
-} from './config.ts'
+import { agentEnv, agentLoginEnv, deriveControlKey, openabConfigToml, openabEnv } from './config.ts'
 
 import type { LocalRuntimeLaunch } from './config.ts'
 
@@ -404,11 +397,3 @@ test(
     }
   },
 )
-
-test('Antigravity keeps its token in its own home, not the OS keyring every home shares', () => {
-  const env = (provider: 'antigravity' | 'grok') =>
-    agentCliEnv({ provider, cliPath: '/bin/agy', agentHome: '/home/a', env: {} })
-
-  assert.equal(env('antigravity').AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
-  assert.equal(env('grok').AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined)
-})

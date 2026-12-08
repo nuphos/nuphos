@@ -26,6 +26,7 @@ export function localRemovalId(instance: RuntimeInstance): string | undefined {
   const local = instance.local
 
   if (!local || ownSignedInCli(instance)) return undefined
+  if (instance.provider === 'antigravity' && !local.instanceId) return undefined
 
   return local.instanceId ?? instance.provider
 }
