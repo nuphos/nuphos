@@ -43,11 +43,9 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
 }
 
 export function quotaWindowTone(window: RuntimeQuotaWindow): QuotaTone {
-  const left = quotaLeftPercent(window)
+  if (window.usedPercent >= 100) return 'exhausted'
 
-  if (left === 0) return 'exhausted'
-
-  return left <= 20 ? 'warning' : 'ok'
+  return window.usedPercent >= 80 ? 'warning' : 'ok'
 }
 
 export function quotaTone(quota: RuntimeQuota | undefined): QuotaTone {
