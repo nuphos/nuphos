@@ -126,7 +126,7 @@ class ChatSession(
     /** What each answered question still waits for, by request id, already phrased by the backend. */
     var waitingAnswers by mutableStateOf<Map<String, String>>(emptyMap())
         private set
-    val canReadDownloads get() = hasAiAccess && loaded && loadError == null && isOwner
+    val canReadDownloads get() = hasAiAccess && loaded && loadError == null
     suspend fun refreshDownloads() {
         if (!canReadDownloads) { downloads = emptyList(); downloadsError = null; return }
         val generation = detailLoadGeneration
