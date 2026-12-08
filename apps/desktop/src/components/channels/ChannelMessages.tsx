@@ -1,4 +1,4 @@
-import { CornerUpLeft, Pause } from 'lucide-react'
+import { Pause } from 'lucide-react'
 import { Fragment, useCallback, useState } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -10,12 +10,12 @@ import { parseMessageMetadata } from '../agent/panel/messageMetadata'
 import { CONVERSATION_TAIL_LIMIT } from '../agent/panel/taskTranscript'
 import { ContextMenu } from '../ContextMenu'
 
-import { endsInboxAnswer, replyTo } from './channelReply'
-import { ChannelReplyFailed } from './ChannelReplyFailed'
+import { endsInboxAnswer, replyTo, textOf } from './channelReply'
 import { ChannelMessage } from './ChannelPost'
 import { sentSinceOpening, startsTimeGap, timeGapLabel } from './chatTime'
 import { Typing } from './ChannelTyping'
 import { useOpenAtPost, usePostJump } from './postJump'
+import { postMenuItems } from './postMenu'
 
 import type {
   AgentMessageReply,
@@ -23,14 +23,14 @@ import type {
   AgentTimelineEvent,
   ChannelAgent,
 } from '../../api'
-import type { ChannelFixes } from './ChannelReplyFix'
+import type { PostMenu } from './postMenu'
 import type { ReactNode } from 'react'
 
 /** Who posted: the sender's id, so consecutive posts from one sender form a run. */
 function senderOf(message: AgentPersistedMessage): string | undefined {
   const metadata = parseMessageMetadata(message.metadata)
 
-  return metadata ? (metadata.sourceSessionId ?? metadata.sender.id) : undefined
+  return metadata?.sender.id
 }
 
 /** A line from the chat itself: its loop guard paused agents. */
@@ -82,34 +82,29 @@ function useRecentPosts(messages: AgentPersistedMessage[], channelId: string) {
 }
 
 export function ChannelMessages({
-  botId,
   messages,
   events,
   agents,
   viewerId,
   teamId,
-  onOpenSession,
+  onOpenBot,
   onOpenNuphosLink,
   channelId,
   onReply,
   extraRows = [],
-  fixes,
 }: {
-  botId?: string
   messages: AgentPersistedMessage[]
   events: AgentTimelineEvent[]
   agents: ChannelAgent[]
   viewerId: string
   teamId: string
-  onOpenSession: (sessionId: string) => void
+  onOpenBot: (botId: string) => void
   onOpenNuphosLink?: (href: string, beside?: boolean) => boolean
   channelId: string
   /** Replies to a post; absent where the viewer cannot post. */
   onReply?: (reply: AgentMessageReply) => void
   /** Other lines in the timeline, such as the questions a Bot's chat waits on. */
   extraRows?: TimelineRow[]
-  /** What the workspace lends to repair an agent that could not reply. */
-  fixes?: ChannelFixes
 }) {
   const renderAgentLink = useAgentLinks(teamId, onOpenNuphosLink)
 
@@ -132,13 +127,11 @@ export function ChannelMessages({
     ),
   }
   // What was here on opening stays put; only posts that arrive later spring in.
-  const owned = new Set(
-    agents.filter((agent) => agent.ownerId === viewerId).map((agent) => agent.sessionId),
-  )
   const [openedAt] = useState(Date.now)
-  const [menu, setMenu] = useState<{ reply: AgentMessageReply; x: number; y: number } | null>(null)
-  const lastEvent = events.at(-1)
-  const lastPostAt = Math.max(0, ...messages.map(postedAt))
+  // A post's right-click menu: what it can copy, and the reply it would start.
+  const [menu, setMenu] = useState<(PostMenu & { x: number; y: number }) | null>(null)
+  // A post of files alone, in a chat the viewer cannot reply in, has nothing to offer.
+  const menuItems = menu ? postMenuItems(menu, onReply) : []
   const { from, showEarlier } = useRecentPosts(messages, channelId)
   // Posts and timeline lines in the order they happened.
   const rows: TimelineRow[] = [
@@ -163,20 +156,22 @@ export function ChannelMessages({
               at={at}
               first={gap || i === 0 || senderOf(messages[i - 1]!) !== senderOf(message)}
               fresh={sentSinceOpening(at, openedAt)}
-              ownAgent={owned.has(senderOf(message) ?? '')}
               viewerId={viewerId}
               teamId={teamId}
               links={links}
-              onOpenSession={onOpenSession}
+              onOpenBot={onOpenBot}
               answeredInInbox={endsInboxAnswer(messages, i)}
-              onMenu={
-                onReply &&
-                ((event) => {
-                  const reply = replyTo(message)
+              onMenu={(event, selection) => {
+                const reply = onReply && replyTo(message)
 
-                  if (reply) setMenu({ reply, x: event.clientX, y: event.clientY })
+                setMenu({
+                  x: event.clientX,
+                  y: event.clientY,
+                  selection,
+                  text: textOf(message),
+                  ...(reply ? { reply } : {}),
                 })
-              }
+              }}
               onReply={
                 onReply &&
                 (() => {
@@ -191,26 +186,12 @@ export function ChannelMessages({
       }
     }),
     ...events
-      .filter((event) => event.kind === 'agents_paused' || event.kind === 'agent_reply_failed')
+      .filter((event) => event.kind === 'agents_paused')
       .filter((event) => from === 0 || stamp(event.at) >= postedAt(messages[from]!))
       .map((event) => ({
         at: stamp(event.at),
         key: `event-${event.kind}-${event.at}`,
-        node:
-          event.kind === 'agents_paused' ? (
-            <Notice event={event} />
-          ) : (
-            <ChannelReplyFailed
-              event={event}
-              channelId={channelId}
-              teamId={teamId}
-              // Only the newest line: anything after it, a post or a reply, moved past it.
-              actionable={event === lastEvent && stamp(event.at) >= lastPostAt}
-              ownedAgents={owned}
-              onOpenSession={onOpenSession}
-              fixes={fixes}
-            />
-          ),
+        node: <Notice event={event} />,
       })),
     ...extraRows,
   ].sort((a, b) => a.at - b.at)
@@ -228,21 +209,9 @@ export function ChannelMessages({
       {rows.map((row) => (
         <Fragment key={row.key}>{row.node}</Fragment>
       ))}
-      <Typing agents={agents} channelId={channelId} botId={botId} />
-      {menu && onReply && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={() => setMenu(null)}
-          items={[
-            {
-              key: 'reply',
-              label: t('Reply'),
-              icon: CornerUpLeft,
-              onSelect: () => onReply(menu.reply),
-            },
-          ]}
-        />
+      <Typing agents={agents} channelId={channelId} />
+      {menuItems.length > 0 && menu && (
+        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={menuItems} />
       )}
     </div>
   )

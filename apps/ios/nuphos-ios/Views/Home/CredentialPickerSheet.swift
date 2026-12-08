@@ -12,6 +12,22 @@ struct CredentialPickerSheet: View {
     private var title: String { scope == .devices ? String(localized: "Computers") : String(localized: "Credentials") }
     private var symbol: String { scope == .devices ? "laptopcomputer" : "key" }
     private var catalog: CredentialCatalog? { store.credentialCatalog?.scoped(to: scope).answering(providers) }
+    /// All has nothing to pick, as on the desktop: the list shows once the switch is off.
+    private var listHidden: Bool { providers == nil && selection.isAll(in: scope) }
+
+    private func allSwitch(in catalog: CredentialCatalog) -> some View {
+        Section {
+            Toggle(scope == .devices ? "All computers" : "All credentials", isOn: Binding(
+                get: { selection.isAll(in: scope) },
+                set: { selection.setAll($0, in: catalog, scope: scope) }
+            ))
+            .font(.system(size: 15))
+            .foregroundStyle(Theme.heading)
+        } footer: {
+            Text(scope == .devices ? "Includes computers added later." : "Includes credentials added later.")
+        }
+        .listRowBackground(Theme.surface)
+    }
 
     var body: some View {
         NavigationStack {
@@ -21,7 +37,9 @@ struct CredentialPickerSheet: View {
                         ContentUnavailableView(scope == .devices ? "No computers connected" : "No credentials connected", systemImage: symbol, description: Text(scope == .devices ? "Connect a computer to your team in Nuphos to use it here." : "Connect cloud accounts and integrations in Nuphos to use them here."))
                     } else {
                         List {
-                            ForEach(catalog.sections, id: \.provider.id) { section in
+                            // An integration question picks one credential to connect: no All there.
+                            if providers == nil { allSwitch(in: catalog) }
+                            ForEach(listHidden ? [] : catalog.sections, id: \.provider.id) { section in
                                 Section {
                                     ForEach(section.items.filter { !$0.offline || selection.contains($0) }) { item in
                                         Button {
@@ -78,7 +96,7 @@ struct CredentialPickerSheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if let catalog, !catalog.isEmpty {
+                    if let catalog, !catalog.isEmpty, !listHidden {
                         if selection.containsAll(in: catalog) {
                             Button("Clear all") { selection.clearAll(scope: scope) }
                         } else {
@@ -217,11 +235,13 @@ struct ComposerControls: View {
 
     private var deviceTitle: String {
         let n = selection.count(in: .devices)
+        if selection.allDevices { return String(localized: "All computers") }
         return n == 0 ? String(localized: "Computers") : String(localized: "Computers · \(n)")
     }
 
     private var credentialsTitle: String {
         let n = selection.count(in: .credentials)
+        if selection.allCredentials { return String(localized: "All credentials") }
         return n == 0 ? String(localized: "Credentials") : String(localized: "Credentials · \(n)")
     }
 }

@@ -48,8 +48,8 @@ class LocalNotifications(
         manager.activeNotifications.filter { it.tag == COMPUTER_TAG }.forEach { manager.cancel(COMPUTER_TAG, it.id) }
     }
 
-    fun postComputerAlert(computerId: String, title: String, body: String) {
-        if (computerId.isBlank() || computerId.length > 200 ||
+    fun postComputerAlert(alert: ComputerAlert) {
+        if (alert.computerId.isBlank() || alert.computerId.length > 200 || (alert.collapseId?.length ?: 0) > 400 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
             !manager.areNotificationsEnabled()) return
         manager.createNotificationChannel(NotificationChannel(
@@ -59,10 +59,10 @@ class LocalNotifications(
         val home = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val tap = PendingIntent.getActivity(context, 0, home, PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(COMPUTER_TAG, computerId.hashCode(), NotificationCompat.Builder(context, COMPUTER_CHANNEL)
+        manager.notify(COMPUTER_TAG, alert.notificationId, NotificationCompat.Builder(context, COMPUTER_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title.take(200))
-            .setContentText(body.take(200))
+            .setContentTitle(alert.title.take(200))
+            .setContentText(alert.body.take(200))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -108,7 +108,7 @@ class LocalNotifications(
             .setContentText(text)
             .setNumber(badge ?: 0).setContentIntent(tap).setAutoCancel(true).addAction(reply)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-        // A Bot speaks with its own face, as on iOS; without one it stays a plain Nuphos notification.
+        // A Bot speaks with its own face and a Task with its runtime mark, as on iOS; otherwise a plain Nuphos notification.
         if (sender != null) {
             val bot = Person.Builder().setName(sender.name).setIcon(IconCompat.createWithBitmap(sender.bitmap)).setKey(target.sessionId).build()
             val you = Person.Builder().setName(context.getString(R.string.shell_notification_you)).build()
@@ -119,7 +119,7 @@ class LocalNotifications(
     }
 
     companion object {
-        private const val COMPUTER_TAG = "nuphos-computers"
+        const val COMPUTER_TAG = "nuphos-computers"
         private const val COMPUTER_CHANNEL = "computer_status"
         const val CHANNEL = "conversation_updates"
         const val TAG = "nuphos-local"

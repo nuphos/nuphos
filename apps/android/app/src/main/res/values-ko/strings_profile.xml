@@ -18,7 +18,6 @@
     <string name="profile_edit_remove_photo">사진 제거</string>
     <string name="profile_name">이름</string>
     <string name="profile_username">사용자 이름</string>
-    <string name="profile_email">이메일</string>
     <string name="profile_deletion_title">계정 삭제</string>
     <string name="profile_privacy_policy">개인정보 처리방침</string>
     <string name="profile_deletion_received">요청이 접수되었습니다</string>
@@ -86,7 +85,6 @@
     <string name="profile_group_app_icon">앱 아이콘</string>
     <string name="profile_group_privacy">개인정보 보호</string>
     <string name="profile_withdraw_action">AI 공유 동의 철회</string>
-    <string name="profile_deletion_request_action">계정 삭제 요청</string>
     <string name="profile_ai_sharing_off">AI 데이터 공유가 꺼져 있습니다. 안내를 읽으려면 계정 화면을 닫으세요.</string>
     <string name="profile_edit_image_unreadable">이 이미지를 읽을 수 없습니다.</string>
     <string name="profile_edit_photo_failed">사진을 업데이트할 수 없습니다. 다시 시도해 주세요.</string>
@@ -117,11 +115,14 @@
     <string name="profile_devices_sign_out_device_confirm">%1$s에서 로그아웃할까요?</string>
     <string name="profile_accounts_options">%1$s 계정 옵션</string>
     <string name="profile_two_factor_remove_passkey_body">“%1$s”은(는) 더 이상 이 계정에서 작동하지 않습니다. 확인하려면 코드를 입력하세요.</string>
-    <string name="profile_copy_user_id">사용자 ID 복사</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">다른 기기 %1$d대에서 로그아웃했습니다.</item>
     </plurals>
     <plurals name="profile_two_factor_recovery_codes_left">
         <item quantity="other">복구 코드 %1$d개 남음</item>
     </plurals>
+    <string name="account_danger_zone">위험 영역</string>
+    <string name="account_delete_account">계정 삭제</string>
+    <string name="profile_usage_data">사용 데이터 보내기</string>
+    <string name="profile_usage_data_help">이 설정은 이 기기에 저장됩니다. Android용 Nuphos는 아직 사용 데이터를 보내지 않습니다.</string>
 </resources>

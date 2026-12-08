@@ -91,7 +91,8 @@ async function threadState(thread: DiscordSessionScope, ownerUserId: string, dep
   const entries = await deps.unsyncedDiscordMessages(
     scope,
     prior.flatMap((message) => /^discord-(\d+)$/.exec(message.id)?.[1] ?? []),
-    existing?.conversation.transcriptUpdatedAt,
+    // The last write, not the last change: a reaction must not skip what came between.
+    existing?.conversation.transcriptWrittenAt ?? existing?.conversation.transcriptUpdatedAt,
   )
   const authors = new Map<string, MessageMetadata | undefined>()
   const unsynced: UIMessage[] = []

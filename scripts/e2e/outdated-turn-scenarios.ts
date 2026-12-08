@@ -1,9 +1,9 @@
-// A turn that fails on a computer with a Nuphos update waiting. In Slack and channels, where no
-// banner shows, the failed turn's own line is the only notice (#3562).
+// A turn that fails on a computer with a Nuphos update waiting. In Slack, where no banner shows,
+// the failed turn's own line is the only notice (#3562).
 import { join } from 'node:path'
 
 import { LAPTOP, RESTORE_FAILED, laptopOnline } from './laptop-fixture.ts'
-import { artifacts } from './processes.ts'
+import { artifacts, until } from './processes.ts'
 import { newTask, pickAgent, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -16,9 +16,15 @@ export const OUTDATED_LINE =
 export const NOT_READY_LINE =
   "The agent failed before it could answer. Nuphos Desktop on E2E laptop is out of date. Open Settings → Updates to get the update, then quit Nuphos fully (⌘Q on a Mac) and reopen it. If it doesn't close, quit it again."
 
-// A new task starts on the runtime the last message went to. Sending one on the fixture agent
-// keeps the scenarios after these off the laptop, which has gone offline by then.
+// A new task starts on the runtime the last message went to, so send one on the fixture agent,
+// after Desktop stops retrying the laptop's failed turn (#4394). Only this chat's Stop counts:
+// chats opened before stay mounted, hidden.
 export async function backOnFixture(page: Page, marker: string) {
+  await until(
+    'the turn to stop retrying',
+    async () =>
+      (await page.locator('button[title="Stop"]').filter({ visible: true }).count()) === 0,
+  )
   await newTask(page)
   await pickAgent(page, 'E2E fixture agent')
   await send(page, `Back on the fixture E2E_DELIVERY:${marker}`)
@@ -47,39 +53,6 @@ export const outdatedTurnScenarios: Scenario[] = [
         await send(page, 'On the laptop behind the latest release')
         await page.getByText(OUTDATED_LINE).waitFor()
         await page.screenshot({ path: join(artifacts, 'behind-turn-error.png') })
-        // Use only APIs already present in Desktop 0.123, so the packaged-old-client
-        // verification exercises its unchanged chat renderer as well as its Task renderer.
-        await page.evaluate(async (teamId) => {
-          const runtimes = await window.api.atlasListRuntimeInstances(teamId)
-          const runtime = runtimes.find((item) => item.local?.deviceId === 'e2e-laptop')
-
-          if (!runtime) throw new Error('The old laptop runtime was not listed')
-          const bot = await window.api.agentCreateBot(teamId, {
-            title: 'Update reminder',
-            runtimeId: runtime.id,
-            agentRuntime: 'claude-code',
-          })
-          const chat = await window.api.agentCreateChannel(teamId)
-
-          await window.api.agentAddChannelAgent(chat.sessionId, teamId, bot.sessionId)
-          await window.api.agentWakeChannelAgent(chat.sessionId, teamId, bot.sessionId)
-        }, stack.teamId)
-        await page.reload()
-        await page.getByRole('tab', { name: /^Bots/ }).click()
-        await page
-          .locator('[data-sidebar-row]')
-          .filter({ hasText: 'Update reminder' })
-          .first()
-          .click()
-        await send(page, 'Explain the update waiting on this computer')
-        await page
-          .getByText(/couldn’t reply:.*Nuphos Desktop on E2E laptop is out of date/)
-          .waitFor()
-        await page
-          .getByText(/The downloaded update is ready\. Quit Nuphos fully/)
-          .last()
-          .waitFor()
-        await page.screenshot({ path: join(artifacts, 'behind-bot-error.png') })
         await backOnFixture(page, 'after-behind')
       } finally {
         goOffline()

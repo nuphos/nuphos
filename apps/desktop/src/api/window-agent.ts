@@ -65,6 +65,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     teamId: string
     runtimeId: string
     agentRuntime: AgentProvider
+    withChildren?: boolean
   }): Promise<LocalSessionImportResult>
   agentGetSessionConfig(sessionId: string, teamId: string): Promise<SessionConfigState>
   agentSetSessionConfig(
@@ -163,6 +164,7 @@ export type WindowAgentApi = AgentDecisionApi & {
     messageId: string,
     teamId?: string,
   ): Promise<{ ok: boolean; text: string }>
+  agentReorderQueue(sessionId: string, ids: string[], teamId?: string): Promise<{ ok: boolean }>
   agentSlackPickup(
     sessionId: string,
     teamId?: string,
@@ -196,6 +198,8 @@ export type WindowAgentApi = AgentDecisionApi & {
     messages: AgentPersistedMessage[]
     baseIndex?: number
     import?: boolean
+    workspace?: { kind: 'folder'; path: string }
+    permissionMode?: 'auto' | 'bypass'
   }): Promise<void>
   agentDeleteConversation(sessionId: string, teamId?: string): Promise<void>
   agentSendMessageFeedback(args: {
@@ -203,6 +207,13 @@ export type WindowAgentApi = AgentDecisionApi & {
     messageId: string
     rating: 'up' | 'down' | null
     comment?: string
+    teamId?: string
+  }): Promise<void>
+  agentSetMessageReaction(args: {
+    sessionId: string
+    messageId: string
+    emoji: string
+    add: boolean
     teamId?: string
   }): Promise<void>
   agentListMemories(

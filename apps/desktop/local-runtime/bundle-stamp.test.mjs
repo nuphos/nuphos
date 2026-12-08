@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -12,6 +12,7 @@ import {
   RUNTIME_SOURCES,
   STAMP_SOURCES,
 } from './bundle-stamp.mjs'
+import { SHIM_SOURCES } from './prepare.mjs'
 
 const ENTRY = 'node_modules/adapter/index.js'
 
@@ -81,6 +82,44 @@ test('the stamp follows the runtime image adapters it stages', () => {
 
 test('every staged runtime source exists in this repository', () => {
   for (const file of RUNTIME_SOURCES) assert.ok(existsSync(join(RUNTIME_DIR, file)), file)
+})
+
+/**
+ * What a staged module imports from beside itself, however deep. Matching the specifier
+ * alone, rather than a whole `import` line, also reads the multi-line form prettier writes
+ * once a list of names grows, and a re-export, which is a dependency just the same.
+ */
+function siblingImports(files) {
+  const queue = files.filter((file) => file.endsWith('.mjs'))
+  const seen = new Set()
+
+  while (queue.length) {
+    const from = queue.shift()
+    const source = readFileSync(join(RUNTIME_DIR, from), 'utf8')
+
+    for (const [, name] of source.matchAll(/from '\.\/([\w-]+\.mjs)'/gu)) {
+      // The list names a module by its path under the image, as its importer's `./` reads.
+      const file = join(dirname(from), name).replaceAll('\\', '/')
+
+      if (!seen.has(file)) {
+        seen.add(file)
+        queue.push(file)
+      }
+    }
+  }
+
+  return [...seen]
+}
+
+// A module left out of a list used to ship a runtime whose first turn died on the missing
+// import, which only an end-to-end run noticed (#5250).
+test('a staged module is staged with everything it imports', () => {
+  for (const [name, files] of [
+    ['RUNTIME_SOURCES', RUNTIME_SOURCES],
+    ['SHIM_SOURCES', SHIM_SOURCES],
+  ])
+    for (const file of siblingImports(files))
+      assert.ok(files.includes(file), `${file} is imported by ${name} but is not in it`)
 })
 
 test('desktop and login source changes invalidate a previously staged bundle', () => {

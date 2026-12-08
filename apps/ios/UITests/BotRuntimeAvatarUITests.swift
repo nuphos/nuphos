@@ -96,9 +96,15 @@ final class BotRuntimeAvatarUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Release notes"].firstMatch.waitForExistence(timeout: 10))
         app.staticTexts["Release notes"].firstMatch.tap()
         let group = app.staticTexts["Everyone here sees each message and decides for themselves whether to reply, as in any group chat."]
-        // A Bot's own chat (its one face is the Bot) introduces the Bot, as on Desktop and Android (#4578).
-        if faces.count == 1, faces[0]["agent"] != nil {
-            XCTAssertTrue(app.staticTexts["This is where you and Release notes get things done. Talk about what you want help with, and shape how you work together."].waitForExistence(timeout: 10))
+        let intro = app.staticTexts["This is where you and Release notes get things done. Talk about what you want help with, and shape how you work together."]
+        if typing {
+            // A Bot typing its first message hides the intro (#5748).
+            XCTAssertTrue(app.otherElements["Release notes is thinking"].firstMatch.waitForExistence(timeout: 10))
+            XCTAssertFalse(intro.exists)
+            XCTAssertFalse(group.exists)
+        } else if faces.count == 1, faces[0]["agent"] != nil {
+            // A Bot's own chat (its one face is the Bot) introduces the Bot, as on Desktop and Android (#4578).
+            XCTAssertTrue(intro.waitForExistence(timeout: 10))
             XCTAssertTrue(app.staticTexts["You can start by telling Release notes what you would like to do."].exists)
             XCTAssertFalse(group.exists)
         } else {

@@ -8,6 +8,7 @@ final class ReplyFilesUITests: XCTestCase {
     private static let team = "64b5f1c2e4b0a1d2c3e4f5a6"
     private static let sent = "0123456789abcdef01234567"
     private static let gone = "fedcba9876543210fedcba98"
+    private static let listed = "0a1b2c3d4e5f60718293a4b5"
 
     func testCitedFilesShowInTheReplyOnce() throws {
         let app = try launch()
@@ -29,8 +30,16 @@ final class ReplyFilesUITests: XCTestCase {
         shot("reply-image-open")
     }
 
-    /// Opens the dock-a Task, whose reply cites both groups.
-    private func launch() throws -> XCUIApplication {
+    /// A teammate who may read the Task, not its owner, sees the files the agent sent as cards too.
+    func testTeammateSeesTheFileCards() throws {
+        let app = try launch(owner: false)
+
+        XCTAssertTrue(app.buttons["Open listed.pdf"].waitForExistence(timeout: 30), "A teammate saw no card for a file the agent sent")
+        shot("teammate-file-cards")
+    }
+
+    /// Opens the dock-a Task, whose reply cites both groups; `owner: false` opens it as a teammate.
+    private func launch(owner: Bool = true) throws -> XCUIApplication {
         let fixtures = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures")
@@ -49,15 +58,25 @@ final class ReplyFilesUITests: XCTestCase {
                       file("wide.png", "image/png", "file://$FIXTURE_DIR/media/wide.png"),
                       file("notes.pdf", "application/pdf", "file://$FIXTURE_DIR/media/wide.png")],
         ]
+        let listed: [String: Any] = [
+            "groupId": Self.listed, "createdAt": "2026-11-03T09:05:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [file("listed.pdf", "application/pdf", "file://$FIXTURE_DIR/media/wide.png")],
+        ]
         responses["GET /teams/\(Self.team)/file-transfers/\(Self.sent)/download"] = ["status": 200, "body": group]
+        responses["GET /teams/\(Self.team)/file-transfers/\(Self.listed)/download"] = ["status": 200, "body": listed]
         responses["GET /teams/\(Self.team)/file-transfers/\(Self.gone)/download"] = ["status": 404, "body": ["error": "Not found"]]
-        responses["GET /agent-sessions/dock-a/teams/\(Self.team)/file-transfers/downloads"] = ["status": 200, "body": ["groups": [group]]]
+        responses["GET /agent-sessions/dock-a/teams/\(Self.team)/file-transfers/downloads"] = ["status": 200, "body": ["groups": [group, listed]]]
+        var detail = try XCTUnwrap(responses["GET /agent/conversations/dock-a"] as? [String: Any])
+        var detailBody = try XCTUnwrap(detail["body"] as? [String: Any])
+        detailBody["isOwner"] = owner
+        detail["body"] = detailBody
+        responses["GET /agent/conversations/dock-a"] = detail
         try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
         addTeardownBlock { try? FileManager.default.removeItem(at: live) }
 
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-open-links",
-                               "https://nuphos.ai/teams/\(Self.team)/agent/dock-a"]
+                               "https://nuphos.ai/teams/\(Self.team)/agent/dock-a", "-AppleInterfaceStyle", "Light"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].firstMatch

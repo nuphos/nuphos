@@ -153,7 +153,7 @@ test('a Box updating for any viewer is polled like a live one, not left for 30 s
 })
 
 test("another computer's menu says whether its Desktop is current, downloading or ready", () => {
-  assert.equal(appUpdateLabel({ version: '0.120.0' }), 'Up to date')
+  assert.equal(appUpdateLabel({ version: '0.120.0' }), 'Desktop is up to date')
   assert.equal(
     appUpdateLabel({ version: '0.120.0', update: { version: '0.121.0', ready: false } }),
     'Downloading v0.121.0',

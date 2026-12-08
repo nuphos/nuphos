@@ -34,6 +34,36 @@ import { runtimeGone } from './runtime-refusal'
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 
+// A process that exits during the scan loses its environ before its working
+// directory, too briefly to catch for real: its /proc reads are answered
+// here, its stat as it reads once the environ has failed.
+const exitingDuringScan = (pid: number, stat: 'gone' | 'exiting' | 'running') => {
+  const point = "const fs = await import('node:fs/promises')"
+  const fake = `const real = await import('node:fs/promises')
+const proc = '/proc/${String(pid)}/'
+let failed = false
+const fs = {
+  ...real,
+  readFile: async (file, ...rest) => {
+    if (file === proc + 'environ') {
+      failed = true
+      throw Object.assign(new Error('EACCES'), { code: 'EACCES' })
+    }
+    const text = await real.readFile(file, ...rest)
+    if (file !== proc + 'stat' || !failed || ${JSON.stringify(stat)} === 'running') return text
+    if (${JSON.stringify(stat)} === 'gone') throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+    const at = text.lastIndexOf(')') + 2
+    const fields = text.slice(at).split(' ')
+    fields[6] = String(Number(fields[6]) | 4)
+    return text.slice(0, at) + fields.join(' ')
+  },
+}`
+
+  expect(RECLAIM_SESSION_HOME_PROGRAM.includes(point)).toBe(true)
+
+  return RECLAIM_SESSION_HOME_PROGRAM.replace(point, fake)
+}
+
 // The program reads /proc, which only Linux runtimes have.
 describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () => {
   let root = ''
@@ -41,10 +71,10 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
   // Where a teammate's turns in the conversation keep their CLI state.
   const guestHome = (id: string, actor: string) => `${home(id)}.${hash(actor)}`
   // Runs the program the way the panel job does: `node runner.mjs <dir>`.
-  const reclaim = (sessionId: string) => {
+  const reclaim = (sessionId: string, program = RECLAIM_SESSION_HOME_PROGRAM) => {
     const runDir = mkdtempSync(join(root, 'run-'))
 
-    writeFileSync(join(runDir, 'runner.mjs'), RECLAIM_SESSION_HOME_PROGRAM)
+    writeFileSync(join(runDir, 'runner.mjs'), program)
     writeFileSync(join(runDir, 'params.json'), JSON.stringify({ sessionId }))
     const run = Bun.spawnSync([process.execPath, join(runDir, 'runner.mjs'), runDir], {
       env: { HOME: join(root, 'home') },
@@ -259,6 +289,48 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     }
   })
 
+  // An archived generation is one the Task has moved off for good: what it left running ends.
+  const running = (pid: number) => {
+    try {
+      process.kill(pid, 0)
+
+      return !readFileSync(`/proc/${pid}/stat`, 'utf8').includes(') Z ')
+    } catch {
+      return false
+    }
+  }
+
+  test('an archived generation ends an orphan that uses it as HOME, and removes it', () => {
+    const pid = orphan({ home: home('archived') })
+    const other = orphan({ home: home('other') })
+
+    try {
+      expect(reclaimAsJob('archived', 0)).toBe('removed')
+      expect(existsSync(home('archived'))).toBe(false)
+      expect(running(pid)).toBe(false)
+      expect(running(other)).toBe(true)
+    } finally {
+      for (const each of [pid, other]) if (running(each)) process.kill(each)
+    }
+  })
+
+  test('an archived generation ends an orphan working inside it, not a restored one', () => {
+    const restored = `${home('archived')}.g-1`
+
+    mkdirSync(restored)
+    const pid = orphan({ cwd: join(home('archived'), '.local') })
+    const kept = orphan({ home: restored })
+
+    try {
+      expect(reclaimAsJob('archived', 0)).toBe('removed')
+      expect(running(pid)).toBe(false)
+      expect(running(kept)).toBe(true)
+      expect(existsSync(restored)).toBe(true)
+    } finally {
+      for (const each of [pid, kept]) if (running(each)) process.kill(each)
+    }
+  })
+
   test('ignores an exited process that is not yet reaped', () => {
     const shell = Bun.spawn(['sleep', '30'], {
       env: { HOME: home('archived'), PATH: '/bin:/usr/bin' },
@@ -269,6 +341,28 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     while (!readFileSync(`/proc/${shell.pid}/stat`, 'utf8').includes(') Z ')) Bun.sleepSync(5)
 
     expect(reclaim('archived')).toBe('removed')
+  })
+
+  for (const stat of ['gone', 'exiting'] as const)
+    test(`ignores a process whose environ fails as it exits (${stat})`, () => {
+      const shell = Bun.spawn(['sleep', '30'])
+
+      try {
+        expect(reclaim('archived', exitingDuringScan(shell.pid, stat))).toBe('removed')
+      } finally {
+        shell.kill()
+      }
+    })
+
+  test('keeps a home while a running process in the tree cannot be read', () => {
+    const shell = Bun.spawn(['sleep', '30'])
+
+    try {
+      expect(reclaim('archived', exitingDuringScan(shell.pid, 'running'))).toBe('in_use')
+      expect(existsSync(home('archived'))).toBe(true)
+    } finally {
+      shell.kill()
+    }
   })
 
   test("removes teammates' homes with the owner's, and only this conversation's", () => {
@@ -806,97 +900,18 @@ describe('reclaimSessionHomes', () => {
     expect(await reclaimSessionHomes(now)).toBe(0)
   })
 
-  describe('a move between team runtimes', () => {
-    const moved = (sessionId: string, from: string) =>
-      conversation({
-        sessionId,
-        archivedAt: undefined,
-        runtimeId: 'new',
-        runtimeMigration: {
-          fromRuntimeId: from,
-          toRuntimeId: 'new',
-          movedAt: archivedAt,
-          movedBy: 'owner',
-        },
-      })
-
-    beforeEach(() => {
-      instances = ['old', 'offline', 'new'].map((id) => ({ id, provider: 'claude-code' }))
+  // A move queues the home it left (#5047); the sweep has no move of its own to follow.
+  test('leaves a moved conversation to the archive queue', async () => {
+    conversation({
+      archivedAt: undefined,
+      runtimeMigration: {
+        fromRuntimeId: 'local_owner_laptop',
+        toRuntimeId: LOCAL,
+        movedAt: archivedAt,
+      },
     })
-
-    test('reclaims on the runtime it left when that one is reached at another address', async () => {
-      endpoints = [
-        { runtimeId: 'old', url: 'wss://old.example/acp' },
-        { runtimeId: 'new', url: 'wss://new.example/acp' },
-      ]
-      const row = moved('conversation', 'old')
-
-      expect(await reclaimSessionHomes(now)).toBe(1)
-      expect(row.sessionHomeReclaimedAt).toEqual(now)
-      expect(jobs.map((job) => job.runtimeId)).toEqual(['old'])
-    })
-
-    test('reclaims nothing when both are reached at one address: they share the home', async () => {
-      endpoints = [
-        { runtimeId: 'old', url: 'wss://shared.example/acp' },
-        { runtimeId: 'new', url: 'wss://shared.example/acp' },
-      ]
-      const row = moved('conversation', 'old')
-
-      expect(await reclaimSessionHomes(now)).toBe(1)
-      expect(row.sessionHomeReclaimedAt).toEqual(now)
-      expect(jobs).toEqual([])
-    })
-
-    test('deletes nothing when either runtime cannot be resolved', async () => {
-      // Only 'old' has an endpoint: 'gone' is not in the catalog, 'offline' has no
-      // endpoint, and 'new', where all three moved, has none either.
-      endpoints = [{ runtimeId: 'old', url: 'wss://old.example/acp' }]
-      moved('from-gone', 'gone')
-      moved('from-unreachable', 'offline')
-      moved('to-unreachable', 'old')
-
-      expect(await reclaimSessionHomes(now)).toBe(3)
-      expect(jobs).toEqual([])
-    })
-  })
-
-  describe('a move off a computer', () => {
-    const moved = (to: string) =>
-      conversation({
-        archivedAt: undefined,
-        runtimeId: to,
-        runtimeMigration: {
-          fromRuntimeId: LOCAL,
-          toRuntimeId: to,
-          movedAt: archivedAt,
-          movedBy: 'owner',
-        },
-      })
-
-    test('reclaims the home a moved conversation left on its old computer', async () => {
-      const row = moved('local_owner_laptop')
-
-      expect(await reclaimSessionHomes(now)).toBe(1)
-      expect(row.sessionHomeReclaimedAt).toEqual(now)
-      expect(jobs.map((job) => job.runtimeId)).toEqual([LOCAL])
-    })
-
-    test('a move between agents on one computer reclaims nothing: the new agent uses that home', async () => {
-      const row = moved(`${LOCAL}_codex`)
-
-      expect(await reclaimSessionHomes(now)).toBe(1)
-      expect(row.sessionHomeReclaimedAt).toEqual(now)
-      expect(jobs).toEqual([])
-    })
-
-    test('retries while the old computer is offline', async () => {
-      offline = [LOCAL]
-      const row = moved('local_owner_laptop')
-
-      expect(await reclaimSessionHomes(now)).toBe(0)
-      expect(row.sessionHomeReclaimedAt).toBeUndefined()
-    })
+    expect(await reclaimSessionHomes(now)).toBe(0)
+    expect(jobs).toEqual([])
   })
 
   describe('trigger runs', () => {

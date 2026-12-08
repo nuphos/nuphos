@@ -11,10 +11,15 @@ import type { ReactNode } from 'react'
  * Whole-pane drop affordance — a light, transparent tint with a small pill,
  * Codex-style. pointer-events-none so drag/drop keeps firing on the container
  * underneath.
+ *
+ * The frame sits inset with its own radius, concentric with the sheet's
+ * (`--sheet-radius` 14px less the 6px inset): the pane it covers is square,
+ * but the sheet that clips it is rounded, so a full-bleed frame lost its
+ * corners to that clip.
  */
 export function DropOverlay() {
   return (
-    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-[inherit] bg-action-primary/[0.06] ring-1 ring-inset ring-line-focus">
+    <div className="pointer-events-none absolute inset-1.5 z-30 flex items-center justify-center rounded-lg bg-action-primary/[0.06] ring-1 ring-inset ring-line-focus">
       <span className="rounded-full border border-action-primary/30 bg-elevated/90 px-3 py-1 text-[12px] font-medium text-primary shadow-sm backdrop-blur-sm">
         {t('Drop to attach')}
       </span>

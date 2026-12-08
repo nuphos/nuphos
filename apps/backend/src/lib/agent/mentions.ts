@@ -65,8 +65,8 @@ type Mentioning = { id: string; text: string; metadata: MessageMetadata }
 
 /**
  * Who this message @mentions among the conversation's people: each gets a push
- * now, and keeps an Inbox entry until they speak there. Someone who cannot reply
- * there could never clear it, so they get the push alone.
+ * now, and keeps an Inbox entry until they speak there or, in a channel, read it.
+ * Someone who cannot reply there could never clear it, so they get the push alone.
  */
 export async function noteMentions(
   conversation: AgentConversation & { teamId: string },
@@ -133,6 +133,8 @@ export async function notePost(
   post: Mentioning,
   byAgent: boolean,
 ): Promise<void> {
+  // A Slack channel's people are in Slack, which tells them itself (#3702).
+  if (channel.external) return
   try {
     await noteMentions(channel, post)
     if (!byAgent) return

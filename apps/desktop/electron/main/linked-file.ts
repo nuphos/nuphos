@@ -3,7 +3,7 @@ import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import { buildAtlasError } from '../atlas/error.ts'
 
-const LIMIT = 512 * 1024
+const LIMIT = 750 * 1024
 
 // A path in a chat message does not say which machine it is on, so a linked
 // file is looked up on this computer first and the agent's workspace second.
@@ -20,7 +20,7 @@ export async function readThisComputerFile(
 
   if (!target) return null
   const tooLarge = () =>
-    buildAtlasError('File preview is limited to 512 KiB.', 'file_too_large', {
+    buildAtlasError('File preview is limited to 750 KiB.', 'file_too_large', {
       origin: 'this-computer',
     })
 

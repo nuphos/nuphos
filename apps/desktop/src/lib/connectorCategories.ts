@@ -17,6 +17,7 @@ export type ConnectorCategoryId =
   | 'source-control'
   | 'project-management'
   | 'document'
+  | 'design'
   | 'messaging'
 
 export type ConnectorCategory = {
@@ -59,6 +60,11 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     catalog: ['notion', 'plaud'],
   },
   {
+    id: 'design',
+    label: t('Design'),
+    catalog: ['figma'],
+  },
+  {
     id: 'source-control',
     label: t('Code'),
     foldedAtRest: true,
@@ -80,6 +86,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
       'huawei',
       'azure',
       'zeabur',
+      'vercel',
       'instabox',
       'onprem-k8s',
     ],
@@ -95,7 +102,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     id: 'databases',
     label: t('Databases'),
     foldedAtRest: true,
-    catalog: ['mongodb', 'upstash'],
+    catalog: ['mongodb', 'upstash', 'supabase'],
     sidebarOnly: ['postgresql'],
   },
   {
@@ -183,7 +190,7 @@ export function connectorCategoryFor(provider: string): ConnectorCategory | unde
  * Bound sidebar items grouped by category, in category order, skipping
  * categories nothing was bound in.
  *
- * Project management / Document / Messaging never produce a group here, but not
+ * Project management / Document / Design / Messaging never produce a group here, but not
  * because they are filtered out: those connectors have no in-app pages to drill
  * into, so they never become sidebar items in the first place. The day one does,
  * it gets a group for free — which is the point of sharing this table.

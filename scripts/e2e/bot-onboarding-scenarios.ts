@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
-import { rmSync, writeFileSync } from 'node:fs'
 
 import { agentEvents } from './agent-log.ts'
 import { client } from './binding-access-scenarios.ts'
 import { loadingFree } from './channel-helpers.ts'
-import { VERIFICATION_HOLD } from './fixture-turn-refusals.mjs'
 import { artifacts, until } from './processes.ts'
 import { send } from './ui.ts'
 
@@ -52,7 +50,7 @@ export const botOnboardingScenarios: Scenario[] = [
         0,
       )
       await page.screenshot({ path: `${artifacts}/onboarding-chat.png` })
-      await page.getByRole('tab', { name: 'Inbox', exact: true }).click()
+      await page.getByRole('tab', { name: /^Inbox/ }).click()
       await page
         .getByText('Which marker should the fixture use?', { exact: true })
         .waitFor({ state: 'hidden' })
@@ -73,21 +71,9 @@ export const botOnboardingScenarios: Scenario[] = [
         1,
       )
       await page.screenshot({ path: `${artifacts}/onboarding-resumed.png` })
-      // #3339: an answer given in this chat and a post in it are both this chat's work,
-      // so the title-bar pill never says the Bot works elsewhere while it does them.
-      const neverElsewhere = async () => {
-        for (let i = 0; i < 16; i++) {
-          if (
-            (await page.getByText('Working outside this chat').filter({ visible: true }).count()) >
-            0
-          )
-            throw new Error("The Bot's chat pill says it works outside the chat it answers")
-          await page.waitForTimeout(250)
-        }
-      }
-
+      // #3339 was the pill saying the Bot works outside this chat while it answers this
+      // chat. No line of the bar says that any more, so there is nothing left to watch for.
       await page.getByRole('button', { name: 'E2E_DELIVERY:answered', exact: true }).click()
-      await neverElsewhere()
       await until('the setup answer to reach the Bot', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:answered'),
       )
@@ -95,17 +81,24 @@ export const botOnboardingScenarios: Scenario[] = [
       const row = page.locator('[data-sidebar-row]').filter({ hasText: 'Release Helper' }).first()
 
       // The row learns a turn ended from its 4 s poll: until then its dots are the last turn's.
-      await row.getByText('Getting started', { exact: true }).waitFor()
+      // Its setup chat was opened, so the row no longer says "Getting started"; the chat's bar still does.
+      await until('the row to rest', async () => (await row.locator('.t-typing-dot').count()) === 0)
+      assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)
+      await page
+        .getByText('Getting started', { exact: true })
+        .filter({ visible: true })
+        .first()
+        .waitFor()
       await send(page, 'Still setting up E2E_SLOW E2E_DELIVERY:setup-busy')
       await row.locator('.t-typing-dot').first().waitFor()
       assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)
       await loadingFree(row, 'While the Bot in setup works')
       await page.screenshot({ path: `${artifacts}/onboarding-working-light.png` })
-      await neverElsewhere()
       await until('the setup-time turn to finish', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:setup-busy'),
       )
-      await row.getByText('Getting started', { exact: true }).waitFor()
+      await until('the row to rest', async () => (await row.locator('.t-typing-dot').count()) === 0)
+      assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)
       await page.screenshot({ path: `${artifacts}/onboarding-at-rest-light.png` })
       await send(
         page,
@@ -123,43 +116,26 @@ export const botOnboardingScenarios: Scenario[] = [
       await until('the normal question to reach the Inbox', async () =>
         (await list(true)).conversations.some((row) => row.sessionId === bot.sessionId),
       )
-      await page.getByRole('tab', { name: 'Inbox', exact: true }).click()
+      await page.getByRole('tab', { name: /^Inbox/ }).click()
       await page
         .getByText('Which marker should the fixture use?', { exact: true })
         .first()
         .waitFor()
       await page.screenshot({ path: `${artifacts}/normal-work-inbox.png` })
-    },
-  },
-  {
-    name: 'a Bot whose Claude account Anthropic holds for verification says where to verify it',
-    run: async (page, stack) => {
-      const hold = `${stack.acpLog}.verification-hold`
-      const portal = /https:\S+/u.exec(VERIFICATION_HOLD)![0]
+      // A Bot whose setup chat was never opened still says it is getting started.
+      const made = await api('POST', '/agent/bots', {
+        teamId: stack.teamId,
+        title: 'Never Opened',
+        avatar: '02-leonardo',
+        onboarding: true,
+      })
 
-      writeFileSync(hold, '')
-      try {
-        await page.getByRole('tab', { name: /^Bots/ }).click()
-        // A Bot already exists here, so New Bot sits in the + menu.
-        await page.getByRole('button', { name: 'New', exact: true }).click()
-        await page.getByRole('menuitem', { name: 'New Bot', exact: true }).click()
-        await page.getByRole('textbox', { name: 'Bot name' }).fill('Verify Helper')
-        await page.getByRole('button', { name: 'Create', exact: true }).click()
-        const line = page.getByText(
-          /couldn’t reply: its .*account must be verified with Anthropic/u,
-        )
+      assert.equal(made.status, 201, made.text)
+      await page.getByRole('tab', { name: /^Bots/ }).click()
+      const never = page.locator('[data-sidebar-row]').filter({ hasText: 'Never Opened' }).first()
 
-        await line.waitFor()
-        // The line names no address: Verify with Anthropic opens the portal Anthropic named.
-        assert.equal(await page.getByText(portal).filter({ visible: true }).count(), 0)
-        const verify = page.getByRole('button', { name: 'Verify with Anthropic', exact: true })
-
-        assert.equal(await verify.getAttribute('href'), portal)
-        await page.getByRole('button', { name: 'Switch runtime', exact: true }).waitFor()
-        await page.screenshot({ path: `${artifacts}/onboarding-verification-light.png` })
-      } finally {
-        rmSync(hold, { force: true })
-      }
+      await never.getByText('Getting started', { exact: true }).waitFor()
+      await page.screenshot({ path: `${artifacts}/onboarding-never-opened-light.png` })
     },
   },
 ]

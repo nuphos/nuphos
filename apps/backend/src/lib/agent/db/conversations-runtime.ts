@@ -113,13 +113,18 @@ export async function setConversationPromptSuggestion(
   )
 }
 
+/**
+ * Records the agent a conversation was first placed on. A group chat runs on
+ * none (its Bots run on their own), so whatever resolved a runtime for it
+ * records nothing.
+ */
 export async function stampConversationRuntimeInstance(
   sessionId: string,
   runtimeId: string,
   runtimeLabel?: string,
 ): Promise<void> {
   await updateConversationSettings(
-    { sessionId, runtimeId: { $exists: false } },
+    { sessionId, kind: { $ne: 'channel' }, runtimeId: { $exists: false } },
     { $set: { runtimeId, ...(runtimeLabel ? { runtimeLabel } : {}) } },
     { actorId: 'system', via: 'placement' },
   )
@@ -135,6 +140,31 @@ export async function getConversationPreviewAttachment(
   )
 
   return liveAttachment(doc)
+}
+
+/**
+ * Which of these conversations are archived: their sessions are released instead
+ * of resumed (#5002). One read, so a sweep over every session a replica holds
+ * costs one query and not one per conversation.
+ */
+export async function archivedConversations(
+  sessionIds: string[],
+  teamId: string,
+): Promise<Set<string>> {
+  if (sessionIds.length === 0) return new Set()
+  const docs = await agentConversations()
+    .find(
+      { sessionId: { $in: sessionIds }, teamId, archivedAt: { $exists: true } },
+      { projection: { sessionId: 1 } },
+    )
+    .toArray()
+
+  return new Set(docs.map((doc) => doc.sessionId))
+}
+
+/** Whether the conversation is archived: its runtime session is not resumed (#5002). */
+export async function isConversationArchived(sessionId: string, teamId: string): Promise<boolean> {
+  return (await archivedConversations([sessionId], teamId)).has(sessionId)
 }
 
 export async function setConversationPreviewAttachment(
@@ -196,4 +226,16 @@ export async function consumeConversationRetracted(
   )
 
   return Boolean(previous)
+}
+
+/** Records the standing instructions this conversation's agent was given. */
+export async function setConversationInstructionsDigest(
+  sessionId: string,
+  teamId: string,
+  digest: string,
+): Promise<void> {
+  await agentConversations().updateOne(
+    { sessionId, teamId },
+    { $set: { instructionsDigest: digest } },
+  )
 }

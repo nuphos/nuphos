@@ -217,6 +217,21 @@ test('a move records where the conversation came from', async () => {
   // Not in the capped timeline, which could evict it.
   expect(conversation.timelineEvents ?? []).toEqual([])
 })
+// Every home a conversation leaves is queued where it is, so a later move or an
+// archive cannot make the sweep forget one (#5047).
+test('a move queues the home it leaves and starts a new one on the destination', async () => {
+  const earlier = { epoch: 1, runtimeId: 'elsewhere', provider: 'codex' as const }
+
+  conversation.sessionHomeEpoch = 2
+  conversation.archiveHomePendingEpochs = [earlier]
+  await moveConversationRuntime({ ...conversation }, 'new', 'owner')
+
+  expect(conversation.sessionHomeEpoch).toBe(3)
+  expect(conversation.archiveHomePendingEpochs).toEqual([
+    earlier,
+    { epoch: 2, runtimeId: 'old', provider: 'claude-code' },
+  ])
+})
 test('a move during a turn stops it as Stop does, then moves', async () => {
   busy = true
   await moveConversationRuntime({ ...conversation }, 'new', 'owner')
@@ -272,6 +287,15 @@ test('only the owner moves the session; a participant, even a former manager, ca
     status: 403,
   })
   expect(conversation.runtimeId).toBe('old')
+})
+test('a group chat runs on no agent, so it is never moved onto one', async () => {
+  Object.assign(conversation, { kind: 'channel' })
+
+  await expect(moveConversationRuntime({ ...conversation }, 'new', 'owner')).rejects.toMatchObject({
+    status: 409,
+  })
+  expect(conversation.runtimeId).toBe('old')
+  expect(conversation.runtimeOperation).toBeUndefined()
 })
 test('readers and disabled destinations are rejected', async () => {
   await expect(moveConversationRuntime(conversation, 'new', 'reader')).rejects.toMatchObject({

@@ -7,12 +7,12 @@ struct ConversationView: View {
     /// First message for a brand-new chat, sent once the view appears.
     var initialPrompt: ComposerSubmission?
     var onArchived: (() -> Void)?
-    var temporaryDirectory: URL = FileManager.default.temporaryDirectory
     /// Top-level page that presented this chat, used by navigation diagnostics.
     var sourcePage = HomePage.agent.rawValue
 
     @State private var draft = ""
     @State private var toolDetail: ChatPart.ToolPart?
+    @State private var openCard: ToolCard?
     /// A plan link tapped in the transcript.
     @State private var planLink: PlanLink.Target?
     @Environment(\.openURL) private var openURL
@@ -63,6 +63,13 @@ struct ConversationView: View {
             }
             if session.loaded && session.shareable {
                 Button { showShare = true } label: { Label("Share", image: "lucide-user-plus") }
+            }
+            // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
+            if !session.isNew, let link = SessionLink.url(teamId: session.teamId, sessionId: session.sessionId) {
+                Button { UIPasteboard.general.string = link.absoluteString } label: { Label("Copy link", image: "lucide-link") }
+                Button { UIPasteboard.general.string = session.sessionId } label: {
+                    Label(session.isBot ? "Copy Bot ID" : "Copy task ID", image: "lucide-copy")
+                }
             }
             if let watching = session.isWatching {
                 Button {
@@ -280,6 +287,7 @@ struct ConversationView: View {
             Button("OK") { session.stopNotice = nil }
         }
         .sheet(item: $toolDetail) { ToolDetailSheet(part: $0, session: session) }
+        .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
         .sheet(isPresented: $showTriggers) { ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
                                  onEdit: { draft = $0 }).presentationDetents([.large]) }
         .sheet(isPresented: $showShare) {
@@ -406,10 +414,11 @@ struct ConversationView: View {
                session.canSubmit, session.failedSubmission == nil {
                 SuggestionChip(text: suggestion) { draft = suggestion }
             }
-            if !session.queued.isEmpty || !session.serverQueued.isEmpty {
+            if !session.queued.isEmpty || !session.serverQueued.isEmpty || session.queueHold != nil {
                 QueuedStrip(
                     items: session.queued.enumerated().map { .init(id: "local.\($0.offset)", text: $0.element, steering: false) }
                         + session.serverQueued.map { .init(id: $0.id, text: $0.text, steering: session.steeringQueued.contains($0.id)) },
+                    hold: session.queueHold,
                     canSteer: session.canSteer,
                     onEdit: { id in
                         Task {
@@ -448,7 +457,6 @@ struct ConversationView: View {
                     }
                 ),
                 voiceTeamId: session.teamId,
-                temporaryDirectory: temporaryDirectory,
                 onSend: { session.send($0) },
                 onStop: { session.stop() }
             ) {
@@ -536,6 +544,7 @@ struct ConversationView: View {
         case .assistantText(_, _, let text, let streaming):
             AssistantMarkdown(text: text, streaming: streaming, onLink: open(link:),
                               resolveTransfer: { try await session.transferGroup($0) })
+                .environment(\.visualizePrompt, { draft = $0 })
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .reasoning(_, let part):
             ReasoningTile(part: part)
@@ -544,6 +553,8 @@ struct ConversationView: View {
                 SecretCard(part: part, reply: session.reply(after: messageId), session: session)
             } else if let reference = ThreadReference(part) {
                 AgentThreadBadge(reference: reference, teamId: session.teamId, agents: referencedAgents, onLink: open(link:))
+            } else if let card = ToolCard(part) {
+                ToolCardView(card: card) { openCard = card }
             } else {
                 ToolCallRow(
                     part: part,
@@ -573,7 +584,7 @@ struct ConversationView: View {
             }
         case .failed:
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, onRetry: session.retryFailed, onEdit: session.editFailed)
+                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed)
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
@@ -691,28 +702,71 @@ struct SendingBubble: View {
                     .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             HStack(spacing: 10) {
-                // Progress is read, not stored: the bubble re-reads it twice a second.
-                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                    Text(label).font(Theme.Text.label).foregroundStyle(Theme.muted).monospacedDigit()
-                }
+                UploadProgressBar(progress: progress)
                 Button("Cancel", action: onCancel).font(Theme.Text.label)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)
     }
+}
 
-    private var label: String {
-        // Nothing to upload, or every byte is out and the server is answering.
-        guard progress.totalUnitCount > 0, progress.completedUnitCount < progress.totalUnitCount else { return "Sending…" }
-        return "Uploading \(progress.completedUnitCount.formatted(.byteCount(style: .file))) of \(progress.totalUnitCount.formatted(.byteCount(style: .file)))"
+/// How far a sending message has got: a short bar that fills as its files go
+/// out, and sweeps while there is no share to show (the size is not known yet,
+/// or every byte is out and the server is answering). It goes with the
+/// sending message once the server has taken it.
+struct UploadProgressBar: View {
+    let progress: Progress
+
+    var body: some View {
+        // Progress is read, not stored: the bar re-reads it twice a second and
+        // eases across each step, so the fill keeps moving between reads.
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in bar(progress.uploadedFraction) }
+    }
+
+    private func bar(_ fraction: Double?) -> some View {
+        Capsule().fill(Theme.sunken)
+            .overlay(alignment: .leading) {
+                if let fraction {
+                    GeometryReader { box in
+                        Capsule().fill(Theme.brand)
+                            .frame(width: box.size.width * fraction)
+                            .animation(.linear(duration: 0.5), value: fraction)
+                    }
+                } else {
+                    UploadSweep()
+                }
+            }
+            .clipShape(Capsule())
+            .frame(width: 72, height: 3)
+            .accessibilityElement()
+            .accessibilityIdentifier("upload.progress")
+            .accessibilityLabel("Uploading")
+            .accessibilityValue(fraction?.formatted(.percent.precision(.fractionLength(0))) ?? "")
+    }
+}
+
+/// A segment crossing the bar again and again while the upload's size is unknown.
+private struct UploadSweep: View {
+    @State private var crossed = false
+
+    var body: some View {
+        GeometryReader { box in
+            Capsule().fill(Theme.brand)
+                .frame(width: box.size.width * 0.4)
+                .offset(x: crossed ? box.size.width : -box.size.width * 0.4)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { crossed = true }
+        }
     }
 }
 
 /// A message the server never took, kept where it was sent as messaging apps
-/// do: marked as not sent, to send again as it is or take back to edit.
+/// do: marked as not sent, with the reason, to send again as it is or take back to edit.
 struct FailedBubble: View {
     let submission: ComposerSubmission
+    let reason: String?
     let onRetry: () -> Void
     let onEdit: () -> Void
 
@@ -744,6 +798,12 @@ struct FailedBubble: View {
                 Button("Edit", action: onEdit)
             }
             .font(Theme.Text.label)
+            if let reason {
+                Text(reason)
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.trailing)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 56)
@@ -774,7 +834,7 @@ struct TimestampLabel: View {
     let date: Date
 
     var body: some View {
-        Text(ChatTime.label(for: date))
+        (Date.now.timeIntervalSince(date) < 60 ? Text("Just now") : Text(ChatTime.label(for: date)))
             .font(Theme.Text.caption)
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity)
@@ -1143,7 +1203,8 @@ struct SuggestionChip: View {
 
 /// This person's messages waiting in the session queue, in the order they
 /// run, as on Desktop: each can go into the running turn, come back to the
-/// composer to edit (tap), or be taken back.
+/// composer to edit (tap), or be taken back. A usage hold on turns from
+/// someone else (an agent or a Trigger) shows its status line alone.
 struct QueuedStrip: View {
     struct Item: Identifiable, Equatable {
         let id: String
@@ -1151,6 +1212,8 @@ struct QueuedStrip: View {
         let steering: Bool
     }
     let items: [Item]
+    /// The usage limit holding the queue: the status line says so in place of the turn ahead.
+    var hold: AgentChatAPI.QueueHold? = nil
     var canSteer = false
     var onEdit: (String) -> Void
     var onSteer: (String) -> Void
@@ -1158,7 +1221,9 @@ struct QueuedStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Queued messages · run after the turn ahead")
+            Group {
+                if let hold { Text(hold.notice()) } else { Text("Queued messages · run after the turn ahead") }
+            }
                 .font(Theme.Text.micro)
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, 4)

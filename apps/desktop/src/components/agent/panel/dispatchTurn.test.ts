@@ -59,18 +59,11 @@ before(async () => {
       rememberDispatchedDraft: () => {},
       rememberSideSend: () => {},
       showQueued: (tab: unknown) => tab,
-      withoutQueued: (tab: unknown) => tab,
+      failQueued: (tab: unknown) => tab,
     },
   })
   mock.module('./stall.ts', {
     namedExports: { INTERRUPTED_TOOL_MESSAGE: 'interrupted', newAgentStreamId: randomUUID },
-  })
-  mock.module('./textUtils.ts', { namedExports: { getAgentLocale: () => 'en-US' } })
-  mock.module('./toUiMessages.ts', {
-    namedExports: {
-      toUiMessages: (messages: Message[]) => messages,
-      toPersistedMessages: (messages: Message[]) => messages,
-    },
   })
   Object.defineProperty(globalThis, 'window', {
     configurable: true,

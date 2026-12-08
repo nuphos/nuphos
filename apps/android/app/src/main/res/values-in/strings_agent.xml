@@ -20,9 +20,9 @@
     <string name="agent_watch_failed">Gagal memperbarui pantauan</string>
     <string name="agent_refresh_failed">Tidak dapat memuat ulang tugas. Menampilkan riwayat terakhir yang dimuat.</string>
     <string name="agent_retry_history">Muat ulang riwayat</string>
-    <string name="agent_no_search_matches">Tidak ada tugas yang cocok dengan pencarian.</string>
     <string name="agent_start_task_beside">Mulai tugas di panel di samping daftar ini.</string>
     <string name="agent_load_more_tasks">Muat tugas lainnya</string>
+    <string name="agent_load_more">Muat lagi</string>
     <string name="agent_sub_agent_level">Subagen tingkat %1$d</string>
     <string name="agent_rename">Ganti nama</string>
     <string name="agent_watch">Pantau</string>
@@ -35,13 +35,14 @@
     <string name="agent_collapsed">Diciutkan</string>
     <string name="agent_expanded">Diluaskan</string>
     <plurals name="agent_show_sub_agents">
-        <item quantity="other">Tampilkan %1$d subagen</item>
+        <item quantity="other">Tampilkan %1$d subtugas</item>
     </plurals>
     <plurals name="agent_hide_sub_agents">
-        <item quantity="other">Sembunyikan %1$d subagen</item>
+        <item quantity="other">Sembunyikan %1$d subtugas</item>
     </plurals>
     <string name="agent_unread_reply">Balasan belum dibaca</string>
     <string name="agent_archived">Diarsipkan</string>
+    <string name="agent_no_project">Tanpa proyek</string>
     <string name="agent_unlink_task_title">Lepas tautan tugas?</string>
     <string name="agent_unlink_task_body">“%1$s” akan muncul sendiri di daftar tugas. Pesan dan izin berbaginya tetap sama.</string>
     <string name="agent_select_runtime_before_start">Pilih runtime yang tersedia sebelum memulai agen baru.</string>
@@ -80,6 +81,7 @@
     <string name="agent_selected_runtime_named">%1$s dipilih</string>
     <string name="agent_use_runtime_named">Gunakan %1$s</string>
     <string name="agent_computer_offline">Komputer offline</string>
+    <string name="agent_signed_out">Telah keluar</string>
     <string name="agent_sign_in_required">Perlu masuk</string>
     <string name="agent_details_for">Detail untuk %1$s</string>
     <string name="agent_selected_runtime">Runtime yang dipilih</string>
@@ -95,6 +97,7 @@
     <string name="agent_limit_reached">Batas tercapai</string>
     <string name="agent_percent_left">Sisa %1$s%%</string>
     <string name="agent_window_percent_left">%1$s: sisa %2$s%%</string>
+    <string name="agent_window_limit_reached">%1$s: Batas tercapai</string>
     <string name="agent_resets_in_minutes">direset dalam %1$d mnt</string>
     <string name="agent_resets_in_hours">direset dalam %1$d j %2$d mnt</string>
     <string name="agent_resets_in_days">direset dalam %1$d hari %2$d j</string>
@@ -106,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">Minta administrator untuk masuk</string>
     <string name="agent_runtime_gone_body">Runtime ini tidak lagi ada di tim saat ini. Muat ulang runtime sebelum melanjutkan.</string>
     <string name="agent_runtime_disabled_body">Runtime ini dinonaktifkan atau sedang dihapus. Minta administrator untuk memeriksa status tersimpannya.</string>
-    <string name="agent_teammate_sign_in_body">%1$s milik rekan tim, jadi hanya mereka yang dapat masuk. Minta mereka membuka Nuphos di komputer itu dan memilih Masuk di halaman Runtime.</string>
-    <string name="agent_host_sign_in_body">Di %1$s, buka Nuphos, buka halaman Runtime, lalu pilih Masuk untuk runtime ini.</string>
-    <string name="agent_admin_sign_in_body">Administrator tim dapat masuk dari halaman Runtime di Nuphos pada komputer mereka.</string>
+    <string name="agent_teammate_sign_in_body">%1$s milik rekan tim, jadi hanya mereka yang dapat masuk. Minta mereka memilih Masuk untuk runtime ini di halaman Runtime.</string>
+    <string name="agent_host_sign_in_body">Pilih Masuk untuk runtime ini di halaman Runtime, di sini atau di Nuphos pada %1$s.</string>
+    <string name="agent_admin_sign_in_body">Administrator tim dapat masuk dari halaman Runtime.</string>
     <string name="agent_back_to_runtimes">Kembali ke runtime</string>
     <string name="agent_runtime">Runtime</string>
     <string name="agent_runtime_removed">Runtime ini telah dihapus.</string>

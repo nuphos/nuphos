@@ -16,14 +16,23 @@ import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.BotQuestions
 import ai.nuphos.android.session.ChannelSession
+import ai.nuphos.android.session.FormEntry
 import ai.nuphos.android.session.OpenQuestions
+import ai.nuphos.android.session.PersonalSignIn
 import ai.nuphos.android.ui.chats.cardReplies
 import ai.nuphos.android.ui.chats.isLongBody
+import ai.nuphos.android.ui.chats.ownCredentialName
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
 class BotQuestionsTest {
+    @Test fun anOwnCredentialCardNamesTheProviderNotItsId() {
+        // The names the onboarding tour shows, as iOS `OnboardingConnectors`; an id the table lacks stays as sent.
+        assertEquals(listOf("GitHub", "Linear", "Gmail", "Google Drive", "Google Calendar", "future-provider"),
+            listOf("github", "linear", "gmail", "google-drive", "google-calendar", "future-provider").map(::ownCredentialName))
+    }
+
     @Test fun setupPreferencesStayInChat() {
         val bot = AgentConversation(sessionId = "setup", title = "Setup", isOwner = true, botOnboarding = "active",
             inputRequests = listOf(InputRequest("purpose", "preference", "What should I own?", null, null)))
@@ -144,8 +153,12 @@ class BotQuestionsTest {
         var failAnswer = false
         var faces = """[{"id":"bot-1","name":"Release Lead","agent":{"avatar":"05"}}]"""
         var group = false
-        override suspend fun detail(tail: Int): AgentConversationDetail =
-            Http.json.decodeFromString("""{"kind":"channel","title":"Release Lead","faces":$faces,"group":$group,"messages":[]}""")
+        /** What the backend names when it asks this Bot's questions here. */
+        var questionsBot: String? = "bot-1"
+        override suspend fun detail(tail: Int): AgentConversationDetail {
+            val asked = questionsBot?.let { ""","questionsBotId":"$it"""" }.orEmpty()
+            return Http.json.decodeFromString("""{"kind":"channel","title":"Release Lead","faces":$faces,"group":$group$asked,"messages":[]}""")
+        }
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String) = TransferDownloadGroup(groupId, "2099-01-01T00:00:00Z", emptyList())
         override suspend fun upload(attachments: List<ComposerAttachment>) = "group"
@@ -235,17 +248,42 @@ class BotQuestionsTest {
             override suspend fun saveCredentials(sessionId: String, access: JsonValue) { saved += access }
         })
         // Credentials unreadable: said on the card, nothing saved.
-        inbox.useOwn(listOf("github"), own, connected = null)
+        inbox.useOwn(listOf("github"), own, connected = null, signIn = noSignIn)
         assertTrue(saved.isEmpty())
         assertEquals("Couldn't load your credentials. Try again.", inbox.failures[own.id])
-        // Not connected: said on the card, nothing saved.
-        inbox.useOwn(listOf("github"), own, connected = emptySet())
-        assertTrue(saved.isEmpty())
-        assertNotNull(inbox.failures[own.id])
         // Connected: the conversation keeps its installation and gains the member's own GitHub, nothing else.
-        inbox.useOwn(listOf("github"), own, connected = setOf("github"))
+        inbox.useOwn(listOf("github"), own, connected = setOf("github"), signIn = noSignIn)
         assertEquals(listOf("166"), saved.single()["githubInstallationIds"]?.arrayValue?.mapNotNull { it.stringValue })
         assertEquals(listOf("github"), saved.single()["personalCredentialIds"]?.arrayValue?.mapNotNull { it.stringValue })
+        assertNull(inbox.failures[own.id])
+    }
+
+    private val noSignIn: suspend (String) -> PersonalSignIn = { error("no sign-in expected for $it") }
+
+    /** #5900: the member's own Gmail not connected yet is signed in to from the card, then the card is answered. */
+    @Test fun anOwnCredentialNotConnectedYetIsSignedInToFromTheCard() = runTest {
+        val own = BotQuestion("agent-mail", "Mail Helper", Http.json.decodeFromString<InputRequest>(
+            """{"id":"q-gmail","category":"integration","question":"Your Gmail","credentials":[{"provider":"personal","id":"gmail"}]}"""))
+        val saved = mutableListOf<JsonValue>()
+        val inbox = OpenQuestions(object : OpenQuestions.Source {
+            override suspend fun credentials(sessionId: String) = JsonValue.parse("""{"gcpServiceAccountIds":["sa"]}""")
+            override suspend fun saveCredentials(sessionId: String, access: JsonValue) { saved += access }
+        })
+        val signIns = mutableListOf<String>()
+
+        // Closed without finishing: nothing saved, nothing said, the card stays to try again.
+        inbox.useOwn(listOf("gmail"), own, connected = emptySet()) { signIns += it; PersonalSignIn.Cancelled }
+        assertTrue(saved.isEmpty())
+        assertNull(inbox.failures[own.id])
+        // Refused: nothing saved, the card says why.
+        inbox.useOwn(listOf("gmail"), own, connected = emptySet()) { signIns += it; PersonalSignIn.Failed("Sign-in was not confirmed.") }
+        assertTrue(saved.isEmpty())
+        assertEquals("Sign-in was not confirmed.", inbox.failures[own.id])
+        // Signed in: the conversation keeps what it had and gains the member's own Gmail.
+        inbox.useOwn(listOf("gmail"), own, connected = emptySet()) { signIns += it; PersonalSignIn.Saved }
+        assertEquals(listOf("gmail", "gmail", "gmail"), signIns)
+        assertEquals(listOf("sa"), saved.single()["gcpServiceAccountIds"]?.arrayValue?.mapNotNull { it.stringValue })
+        assertEquals(listOf("gmail"), saved.single()["personalCredentialIds"]?.arrayValue?.mapNotNull { it.stringValue })
         assertNull(inbox.failures[own.id])
     }
 
@@ -332,7 +370,7 @@ class BotQuestionsTest {
                 """{"awsRoleIds":["aws"],"gitlabBindingIds":[],"notionIntegrationIds":null,"grafanaInstanceIds":"bogus"}""")
             override suspend fun saveCredentials(sessionId: String, access: JsonValue) { saved += access }
         })
-        inbox.useOwn(listOf("github"), own, connected = setOf("github"))
+        inbox.useOwn(listOf("github"), own, connected = setOf("github"), signIn = noSignIn)
         val sent = (saved.single() as JsonValue.Obj).value
         // An unset kind stays unset rather than revoked as []; the empty one stays empty.
         assertEquals(setOf("awsRoleIds", "gitlabBindingIds", "grafanaInstanceIds", "personalCredentialIds"), sent.keys)
@@ -416,6 +454,7 @@ class BotQuestionsTest {
         val transport = FakeTransport().apply {
             pending = listing
             faces = """[{"id":"u2","name":"Sam"},{"id":"u3","name":"Kim"}]"""
+            questionsBot = null
         }
         val session = ChannelSession("team", "chat-group", "Group", transport)
         session.refresh(force = true)
@@ -424,12 +463,22 @@ class BotQuestionsTest {
     }
 
     @Test fun aGroupChatWithOnlyABotIsNotTheBotsChat() = runTest {
-        val transport = FakeTransport().apply { pending = listing; group = true }
+        val transport = FakeTransport().apply { pending = listing; group = true; questionsBot = null }
         val session = ChannelSession("team", "chat-group", "Group", transport)
         session.refresh(force = true)
         session.refreshQuestions()
         assertNull(session.botId)
         assertTrue(session.questions.isEmpty())
+    }
+
+    /** #5969: the backend asks a Bot's questions in its owner's named chat with it, so they show there. */
+    @Test fun aNamedChatTheBackendAsksABotsQuestionsInShowsThem() = runTest {
+        val transport = FakeTransport().apply { pending = listing; group = true }
+        val session = ChannelSession("team", "chat-cto", "CTO", transport)
+        session.refresh(force = true)
+        session.refreshQuestions()
+        assertNull(session.botId)
+        assertEquals(listOf("q-docs", "q-canary", "q-bot").sorted(), session.questions.map { it.request.id }.sorted())
     }
 
     @Test fun theInboxListsEveryOwnQuestionOnceAndAnswersIt() = runTest {
@@ -485,14 +534,56 @@ class BotQuestionsTest {
     }
 
     @Test fun theFormSendsOneAnswerPerQuestionAsDesktopDoes() {
-        val questions = twoQuestions.questions!!
-        val answer = BotQuestion.formAnswer(questions, listOf(listOf("Send"), listOf("us", "eu")), listOf("", ""))
+        val answer = BotQuestion.formAnswer(listOf(FormEntry(listOf("Send")), FormEntry(listOf("us", "eu"))))
         assertEquals("""{"questions":[{"choices":["Send"]},{"choices":["us","eu"]}]}""", answer.compact)
-        // Typed words take the place of the picks; one question is answered on its own.
+        // Other's words, trimmed, never beside choices; one question is answered on its own.
         assertEquals("""{"questions":[{"text":"Hold until Monday"},{"choices":["eu"]}]}""",
-            BotQuestion.formAnswer(questions, listOf(listOf("Send"), listOf("eu")), listOf(" Hold until Monday ", "")).compact)
-        assertEquals("""{"choices":["a","b"]}""",
-            BotQuestion.formAnswer(listOf(DecisionQuestion("Which?", listOf("a", "b"), true)), listOf(listOf("a", "b")), listOf("")).compact)
+            BotQuestion.formAnswer(listOf(FormEntry(other = true, words = " Hold until Monday "), FormEntry(listOf("eu")))).compact)
+        assertEquals("""{"choices":["a","b"]}""", BotQuestion.formAnswer(listOf(FormEntry(listOf("a", "b")))).compact)
+        // Words kept from an Other picked and then unpicked are not sent.
+        assertEquals("""{"choices":["a"]}""", BotQuestion.formAnswer(listOf(FormEntry(listOf("a"), words = "kept"))).compact)
+    }
+
+    @Test fun otherIsExclusiveWithTheOptionsMultiSelectToo() {
+        val many = FormEntry(listOf("us", "eu"))
+        val other = many.toggleOther()
+        assertEquals(FormEntry(other = true), other)
+        // Picking an option unpicks Other, keeping its words for when it is picked again.
+        val typed = other.copy(words = "Only ap")
+        assertEquals(FormEntry(listOf("us"), words = "Only ap"), typed.toggle("us", multiSelect = true))
+        assertEquals(FormEntry(listOf("Send"), words = "Only ap"), typed.toggle("Send", multiSelect = false))
+        // Picking Other again unpicks it; its words come back with it.
+        assertEquals(FormEntry(words = "Only ap"), typed.toggleOther())
+        assertEquals(typed, typed.toggleOther().toggleOther())
+        // Options as before: any number for a multi-select, one for a single choice, a second tap unpicks.
+        assertEquals(listOf("us", "eu", "ap"), many.toggle("ap", multiSelect = true).picked)
+        assertEquals(listOf("eu"), many.toggle("us", multiSelect = true).picked)
+        assertEquals(listOf("Hold"), FormEntry(listOf("Send")).toggle("Hold", multiSelect = false).picked)
+        assertEquals(emptyList<String>(), FormEntry(listOf("Send")).toggle("Send", multiSelect = false).picked)
+    }
+
+    @Test fun eachQuestionKeepsItsOwnWords() {
+        val entries = mutableListOf(FormEntry(), FormEntry())
+        entries[0] = entries[0].toggleOther().copy(words = "Hold until Monday")
+        // Other on the second question opens its own field, empty, and leaves the first's words alone.
+        entries[1] = entries[1].toggleOther()
+        assertEquals(FormEntry(other = true, words = "Hold until Monday"), entries[0])
+        assertEquals(FormEntry(other = true), entries[1])
+        entries[1] = entries[1].copy(words = "Only eu")
+        assertEquals("""{"questions":[{"text":"Hold until Monday"},{"text":"Only eu"}]}""", BotQuestion.formAnswer(entries).compact)
+    }
+
+    @Test fun answerNMoreCountsTheUnansweredQuestions() {
+        val questions = twoQuestions.questions!! + DecisionQuestion("Anything else?", emptyList())
+        val start = questions.map { FormEntry.start(it) }
+        // A question without options starts with its field open, unanswered until words are typed.
+        assertEquals(listOf(false, false, true), start.map { it.other })
+        assertEquals(3, BotQuestion.unanswered(start))
+        val picked = listOf(start[0].toggle("Send", false), start[1].toggle("eu", true), start[2])
+        assertEquals(1, BotQuestion.unanswered(picked))
+        // Other picked, blank words: still unanswered.
+        assertEquals(2, BotQuestion.unanswered(listOf(picked[0].toggleOther().copy(words = "  "), picked[1], picked[2])))
+        assertEquals(0, BotQuestion.unanswered(listOf(picked[0], picked[1], picked[2].copy(words = "No"))))
     }
 
     @Test fun aFormAnswerIsSentAsBuiltAndHidesTheCard() = runTest {
@@ -502,11 +593,32 @@ class BotQuestionsTest {
         val inbox = OpenQuestions(transport)
         inbox.refresh()
         val card = inbox.list.single()
-        val body = BotQuestion.formAnswer(card.form!!, listOf(listOf("Hold"), listOf("us")), listOf("", ""))
+        val body = BotQuestion.formAnswer(listOf(FormEntry(listOf("Hold")), FormEntry(listOf("us"))))
         inbox.answer(card, body, this)
         assertTrue(inbox.list.isEmpty())
         testScheduler.advanceUntilIdle()
         assertEquals(listOf(body), transport.bodies)
         assertTrue(inbox.failures.isEmpty())
+    }
+
+    @Test fun anInboxAnswerSaysItWasGivenInTheInbox() = runTest {
+        val transport = FakeTransport().apply {
+            pending = listOf(
+                row("deploy", null, true, "q-1" to "2026-11-09T03:01:00Z"),
+                AgentConversation(sessionId = "s", title = "Support", isOwner = true, inputRequests = listOf(twoQuestions)),
+            )
+        }
+        val inbox = OpenQuestions(transport)
+        inbox.refresh()
+        val (card, form) = inbox.list.partition { it.request.id == "q-1" }.let { it.first.single() to it.second.single() }
+        inbox.answer(card, "Yes", this, inInbox = true)
+        val body = BotQuestion.formAnswer(listOf(FormEntry(listOf("Hold")), FormEntry(listOf("us"))))
+        inbox.answer(form, body, this, inInbox = true)
+        testScheduler.advanceUntilIdle()
+        assertEquals(
+            listOf("""{"choices":["Yes"],"answeredIn":"inbox"}""",
+                """{"questions":[{"choices":["Hold"]},{"choices":["us"]}],"answeredIn":"inbox"}"""),
+            transport.bodies.map { it.compact },
+        )
     }
 }

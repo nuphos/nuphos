@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { localRuntimeId, parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
+import { localRuntimeStatusSchema } from '@/lib/agent/devices/local-runtime/protocol'
 
 import { listOwnLocalRuntimes, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { localRuntimeModels } from './local-runtime-report'
@@ -300,9 +301,14 @@ describe('local runtime catalog', () => {
   test('a signed-out CLI refuses turns with its own reason', async () => {
     presence = online(false)
 
-    await expect(
-      resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'transport', deps),
-    ).rejects.toMatchObject({ code: 'runtime_login_required' })
+    for (const purpose of ['transport', 'steer'] as const)
+      await expect(
+        resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', purpose, deps),
+      ).rejects.toMatchObject({ code: 'runtime_login_required' })
+    // A status read still reaches it: a queued wake is not held as if its computer were away.
+    expect(
+      (await resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'control', deps)).authKey,
+    ).toBe('control')
   })
 
   test('an agent removed while its computer was offline is gone, not waiting for it', async () => {
@@ -584,6 +590,35 @@ describe('a computer that reports settings without a model list', () => {
     expect(catalog.models.map((entry) => entry.id)).toEqual(['opus'])
     expect(catalog.controls?.modelId).toBe('opus')
   })
+
+  test('a 417-model catalog, as it arrives over the wire, reaches the picker whole', async () => {
+    const models = Array.from({ length: 417 }, (_, i) => ({
+      id: `openrouter/vendor-${i}/model-${i}`,
+      name: `Vendor ${i}: Model ${i}`,
+      description: 'A model offered by a provider.',
+    }))
+    // What the computer sends is JSON; parse it with the schema the tunnel uses.
+    const status = localRuntimeStatusSchema.parse(
+      JSON.parse(
+        JSON.stringify({
+          agents: {
+            'claude-code': {
+              cli: { installed: true, loggedIn: true },
+              models: { models, defaultModel: models[0]?.id, controls: {} },
+            },
+          },
+        }),
+      ),
+    )
+
+    presence = { conn: 'c1', seenAt: Date.now(), status } as LocalRuntimePresence
+    const catalog = await localRuntimeModels(runtimeId, undefined, {
+      getPresence: async () => presence,
+    })
+
+    expect(catalog.models).toHaveLength(417)
+    expect(catalog.reason).toBeUndefined()
+  })
 })
 
 describe('who an agent is signed in as', () => {
@@ -625,13 +660,31 @@ describe('who an agent is signed in as', () => {
     expect(listed?.local.signedInBy).toBeUndefined()
     // The Desktop then renews it through Nuphos, not the CLI's own login.
     expect(listed?.local.signInEnded).toBe(true)
-    for (const purpose of ['transport', 'control'] as const)
-      await expect(
-        resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', purpose, ended),
-      ).rejects.toMatchObject({ status: 409, code: 'runtime_login_required' })
+    await expect(
+      resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'transport', ended),
+    ).rejects.toMatchObject({ status: 409, code: 'runtime_login_required' })
     expect(
       (await resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'login', ended)).authKey,
     ).toBe('control')
+  })
+
+  test('a turn still running when its sign-in ended can be stopped, not steered', async () => {
+    const ended = signedInAs(at)
+
+    expect(
+      (await resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'control', ended)).authKey,
+    ).toBe('control')
+    // Steering is new input on the ended sign-in, so it waits for a new one, like a turn.
+    await expect(
+      resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'steer', ended),
+    ).rejects.toMatchObject({ status: 409, code: 'runtime_login_required' })
+    expect(
+      (await resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'steer', signedInAs())).authKey,
+    ).toBe('control')
+    // Still only for someone who may use the computer.
+    await expect(
+      resolveLocalRuntimeEndpoint('t1', runtimeId, 'teammate', 'control', ended),
+    ).rejects.toMatchObject({ status: 404, code: 'runtime_not_found' })
   })
 })
 

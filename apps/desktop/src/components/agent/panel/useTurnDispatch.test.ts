@@ -65,7 +65,13 @@ before(async () => {
     },
   })
   mock.module('./useQueueActions.ts', {
-    namedExports: { useQueueActions: () => ({ steerQueued: () => {}, removeQueued: () => {} }) },
+    namedExports: {
+      useQueueActions: () => ({
+        steerQueued: () => {},
+        removeQueued: () => {},
+        moveQueuedUp: () => {},
+      }),
+    },
   })
   // The real one opens the conversation and reports whether it took the draft.
   mock.module('./startChat.ts', {
@@ -247,7 +253,7 @@ test('a starting runtime that never lists still reports the send held, then toas
   assert.deepEqual(toasts, [
     {
       title: 'The local runtime is still starting',
-      detail: 'Try again in a moment, or check User settings › This computer › Local runtime.',
+      detail: 'Try again in a moment, or check this computer’s runtime in Settings → Computers.',
     },
   ])
   listed = null

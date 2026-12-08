@@ -11,7 +11,14 @@ export function chatRowIcon(conversation: AgentConversation): Pick<Item, 'icon' 
   // A chat wears its members' faces, never an agent's own.
   if (conversation.kind === 'channel')
     return {
-      iconNode: <ChatIcon faces={conversation.faces} title={conversation.title} sidebar />,
+      iconNode: (
+        <ChatIcon
+          faces={conversation.faces}
+          groupPhoto={conversation.groupPhoto}
+          title={conversation.title}
+          sidebar
+        />
+      ),
     }
 
   // A session row is its Runtime; faces belong to chats.

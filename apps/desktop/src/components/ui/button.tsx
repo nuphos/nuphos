@@ -1,11 +1,11 @@
 import { Button as BaseButton } from '@base-ui/react/button'
-import clsx from 'clsx'
 import { Children, forwardRef } from 'react'
+import { twMerge } from 'tailwind-merge'
 
 import { capCenterClass } from './input-group'
 
 export type ButtonVariant = 'primary' | 'neutral' | 'secondary' | 'ghost' | 'destructive'
-export type ButtonSize = 'icon-sm' | 'sm' | 'md' | 'lg'
+export type ButtonSize = 'icon-sm' | 'xs' | 'sm' | 'md' | 'lg'
 
 export type ButtonProps = Omit<BaseButton.Props, 'className'> & {
   variant?: ButtonVariant
@@ -24,6 +24,8 @@ const baseClasses =
 
 const sizeClasses: Record<ButtonSize, string> = {
   'icon-sm': 'h-6 w-6 rounded-md p-0 text-[13px]',
+  // Compact, for an action inside a slim row such as the composer status banner.
+  xs: 'h-6 rounded-md px-2 text-[12px]',
   sm: 'h-8 rounded-lg px-2.5 text-[13px]',
   md: 'h-9 rounded-[10px] px-3 text-[14px]',
   lg: 'rounded-[10px] px-3.5 py-2.5 text-[16px]',
@@ -60,7 +62,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <BaseButton
       ref={ref}
-      className={clsx(baseClasses, sizeClasses[size], variantClasses[variant], className)}
+      className={twMerge(baseClasses, sizeClasses[size], variantClasses[variant], className)}
       {...props}
     >
       {/* A text label as its own block, so it can be trimmed to cap height and center like a field's. */}

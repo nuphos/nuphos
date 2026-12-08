@@ -21,6 +21,9 @@ export async function laptopOnline(
     cliVersion,
     restoreFails,
     busy,
+    agentInstances,
+    instances,
+    heard,
     owner = { token: stack.token, deviceId: 'e2e-laptop', label: LAPTOP },
   }: {
     diskPercent?: number
@@ -29,13 +32,20 @@ export async function laptopOnline(
     client?: string
     /** Without `update`, a computer that is behind with nothing staged to install. */
     app?: { version: string; update?: { version: string; ready: boolean } }
-    box?: string
+    /** A running Box of this person's, by label; with `ownerId`, a teammate's Box shared with them. */
+    box?: string | { label: string; ownerId: string }
     /** The CLI the host says it runs, as `nuphos agent` reports it. */
     cliVersion?: string
     /** The runtime reports an active turn when queried by a pre-#4011 backend. */
     busy?: boolean
     /** Answer every ACP request after `initialize` as a runtime that cannot restore (#3371). */
     restoreFails?: boolean
+    /** The host adds agents of its own, as Desktop 0.125.0 and later do. */
+    agentInstances?: boolean
+    /** The agents the host says it has added, each signed in. */
+    instances?: { provider: string; label: string }[]
+    /** Every message the computer is sent, for checking what reached it. */
+    heard?: string[]
     owner?: { token: string; deviceId: string; label: string }
   } = {},
 ): Promise<() => void> {
@@ -51,6 +61,7 @@ export async function laptopOnline(
 
   tunnel.addEventListener('message', (event: MessageEvent) => {
     tunnel.send(JSON.stringify({ t: 'pong' }))
+    heard?.push(String(event.data))
     if (restoreFails) answerAsOldRuntime(tunnel, String(event.data))
     if (busy) answerAsBusyRuntime(tunnel, String(event.data))
   })
@@ -65,6 +76,13 @@ export async function laptopOnline(
         localMetrics: diskPercent !== undefined,
         app,
         cliVersion,
+        agentInstances,
+        instances: instances?.map((instance) => ({
+          ...instance,
+          instanceId: randomUUID(),
+          state: 'ready',
+          cli: { installed: true, loggedIn: true },
+        })),
         agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } },
       },
     }),
@@ -120,12 +138,15 @@ async function laptopRegistered(
   return { deviceId: owner.deviceId, authorization, remove: undefined }
 }
 
-/** A running Box of this person's, as box-scenarios makes one; `remove` takes it away again. */
-async function boxRegistered(stack: Stack, label: string) {
+/** A running Box, as box-scenarios makes one; `remove` takes it away again. A teammate's is
+ *  shared with this person, who may use it but not manage it. */
+async function boxRegistered(stack: Stack, box: string | { label: string; ownerId: string }) {
+  const { label, ownerId } = typeof box === 'string' ? { label: box, ownerId: undefined } : box
   const deviceId = randomUUID()
   const sandboxId = `m_e2e_${deviceId.slice(0, 8)}`
   const credential = `nbx_e2e_${randomUUID()}`
-  const userId = await me(stack)
+  const self = await me(stack)
+  const userId = ownerId ?? self
 
   instaboxMachines.set(sandboxId, { id: sandboxId, state: 'running', operations: [] })
   boxRow(stack.mongoUri, {
@@ -136,7 +157,9 @@ async function boxRegistered(stack: Stack, label: string) {
     allowLocalExec: true,
     credentialHash: createHash('sha256').update(credential).digest('base64url'),
     box: { provider: 'instabox', sandboxId, teamId: stack.teamId, createdBy: userId },
-    access: [{ teamId: stack.teamId, everyone: false, userIds: [], managerIds: [] }],
+    access: [
+      { teamId: stack.teamId, everyone: false, userIds: ownerId ? [self] : [], managerIds: [] },
+    ],
   })
 
   return {

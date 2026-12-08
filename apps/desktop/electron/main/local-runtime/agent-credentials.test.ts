@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -83,7 +91,28 @@ test('the copies of a login in each conversation home go too, and their sessions
   ])
 })
 
-test('OpenCode loses every provider login and its Bedrock keys, and keeps the rest', (t) => {
+test(
+  'conversation homes that cannot be listed fail the deletion, rather than keep their logins',
+  { skip: process.platform === 'win32' || process.getuid?.() === 0 },
+  (t) => {
+    const sessions = '.nuphos/session-homes'
+    const { root } = home(t, {
+      '.pi/agent/auth.json': '{}',
+      [`${sessions}/a/.pi/agent/auth.json`]: '{}',
+    })
+
+    chmodSync(path.join(root, sessions), 0o000)
+    try {
+      assert.throws(() => deleteAgentCredentials('pi', root), /EACCES/u)
+    } finally {
+      chmodSync(path.join(root, sessions), 0o700)
+    }
+    // A home with no conversations yet is fine.
+    assert.doesNotThrow(() => deleteAgentCredentials('pi', path.join(root, 'missing')))
+  },
+)
+
+test('OpenCode loses every provider login and its Bedrock key and OpenRouter entry, and keeps the rest', (t) => {
   const config = '.config/opencode/opencode.json'
   const { root, left, json } = home(t, {
     '.local/share/opencode/auth.json': '{"openai":{}}',
@@ -94,6 +123,7 @@ test('OpenCode loses every provider login and its Bedrock keys, and keeps the re
         'amazon-bedrock': {
           options: { region: 'us-east-1', accessKeyId: 'AKIA', secretAccessKey: 's' },
         },
+        openrouter: { options: { apiKey: 'sk-or-v1-gift' } },
       },
     }),
   })
@@ -102,7 +132,9 @@ test('OpenCode loses every provider login and its Bedrock keys, and keeps the re
   assert.deepEqual(left(), ['.local/share/opencode/storage/session.json', config])
   assert.deepEqual(json(config), {
     model: 'amazon-bedrock/claude',
-    provider: { 'amazon-bedrock': { options: { region: 'us-east-1' } } },
+    provider: {
+      'amazon-bedrock': { options: { region: 'us-east-1' } },
+    },
   })
 })
 
@@ -131,10 +163,14 @@ test('deleting from an empty or missing home succeeds, and so does doing it agai
   assert.equal(existsSync(path.join(root, 'missing')), false)
 })
 
-test('Antigravity is refused: its sign-in is the shared OS keyring', (t) => {
-  const { root } = home(t, {})
+test('Antigravity loses its token file; its conversations stay', (t) => {
+  const { root, left } = home(t, {
+    '.gemini/antigravity-cli/antigravity-oauth-token': 'token',
+    '.gemini/antigravity-cli/conversation_summaries.db': 'chat',
+  })
 
-  assert.throws(() => deleteAgentCredentials('antigravity', root), /Antigravity CLI/u)
+  deleteAgentCredentials('antigravity', root)
+  assert.deepEqual(left(), ['.gemini/antigravity-cli/conversation_summaries.db'])
 })
 
 test('a default Codex also loses the owner login its home links to', (t) => {
@@ -191,10 +227,20 @@ test('a reset of OpenCode passes only on a list it read empty, or a 1.x CLI with
     'undefined',
   )
   assert.equal(await left(undefined, { installed: false }), 'undefined')
-  // Every other agent's sign-in is the files deleted above, so none is asked.
+  // Any other agent is asked in its home whether a sign-in is left, a key from the computer say.
   asked.length = 0
-  assert.equal(await left(true, { installed: true, loggedIn: true }, 'codex'), 'undefined')
-  assert.deepEqual(asked, [])
+  assert.match(
+    await left(true, { installed: true, loggedIn: true }, 'codex'),
+    /still signed in, for example with an API key/,
+  )
+  assert.deepEqual(asked, ['codex /home/oc'])
+  for (const cli of [
+    { installed: true, loggedIn: false },
+    { installed: true, loggedIn: null },
+    { installed: false },
+    new Error('probe failed'),
+  ])
+    assert.equal(await left(true, cli, 'codex'), 'undefined')
 })
 
 test('a reset of OpenCode logs out in the agent home, and a logout that fails proves nothing', async () => {
@@ -241,5 +287,6 @@ test('a reset of OpenCode logs out in the agent home, and a logout that fails pr
     '/home/cx',
     deps(async () => true),
   )
-  assert.deepEqual(steps, [])
+  // Only OpenCode is logged out; another agent is only checked.
+  assert.deepEqual(steps, ['check'])
 })

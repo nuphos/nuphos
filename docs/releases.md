@@ -101,6 +101,10 @@ submits it for Beta App Review. The build number is the run's UTC minute
 workflow existed. A build that is still processing after 30 minutes is left for
 a maintainer to attach by hand.
 
+To see where the newest builds stand, run `ios-testflight-status.yml` from
+`main`. It is read-only and lists each build's processing and Beta App Review
+state in the run summary.
+
 Once the build is processed, the workflow also submits the version for App
 Store review, released automatically after approval, and publishes an
 `iOS vX.Y.Z` GitHub Release. Both use `apps/ios/whats-new.txt` as the release
@@ -121,4 +125,9 @@ Environment secrets:
   project and `ExportOptions.plist`. If it lacks Push Notifications, the build ships without push
   and the run warns.
 - `APPLE_WIDGETS_APPSTORE_PROFILE_BASE64`, the App Store provisioning profile
-  for the Live Activity extension, `ai.nuphos.ios.widgets`, named the same way.
+  for the widget extension (the Live Activity and the Home Screen and Lock
+  Screen widgets), `ai.nuphos.ios.widgets`, named the same way. The widgets
+  read the app's data from the `group.ai.nuphos.ios` App Group, so enable App
+  Groups with that group on the `ai.nuphos.ios.widgets` App ID before
+  generating the profile. Unlike push, the run does not work around a profile
+  without it: the archive fails.

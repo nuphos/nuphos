@@ -8,6 +8,7 @@ import { recordPreviewMemoryActivity } from '@/lib/agent/memory-slots/preview-ac
 import { createMemoryObserver, resolveTurnFromStamp } from '@/lib/agent/memory-slots/runtime'
 import { createTurnMemoryAccumulator } from '@/lib/agent/memory-slots/turn-accumulator'
 import { listActivePlansForConversation } from '@/lib/agent/plans'
+import { createTodoTools } from '@/lib/agent/todos'
 import { createSessionTools } from '@/lib/agent/tools-sessions'
 import { createArtifactTool } from '@/lib/agent/tools-skilled/artifact-tool'
 import { createChartTool } from '@/lib/agent/tools-skilled/chart-tool'
@@ -16,10 +17,13 @@ import { createTeamSkillTools } from '@/lib/agent/tools-team-skills'
 import { publishPreviewFrame } from '../run-frame-bridge'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
+import { dispatcherModule } from './antigravity-dispatcher'
 import { boxToolModule } from './boxes'
 import { connectorToolModule } from './connectors'
 import { decisionToolModule } from './decisions'
+import { channelInviteToolModule } from './channel-invites'
 import { channelToolModule } from './channels'
+import { reactionToolModule } from './reactions'
 import { meetingToolModule } from './meetings'
 import { kubeconfigToolModule } from './kubeconfig'
 import { localBrowserToolModule } from './local-browser'
@@ -161,6 +165,7 @@ export async function previewAiSdkToolSets(
     chart: { render_chart: createChartTool() },
     artifact: { render_artifact: createArtifactTool() },
     sessions: createSessionTools(ctx.userId, ctx.sessionId, ctx.teamId),
+    todos: createTodoTools(ctx.conversationOwnerUserId ?? ctx.userId, ctx.sessionId, ctx.teamId),
   }
 }
 
@@ -172,6 +177,8 @@ const EXTRA_MODULES: ModuleFactory[] = [
   () => Promise.resolve(sessionResourceToolModule()),
   () => Promise.resolve(threadToolModule()),
   () => Promise.resolve(channelToolModule()),
+  () => Promise.resolve(channelInviteToolModule()),
+  () => Promise.resolve(reactionToolModule()),
   () => Promise.resolve(meetingToolModule()),
   (ctx) => Promise.resolve(connectorToolModule(ctx)),
   (ctx) => Promise.resolve(boxToolModule(ctx)),
@@ -184,35 +191,14 @@ const EXTRA_MODULES: ModuleFactory[] = [
 ]
 
 /**
- * Antigravity loads MCP tools into one budget per session, shared by every server and
- * filled smallest first, and cannot call a tool left out of it (#4148). So it gets only
- * what a Task or Bot needs, plus `nuphos-credentials`, within that budget.
+ * The modules as the conversation's agent should see them: Antigravity reaches all of
+ * them through one dispatcher tool, since it cannot declare them all at once (#5108).
  */
-export const ANTIGRAVITY_TOOLS: ReadonlySet<string> = new Set([
-  'create_thread',
-  'send_message_to_thread',
-  'report_task',
-  'update_self',
-  'request_user_decision',
-  'save_memory',
-  'memory_get',
-  'local_exec',
-  'channel_post',
-])
-
-/** The modules as the conversation's agent should see them. */
 export function toolModulesForRuntime(
   modules: PreviewToolModule[],
   agentRuntime?: string,
 ): PreviewToolModule[] {
-  if (agentRuntime !== 'antigravity') return modules
-
-  return modules.map((module) => ({
-    ...module,
-    definitions: module.definitions.filter((definition) =>
-      ANTIGRAVITY_TOOLS.has((definition as { name: string }).name),
-    ),
-  }))
+  return agentRuntime === 'antigravity' ? [dispatcherModule(modules)] : modules
 }
 
 export async function previewToolModules(ctx: PreviewToolContext): Promise<PreviewToolModule[]> {

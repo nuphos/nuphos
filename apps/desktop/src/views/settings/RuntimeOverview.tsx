@@ -3,8 +3,8 @@ import { t } from '../../i18n'
 import { quotaLeftPercent, quotaNote, quotaWindowTone } from '../../lib/runtimeQuota'
 
 import { PanelHeading, PanelStat } from './RuntimePanel'
-import { ResetsIn } from './RuntimeUsageBar'
-import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS, formatUptime } from './runtimePresentation'
+import { QuotaBar, ResetsIn } from './RuntimeUsageBar'
+import { QUOTA_LABEL_CLASS, formatUptime } from './runtimePresentation'
 
 import type { PolledRuntimeStatus } from '../../lib/query/runtime'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
@@ -30,22 +30,14 @@ function QuotaStats({ quota }: { quota?: RuntimeQuota }) {
           return (
             <PanelStat key={window.id} label={window.label} className="col-span-2">
               <span className={QUOTA_LABEL_CLASS[tone]}>
-                {t('{percent}% left', { percent: left })}
+                {tone === 'exhausted' ? t('Limit') : t('{percent}% left', { percent: left })}
               </span>
               <div className="mt-2 flex items-center gap-3">
-                <div
-                  role="progressbar"
-                  aria-label={t('{name} remaining', { name: window.label })}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={left}
-                  className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-sunken"
-                >
-                  <div
-                    className={`h-full rounded-full ${QUOTA_FILL_CLASS[tone]}`}
-                    style={{ width: `${String(left)}%` }}
-                  />
-                </div>
+                <QuotaBar
+                  window={window}
+                  label={t('{name} remaining', { name: window.label })}
+                  className="h-2 min-w-0 flex-1"
+                />
                 <ResetsIn resetsAt={window.resetsAt} />
               </div>
             </PanelStat>

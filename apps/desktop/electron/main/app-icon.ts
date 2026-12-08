@@ -3,6 +3,8 @@ import path from 'node:path'
 
 import { app } from 'electron'
 
+import { isDev } from './env.ts'
+
 // B2 is the bundled icon; A is the original mark. All but A come from
 // scripts/render-app-icons.mjs.
 export const APP_ICONS = ['A', ...'BCDEF'.split('').flatMap((c) => [`${c}1`, `${c}2`, `${c}3`])]
@@ -21,12 +23,24 @@ export function readAppIcon(): string {
   return 'B2'
 }
 
+/** The icon's image: electron-builder packs public/ into dist/; dev serves it from public/. */
+export const appIconFile = (icon: string) =>
+  path.join(app.getAppPath(), app.isPackaged ? 'dist' : 'public', 'app-icons', `${icon}.png`)
+
 /** Shows the icon on the running Dock tile. Finder keeps the bundled icon. */
 export function applyAppIcon(icon: string) {
   if (process.platform !== 'darwin') return
-  // electron-builder packs public/ into dist/; dev serves it from public/.
-  app.dock?.setIcon(
-    path.join(app.getAppPath(), app.isPackaged ? 'dist' : 'public', 'app-icons', `${icon}.png`),
+  app.dock?.setIcon(appIconFile(icon))
+}
+
+/** Shows the number of unread Bots, unread Tasks and open Inbox items on the Dock tile. */
+export function setDockBadge(count: unknown) {
+  if (process.platform !== 'darwin') return
+  // A dev build keeps its instance label while nothing is unread.
+  const idle = process.env.ATLAS_WT_BADGE || (isDev ? process.env.ATLAS_DEV_SUFFIX : '')
+
+  app.dock?.setBadge(
+    Number.isSafeInteger(count) && Number(count) > 0 ? String(count) : (idle ?? ''),
   )
 }
 

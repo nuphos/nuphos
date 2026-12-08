@@ -96,6 +96,11 @@ final class OpenQuestions {
         await select(selection, for: question)
     }
 
+    /// Says on its card why a step before answering it failed, or clears that with nil.
+    func fail(_ question: BotQuestion, _ why: String?) {
+        failures[question.id] = why
+    }
+
     /// Saves the asking conversation's selection, as its credential picker would. The server
     /// answers the question once it adds a provider asked for; the card leaves with the listing,
     /// or says why it is still open.

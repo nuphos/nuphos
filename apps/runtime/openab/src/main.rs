@@ -2,6 +2,8 @@
 mod acp_tunnel;
 #[cfg(feature = "acp")]
 mod acp_tunnel_source;
+#[cfg(target_os = "linux")]
+mod memory_pressure;
 mod ctl;
 #[cfg(any(
     feature = "telegram",
@@ -325,6 +327,11 @@ static PROCESS_STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::Onc
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let _ = PROCESS_STARTED.set(std::time::Instant::now());
+    // Both ring and aws-lc-rs are compiled into rustls 0.23, so rustls can't pick a
+    // provider itself, and `ClientConfig::builder()` (tokio-tungstenite, agentcore) panics.
+    // reqwest takes this default too. aws-lc-rs offers the hybrid post-quantum
+    // X25519MLKEM768 key exchange first and X25519 as the fallback (#5786).
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -564,7 +571,8 @@ async fn main() -> anyhow::Result<()> {
             .prompt_hard_timeout_secs
             .saturating_add(cfg.pool.hung_grace_secs),
         cfg.pool.default_config_options,
-    );
+    )
+    .with_prewarm(cfg.pool.prewarm);
     // Facade session wiring: only when the facade is actually serving. With no `[mcp]` there is
     // no registrar and no facade url, and the pool simply starts sessions without browser
     // capabilities — there is no longer a proxy path for it to fall back to.
@@ -879,6 +887,9 @@ async fn main() -> anyhow::Result<()> {
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
 
     let dispatchers: Arc<Mutex<Vec<Arc<dispatch::Dispatcher>>>> = Arc::new(Mutex::new(Vec::new()));
+
+    #[cfg(target_os = "linux")]
+    let pressure_handle = memory_pressure::start(pool.clone());
 
     // Spawn cleanup task
     let cleanup_pool = pool.clone();
@@ -1956,6 +1967,10 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Cleanup
+    #[cfg(target_os = "linux")]
+    if let Some(handle) = pressure_handle {
+        handle.abort();
+    }
     cleanup_handle.abort();
     if let Some(h) = ctl_handle {
         h.abort();
@@ -1985,6 +2000,9 @@ async fn main() -> anyhow::Result<()> {
     }
     let shutdown_pool = pool;
     shutdown_pool.shutdown().await;
+    tokio::task::spawn_blocking(openab_core::acp::connection::wait_for_stopping_agents)
+        .await
+        .ok();
     if let Some(ref hook) = shutdown_hook {
         if let Err(e) = hooks::run_hook("pre_shutdown", hook).await {
             error!(error = %e, "pre_shutdown hook failed");

@@ -22,6 +22,7 @@ class NuphosLogicTest {
         val base = ai.nuphos.android.data.NuphosApi.BASE_URL
         assertEquals("$base/auth/social/google/start?handle=$handle", NuphosWeb.loginUrl(handle, NuphosWeb.Provider.Google))
         assertEquals("$base/auth/social/apple/start?handle=$handle", NuphosWeb.loginUrl(handle, NuphosWeb.Provider.Apple))
+        assertEquals("$base/auth/social/oidc/start?handle=$handle", NuphosWeb.loginUrl(handle, NuphosWeb.Provider.Oidc))
         try { NuphosWeb.loginUrl("a+b&c", NuphosWeb.Provider.Google); org.junit.Assert.fail() } catch (_: IllegalArgumentException) { }
     }
 
@@ -35,18 +36,22 @@ class NuphosLogicTest {
 
     @Test
     fun providerDiscoveryTreats503AsNoneAndOtherFailuresAsRetryable() {
-        fun client(code: Int, header: String?) = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+        fun client(code: Int, header: String?, oidcName: String? = null) = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             assertEquals("GET", request.method)
             assertEquals("/auth/social/login", request.url.encodedPath)
             assertNull(request.header("Authorization"))
             okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(code).message("fixture")
-                .apply { if (header != null) header("X-Nuphos-Social-Providers", header) }
+                .apply { if (header != null) header("X-Nuphos-Social-Providers", header); if (oidcName != null) header("X-Nuphos-Social-Oidc-Name", oidcName) }
                 .body("".toResponseBody()).build()
         }.build()
-        assertEquals(listOf(NuphosWeb.Provider.Apple, NuphosWeb.Provider.Google), NuphosWeb.availableProviders(client(200, "google,apple")))
-        assertEquals(listOf(NuphosWeb.Provider.Google), NuphosWeb.availableProviders(client(200, null)))
-        assertEquals(emptyList<NuphosWeb.Provider>(), NuphosWeb.availableProviders(client(503, "google")))
+        assertEquals(NuphosWeb.SocialOptions(listOf(NuphosWeb.Provider.Apple, NuphosWeb.Provider.Google)), NuphosWeb.availableProviders(client(200, "google,apple")))
+        assertEquals(NuphosWeb.SocialOptions(listOf(NuphosWeb.Provider.Google)), NuphosWeb.availableProviders(client(200, null)))
+        assertEquals(NuphosWeb.SocialOptions(emptyList()), NuphosWeb.availableProviders(client(503, "google")))
+        // A self-hosted server's SSO is named by the server, after Apple and Google as on iOS.
+        assertEquals(NuphosWeb.SocialOptions(listOf(NuphosWeb.Provider.Google, NuphosWeb.Provider.Oidc), "Logto"),
+            NuphosWeb.availableProviders(client(200, "oidc,google", "  Logto ")))
+        assertEquals(NuphosWeb.SocialOptions(listOf(NuphosWeb.Provider.Oidc), "SSO"), NuphosWeb.availableProviders(client(200, "oidc", " ")))
         for (code in listOf(500, 404, 401)) {
             try { NuphosWeb.availableProviders(client(code, "google")); org.junit.Assert.fail() } catch (_: java.io.IOException) { }
         }

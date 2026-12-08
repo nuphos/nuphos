@@ -92,6 +92,10 @@ class CredentialPickerRefreshFixtureDeviceTest {
         runBlocking(Dispatchers.Main) { store.loadCredentialOptions() }
         assertEquals(listOf("install-a"), githubIds())
         assertEquals(setOf("install-a"), store.credentialSelection.ids["githubInstallationIds"])
+        // All hides the list (#6101); this test reads the rows, so it starts from the ticked list.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            store.updateCredentialSelection(store.credentialSelection.copy(allCredentials = false))
+        }
         val open = mutableStateOf(false)
         compose.setContent {
             NuphosTheme { CompositionLocalProvider(LocalAgentStore provides store) {

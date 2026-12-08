@@ -3,8 +3,10 @@
 // channel delivery, …), served to the Claude Code runtime per conversation.
 import { createHash } from 'node:crypto'
 
+import { mergeToolHandlers } from './preview-tool-context'
 import { resolvePreviewToolContext } from './preview-tool-context-resolve'
 import { previewToolModules } from './preview-tools'
+import { DISPATCH_INSTRUCTIONS } from './preview-tools/antigravity-dispatcher'
 
 import type { PreviewToolContext, PreviewToolModule } from './preview-tool-context'
 import type { McpSurface, ToolHandler } from '@/lib/mcp/protocol'
@@ -34,23 +36,12 @@ const CALLS =
 export const NUPHOS_TOOLS_INSTRUCTIONS =
   `Nuphos's native tools for this conversation: memory (save_memory / ` +
   `memory_get), charts, artifacts, team-skill authoring, decisions, local Desktop actions, ` +
-  `connector setup (create_connector), computers from Nuphos on team instabox accounts (list_boxes / create_box / update_box), Nuphos sub-agents (create_thread / send_message_to_thread / update_task / list_agent_runtimes / set_thread_parent / archive_thread / stop_thread), Nuphos channels (channel_read / channel_post / channel_create), meetings (meeting_join / meeting_chat / meeting_leave, when set up), and channel delivery. ${
+  `connector setup (create_connector), computers from Nuphos on team instabox accounts (list_boxes / create_box / update_box), Nuphos sub-agents (create_thread / send_message_to_thread / update_task / list_agent_runtimes / set_thread_parent / archive_thread / stop_thread), Nuphos channels (channel_read / channel_post / channel_create / channel_invite / team_directory), emoji reactions on people's messages (message_react), meetings (meeting_join / meeting_chat / meeting_leave, when set up), and channel delivery. ${
     SUB_AGENTS
   }List yours with list_recent_conversations children:true. ${
     DECISIONS
   }When the user asks for an artifact, a document, or to see HTML, an SVG or a full file ` +
   `rendered, show it with render_artifact; it opens beside the chat. ${CALLS}`
-
-/** The same guidance limited to the tools Antigravity keeps (ANTIGRAVITY_TOOLS). */
-export const ANTIGRAVITY_TOOLS_INSTRUCTIONS =
-  `Nuphos's native tools for this conversation, limited to what fits Antigravity's tool ` +
-  `budget: memory (save_memory / memory_get), sub-agents (create_thread / ` +
-  `send_message_to_thread), Task reporting (report_task / update_self), decisions, commands ` +
-  `on the user's devices (local_exec) and channel posts (channel_post). Charts, artifacts, ` +
-  `listing conversations, reading channels, Kubernetes access and Desktop browser or ` +
-  `terminal tools are not available here; say so rather than looking for them. ${SUB_AGENTS}${
-    DECISIONS
-  }${CALLS}`
 
 export function nuphosToolsSurface(
   modules: readonly PreviewToolModule[],
@@ -58,26 +49,13 @@ export function nuphosToolsSurface(
 ): McpSurface {
   return {
     serverName: 'nuphos-tools',
+    // Antigravity sees one dispatcher instead of the tools, so it is told how to reach them.
     instructions:
-      agentRuntime === 'antigravity' ? ANTIGRAVITY_TOOLS_INSTRUCTIONS : NUPHOS_TOOLS_INSTRUCTIONS,
+      agentRuntime === 'antigravity'
+        ? DISPATCH_INSTRUCTIONS + NUPHOS_TOOLS_INSTRUCTIONS
+        : NUPHOS_TOOLS_INSTRUCTIONS,
     toolDefinitions: modules.flatMap((module) => [...module.definitions]),
   }
-}
-
-export function mergeToolHandlers(
-  modules: readonly PreviewToolModule[],
-  ctx: PreviewToolContext,
-): Record<string, ToolHandler> {
-  const merged: Record<string, ToolHandler> = {}
-
-  for (const module of modules) {
-    for (const [name, handler] of Object.entries(module.handlers(ctx))) {
-      if (name in merged) throw new Error(`Duplicate preview tool name: ${name}`)
-      merged[name] = handler
-    }
-  }
-
-  return merged
 }
 
 /** Surface + handlers for one conversation's `nuphos-tools` MCP request. */
@@ -93,15 +71,20 @@ export async function nuphosToolsMcp(
 }
 
 /**
- * A short hash of the tools' names and input schemas: a new parameter on an
- * existing tool counts too. Descriptions are left out, as they embed per-turn
- * data (the date, the selected credentials) that would respawn every turn.
+ * A short hash of the tools' names, input schemas and `_meta`: a new parameter on
+ * an existing tool counts too, and so does a tool Claude Code must stop deferring.
+ * Descriptions are left out, as they embed per-turn data (the date, the selected
+ * credentials) that would respawn every turn.
  */
 export function toolsHash(definitions: readonly unknown[]): string {
   const tools = definitions.map((definition) => {
-    const { name, inputSchema } = definition as { name: string; inputSchema?: unknown }
+    const { name, inputSchema, _meta } = definition as {
+      name: string
+      inputSchema?: unknown
+      _meta?: unknown
+    }
 
-    return JSON.stringify([name, inputSchema ?? null])
+    return JSON.stringify(_meta ? [name, inputSchema ?? null, _meta] : [name, inputSchema ?? null])
   })
 
   return createHash('sha256').update(tools.join('\n')).digest('hex').slice(0, 12)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { client, must } from './binding-access-scenarios.ts'
 import { laptopOnline, LAPTOP } from './laptop-fixture.ts'
 import { artifacts } from './processes.ts'
-import { pickInSubmenu, settingButton } from './ui.ts'
+import { pickInRow, pickInSubmenu, settingButton } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Page } from 'playwright-core'
@@ -40,7 +40,13 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
 
   await botRow.waitFor({ timeout: 30_000 })
   await botRow.click()
-  await page.getByText('A fictional note to reply to', { exact: true }).waitFor()
+  // The Bot's row previews the same note, so look for it in the chat's posts only.
+  const row = page
+    .locator('.group\\/post:visible')
+    .filter({ hasText: 'A fictional note to reply to' })
+    .last()
+
+  await row.waitFor()
   const online = await laptopOnline(stack, { diskPercent: 91 })
   const originalSize = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const cdp = await page.context().newCDPSession(page)
@@ -48,10 +54,6 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
   let deletionStatus: number
   let deletionOk: boolean
   const warning = page.getByRole('status').filter({ hasText: 'disk is almost full (91%)' })
-  const row = page
-    .locator('.group\\/post:visible')
-    .filter({ hasText: 'A fictional note to reply to' })
-    .last()
   const cancel = page.getByRole('button', { name: 'Cancel reply' })
   const editor = page.locator('[contenteditable="true"]').last()
   const showReply = async () => {
@@ -66,8 +68,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
     await cancel.click()
     await cancel.waitFor({ state: 'hidden' })
     await (await settingButton(page, /^Runtime:/)).click()
-    await page.getByRole('menu').getByText(LAPTOP).first().click()
-    await pickInSubmenu(page, page.getByRole('menuitem', { name: /Claude Code/ }).last())
+    await pickInRow(page, LAPTOP, /Claude Code/)
     switched = true
     await warning.waitFor({ timeout: 60_000 })
     for (const [name, width] of [

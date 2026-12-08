@@ -8,6 +8,8 @@ export const AGENT_PROVIDERS = [
   'hermes',
   'dsh',
   'pi',
+  'cursor',
+  'codebuddy',
 ] as const
 
 export type AgentProvider = (typeof AGENT_PROVIDERS)[number]
@@ -23,8 +25,20 @@ export const AGENT_PROVIDER: Record<
   antigravity: { label: 'Antigravity', account: 'Google' },
   opencode: { label: 'OpenCode', account: 'a model provider' },
   hermes: { label: 'Hermes Agent', account: 'a model provider' },
-  dsh: { label: 'DeepSeek Harness', account: 'DeepSeek', preview: true },
+  dsh: { label: 'DeepSeek Harness', account: 'a model provider', preview: true },
   pi: { label: 'Pi', account: 'a model provider', preview: true },
+  cursor: { label: 'Cursor', account: 'Cursor', preview: true },
+  codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
+}
+
+/**
+ * An agent's entry. A newer backend can list an agent this build does not know yet; it is
+ * named by its id instead of taking the window down.
+ */
+export function agentProvider(provider: string): (typeof AGENT_PROVIDER)[AgentProvider] {
+  return Object.hasOwn(AGENT_PROVIDER, provider)
+    ? AGENT_PROVIDER[provider as AgentProvider]
+    : { label: provider, account: 'a model provider' }
 }
 
 export type LocalRuntimeSummary = {
@@ -105,22 +119,6 @@ export type RegisterExternalRuntimeInput = {
  *  identify itself. */
 export type ExternalRuntimeProviderProbe = { provider: RuntimeInstance['provider'] | null }
 
-/** Exchanges a pairing code from the agent's console for this team's own key.
- *  `replaceRuntimeId` rotates an existing connection to the same agent in place. */
-export type PairExternalRuntimeInput = {
-  url: string
-  code: string
-  label?: string
-  replaceRuntimeId?: string
-}
-
-export type PairedExternalRuntime = {
-  id: string
-  label?: string
-  provider: RuntimeInstance['provider']
-  replaced: boolean
-}
-
 export type UpdateRuntimeInput = {
   label?: string
   status?: RuntimeInstance['status']
@@ -131,6 +129,10 @@ export type RuntimeQuotaWindow = {
   label: string
   usedPercent: number
   resetsAt: string | null
+  /** A window measured in money, as a Box's free credit is: what is left, in US dollars. */
+  remainingUsd?: number
+  /** What that money window started at. Older backends leave it out. */
+  limitUsd?: number
 }
 
 export type RuntimeQuota = {

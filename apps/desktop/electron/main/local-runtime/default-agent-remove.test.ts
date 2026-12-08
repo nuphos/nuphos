@@ -7,17 +7,26 @@ import { test } from 'node:test'
 import { prepareAgentHome } from './agent-home.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { ownsMachine } from './device-credential.ts'
+import { withHostProvider } from './host-provider.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 
 // A Box whose default agents are signed in: Claude in its own home, Codex through the
 // link to the Box user's ~/.codex/auth.json.
-function box(t: { after: (fn: () => void) => void }, ownsMachine: boolean) {
+function box(
+  t: { after: (fn: () => void) => void },
+  ownsMachine: boolean,
+  wrap = (deps: LocalRuntimeControllerDeps) => deps,
+) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-default-remove-'))
   const owner = path.join(root, 'home', '.codex')
   const env = { PATH: '/mock', HOME: path.join(root, 'home') }
   const claudeLogin = path.join(root, 'users', 'alice', 'claude-home', '.credentials.json')
   let stops = 0
+  // Whether Claude's login was there as each agent process started.
+  const startedSignedIn: boolean[] = []
+  // A stop, or a model read, waits on these while they are set.
+  const hold: { stop?: Promise<void>; probe?: Promise<void> } = {}
 
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(owner, { recursive: true })
@@ -50,10 +59,23 @@ function box(t: { after: (fn: () => void) => void }, ownsMachine: boolean) {
     writeCliCache() {},
     prepareAgentHome,
     registerDevice: async () => {},
-    probeModels: async () => ({ models: [], defaultModel: '', controls: {} }),
+    probeModels: async ({ provider }) => {
+      // A read runs the agent's CLI, which can save its refreshed login as it exits.
+      if (hold.probe && provider === 'claude-code') {
+        await hold.probe
+        writeFileSync(claudeLogin, '{}')
+      }
+
+      return { models: [], defaultModel: '', controls: {} }
+    },
     createProcess: () => ({
-      start: async () => ({ port: 1, authKey: 'mock', controlKey: 'mock' }),
+      start: async () => {
+        startedSignedIn.push(existsSync(claudeLogin))
+
+        return { port: 1, authKey: 'mock', controlKey: 'mock' }
+      },
       stop: async () => {
+        await hold.stop
         stops += 1
       },
       onExit: () => () => {},
@@ -61,7 +83,7 @@ function box(t: { after: (fn: () => void) => void }, ownsMachine: boolean) {
     createTunnel: () => ({ start() {}, stop() {}, sendStatus() {}, reconnectNow() {} }),
   }
   const start = async () => {
-    const controller = new LocalRuntimeController(deps)
+    const controller = new LocalRuntimeController(wrap(deps))
 
     t.after(() => controller.shutdown())
     await controller.setUser('alice')
@@ -79,7 +101,16 @@ function box(t: { after: (fn: () => void) => void }, ownsMachine: boolean) {
         ]),
     )
 
-  return { start, signedIn, owner, claudeHome: path.dirname(claudeLogin), stops: () => stops }
+  return {
+    start,
+    signedIn,
+    owner,
+    claudeHome: path.dirname(claudeLogin),
+    claudeLogin,
+    stops: () => stops,
+    startedSignedIn,
+    hold,
+  }
 }
 
 test('a Box removes its default agents for good, also across a restart', async (t) => {
@@ -149,29 +180,31 @@ test('removing names a known provider', async (t) => {
   )
 })
 
-test('AGY removal cannot pretend deleting its home signs out the native keyring', async () => {
+test('a Box removes its default Antigravity by deleting its home, token file included', async () => {
   const { removeDefaultAgent } = await import('./default-agent.ts')
-  let touched = false
-
-  await assert.rejects(
-    removeDefaultAgent(
-      {
-        ownsMachine: true,
-        userEnv: async () => {
-          touched = true
-
-          return {}
-        },
-      } as never,
-      'alice',
-      'antigravity',
-      async () => {
-        touched = true
-      },
-    ),
-    /official Antigravity CLI/,
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-agy-remove-'))
+  const token = path.join(
+    dataDir,
+    'users',
+    'alice',
+    'antigravity-home',
+    '.gemini/antigravity-cli/antigravity-oauth-token',
   )
-  assert.equal(touched, false)
+  const refreshed: unknown[] = []
+
+  mkdirSync(path.dirname(token), { recursive: true })
+  writeFileSync(token, 'token')
+  await removeDefaultAgent(
+    { ownsMachine: true, dataDir: () => dataDir, userEnv: async () => ({}) } as never,
+    'alice',
+    'antigravity',
+    async (...args) => {
+      refreshed.push(args)
+    },
+  )
+  assert.equal(existsSync(token), false)
+  assert.deepEqual(refreshed, [['antigravity', true]])
+  rmSync(dataDir, { recursive: true, force: true })
 })
 
 test('a Box resets a default agent: it is stopped and its logins go, its sessions stay', async (t) => {
@@ -196,9 +229,9 @@ test('a Box resets a default agent: it is stopped and its logins go, its session
   const restarted = await start()
 
   assert.deepEqual(signedIn(restarted), { 'claude-code': false, codex: false })
-  await assert.rejects(
-    restarted.instanceRequest({ method: 'reset', provider: 'antigravity' }),
-    /official Antigravity CLI/u,
+  assert.deepEqual(
+    await restarted.instanceRequest({ method: 'reset', provider: 'antigravity' }),
+    {},
   )
 })
 
@@ -214,4 +247,85 @@ test('a person’s computer never resets a default agent or touches its login', 
   assert.equal(stops(), before)
   assert.equal(existsSync(path.join(owner, 'auth.json')), true)
   assert.deepEqual(signedIn(controller), { 'claude-code': true, codex: true })
+})
+
+/** A promise and the function that settles it. */
+function gate() {
+  let open = () => {}
+  const until = new Promise<void>((resolve) => {
+    open = resolve
+  })
+
+  return { until, open }
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+test('a default agent shut down during its reset stays stopped', async (t) => {
+  const { start, startedSignedIn, hold } = box(t, true)
+  const controller = await start()
+  const stop = gate()
+
+  hold.stop = stop.until
+  const reset = controller.instanceRequest({ method: 'reset', provider: 'claude-code' })
+
+  await tick()
+  const shutdown = controller.shutdown()
+
+  startedSignedIn.length = 0
+  hold.stop = undefined
+  stop.open()
+  await Promise.all([reset, shutdown])
+  await tick()
+  assert.deepEqual(startedSignedIn, [])
+})
+
+test('a refresh during a reset starts the agent only once its login is gone', async (t) => {
+  const { start, signedIn, startedSignedIn, hold } = box(t, true)
+  const controller = await start()
+  const stop = gate()
+
+  hold.stop = stop.until
+  startedSignedIn.length = 0
+  const reset = controller.instanceRequest({ method: 'reset', provider: 'claude-code' })
+
+  await tick()
+  const refreshed = controller.refresh()
+
+  await tick()
+  hold.stop = undefined
+  stop.open()
+  assert.deepEqual(await reset, {})
+  await refreshed
+  assert.equal(startedSignedIn.includes(true), false)
+  assert.equal(signedIn(controller)['claude-code'], false)
+})
+
+test('a reset waits for a running model read, which can save the login again', async (t) => {
+  const { hold, start, claudeLogin } = box(t, true)
+  const probe = gate()
+
+  hold.probe = probe.until
+  const controller = await start()
+  const reset = controller.instanceRequest({ method: 'reset', provider: 'claude-code' })
+
+  await tick()
+  probe.open()
+  assert.deepEqual(await reset, {})
+  await tick()
+  assert.equal(existsSync(claudeLogin), false)
+})
+
+test('a reset fails while a key from the computer keeps the agent signed in', async (t) => {
+  const { start, claudeLogin } = box(t, true, (deps) =>
+    withHostProvider({ ANTHROPIC_API_KEY: 'k' }, deps, () => {}),
+  )
+  const controller = await start()
+
+  await assert.rejects(
+    controller.instanceRequest({ method: 'reset', provider: 'claude-code' }),
+    /still signed in/u,
+  )
+  // Its own login goes all the same.
+  assert.equal(existsSync(claudeLogin), false)
 })

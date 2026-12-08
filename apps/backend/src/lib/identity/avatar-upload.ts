@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto'
 import { Binary, ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import { upsertCachedTeam, upsertCachedUser } from '@/lib/agent/directory'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 
@@ -31,15 +30,18 @@ type UserAvatarDoc = {
 /** One document per (user, image hash); unique index in models/indexes-core. */
 export const userAvatars = () => db().collection<UserAvatarDoc>('user_avatars')
 
-/** Decodes an uploaded PNG/JPEG/WebP and re-encodes it as a 256px WebP. */
-export async function renderAvatar(input: Uint8Array): Promise<Uint8Array> {
+/** Decodes an uploaded PNG/JPEG/WebP and re-encodes it as a bounded WebP. */
+export async function renderAvatar(input: Uint8Array, size = AVATAR_SIZE): Promise<Uint8Array> {
+  if (input.byteLength === 0) throw new AppError(400, 'invalid_avatar_image', 'The image is empty')
+  if (input.byteLength > MAX_AVATAR_UPLOAD_BYTES)
+    throw new AppError(413, 'avatar_too_large', 'Use an image under 2 MB')
   try {
     const { format } = await new Bun.Image(input, { maxPixels: MAX_AVATAR_PIXELS }).metadata()
 
     if (!ACCEPTED_FORMATS.has(format)) throw new Error(`unsupported format ${format}`)
 
     return await new Bun.Image(input, { maxPixels: MAX_AVATAR_PIXELS })
-      .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'inside', withoutEnlargement: true })
+      .resize(size, size, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 85 })
       .bytes()
   } catch {
@@ -52,9 +54,6 @@ export async function renderAvatar(input: Uint8Array): Promise<Uint8Array> {
  * URL that will serve it once the owner's document points at it.
  */
 export async function storeAvatar(ownerId: string, input: Uint8Array): Promise<string> {
-  if (input.byteLength === 0) throw new AppError(400, 'invalid_avatar_image', 'The image is empty')
-  if (input.byteLength > MAX_AVATAR_UPLOAD_BYTES)
-    throw new AppError(413, 'avatar_too_large', 'Use an image under 2 MB')
   const bytes = await renderAvatar(input)
   const hash = createHash('sha256').update(bytes).digest('hex')
 
@@ -93,13 +92,10 @@ export async function uploadAvatar(userId: string, input: Uint8Array) {
 
 /** Unpublishes `avatarURL` if it is still current, then deletes every stored photo. */
 async function withdrawAvatar(_id: ObjectId, avatarURL: string) {
-  const user = await users().findOneAndUpdate(
+  await users().findOneAndUpdate(
     { _id, avatarURL },
     { $set: { avatarURL: '', updatedAt: new Date() } },
-    { returnDocument: 'after' },
   )
-
-  if (user) upsertCachedUser(mapUser(user))
   await deleteUserAvatars(_id.toHexString())
 }
 
@@ -125,11 +121,8 @@ export async function setTeamAvatar(teamId: string, input: Uint8Array | null) {
 
   if (!team) throw new AppError(404, 'team_not_found', 'Team not found')
   await pruneAvatars(teamId)
-  const result = mapTeam(team)
 
-  upsertCachedTeam(result)
-
-  return result
+  return mapTeam(team)
 }
 
 async function setAvatarURL(_id: ObjectId, avatarURL: string) {
@@ -140,11 +133,8 @@ async function setAvatarURL(_id: ObjectId, avatarURL: string) {
   )
 
   if (!user) throw new AppError(404, 'user_not_found', 'Your account no longer exists')
-  const result = mapUser(user)
 
-  upsertCachedUser(result)
-
-  return result
+  return mapUser(user)
 }
 
 async function deletionPending(userId: string): Promise<boolean> {

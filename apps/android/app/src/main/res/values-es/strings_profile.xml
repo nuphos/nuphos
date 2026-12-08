@@ -18,7 +18,6 @@
     <string name="profile_edit_remove_photo">Quitar foto</string>
     <string name="profile_name">Nombre</string>
     <string name="profile_username">Nombre de usuario</string>
-    <string name="profile_email">Correo electrónico</string>
     <string name="profile_deletion_title">Eliminar cuenta</string>
     <string name="profile_privacy_policy">Política de privacidad</string>
     <string name="profile_deletion_received">Solicitud recibida</string>
@@ -86,7 +85,6 @@
     <string name="profile_group_app_icon">Icono de la app</string>
     <string name="profile_group_privacy">Privacidad</string>
     <string name="profile_withdraw_action">Retirar el consentimiento para compartir datos con IA</string>
-    <string name="profile_deletion_request_action">Solicitud de eliminación de cuenta</string>
     <string name="profile_ai_sharing_off">El uso compartido de datos con IA está desactivado. Cierra Cuenta para leer el aviso.</string>
     <string name="profile_edit_image_unreadable">No se pudo leer esta imagen.</string>
     <string name="profile_edit_photo_failed">No pudimos actualizar tu foto. Inténtalo de nuevo.</string>
@@ -117,7 +115,6 @@
     <string name="profile_devices_sign_out_device_confirm">¿Cerrar sesión en %1$s?</string>
     <string name="profile_accounts_options">Opciones de la cuenta %1$s</string>
     <string name="profile_two_factor_remove_passkey_body">\"%1$s\" dejará de funcionar en esta cuenta. Introduce un código para confirmar.</string>
-    <string name="profile_copy_user_id">Copiar ID de usuario</string>
     <plurals name="profile_devices_signed_out_others">
         <item quantity="one">Se cerró la sesión en otro dispositivo.</item>
         <item quantity="other">Se cerró la sesión en otros %1$d dispositivos.</item>
@@ -126,4 +123,8 @@
         <item quantity="one">Queda %1$d código de recuperación</item>
         <item quantity="other">Quedan %1$d códigos de recuperación</item>
     </plurals>
+    <string name="account_danger_zone">Zona de peligro</string>
+    <string name="account_delete_account">Eliminar cuenta</string>
+    <string name="profile_usage_data">Enviar datos de uso</string>
+    <string name="profile_usage_data_help">Este ajuste se guarda en este dispositivo. Nuphos para Android todavía no envía datos de uso.</string>
 </resources>

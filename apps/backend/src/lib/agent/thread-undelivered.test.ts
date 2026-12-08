@@ -76,8 +76,14 @@ useDb({
     collection: () => ({
       updateOne: async (
         _filter: unknown,
-        update: { $push?: { inputRequests?: { $each: [] }; waitingAnswers?: never } },
+        update: {
+          $push?: { inputRequests?: { $each: [] }; waitingAnswers?: never }
+          $set?: unknown
+        },
       ) => {
+        // A release of a claimed answer finds nothing claimed here.
+        if (update.$set) return { matchedCount: 0, modifiedCount: 0 }
+
         reopened.push(...(update.$push?.inputRequests?.$each ?? []))
         if (update.$push?.waitingAnswers) waiting.push(update.$push.waitingAnswers)
 

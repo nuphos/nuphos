@@ -53,11 +53,12 @@ function open(options: { isMember?: () => Promise<boolean>; clock?: { at: number
       conversation: Partial<ChangedConversation>,
       updatedFields: Partial<AgentConversation>,
       chats: ChangedConversation[] = [],
+      removedFields: string[] = [],
     ) =>
       relay(
         {
           fullDocument: { sessionId: 's', userId: 'owner', teamId: TEAM, ...conversation },
-          updateDescription: { updatedFields },
+          updateDescription: { updatedFields, removedFields },
         } as unknown as ChangeStreamDocument<AgentConversation>,
         (changed) => listener?.(changed),
         () => Promise.resolve(chats),
@@ -67,6 +68,7 @@ function open(options: { isMember?: () => Promise<boolean>; clock?: { at: number
       [...text.matchAll(/^data: (.+)$/gm)].map(
         (match) => JSON.parse(match[1]!).sessionId as string,
       ),
+    photoChanges: () => (text.match(/"groupPhotoChanged":true/g) ?? []).length,
     ended: () => done,
     unsubscribed: () => unsubscribed,
     close: async () => {
@@ -156,6 +158,19 @@ describe('conversation changes, as one member hears them', () => {
     await stream.settle()
     expect(stream.heard()).toEqual([])
     expect(stream.ended()).toBe(true)
+  })
+
+  test('photo upload and removal notify only the owner and members of the photo change', async () => {
+    const stream = open()
+    const group = { kind: 'channel' as const, participantIds: [VIEWER] }
+
+    stream.update(group, { groupPhoto: 'image' })
+    stream.update(group, {}, [], ['groupPhoto'])
+    stream.update({ ...group, participantIds: [] }, { groupPhoto: 'another image' })
+    stream.update({ ...group, userId: VIEWER, participantIds: [] }, { groupPhoto: 'own photo' })
+    await stream.settle()
+    expect(stream.photoChanges()).toBe(3)
+    await stream.close()
   })
 
   describe("a Bot's name and face, shown in every chat it is in (#3933)", () => {

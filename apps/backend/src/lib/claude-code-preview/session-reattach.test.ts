@@ -13,6 +13,7 @@ import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { drainAgentProducers } from '@/lib/agent/producer-drain'
+import { runtimeRestarted } from '@/lib/agent/undelivered-send'
 import * as lifecycle from '@/lib/lifecycle'
 import { replicaId } from '@/lib/redis'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -27,6 +28,7 @@ let attachment: { openabSessionId: string; runtimeUrl: string; forceNew?: boolea
 
 let attachmentError: Error | null = null
 let attachmentErrorOnce = false
+let archived = false
 let workLost: string | null = null
 const handoffs = new Map<string, string>()
 // Holder keys; a missing one has lapsed (or was never written).
@@ -68,6 +70,7 @@ useRedis({
 })
 
 useAgentDb({
+  isConversationArchived: () => Promise.resolve(archived),
   getConversationPreviewAttachment: async () => {
     const failure = attachmentError
 
@@ -85,9 +88,16 @@ function fakeClient(name: string, alive = true) {
   const closed = new Set<() => void>()
   const updates = new Set<(update: OpenAbSessionUpdate) => void>()
   const loads: unknown[][] = []
+  const closes: string[] = []
   const client = {
     name,
     loads,
+    closes,
+    closeSession: async (sessionId: string) => {
+      closes.push(sessionId)
+
+      return {}
+    },
     emit: (update: OpenAbSessionUpdate) => {
       for (const handler of [...updates]) handler(update)
     },
@@ -129,6 +139,7 @@ beforeEach(() => {
   renewed.length = 0
   attachmentError = null
   attachmentErrorOnce = false
+  archived = false
   attachment = { openabSessionId: 'sess-1', runtimeUrl: endpoint.url }
   session = {
     teamId: 'team',
@@ -298,6 +309,40 @@ test('leaves a session alone once its attachment moved elsewhere', async () => {
   expect(session.client).toBe(lost)
 })
 
+// #5002: an archived conversation is not resumed on every reconnect, and its session goes
+// through the same release as the sweep's. The close here rides the transport that was just
+// lost, so it is best-effort: this fake is alive, a real one is not.
+test('does not resume an archived conversation, and releases its session', async () => {
+  acquire = spyOn(registry, 'acquire').mockResolvedValue(fakeClient('replacement'))
+  archived = true
+  let released = false
+
+  session.stopObserving = () => {
+    released = true
+  }
+  const lost = session.client as ReturnType<typeof fakeClient>
+
+  expect(await reattachAfterTransportLoss(session, lost, [0], instant)).toBe(false)
+  expect(acquire).not.toHaveBeenCalled()
+  expect(session.client).toBe(lost)
+  expect(released).toBe(true)
+  expect(sessionsByConversation.has('team:conv')).toBe(false)
+  expect(lost.closes).toEqual(['sess-1'])
+  expect(workLost).toBeNull()
+})
+
+test('resumes an archived conversation that is still working, such as a turn that archived it', async () => {
+  const replacement = fakeClient('replacement')
+
+  acquire = spyOn(registry, 'acquire').mockResolvedValue(replacement)
+  archived = true
+  session.activeTurn = { cancelled: false }
+
+  expect(await reattachAfterTransportLoss(session, session.client, [0], instant)).toBe(true)
+  expect(session.client).toBe(replacement)
+  expect(sessionsByConversation.get('team:conv')).toBe(session)
+})
+
 // #2360: replicas that served the conversation earlier still hold it. Only the
 // one that took it last gets it back; another would take its output away and
 // keep a turn of its own open that nothing ever ends.
@@ -381,8 +426,33 @@ test('a runtime that stays unreachable is reported as lost contact, not certain 
   // that watched this is not the one the next prompt lands on.
   acquire = spyOn(registry, 'acquire').mockRejectedValue(new Error('Failed to connect'))
 
-  expect(await reattachAfterTransportLoss(session, session.client, [0, 0], instant)).toBe(false)
+  await expect(
+    reattachAfterTransportLoss(session, session.client, [0, 0], instant),
+  ).rejects.toThrow('Failed to connect')
   expect(workLost).toBe('unreachable')
+})
+
+// A child Task whose runtime never got back on stopped in silence: the lost-turn
+// check read the give-up as "superseded", so its delegating parent never heard.
+test('a turn whose reattach gives up counts as cut off', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+
+  acquire = spyOn(registry, 'acquire').mockRejectedValue(new Error('Failed to connect'))
+  session.reattached = reattachAfterTransportLoss(session, session.client, [0, 0], instant)
+
+  try {
+    expect(await runtimeRestarted({ teamId: 'team', targetSessionId: 'conv' })).toBe(true)
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test('a turn whose session another holder took is not counted as cut off', async () => {
+  acquire = spyOn(registry, 'acquire').mockResolvedValue(fakeClient('replacement'))
+  attachment = { openabSessionId: 'sess-2', runtimeUrl: endpoint.url }
+  session.reattached = reattachAfterTransportLoss(session, session.client, [0], instant)
+
+  expect(await runtimeRestarted({ teamId: 'team', targetSessionId: 'conv' })).toBe(false)
 })
 
 test('a blip the next attempt recovers from reports nothing', async () => {
@@ -422,9 +492,9 @@ test('an offline computer logs no error per retry, and one warning when reattach
   }
 
   try {
-    expect(await reattachAfterTransportLoss(session, session.client, [0, 0, 0], instant)).toBe(
-      false,
-    )
+    await expect(
+      reattachAfterTransportLoss(session, session.client, [0, 0, 0], instant),
+    ).rejects.toThrow('offline')
     expect(acquire).toHaveBeenCalledTimes(3)
     expect(error).not.toHaveBeenCalled()
     // Which computer it was, so a log tells an offline one from a wrong presence.

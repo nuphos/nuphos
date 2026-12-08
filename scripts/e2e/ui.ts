@@ -7,7 +7,7 @@ import type { Locator, Page } from 'playwright-core'
 
 export type Scenario = {
   name: string
-  /** `desktop` is given by the main suite (run.ts) alone. */
+  /** `desktop` is given by the main scenarios (chain.ts) alone. */
   run: (page: Page, stack: Stack, desktop?: Desktop) => Promise<void>
   /** A backend failure this scenario alone is known to cause. */
   expected?: RegExp
@@ -49,6 +49,10 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
   // The menu opens upward, so a computer that joins while it is open slides another row under
   // the pointer and opens that row's submenu instead: hover again until the menu takes the key.
   await until(`${row}'s runtime to take the key`, async () => {
+    // A submenu the pointer opened shields the rest of the menu from the pointer, and hover()
+    // waits for the row rather than moving the pointer. Moving onto the row anyway closes that
+    // submenu and lifts the shield, while the pointer stays on the menu (#5902).
+    await trigger.hover({ force: true })
     await trigger.hover()
     await runtime.press('Enter', { timeout: 2_000 })
     await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
@@ -116,6 +120,13 @@ export async function openBotTask(page: Page) {
 export async function newTask(page: Page) {
   await page.getByRole('tab', { name: 'Tasks' }).click()
   await page.getByRole('button', { name: 'New task', exact: true }).click()
+  // Until the Bot chat left behind is gone, its details' controls show beside the new Task's.
+  await page.getByRole('complementary', { name: 'Bot details' }).waitFor({ state: 'hidden' })
+}
+
+/** Opens a sidebar row by its title: a long title's text box runs on under the row's menu. */
+export async function openRow(page: Page, title: string) {
+  await page.locator('[data-sidebar-row]').filter({ hasText: title }).first().click()
 }
 
 /** The team's Computers page, through ⌘K. */
@@ -124,6 +135,8 @@ export async function openComputers(page: Page) {
     .getByRole('button', { name: /^Search/ })
     .first()
     .click()
-  await page.keyboard.type('Computers')
+  // fill waits for the field: the dialog opens a frame after the click, and keys typed before
+  // that are lost (#4394).
+  await page.getByRole('combobox', { name: 'Search Bots and tasks' }).fill('Computers')
   await page.getByRole('option', { name: 'Computers' }).first().click()
 }

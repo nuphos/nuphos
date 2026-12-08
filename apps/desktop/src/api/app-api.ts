@@ -5,13 +5,13 @@ import type {
   AgentFocusSessionPayload,
   AppOpenDeepLinkPayload,
   LocalSessionSource,
+  MacPermission,
   PastedAttachmentPayload,
 } from './app-types.ts'
 import type { SkillScope } from './plan-types.ts'
 import type { Diagram } from '../architecture/schema.ts'
 import type { DashboardViewRange } from '../dashboards/schema'
 import type { DesignOp, DesignPage } from '../design/schema.ts'
-import type { ConnectAgentLink } from '../lib/connectAgentLink.ts'
 import type {
   ChangelogState,
   PersonalCredentialDeepLinkPayload,
@@ -23,6 +23,12 @@ import type {
 export const appApi = {
   authUpdateProfile: (input: { name: string; username: string; avatarURL: string }) =>
     window.api.authUpdateProfile(input),
+  authAIConsent: () => window.api.authAIConsent(),
+  authSetAIConsent: (accepted: boolean) => window.api.authSetAIConsent(accepted),
+  appRequestNotifications: () => window.api.appRequestNotifications(),
+  appOpenNotificationSettings: () => window.api.appOpenNotificationSettings(),
+  appMacPermissions: () => window.api.appMacPermissions(),
+  appAskMacPermission: (permission: MacPermission) => window.api.appAskMacPermission(permission),
   atlasListPersonalCredentials: () => window.api.atlasListPersonalCredentials(),
   atlasStartPersonalCredential: (provider: PersonalCredentialProvider, teamId?: string) =>
     window.api.atlasStartPersonalCredential(provider, teamId),
@@ -70,6 +76,7 @@ export const appApi = {
   appSetNativeTheme: (source: 'system' | 'light' | 'dark') => window.api.appSetNativeTheme(source),
   appGetAppIcon: () => window.api.appGetAppIcon(),
   appSetAppIcon: (icon: string) => window.api.appSetAppIcon(icon),
+  appSetDockBadge: (count: number) => window.api.appSetDockBadge(count),
   appGetLoginItem: () => window.api.appGetLoginItem(),
   appSetLoginItem: (openAtLogin: boolean) => window.api.appSetLoginItem(openAtLogin),
   onNativeThemeUpdated: (cb: (payload: { shouldUseDarkColors: boolean }) => void) =>
@@ -86,8 +93,8 @@ export const appApi = {
     window.api.onAgentChatDeepLink(cb),
   onAppOpenDeepLink: (cb: (payload: AppOpenDeepLinkPayload) => void) =>
     window.api.onAppOpenDeepLink(cb),
-  onConnectAgentDeepLink: (cb: (payload: ConnectAgentLink) => void) =>
-    window.api.onConnectAgentDeepLink(cb),
+  onBotTemplateDeepLink: (cb: (payload: { id: string; version: string }) => void) =>
+    window.api.onBotTemplateDeepLink(cb),
   onConnectorStaleDeepLink: (cb: (payload: { name: string }) => void) =>
     window.api.onConnectorStaleDeepLink(cb),
   onWebUrlDeepLink: (cb: (url: string) => void) => window.api.onWebUrlDeepLink(cb),
@@ -128,6 +135,8 @@ export const appApi = {
   designsGet: (teamId: string, designId: string) => window.api.designsGet(teamId, designId),
   designsCreate: (teamId: string, input: { name?: string; pages?: DesignPage[] }) =>
     window.api.designsCreate(teamId, input),
+  boardsCreate: (teamId: string, input: { title: string; html: string }) =>
+    window.api.boardsCreate(teamId, input),
   designsReplace: (
     teamId: string,
     designId: string,

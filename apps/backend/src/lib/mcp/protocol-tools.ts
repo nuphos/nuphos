@@ -92,9 +92,9 @@ export const TOOL_DEFINITIONS = [
         webhook_id: {
           type: 'string',
           description:
-            "Send a NEW session's events only to this enabled team webhook (an id from " +
-            'nuphos_webhooks), instead of to every endpoint of the team. Its Tasks keep ' +
-            'the usual delivery; their events name it as parent_session_id.',
+            "Send a NEW session's events, and its Tasks' events, to this enabled team " +
+            'webhook (an id from nuphos_webhooks). Sessions started without one send no ' +
+            'webhook events. Task events name their parent as parent_session_id.',
         },
         request_id: {
           type: 'string',
@@ -120,7 +120,7 @@ export const TOOL_DEFINITIONS = [
     name: 'nuphos_check',
     description:
       'See where a session stands. status is "running" (with in_progress, what ' +
-      'the turn has done so far), "waiting_for_input" (it stopped on the questions ' +
+      'the turn has done so far; held when it waits out a usage limit), "waiting_for_input" (it stopped on the questions ' +
       'or tool calls awaiting your approval, category tool_authorization, in ' +
       'requests; answer one with nuphos_ask request_id), "completed" (with the ' +
       'answer) or "failed". Use this after nuphos_ask times out, to follow a ' +

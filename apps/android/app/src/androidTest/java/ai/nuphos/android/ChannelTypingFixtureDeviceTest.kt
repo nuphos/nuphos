@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -19,6 +20,16 @@ import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chats.ChannelScreen
+import ai.nuphos.android.ui.chats.TypingSlot
+import ai.nuphos.android.model.ChannelAgent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.runBlocking
 import ai.nuphos.android.ui.theme.NuphosTheme
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -48,6 +59,8 @@ class ChannelTypingFixtureDeviceTest {
     @Volatile private var messages = 1
     @Volatile private var running = false
     @Volatile private var answering = "chat-a"
+    /** Extra fields of the agent's runtime state, as its running tools or a pending request. */
+    @Volatile private var step = ""
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
     private lateinit var tokens: TokenStore
@@ -64,7 +77,7 @@ class ChannelTypingFixtureDeviceTest {
     }
     /** The agent is asked directly, so being past the first page of the agent list makes no difference. */
     private fun agent(): String {
-        val run = if (running) ""","activeRun":{"streamId":"run-1"},"runtimeState":{"state":"active","schemaVersion":2,"phase":"working","channelIds":["$answering"]}""" else ""
+        val run = if (running) ""","activeRun":{"streamId":"run-1"},"runtimeState":{"state":"active","schemaVersion":2,"phase":"working","channelIds":["$answering"]$step}""" else ""
         return """{"sessionId":"agent-ops","title":"Release ops","isOwner":true,"messages":[]$run}"""
     }
 
@@ -120,15 +133,23 @@ class ChannelTypingFixtureDeviceTest {
 
     private fun render() {
         compose.setContent {
-            NuphosTheme {
+            NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    ChannelScreen("chat-a", onBack = { fail("The chat closed itself") })
+                    ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
                 }
             }
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Post 1").fetchSemanticsNodes().isNotEmpty() }
     }
-    private val dots = hasContentDescription("Release ops is typing")
+    private val dark = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true"
+    /** Evidence for review: the whole chat with the line, in the theme the run asked for. */
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(compose.activity.getExternalFilesDir(null), "$name-${if (dark) "dark" else "light"}.png").outputStream()
+            .use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private val dots = hasContentDescription("Release ops is thinking")
     private fun showing() = compose.onAllNodes(dots).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun dotsFollowATurnThatStartsWhileTheChatIsOpen() {
@@ -140,6 +161,58 @@ class ChannelTypingFixtureDeviceTest {
         messages = 2
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Post 2").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(showing())
+    }
+
+    @Test fun theLineSaysTheRunningStepAndHoldsItThroughSilentOnes() {
+        running = true
+        render()
+        compose.waitUntil(8_000) { showing() }
+        compose.onNode(dots).assertTextEquals("Thinking…")
+        step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the  release\nnotes"}]"""
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Drafting the release notes").fetchSemanticsNodes().isNotEmpty() }
+        capture("channel-work-line")
+        // A step that describes nothing leaves the last words standing.
+        step = ""","tools":[{"id":"t1","status":"completed","description":"Drafting the release notes"},{"id":"t2","status":"running","title":"Bash"}]"""
+        val checked = checks.get()
+        compose.waitUntil(8_000) { checks.get() > checked + 1 }
+        compose.waitForIdle()
+        compose.onNode(dots).assertTextEquals("Drafting the release notes")
+        // A turn held on a question runs no step: its card answers, and the line goes.
+        step = ""","requests":[{"id":"q1","kind":"question"}]"""
+        compose.waitUntil(8_000) { !showing() }
+    }
+
+    /**
+     * The chat polls on the composition's clock and sees a turn end and the next begin seconds apart, so
+     * the line alone is set here: its agents change while the paused clock holds its exit where it is.
+     */
+    @Test fun aTurnThatStartsWhileTheLineLeavesBeginsWithoutTheLastTurnsWords() {
+        running = true
+        step = ""","tools":[{"id":"t1","status":"running","description":"Drafting the release notes"}]"""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        val agent = ChannelAgent("agent-ops", "Release ops")
+        val agents = mutableStateOf(listOf(agent))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store) {
+                    Surface(Modifier.fillMaxWidth()) { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { TypingSlot(agents.value) } }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNode(dots).assertTextEquals("Drafting the release notes")
+        // The turn ends, and the line starts to leave: a few frames in, it is still there.
+        inst.runOnMainSync { agents.value = emptyList() }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        assertTrue(showing())
+        // The next turn starts before the line has gone, and has said nothing yet.
+        step = ""
+        runBlocking { store.loadAgentTurns(listOf("agent-ops")) }
+        inst.runOnMainSync { agents.value = listOf(agent) }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNode(dots).assertTextEquals("Thinking…")
+        capture("channel-line-next-turn")
     }
 
     @Test fun theReplyArrivesAsTheDotsEndNeverAfter() {

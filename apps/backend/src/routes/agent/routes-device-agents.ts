@@ -20,17 +20,20 @@ import {
   renameDeviceAgent,
 } from '@/lib/agent/devices/agent-registry-store'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
+import { tooOldFor } from '@/lib/agent/devices/local-runtime/first-host-version'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { AppError } from '@/lib/errors'
 import { isTeamIdShape } from '@/lib/team-id'
 import { zv } from '@/lib/validate'
 
+import { existingAgent, ownPendingAgent } from './device-agent-host'
+import { vaultTokenDeps, vaultTokenRoutes } from './routes-device-vault-tokens'
 import { readTeamIdCandidate } from './team-scope'
 
+import type { HostDevice } from './device-agent-host'
+import type { VaultTokenDeps } from './routes-device-vault-tokens'
 import type { DeviceAccessLevel } from '@/lib/agent/devices/box-access'
-import type { LocalRuntimePresence } from '@/lib/agent/devices/local-runtime/presence'
 import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
-import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
@@ -60,37 +63,7 @@ export type DeviceAgentRouteDeps = {
   forgetAddition: typeof forgetAgentAddition
   recordRemoval: typeof recordAgentRemoval
   settle: typeof settleIfConnected
-}
-
-type HostDevice = {
-  target: { userId: string; actorId: string; deviceId: string; teamId: string }
-  device: AgentDevice
-  presence: LocalRuntimePresence
-}
-
-/** An agent the host already has, signed in or still pending. */
-function existingAgent({ device, presence }: HostDevice, instanceId: string): boolean {
-  return (
-    device.agents?.some((agent) => agent.instanceId === instanceId) === true ||
-    presence.status?.instances?.some((instance) => instance.instanceId === instanceId) === true
-  )
-}
-
-/** The caller added this agent and it never signed in, so cancelling its setup may remove it. */
-function ownPendingAgent({ device, presence, target }: HostDevice, instanceId: string): boolean {
-  const reported = presence.status?.instances?.find(
-    (instance) => instance.instanceId === instanceId,
-  )
-
-  return (
-    device.addedAgents?.some(
-      (entry) => entry.instanceId === instanceId && entry.userId === target.actorId,
-    ) === true &&
-    !device.agents?.some((agent) => agent.instanceId === instanceId) &&
-    // An older host reports no state, so only a reported pending one counts.
-    (!reported || reported.state === 'pending')
-  )
-}
+} & VaultTokenDeps
 
 const isNotFound = (error: unknown) =>
   error instanceof Error && 'status' in error && error.status === 404
@@ -102,6 +75,7 @@ export function createDeviceAgentRoutes(
     getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
     createInstance: createLocalAgentInstance,
     removeInstance: removeLocalAgentInstance,
+    ...vaultTokenDeps,
     forgetAgent: removeDeviceAgent,
     renameAgent: renameDeviceAgent,
     recordAddition: recordAgentAddition,
@@ -160,7 +134,15 @@ export function createDeviceAgentRoutes(
     const body = c.req.valid('json')
     const host = await hostDevice(c, 'manage', body.teamId)
     const { target, device } = host
+
+    if (tooOldFor(host.presence, body.provider))
+      throw new AppError(
+        409,
+        'runtime_outdated',
+        `Nuphos on this computer is too old to add ${runtimeLabel(body.provider)}. Update it there, then try again.`,
+      )
     const { deviceId } = target
+
     const instanceId = body.instanceId ?? randomUUID()
     // The host answers an id it has as a retry, so only a new agent is noted, and before the
     // host makes it: a status report then never lists the agent without its addition.
@@ -281,6 +263,8 @@ export function createDeviceAgentRoutes(
 
     return c.body(null, 204)
   })
+
+  vaultTokenRoutes(routes, { hostDevice, removableBy, ...deps })
 
   return routes
 }

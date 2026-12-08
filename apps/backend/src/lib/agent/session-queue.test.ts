@@ -18,6 +18,7 @@ import { acceptAgentRun } from '@/routes/agent/turn-start-frame'
 
 import { startConversationTurn } from './conversation-turn'
 import { systemSender } from './message-metadata'
+import { reorderPendingUserMessages } from './pending-reorder'
 import { startQueuedTurn } from './queued-turn'
 import {
   buildPendingUserMessage,
@@ -33,6 +34,7 @@ import {
   queueHead,
   takeTurnQueue,
   requeuePendingAtHead,
+  takeLaunched,
   takePendingUserMessages,
 } from './pending-queue'
 import {
@@ -172,8 +174,10 @@ beforeEach(() => {
 
       return { status: 'completed' }
     },
+    // A turn that runs to its end takes the send it was launched with.
     launchQueuedChatTurn: async (_conversation, item) => {
       launched.push(item)
+      await takeLaunched(OWNER, SESSION, item)
     },
   })
 })
@@ -316,6 +320,9 @@ test("the user's own queued message refused for usage goes back held", async () 
     queued: human('limited'),
     endpoint: {},
   } as Parameters<typeof requeueUnsent>[0]
+
+  // Launched from the queue, it waits there while its turn starts.
+  await queue(turn.queued!)
   const outOfUsage = new OpenAbRpcError(
     "**Internal Error** (code: -32603)\nInternal error: You've hit your session limit · resets 8:10am (UTC)",
     -32603,
@@ -323,6 +330,107 @@ test("the user's own queued message refused for usage goes back held", async () 
 
   await requeueUnsent(turn, [], [], false, outOfUsage)
   expect((await listPendingUserMessages(OWNER, SESSION))[0]?.usageHold).toEqual({})
+})
+
+test('a queued send stays listed, with its hold, while its turn starts', async () => {
+  const until = new Date(Date.now() + 3_600_000).toISOString()
+  let during: PendingUserMessage[] = []
+
+  await queue({ ...human('held'), attempts: 1, usageHold: { until } })
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {},
+    runAgentForTrigger: async () => ({ status: 'completed' }),
+    launchQueuedChatTurn: async () => {
+      during = await listPendingUserMessages(OWNER, SESSION)
+    },
+  })
+  await startQueuedTurn(OWNER, SESSION)
+
+  expect(during.map((message) => message.renderedText)).toEqual(['held'])
+  expect(during[0]?.usageHold).toEqual({ until })
+})
+
+test('a send taken back while its turn starts is not put back when the runtime refuses it', async () => {
+  const send = human('taken back')
+
+  await queue(send)
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {},
+    runAgentForTrigger: async () => ({ status: 'completed' }),
+    launchQueuedChatTurn: async () => {
+      // The sender takes it back while it starts; the DELETE finds it.
+      expect(await removePendingUserMessage(OWNER, SESSION, send.id)).toBe(true)
+      throw refusal('Running tools…')
+    },
+  })
+  await startQueuedTurn(OWNER, SESSION)
+
+  expect(await waiting()).toEqual([])
+})
+
+test('a refused send that still waits is counted where it is, ahead of what queued behind it', async () => {
+  const send = human('refused')
+
+  await queue(send)
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {},
+    runAgentForTrigger: async () => ({ status: 'completed' }),
+    launchQueuedChatTurn: async () => {
+      await enqueuePendingUserMessage(OWNER, SESSION, agent('behind'))
+      throw refusal('Running tools…')
+    },
+  })
+  await startQueuedTurn(OWNER, SESSION)
+  const queued = await listPendingUserMessages(OWNER, SESSION)
+
+  expect(queued.map((message) => message.renderedText)).toEqual(['refused', 'behind'])
+  expect(queued[0]?.attempts).toBe(1)
+})
+
+test("a queued send's agent out of usage after it was taken back does not bring it back", async () => {
+  const { requeueUnsent } = await import('@/routes/agent/chat-preview-run')
+  const send = human('taken back')
+  const turn = {
+    userId: OWNER,
+    teamId: 'team',
+    sessionId: SESSION,
+    queued: send,
+    endpoint: {},
+  } as Parameters<typeof requeueUnsent>[0]
+
+  await queue(send, agent('behind'))
+  await removePendingUserMessage(OWNER, SESSION, send.id)
+  await requeueUnsent(
+    turn,
+    [],
+    [],
+    false,
+    new OpenAbRpcError(
+      "Internal error: You've hit your weekly limit · resets Nov 25, 3am (UTC)",
+      -32603,
+    ),
+  )
+
+  expect(await waiting()).toEqual(['behind'])
+})
+
+test('a turn that ends takes the send it ran, but not the one it put back counted', async () => {
+  const send = human('ran')
+
+  await queue(send, agent('behind'))
+  await takeLaunched(OWNER, SESSION, send)
+  expect(await waiting()).toEqual(['behind'])
+
+  await queue(send)
+  await requeueTurnQueue(OWNER, SESSION, [], send, undefined, true)
+  await takeLaunched(OWNER, SESSION, send)
+  expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => [m.id, m.attempts])).toEqual([
+    [send.id, 1],
+    [expect.any(String), undefined],
+  ])
 })
 
 test('a head stored before refusedAt still waits out its own releases', () => {
@@ -451,6 +559,29 @@ test('a send whose agent cannot run it is kept with the reason instead of retrie
   expect(await waiting()).toEqual(['next'])
   expect(JSON.stringify(kept[0]?.messages[1]?.parts)).toContain('Its agent was deleted.')
 })
+
+// Each answers 409, as a busy runtime does, but only a person ends them, not time.
+for (const failure of [
+  new AppError(409, 'runtime_login_required', 'Sign in to Claude Code on that computer.'),
+  new AppError(409, 'runtime_not_installed', 'Claude Code 1.0.0 is too old to run here.'),
+  new AppError(409, 'runtime_disabled', 'This conversation’s agent is disabled.'),
+  new AppError(409, 'claude_code_setup_required', 'Add a runtime on the Runtimes page.'),
+]) {
+  test(`a send refused with "${failure.message}" is kept with the reason, not retried`, async () => {
+    installTurnRunner({
+      hasActiveAgentRunForSession: async () => false,
+      claimAgentRunForSession: async () => () => {},
+      launchQueuedChatTurn: async () => {
+        throw failure
+      },
+    })
+    await queue(human('refused'), human('next'))
+    await startQueuedTurn(OWNER, SESSION)
+
+    expect(await waiting()).toEqual(['next'])
+    expect(JSON.stringify(kept[0]?.messages[1]?.parts)).toContain(failure.message)
+  })
+}
 
 for (const failure of [
   new Error('Mongo blip'),
@@ -647,10 +778,8 @@ test('two releases racing for one session start its head once', async () => {
   expect(launched.map((item) => item.renderedText)).toEqual(['once'])
 })
 
-test('with Redis, a take removes exactly its own messages and a requeue sets no expiry', async () => {
+test('with Redis, a take removes exactly its own messages', async () => {
   const list: string[] = []
-  const expiries: number[] = []
-  let ttl = 600
   const client = {
     lrange: async () => [...list],
     lrem: async (_key: string, _count: number, value: string) => {
@@ -661,21 +790,6 @@ test('with Redis, a take removes exactly its own messages and a requeue sets no 
 
       return 1
     },
-    multi: () => {
-      const write = {
-        lpush: (_key: string, ...values: string[]) => {
-          list.unshift(...values)
-
-          return write
-        },
-        sadd: () => write,
-        exec: async () => [],
-      }
-
-      return write
-    },
-    ttl: async () => ttl,
-    expire: async (_key: string, seconds: number) => expiries.push(seconds),
   }
   const enabled = config.redis.enabled
 
@@ -692,15 +806,6 @@ test('with Redis, a take removes exactly its own messages and a requeue sets no 
     expect(list.map((raw) => (JSON.parse(raw) as PendingUserMessage).id)).toEqual(['victim'])
     // A second take of the same message finds nothing.
     expect(await takePendingUserMessages(OWNER, SESSION, [attacker])).toEqual([])
-    await requeuePendingAtHead(OWNER, SESSION, [attacker])
-    expect(list.map((raw) => (JSON.parse(raw) as PendingUserMessage).id)).toEqual([
-      'x|victim|',
-      'victim',
-    ])
-    list.length = 0
-    ttl = -2
-    await requeuePendingAtHead(OWNER, SESSION, [attacker])
-    expect(expiries).toEqual([])
   } finally {
     fakeRedis = null
     config.redis.enabled = enabled
@@ -867,6 +972,121 @@ test('with Redis, the backstop finds a waiting queue without scanning the keyspa
 
 // Lua and MULTI need a real Redis; CI sets TEST_REDIS_URL.
 const realRedis = process.env.TEST_REDIS_URL ? new Redis(process.env.TEST_REDIS_URL) : null
+
+test.skipIf(!realRedis)(
+  'with Redis, a refused send is counted in place, one taken back stays gone, and a turn takes only what it ran',
+  async () => {
+    const client = realRedis!
+    const session = 'redis-requeue'
+    const key = `atlas:agentrun-pending:${OWNER}:${session}`
+    const stored = async () =>
+      (await listPendingUserMessages(OWNER, session)).map((m) => [m.renderedText, m.attempts])
+    const launch = async () => {
+      const [head] = await listPendingUserMessages(OWNER, session)
+
+      return { ...head!, chat: head!.chat! }
+    }
+    const enabled = config.redis.enabled
+
+    fakeRedis = client
+    config.redis.enabled = true
+    installQueuedTurnStarter(async () => {})
+    try {
+      // A take removes exactly its own message.
+      const victim = { ...human('victim', 'teammate'), id: 'victim' }
+      const attacker = { ...human('mine'), id: 'x|victim|' }
+
+      await enqueuePendingUserMessage(OWNER, session, victim)
+      await enqueuePendingUserMessage(OWNER, session, attacker)
+      expect((await takePendingUserMessages(OWNER, session, [attacker])).map((m) => m.id)).toEqual([
+        'x|victim|',
+      ])
+      expect(await stored()).toEqual([['victim', undefined]])
+      await client.del(key)
+
+      await enqueuePendingUserMessage(OWNER, session, human('sent'))
+      await enqueuePendingUserMessage(OWNER, session, human('behind'))
+      const sent = await launch()
+
+      // Refused while still listed: counted in place, ahead of what waited behind it.
+      await requeueTurnQueue(OWNER, session, [], sent, undefined, true)
+      expect(await stored()).toEqual([
+        ['sent', 1],
+        ['behind', undefined],
+      ])
+      // The refused turn's end leaves the counted copy; the retry's end takes it.
+      await takeLaunched(OWNER, session, sent)
+      expect(await stored()).toEqual([
+        ['sent', 1],
+        ['behind', undefined],
+      ])
+      await takeLaunched(OWNER, session, await launch())
+      expect(await stored()).toEqual([['behind', undefined]])
+
+      // Taken back while it started, then refused: not put back.
+      const head = await launch()
+
+      await takePendingUserMessages(OWNER, session, [head])
+      await requeueTurnQueue(OWNER, session, [], head, undefined, true)
+      expect(await stored()).toEqual([])
+
+      // A requeue sets no expiry.
+      await requeuePendingAtHead(OWNER, session, [human('alone')])
+      expect(await client.ttl(key)).toBe(-1)
+    } finally {
+      installQueuedTurnStarter(startQueuedTurn)
+      fakeRedis = null
+      config.redis.enabled = enabled
+      await client.del(key)
+      await client.srem(QUEUED_SESSIONS_KEY, `${OWNER}:${session}`)
+    }
+  },
+)
+
+test.skipIf(!realRedis)(
+  'with Redis, a reorder swaps places in one step, and a take racing it loses nothing',
+  async () => {
+    const client = realRedis!
+    const session = 'redis-reorder'
+    const key = `atlas:agentrun-pending:${OWNER}:${session}`
+    const stored = async () =>
+      (await listPendingUserMessages(OWNER, session)).map((m) => m.renderedText)
+    const enabled = config.redis.enabled
+
+    fakeRedis = client
+    config.redis.enabled = true
+    try {
+      const [a1, b, a2, a3] = [human('a1'), human('b', 'teammate'), human('a2'), human('a3')]
+
+      for (const message of [a1, b, a2, a3])
+        await enqueuePendingUserMessage(OWNER, session, message)
+      expect(await reorderPendingUserMessages(OWNER, session, [a3.id, a1.id])).toBe(true)
+      expect(await stored()).toEqual(['a3', 'b', 'a2', 'a1'])
+      // Repeated or missing ids change nothing.
+      expect(await reorderPendingUserMessages(OWNER, session, [a1.id, a1.id])).toBe(false)
+      expect(await reorderPendingUserMessages(OWNER, session, ['gone', a1.id])).toBe(false)
+      expect(await stored()).toEqual(['a3', 'b', 'a2', 'a1'])
+
+      // A take and a reorder at once: each message is either taken or still waits, once.
+      const [taken] = await Promise.all([
+        takePendingUserMessages(OWNER, session, [a3]),
+        reorderPendingUserMessages(OWNER, session, [a1.id, a2.id, a3.id]),
+      ])
+
+      expect(taken.map((m) => m.id)).toEqual([a3.id])
+      expect((await stored()).sort((a, b) => a.localeCompare(b))).toEqual(['a1', 'a2', 'b'])
+      // A launched head is taken by its own value after a reorder moved it.
+      expect(await reorderPendingUserMessages(OWNER, session, [a2.id, a1.id])).toBe(true)
+      await takeLaunched(OWNER, session, a1)
+      expect((await stored()).sort((a, b) => a.localeCompare(b))).toEqual(['a2', 'b'])
+    } finally {
+      fakeRedis = null
+      config.redis.enabled = enabled
+      await client.del(key)
+      await client.srem(QUEUED_SESSIONS_KEY, `${OWNER}:${session}`)
+    }
+  },
+)
 
 test.skipIf(!realRedis)(
   'a queue and its index entry are stored in one write, so nothing between them can hide the queue',

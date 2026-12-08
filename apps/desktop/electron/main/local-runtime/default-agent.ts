@@ -1,27 +1,35 @@
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
-import {
-  ANTIGRAVITY_SIGN_OUT,
-  credentialsLeft,
-  deleteDefaultCredentials,
-} from './agent-credentials.ts'
+import { credentialsLeft, deleteDefaultCredentials } from './agent-credentials.ts'
 import { deleteDefaultLogin } from './agent-home.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { agentHomeName } from './providers.ts'
+import { writeVaultRef } from './vault-token.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
-import type { LocalRuntimeControllerDeps } from './controller-types.ts'
+import type { Agent, LocalRuntimeControllerDeps } from './controller-types.ts'
 
 /** Checks the computer's own agent of a provider again; `restart` also restarts it. */
-export type RefreshDefault = (provider: LocalAgentProvider, restart: boolean) => Promise<unknown>
-/** Stops the computer's own agent of a provider until the next refresh starts it. */
-export type StopDefault = (provider: LocalAgentProvider) => Promise<void>
-export type DefaultAgentControl = { refreshDefault?: RefreshDefault; stopDefault?: StopDefault }
+export type RefreshDefault = (
+  provider: LocalAgentProvider,
+  restart: boolean,
+  signedIn?: boolean,
+) => Promise<unknown>
+/** Runs `work` with the computer's own agent of a provider stopped; the next refresh starts it. */
+export type PauseDefault = <T>(
+  provider: LocalAgentProvider,
+  work: () => Promise<T>,
+) => Promise<T | undefined>
+export type DefaultAgentControl = {
+  refreshDefault?: RefreshDefault
+  pauseDefault?: PauseDefault
+  /** The computer's own agents, whose status a request reads. */
+  agents?: Record<LocalAgentProvider, Agent>
+}
 
-/** A default agent whose login Nuphos may delete: never Antigravity's shared OS sign-in. */
+/** A default agent whose login Nuphos may delete. */
 function deletableProvider(provider: unknown): LocalAgentProvider {
   if (!LOCAL_AGENT_PROVIDERS.includes(provider as LocalAgentProvider))
     throw new Error('Invalid runtime provider')
-  if (provider === 'antigravity') throw new Error(ANTIGRAVITY_SIGN_OUT)
 
   return provider as LocalAgentProvider
 }
@@ -42,6 +50,7 @@ export async function removeDefaultAgent(
   const agent = deletableProvider(provider)
 
   deleteDefaultLogin(agent, userDir(deps.dataDir(), userId), await deps.userEnv())
+  if (agent === 'claude-code') writeVaultRef(userDir(deps.dataDir(), userId), null)
   await refresh(agent, true)
 
   return {}
@@ -57,9 +66,9 @@ async function resetDefaultAgent(
   userId: string,
   provider: unknown,
   refresh: RefreshDefault | undefined,
-  stop: StopDefault | undefined,
+  pause: PauseDefault | undefined,
 ): Promise<unknown> {
-  if (!deps.ownsMachine || !refresh || !stop)
+  if (!deps.ownsMachine || !refresh || !pause)
     throw new Error('Only a computer from Nuphos resets its default runtimes')
   const agent = deletableProvider(provider)
   const env = await deps.userEnv()
@@ -68,9 +77,11 @@ async function resetDefaultAgent(
     prepareHomeFor(deps, agent, userId, env) ??
     userDir(deps.dataDir(), userId, agentHomeName(agent))
 
-  await stop(agent)
-  deleteDefaultCredentials(agent, home, env)
-  const left = await credentialsLeft(agent, home, deps)
+  const left = await pause(agent, async () => {
+    deleteDefaultCredentials(agent, home, env)
+
+    return credentialsLeft(agent, home, deps)
+  })
 
   await refresh(agent, false)
   if (left) throw left
@@ -83,7 +94,7 @@ async function resetDefaultAgent(
 async function commitDefaultAgent(provider: unknown, refresh: RefreshDefault | undefined) {
   if (!LOCAL_AGENT_PROVIDERS.includes(provider as LocalAgentProvider))
     throw new Error('Invalid runtime provider')
-  await refresh?.(provider as LocalAgentProvider, false)
+  await refresh?.(provider as LocalAgentProvider, false, true)
 
   return {}
 }
@@ -94,10 +105,12 @@ export function defaultAgentRequest(
   userId: string,
   method: 'remove' | 'commit' | 'reset',
   provider: unknown,
-  { refreshDefault, stopDefault }: DefaultAgentControl,
+  control: DefaultAgentControl,
 ): Promise<unknown> {
+  const { refreshDefault, pauseDefault } = control
+
   if (method === 'reset')
-    return resetDefaultAgent(deps, userId, provider, refreshDefault, stopDefault)
+    return resetDefaultAgent(deps, userId, provider, refreshDefault, pauseDefault)
 
   return method === 'remove'
     ? removeDefaultAgent(deps, userId, provider, refreshDefault)

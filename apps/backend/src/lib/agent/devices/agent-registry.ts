@@ -139,12 +139,24 @@ export function reportedAgents(status: LocalRuntimeStatus | undefined): Register
 }
 
 /** What a status report changes that is worth writing at once: the agents it registers,
- *  and any agent being added, which streams and its sign-in find while it installs. */
+ *  and any agent being added or installed, which streams and its sign-in find while it installs. */
 export function reportedAgentsKey(status: LocalRuntimeStatus): string {
   return JSON.stringify([
     reportedAgents(status),
+    Object.entries(status.agents).map(([provider, agent]) => [provider, agent?.cli.installing]),
     status.instances?.map((agent) => [agent.instanceId, agent.state, agent.cli.installing]),
   ])
+}
+
+/** The agents a registry write signs out: signed out after it, but not before it. A report
+ *  that could not tell (null) sits between, so true, null, false still counts once. */
+export function signedOutAgents(
+  before: RegisteredAgent[],
+  after: RegisteredAgent[],
+): RegisteredAgent[] {
+  const signedIn = new Set(before.filter((agent) => agent.signedIn !== false).map(registryKey))
+
+  return after.filter((agent) => agent.signedIn === false && signedIn.has(registryKey(agent)))
 }
 
 /** Registered agents get the latest report, but keep their name; an agent seen signed in

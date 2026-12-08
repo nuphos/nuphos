@@ -10,6 +10,7 @@ import {
   localSignIn,
   managesRuntime,
   newAgentAction,
+  ownCliProvider,
   ownSignedInCli,
   signedInAs,
   visibleAgent,
@@ -252,6 +253,8 @@ test("a person's own default agent is removable only while its CLI is signed out
     'id-1',
   )
   assert.equal(localRemovalId({ ...computer, kind: 'managed', local: undefined }), undefined)
+  // Antigravity is removed like any other default agent: it keeps its login in its own home.
+  assert.equal(localRemovalId({ ...computer, provider: 'antigravity' }), 'antigravity')
 })
 
 test("a computer's agent goes by the name given to it, else its provider's", () => {
@@ -261,14 +264,16 @@ test("a computer's agent goes by the name given to it, else its provider's", () 
   assert.equal(agentName({ ...agent, local: { ...agent.local!, agentLabel: 'Review' } }), 'Review')
 })
 
-test('every signed-out agent can sign in, by its own CLI or the runtime sign-in', () => {
+test('every signed-out agent can sign in, by the runtime sign-in or Codex’s own CLI', () => {
   const here = { userId: 'owner', deviceId: 'mac' }
   const codex = local('a', 'mac', false)
   const added = { ...codex, local: { ...codex.local!, instanceId: 'x' } }
 
-  // This computer's default Claude Code or Codex agent: its own CLI.
+  // This computer's default Codex agent: its own CLI. Its Claude Code: the runtime sign-in, as on
+  // any other computer, which offers a token from Vault too.
   assert.equal(localSignIn(codex, here), 'codex')
   assert.equal(localSignIn(local('a', 'mac', null), here), 'codex')
+  assert.equal(localSignIn({ ...codex, provider: 'claude-code' }, here), 'runtime')
   // An added agent, or any agent on another computer, has a login of its own that only the
   // runtime sign-in reaches.
   assert.equal(localSignIn(added, here), 'runtime')
@@ -277,10 +282,11 @@ test('every signed-out agent can sign in, by its own CLI or the runtime sign-in'
   // The same machine, signed in here with another account: its agents are not this computer's CLI's.
   assert.equal(localSignIn(codex, { userId: 'other', deviceId: 'mac' }), 'runtime')
   assert.equal(localSignIn({ ...codex, provider: 'grok' }, here), 'runtime')
-  // One whose sign-in ended is renewed only through Nuphos, not by the CLI's own login.
+  // One whose sign-in ended too: the CLI's own login here replaces it, even where this computer
+  // has no runtime sign-in (a path with spaces).
   assert.equal(
     localSignIn({ ...codex, local: { ...codex.local!, signInEnded: true } }, here),
-    'runtime',
+    'codex',
   )
   // Signed in already, or a team runtime: nothing to offer.
   assert.equal(localSignIn(local('a', 'mac', true), here), undefined)
@@ -339,15 +345,15 @@ test('New Agent adds one to a computer that lists no agents yet', () => {
   assert.deepEqual(newAgentAction([], 'claude-code'), { create: true })
 })
 
-test('AGY only offers its existing shared sign-in, never a second account', () => {
-  assert.equal(newAgentAction([], 'antigravity'), null)
+test('AGY adds a second account like any other agent, and signs in a signed-out one first', () => {
   const signedIn = {
     id: 'agy',
     provider: 'antigravity',
     local: { signedIn: true },
   } as RuntimeInstance
 
-  assert.equal(newAgentAction([signedIn], 'antigravity'), null)
+  assert.deepEqual(newAgentAction([], 'antigravity'), { create: true })
+  assert.deepEqual(newAgentAction([signedIn], 'antigravity'), { create: true })
   assert.deepEqual(
     newAgentAction(
       [{ ...signedIn, local: { ...signedIn.local!, signedIn: false } }],
@@ -361,4 +367,21 @@ test('an agent card names who signed its agent in, or says it was the viewer', (
   assert.equal(signedInAs('Alice', 'u1', 'u2'), 'Signed in as Alice')
   assert.equal(signedInAs('Alice', 'u1', 'u1'), 'Signed in as you')
   assert.equal(signedInAs('Alice', 'u1', undefined), 'Signed in as Alice')
+})
+
+test('each Claude Code, Codex or OpenCode on this computer, an added one too, has its own provider', () => {
+  const here = { userId: 'owner', deviceId: 'mac' }
+  const added = (provider: string): RuntimeInstance => {
+    const agent = local(`local_owner_mac_${provider}`, 'mac', true)
+
+    return { ...agent, provider, local: { ...agent.local!, instanceId: `id-${provider}` } }
+  }
+
+  assert.equal(ownCliProvider(local('local_owner_mac', 'mac', true), here), 'codex')
+  for (const provider of ['claude-code', 'codex', 'opencode'])
+    assert.equal(ownCliProvider(added(provider), here), provider)
+  assert.equal(ownCliProvider(added('grok'), here), undefined)
+  // Another computer's runtime keeps its provider there.
+  assert.equal(ownCliProvider(local('local_owner_box', 'box', true), here), undefined)
+  assert.equal(ownCliProvider(teamAgent('managed'), here), undefined)
 })

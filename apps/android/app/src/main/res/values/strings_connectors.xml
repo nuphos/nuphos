@@ -53,6 +53,7 @@
     <string name="connectors_category_source_control">Source control</string>
     <string name="connectors_category_project_management">Project management</string>
     <string name="connectors_category_document">Document</string>
+    <string name="connectors_category_design">Design</string>
     <string name="connectors_category_email">Email</string>
     <string name="connectors_category_messaging">Messaging</string>
     <string name="connectors_category_other">Other</string>

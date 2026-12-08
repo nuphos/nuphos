@@ -25,6 +25,7 @@ import { fail, handleMcpHttpPayload } from '@/lib/mcp/protocol'
 import { mcpResourceUrl } from '@/lib/oauth/metadata'
 import { getClient } from '@/lib/oauth/store'
 import { verifyAccessToken } from '@/lib/oauth/tokens'
+import { botIsLive } from '@/routes/mcp/bot-scope'
 import { subscribeMcpSession } from '@/routes/mcp/notifications'
 import { toolsForContext } from '@/routes/mcp/tools'
 
@@ -73,6 +74,20 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
     c.header('WWW-Authenticate', `${challenge}, error="invalid_token"`)
 
     return c.json({ error: 'invalid_token', error_description: 'Invalid or expired token' }, 401)
+  }
+
+  // A Bot's token is that Bot, so it stops with it: archived, no longer a Bot, or its owner gone.
+  if (
+    cliToken?.botSessionId &&
+    !(await botIsLive(cliToken.botSessionId, userId, cliToken.teamId))
+  ) {
+    return c.json(
+      {
+        error: 'bot_unavailable',
+        error_description: 'This token’s Bot is archived or no longer a Bot.',
+      },
+      403,
+    )
   }
 
   c.set('userId', userId)

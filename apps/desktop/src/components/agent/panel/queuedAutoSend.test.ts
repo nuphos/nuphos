@@ -5,8 +5,11 @@ import {
   adoptSideStream,
   canStopTurn,
   dispatchedDraft,
+  forgetTakenBack,
+  movedUp,
   rememberDispatchedDraft,
   rememberSideSend,
+  rememberTakenBack,
   runtimeMayAcceptLater,
   runtimeSendRefusal,
   sendsAsNewSession,
@@ -16,6 +19,7 @@ import {
   takeSideSend,
   usageHoldNotice,
   waitingMessages,
+  withoutQueued,
 } from './queuedAutoSend.ts'
 
 import type { Tab } from './model.ts'
@@ -69,10 +73,6 @@ test('a turn the server queued leaves the transcript for the strip; the tab foll
   }
 
   assert.deepEqual(waitingMessages(started), [])
-  // Held by the usage limit, nothing starts: the copy in the transcript is a refused try.
-  assert.deepEqual(waitingMessages({ ...started, queueHeld: {} }), [
-    { id: 'msg-1', text: 'and the arrow keys', filePaths: [] },
-  ])
 })
 
 test('a send from a tab showing another turn waits without taking that turn', () => {
@@ -143,6 +143,43 @@ test('the strip follows the server queue but keeps what is still being sent', ()
   // The local copy keeps its attachments.
   assert.deepEqual(synced.queued?.[0]?.filePaths, ['a.png'])
   takeSideSend('side-sync')
+})
+
+// #5430: a queued message the runtime refused was left in the thread as sent, then
+// "Request failed". The server keeps it out of the transcript while it waits.
+test('a message the server still lists as waiting is not in the transcript', () => {
+  const thread = [
+    { id: 'earlier', role: 'assistant' as const, parts: [] },
+    { id: 'refused', role: 'user' as const, parts: [{ type: 'text' as const, text: 'compact' }] },
+  ]
+  const listed = [{ id: 'refused', mine: true, text: 'compact' }]
+  const held = syncQueued(tab({ messages: thread }), listed, {})
+
+  assert.deepEqual(
+    held.messages.map((message) => message.id),
+    ['earlier'],
+  )
+  assert.deepEqual(
+    waitingMessages(held).map((item) => item.id),
+    ['refused'],
+  )
+  // Nothing to drop keeps the transcript as it is, so the sync does not run again.
+  assert.equal(syncQueued(held, listed, {}).messages, held.messages)
+  // A turn that took it keeps it listed until the agent answers, before this tab
+  // sees the turn as running; its bubble stays.
+  assert.deepEqual(
+    syncQueued(tab({ messages: thread }), listed).messages.map((message) => message.id),
+    ['earlier', 'refused'],
+  )
+  // Behind the head, nothing runs, whatever the tab shows.
+  const behind = [{ id: 'ahead', mine: false, text: 'ahead' }, ...listed]
+
+  assert.deepEqual(
+    syncQueued(tab({ messages: thread, streaming: true }), behind).messages.map(
+      (message) => message.id,
+    ),
+    ['earlier'],
+  )
 })
 
 // #4573: a queue held by the usage limit said "Runs after the turn ahead",
@@ -220,4 +257,45 @@ test('an outdated runtime blocks Send with why; one that can take it later does 
   assert.equal(runtimeSendRefusal(status(false)), null)
   assert.equal(runtimeSendRefusal(undefined), null)
   assert.equal(runtimeSendRefusal({ state: 'disconnected', observedAt: performance.now() }), null)
+})
+
+test('a queue read already in flight does not bring back a message taken back', () => {
+  const listed = [
+    { id: 'held', mine: true, text: 'held by the usage limit' },
+    { id: 'next', mine: true, text: 'then this' },
+  ]
+  const waiting = tab({
+    queued: [
+      { id: 'held', text: 'held', filePaths: [] },
+      { id: 'next', text: 'then this', filePaths: [] },
+    ],
+  })
+
+  rememberTakenBack('next')
+  try {
+    // The read was sent before the take-back and still lists it.
+    const shown = syncQueued(withoutQueued(waiting, 'next'), listed, {})
+
+    assert.deepEqual(
+      shown.queued?.map((item) => item.id),
+      ['held'],
+    )
+    // A take-back the server refused leaves it waiting, and the strip shows it again.
+    forgetTakenBack('next')
+    assert.deepEqual(
+      syncQueued(shown, listed, {}).queued?.map((item) => item.id),
+      ['held', 'next'],
+    )
+  } finally {
+    forgetTakenBack('next')
+  }
+})
+
+test('a message moved up swaps places with the one ahead; the first stays first', () => {
+  const queued = ['a', 'b', 'c'].map((id) => ({ id, text: id, filePaths: [] }))
+  const ids = (t: Tab) => t.queued?.map((item) => item.id)
+
+  assert.deepEqual(ids(movedUp(tab({ queued }), 'c')), ['a', 'c', 'b'])
+  assert.deepEqual(ids(movedUp(tab({ queued }), 'a')), ['a', 'b', 'c'])
+  assert.deepEqual(ids(movedUp(tab({ queued }), 'gone')), ['a', 'b', 'c'])
 })

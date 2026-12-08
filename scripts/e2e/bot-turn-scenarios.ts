@@ -72,7 +72,7 @@ export const botTurnScenarios: Scenario[] = [
             entry.agent === 'second' && entry.marker === marker && entry.event === 'finish',
         ),
       )
-      await task.getByRole('button', { name: 'Back to conversation' }).click()
+      await task.getByRole('button', { name: 'Back to chat' }).click()
       // The scenarios after this one find a single composer on the page, and the chat at full width.
       await task.waitFor({ state: 'detached' })
       await setBotDetails(page, false)
@@ -84,7 +84,8 @@ export const botTurnScenarios: Scenario[] = [
     name: "a Bot chat's header stops saying Thinking within 1.5 s of the turn",
     run: async (page, stack) => {
       const marker = 'E2E_DELIVERY:pill-clears'
-      const thinking = page.locator('.workspace-agent-titlebar').getByText('Thinking…')
+      // A turn's pill says nothing in the bar: the step is its name, and its hover.
+      const thinking = page.locator('.workspace-agent-titlebar').getByLabel('Thinking…')
       const introductions = agentEvents(stack).filter(
         (event) => event === 'finish E2E_DELIVERY:missing',
       ).length

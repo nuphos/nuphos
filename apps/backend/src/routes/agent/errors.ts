@@ -1,3 +1,4 @@
+import { groupReactions } from '@/lib/agent/db/message-reactions'
 import { CodexTurnFailedError } from '@/lib/claude-code-preview/codex-turn-failure'
 import {
   acpErrorCode,
@@ -14,6 +15,7 @@ import { AppError } from '@/lib/errors'
 import { errorTelemetryProperties } from '@/lib/observability'
 
 import type { AgentRunTrace } from './types'
+import type { AgentMessageReaction } from '@/lib/agent/db'
 import type { MessageMetadata } from '@/lib/agent/message-metadata'
 
 export function serializeMessageDoc(message: {
@@ -21,6 +23,7 @@ export function serializeMessageDoc(message: {
   role: 'user' | 'assistant'
   parts: unknown[]
   feedback?: { rating: 'up' | 'down' }
+  reactions?: AgentMessageReaction[]
   createdAt?: Date
   metadata?: MessageMetadata
   turnOrigin?: 'autonomous'
@@ -37,6 +40,7 @@ export function serializeMessageDoc(message: {
     ...(message.turnOrigin === 'autonomous' ? { turnOrigin: 'autonomous' as const } : {}),
     ...(message.turnKind === 'plan-approval' ? { turnKind: 'plan-approval' as const } : {}),
     ...(message.feedback ? { feedback: message.feedback.rating } : {}),
+    ...(message.reactions?.length ? { reactions: groupReactions(message.reactions) } : {}),
   }
 }
 

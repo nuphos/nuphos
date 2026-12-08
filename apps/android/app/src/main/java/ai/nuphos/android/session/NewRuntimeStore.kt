@@ -9,12 +9,11 @@ import kotlinx.coroutines.*
 import java.util.UUID
 
 object NewRuntime {
-    val providers = listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi")
-    val previews = setOf("dsh", "pi")
+    val providers = listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy")
+    val previews = setOf("dsh", "pi", "cursor", "codebuddy")
     sealed interface Action {
         data object Create : Action
         data class SignIn(val runtime: AgentRuntime) : Action
-        data object Unavailable : Action
     }
     fun nameTaken(existing: List<AgentRuntime>, name: String) = existing.any {
         (it.local?.agentLabel ?: RuntimeIdentity.name(it.provider)).equals(name.trim(), ignoreCase = true)
@@ -25,9 +24,12 @@ object NewRuntime {
         while (nameTaken(existing, name)) { n++; name = "$base $n" }
         return name
     }
-    fun action(existing: List<AgentRuntime>, provider: String): Action =
+    /** Antigravity's sign-in is the computer's own: without it, the computer installs it; null for a signed-in one, so the list leaves it out. */
+    fun action(existing: List<AgentRuntime>, provider: String): Action? =
         existing.firstOrNull { it.provider == provider && it.signedIn != true }?.let { Action.SignIn(it) }
-            ?: if (provider == "antigravity") Action.Unavailable else Action.Create
+            ?: if (provider == "antigravity" && existing.any { it.provider == provider }) null else Action.Create
+    /** The computer's own Antigravity takes no name and is never removed: it is installed, not added. */
+    fun own(provider: String?) = provider == "antigravity"
 
 }
 
@@ -59,9 +61,12 @@ class NewRuntimeStore(
     fun choose(candidate: String) {
         if (closed || !current() || !device.canAddRuntime || candidate !in NewRuntime.providers || busy) return
         when (val action = NewRuntime.action(existing(), candidate)) {
-            NewRuntime.Action.Create -> { provider = candidate; name = NewRuntime.defaultName(existing(), candidate) }
+            NewRuntime.Action.Create -> {
+                provider = candidate; name = NewRuntime.defaultName(existing(), candidate)
+                if (NewRuntime.own(candidate)) create()
+            }
             is NewRuntime.Action.SignIn -> { provider = candidate; runtime = action.runtime }
-            NewRuntime.Action.Unavailable -> Unit
+            null -> Unit
         }
     }
     fun create() {
@@ -118,6 +123,7 @@ class NewRuntimeStore(
         }
     }
     private suspend fun discard() {
+        if (NewRuntime.own(provider)) { receipt = null; uncertain = false; return }
         val id = receipt?.instanceId ?: instanceId?.takeIf { uncertain } ?: return
         api.discard(device.id, id)
         receipt = null; uncertain = false

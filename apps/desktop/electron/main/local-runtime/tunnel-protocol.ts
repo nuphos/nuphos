@@ -28,7 +28,8 @@ export type BackendFrame =
     }
   | { t: 'data'; s: string; d: string }
   | { t: 'close'; s: string; reason?: string }
-  | { t: 'ping' }
+  /** `every`: how often the backend pings, which older backends leave out. */
+  | { t: 'ping'; every?: number }
 
 /** Why this computer gave up its last tunnel; the backend never sees that close itself. */
 export type TunnelDrop = {
@@ -79,6 +80,8 @@ export type LocalRuntimeTunnelStatus = {
     label: string
     /** Pending until its first sign-in; the backend lists only ready agents. */
     state?: 'pending' | 'ready'
+    /** Signed in with a token shared through the Vault: listed only while it is reported. */
+    vault?: true
   } & Partial<NonNullable<LocalRuntimeTunnelStatus['agents']['codex']>>)[]
   backendUrl?: string
   cliVersion?: string
@@ -89,4 +92,6 @@ export type LocalRuntimeTunnelStatus = {
   desktops?: { sessionId: string; display: number }[]
   /** Opens a conversation's desktop on request (`method: 'desktop'`). */
   desktopOpen?: boolean
+  /** What it opens is this computer's own screen, not a desktop per conversation (#5321). */
+  ownScreen?: boolean
 }

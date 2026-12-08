@@ -1,12 +1,16 @@
 /**
  * How a trigger came to fire. Recorded per run because the same trigger fires
- * on its schedule, from a provider webhook, and from the Trigger page's own
- * Run-now button, and a run list that cannot tell those apart reads as if the
- * schedule ran twice.
+ * on its schedule, from a provider webhook, on an email or calendar event of a
+ * connected account, and from the Trigger page's own Run-now button, and a run
+ * list that cannot tell those apart reads as if the schedule ran twice.
  */
-export type ConversationTriggerRunKind = 'scheduled' | 'webhook' | 'manual'
+export type ConversationTriggerRunKind = 'scheduled' | 'webhook' | 'event' | 'manual'
 
-const RUN_KINDS = new Set<string>(['scheduled', 'webhook', 'manual'])
+const RUN_KINDS = new Set<string>(['scheduled', 'webhook', 'event', 'manual'])
+
+/** A delivery to a Trigger: an account event (email, calendar) reads as one, not as a webhook. */
+export const deliveryRunKind = (triggerType: string): ConversationTriggerRunKind =>
+  triggerType === 'composio' ? 'event' : 'webhook'
 
 /** A conversation's link back to the trigger that fired it. */
 export type ConversationTriggerRun = {

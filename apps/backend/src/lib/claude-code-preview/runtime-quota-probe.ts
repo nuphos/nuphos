@@ -6,6 +6,7 @@ import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence
 import { controlRegistry } from './agent-chat-registry'
 import { reportedLocalAgent } from './local-runtime-catalog'
 import { OpenAbConnectError } from './openab-acp-connect'
+import { OpenAbConnectionLostError } from './openab-acp-errors'
 import { GROK_BILLING } from './runtime-quota-grok-billing'
 import { ACCOUNT_KEY } from './runtime-quota-shape'
 import { resolveTeamRuntimeEndpoints } from './runtime-registry'
@@ -40,6 +41,19 @@ let asked = false;
 let accountId = '';
 const safe = text => (token ? String(text).split(token).join('[REDACTED]') : String(text));
 const read = path => readFile(path, 'utf8').then(JSON.parse, () => null);
+const ONE_YEAR_TOKEN = 'Usage is unavailable with this sign-in type (a one-year token)';
+// The usage API's shape, from the rate-limit headers: a fraction and Unix seconds there, a percent and a date here.
+// A window is only reported by an account that has it.
+const headerWindows = headers => {
+  const windows = {};
+  for (const [key, id] of [['five_hour', '5h'], ['seven_day', '7d']]) {
+    const used = headers.get('anthropic-ratelimit-unified-' + id + '-utilization');
+    const reset = Number(headers.get('anthropic-ratelimit-unified-' + id + '-reset'));
+    if (used !== null && Number.isFinite(Number(used)))
+      windows[key] = { utilization: Number(used) * 100, resets_at: reset > 0 ? new Date(reset * 1000).toISOString() : null };
+  }
+  return windows;
+};
 
 async function lookup() {
   const params = await read(join(process.argv[2] ?? '.', 'params.json'));
@@ -80,7 +94,7 @@ async function lookup() {
     if (settings && settings.env && typeof settings.env.ANTHROPIC_API_KEY === 'string' && settings.env.ANTHROPIC_API_KEY)
       return { error: 'API-key agents have no usage limits' };
     // A one-year token (claude-login.mjs --long-lived) wins over the ordinary login, as it
-    // does for the agent. It carries only the inference scope, so usage may be refused.
+    // does for the agent. It carries only the inference scope, so usage is read from the headers of a one-token message instead.
     const longLived = await read(join(homedir(), '.claude', '.nuphos-oauth-token.json'));
     // A lapsed one is not used, as for the agent (session-home.mjs).
     const useToken = Boolean(longLived && typeof longLived.token === 'string' && longLived.token &&
@@ -106,14 +120,33 @@ async function lookup() {
     url = 'https://api.anthropic.com/api/oauth/usage';
     headers = { authorization: 'Bearer ' + token, 'anthropic-beta': 'oauth-2025-04-20' };
   }
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+  const response = inferenceOnly
+    ? await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { ...headers, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5',
+          max_tokens: 1,
+          system: "You are Claude Code, Anthropic's official CLI for Claude.",
+          messages: [{ role: 'user', content: 'hi' }],
+        }),
+        signal: AbortSignal.timeout(10000),
+      })
+    : await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
   // Only now: a fetch that never came back is a network failure, not the
   // provider answering, and it costs nothing to ask again soon.
   asked = true;
-  if (inferenceOnly && (response.status === 401 || response.status === 403))
-    return { error: 'Usage is unavailable with this sign-in type (a one-year token)', asked: true };
-  if (!response.ok) return { error: 'HTTP ' + response.status, asked: true };
-  const body = await response.text();
+  // A one-year token cannot ask for usage, but every answer it gets carries the same windows in
+  // headers, a 429 for a used-up account included, which is when they matter most. Each probe is
+  // a real one-token message, so an idle account may open a new 5-hour window by being read.
+  const windows = inferenceOnly ? headerWindows(response.headers) : {};
+  if (inferenceOnly && Object.keys(windows).length === 0)
+    return {
+      error: response.status === 401 ? 'Sign in required' : response.ok ? ONE_YEAR_TOKEN : 'HTTP ' + response.status,
+      asked: true,
+    };
+  if (!inferenceOnly && !response.ok) return { error: 'HTTP ' + response.status, asked: true };
+  const body = inferenceOnly ? JSON.stringify(windows) : await response.text();
   if (body.length > MAX_BODY_CHARS) return { error: 'Usage response was too large', asked: true };
   const { createHash } = await import('node:crypto');
   const provider = params && params.provider === 'codex' ? 'codex' : 'claude-code';
@@ -225,33 +258,34 @@ export async function probeRuntimeQuota(
 
   if (!endpoint) return { error: 'Agent is offline', offline: true }
   if (endpoint.tunnelUrl) return reportedQuota(endpoint.tunnelUrl)
-  // A host that did not take the connection, as while it restarts, is offline too.
-  const client = await controlRegistry.acquire(teamId, endpoint).catch((error: unknown) => {
-    if (error instanceof OpenAbConnectError) return undefined
+  try {
+    const client = await controlRegistry.acquire(teamId, endpoint)
+
+    if (!controlRegistry.runtimeJobs(teamId, endpoint).includes(PROBE_JOB))
+      return { error: 'This runtime runs an image that cannot report usage' }
+    const raw = await client.runJob(
+      {
+        jobId: randomUUID(),
+        job: PROBE_JOB,
+        stdin: JSON.stringify({
+          runner: RUNTIME_QUOTA_PROBE,
+          script: '',
+          params: { provider: instance.provider },
+        }),
+        env: {},
+        timeoutMs: PROBE_TIMEOUT_MS,
+        maxStdoutBytes: PROBE_MAX_STDOUT_BYTES,
+      },
+      PROBE_TIMEOUT_MS + PROBE_CALL_GRACE_MS,
+    )
+
+    if (raw.timedOut === true) return { error: 'The agent did not answer in time' }
+
+    return parseQuotaReading(typeof raw.stdout === 'string' ? raw.stdout : '')
+  } catch (error) {
+    // A host that does not take the connection, or hangs up mid-probe, as while it restarts, is offline too.
+    if (error instanceof OpenAbConnectError || error instanceof OpenAbConnectionLostError)
+      return { error: 'Agent is offline', offline: true }
     throw error
-  })
-
-  if (!client) return { error: 'Agent is offline', offline: true }
-
-  if (!controlRegistry.runtimeJobs(teamId, endpoint).includes(PROBE_JOB))
-    return { error: 'This runtime runs an image that cannot report usage' }
-  const raw = await client.runJob(
-    {
-      jobId: randomUUID(),
-      job: PROBE_JOB,
-      stdin: JSON.stringify({
-        runner: RUNTIME_QUOTA_PROBE,
-        script: '',
-        params: { provider: instance.provider },
-      }),
-      env: {},
-      timeoutMs: PROBE_TIMEOUT_MS,
-      maxStdoutBytes: PROBE_MAX_STDOUT_BYTES,
-    },
-    PROBE_TIMEOUT_MS + PROBE_CALL_GRACE_MS,
-  )
-
-  if (raw.timedOut === true) return { error: 'The agent did not answer in time' }
-
-  return parseQuotaReading(typeof raw.stdout === 'string' ? raw.stdout : '')
+  }
 }

@@ -4,6 +4,8 @@ export type RuntimeRequest = {
   label?: string
   ref?: string
   clientTool?: { toolName: string; input?: unknown; streamId?: string }
+  /** The call an agent asks to run: its title and what it was given. */
+  toolCall?: { title: string; input?: unknown }
   createdAt: number
 }
 
@@ -26,6 +28,8 @@ export type RuntimeExecution = {
     id: string
     status?: string
     title?: string
+    /** What the agent said this call is for, where it attached a description. */
+    description?: string
     kind?: string
     terminal?: {
       terminalId: string
@@ -43,8 +47,15 @@ export type RuntimeExecution = {
   commands?: AgentCommand[]
   /** The channels the running turn answers; only those show it typing. */
   channelIds?: string[]
+  /** How the runtime's last prompt ended; cleared when it takes the next one. */
+  lastOutcome?: unknown
   epoch?: string
   revision?: number
+}
+
+/** Which failed request a snapshot reports; the runtime gives its outcome no id of its own. */
+export function failureOf(snapshot: RuntimeExecution | undefined): string | undefined {
+  return snapshot?.phase === 'failed' ? JSON.stringify(snapshot.lastOutcome ?? null) : undefined
 }
 
 /** A transport, a buffered frame, and a tool card cannot authorize execution. */
@@ -62,26 +73,15 @@ export function runtimeTurnActive(snapshot: RuntimeExecution | undefined): boole
 
 /**
  * The agent is answering this channel: its turn was started or steered by the
- * channel's posts. A turn about anything else, or a snapshot from a backend
- * that does not name channels, shows nothing rather than a reply that never comes.
+ * channel's posts, or it speaks there unprompted. A turn about anything else,
+ * including the chat's own Bot working elsewhere, shows nothing rather than a
+ * reply that never comes. The chat's bubble and its sidebar row both follow this.
  */
 export function runtimeTypingIn(
   snapshot: RuntimeExecution | undefined,
   channelId: string,
 ): boolean {
   return runtimeTurnActive(snapshot) && snapshot?.channelIds?.includes(channelId) === true
-}
-
-/**
- * Whether a chat shows an agent's typing dots: its turn answers this chat, or it
- * is the chat's own Bot at work. The chat's bubble and its sidebar row both follow this.
- */
-export function chatTyping(
-  snapshot: RuntimeExecution | undefined,
-  channelId: string,
-  isChatBot: boolean,
-): boolean {
-  return runtimeTypingIn(snapshot, channelId) || (isChatBot && runtimeTurnActive(snapshot))
 }
 
 /** The turn ended while runtime-owned background tools or tasks keep running. */
@@ -94,6 +94,11 @@ export function runtimeBackgroundRunning(snapshot: RuntimeExecution | undefined)
 }
 
 export type ChatRowIndicator = 'turn' | 'error' | 'background' | 'unread' | 'none'
+
+/** A tool call the turn holds until someone approves or denies it. */
+export function isToolApproval(request: RuntimeRequest): boolean {
+  return request.kind === 'agent-permission' && Boolean(request.ref)
+}
 
 /** A running turn outranks a stopped runtime, then background work, then an unread reply. */
 export function chatRowIndicator(

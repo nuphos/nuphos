@@ -99,6 +99,8 @@ export type AtlasTeam = {
   /** Whether the signed-in member's email is on a public provider, so its domain can't be allowed. */
   viewerEmailDomainPublic?: boolean
   billing?: TeamBillingSummary
+  /** Free Boxes the cleanup deleted, newest last. */
+  freeBoxesDeleted?: { deviceId: string; at: string }[]
 }
 
 export type RuntimeUpdateStatus = {
@@ -131,7 +133,7 @@ export type OpenAbRuntimeStatus = {
   credentialExpiresAt?: string
   /** Signed in with an API key rather than an account. */
   apiKey?: true
-  /** The agent's owner revoked this team's pairing; only a new pairing code restores it. */
+  /** The agent's owner revoked this team's connection; the runtime has to be joined again as a computer. */
   credentialRevoked?: boolean
 }
 

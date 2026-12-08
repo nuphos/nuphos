@@ -31,6 +31,9 @@ object InstantAsStringSerializerNullable : KSerializer<Instant?> {
 }
 
 @Serializable
+data class ConversationWorkspace(val path: String? = null)
+
+@Serializable
 data class AgentConversation(
     val sessionId: String,
     val teamId: String? = null,
@@ -67,6 +70,8 @@ data class AgentConversation(
     val group: Boolean? = null,
     /** A chat's icon: up to two members other than the viewer, whoever spoke last first. */
     val faces: List<ChatFace>? = null,
+    /** A Bot's: whether it can reply now, as a chat's member list shows it. */
+    val presence: BotPresence? = null,
     /** A Bot's face, e.g. `05-rembrandt`; null for a Task. */
     val avatar: String? = null,
     /** The tint a Bot's face sits on, e.g. `sky`; null for none. */
@@ -76,9 +81,16 @@ data class AgentConversation(
     /** Open `request_user_decision` questions, oldest first; list rows carry only the open ones. */
     val inputRequests: List<InputRequest>? = null,
     val botOnboarding: String? = null,
+    /** A Bot's standing instructions, in full; its owner rewrites them in Bot details (#4084). */
+    val instructions: String? = null,
+    /** The folder a Task works in; Tasks group under it as projects, as on Desktop and iOS. */
+    val workspace: ConversationWorkspace? = null,
 ) {
     @Transient
     val id: String get() = sessionId
+
+    /** A project row on Tasks, which stands for a folder rather than a conversation. */
+    val isProject: Boolean get() = sessionId.startsWith(ai.nuphos.android.session.ConversationNesting.PROJECT_PREFIX)
 
     val displayTitle: String
         get() = title.ifEmpty { firstMessage.ifEmpty { Words(R.string.convtext_untitled_task) } }
@@ -175,7 +187,11 @@ data class InputRequest(
     val questions: List<DecisionQuestion>? = null,
     /** ISO time its owner snoozed it until: out of their Inbox till then, still open where it was asked. */
     val snoozedUntil: String? = null,
+    val desktop: ComputerDesktop? = null,
 )
+
+@Serializable
+data class ComputerDesktop(val deviceId: String, val display: Int, val title: String)
 
 /** One input of a card that asks for a web form's details: its file name and what the person reads. */
 @Serializable
@@ -249,6 +265,8 @@ data class AgentConversationDetail(
     /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
     val group: Boolean? = null,
     val avatar: String? = null,
+    /** The Bot whose questions the backend asks in this chat, for its owner, named chat or not. */
+    val questionsBotId: String? = null,
 ) {
     val isChannel: Boolean get() = kind == "channel"
 
@@ -263,14 +281,6 @@ data class AgentConversationDetail(
         @Serializable(with = InstantAsStringSerializer::class) val at: Instant,
         val text: String,
         val kind: String? = null,
-        /** `agent_reply_failed`: the agent that could not reply, for Retry and Switch agent. */
-        val agentId: String? = null,
-        /** `agent_reply_failed`: `usage_limit`, `auth` or `offline` when the agent itself was the cause, else `other`. */
-        val cause: String? = null,
-        /** `agent_reply_failed`: when an agent out of usage gets it back. */
-        @Serializable(with = InstantAsStringSerializer::class) val resetsAt: Instant? = null,
-        /** `agent_reply_failed`: where the account's holder verifies it, when its provider holds it until they do. */
-        val verifyUrl: String? = null,
     )
     @Serializable
     data class ActiveRun(
@@ -295,6 +305,33 @@ enum class HistoryTime {
             val months = days / 30
             if (months < 12) return plural(R.plurals.convtext_age_months, months)
             return plural(R.plurals.convtext_age_years, months / 12)
+        }
+
+        /**
+         * A list row's stamp, as Messages dates a chat (and as iOS's `HistoryTime.stamp`): the time today,
+         * then Yesterday, the weekday within the week, and a short date after that.
+         */
+        fun stamp(
+            instant: Instant,
+            now: Instant = Instant.now(),
+            zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+            locale: java.util.Locale = java.util.Locale.getDefault(),
+        ): String {
+            val date = instant.atZone(zone).toLocalDate()
+            val days = java.time.temporal.ChronoUnit.DAYS.between(date, now.atZone(zone).toLocalDate())
+            return when {
+                days <= 0 -> java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+                    .withLocale(locale).withZone(zone).format(instant)
+                days == 1L -> Words(R.string.convtext_yesterday)
+                days < 7 -> java.time.format.DateTimeFormatter.ofPattern("EEEE", locale).format(date)
+                else -> {
+                    // The locale's short date, with the year cut to two digits.
+                    val pattern = java.time.format.DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                        java.time.format.FormatStyle.SHORT, null, java.time.chrono.IsoChronology.INSTANCE, locale,
+                    ).replace(Regex("y+"), "yy")
+                    java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(date)
+                }
+            }
         }
 
         private fun plural(id: Int, n: Int) = Words.plural(id, n, n)

@@ -20,9 +20,9 @@
     <string name="agent_watch_failed">無法更新關注狀態</string>
     <string name="agent_refresh_failed">無法重新整理任務，目前顯示上次載入的紀錄。</string>
     <string name="agent_retry_history">重新載入紀錄</string>
-    <string name="agent_no_search_matches">沒有符合搜尋的任務。</string>
     <string name="agent_start_task_beside">在此清單旁的窗格中開始任務。</string>
     <string name="agent_load_more_tasks">載入更多任務</string>
+    <string name="agent_load_more">載入更多</string>
     <string name="agent_sub_agent_level">子 Agent 第 %1$d 層</string>
     <string name="agent_rename">重新命名</string>
     <string name="agent_watch">關注</string>
@@ -35,13 +35,14 @@
     <string name="agent_collapsed">已收合</string>
     <string name="agent_expanded">已展開</string>
     <plurals name="agent_show_sub_agents">
-        <item quantity="other">顯示 %1$d 個子 Agent</item>
+        <item quantity="other">顯示 %1$d 個子任務</item>
     </plurals>
     <plurals name="agent_hide_sub_agents">
-        <item quantity="other">隱藏 %1$d 個子 Agent</item>
+        <item quantity="other">隱藏 %1$d 個子任務</item>
     </plurals>
     <string name="agent_unread_reply">未讀回覆</string>
     <string name="agent_archived">已封存</string>
+    <string name="agent_no_project">無專案</string>
     <string name="agent_unlink_task_title">要取消連結任務嗎？</string>
     <string name="agent_unlink_task_body">「%1$s」將在任務清單中單獨顯示。它的訊息與共用權限不會改變。</string>
     <string name="agent_select_runtime_before_start">開始新的 Agent 前，請先選擇可用的執行環境。</string>
@@ -80,6 +81,7 @@
     <string name="agent_selected_runtime_named">已選取 %1$s</string>
     <string name="agent_use_runtime_named">使用 %1$s</string>
     <string name="agent_computer_offline">電腦已離線</string>
+    <string name="agent_signed_out">已登出</string>
     <string name="agent_sign_in_required">需要登入</string>
     <string name="agent_details_for">%1$s 的詳細資料</string>
     <string name="agent_selected_runtime">已選取的執行環境</string>
@@ -95,6 +97,7 @@
     <string name="agent_limit_reached">已達上限</string>
     <string name="agent_percent_left">剩餘 %1$s%%</string>
     <string name="agent_window_percent_left">%1$s：剩餘 %2$s%%</string>
+    <string name="agent_window_limit_reached">%1$s：已達上限</string>
     <string name="agent_resets_in_minutes">%1$d 分鐘後重設</string>
     <string name="agent_resets_in_hours">%1$d 小時 %2$d 分鐘後重設</string>
     <string name="agent_resets_in_days">%1$d 天 %2$d 小時後重設</string>
@@ -106,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">請管理員登入</string>
     <string name="agent_runtime_gone_body">此執行環境已不在目前的團隊中。請先重新整理執行環境再繼續。</string>
     <string name="agent_runtime_disabled_body">此執行環境已停用或正在移除。請管理員檢查它已儲存的狀態。</string>
-    <string name="agent_teammate_sign_in_body">%1$s 屬於一位隊友，只有對方能登入。請對方在該電腦上開啟 Nuphos，並在「執行環境」頁面選擇「登入」。</string>
-    <string name="agent_host_sign_in_body">在 %1$s 上開啟 Nuphos，前往「執行環境」頁面，並為此執行環境選擇「登入」。</string>
-    <string name="agent_admin_sign_in_body">團隊管理員可以在自己電腦上的 Nuphos「執行環境」頁面登入。</string>
+    <string name="agent_teammate_sign_in_body">%1$s 屬於一位隊友，只有對方能登入。請對方在「執行環境」頁面為此執行環境選擇「登入」。</string>
+    <string name="agent_host_sign_in_body">在這裡或 %1$s 上的 Nuphos，前往「執行環境」頁面，並為此執行環境選擇「登入」。</string>
+    <string name="agent_admin_sign_in_body">團隊管理員可以在「執行環境」頁面登入。</string>
     <string name="agent_back_to_runtimes">返回執行環境</string>
     <string name="agent_runtime">執行環境</string>
     <string name="agent_runtime_removed">此執行環境已移除。</string>

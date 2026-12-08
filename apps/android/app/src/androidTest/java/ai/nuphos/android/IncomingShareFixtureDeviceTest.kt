@@ -145,7 +145,6 @@ class IncomingShareFixtureDeviceTest {
             app.conversationLinks.value.value?.let(app.conversationLinks::complete)
             ConnectorIntents.callback.value = null
             // Reset only this explicitly isolated, token-free synthetic package between cases.
-            app.getSharedPreferences("nuphos.composer-drafts", Context.MODE_PRIVATE).edit().clear().commit()
             auth = AuthSession(app, app.tokenStore)
             NuphosApplication::class.java.getDeclaredField("authSession").also { it.isAccessible = true }.set(app, auth)
             app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit()

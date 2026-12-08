@@ -21,6 +21,7 @@ function harness(
   agentHome = true,
   cliCache: Record<string, Partial<Record<LocalAgentProvider, AgentCliStatus>>> = {},
   bundled = { current: true },
+  more: Partial<LocalRuntimeControllerDeps> = {},
 ) {
   const events: string[] = []
   const probeHomes: (string | undefined)[] = []
@@ -113,6 +114,7 @@ function harness(
         reconnectNow: () => events.push('tunnel:reconnect'),
       }
     },
+    ...more,
   }
 
   // The two agents the mock bundle carries.
@@ -609,6 +611,8 @@ test('a host run by the `nuphos` CLI reports that CLI, which a Box updates by', 
     dsh: { runtime: null },
     hermes: { runtime: null },
     pi: { runtime: null },
+    cursor: { runtime: null },
+    codebuddy: { runtime: null },
   } as unknown as Parameters<typeof tunnelStatusOf>[0]
   const before = process.env.NUPHOS_CLI_VERSION
 
@@ -633,10 +637,18 @@ test('a running agent reports which account it spends beside its usage, not in i
     accountKey: '359cc9796000792b',
   }
   const agents = Object.fromEntries(
-    ['claude-code', 'codex', 'grok', 'antigravity', 'opencode', 'dsh', 'hermes', 'pi'].map((p) => [
-      p,
-      p === 'claude-code' ? { runtime: {}, cli: signedIn } : { runtime: null },
-    ]),
+    [
+      'claude-code',
+      'codex',
+      'grok',
+      'antigravity',
+      'opencode',
+      'dsh',
+      'hermes',
+      'pi',
+      'cursor',
+      'codebuddy',
+    ].map((p) => [p, p === 'claude-code' ? { runtime: {}, cli: signedIn } : { runtime: null }]),
   ) as unknown as Parameters<typeof tunnelStatusOf>[0]
 
   assert.deepEqual(tunnelStatusOf(agents, 'https://api.test').agents['claude-code'], {

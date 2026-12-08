@@ -10,10 +10,12 @@ import { FakeCoordinationStore } from '@/lib/test/fake-coordination-store'
 const USER = { id: '507f1f77bcf86cd799439011', email: 'ada@example.com', name: 'Ada' }
 const BOT = 'nup_bot-token'
 const PERSONAL = 'nup_personal-token'
+const BOUND = 'nup_bound-token'
 const store = new FakeCoordinationStore()
 
 useDb({ db: () => ({ collection: store.collection }) })
 useIdentity({
+  getTeamMembership: async () => ({ role: 'MEMBER' }) as never,
   getNuphosUserForCredential: async (id) => (id === USER.id ? USER : null) as never,
   // The real list drops teams outside an agent token's scope the same way.
   getMyTeams: async () =>
@@ -59,6 +61,16 @@ beforeEach(() => {
       },
       {
         _id: new ObjectId(),
+        secretHash: hashToken(BOUND),
+        kind: 'agent',
+        userId: USER.id,
+        teamId: 't1',
+        botSessionId: 'bot-a',
+        name: 'Script',
+        createdAt: new Date(),
+      },
+      {
+        _id: new ObjectId(),
         secretHash: hashToken(PERSONAL),
         kind: 'personal',
         userId: USER.id,
@@ -75,6 +87,58 @@ test("a Bot's agent token signs in to /mcp and reaches its own team only", async
 
   expect(response.status).toBe(200)
   expect(await teamIds(response)).toEqual(['t1'])
+})
+
+test("a token bound to one Bot reaches its Bot's tools, and only while that Bot is live", async () => {
+  store.rows.agent_conversations = [
+    { sessionId: 'bot-a', userId: USER.id, teamId: 't1', avatar: 'x' },
+  ]
+  expect(await teamIds(await listTeams(BOUND))).toEqual(['t1'])
+
+  store.rows.agent_conversations = [
+    { sessionId: 'bot-a', userId: USER.id, teamId: 't1', avatar: 'x', archivedAt: new Date() },
+  ]
+  const response = await listTeams(BOUND)
+
+  expect(response.status).toBe(403)
+  expect(((await response.json()) as { error: string }).error).toBe('bot_unavailable')
+})
+
+test('a token bound to one Bot is refused tools that would widen it', async () => {
+  store.rows.agent_conversations = [
+    { sessionId: 'bot-a', userId: USER.id, teamId: 't1', avatar: 'x' },
+  ]
+  const response = await mcp.request('/', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${BOUND}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'nuphos_update_credentials', arguments: {} },
+    }),
+  })
+  const { result } = (await response.json()) as {
+    result: { isError: boolean; content: { text: string }[] }
+  }
+
+  expect(result.isError).toBe(true)
+  expect(result.content[0]?.text).toBe('Unknown tool: nuphos_update_credentials')
+})
+
+test('a token bound to one Bot cannot subscribe to a session outside its Bot', async () => {
+  store.rows.agent_conversations = [
+    { sessionId: 'bot-a', userId: USER.id, teamId: 't1', avatar: 'x' },
+    { sessionId: 'other', userId: USER.id, teamId: 't1', messageCount: 1 },
+  ]
+  const response = await mcp.request('/?session_id=other', {
+    headers: { Authorization: `Bearer ${BOUND}` },
+  })
+
+  expect(response.status).toBe(404)
+  expect(((await response.json()) as { error: { message: string } }).error.message).toBe(
+    'Session not found.',
+  )
 })
 
 test('a personal CLI token acts as its person', async () => {

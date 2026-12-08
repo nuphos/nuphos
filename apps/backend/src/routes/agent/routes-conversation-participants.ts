@@ -39,7 +39,7 @@ import type { AuthVariables } from '@/middleware/auth'
 // so a test can mount it behind its own auth without the whole agent surface.
 export const conversationParticipantsRoutes = new Hono<{ Variables: AuthVariables }>()
 
-const MAX_INVITES_PER_REQUEST = 20
+const MAX_INVITES_PER_REQUEST = 200
 
 async function serializeAccess(conversation: AgentConversation, teamId: string | undefined) {
   const ids = conversationParticipantIds(conversation)
@@ -241,7 +241,7 @@ async function leaveChannelAsOwner(
   const handed = await handOverChannel(channel)
 
   if (!handed) {
-    await setConversationArchived(channel.sessionId, true)
+    await setConversationArchived(channel.sessionId, true, { source: 'chat_left', userId: owner })
     await cleanUpArchived([channel.sessionId])
 
     return channel

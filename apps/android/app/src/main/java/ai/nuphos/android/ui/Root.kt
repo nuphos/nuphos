@@ -13,10 +13,16 @@ import ai.nuphos.android.ui.profile.ConsentRecoveryScreen
 import ai.nuphos.android.data.AccountApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import ai.nuphos.android.data.ConnectorApi
 import ai.nuphos.android.data.ConnectorPendingPreferences
+import ai.nuphos.android.data.PersonalPendingPreferences
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.AiAccess
@@ -25,7 +31,9 @@ import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.PlansStore
 import ai.nuphos.android.ui.home.HomeRoute
 import ai.nuphos.android.ui.login.LoginScreen
+import ai.nuphos.android.ui.login.SignedOutEntry
 import ai.nuphos.android.ui.login.SplashScreen
+import ai.nuphos.android.ui.onboarding.MobileOnboardingEntry
 
 @Composable
 fun NuphosRoot(auth: AuthSession) {
@@ -38,7 +46,6 @@ fun NuphosRoot(auth: AuthSession) {
             app.pushNotifications.sync(auth.user?.id, auth.token, auth.aiAllowed)
         notifications.onIdentity(auth.user?.id, auth.state is AuthSession.State.SignedOut)
         auth.user?.id?.let { app.incomingShares.bindAccount(it) }
-        if (auth.state is AuthSession.State.SignedIn && auth.aiAllowed) host?.requestNotificationPermission()
     }
     CompositionLocalProvider(LocalAuthSession provides auth) {
         // A request that needs a recent code waits on this dialog (data/StepUp.kt).
@@ -61,10 +68,18 @@ fun NuphosRoot(auth: AuthSession) {
             ) { key ->
                 if (key != destination) SplashScreen() else when (key) {
                     "restoring" -> SplashScreen()
-                    "login" -> LoginScreen()
+                    "login" -> SignedOutEntry()
                     else -> {
                         val user = (auth.state as? AuthSession.State.SignedIn)?.user
-                        if (user != null && key == "home" && auth.aiAllowed) SignedInHost(user, auth.token.orEmpty())
+                        if (user != null && key == "home" && auth.aiAllowed) {
+                            val token = auth.token.orEmpty()
+                            // A new Nuphos Cloud account takes the cloud tour first (#5679).
+                            MobileOnboardingEntry(user, token, currentToken = { auth.token }, onSignOut = { auth.signOut() }) { firstBotChat ->
+                                // Asked once Home shows, so the system prompt never covers the cloud tour.
+                                LaunchedEffect(Unit) { host?.requestNotificationPermission() }
+                                SignedInHost(user, token, firstBotChat = firstBotChat)
+                            }
+                        }
                         // Outgoing Home must never turn into a consent form during the fade.
                         else if (user != null && key == "consent" && auth.consentVersion == AccountApi.AI_CONSENT_VERSION) ConsentScreen(user)
                         else if (user != null && key == "consent-recovery") ConsentRecoveryScreen(user)
@@ -78,7 +93,12 @@ fun NuphosRoot(auth: AuthSession) {
 }
 
 @Composable
-internal fun SignedInHost(user: NuphosUser, token: String, agentFactory: (String, android.content.Context) -> AgentStore = ::AgentStore) {
+internal fun SignedInHost(
+    user: NuphosUser,
+    token: String,
+    firstBotChat: ai.nuphos.android.data.OnboardingBotChat? = null,
+    agentFactory: (String, android.content.Context) -> AgentStore = ::AgentStore,
+) {
     val context = LocalContext.current.applicationContext
     val agent = remember(token, AiAccess.revision) { agentFactory(token, context) }
     LaunchedEffect(agent.teamsPhase, agent.teams) {
@@ -86,7 +106,24 @@ internal fun SignedInHost(user: NuphosUser, token: String, agentFactory: (String
             (context as ai.nuphos.android.NuphosApplication).incomingShares.pruneTeams(user.id, agent.teams.map { it.id }.toSet())
         }
     }
+    // The home screen widgets show what the Bots page shows, written whenever it changes (#5803).
+    // Read in a snapshotFlow, not the composition, so a list change never recomposes this host, and
+    // the rows are mapped off the main thread.
+    LaunchedEffect(agent) {
+        val current = AiAccess.bind(token)
+        snapshotFlow { if (agent.channelsLoaded) agent.widgetBots else null }
+            .filterNotNull().distinctUntilChanged()
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
+            .collectLatest { bots ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    ai.nuphos.android.widget.BotWidgets.publish(context, bots) { current() }
+                }
+            }
+    }
     val plans = remember(token) { PlansStore(token) }
-    val connectors = remember(token, user.id) { ConnectorsStore(ConnectorApi(token), ConnectorPendingPreferences(context, user.id)) }
-    HomeRoute(user, agent, plans, connectors)
+    val connectors = remember(token, user.id) { ConnectorsStore(
+        ConnectorApi(token), ConnectorPendingPreferences(context, user.id),
+        personalStorage = PersonalPendingPreferences(context, user.id),
+    ) }
+    HomeRoute(user, agent, plans, connectors, firstBotChat)
 }

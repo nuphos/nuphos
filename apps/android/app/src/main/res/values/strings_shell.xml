@@ -4,17 +4,13 @@
     <string name="shell_close">Close</string>
     <string name="shell_save">Save</string>
     <string name="shell_retry">Retry</string>
-    <string name="shell_search">Search</string>
     <string name="shell_profile">Profile</string>
     <string name="shell_page_bots">Bots</string>
     <string name="shell_page_inbox">Inbox</string>
-    <string name="shell_page_runtimes">Runtimes</string>
     <string name="shell_page_connectors">Connectors</string>
     <string name="shell_page_unavailable">Page unavailable</string>
     <string name="shell_page_gone">This page is no longer available in the mobile app.</string>
     <string name="shell_back_to_tasks">Back to Tasks</string>
-    <string name="shell_expanded">Expanded</string>
-    <string name="shell_collapsed">Collapsed</string>
     <string name="shell_inbox_badge">%1$d in Inbox</string>
     <string name="shell_start_new_task">Start a new task</string>
     <string name="shell_choose_workspace">Choose or set up a team to get started.</string>
@@ -26,20 +22,17 @@
 
     <!-- Login -->
     <string name="shell_server_settings">Server settings</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · Server settings</string>
-    <string name="shell_server_custom_settings">%1$s · Server settings</string>
     <string name="shell_server_body">Use Nuphos Cloud, or enter the HTTPS address of your self-hosted backend.</string>
     <string name="shell_server_address">Server address</string>
     <string name="shell_use_nuphos_cloud">Use Nuphos Cloud</string>
     <string name="shell_server_save_failed">Could not save the server. Please try again.</string>
-    <string name="shell_cancel_adding_account">Cancel adding account</string>
     <string name="shell_retry_sign_in_options">Retry sign-in options</string>
     <string name="shell_or">or</string>
+    <string name="shell_continue_with_apple">Continue with Apple</string>
     <string name="shell_continue_with">Continue with %1$s</string>
     <string name="shell_two_factor_title">Two-factor authentication</string>
     <string name="shell_two_factor_body">Enter the 6-digit code from your authenticator app.</string>
     <string name="shell_sign_in_expired">This sign-in has expired. Sign in again.</string>
-    <string name="shell_back_to_sign_in">Back to sign-in</string>
     <string name="shell_email_invalid">Enter a valid email address.</string>
     <string name="shell_email_too_many_codes">Too many codes requested. Wait and try again later.</string>
     <string name="shell_email_send_failed">Could not send the code. Check your connection and try again.</string>
@@ -77,6 +70,7 @@
     <string name="shell_auth_username_taken">That username is already in use. Choose another one.</string>
     <string name="shell_auth_profile_failed">We could not save your profile.</string>
     <string name="shell_auth_unreachable">We could not reach Nuphos. Check your connection and try again.</string>
+    <string name="shell_auth_account_expired">This account’s session expired. Sign in again.</string>
     <string name="shell_auth_window_failed">We could not open the sign-in window. Please try again.</string>
     <string name="shell_auth_secure_incomplete">Secure sign-in did not complete. Check your connection and try again.</string>
     <string name="shell_auth_wrong_password">The email or password is incorrect.</string>
@@ -178,22 +172,19 @@
     <!-- Remote desktop -->
     <string name="shell_desktop">Desktop</string>
     <string name="shell_desktop_decode_failed">Could not decode this desktop. Retry to start a fresh connection.</string>
-    <string name="shell_desktop_connecting">Connecting…</string>
-    <string name="shell_desktop_mac_shared">You have the Mac’s screen; the agent can still use it too.</string>
-    <string name="shell_desktop_in_control">You have control. Hand back to let the agent use this desktop.</string>
-    <string name="shell_desktop_watching">Watching. Take over to use the pointer and keyboard.</string>
     <string name="shell_desktop_failed">Desktop connection failed.</string>
     <string name="shell_desktop_closed">Desktop closed.</string>
     <string name="shell_desktop_hand_back">Hand back</string>
     <string name="shell_desktop_take_over">Take over</string>
     <string name="shell_desktop_picture">Remote desktop picture</string>
     <string name="shell_desktop_frame">Remote desktop frame</string>
-    <string name="shell_desktop_keyboard_help">Tap to click, hold to right-click, or drag the picture. Compose text below, then tap Type to send it to this desktop.</string>
-    <string name="shell_desktop_scroll_up">Scroll up</string>
-    <string name="shell_desktop_scroll_down">Scroll down</string>
     <string name="shell_desktop_type_on">Type on desktop</string>
-    <string name="shell_desktop_typing">Typing…</string>
-    <string name="shell_desktop_type">Type</string>
     <string name="shell_inbox_snoozed">Snoozed</string>
     <string name="shell_inbox_unsnooze">Unsnooze</string>
+    <string name="desktop_fit_window">Fit the front window</string>
+    <string name="desktop_show_whole">Show the whole Desktop</string>
+    <string name="shell_use_passkey">Use a passkey</string>
+    <string name="shell_use_recovery_code">Use a recovery code</string>
+    <string name="shell_use_authenticator">Use your authenticator app</string>
+    <string name="shell_verifying">Verifying…</string>
 </resources>

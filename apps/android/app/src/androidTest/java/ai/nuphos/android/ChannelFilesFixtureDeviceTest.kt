@@ -163,10 +163,14 @@ class ChannelFilesFixtureDeviceTest {
             val gap = box.top - said.bottom
             with(compose.density) { assertTrue("$name has no band above it: $gap", gap >= 0f && gap <= 16.dp.toPx()) }
         }
-        assertSize("wide.png", "Wide", 260f, 65f)
+        // The longer side is 260, unless the row is narrower: it keeps 48 free on the other side, as iOS,
+        // inside the transcript's 16 margins and 720 readable width. A wide image then keeps its shape.
+        val row = with(compose.density) { compose.onNodeWithTag("channel-transcript").fetchSemanticsNode().size.width.toDp().value } - 32f
+        val cap = minOf(260f, minOf(row, 720f) - 48f)
+        assertSize("wide.png", "Wide", cap, cap / 4f)
         assertSize("tall.png", "Tall", 146.25f, 260f)
         assertSize("long.png", "Long", 65f, 260f)
-        assertSize("six.png", "Square", 260f, 260f)
+        assertSize("six.png", "Square", cap, cap)
     }
     @Test fun mixedGroupsLoneImagesAndGoneGroups() {
         render()

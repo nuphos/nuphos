@@ -364,6 +364,72 @@ test('everyone in the conversation sees the queue; only the sender takes a messa
   expect((await request(`/conversations/${SESSION}/queue/mine`, 'DELETE')).status).toBe(404)
 })
 
+test('a sender moves their own waiting messages within the places they hold', async () => {
+  const sent = (id: string, actorUserId: string, source = 'app') =>
+    enqueuePendingUserMessage(OWNER, SESSION, {
+      ...buildPendingUserMessage({ renderedText: id, source, actorUserId }),
+      id,
+    })
+  const order = (ids: string[]) =>
+    app.request(`/agent/conversations/${SESSION}/queue/order`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    })
+  const ids = async () => (await listPendingUserMessages(OWNER, SESSION)).map((m) => m.id)
+
+  await sent('a1', OWNER)
+  await sent('b', TEAMMATE)
+  await sent('a2', OWNER, 'mcp')
+  await sent('a3', OWNER)
+
+  // The teammate's message keeps its place between them.
+  expect((await order(['a3', 'a1'])).status).toBe(200)
+  expect(await ids()).toEqual(['a3', 'b', 'a2', 'a1'])
+  expect((await order(['a1', 'a2', 'a3'])).status).toBe(200)
+  expect(await ids()).toEqual(['a1', 'b', 'a2', 'a3'])
+
+  // Only the sender moves a message, and only one that still waits.
+  expect((await order(['b', 'a1'])).status).toBe(403)
+  caller = TEAMMATE
+  expect((await order(['a3', 'a1'])).status).toBe(403)
+  caller = OWNER
+  expect((await order(['gone', 'a1'])).status).toBe(404)
+  expect((await order(['a1', 'a1'])).status).toBe(400)
+  expect((await order([])).status).toBe(400)
+  expect(await ids()).toEqual(['a1', 'b', 'a2', 'a3'])
+
+  // A turn that takes one first wins; the order stays as it was.
+  await removePendingUserMessage(OWNER, SESSION, 'a1')
+  expect((await order(['a3', 'a1'])).status).toBe(404)
+  expect(await ids()).toEqual(['b', 'a2', 'a3'])
+})
+
+test('a queued send whose turn runs cannot be moved', async () => {
+  await enqueuePendingUserMessage(OWNER, SESSION, {
+    ...buildPendingUserMessage({ renderedText: 'running', source: 'app', actorUserId: OWNER }),
+    id: 'running',
+    chat: { streamId: 'stream-busy' } as PendingUserMessage['chat'],
+  })
+  await enqueuePendingUserMessage(OWNER, SESSION, {
+    ...buildPendingUserMessage({ renderedText: 'next', source: 'app', actorUserId: OWNER }),
+    id: 'next',
+  })
+  const done = busy()
+  const response = await app.request(`/agent/conversations/${SESSION}/queue/order`, {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: ['next', 'running'] }),
+  })
+
+  done()
+  expect(response.status).toBe(409)
+  expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => m.id)).toEqual([
+    'running',
+    'next',
+  ])
+})
+
 test('the queue says it is held by the usage limit, with the reset only when known', async () => {
   const head = buildPendingUserMessage({ renderedText: 'later', source: 'app', actorUserId: OWNER })
   const held = async (usageHold?: PendingUserMessage['usageHold']) => {

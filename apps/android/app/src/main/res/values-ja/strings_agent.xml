@@ -20,9 +20,9 @@
     <string name="agent_watch_failed">ウォッチを更新できませんでした</string>
     <string name="agent_refresh_failed">タスクを更新できませんでした。前回読み込んだ履歴を表示しています。</string>
     <string name="agent_retry_history">履歴を再読み込み</string>
-    <string name="agent_no_search_matches">検索に一致するタスクはありません。</string>
     <string name="agent_start_task_beside">この一覧の横のペインでタスクを開始してください。</string>
     <string name="agent_load_more_tasks">さらにタスクを読み込む</string>
+    <string name="agent_load_more">さらに読み込む</string>
     <string name="agent_sub_agent_level">サブエージェント 階層 %1$d</string>
     <string name="agent_rename">名前を変更</string>
     <string name="agent_watch">ウォッチ</string>
@@ -35,13 +35,14 @@
     <string name="agent_collapsed">折りたたみ済み</string>
     <string name="agent_expanded">展開済み</string>
     <plurals name="agent_show_sub_agents">
-        <item quantity="other">サブエージェント %1$d 件を表示</item>
+        <item quantity="other">サブタスク %1$d 件を表示</item>
     </plurals>
     <plurals name="agent_hide_sub_agents">
-        <item quantity="other">サブエージェント %1$d 件を非表示</item>
+        <item quantity="other">サブタスク %1$d 件を非表示</item>
     </plurals>
     <string name="agent_unread_reply">未読の返信</string>
     <string name="agent_archived">アーカイブ済み</string>
+    <string name="agent_no_project">プロジェクトなし</string>
     <string name="agent_unlink_task_title">タスクのリンクを解除しますか？</string>
     <string name="agent_unlink_task_body">「%1$s」はタスク一覧に単独で表示されます。メッセージと共有権限は変わりません。</string>
     <string name="agent_select_runtime_before_start">新しいエージェントを開始する前に、利用可能なランタイムを選択してください。</string>
@@ -80,6 +81,7 @@
     <string name="agent_selected_runtime_named">%1$s を選択中</string>
     <string name="agent_use_runtime_named">%1$s を使用</string>
     <string name="agent_computer_offline">コンピュータ オフライン</string>
+    <string name="agent_signed_out">サインアウト済み</string>
     <string name="agent_sign_in_required">サインインが必要</string>
     <string name="agent_details_for">%1$s の詳細</string>
     <string name="agent_selected_runtime">選択中のランタイム</string>
@@ -95,6 +97,7 @@
     <string name="agent_limit_reached">上限に達しました</string>
     <string name="agent_percent_left">残り %1$s%%</string>
     <string name="agent_window_percent_left">%1$s：残り %2$s%%</string>
+    <string name="agent_window_limit_reached">%1$s：上限に達しました</string>
     <string name="agent_resets_in_minutes">%1$d 分後にリセット</string>
     <string name="agent_resets_in_hours">%1$d 時間 %2$d 分後にリセット</string>
     <string name="agent_resets_in_days">%1$d 日 %2$d 時間後にリセット</string>
@@ -106,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">管理者にサインインを依頼してください</string>
     <string name="agent_runtime_gone_body">このランタイムは現在のチームにありません。続行する前にランタイムを更新してください。</string>
     <string name="agent_runtime_disabled_body">このランタイムは無効になっているか、削除中です。保存済みの状態を確認するよう管理者に依頼してください。</string>
-    <string name="agent_teammate_sign_in_body">%1$s はチームメンバーのものなので、その人だけがサインインできます。そのコンピュータで Nuphos を開き、ランタイムページで「サインイン」を選ぶよう依頼してください。</string>
-    <string name="agent_host_sign_in_body">%1$s で Nuphos を開き、ランタイムページでこのランタイムの「サインイン」を選択してください。</string>
-    <string name="agent_admin_sign_in_body">チームの管理者が、自分のコンピュータの Nuphos のランタイムページからサインインできます。</string>
+    <string name="agent_teammate_sign_in_body">%1$s はチームメンバーのものなので、その人だけがサインインできます。ランタイムページでこのランタイムの「サインイン」を選ぶよう依頼してください。</string>
+    <string name="agent_host_sign_in_body">ここか %1$s の Nuphos で、ランタイムページからこのランタイムの「サインイン」を選択してください。</string>
+    <string name="agent_admin_sign_in_body">チームの管理者が、ランタイムページからサインインできます。</string>
     <string name="agent_back_to_runtimes">ランタイムに戻る</string>
     <string name="agent_runtime">ランタイム</string>
     <string name="agent_runtime_removed">このランタイムは削除されました。</string>

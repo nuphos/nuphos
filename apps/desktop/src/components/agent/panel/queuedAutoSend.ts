@@ -1,5 +1,6 @@
+import { parseAtlasError } from '../../../api/errors.ts'
 import { t } from '../../../i18n/index.ts'
-import { runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
+import { failureOf, runtimeAllows, runtimeStateLabel } from '../../../lib/runtimeExecution.ts'
 import { formatResetsDuration } from '../../../lib/runtimeQuota.ts'
 
 import type { Message, QueuedMessage, Tab } from './model.ts'
@@ -45,6 +46,20 @@ export function takeSideSend(streamId: string): string | undefined {
   return tabId
 }
 
+// Messages this person took back. A queue read already in flight when they did still
+// lists them, and must not put them back in the strip to be taken back again (a 404).
+// Queue ids are never reused, so remembering them for the app's life is safe.
+const takenBack = new Set<string>()
+
+export function rememberTakenBack(queuedId: string): void {
+  takenBack.add(queuedId)
+}
+
+/** The take-back failed and the message still waits; reads may show it again. */
+export function forgetTakenBack(queuedId: string): void {
+  takenBack.delete(queuedId)
+}
+
 /** Messages still on their way to the server queue; a sync must not drop them. */
 export function sendingDraftIds(): Set<string> {
   return new Set(
@@ -60,20 +75,44 @@ export function syncQueued(
   tab: Tab,
   server: { id: string; mine: boolean; text: string }[],
   held?: { until?: string },
+  runtime?: RuntimeExecution,
 ): Tab {
   const sending = sendingDraftIds()
   const local = new Map((tab.queued ?? []).map((item) => [item.id, item]))
   const waiting = server
-    .filter((item) => item.mine)
-    .map((item) => local.get(item.id) ?? { id: item.id, text: item.text, filePaths: [] })
+    .filter((item) => item.mine && !takenBack.has(item.id))
+    .map((item) => {
+      // The server holds it, so it was sent after all (a request that threw can still arrive).
+      const { failed: _failed, ...waits } = local.get(item.id) ?? {
+        id: item.id,
+        text: item.text,
+        filePaths: [],
+      }
+
+      return waits
+    })
   const known = new Set(waiting.map((item) => item.id))
+  const inTranscript = new Set(tab.messages.map((message) => message.id))
+  // What still waits did not run, so it is not in the transcript (#5430). A turn
+  // that took the head keeps it listed until the agent answers, unless the usage
+  // limit holds it; nothing behind the head has started.
+  const waits = new Set((held ? server : server.slice(1)).map((item) => item.id))
+  const stale = tab.messages.some((message) => waits.has(message.id))
 
   return {
     ...tab,
+    // A new transcript reads the queue again (useQueueSync), so keep it unless one left.
+    messages: stale ? tab.messages.filter((message) => !waits.has(message.id)) : tab.messages,
     queueHeld: held,
+    // Taking back what the usage limit held leaves its refusal about nothing (#5430).
+    withdrawnFailure: tab.queueHeld && !held ? failureOf(runtime) : tab.withdrawnFailure,
     queued: [
       ...waiting,
-      ...(tab.queued ?? []).filter((item) => sending.has(item.id) && !known.has(item.id)),
+      ...(tab.queued ?? []).filter(
+        (item) =>
+          (sending.has(item.id) || (item.failed && !inTranscript.has(item.id))) &&
+          !known.has(item.id),
+      ),
     ],
   }
 }
@@ -158,15 +197,8 @@ export function adoptSideStream(tab: Tab, streamId: string, draftId: string | un
   }
 }
 
-/**
- * What still waits: a message whose turn started is in the transcript already.
- * A queue the usage limit holds starts nothing; a message there that the
- * transcript shows is from a refused try and still waits.
- */
-export function waitingMessages(
-  tab: Pick<Tab, 'queued' | 'messages' | 'queueHeld'>,
-): QueuedMessage[] {
-  if (tab.queueHeld) return tab.queued ?? []
+/** What still waits: a message whose turn started is in the transcript already. */
+export function waitingMessages(tab: Pick<Tab, 'queued' | 'messages'>): QueuedMessage[] {
   const started = new Set(tab.messages.map((message) => message.id))
 
   return (tab.queued ?? []).filter((item) => !started.has(item.id))
@@ -185,8 +217,32 @@ export function canStopTurn(
   return (
     runtimeAllows(tab.runtimeState, 'cancel') ||
     tab.streaming ||
-    (!tab.queueHeld && waitingMessages(tab).length > 0)
+    (!tab.queueHeld && waitingMessages(tab).some((item) => !item.failed))
   )
+}
+
+/** This message swaps places with the one ahead of it in the strip. */
+export function movedUp(tab: Tab, queuedId: string): Tab {
+  const queued = [...(tab.queued ?? [])]
+  const index = queued.findIndex((item) => item.id === queuedId)
+
+  if (index < 1) return tab
+  const ahead = queued[index - 1]!
+
+  queued[index - 1] = queued[index]!
+  queued[index] = ahead
+
+  return { ...tab, queued }
+}
+
+/** A message the server never took: it stays in the strip with why. */
+export function failQueued(tab: Tab, queuedId: string, why: unknown): Tab {
+  const failed = parseAtlasError(why).message
+
+  return {
+    ...tab,
+    queued: tab.queued?.map((item) => (item.id === queuedId ? { ...item, failed } : item)),
+  }
 }
 
 export function withoutQueued(tab: Tab, queuedId: string): Tab {

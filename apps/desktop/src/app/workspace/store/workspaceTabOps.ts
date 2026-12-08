@@ -35,7 +35,7 @@ export function openTabIn(
   return {
     ...bucket,
     tabs: next,
-    activeTabId: tab.id,
+    activeTabId: options.background ? (bucket.activeTabId ?? tab.id) : tab.id,
     dockOpen: options.openDock ? true : bucket.dockOpen,
   }
 }

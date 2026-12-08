@@ -13,6 +13,8 @@ export type OpenTabOptions = {
   /** A lone, untouched team tab that is also active gets replaced, not joined. */
   replaceLoneFreshTab?: boolean
   openDock?: boolean
+  /** Opens behind the active tab, as an agent's tab does until the person is shown it. */
+  background?: boolean
 }
 
 /**

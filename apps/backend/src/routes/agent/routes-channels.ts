@@ -8,6 +8,7 @@ import {
   getReadableConversation,
   upsertConversationShell,
 } from '@/lib/agent/db'
+import { mayAddChannelAgent } from '@/lib/agent/db/bot-guests'
 import { listChannelAgents } from '@/lib/agent/db/channel-agents'
 import {
   addChannelAgent,
@@ -18,15 +19,19 @@ import {
 } from '@/lib/agent/db/channels'
 import { addConversationParticipants } from '@/lib/agent/db/participants'
 import { channelUploadPart, resolveChannelFiles } from '@/lib/agent/channel-attachments'
+import { greetFromTask } from '@/lib/agent/bot-onboarding'
 import { withPresence } from '@/lib/agent/channel-agent-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
-import { postChannelMessage, wakeChannelAgents } from '@/lib/agent/channel-chat'
+import { postChannelMessage } from '@/lib/agent/channel-chat'
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
+import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
 
 import { buildConversationOwnerMap } from './conversation-view'
+import { postAsBot, readAsBot } from './routes-channels-bot'
 import {
   assertConversationSendable,
   readTeamIdCandidate,
@@ -104,10 +109,18 @@ channelRoutes.post('/channels', async (c) => {
     firstMessage: '',
     kind: 'channel',
   })
-  if (body.group === true)
+  // A named chat is a group, even with just its owner and one Bot in it.
+  if (body.group === true || title)
     await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
 
   return c.json({ sessionId }, 201)
+})
+
+// Teammates and the Bots a chat can bring in: their public ones and all of the viewer's (#5683).
+channelRoutes.get('/team-directory', async (c) => {
+  const teamId = await requireTeam(c)
+
+  return c.json({ members: await teamDirectory(teamId, c.get('userId'), c.req.query('q') ?? '') })
 })
 
 // The Inbox's channel entries: posts that @mention the viewer, until they reply there.
@@ -149,23 +162,29 @@ channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
   )
 })
 
-// Adding an agent is its owner's word that everyone here may talk to it, so
-// only its owner can, from inside the channel. Approvals stay with the owner.
+// Adding an agent is its owner's word that everyone here may talk to it, so only its
+// owner can, or anyone when its owner made it public. Approvals stay with the owner.
 channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
   const teamId = await requireTeam(c, body)
   const channelId = c.req.param('sessionId')
 
-  channelOrNotFound(await assertConversationSendable(channelId, userId, teamId))
+  const found = channelOrNotFound(await assertConversationSendable(channelId, userId, teamId))
   const agentSessionId = body.sessionId
 
   if (typeof agentSessionId !== 'string' || !agentSessionId)
     throw new AppError(400, 'invalid_request', 'sessionId must name the agent’s conversation')
-  if (!(await ownsChannelAgent(agentSessionId, userId, teamId)))
-    throw new AppError(403, 'forbidden', 'Only its owner can add this agent')
+  if (!(await mayAddChannelAgent(agentSessionId, userId, teamId)))
+    throw new AppError(403, 'forbidden', 'Only its owner can add this private Bot')
 
-  return c.json(await agentsResponse(await addChannelAgent(channelId, agentSessionId)))
+  const joins = !found.agentSessionIds?.includes(agentSessionId)
+  const channel = await addChannelAgent(channelId, agentSessionId, userId)
+
+  await greetFromTask(userId, teamId, agentSessionId, channel)
+  if (channel && joins) await steerMembershipNotice(agentSessionId, teamId, channel, true)
+
+  return c.json(await agentsResponse(channel))
 })
 
 // Either side may end it: the channel's owner, or the agent's owner, even when
@@ -185,25 +204,12 @@ channelRoutes.delete('/conversations/:sessionId/agents/:agentSessionId', async (
       'Only the channel owner or the agent’s owner can remove it',
     )
 
+  const leaves = channel.agentSessionIds?.includes(agentSessionId)
+
   await removeChannelAgent(channelId, agentSessionId)
+  if (leaves) await steerMembershipNotice(agentSessionId, teamId, channel, false)
 
   // Nothing back: the agent's owner may not be allowed to see who else is here.
-  return c.body(null, 204)
-})
-
-// Retry after an agent could not reply: it reads again what it has not read yet.
-channelRoutes.post('/conversations/:sessionId/agents/:agentSessionId/wake', async (c) => {
-  const teamId = await requireTeam(c)
-  const channel = channelOrNotFound(
-    await assertConversationSendable(c.req.param('sessionId'), c.get('userId'), teamId),
-  )
-  const agentSessionId = c.req.param('agentSessionId')
-
-  if (!channel.agentSessionIds?.includes(agentSessionId))
-    throw new AppError(404, 'not_found', 'This agent is not in the channel')
-  // A person's wake, as their post would be, but for this agent alone.
-  await wakeChannelAgents({ ...channel, teamId, agentSessionIds: [agentSessionId] }, undefined)
-
   return c.body(null, 204)
 })
 
@@ -217,10 +223,28 @@ channelRoutes.get('/conversations/:sessionId/attachments/:groupId', async (c) =>
   return c.json(await resolveChannelFiles(channel, c.req.param('groupId')))
 })
 
+// A Bot token's read of a channel its Bot is in (`routes-channels-bot`).
+channelRoutes.get('/conversations/:sessionId/channel-messages', async (c) => {
+  const botSessionId = c.get('cliToken')?.botSessionId
+
+  if (!botSessionId) throw new AppError(403, 'forbidden', 'Only a Bot token reads a channel here')
+
+  return c.json(await readAsBot(c, botSessionId))
+})
+
 // Records the message and wakes the channel's agents; each decides whether to answer.
 channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
+  const token = c.get('cliToken')
+
+  // A Bot token posts as its Bot, the way the Bot's own channel_post does.
+  if (token?.botSessionId) {
+    const text = requireText(body.text, 'text', MAX_MESSAGE_LENGTH)
+    const replyTo = typeof body.replyTo === 'number' ? body.replyTo : undefined
+
+    return c.json(await postAsBot(c, token.botSessionId, text, replyTo), 201)
+  }
   const teamId = await requireTeam(c, body)
   const channel = channelOrNotFound(
     await assertConversationSendable(c.req.param('sessionId'), userId, teamId),

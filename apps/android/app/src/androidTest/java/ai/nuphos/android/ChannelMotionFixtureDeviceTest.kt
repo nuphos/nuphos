@@ -126,7 +126,7 @@ class ChannelMotionFixtureDeviceTest {
         compose.setContent {
             NuphosTheme {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    ChannelScreen("chat-a", onBack = { fail("The chat closed itself") })
+                    ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
                 }
             }
         }
@@ -227,7 +227,7 @@ class ChannelMotionFixtureDeviceTest {
     @Test fun sendingWhileReadingOlderPostsOrWithDotsShowingReturnsToTheEnd() {
         turn = true
         render()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Release ops is typing")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Release ops is thinking")).fetchSemanticsNodes().isNotEmpty() }
         settle()
         val session = store.channelSession("chat-a")!!
         compose.runOnIdle { session.send(ai.nuphos.android.model.ComposerSubmission("With the dots showing", emptyList()), "me", "Bruce Wayne", null, kotlinx.coroutines.MainScope()) }

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { promisify } from 'node:util'
 
-import { installCommand } from './agent-cli-install.ts'
+import { installAgentCli, installCommand } from './agent-cli-install.ts'
 
 test(
   'Pi installs with npm, the way its docs give it',
@@ -19,6 +21,7 @@ test(
       chmodSync(npm, 0o755)
       assert.deepEqual(installCommand('pi', { PATH: dir }), {
         file: npm,
+        shell: false,
         args: ['install', '-g', '@earendil-works/pi-coding-agent'],
       })
       assert.deepEqual(installCommand('opencode', { PATH: dir })?.args, [
@@ -30,6 +33,11 @@ test(
         'install',
         '-g',
         '@deepseek-ai/dsh@latest',
+      ])
+      assert.deepEqual(installCommand('codebuddy', { PATH: dir })?.args, [
+        'install',
+        '-g',
+        '@tencent-ai/codebuddy-code',
       ])
       // Without Node.js there is nothing to install Pi with.
       assert.equal(installCommand('pi', { PATH: path.join(dir, 'none') }), null)
@@ -54,6 +62,62 @@ test(
         '-c',
         'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive',
       ],
+    })
+  },
+)
+
+test(
+  'Antigravity installs with Google’s own script, which needs no Node.js',
+  { skip: process.platform === 'win32' },
+  () => {
+    assert.deepEqual(installCommand('antigravity', { PATH: '' }), {
+      file: '/bin/bash',
+      args: [
+        '-c',
+        'curl() { command curl --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$@"; }; export -f curl; curl -fsSL https://antigravity.google/cli/install.sh | bash',
+      ],
+    })
+  },
+)
+
+test(
+  "Antigravity's installer inherits curl timeouts, so a dead download fails instead of hanging",
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'agy-curl-'))
+
+    try {
+      const seen = path.join(dir, 'seen')
+      // Stands in for curl: fetching the script returns one that calls curl as the vendor's does.
+      const curl = path.join(dir, 'curl')
+
+      writeFileSync(
+        curl,
+        `#!/bin/sh\ncase "$*" in *install.sh*) echo 'curl -fsSL -o /dev/null https://example.invalid/agy';; *) echo "$*" > '${seen}';; esac\n`,
+      )
+      chmodSync(curl, 0o755)
+      const command = installCommand('antigravity', { PATH: `${dir}:/usr/bin:/bin` })
+
+      assert.ok(command)
+      await promisify(execFile)(command.file, command.args, {
+        env: { PATH: `${dir}:/usr/bin:/bin` },
+      })
+      const args = readFileSync(seen, 'utf8')
+
+      assert.match(args, /--connect-timeout 20 --speed-limit 1024 --speed-time 60/u)
+      assert.match(args, /-fsSL -o \/dev\/null https:\/\/example\.invalid\/agy/u)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  'Without Node.js, CodeBuddy asks for Node.js outside Windows',
+  { skip: process.platform === 'win32' },
+  async () => {
+    await assert.rejects(installAgentCli('codebuddy', { PATH: '' }), {
+      message: 'Install Node.js from https://nodejs.org there, then try again.',
     })
   },
 )

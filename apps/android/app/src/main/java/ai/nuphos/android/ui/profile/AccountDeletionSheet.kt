@@ -67,9 +67,8 @@ fun AccountDeletionSheet(onDismiss: () -> Unit) {
     }
     LaunchedEffect(token, generation) { busy = true; load(); if (current()) busy = false }
     DisposableEffect(token, generation) { onDispose { clearSecrets() } }
-    ModalBottomSheet(onDismissRequest = { clearSecrets(); onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PushedPage(stringResource(R.string.profile_deletion_title), { clearSecrets(); onDismiss() }) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.profile_deletion_title), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.profile_deletion_body))
             Text(stringResource(R.string.profile_deletion_request_note))
             TextButton(onClick = { uri.openUri("https://nuphos.ai/privacy") }) { Text(stringResource(R.string.profile_privacy_policy)) }

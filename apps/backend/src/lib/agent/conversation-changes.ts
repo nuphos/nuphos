@@ -5,18 +5,19 @@ import { errorMessage, logEvent } from '@/lib/observability'
 
 import { ACCESS_PROJECTION, generalAccessOf, isBot, isParticipant } from './db/access'
 import { agentConversations } from './db/shared'
+import { teamChangeWatcher } from './team-change-watcher'
 
 import type { AgentConversation } from './db/shared'
-import type { ChangeStream, ChangeStreamDocument } from 'mongodb'
+import type { ChangeStreamDocument } from 'mongodb'
 
 /** What decides who hears of a change, read from the conversation as it is now. */
 export type ChangedConversation = Pick<
   AgentConversation,
   'sessionId' | 'teamId' | 'userId' | 'generalAccess' | 'kind' | 'participantIds' | 'avatar'
-> & { transcriptUpdatedAt?: Date }
+> & { transcriptUpdatedAt?: Date; groupPhotoChanged?: true }
 
 /** What a viewer hears: which conversation changed, never what it says. */
-export type ConversationChange = { sessionId: string; revision: string }
+export type ConversationChange = { sessionId: string; revision: string; groupPhotoChanged?: true }
 
 /** A member's membership is checked again at least this often, so a removed member stops hearing. */
 export const MEMBERSHIP_RECHECK_MS = 30_000
@@ -70,9 +71,12 @@ export function relay(
   const conversation = 'fullDocument' in event ? event.fullDocument : undefined
 
   if (!conversation?.teamId) return
-  publish(conversation)
   const updated = 'updateDescription' in event ? event.updateDescription.updatedFields : undefined
 
+  const removed = 'updateDescription' in event ? event.updateDescription.removedFields : undefined
+  const groupPhotoChanged = 'groupPhoto' in (updated ?? {}) || removed?.includes('groupPhoto')
+
+  publish(groupPhotoChanged ? { ...conversation, groupPhotoChanged: true } : conversation)
   if (!SHOWN_IN_CHATS.some((field) => updated && field in updated)) return
   void chatsOf(conversation).then(
     (chats) => {
@@ -84,86 +88,52 @@ export function relay(
   )
 }
 
-const listeners = new Map<string, Set<Listener>>()
-let stream: ChangeStream<AgentConversation> | null = null
-let failures = 0
-
-function watch() {
-  if (stream) return
-  const opened = agentConversations().watch<
-    AgentConversation,
-    ChangeStreamDocument<AgentConversation>
-  >(
-    [
-      {
-        $match: {
-          $or: [
-            { operationType: 'insert' },
-            ...WATCHED.map((field) => ({
-              [`updateDescription.updatedFields.${field}`]: { $exists: true },
-            })),
-          ],
-        },
-      },
-      {
-        $project: Object.fromEntries([
-          ...GRANTS.map((field) => [`fullDocument.${field}`, 1] as const),
-          ...SHOWN_IN_CHATS.map(
-            (field) => [`updateDescription.updatedFields.${field}`, 1] as const,
-          ),
-        ]),
-      },
-    ],
-    { fullDocument: 'updateLookup' },
-  )
-
-  stream = opened
-  opened.on('change', (event) => {
-    // A team nobody on this replica follows costs no chat lookup.
-    const team = 'fullDocument' in event ? listeners.get(event.fullDocument?.teamId ?? '') : null
-
-    if (team)
-      relay(event, (conversation) => {
-        for (const listener of team) listener(conversation)
-      })
-  })
-  opened.on('change', () => {
-    failures = 0
-  })
-  opened.on('error', (error) => {
-    if (stream === opened) stream = null
-    void opened.close().catch(() => undefined)
-    // Once per run of failures: a MongoDB that isn't a replica set fails every time.
-    if (failures === 0)
-      logEvent('warn', 'agent.conversation_changes.stream_failed', { error: errorMessage(error) })
-    failures += 1
-    // Clients revalidate when their stream ends; this keeps the next ones hearing, backing off to a minute.
-    if (listeners.size > 0) setTimeout(watch, Math.min(60_000, 1_000 * 2 ** (failures - 1))).unref()
-  })
-}
-
 /** Hears every change to a team's conversations; one change stream serves every listener. */
-export function onConversationChange(teamId: string, listener: Listener): () => void {
-  const team = listeners.get(teamId) ?? new Set()
+export const onConversationChange = teamChangeWatcher<AgentConversation, ChangedConversation>(
+  () =>
+    agentConversations().watch(
+      [
+        {
+          $match: {
+            $or: [
+              { operationType: 'insert' },
+              { 'updateDescription.updatedFields.groupPhoto': { $exists: true } },
+              { 'updateDescription.removedFields': 'groupPhoto' },
+              ...WATCHED.map((field) => ({
+                [`updateDescription.updatedFields.${field}`]: { $exists: true },
+              })),
+            ],
+          },
+        },
+        {
+          $project: Object.fromEntries([
+            ['updateDescription.updatedFields.groupPhoto', 1],
+            ['updateDescription.removedFields', 1],
+            ...GRANTS.map((field) => [`fullDocument.${field}`, 1] as const),
+            ...SHOWN_IN_CHATS.map(
+              (field) => [`updateDescription.updatedFields.${field}`, 1] as const,
+            ),
+          ]),
+        },
+      ],
+      { fullDocument: 'updateLookup' },
+    ),
+  'agent.conversation_changes',
+  (event, publishToTeam) => {
+    const publish = 'fullDocument' in event && publishToTeam(event.fullDocument?.teamId ?? '')
 
-  team.add(listener)
-  listeners.set(teamId, team)
-  watch()
+    if (publish) relay(event, publish)
+  },
+)
 
-  return () => {
-    team.delete(listener)
-    if (team.size === 0) listeners.delete(teamId)
-    if (listeners.size === 0 && stream) {
-      void stream.close().catch(() => undefined)
-      stream = null
-    }
-  }
-}
+type SubscribeIds = (teamId: string, listener: (id: string) => void) => () => void
 
 type StreamDeps = {
   teamId: string
   viewerId: string
-  subscribe: (teamId: string, listener: Listener) => () => void
+  subscribe?: (teamId: string, listener: Listener) => () => void
+  subscribeBoards?: SubscribeIds
+  subscribeBoardFolders?: SubscribeIds
   isMember: () => Promise<boolean>
   heartbeatMs: number
   now?: () => number
@@ -177,12 +147,17 @@ export function conversationChangesBody({
   teamId,
   viewerId,
   subscribe,
+  subscribeBoards,
+  subscribeBoardFolders,
   isMember,
   heartbeatMs,
   now = Date.now,
 }: StreamDeps): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   let unsubscribe: (() => void) | undefined
+  let unsubscribeBoards: (() => void) | undefined
+  let unsubscribeBoardFolders: (() => void) | undefined
+  let pendingMembership: Promise<boolean> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let closed = false
   let checkedAt = now()
@@ -190,6 +165,8 @@ export function conversationChangesBody({
   const stop = () => {
     closed = true
     unsubscribe?.()
+    unsubscribeBoards?.()
+    unsubscribeBoardFolders?.()
     clearInterval(timer)
   }
 
@@ -210,24 +187,44 @@ export function conversationChangesBody({
       }
       // A member removed since the last check hears nothing more.
       const stillMember = async () => {
+        if (pendingMembership) return pendingMembership
         if (now() - checkedAt < MEMBERSHIP_RECHECK_MS) return true
-        checkedAt = now()
-        const member = await isMember().catch(() => false)
+        pendingMembership = isMember()
+          .catch(() => false)
+          .then((member) => {
+            checkedAt = now()
+            pendingMembership = undefined
+            if (!member) end()
 
-        if (!member) end()
+            return member
+          })
 
-        return member
+        return pendingMembership
       }
 
-      unsubscribe = subscribe(teamId, (conversation) => {
+      unsubscribe = subscribe?.(teamId, (conversation) => {
         if (!seesChange(conversation, teamId, viewerId)) return
         const change: ConversationChange = {
           sessionId: conversation.sessionId,
           revision: conversation.transcriptUpdatedAt?.toISOString() ?? '',
+          ...(conversation.groupPhotoChanged &&
+          (conversation.userId === viewerId || isParticipant(conversation, viewerId))
+            ? { groupPhotoChanged: true as const }
+            : {}),
         }
 
         void stillMember().then((member) => {
           if (member) send(`data: ${JSON.stringify(change)}\n\n`)
+        })
+      })
+      unsubscribeBoards = subscribeBoards?.(teamId, (boardId) => {
+        void stillMember().then((member) => {
+          if (member) send(`event: board-change\ndata: ${JSON.stringify({ boardId })}\n\n`)
+        })
+      })
+      unsubscribeBoardFolders = subscribeBoardFolders?.(teamId, (folderId) => {
+        void stillMember().then((member) => {
+          if (member) send(`event: board-folder-change\ndata: ${JSON.stringify({ folderId })}\n\n`)
         })
       })
       send(': ready\n\n')

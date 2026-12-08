@@ -21,6 +21,8 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let hermes = Self(rawValue: "hermes")
         static let dsh = Self(rawValue: "dsh")
         static let pi = Self(rawValue: "pi")
+        static let cursor = Self(rawValue: "cursor")
+        static let codebuddy = Self(rawValue: "codebuddy")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -81,15 +83,6 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
 
     var providerName: String { Provider.name(provider.rawValue) }
 
-    var subtitle: String? {
-        let hint: String? =
-            if local?.signedIn == false { String(localized: "Signed out · sign in to \(providerName) on that computer") }
-            else if status == .disabled { tier == .myComputers ? String(localized: "Offline · open Nuphos on that computer") : String(localized: "Disabled") }
-            else { nil }
-        guard tier == .myComputers else { return hint }
-        return [providerName, hint].compactMap(\.self).joined(separator: " · ")
-    }
-
     /// Picker sections in display order; empty ones are left out.
     static func grouped(_ runtimes: [RuntimeInstance]) -> [(tier: Tier, runtimes: [RuntimeInstance])] {
         Tier.allCases.compactMap { tier in
@@ -127,6 +120,8 @@ extension RuntimeInstance.Provider {
         case "hermes": "Hermes Agent"
         case "dsh": "DeepSeek Harness"
         case "pi": "Pi"
+        case "cursor": "Cursor"
+        case "codebuddy": "CodeBuddy"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
         }
@@ -136,23 +131,42 @@ extension RuntimeInstance.Provider {
 /// Provider usage for one agent (`GET /teams/:id/agent-runtimes/quota`).
 struct RuntimeQuota: Decodable, Sendable {
     struct Window: Decodable, Sendable {
+        var id: String?
         let label: String
         let usedPercent: Double
         let resetsAt: Date?
 
         /// What is left of the window, floored so it never promises more than there is.
         var leftPercent: Int { min(100, max(0, Int((100 - usedPercent).rounded(.down)))) }
+
+        /// Used up, at the threshold Desktop uses: under 100% used still has some left,
+        /// even when `leftPercent` floors it to 0.
+        var isExhausted: Bool { usedPercent >= 100 }
     }
 
     /// "resets in 2d 5h", "resets in 3h 20m" or "resets in 12m"; nil when the reset is
     /// unknown or past. Every usage bar and usage-limit notice says it this way, as on Desktop.
     static func resetsIn(_ date: Date?, now: Date = .now) -> String? {
-        guard let date, date > now else { return nil }
-        let total = Int((date.timeIntervalSince(now) / 60).rounded(.up))
-        let days = total / 1440, hours = total % 1440 / 60, minutes = total % 60
+        guard let (days, hours, minutes) = untilReset(date, now: now) else { return nil }
         if days > 0 { return String(localized: "resets in \(days)d \(hours)h") }
         if hours > 0 { return String(localized: "resets in \(hours)h \(minutes)m") }
         return String(localized: "resets in \(minutes)m")
+    }
+
+    /// The same time on its own, "2d 5h", "3h 20m" or "12m", for a sentence that
+    /// says the reset its own way; nil when the reset is unknown or past.
+    static func resetsDuration(_ date: Date?, now: Date = .now) -> String? {
+        guard let (days, hours, minutes) = untilReset(date, now: now) else { return nil }
+        if days > 0 { return String(localized: "\(days)d \(hours)h") }
+        if hours > 0 { return String(localized: "\(hours)h \(minutes)m") }
+        return String(localized: "\(minutes)m")
+    }
+
+    /// Whole minutes to the reset, rounded up so under a minute still reads as one.
+    private static func untilReset(_ date: Date?, now: Date) -> (days: Int, hours: Int, minutes: Int)? {
+        guard let date, date > now else { return nil }
+        let total = Int((date.timeIntervalSince(now) / 60).rounded(.up))
+        return (total / 1440, total % 1440 / 60, total % 60)
     }
 
     /// The widest a reset reads, under a day and past one, for a column that fits any of them.
@@ -166,7 +180,25 @@ struct RuntimeQuota: Decodable, Sendable {
     let available: Bool
     /// Why there are no figures, in the agent's own words.
     let reason: String?
-    let windows: [Window]
+    private(set) var windows: [Window]
+
+    /// A new account's first Box comes with free credit for one model, which its OpenCode uses
+    /// until the person picks a model of their own (Desktop's `creditNotice`).
+    static let giftModel = "openrouter/deepseek/deepseek-v4.1-flash"
+    static let freeCreditWindow = "free_credit"
+
+    var reportsFreeCredit: Bool { windows.contains { $0.id == Self.freeCreditWindow } }
+
+    /// The usage as the agent's model spends it: a runtime off the gift model no longer spends
+    /// the free credit, so an empty one says nothing about it. An unknown model drops it too.
+    func spent(by model: String?) -> RuntimeQuota {
+        guard let model, model == Self.giftModel || model.hasPrefix("\(Self.giftModel)/") else {
+            var quota = self
+            quota.windows.removeAll { $0.id == Self.freeCreditWindow }
+            return quota
+        }
+        return self
+    }
 
     var needsSignIn: Bool { !available && reason == "Sign in required" }
 

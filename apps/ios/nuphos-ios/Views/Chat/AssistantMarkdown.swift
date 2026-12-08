@@ -21,6 +21,9 @@ struct AssistantMarkdown: View {
     /// Each typed line stays a line, as in any chat app; Markdown would
     /// join a single newline into a space. For people's chat posts.
     var keepsLineBreaks = false
+    /// Links underlined, so they read as links where the theme's link colour
+    /// is close to the text's.
+    var underlinesLinks = false
     /// A menu action starts a selection in the first text segment.
     var selectionRequest = 0
     /// A tapped link. Absent, links do nothing.
@@ -35,7 +38,7 @@ struct AssistantMarkdown: View {
     }
 
     var body: some View {
-        let segments = MarkdownImages.segments(of: rendered)
+        let segments = MarkdownImages.segments(of: rendered, visualize: !streaming)
         let firstText = segments.firstIndex { if case .markdown = $0 { return true }; return false }
         if segments.count == 1, case .markdown(let text) = segments[0] {
             markdown(text, selectionRequest: selectionRequest)
@@ -44,6 +47,7 @@ struct AssistantMarkdown: View {
                 ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                     switch segment {
                     case .markdown(let text): markdown(text, selectionRequest: index == firstText ? selectionRequest : 0)
+                    case .visualize(let html): visualization(html)
                     case .image(let url, let alt):
                         if let resolveTransfer, let groupId = MarkdownImages.replyGroupId(url) {
                             TransferCard(groupIds: [groupId], fromUser: false, resolve: resolveTransfer)
@@ -56,8 +60,28 @@ struct AssistantMarkdown: View {
         }
     }
 
+    /// A finished page runs in a sandboxed web view; where it cannot, or fails, it stays the code it was.
+    @ViewBuilder private func visualization(_ html: String) -> some View {
+        #if canImport(UIKit)
+        VisualizeBlock(html: html) { markdown(Self.fenced(html), selectionRequest: 0) }
+        #else
+        markdown(Self.fenced(html), selectionRequest: 0)
+        #endif
+    }
+
+    /// `html` as a code fence that no backtick run inside it can close.
+    private static func fenced(_ html: String) -> String {
+        var longest = 0, run = 0
+        for character in html {
+            run = character == "`" ? run + 1 : 0
+            longest = max(longest, run)
+        }
+        let fence = String(repeating: "`", count: max(3, longest + 1))
+        return "\(fence)nuphos-visualize\n\(html)\n\(fence)"
+    }
+
     private func markdown(_ text: String, selectionRequest: Int) -> some View {
-        MarkdownTextRepresentable(text: text, theme: theme, typeSize: typeSize, plain: false, keepsLineBreaks: keepsLineBreaks, selectable: true, selectionRequest: selectionRequest, onLink: onLink)
+        MarkdownTextRepresentable(text: text, theme: theme, typeSize: typeSize, plain: false, keepsLineBreaks: keepsLineBreaks, underlinesLinks: underlinesLinks, selectable: true, selectionRequest: selectionRequest, onLink: onLink)
     }
 
     static var theme: MarkdownTheme {
@@ -88,6 +112,19 @@ struct AssistantMarkdown: View {
         theme.spacings.list = 4
         return theme
     }
+
+    /// A Bot's instructions in Bot details: the bubble layout in secondary text,
+    /// footnote in the body colour, as the plain text it replaced.
+    static var instructionsTheme: MarkdownTheme {
+        var theme = bubbleTheme
+        #if canImport(UIKit)
+        theme.colors.body = UIColor(Theme.body)
+        theme.fonts.body = Theme.Text.uiFont(.footnote)
+        theme.fonts.bold = Theme.Text.uiFont(.footnote, weight: .semibold)
+        theme.fonts.italic = Theme.Text.italicUIFont(.footnote)
+        #endif
+        return theme
+    }
 }
 
 /// The user's own words in the same label, as typed: no Markdown, every line
@@ -100,7 +137,7 @@ struct PlainMessageText: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        MarkdownTextRepresentable(text: text, theme: Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, selectable: selectable, onLink: nil)
+        MarkdownTextRepresentable(text: text, theme: Self.theme, typeSize: typeSize, plain: true, keepsLineBreaks: false, underlinesLinks: false, selectable: selectable, onLink: nil)
     }
 
     /// Every line break is a paragraph end to the label, so no paragraph gap.
@@ -162,12 +199,13 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
     /// The text as typed rather than parsed as Markdown.
     let plain: Bool
     let keepsLineBreaks: Bool
+    let underlinesLinks: Bool
     let selectable: Bool
     var selectionRequest = 0
     let onLink: ((URL) -> Void)?
 
     func makeUIView(context: Context) -> MarkdownTextView {
-        let view = MarkdownTextView()
+        let view = LinkUnderliningMarkdownTextView()
         view.theme = theme
         view.setContentHuggingPriority(.required, for: .vertical)
         view.setContentCompressionResistancePriority(.required, for: .vertical)
@@ -188,6 +226,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         context.coordinator.onLink = onLink
         context.coordinator.plain = plain
         context.coordinator.keepsLineBreaks = keepsLineBreaks
+        (view as? LinkUnderliningMarkdownTextView)?.underlinesLinks = underlinesLinks
         view.textLabelView.isSelectable = selectable
         context.coordinator.setTextThrottled(text, theme: theme, on: view)
         context.coordinator.selectText(request: selectionRequest, in: view)
@@ -336,6 +375,25 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         }
     }
 }
+
+/// Underlines every link in the document it shows. The package colours links
+/// but has no underline option, and it can show a document again on its own
+/// (a new width or theme), so the underline is added where it is shown.
+private final class LinkUnderliningMarkdownTextView: MarkdownTextView {
+    var underlinesLinks = false
+
+    override func applyDocument(_ document: NSAttributedString, newContextViews: [UIView], animated: Bool) {
+        guard underlinesLinks else {
+            super.applyDocument(document, newContextViews: newContextViews, animated: animated)
+            return
+        }
+        let underlined = NSMutableAttributedString(attributedString: document)
+        underlined.enumerateAttribute(.link, in: NSRange(location: 0, length: underlined.length)) { link, range, _ in
+            if link != nil { underlined.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range) }
+        }
+        super.applyDocument(underlined, newContextViews: newContextViews, animated: animated)
+    }
+}
 #else
 private struct MarkdownTextRepresentable: View {
     let text: String
@@ -343,6 +401,7 @@ private struct MarkdownTextRepresentable: View {
     let typeSize: DynamicTypeSize
     let plain: Bool
     let keepsLineBreaks: Bool
+    let underlinesLinks: Bool
     let selectable: Bool
     let onLink: ((URL) -> Void)?
     var body: some View {
