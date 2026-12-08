@@ -14,11 +14,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { codexModeEnv } from './codex-mode.ts'
 import {
   agentCliEnv,
   agentEnv,
   agentLoginEnv,
-  codexModeEnv,
   deriveControlKey,
   openabConfigToml,
   openabEnv,

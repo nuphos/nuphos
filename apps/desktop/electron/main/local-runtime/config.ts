@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { envValue } from './agent-cli-apps.ts'
+import { codexModeEnv } from './codex-mode.ts'
 import { LOCAL_AGENT_PROVIDERS, shimEnv } from './providers.ts'
 import { shellGuardEnv } from './shell-guard.ts'
 
@@ -118,20 +119,6 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
     ...providerEnv(launch),
     ELECTRON_RUN_AS_NODE: '1',
   }
-}
-
-/**
- * Android allows neither bubblewrap nor Landlock to an app, so Codex cannot sandbox a command on a
- * phone and its default `agent` mode fails every tool call. There Codex runs with full access and
- * asks for no approval, as on a cloud runtime; the app's own Android sandbox is the boundary.
- */
-export function codexModeEnv(
-  provider: LocalAgentProvider,
-  platform: NodeJS.Platform = process.platform,
-): Record<string, string> {
-  return provider === 'codex' && platform === 'android'
-    ? { INITIAL_AGENT_MODE: 'agent-full-access' }
-    : {}
 }
 
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
