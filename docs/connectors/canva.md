@@ -64,7 +64,9 @@ session pinned to that connected account. The backend keeps one session per
 connected account and creates it again when Composio no longer has it.
 
 Tool names must be `CANVA_…` slugs; anything else is refused with
-`canva_invalid_tool`.
+`canva_invalid_tool`. Tools whose name contains `OAUTH` or `TOKEN` (for example
+`CANVA_REVOKE_OAUTH_TOKENS`) act on the shared grant itself and are refused with
+`403 canva_tool_not_allowed` before any Composio request.
 
 ## Disconnect and failures
 

@@ -30,8 +30,9 @@ that change.
   with `CANVA_FETCH_ASSET_UPLOAD_JOB_STATUS` or `CANVA_GET_URL_ASSET_UPLOADS_JOBID`.
 - **Deletes go to Trash or are permanent**, depending on the tool
   (`CANVA_DELETE_ASSET_BY_ID`, `CANVA_REMOVE_FOLDER_AND_MOVE_CONTENTS_TO_TRASH`).
-- Do not call `CANVA_REVOKE_OAUTH_TOKENS` or `CANVA_EXCHANGE_OAUTH20_ACCESS_OR_REFRESH_TOKEN`:
-  they act on the grant itself and break the connection for everyone who uses it.
+- `CANVA_REVOKE_OAUTH_TOKENS`, `CANVA_EXCHANGE_OAUTH20_ACCESS_OR_REFRESH_TOKEN` and any other
+  tool with `OAUTH` or `TOKEN` in its name act on the grant itself. The server refuses them with
+  `403 canva_tool_not_allowed`, so do not call them.
 - Some tools belong to Canva's Preview API (for example the comment tools and
   `CANVA_LIST_DESIGN_PAGES_WITH_PAGINATION`) and may change without notice.
   Tools marked deprecated in their description have a replacement named there.

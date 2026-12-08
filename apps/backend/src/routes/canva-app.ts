@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 
-import { executeCanvaTool } from '@/lib/byos/canva'
+import { executeCanvaTool, forgetCanvaSession } from '@/lib/byos/canva'
 import { finishConnectorOAuth } from '@/lib/connector-oauth'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
@@ -34,6 +34,7 @@ canvaAppRoutes.get('/setup', async (c) => {
 
   if (!pending) return back({ error: 'expired_state' })
   const fail = async (error: string) => {
+    forgetCanvaSession(pending.composioAccountId)
     await deleteComposioAccount(pending.composioAccountId).catch((cause: unknown) => {
       logError('canva.pending_connection_cleanup_failed', cause)
     })

@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
-import { canvaConnectLink } from '@/lib/byos/canva'
+import { canvaConnectLink, forgetCanvaSession } from '@/lib/byos/canva'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
@@ -102,7 +102,10 @@ canvaIntegrationsRoutes.delete(
       : await connectorOAuthReady().findOneAndDelete({ ...owner, provider: 'canva' })
     const accountId = pending?.composioAccountId ?? staged?.binding.composioAccountId
 
-    if (typeof accountId === 'string') await deleteComposioAccount(accountId)
+    if (typeof accountId === 'string') {
+      forgetCanvaSession(accountId)
+      await deleteComposioAccount(accountId)
+    }
 
     return c.body(null, 204)
   },
@@ -126,6 +129,7 @@ integrationScoped.delete(
     // After the guarded pull, so a disconnect that loses to an access change never deletes the
     // connection the binding still uses. Best effort, like the Asana and Plaud revokes: the
     // binding is already gone, and a failure only leaves an unreferenced Composio account.
+    forgetCanvaSession(binding.composioAccountId)
     await deleteComposioAccount(binding.composioAccountId).catch((cause: unknown) => {
       logEvent('warn', 'canva.disconnect_cleanup_failed', errorTelemetryProperties(cause))
     })

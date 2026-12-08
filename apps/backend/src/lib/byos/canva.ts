@@ -9,6 +9,10 @@ import type { ObjectId } from 'mongodb'
 // Every Canva tool of the Composio toolkit (docs.composio.dev/toolkits/canva) is
 // available. Canva enforces what the scopes the user granted allow.
 const TOOL_SLUG = /^CANVA_[A-Z0-9_]{1,100}$/u
+// Grant-level tools act on the shared OAuth grant instead of a design: revoking it would cut
+// every member off, and a token exchange would hand Canva tokens to the agent. They are
+// refused here because the skill's request not to call them is only a prompt.
+const GRANT_TOOL_SLUG = /OAUTH|TOKEN/u
 
 function canvaAuthConfig(): Promise<string> {
   if (!config.byos.composio.apiKey) {
@@ -87,6 +91,9 @@ type SessionResult = {
 
 // A session is scoped to one user and pinned to one connected account. Composio keeps it on
 // the server without expiry, so it is created once per account and reused, not once per call.
+// Each backend replica keeps its own sessions, so another replica may still hold an entry for an
+// account that was disconnected here; it is harmless because every call is checked against the
+// binding first.
 const sessions = new Map<string, Promise<string>>()
 
 function canvaSession(accountId: string, userId: string): Promise<string> {
@@ -103,6 +110,11 @@ function canvaSession(accountId: string, userId: string): Promise<string> {
   }
 
   return id
+}
+
+/** Drops the cached session of a connected account that was disconnected or never completed. */
+export function forgetCanvaSession(accountId: string) {
+  sessions.delete(accountId)
 }
 
 /** Test seam: forget cached sessions. */
@@ -153,6 +165,13 @@ export async function executeCanvaTool(
   args: Record<string, unknown>,
 ) {
   if (!TOOL_SLUG.test(tool)) throw new AppError(400, 'canva_invalid_tool', 'Invalid Canva tool')
+  if (GRANT_TOOL_SLUG.test(tool)) {
+    throw new AppError(
+      403,
+      'canva_tool_not_allowed',
+      'This Canva tool manages the connection itself and is not available to agents',
+    )
+  }
 
   await verifyCanvaConnection(accountId, userId)
   const result = await runInSession(accountId, userId, tool, args)

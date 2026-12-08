@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import { clearCanvaSessions } from '@/lib/byos/canva'
+import { clearCanvaSessions, forgetCanvaSession } from '@/lib/byos/canva'
 import * as composioClient from '@/lib/composio'
 import { errorHandler } from '@/lib/errors'
 import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared'
@@ -183,11 +183,30 @@ describe('session-scoped Canva execution', () => {
     expect((await execute({ tool: 'VERCEL_LIST_PROJECTS', arguments: {} })).status).toBe(400)
     expect(calls).toHaveLength(0)
   })
+  test.each([
+    'CANVA_REVOKE_OAUTH_TOKENS',
+    'CANVA_EXCHANGE_OAUTH20_ACCESS_OR_REFRESH_TOKEN',
+    'CANVA_GET_ACCESS_TOKEN',
+    'CANVA_OAUTH_INTROSPECT',
+  ])('refuses the grant-level tool %s before any Composio request', async (tool) => {
+    const response = await execute({ tool, arguments: {} })
+
+    expect(response.status).toBe(403)
+    expect(await response.text()).toContain('canva_tool_not_allowed')
+    expect(calls).toEqual([])
+  })
+
   test('reuses the session for the same account', async () => {
     await execute()
     await execute()
     expect(calls.filter((call) => call.url.endsWith('/tool_router/session'))).toHaveLength(1)
     expect(calls.filter((call) => call.url.endsWith('/execute'))).toHaveLength(2)
+  })
+  test('creates a new session after the account session was forgotten', async () => {
+    await execute()
+    forgetCanvaSession('ca_fixture')
+    await execute()
+    expect(calls.filter((call) => call.url.endsWith('/tool_router/session'))).toHaveLength(2)
   })
   test('creates a new session once when Composio no longer has it', async () => {
     await execute()
