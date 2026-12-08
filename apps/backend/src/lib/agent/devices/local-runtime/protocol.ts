@@ -136,6 +136,7 @@ export const localRuntimeStatusSchema = z.object({
     .optional(),
   localAttachments: z.boolean().optional(),
   fileImport: z.boolean().optional(),
+  secureFileRead: z.boolean().optional(),
   localExec: z.boolean().optional(),
   localUpload: z.boolean().optional(),
   localDownload: z.boolean().optional(),
