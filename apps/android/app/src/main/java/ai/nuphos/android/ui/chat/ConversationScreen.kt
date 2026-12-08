@@ -136,7 +136,8 @@ fun ConversationScreen(
     // A chat named by a link before the list knew it: show it as a chat once its detail says so.
     if (session.isChannel) {
         ai.nuphos.android.ui.chats.ChannelScreen(sessionId = sessionId, onBack = onBack, onLink = rememberLinkHandler(nav),
-            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
+            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
+            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
         return
     }
     val auth = LocalAuthSession.current
