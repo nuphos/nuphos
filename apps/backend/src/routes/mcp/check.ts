@@ -10,6 +10,7 @@ import { getLiveTurn } from '@/lib/agent/live-turn'
 import { queuedAnswers } from '@/lib/agent/pending-queue'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { hasActiveAgentRunForSession } from '@/routes/agent'
+import { holdNote, queueHold } from '@/routes/mcp/queue-hold'
 import { toolAuthorizations } from '@/routes/mcp/tool-authorizations'
 import { partsToText } from '@/routes/mcp/transcript'
 
@@ -91,6 +92,18 @@ export async function nuphosCheck(
   // Stopped on a question: nothing more happens until it is answered.
   if (requests.length) {
     return toolResult({ status: 'waiting_for_input', ...details, answer: answer ?? '' })
+  }
+  // Queued behind a usage limit: no turn runs, but it continues once the limit resets.
+  // An open question still comes first: that is what the caller can act on.
+  const held = await queueHold(conversation.userId, sessionId)
+
+  if (held) {
+    return toolResult({
+      status: 'running',
+      ...details,
+      held,
+      progress: { message: `No turn is running.${holdNote(held)}` },
+    })
   }
   if (interrupted) {
     return toolResult({
