@@ -2,6 +2,7 @@ package ai.nuphos.android
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -194,7 +195,9 @@ class RuntimeSetupFixtureDeviceTest {
         // Password managers must not treat the one-time code as a fillable credential.
         compose.onNodeWithText("Authorization code").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDataType, ContentDataType.None))
         compose.onNodeWithText("Authorization code").performScrollTo().performTextInput("synthetic#state")
-        click("Continue")
+        // The field keeps focus while the sheet polls, so the keyboard can still be animating in; a
+        // coordinate tap may land on the moving layout. Invoke the button's action directly.
+        compose.onNodeWithText("Continue").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { codeSubmitted && !store.state.busy }
         compose.onAllNodesWithText("Authorization code").assertCountEquals(0)
         // The sheet polls while it is in front; a connected sign-in waits for Done.
