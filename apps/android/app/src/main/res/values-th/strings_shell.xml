@@ -19,19 +19,17 @@
     <string name="shell_link_retry">เปิดเอเจนต์นี้ไม่ได้ โปรดลองเปิดลิงก์อีกครั้ง</string>
     <string name="shell_link_offline">เปิดเอเจนต์นี้ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองเปิดลิงก์อีกครั้ง</string>
     <string name="shell_server_settings">การตั้งค่าเซิร์ฟเวอร์</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · การตั้งค่าเซิร์ฟเวอร์</string>
-    <string name="shell_server_custom_settings">%1$s · การตั้งค่าเซิร์ฟเวอร์</string>
     <string name="shell_server_body">ใช้ Nuphos Cloud หรือป้อนที่อยู่ HTTPS ของแบ็กเอนด์ที่โฮสต์เอง</string>
     <string name="shell_server_address">ที่อยู่เซิร์ฟเวอร์</string>
     <string name="shell_use_nuphos_cloud">ใช้ Nuphos Cloud</string>
     <string name="shell_server_save_failed">บันทึกเซิร์ฟเวอร์ไม่ได้ โปรดลองอีกครั้ง</string>
-    <string name="shell_retry_sign_in_options">โหลดตัวเลือกการลงชื่อเข้าใช้อีกครั้ง</string>
+    <string name="shell_retry_sign_in_options">ลองโหลดตัวเลือกการลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="shell_or">หรือ</string>
+    <string name="shell_continue_with_apple">ดำเนินการต่อด้วย Apple</string>
     <string name="shell_continue_with">ดำเนินการต่อด้วย %1$s</string>
     <string name="shell_two_factor_title">การยืนยันตัวตนแบบสองขั้นตอน</string>
     <string name="shell_two_factor_body">ป้อนรหัส 6 หลักจากแอปยืนยันตัวตนของคุณ</string>
     <string name="shell_sign_in_expired">การลงชื่อเข้าใช้นี้หมดอายุแล้ว โปรดลงชื่อเข้าใช้อีกครั้ง</string>
-    <string name="shell_back_to_sign_in">กลับไปที่การลงชื่อเข้าใช้</string>
     <string name="shell_email_invalid">กรอกที่อยู่อีเมลที่ถูกต้อง</string>
     <string name="shell_email_too_many_codes">ขอรหัสบ่อยเกินไป โปรดรอแล้วลองอีกครั้งในภายหลัง</string>
     <string name="shell_email_send_failed">ส่งรหัสไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
@@ -160,4 +158,8 @@
     <string name="shell_inbox_unsnooze">ยกเลิกการเลื่อน</string>
     <string name="desktop_fit_window">พอดีกับหน้าต่างด้านหน้า</string>
     <string name="desktop_show_whole">แสดงเดสก์ท็อปทั้งหมด</string>
+    <string name="shell_use_passkey">ใช้พาสคีย์</string>
+    <string name="shell_use_recovery_code">ใช้รหัสกู้คืน</string>
+    <string name="shell_use_authenticator">ใช้แอปยืนยันตัวตน</string>
+    <string name="shell_verifying">กำลังตรวจสอบ…</string>
 </resources>

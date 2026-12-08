@@ -258,7 +258,7 @@ function dropEmptyOpenRouterGift(home: string): void {
   }
 }
 
-/** Added instances do not import file-based logins. AGY cannot be added: its keyring is shared. */
+/** Added instances do not import file-based logins. */
 export function prepareIsolatedAgentHome(
   provider: LocalAgentProvider,
   userDir: string,

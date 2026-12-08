@@ -75,6 +75,15 @@ class DecisionFormFixtureDeviceTest {
         val send = compose.onNodeWithTag("bot-question-send").fetchSemanticsNode().boundsInRoot
         val dismiss = compose.onNodeWithTag("bot-question-dismiss").fetchSemanticsNode().boundsInRoot
         assertTrue(dismiss.right <= send.left && dismiss.bottom > send.top && dismiss.top < send.bottom)
+        // iOS's 44pt Send and pills (#6156); the Inbox keeps Snooze, as iOS's Inbox does.
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        assertTrue("Send is 44dp high", send.height >= 44 * density - 1)
+        assertTrue("Dismiss is 44dp high", dismiss.height >= 44 * density - 1)
+        compose.onNodeWithTag("bot-question-snooze").assertIsDisplayed()
+        // 24dp between the two questions' heads' rows: the second marker sits well under the first row of pills.
+        val firstPills = compose.onAllNodesWithTag("bot-question-option")[0].fetchSemanticsNode().boundsInRoot
+        val secondMarker = compose.onAllNodesWithTag("bot-question-marker")[1].fetchSemanticsNode().boundsInRoot
+        assertTrue("24dp between questions", secondMarker.top - firstPills.bottom >= 24 * density - 1)
         capture("form")
 
         compose.onNodeWithText("Wait for QA").performClick()

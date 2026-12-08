@@ -25,8 +25,6 @@ import type {
   RuntimeQuotaHistoryRange,
   RuntimeQuotaHistorySeries,
   ExternalRuntimeProviderProbe,
-  PairExternalRuntimeInput,
-  PairedExternalRuntime,
   RegisterExternalRuntimeInput,
   UpdateRuntimeInput,
 } from '../types/runtime'
@@ -82,10 +80,6 @@ export type WindowTeamApi = {
     teamId: string,
     input: RegisterExternalRuntimeInput,
   ): Promise<{ id: string }>
-  atlasPairExternalRuntime(
-    teamId: string,
-    input: PairExternalRuntimeInput,
-  ): Promise<PairedExternalRuntime>
   atlasUpdateRuntimeInstance(
     teamId: string,
     runtimeId: string,

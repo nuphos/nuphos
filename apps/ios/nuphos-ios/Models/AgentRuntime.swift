@@ -147,6 +147,10 @@ struct RuntimeQuota: Decodable, Sendable {
 
         /// What is left of the window, floored so it never promises more than there is.
         var leftPercent: Int { min(100, max(0, Int((100 - usedPercent).rounded(.down)))) }
+
+        /// Used up, at the threshold Desktop uses: under 100% used still has some left,
+        /// even when `leftPercent` floors it to 0.
+        var isExhausted: Bool { usedPercent >= 100 }
     }
 
     /// "resets in 2d 5h", "resets in 3h 20m" or "resets in 12m"; nil when the reset is

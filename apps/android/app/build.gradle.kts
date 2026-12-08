@@ -161,19 +161,18 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     dependsOn(verifyReleaseFirebaseConfig)
 }
 
-// WorkManager (pulled in by Glance) opens its Room database by reflection on the generated no-arg
-// constructor, so R8 must keep it. Without it every cold start of the release build crashed.
-val verifyReleaseKeepsWorkDatabase by tasks.registering {
+// WorkManager (pulled in by Glance) creates these by reflection on their no-arg constructors, so R8
+// must keep them. Without the database's, every cold start of the release build crashed; without
+// the input merger's, no worker ran and the Bot widgets spun forever.
+val verifyReleaseKeepsWorkManager by tasks.registering {
     dependsOn("minifyReleaseWithR8")
     val usage = layout.buildDirectory.file("outputs/mapping/release/usage.txt")
     inputs.files(usage)
     doLast {
-        val removed = usage.get().asFile.readLines()
-            .dropWhile { it != "androidx.work.impl.WorkDatabase_Impl:" }
-            .drop(1)
-            .takeWhile { it.startsWith(" ") }
-        check(removed.none { it.trim() == "public void <init>()" }) {
-            "R8 removed the constructor of androidx.work.impl.WorkDatabase_Impl; the app crashes on launch"
+        val lines = usage.get().asFile.readLines()
+        val stripped = listOf("androidx.work.impl.WorkDatabase_Impl", "androidx.work.OverwritingInputMerger").filter { name ->
+            lines.dropWhile { it != "$name:" }.drop(1).takeWhile { it.startsWith(" ") }.any { it.trim() == "public void <init>()" }
         }
+        check(stripped.isEmpty()) { "R8 removed the no-arg constructor of ${stripped.joinToString()}; WorkManager cannot create it" }
     }
 }

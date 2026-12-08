@@ -1,11 +1,7 @@
 import { ipcRenderer } from 'electron'
 
 import type { SessionConfigPick } from '../../src/api/session-config-types'
-import type {
-  PairExternalRuntimeInput,
-  RegisterExternalRuntimeInput,
-  UpdateRuntimeInput,
-} from '../../src/types/runtime'
+import type { RegisterExternalRuntimeInput, UpdateRuntimeInput } from '../../src/types/runtime'
 
 export const runtimeApi = {
   atlasReadRuntimeFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
@@ -46,8 +42,6 @@ export const runtimeApi = {
     ipcRenderer.invoke('atlas:probeExternalRuntimeProvider', teamId, url, password),
   atlasRegisterExternalRuntime: (teamId: string, input: RegisterExternalRuntimeInput) =>
     ipcRenderer.invoke('atlas:registerExternalRuntime', teamId, input),
-  atlasPairExternalRuntime: (teamId: string, input: PairExternalRuntimeInput) =>
-    ipcRenderer.invoke('atlas:pairExternalRuntime', teamId, input),
   atlasUpdateRuntimeInstance: (teamId: string, runtimeId: string, input: UpdateRuntimeInput) =>
     ipcRenderer.invoke('atlas:updateRuntimeInstance', teamId, runtimeId, input),
   atlasRemoveRuntimeInstance: (teamId: string, runtimeId: string) =>

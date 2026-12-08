@@ -127,7 +127,7 @@ class ConversationTriggersFixtureDeviceTest {
         compose.onNodeWithContentDescription("Ask Nuphos anything").assertIsEnabled()
     }
     private fun openTriggers(row: String = "trigger-row-digest") {
-        compose.onNodeWithContentDescription("Show task triggers").performClick()
+        compose.onNodeWithTag("conversation-trigger-entry").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag(row).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle() // The rows exist while the sheet is still animating in.
     }
@@ -209,7 +209,7 @@ class ConversationTriggersFixtureDeviceTest {
     @Test fun emptySheetAsksHere() {
         none = true
         render()
-        compose.onNodeWithContentDescription("Show task triggers").performClick()
+        compose.onNodeWithTag("conversation-trigger-entry").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ask here to schedule recurring work.").fetchSemanticsNodes().isNotEmpty() }
     }
 }

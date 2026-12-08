@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
  */
 @Composable
 fun ToolCardView(card: ToolCard) {
+    if (card is ToolCard.SettingsChange) return SettingsChangeCardView(card)
     var open by remember { mutableStateOf(false) }
     Surface(onClick = { open = true }, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
@@ -73,6 +74,7 @@ fun ToolCardView(card: ToolCard) {
                 }
                 ChartBody(card, Modifier.fillMaxWidth().height(180.dp))
             }
+            is ToolCard.SettingsChange -> Unit
         }
     }
     if (open) ToolCardPanel(card) { open = false }
@@ -123,6 +125,7 @@ private fun ToolCardPanel(card: ToolCard, onClose: () -> Unit) {
                                     fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                             }
                         }
+                        is ToolCard.SettingsChange -> Unit
                         is ToolCard.Chart -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             card.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             ChartBody(card, Modifier.fillMaxWidth().weight(1f))

@@ -324,7 +324,7 @@ sealed class ChatRow {
         /** iOS `ToolRuns.isPlainTool`: the calls that render as one line in a run. */
         internal fun isPlainTool(part: ChatPart.Tool) = part.kind != ChatPart.Tool.Kind.Plan &&
             part.kind != ChatPart.Tool.Kind.Question && part.kind != ChatPart.Tool.Kind.Chart &&
-            part.toolName != "render_artifact" && !isHidden(part) && ThreadReference.from(part) == null
+            part.toolName != "render_artifact" && ToolCard.from(part) == null && !isHidden(part) && ThreadReference.from(part) == null
 
         /**
          * The desktop's `segmentParts`: plain tool calls, and the thinking between them, form one run,

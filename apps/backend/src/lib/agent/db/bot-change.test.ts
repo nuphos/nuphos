@@ -15,6 +15,8 @@ let updates: Update[] = []
 const botId = new ObjectId()
 // The Bots whose stored photos were pruned.
 let pruned: string[] = []
+// The Bot as it was before an edit.
+let before: object | null = null
 
 useDb({
   db: (() => ({
@@ -30,7 +32,7 @@ useDb({
         return Promise.resolve({ _id: botId })
       },
       // Pruning: the Bot's current face is not a stored photo here.
-      findOne: () => Promise.resolve(null),
+      findOne: () => Promise.resolve(before),
       deleteMany: (filter: { userId: ObjectId }) => {
         pruned.push(filter.userId.toHexString())
 
@@ -50,6 +52,7 @@ const recorded = (event: object) => ({
 beforeEach(() => {
   updates = []
   pruned = []
+  before = null
 })
 
 test('"Make this a Bot" records who did it with the face', async () => {
@@ -97,24 +100,61 @@ test('a background is stored with the face; none and taking the face away clear 
   ])
 })
 
-test('a Bot editing itself is recorded only when its face changes', async () => {
-  await updateBotSelf('s1', 'alice', 't', { instructions: 'Watch releases.' })
-  await updateBotSelf('s1', 'alice', 't', { avatar: '07-ada' })
-  await updateBotSelf('s1', 'alice', 't', { avatar: 'stored-file' }, 'bot_import')
+test('a Bot editing itself is recorded with what each field was', async () => {
+  const by = { via: 'update_self' } as const
+
+  await updateBotSelf('s1', 'alice', 't', { instructions: 'Watch releases.' }, by)
+  await updateBotSelf('s1', 'alice', 't', { avatar: '07-ada' }, by)
+  await updateBotSelf('s1', 'alice', 't', { avatar: 'stored-file' }, { via: 'bot_import' })
 
   expect(updates).toEqual([
-    { $set: { instructions: 'Watch releases.' } },
+    {
+      $set: { instructions: 'Watch releases.' },
+      $push: recorded({
+        actorId: 'alice',
+        via: 'update_self',
+        changes: { instructions: { from: '' } },
+      }),
+    },
     {
       $set: { avatar: '07-ada' },
-      $push: recorded({ actorId: 'alice', via: 'update_self', avatar: '07-ada' }),
+      $push: recorded({
+        actorId: 'alice',
+        via: 'update_self',
+        avatar: '07-ada',
+        changes: { avatar: { from: '' } },
+      }),
     },
     {
       $set: { avatar: 'stored-file' },
-      $push: recorded({ actorId: 'alice', via: 'bot_import', avatar: 'stored-file' }),
+      $push: recorded({
+        actorId: 'alice',
+        via: 'bot_import',
+        avatar: 'stored-file',
+        changes: { avatar: { from: '' } },
+      }),
     },
   ])
   // Each new face drops the photos the Bot wore before; other edits keep them.
   expect(pruned).toEqual([botId.toHexString(), botId.toHexString()])
+})
+
+test('what each field was before is read, and an unchanged field is not recorded', async () => {
+  before = { title: 'Old', avatar: '07-ada', instructions: 'Be brief.' }
+
+  const changes = await updateBotSelf(
+    's1',
+    'alice',
+    't',
+    { title: 'New', avatar: '07-ada', instructions: 'Be brief.' },
+    { via: 'instructions_route' },
+  )
+
+  expect(changes).toEqual({ name: { from: 'Old', to: 'New' } })
+  expect(updates[0]?.$push).toEqual(
+    recorded({ actorId: 'alice', via: 'instructions_route', changes: { name: { from: 'Old' } } }),
+  )
+  expect(pruned).toEqual([])
 })
 
 test('a conversation created as a Bot starts with the record', async () => {
