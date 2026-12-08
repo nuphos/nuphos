@@ -5686,7 +5686,7 @@
   "Your email domain, taken from your account.": "โดเมนอีเมลของคุณ ดึงมาจากบัญชีของคุณ",
   "Your first Bot’s face": "ใบหน้าของบอทตัวแรก",
   "Your first device is trusted as soon as you add it.": "อุปกรณ์เครื่องแรกจะได้รับความเชื่อถือทันทีที่เพิ่ม",
-  "Your free Box was shut down because it went unused for several days. A new one is starting for you.": "Box ฟรีของคุณถูกปิดเพราะไม่ได้ใช้งานหลายวัน กำลังเริ่ม Box ใหม่ให้คุณ",
+  "Your free Box was shut down because it went unused for several days.": "Box ฟรีของคุณถูกปิดเพราะไม่ได้ใช้งานหลายวัน",
   "Your gateway or a compatible API. https://, or http:// to this computer.": "เกตเวย์ของคุณหรือ API ที่เข้ากันได้ https:// หรือ http:// ไปยังคอมพิวเตอร์เครื่องนี้",
   "Your identity in the archive": "ตัวตนของคุณในไฟล์เก็บถาวร",
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "การกดแป้นและการคลิกของคุณจะส่งไปที่ {computer} เลือก เสร็จแล้ว เพื่อคืนให้ {bot}",
