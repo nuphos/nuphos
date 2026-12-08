@@ -6202,6 +6202,7 @@
   "{name} via {source}": "{source}을(를) 통한 {name}",
   "{name} waits for approval on the Vault page": "{name}이(가) Vault 페이지에서 승인을 기다립니다",
   "{name} was deleted": "{name}을(를) 삭제했습니다",
+  "{name} was deleted because its free Box went unused for several days. Its files are gone.": "{name}은(는) 무료 Box가 며칠 동안 사용되지 않아 삭제되었습니다. 파일도 모두 사라졌습니다.",
   "{name} was installed but not found yet": "{name} 설치는 완료되었지만 아직 찾을 수 없습니다",
   "{name} was not downloaded": "{name}을(를) 다운로드하지 못했습니다",
   "{name} · requester": "{name} · 요청자",

@@ -6202,6 +6202,7 @@
   "{name} via {source}": "{name} ผ่าน {source}",
   "{name} waits for approval on the Vault page": "{name} กำลังรอการอนุมัติในหน้า Vault",
   "{name} was deleted": "ลบ {name} แล้ว",
+  "{name} was deleted because its free Box went unused for several days. Its files are gone.": "{name} ถูกลบเพราะ Box ฟรีไม่ได้ถูกใช้งานหลายวัน ไฟล์ทั้งหมดหายไปแล้ว",
   "{name} was installed but not found yet": "ติดตั้ง {name} แล้วแต่ยังหาไม่พบ",
   "{name} was not downloaded": "ดาวน์โหลด {name} ไม่สำเร็จ",
   "{name} · requester": "{name} · ผู้ขอ",

@@ -6202,6 +6202,7 @@
   "{name} via {source}": "{name} ({source} 経由)",
   "{name} waits for approval on the Vault page": "{name} は Vault ページで承認を待っています",
   "{name} was deleted": "{name} を削除しました",
+  "{name} was deleted because its free Box went unused for several days. Its files are gone.": "{name} は、無料の Box が数日間使われなかったため削除されました。ファイルは失われています。",
   "{name} was installed but not found yet": "{name} はインストールされましたが、まだ検出されていません",
   "{name} was not downloaded": "{name} をダウンロードできませんでした",
   "{name} · requester": "{name} · 依頼者",

@@ -6202,6 +6202,7 @@
   "{name} via {source}": "{name} vía {source}",
   "{name} waits for approval on the Vault page": "{name} espera aprobación en la página Vault",
   "{name} was deleted": "{name} se eliminó",
+  "{name} was deleted because its free Box went unused for several days. Its files are gone.": "{name} se eliminó porque su Box gratuito estuvo sin uso durante varios días. Sus archivos ya no existen.",
   "{name} was installed but not found yet": "{name} se instaló, pero aún no se encuentra",
   "{name} was not downloaded": "{name} no se descargó",
   "{name} · requester": "{name} · solicitante",

@@ -6202,6 +6202,7 @@
   "{name} via {source}": "{name} 透過 {source}",
   "{name} waits for approval on the Vault page": "{name} 正在 Vault 頁面等待核准",
   "{name} was deleted": "{name} 已刪除",
+  "{name} was deleted because its free Box went unused for several days. Its files are gone.": "{name} 已被刪除，因為其免費 Box 連續多天未使用。其中的檔案已遺失。",
   "{name} was installed but not found yet": "{name} 已安裝，但尚未偵測到",
   "{name} was not downloaded": "{name} 未能下載",
   "{name} · requester": "{name} · 申請者",

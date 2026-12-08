@@ -99,6 +99,25 @@ function remaining(mongoUri: string, deviceIds: string[]): string[] {
   ) as string[]
 }
 
+/** The device ids the cleanup recorded on the team, as GET /teams would hand them to a client. */
+function recorded(mongoUri: string, teamId: string): string[] {
+  const script = `
+    import { MongoClient, ObjectId } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const team = await client.db('nuphos_e2e').collection('teams')
+      .findOne({ _id: new ObjectId(process.argv[2]) })
+    console.log(JSON.stringify((team?.freeBoxesDeleted ?? []).map((box) => box.deviceId)))
+    await client.close()`
+
+  return JSON.parse(
+    execFileSync('bun', ['-e', script, mongoUri, teamId], {
+      cwd: BACKEND_DIR,
+      encoding: 'utf8',
+      timeout: 10_000,
+    }),
+  ) as string[]
+}
+
 /** Ends the team's start, as the resume finishing does. */
 function release(mongoUri: string, teamId: string) {
   const script = `
@@ -124,7 +143,8 @@ try {
 
   // One Box per team: the unused one goes; the rest are kept for the reason each is named after.
   const team = () => randomBytes(12).toString('hex')
-  const unused = freeBox(stack.mongoUri, team(), 8, [[8, 0]])
+  const unusedTeam = team()
+  const unused = freeBox(stack.mongoUri, unusedTeam, 8, [[8, 0]])
   const ranRecently = freeBox(stack.mongoUri, team(), 8, [
     [3, 2],
     [2.9, 0],
@@ -187,6 +207,17 @@ try {
   must(
     ![...instaboxMachines.values()].some((machine) => machine.metadata?.deviceId === unused),
     'the machine of the unused Box to be gone',
+  )
+
+  // The team keeps which Box went, so a Task on it can say why it is gone (#6269).
+  await until(
+    'the team to record the deleted Box',
+    async () => recorded(stack.mongoUri, unusedTeam).includes(unused),
+    60_000,
+  )
+  must(
+    recorded(stack.mongoUri, resumingTeam).length === 0,
+    'the team whose Box is kept to record nothing',
   )
 
   release(stack.mongoUri, resumingTeam)

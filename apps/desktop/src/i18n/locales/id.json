@@ -6202,6 +6202,7 @@
   "{name} via {source}": "{name} melalui {source}",
   "{name} waits for approval on the Vault page": "{name} menunggu persetujuan di halaman Vault",
   "{name} was deleted": "{name} telah dihapus",
+  "{name} was deleted because its free Box went unused for several days. Its files are gone.": "{name} dihapus karena Box gratisnya tidak digunakan selama beberapa hari. File-filenya sudah hilang.",
   "{name} was installed but not found yet": "{name} sudah diinstal tetapi belum ditemukan",
   "{name} was not downloaded": "{name} tidak terunduh",
   "{name} · requester": "{name} · peminta",
