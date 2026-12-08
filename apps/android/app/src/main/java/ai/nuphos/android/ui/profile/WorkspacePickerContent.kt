@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -84,8 +85,9 @@ internal fun WorkspacePickerContent(
                     Modifier.size(TeamPickerMetrics.GLYPH.dp).testTag("team-current"), tint = MaterialTheme.colorScheme.onSurface)
             }
             // `Divider().padding(.leading, 48)`: under every team, from past the avatar to the list's edge.
+            // One device pixel, as iOS's hairline: `Dp.Hairline` would lay out with no height at all.
             HorizontalDivider(Modifier.padding(start = TeamPickerMetrics.DIVIDER_LEADING.dp).testTag("team-divider"),
-                thickness = Dp.Hairline, color = IosColor.separator)
+                thickness = with(LocalDensity.current) { 1.toDp() }, color = IosColor.separator)
         }
         item(key = "team:setup") {
             TeamPickerRow(Modifier.clickable(role = Role.Button, onClick = onSetup).testTag("team-setup")) {
