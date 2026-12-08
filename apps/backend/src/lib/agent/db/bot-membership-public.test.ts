@@ -1,8 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test'
 
-import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
-import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { setBotPublic } from './bot-membership'
@@ -13,25 +11,6 @@ import type * as dbActual from '@/lib/db'
 let memory = portabilityDb()
 
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
-
-// What was steered into the Bot's running turn.
-let steers: { sessionId: string; text: string }[] = []
-
-useAgentRunStore({
-  getActiveAgentRunForSession: async (userId) => ({
-    streamId: 's',
-    startedAt: null,
-    actorUserId: userId,
-    runtimeOwned: false,
-  }),
-})
-useSessionExecutionState({
-  steerConversationRuntime: async (conversation, steer) => {
-    steers.push({ sessionId: conversation.sessionId, text: steer.text })
-
-    return steer.text
-  },
-})
 
 async function seed(sessionId: string, extra: Record<string, unknown> = {}) {
   await agentConversations().insertOne({
@@ -53,18 +32,17 @@ const visibility = async (sessionId: string) =>
 
 beforeEach(async () => {
   memory = portabilityDb()
-  steers = []
   await seed('bot', { avatar: '07-ada' })
   await seed('task')
 })
 
 test('only its owner makes a Bot public or private again', async () => {
-  expect(await setBotPublic('bot', 'owner', 'team', true)).toBe(true)
+  expect(await setBotPublic('bot', 'owner', 'team', true)).toEqual([])
   expect(await visibility('bot')).toBe(true)
   expect(await setBotPublic('bot', 'someone-else', 'team', false)).toBe(false)
   expect(await setBotPublic('bot', 'owner', 'other-team', false)).toBe(false)
   expect(await visibility('bot')).toBe(true)
-  expect(await setBotPublic('bot', 'owner', 'team', false)).toBe(true)
+  expect(await setBotPublic('bot', 'owner', 'team', false)).toEqual([])
   expect(await visibility('bot')).toBeUndefined()
 })
 
@@ -98,20 +76,15 @@ test('made private, a Bot leaves the group chats its owner is not in (#5683)', a
     ])
 })
 
-test('made private, a running Bot is told which chats it left', async () => {
+test('made private, a Bot returns the chats it left, for the caller to tell its running turn', async () => {
   const chat = { kind: 'channel', agentSessionIds: ['bot'], guestAgentIds: ['bot'] }
 
   await setBotPublic('bot', 'owner', 'team', true)
   await seed('mate-group', { ...chat, userId: 'mate', group: true })
   await seed('own-group', { ...chat, group: true })
-  await setBotPublic('bot', 'owner', 'team', false)
+  const left = await setBotPublic('bot', 'owner', 'team', false)
 
-  expect(steers).toEqual([
-    {
-      sessionId: 'bot',
-      text: 'You were removed from a Nuphos channel (channelId mate-group). You can no longer read or post there.',
-    },
-  ])
+  expect(left && left.map((one) => one.sessionId)).toEqual(['mate-group'])
 })
 
 test('a Task has nothing to make public', async () => {
