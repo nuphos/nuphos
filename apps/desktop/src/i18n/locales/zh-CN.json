@@ -2062,7 +2062,7 @@
   "File key": "文件键",
   "Files": "文件",
   "Files are copied through the transfer store into a separate imported folder for this Bot. Existing files are never replaced.": "文件会通过传输存储复制到此 Bot 专用的导入文件夹，不会覆盖现有文件。",
-  "Files can open media up to 100 MB.": "“文件”可打开最大 100 MB 的媒体。",
+  "Files can open media up to 100 MiB.": "“文件”可打开最大 100 MiB 的媒体。",
   "Files changed ({count})": "已更改文件（{count}）",
   "Files over 5 MB can be downloaded instead.": "超过 5 MB 的文件请改为下载。",
   "Files over 750 KiB can be downloaded instead.": "超过 750 KiB 的文件可改为下载。",

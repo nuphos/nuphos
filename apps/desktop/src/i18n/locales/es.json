@@ -2062,7 +2062,7 @@
   "File key": "Clave de archivo",
   "Files": "Archivos",
   "Files are copied through the transfer store into a separate imported folder for this Bot. Existing files are never replaced.": "Los archivos se copian mediante el almacén de transferencias a una carpeta de importación exclusiva de este Bot. Nunca se sobrescriben archivos existentes.",
-  "Files can open media up to 100 MB.": "Archivos puede abrir contenido multimedia de hasta 100 MB.",
+  "Files can open media up to 100 MiB.": "Archivos puede abrir contenido multimedia de hasta 100 MiB.",
   "Files changed ({count})": "Archivos modificados ({count})",
   "Files over 5 MB can be downloaded instead.": "Los archivos de más de 5 MB se pueden descargar.",
   "Files over 750 KiB can be downloaded instead.": "Los archivos de más de 750 KiB se pueden descargar en su lugar.",

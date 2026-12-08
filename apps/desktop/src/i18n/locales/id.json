@@ -2062,7 +2062,7 @@
   "File key": "Kunci file",
   "Files": "File",
   "Files are copied through the transfer store into a separate imported folder for this Bot. Existing files are never replaced.": "File disalin melalui penyimpanan transfer ke folder impor khusus Bot ini. File yang sudah ada tidak pernah ditimpa.",
-  "Files can open media up to 100 MB.": "File dapat membuka media hingga 100 MB.",
+  "Files can open media up to 100 MiB.": "File dapat membuka media hingga 100 MiB.",
   "Files changed ({count})": "File diubah ({count})",
   "Files over 5 MB can be downloaded instead.": "File di atas 5 MB dapat diunduh sebagai gantinya.",
   "Files over 750 KiB can be downloaded instead.": "File di atas 750 KiB dapat diunduh sebagai gantinya.",

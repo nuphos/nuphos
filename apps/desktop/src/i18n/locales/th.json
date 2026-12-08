@@ -2062,7 +2062,7 @@
   "File key": "คีย์ไฟล์",
   "Files": "ไฟล์",
   "Files are copied through the transfer store into a separate imported folder for this Bot. Existing files are never replaced.": "ไฟล์จะถูกคัดลอกผ่านที่เก็บการโอนย้ายไปยังโฟลเดอร์นำเข้าเฉพาะของ Bot นี้ โดยไม่เขียนทับไฟล์เดิม",
-  "Files can open media up to 100 MB.": "ไฟล์เปิดสื่อได้สูงสุด 100 MB",
+  "Files can open media up to 100 MiB.": "ไฟล์เปิดสื่อได้สูงสุด 100 MiB",
   "Files changed ({count})": "ไฟล์ที่เปลี่ยนแปลง ({count})",
   "Files over 5 MB can be downloaded instead.": "ไฟล์ที่ใหญ่กว่า 5 MB ให้ดาวน์โหลดแทน",
   "Files over 750 KiB can be downloaded instead.": "ไฟล์ที่ใหญ่กว่า 750 KiB สามารถดาวน์โหลดแทนได้",

@@ -2062,7 +2062,7 @@
   "File key": "ファイルキー",
   "Files": "ファイル",
   "Files are copied through the transfer store into a separate imported folder for this Bot. Existing files are never replaced.": "ファイルは転送ストアを経由して、この Bot 専用のインポートフォルダーにコピーされます。既存ファイルは上書きしません。",
-  "Files can open media up to 100 MB.": "［ファイル］では最大 100 MB までのメディアを開けます。",
+  "Files can open media up to 100 MiB.": "［ファイル］では最大 100 MiB までのメディアを開けます。",
   "Files changed ({count})": "変更されたファイル ({count})",
   "Files over 5 MB can be downloaded instead.": "5 MB を超えるファイルはダウンロードしてください。",
   "Files over 750 KiB can be downloaded instead.": "750 KiB を超えるファイルは代わりにダウンロードできます。",
