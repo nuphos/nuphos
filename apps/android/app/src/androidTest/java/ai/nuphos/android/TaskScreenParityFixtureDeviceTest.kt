@@ -312,8 +312,10 @@ class TaskScreenParityFixtureDeviceTest {
         val list = compose.onNodeWithTag("transcript-list").bounds()
         assertEquals(px(40.dp), button.width, 1f)
         assertEquals(px(40.dp), button.height, 1f)
-        assertEquals("16 from the side", px(16.dp), list.right - button.right, 1f)
-        assertEquals("12 above the bottom", px(12.dp), list.bottom - button.bottom, 1f)
+        // Two pixels: the padding rounds to a whole pixel, and centring the 40 dp circle in its 48 dp touch target can
+        // move it one more where the two differ by an odd number of pixels (a 390 dpi screen, for one).
+        assertEquals("16 from the side", px(16.dp), list.right - button.right, 2f)
+        assertEquals("12 above the bottom", px(12.dp), list.bottom - button.bottom, 2f)
         // A flat fill in the neutral container colour, and round: the corner shows the list behind it.
         val pixels = latest().captureToImage().toPixelMap()
         val fill = pixels[pixels.width / 2, px(4.dp).toInt()]
