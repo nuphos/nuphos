@@ -1,5 +1,4 @@
 <resources>
-    <string name="chats_question_from">Dari %1$s</string>
     <string name="chats_question_credentials_and">%1$s dan %2$s</string>
     <string name="chats_question_use_own">Gunakan %1$s milik Anda</string>
     <string name="chats_question_choose_credentials">Pilih kredensial</string>
@@ -15,12 +14,6 @@
     <plurals name="chats_question_answer_more">
         <item quantity="other">Jawab %1$d lagi</item>
     </plurals>
-    <string name="chats_question_heading_approval">Perlu persetujuan</string>
-    <string name="chats_question_heading_preference">Pilihan Anda</string>
-    <string name="chats_question_heading_credential">Perlu kredensial</string>
-    <string name="chats_question_heading_integration">Perlu integrasi</string>
-    <string name="chats_question_heading_tradeoff">Pertimbangkan untung-ruginya</string>
-    <string name="chats_question_heading_decision">Perlu keputusan</string>
     <string name="chats_file_save_failed">Tidak dapat menyimpan file. Coba lagi.</string>
     <string name="chats_retry_attachments">Coba lagi lampiran</string>
     <string name="chats_file_open">Buka %1$s</string>

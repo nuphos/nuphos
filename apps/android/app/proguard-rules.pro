@@ -19,8 +19,13 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
-# WorkManager (pulled in by Glance) opens its Room database by reflection on the generated no-arg
-# constructor. Room's own rule keeps the class but not its members, so R8 would remove it.
+# WorkManager (pulled in by Glance) creates these by reflection on their no-arg constructors: its
+# Room database when the app starts, and the input merger before every worker, such as the one
+# that draws the Bot widgets. Their own rules keep the classes but not the constructors, so R8
+# would remove them.
 -keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+-keep class * extends androidx.work.InputMerger {
     <init>();
 }

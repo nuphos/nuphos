@@ -18,20 +18,18 @@
     <string name="shell_link_expired">La sesión ha caducado. Vuelve a iniciar sesión para abrir este agente.</string>
     <string name="shell_link_retry">No pudimos abrir este agente. Vuelve a probar el enlace.</string>
     <string name="shell_link_offline">No pudimos abrir este agente. Comprueba tu conexión y vuelve a probar el enlace.</string>
-    <string name="shell_server_settings">Configuración del servidor</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · Configuración del servidor</string>
-    <string name="shell_server_custom_settings">%1$s · Configuración del servidor</string>
+    <string name="shell_server_settings">Ajustes del servidor</string>
     <string name="shell_server_body">Usa Nuphos Cloud o introduce la dirección HTTPS de tu backend autoalojado.</string>
     <string name="shell_server_address">Dirección del servidor</string>
     <string name="shell_use_nuphos_cloud">Usar Nuphos Cloud</string>
     <string name="shell_server_save_failed">No se pudo guardar el servidor. Inténtalo de nuevo.</string>
-    <string name="shell_retry_sign_in_options">Reintentar opciones de inicio de sesión</string>
+    <string name="shell_retry_sign_in_options">Reintentar cargar las opciones de inicio de sesión</string>
     <string name="shell_or">o</string>
+    <string name="shell_continue_with_apple">Continuar con Apple</string>
     <string name="shell_continue_with">Continuar con %1$s</string>
     <string name="shell_two_factor_title">Verificación en dos pasos</string>
     <string name="shell_two_factor_body">Introduce el código de 6 dígitos de tu app de autenticación.</string>
     <string name="shell_sign_in_expired">Este inicio de sesión ha caducado. Vuelve a iniciar sesión.</string>
-    <string name="shell_back_to_sign_in">Volver a iniciar sesión</string>
     <string name="shell_email_invalid">Introduce una dirección de correo electrónico válida.</string>
     <string name="shell_email_too_many_codes">Se solicitaron demasiados códigos. Espera y vuelve a intentarlo más tarde.</string>
     <string name="shell_email_send_failed">No se pudo enviar el código. Comprueba tu conexión e inténtalo de nuevo.</string>
@@ -45,9 +43,9 @@
     <string name="shell_resend_code">Reenviar código</string>
     <string name="shell_code_expired">El código caducó. Solicita uno nuevo.</string>
     <string name="shell_code_expires">El código caduca en 10 minutos.</string>
-    <string name="shell_please_wait">Espera un momento…</string>
+    <string name="shell_please_wait">Espera…</string>
     <string name="shell_continue">Continuar</string>
-    <string name="shell_email_address">Dirección de correo</string>
+    <string name="shell_email_address">Correo electrónico</string>
     <string name="shell_password">Contraseña</string>
     <string name="shell_request_code_in">Puedes solicitar otro código en %1$d s.</string>
     <string name="shell_use_email_code">Usar un código por correo</string>
@@ -160,4 +158,8 @@
     <string name="shell_inbox_unsnooze">Dejar de posponer</string>
     <string name="desktop_fit_window">Ajustar a la ventana delantera</string>
     <string name="desktop_show_whole">Mostrar todo el escritorio</string>
+    <string name="shell_use_passkey">Usar una llave de acceso</string>
+    <string name="shell_use_recovery_code">Usar un código de recuperación</string>
+    <string name="shell_use_authenticator">Usar tu app de autenticación</string>
+    <string name="shell_verifying">Verificando…</string>
 </resources>

@@ -16,6 +16,7 @@
     <string name="chat_task_actions">Acciones de la tarea</string>
     <string name="chat_share">Compartir</string>
     <string name="chat_menu_desktop">Escritorio</string>
+    <string name="chat_menu_work_tools">Herramientas de trabajo</string>
     <string name="chat_menu_unwatch">Dejar de seguir</string>
     <string name="chat_menu_watch">Seguir</string>
     <string name="chat_menu_rename">Cambiar nombre</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">Renombrar tarea</string>
     <string name="chat_rename_title_label">Título</string>
     <string name="chat_save">Guardar</string>
-    <string name="chat_restore_task_title">¿Restaurar la tarea?</string>
-    <string name="chat_archive_task_title">¿Archivar la tarea?</string>
-    <string name="chat_restore_task_body">Mueve esta tarea a Activo.</string>
-    <string name="chat_archive_task_body">Saldrá de la lista de tareas. Ábrela de nuevo para restaurarla.</string>
-    <string name="chat_action_failed_title">La acción falló</string>
+    <string name="chat_update_task_failed">No se pudo actualizar la tarea</string>
     <string name="chat_ok">Aceptar</string>
     <string name="chat_triggers_load_failed">No se pudieron cargar los disparadores</string>
     <string name="chat_triggers_update_failed">No se pudo actualizar el disparador</string>
@@ -125,7 +122,6 @@
     <string name="chat_show_task_triggers">Mostrar disparadores de la tarea</string>
     <string name="chat_runtime_description">Entorno de ejecución: %1$s</string>
     <string name="chat_back">Atrás</string>
-    <string name="chat_archived_task">Tarea archivada</string>
     <string name="chat_retry_files">Reintentar archivos</string>
     <string name="chat_delivery_check_needed">Hay que comprobar la entrega del mensaje antes de volver a enviarlo.</string>
     <string name="chat_check_delivery">Comprobar entrega</string>
@@ -193,6 +189,16 @@
     <string name="chat_work_duration">Trabajó durante %1$s</string>
     <string name="chat_work">Trabajó</string>
     <string name="tool_card_open">Abrir</string>
+    <string name="settings_changed">Ajustes cambiados</string>
+    <string name="settings_changed_name">Nombre</string>
+    <string name="settings_changed_avatar">Avatar</string>
+    <string name="settings_changed_instructions">Instrucciones</string>
+    <string name="settings_changed_show">Mostrar cambios</string>
+    <string name="settings_changed_hide">Ocultar cambios</string>
+    <string name="settings_changed_added">Añadido</string>
+    <string name="settings_changed_removed">Eliminado</string>
+    <string name="settings_changed_custom">Personalizado</string>
+    <string name="settings_changed_empty">Vacío</string>
     <string name="tool_card_document">Documento</string>
     <string name="tool_card_code">Código</string>
     <string name="chat_share_access_invited">Solo las personas invitadas</string>

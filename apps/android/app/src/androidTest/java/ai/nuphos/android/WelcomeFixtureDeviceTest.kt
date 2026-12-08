@@ -94,7 +94,7 @@ class WelcomeFixtureDeviceTest {
         compose.setContent {
             NuphosTheme {
                 CompositionLocalProvider(LocalAuthSession provides auth) {
-                    LoginScreen(onBack = { back++ }, loadProviders = { emptyList() })
+                    LoginScreen(onBack = { back++ }, loadProviders = { ai.nuphos.android.data.NuphosWeb.SocialOptions(emptyList()) })
                 }
             }
         }

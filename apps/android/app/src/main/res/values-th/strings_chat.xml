@@ -16,6 +16,7 @@
     <string name="chat_task_actions">การดำเนินการกับงาน</string>
     <string name="chat_share">แชร์</string>
     <string name="chat_menu_desktop">เดสก์ท็อป</string>
+    <string name="chat_menu_work_tools">เครื่องมือทำงาน</string>
     <string name="chat_menu_unwatch">เลิกติดตาม</string>
     <string name="chat_menu_watch">ติดตาม</string>
     <string name="chat_menu_rename">เปลี่ยนชื่อ</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">เปลี่ยนชื่องาน</string>
     <string name="chat_rename_title_label">ชื่อ</string>
     <string name="chat_save">บันทึก</string>
-    <string name="chat_restore_task_title">กู้คืนงานไหม</string>
-    <string name="chat_archive_task_title">เก็บถาวรงานไหม</string>
-    <string name="chat_restore_task_body">ย้ายงานนี้ไปที่ \"กำลังทำงาน\"</string>
-    <string name="chat_archive_task_body">งานนี้จะออกจากรายการงาน เปิดอีกครั้งเพื่อกู้คืน</string>
-    <string name="chat_action_failed_title">การดำเนินการไม่สำเร็จ</string>
+    <string name="chat_update_task_failed">อัปเดตงานไม่สำเร็จ</string>
     <string name="chat_ok">ตกลง</string>
     <string name="chat_triggers_load_failed">ไม่สามารถโหลดทริกเกอร์</string>
     <string name="chat_triggers_update_failed">ไม่สามารถอัปเดตทริกเกอร์</string>
@@ -125,7 +122,6 @@
     <string name="chat_show_task_triggers">แสดงทริกเกอร์ของงาน</string>
     <string name="chat_runtime_description">รันไทม์: %1$s</string>
     <string name="chat_back">ย้อนกลับ</string>
-    <string name="chat_archived_task">งานที่เก็บถาวร</string>
     <string name="chat_retry_files">โหลดไฟล์อีกครั้ง</string>
     <string name="chat_delivery_check_needed">ต้องตรวจสอบการส่งข้อความก่อนส่งอีกครั้ง</string>
     <string name="chat_check_delivery">ตรวจสอบการส่ง</string>
@@ -189,6 +185,16 @@
     <string name="chat_work_duration">ทำงาน %1$s</string>
     <string name="chat_work">ทำงานเสร็จแล้ว</string>
     <string name="tool_card_open">เปิด</string>
+    <string name="settings_changed">เปลี่ยนการตั้งค่าแล้ว</string>
+    <string name="settings_changed_name">ชื่อ</string>
+    <string name="settings_changed_avatar">อวตาร</string>
+    <string name="settings_changed_instructions">คำสั่ง</string>
+    <string name="settings_changed_show">แสดงการเปลี่ยนแปลง</string>
+    <string name="settings_changed_hide">ซ่อนการเปลี่ยนแปลง</string>
+    <string name="settings_changed_added">เพิ่ม</string>
+    <string name="settings_changed_removed">ลบ</string>
+    <string name="settings_changed_custom">กำหนดเอง</string>
+    <string name="settings_changed_empty">ว่าง</string>
     <string name="tool_card_document">เอกสาร</string>
     <string name="tool_card_code">โค้ด</string>
     <string name="chat_share_access_invited">เฉพาะผู้ที่ได้รับเชิญ</string>

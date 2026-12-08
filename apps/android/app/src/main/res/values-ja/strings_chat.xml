@@ -16,6 +16,7 @@
     <string name="chat_task_actions">タスク操作</string>
     <string name="chat_share">共有</string>
     <string name="chat_menu_desktop">デスクトップ</string>
+    <string name="chat_menu_work_tools">作業ツール</string>
     <string name="chat_menu_unwatch">ウォッチ解除</string>
     <string name="chat_menu_watch">ウォッチ</string>
     <string name="chat_menu_rename">名前を変更</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">タスク名を変更</string>
     <string name="chat_rename_title_label">タイトル</string>
     <string name="chat_save">保存</string>
-    <string name="chat_restore_task_title">タスクを復元しますか？</string>
-    <string name="chat_archive_task_title">タスクをアーカイブしますか？</string>
-    <string name="chat_restore_task_body">このタスクを「進行中」に戻します。</string>
-    <string name="chat_archive_task_body">タスク一覧から外れます。もう一度開くと復元できます。</string>
-    <string name="chat_action_failed_title">操作に失敗しました</string>
+    <string name="chat_update_task_failed">タスクを更新できませんでした</string>
     <string name="chat_ok">OK</string>
     <string name="chat_triggers_load_failed">トリガーを読み込めませんでした</string>
     <string name="chat_triggers_update_failed">トリガーを更新できませんでした</string>
@@ -125,7 +122,6 @@
     <string name="chat_show_task_triggers">タスクのトリガーを表示</string>
     <string name="chat_runtime_description">ランタイム: %1$s</string>
     <string name="chat_back">戻る</string>
-    <string name="chat_archived_task">アーカイブ済みのタスク</string>
     <string name="chat_retry_files">ファイルを再読み込み</string>
     <string name="chat_delivery_check_needed">再送信する前に、メッセージの配信状況を確認する必要があります。</string>
     <string name="chat_check_delivery">配信を確認</string>
@@ -189,6 +185,16 @@
     <string name="chat_work_duration">%1$s処理しました</string>
     <string name="chat_work">処理完了</string>
     <string name="tool_card_open">開く</string>
+    <string name="settings_changed">設定を変更しました</string>
+    <string name="settings_changed_name">名前</string>
+    <string name="settings_changed_avatar">アバター</string>
+    <string name="settings_changed_instructions">指示</string>
+    <string name="settings_changed_show">変更を表示</string>
+    <string name="settings_changed_hide">変更を隠す</string>
+    <string name="settings_changed_added">追加</string>
+    <string name="settings_changed_removed">削除</string>
+    <string name="settings_changed_custom">カスタム</string>
+    <string name="settings_changed_empty">空</string>
     <string name="tool_card_document">ドキュメント</string>
     <string name="tool_card_code">コード</string>
     <string name="chat_share_access_invited">招待されたユーザーのみ</string>
