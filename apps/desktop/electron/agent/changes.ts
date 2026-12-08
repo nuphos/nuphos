@@ -10,9 +10,12 @@ import { abortableSleep } from './stream-errors.ts'
  * `sessionId` null with `connected`: the stream came up (whatever is on screen reads again)
  * or went down (the team's chats poll until it is back).
  */
-export type AgentChange = { teamId: string; sessionId: string | null; connected?: boolean }
-/** A team Board whose page, metadata or items changed, on the same stream. */
-export type TeamBoardChange = { teamId: string; boardId?: string }
+export type AgentChange = {
+  teamId: string
+  sessionId: string | null
+  connected?: boolean
+  groupPhotoChanged?: boolean
+}
 
 // The backend's heartbeat is 5 s: three missed is a dead stream.
 const SILENT_MS = 15_000
@@ -75,23 +78,6 @@ async function follow(teamId: string, signal: AbortSignal) {
   }
 }
 
-/** One change on to every window: a conversation's, or a team Board's (#5413). */
-function relay(teamId: string, event: string | undefined, data: string) {
-  const change = JSON.parse(data) as { sessionId?: unknown; boardId?: unknown; folderId?: unknown }
-
-  if (event === 'event: board-folder-change') {
-    if (typeof change.folderId === 'string')
-      broadcast('teamBoards:changed', { teamId } satisfies TeamBoardChange)
-  } else if (event === 'event: board-change') {
-    if (typeof change.boardId === 'string')
-      broadcast('teamBoards:changed', {
-        teamId,
-        boardId: change.boardId,
-      } satisfies TeamBoardChange)
-  } else if (typeof change.sessionId === 'string')
-    broadcast('agent:changes', { teamId, sessionId: change.sessionId } satisfies AgentChange)
-}
-
 async function listen(teamId: string, signal: AbortSignal, opened: () => void) {
   const account = await agentAccount()
   const silent = new AbortController()
@@ -125,16 +111,24 @@ async function listen(teamId: string, signal: AbortSignal, opened: () => void) {
       timer = setTimeout(() => silent.abort(), SILENT_MS)
       buffer += value
       for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
-        const lines = buffer.slice(0, end).split('\n')
-        const data = lines.find((line) => line.startsWith('data: '))
+        const data = buffer
+          .slice(0, end)
+          .split('\n')
+          .find((line) => line.startsWith('data: '))
 
         buffer = buffer.slice(end + 2)
         if (!data) continue
-        relay(
-          teamId,
-          lines.find((line) => line.startsWith('event: ')),
-          data.slice(6),
-        )
+        const { sessionId, groupPhotoChanged } = JSON.parse(data.slice(6)) as {
+          sessionId?: unknown
+          groupPhotoChanged?: unknown
+        }
+
+        if (typeof sessionId === 'string')
+          broadcast('agent:changes', {
+            teamId,
+            sessionId,
+            ...(groupPhotoChanged === true && { groupPhotoChanged }),
+          } satisfies AgentChange)
       }
     }
   } finally {
