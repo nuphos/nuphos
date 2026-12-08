@@ -72,8 +72,7 @@ import kotlinx.coroutines.withContext
 /**
  * A message's reactions as chips: the emoji and how many, the viewer's own marked. Tapping a chip
  * adds or takes back the viewer's; holding it says who reacted. Without [onSet] they only show, as
- * for a read-only viewer. [onAdd] puts the add button at the row's end; with no reactions yet the
- * button shows alone when [addAlone].
+ * for a read-only viewer. [onAdd] puts the add button at the row's end, once there are reactions.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,13 +83,12 @@ internal fun ReactionChips(
     onAdd: (() -> Unit)?,
     modifier: Modifier = Modifier,
     alignEnd: Boolean = false,
-    addAlone: Boolean = false,
 ) {
-    if (reactions.isEmpty() && (onAdd == null || !addAlone)) return
+    if (reactions.isEmpty()) return
     FlowRow(modifier.testTag("reactions"), horizontalArrangement = Arrangement.spacedBy(4.dp, if (alignEnd) Alignment.End else Alignment.Start),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         reactions.forEach { group -> ReactionChip(group, viewer, onSet) }
-        if (onAdd != null) AddReactionButton(onAdd, quiet = reactions.isEmpty())
+        if (onAdd != null) AddReactionButton(onAdd)
     }
 }
 
@@ -124,19 +122,19 @@ private fun ReactionChip(group: MessageReaction, viewer: Reactor?, onSet: ((Stri
 }
 
 @Composable
-private fun AddReactionButton(onClick: () -> Unit, quiet: Boolean) {
+private fun AddReactionButton(onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val label = stringResource(R.string.reactions_add)
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = colors.surface,
-        border = if (quiet) null else BorderStroke(1.dp, colors.outlineVariant),
+        border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = Modifier.size(28.dp).testTag("reaction-add").semantics { contentDescription = label },
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.AddReaction, contentDescription = null, modifier = Modifier.size(16.dp),
-                tint = if (quiet) colors.outline else colors.onSurfaceVariant)
+                tint = colors.onSurfaceVariant)
         }
     }
 }

@@ -9,11 +9,15 @@ sealed class ChatRow {
     abstract val id: String
 
     data class Timestamp(override val id: String, val date: Instant) : ChatRow()
-    data class User(override val id: String, val messageId: String, val text: String, val images: List<String>, val uploads: List<TransferUpload> = emptyList(), val sender: MessageAttribution? = null) : ChatRow()
+    data class User(override val id: String, val messageId: String, val text: String, val images: List<String>, val uploads: List<TransferUpload> = emptyList(), val sender: MessageAttribution? = null,
+        /** The viewer may react to it: a long press offers that. */
+        val reactable: Boolean = false) : ChatRow()
     data class Event(override val id: String, val content: User) : ChatRow()
     /** A question someone answered, in place of the notice that told the agent. */
     data class Answered(override val id: String, val question: AnsweredQuestion) : ChatRow()
-    data class AssistantText(override val id: String, val messageId: String, val text: String, val streaming: Boolean) : ChatRow()
+    data class AssistantText(override val id: String, val messageId: String, val text: String, val streaming: Boolean,
+        /** The viewer may react to its message: a long press offers that. */
+        val reactable: Boolean = false) : ChatRow()
     data class Reasoning(override val id: String, val part: ChatPart.Reasoning) : ChatRow()
     data class Tool(override val id: String, val messageId: String, val part: ChatPart.Tool, val canDecide: Boolean) : ChatRow()
     data class ToolRun(override val id: String, val rows: List<ChatRow>, val live: Boolean) : ChatRow()
@@ -101,6 +105,7 @@ sealed class ChatRow {
             sendQueued = session.serverQueue.items.isNotEmpty(),
             failed = session.rejectedSubmission?.let { it.text.trim().ifEmpty { Words(R.string.convtext_photo_title) } },
             reactable = session.canReact,
+            shownReactions = { session.reactionDrafts.shown(it.id, it.reactions) },
         )
 
         internal fun rows(
@@ -123,8 +128,10 @@ sealed class ChatRow {
             sendQueued: Boolean = false,
             /** The text of a message the server rejected; [error] is its reason. */
             failed: String? = null,
-            /** The viewer may add a reaction: every finished message gets a row for its button. */
+            /** The viewer may add a reaction: a finished message offers it on a long press. */
             reactable: Boolean = false,
+            /** A message's reactions with the viewer's changes the server has not caught up with yet. */
+            shownReactions: (ChatMessage) -> List<MessageReaction> = { it.reactions },
         ): List<ChatRow> {
             val rows = mutableListOf<ChatRow>()
             // Only a citation a row actually shows hides the card: a part still streaming stays Markdown.
@@ -146,7 +153,8 @@ sealed class ChatRow {
                 if (id != null && sender != null) steeringSenders.putIfAbsent(id, sender)
             }
             fun reactionRow(message: ChatMessage, mine: Boolean) {
-                if (reactable || message.reactions.isNotEmpty()) rows += Reactions("reactions.${message.id}", message.id, message.reactions, mine)
+                // The row keeps the server's copy: it lays the viewer's pending change over it itself.
+                if (shownReactions(message).isNotEmpty()) rows += Reactions("reactions.${message.id}", message.id, message.reactions, mine)
             }
             for ((index, message) in messages.withIndex()) {
                 if (index > 0 || !hasEarlier) rows += eventRows(index)
@@ -170,16 +178,21 @@ sealed class ChatRow {
                                 Answered("answered.${message.id}.$at", if (at == answered.lastIndex) question.copy(waiting = note) else question)
                             }
                         } else if (text.isNotEmpty() || images.isNotEmpty() || display.uploads.isNotEmpty()) {
-                            val user = User("user.${message.id}", message.id, text, images, display.uploads, sender)
+                            val user = User("user.${message.id}", message.id, text, images, display.uploads, sender, reactable && sender?.isEvent != true)
                             rows += if (sender?.isEvent == true) Event("event.${message.id}", user) else user
                             if (sender?.isEvent != true) reactionRow(message, mine = true)
                         }
                     }
                     ChatMessage.Role.Assistant -> {
                         val isLive = isStreaming && index == messages.lastIndex
+                        // A turn still open, running or waiting for an approval, has no finished message: no reactions show or are offered yet.
+                        val open = index == messages.lastIndex && (runtimeTurnActive ||
+                            message.parts.any { it is ChatPart.Tool && it.state == ChatPart.Tool.State.ApprovalRequested })
+                        val offers = reactable && !isLive && !open
                         rows += assistantRows(message, isLive, lastApprovalCallId, steeringIds, steeringSenders, groups)
+                            .map { if (offers && it is AssistantText) it.copy(reactable = true) else it }
                         rows += anchoredDownloads[message.id].orEmpty().map { Downloads("downloads.${it.groupId}", it) }
-                        if (!isLive && message.hasRenderableContent) reactionRow(message, mine = false)
+                        if (!isLive && !open && message.hasRenderableContent) reactionRow(message, mine = false)
                         if (message.stoppedByUser == true && !isLive && message.parts.none { interruption(it)?.reason == "cancelled" }) {
                             val calls = message.parts.count { it is ChatPart.Tool }
                             val text = if (calls == 0) Words(R.string.convtext_stopped_by_you) else Words.plural(R.plurals.convtext_stopped_by_you_calls, calls, calls)

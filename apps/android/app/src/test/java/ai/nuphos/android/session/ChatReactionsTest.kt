@@ -5,6 +5,7 @@ import ai.nuphos.android.model.ChatMessage
 import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.model.ChatRow
 import ai.nuphos.android.model.MessageReaction
+import ai.nuphos.android.model.ReactionDrafts
 import ai.nuphos.android.model.Reactor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,14 +24,60 @@ class ChatReactionsTest {
     private fun reply(id: String, state: ChatPart.StreamState = ChatPart.StreamState.Done) =
         ChatMessage(id = id, parts = listOf(ChatPart.Text(text = "Shipped.", state = state)))
 
-    @Test fun aRowFollowsEachFinishedMessageWhereTheViewerMayReact() {
+    private fun offered(rows: List<ChatRow>) = rows.mapNotNull {
+        when (it) { is ChatRow.User -> it.messageId.takeIf { _ -> it.reactable }; is ChatRow.AssistantText -> it.messageId.takeIf { _ -> it.reactable }; else -> null }
+    }
+
+    @Test fun aMessageWithoutReactionsHasNoRowButOffersOneOnALongPress() {
+        val rows = ChatRow.rows(listOf(user("u1"), reply("a1")), reactable = true)
+        assertEquals(emptyList<ChatRow.Reactions>(), rows.filterIsInstance<ChatRow.Reactions>())
+        assertEquals(listOf("u1", "a1"), offered(rows))
+        // A read-only viewer is offered nothing.
+        assertEquals(emptyList<String>(), offered(ChatRow.rows(listOf(user("u1"), reply("a1")))))
+    }
+
+    @Test fun aRowFollowsEachFinishedMessageThatHasReactions() {
+        val mine = user("u1").copy(reactions = listOf(MessageReaction("👍", listOf(ann))))
+        val theirs = reply("a1").copy(reactions = listOf(MessageReaction("🎉", listOf(ann))))
+        val rows = ChatRow.rows(listOf(mine, theirs), reactable = true).filterIsInstance<ChatRow.Reactions>()
+        assertEquals(listOf(ChatRow.Reactions("reactions.u1", "u1", mine.reactions, mine = true),
+            ChatRow.Reactions("reactions.a1", "a1", theirs.reactions, mine = false)), rows)
+    }
+
+    @Test fun theViewersReactionShowsARowBeforeTheServerHasIt() = runTest {
+        val drafts = ReactionDrafts()
         val messages = listOf(user("u1"), reply("a1"))
-        val rows = ChatRow.rows(messages, reactable = true).filterIsInstance<ChatRow.Reactions>()
-        assertEquals(listOf(ChatRow.Reactions("reactions.u1", "u1", emptyList(), mine = true),
-            ChatRow.Reactions("reactions.a1", "a1", emptyList(), mine = false)), rows)
-        // A reply still streaming gets none until it ends.
-        val live = ChatRow.rows(listOf(user("u1"), reply("a1", ChatPart.StreamState.Streaming)), isStreaming = true, reactable = true)
-        assertEquals(listOf("u1"), live.filterIsInstance<ChatRow.Reactions>().map { it.messageId })
+        val saving = launch { drafts.set("a1", emptyList(), "🚀", ann, add = true) { kotlinx.coroutines.awaitCancellation() } }
+        runCurrent()
+        val rows = ChatRow.rows(messages, reactable = true, shownReactions = { drafts.shown(it.id, it.reactions) })
+        // The row keeps the server's copy; the viewer's change is laid over it when shown.
+        assertEquals(listOf(ChatRow.Reactions("reactions.a1", "a1", emptyList(), mine = false)), rows.filterIsInstance<ChatRow.Reactions>())
+        saving.cancel()
+    }
+
+    @Test fun aReplyStillStreamingIsNotOfferedAndShowsNoRow() {
+        val live = reply("a1", ChatPart.StreamState.Streaming).copy(reactions = listOf(MessageReaction("🎉", listOf(ann))))
+        val rows = ChatRow.rows(listOf(user("u1"), live), isStreaming = true, reactable = true)
+        assertEquals(listOf("u1"), offered(rows))
+        assertEquals(emptyList<ChatRow.Reactions>(), rows.filterIsInstance<ChatRow.Reactions>())
+    }
+
+    @Test fun aTurnStillOpenIsNotOfferedAndShowsNoRow() {
+        val reacted = reply("a1").copy(reactions = listOf(MessageReaction("🎉", listOf(ann))))
+        // The runtime still works on the turn.
+        val running = ChatRow.rows(listOf(user("u1"), reacted), runtimeTurnActive = true, reactable = true)
+        assertEquals(listOf("u1"), offered(running))
+        assertEquals(emptyList<ChatRow.Reactions>(), running.filterIsInstance<ChatRow.Reactions>())
+        // The turn waits for an approval.
+        val call = ChatPart.Tool(toolCallId = "push", toolName = "terminal", isDynamic = false, state = ChatPart.Tool.State.ApprovalRequested)
+        val waiting = reacted.copy(parts = reacted.parts + call)
+        val asked = ChatRow.rows(listOf(user("u1"), waiting), reactable = true)
+        assertEquals(listOf("u1"), offered(asked))
+        assertEquals(emptyList<ChatRow.Reactions>(), asked.filterIsInstance<ChatRow.Reactions>())
+        // An earlier finished reply keeps both once a later turn starts.
+        val later = ChatRow.rows(listOf(user("u1"), reacted, user("u2"), reply("a2")), runtimeTurnActive = true, reactable = true)
+        assertEquals(listOf("u1", "a1", "u2"), offered(later))
+        assertEquals(listOf("a1"), later.filterIsInstance<ChatRow.Reactions>().map { it.messageId })
     }
 
     @Test fun aReadOnlyViewerSeesOnlyReactionsThatExist() {

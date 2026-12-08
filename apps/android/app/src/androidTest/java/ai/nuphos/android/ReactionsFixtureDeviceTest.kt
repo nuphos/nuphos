@@ -2,6 +2,8 @@ package ai.nuphos.android
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +45,9 @@ class ReactionsFixtureDeviceTest {
                         ReactionChips(reactions, me,
                             onSet = if (onSet) { emoji, add -> reactions = MessageReaction.with(reactions, emoji, me, add) } else null,
                             onAdd = if (onSet) { { picking = true } } else null,
-                            modifier = Modifier.fillMaxWidth().testTag("row"), addAlone = true)
+                            modifier = Modifier.fillMaxWidth().testTag("row"))
+                        // Stands in for the long-press menu that opens the picker on a message with none yet.
+                        if (onSet) TextButton(onClick = { picking = true }, Modifier.testTag("open-picker")) { Text("Add reaction") }
                     }
                     if (picking) ReactionPicker(onPick = { picked += it; reactions = MessageReaction.with(reactions, it, me, true); picking = false },
                         onDismiss = { picking = false })
@@ -92,7 +96,8 @@ class ReactionsFixtureDeviceTest {
     @Test fun thePickerSearchesByNameAndReactsWithThePick() {
         val picked = mutableListOf<String>()
         chips(emptyList(), picked = picked)
-        compose.onNodeWithTag("reaction-add", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("reaction-add", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("open-picker").performClick()
         compose.onNodeWithTag("reaction-picker").assertIsDisplayed()
         compose.onNodeWithTag("reaction-recent").assertIsDisplayed()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("reaction-grid").fetchSemanticsNodes().isNotEmpty() }
@@ -106,7 +111,7 @@ class ReactionsFixtureDeviceTest {
 
     @Test fun aSearchWithNoMatchSaysSo() {
         chips(emptyList())
-        compose.onNodeWithTag("reaction-add", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("open-picker").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("reaction-grid").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("reaction-search").performTextInput("zzqqxx")
         compose.onNodeWithText("No emoji found").assertIsDisplayed()
