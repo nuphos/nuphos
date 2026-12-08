@@ -55,12 +55,12 @@ test('a computer without Antigravity offers to install it', () => {
   assert.equal(rows.filter((row) => row.disabled).length, 0)
 })
 
-test('a signed-in Antigravity is already on the card, so the menu leaves it out', () => {
+test('a signed-in Antigravity can still be added again, for another account', () => {
   const rows = items([agent('antigravity', true)])
 
-  assert.equal(
+  assert.deepEqual(
     rows.find((row) => row.text.includes('Antigravity')),
-    undefined,
+    { text: 'Antigravity', disabled: false },
   )
 })
 
