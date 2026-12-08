@@ -131,6 +131,7 @@ class ConversationLinksFixtureDeviceTest {
                     if (status == 200) """{"title":"Linked fixture chat","messages":[{"id":"fixture-answer","role":"assistant","parts":[{"type":"text","text":"Fixture content: ${request.url.pathSegments.last()}"}]}],"isOwner":false,"readOnly":true}"""
                     else """{"error":{"message":"fixture unavailable"}}"""
                 }
+                path.endsWith("/file-transfers/downloads") -> """{"groups":[]}"""
                 path.endsWith("/favorites") -> """{"entries":[],"revision":0}"""
                 path.endsWith("/members") -> """{"members":[]}"""
                 path.endsWith("/connectors") -> "{}"
