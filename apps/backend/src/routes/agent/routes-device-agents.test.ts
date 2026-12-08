@@ -133,28 +133,22 @@ test('create dispatches exact retry id and provider and returns a usable runtime
   ])
 })
 
-// Antigravity signs in with the computer's one OS sign-in, so there is no second one to add:
-// adding it installs the computer's own when it is missing, and signs that one in.
-test("adding Antigravity installs the computer's own and answers its default runtime", async () => {
+test('adding Antigravity creates an agent of its own, like any other provider', async () => {
   const { create, calls } = app()
-  const response = await create({ provider: 'antigravity', label: 'Ignored', instanceId: id })
+  const response = await create({
+    provider: 'antigravity',
+    label: 'Second account',
+    instanceId: id,
+  })
 
   expect(response.status).toBe(201)
-  expect(await response.json()).toEqual({
+  expect(await response.json()).toMatchObject({
     provider: 'antigravity',
-    label: 'Antigravity',
-    runtimeId: 'local_owner_box_antigravity',
+    label: 'Second account',
+    runtimeId: `local_owner_box_antigravity_${id}`,
   })
-  expect(calls).toEqual([
-    {
-      target: {
-        userId: 'owner',
-        actorId: 'owner',
-        deviceId: 'box',
-        teamId: '69e989027ab63e8d6a0ffcb6',
-      },
-      installed: 'antigravity',
-    },
+  expect(calls).toMatchObject([
+    { instance: { instanceId: id, provider: 'antigravity', label: 'Second account' } },
   ])
 })
 
