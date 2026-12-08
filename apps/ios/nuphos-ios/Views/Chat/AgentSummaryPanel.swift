@@ -310,16 +310,4 @@ extension AgentStore {
             (indicator(for: $0, team: team).rank, $1.lastActiveAt) < (indicator(for: $1, team: team).rank, $0.lastActiveAt)
         }
     }
-
-    /// What those Tasks are doing, as a Bot's page says it under the Bot's name:
-    /// "1 needs input · 2 running", or nil when none waits or runs.
-    func stateLine(under parent: String, team: String) -> (text: String, waiting: Bool)? {
-        let states = tasks(under: parent, team: team).map { indicator(for: $0, team: team) }
-        let waiting = states.filter { $0 == .waiting }.count
-        let running = states.filter(\.isRunning).count
-        var parts: [String] = []
-        if waiting > 0 { parts.append(String(localized: "\(waiting) needs input")) }
-        if running > 0 { parts.append(String(localized: "\(running) running")) }
-        return parts.isEmpty ? nil : (parts.joined(separator: " · "), waiting > 0)
-    }
 }
