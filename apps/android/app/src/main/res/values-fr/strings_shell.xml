@@ -19,19 +19,17 @@
     <string name="shell_link_retry">Nous n’avons pas pu ouvrir cet agent. Réessayez le lien.</string>
     <string name="shell_link_offline">Nous n’avons pas pu ouvrir cet agent. Vérifiez votre connexion et réessayez le lien.</string>
     <string name="shell_server_settings">Paramètres du serveur</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · Paramètres du serveur</string>
-    <string name="shell_server_custom_settings">%1$s · Paramètres du serveur</string>
     <string name="shell_server_body">Utilisez Nuphos Cloud ou saisissez l’adresse HTTPS de votre backend auto-hébergé.</string>
     <string name="shell_server_address">Adresse du serveur</string>
     <string name="shell_use_nuphos_cloud">Utiliser Nuphos Cloud</string>
     <string name="shell_server_save_failed">Impossible d’enregistrer le serveur. Veuillez réessayer.</string>
     <string name="shell_retry_sign_in_options">Recharger les options de connexion</string>
     <string name="shell_or">ou</string>
+    <string name="shell_continue_with_apple">Continuer avec Apple</string>
     <string name="shell_continue_with">Continuer avec %1$s</string>
     <string name="shell_two_factor_title">Double authentification</string>
     <string name="shell_two_factor_body">Saisissez le code à 6 chiffres de votre application d’authentification.</string>
     <string name="shell_sign_in_expired">Cette connexion a expiré. Reconnectez-vous.</string>
-    <string name="shell_back_to_sign_in">Retour à la connexion</string>
     <string name="shell_email_invalid">Saisissez une adresse e-mail valide.</string>
     <string name="shell_email_too_many_codes">Trop de codes demandés. Patientez et réessayez plus tard.</string>
     <string name="shell_email_send_failed">Impossible d’envoyer le code. Vérifiez votre connexion et réessayez.</string>
@@ -65,7 +63,7 @@
     <string name="shell_auth_profile_failed">Nous n’avons pas pu enregistrer votre profil.</string>
     <string name="shell_auth_unreachable">Impossible de joindre Nuphos. Vérifiez votre connexion et réessayez.</string>
     <string name="shell_auth_account_expired">La session de ce compte a expiré. Reconnectez-vous.</string>
-    <string name="shell_auth_window_failed">Nous n’avons pas pu ouvrir la fenêtre de connexion. Veuillez réessayer.</string>
+    <string name="shell_auth_window_failed">Impossible d’ouvrir la fenêtre de connexion. Veuillez réessayer.</string>
     <string name="shell_auth_secure_incomplete">La connexion sécurisée n’a pas abouti. Vérifiez votre connexion et réessayez.</string>
     <string name="shell_auth_wrong_password">L’e-mail ou le mot de passe est incorrect.</string>
     <string name="shell_auth_code_expired">Code incorrect ou expiré. Demandez un nouveau code si nécessaire.</string>
@@ -160,4 +158,8 @@
     <string name="shell_inbox_unsnooze">Réactiver</string>
     <string name="desktop_fit_window">Ajuster à la fenêtre au premier plan</string>
     <string name="desktop_show_whole">Afficher tout le bureau</string>
+    <string name="shell_use_passkey">Utiliser une clé d’accès</string>
+    <string name="shell_use_recovery_code">Utiliser un code de récupération</string>
+    <string name="shell_use_authenticator">Utiliser votre application d’authentification</string>
+    <string name="shell_verifying">Vérification…</string>
 </resources>

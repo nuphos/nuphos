@@ -15,6 +15,7 @@ enum LocalAgentTests {
         namesCloudOnlyProviders()
         modelSettingsRemainAvailable()
         measuresWhatIsLeft()
+        marksAWindowUsedUpOnlyAtTheLimit()
         saysWhenUsageResets()
         print("Local agents passed")
     }
@@ -97,6 +98,12 @@ enum LocalAgentTests {
     private static func measuresWhatIsLeft() {
         let left = [-5, 0, 37.4, 99.6, 120].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).leftPercent }
         #expect(left == [100, 100, 62, 0, 0])
+    }
+
+    // The same threshold as Desktop: 99.5% used floors to 0% left but is not used up yet.
+    private static func marksAWindowUsedUpOnlyAtTheLimit() {
+        let used = [0, 99, 99.5, 99.99, 100, 120].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).isExhausted }
+        #expect(used == [false, false, false, false, true, true])
     }
 
     private static func saysWhenUsageResets() {

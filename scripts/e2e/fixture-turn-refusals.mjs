@@ -44,11 +44,11 @@ export function refuse(text, outOfUsage, turn) {
       code: -32603,
     })
   }
-  // #3160: a conversation too long for the model, on any agent.
+  // #3160: a conversation too long for the model, on any agent, in DeepSeek's words (#6296).
   // #3401: Claude Code unable to reach its API. E2E_KEY_LIMIT, E2E_KEY_DISABLED: a provider key spent or disabled.
   // #4037: a model the endpoint lacks, on the first agent only so the turn goes on after fallback.
   const reason = text.includes('E2E_TOO_LONG')
-    ? 'Prompt is too long'
+    ? 'The total text input size exceeds 8 MB'
     : text.includes('E2E_API_UNREACHABLE')
       ? 'API Error: Unable to connect to API (EPROTO)'
       : text.includes('E2E_MODEL_NOT_FOUND') && process.env.E2E_AGENT !== 'second'

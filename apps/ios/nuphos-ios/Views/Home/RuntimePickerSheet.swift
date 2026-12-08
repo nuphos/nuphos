@@ -371,7 +371,7 @@ private struct QuotaLine: View {
         if let window = quota.tightest {
             HStack(spacing: 6) {
                 QuotaGauge(window: window).frame(width: 44)
-                Text([window.leftPercent == 0 ? String(localized: "Limit reached") : String(localized: "\(window.leftPercent)% left"), RuntimeQuota.resetsIn(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
+                Text([window.isExhausted ? String(localized: "Limit reached") : String(localized: "\(window.leftPercent)% left"), RuntimeQuota.resetsIn(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
                     .font(.system(size: 12))
                     .monospacedDigit()
                     .foregroundStyle(window.labelTint ?? Theme.muted)

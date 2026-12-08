@@ -100,8 +100,6 @@ enum PickAction {
 
 /// A question the composer answers instead of sending a message.
 enum Ask {
-    PairUrl,
-    PairCode { url: String },
     TeamName,
     LoginCode { runtime: Value, attempt: String, deadline: Instant, url: String },
 }
@@ -1371,37 +1369,19 @@ impl App {
         });
     }
 
-    /// `/agents`: existing agents, plus connecting a self-hosted one by pairing code.
+    /// `/agents`: the runtimes this team runs on.
     fn open_agents(&mut self) {
         let current = self.runtime.as_ref().map(|r| r["id"].clone());
-        let mut items: Vec<_> =
+        let items: Vec<_> =
             self.runtimes.iter().map(|r| (shared::label(r), shared::runtime_detail(r), r.clone())).collect();
         let selected = items.iter().position(|(_, _, r)| Some(&r["id"]) == current.as_ref()).unwrap_or(0);
-        items.push(("+ Connect a self-hosted runtime".into(), "pairing code".into(), json!({ "add": "self-hosted" })));
         self.picker = Some(Picker { title: "Runtimes".into(), items, selected, action: PickAction::Runtime });
     }
 
-    /// A new agent becomes the one new conversations start on.
-    fn adopt_agent(&mut self, runtime: &Value) {
-        if let Some(id) = runtime["id"].as_str() {
-            self.prefs.runtime_ids.insert(self.team_id(), id.to_string());
-            config::write_prefs(&self.prefs);
-        }
-        if self.is_new {
-            self.runtime = Some(runtime.clone());
-            self.model_label = None;
-        }
-        self.reload_runtimes();
-    }
-
-    /// What the composer was asked for: the pairing URL and code, or the code
-    /// a sign-in page shows.
+    /// What the composer was asked for: a team name, or the code a sign-in page shows.
     fn answer(&mut self, ask: Ask, text: String) {
         let (api, team) = (self.api.clone(), self.team_id());
         match ask {
-            Ask::PairUrl => {
-                self.ask = Some(("The pairing code from the runtime's console".into(), Ask::PairCode { url: text }))
-            }
             Ask::TeamName => self.background(true, async move {
                 let result = api.create_team(&text).await;
                 Box::new(move |app: &mut App| match result {
@@ -1415,16 +1395,6 @@ impl App {
                         app.notice = Some(e.message);
                         app.ask = Some(("Name a team to create it".into(), Ask::TeamName));
                     }
-                }) as Apply
-            }),
-            Ask::PairCode { url } => self.background(true, async move {
-                let result = api.pair_runtime(&team, &url, &text).await;
-                Box::new(move |app: &mut App| match result {
-                    Ok(runtime) => {
-                        app.notice = Some(format!("Connected {}.", shared::label(&runtime)));
-                        app.adopt_agent(&runtime);
-                    }
-                    Err(e) => app.notice = Some(e.message),
                 }) as Apply
             }),
             Ask::LoginCode { runtime, attempt, deadline, .. } => {
@@ -1928,10 +1898,8 @@ impl App {
             KeyCode::Char('p') if matches!(picker.action, PickAction::Conversation) => self.toggle_pin(),
             KeyCode::Char('l') if matches!(picker.action, PickAction::Runtime) => {
                 let Some((_, _, agent)) = picker.items.get(picker.selected).cloned() else { return };
-                if agent["add"].is_null() {
-                    self.picker = None;
-                    self.sign_in_agent(agent);
-                }
+                self.picker = None;
+                self.sign_in_agent(agent);
             }
             KeyCode::Enter => {
                 let Some(picker) = self.picker.take() else { return };
@@ -1941,15 +1909,7 @@ impl App {
                         shared::remember_team(&mut self.prefs, &value);
                         self.choose_team(value);
                     }
-                    PickAction::Runtime => match value["add"].as_str() {
-                        Some(_) => {
-                            self.ask = Some((
-                                "The runtime's URL, from its console (https://… or wss://…)".into(),
-                                Ask::PairUrl,
-                            ));
-                        }
-                        None => self.choose_runtime(value),
-                    },
+                    PickAction::Runtime => self.choose_runtime(value),
                     PickAction::Conversation => self.resume(value),
                     PickAction::SessionOption { config_id } => self.choose_session_option(config_id, value),
                 }

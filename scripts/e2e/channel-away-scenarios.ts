@@ -207,4 +207,57 @@ export const channelAwayScenarios: Scenario[] = [
       await until('the record to go', async () => failures(stack, channelId).length === 0, 30_000)
     },
   },
+  {
+    // #6296: a conversation too long for its model fails every turn and leaves the post unread,
+    // so each reconnect of its host woke the Bot to fail again, without end.
+    name: 'a Bot too long for its model is not woken again by its host reconnecting',
+    run: async (page, stack) => {
+      const post = poster(stack)
+      const channelId = agentLog(stack).find((entry) => entry.event === 'channel')?.detail ?? ''
+      const causes = () =>
+        JSON.parse(
+          inDatabase(
+            stack.mongoUri,
+            `const row = await db.collection('agent_conversations').findOne({ sessionId: process.argv[2] })
+            console.log(JSON.stringify((row?.timelineEvents ?? []).filter((e) => e.kind === 'agent_reply_failed').map((e) => e.cause ?? null)))`,
+            channelId,
+          ),
+        ) as (string | null)[]
+      const since = new Date().toISOString()
+
+      await post('Summarize everything E2E_TOO_LONG')
+      await until(
+        'the post’s couldn’t-reply record',
+        async () => failures(stack, channelId).some((at) => at > since),
+        60_000,
+      )
+      const failed = failures(stack, channelId)
+
+      await stack.restartAgentHost()
+      // Long enough for the reconnect's wake to fail again, as it did before #6296.
+      await new Promise((settle) => setTimeout(settle, 60_000))
+      await page.screenshot({ path: `${artifacts}/bot-too-long-reconnected-light.png` })
+      const after = failures(stack, channelId)
+
+      if (JSON.stringify(after) !== JSON.stringify(failed))
+        throw new Error(`The reconnect woke the Bot again: ${JSON.stringify([failed, after])}`)
+      if (JSON.stringify(causes()) !== '["context_too_long"]')
+        throw new Error(`Expected one too-long record, got ${JSON.stringify(causes())}`)
+      // The person starts over, as told: the post is read and its record gone, for what follows.
+      inDatabase(
+        stack.mongoUri,
+        `const id = process.argv[2]
+        const row = await db.collection('agent_conversations').findOne({ sessionId: id })
+        const bot = row.agentSessionIds[0]
+        await db.collection('agent_conversations').updateOne(
+          { sessionId: id },
+          {
+            $set: { ['agentReadIndex.' + bot]: row.messageCount - 1 },
+            $pull: { timelineEvents: { kind: 'agent_reply_failed', agentId: bot } },
+          },
+        )`,
+        channelId,
+      )
+    },
+  },
 ]

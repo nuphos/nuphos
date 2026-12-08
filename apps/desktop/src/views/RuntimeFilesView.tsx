@@ -224,7 +224,7 @@ export function RuntimeFilesView({
             <EmptyState
               icon={FileQuestion}
               title={t('Too large to open')}
-              description={t('Files can open media up to 100 MB.')}
+              description={t('Files can open media up to 100 MiB.')}
             />
           ) : tooLarge ? (
             <EmptyState

@@ -16,6 +16,7 @@
     <string name="chat_task_actions">Tindakan tugas</string>
     <string name="chat_share">Bagikan</string>
     <string name="chat_menu_desktop">Desktop</string>
+    <string name="chat_menu_work_tools">Alat kerja</string>
     <string name="chat_menu_unwatch">Berhenti pantau</string>
     <string name="chat_menu_watch">Pantau</string>
     <string name="chat_menu_rename">Ganti nama</string>
@@ -25,11 +26,7 @@
     <string name="chat_rename_task_title">Ganti nama tugas</string>
     <string name="chat_rename_title_label">Judul</string>
     <string name="chat_save">Simpan</string>
-    <string name="chat_restore_task_title">Pulihkan tugas?</string>
-    <string name="chat_archive_task_title">Arsipkan tugas?</string>
-    <string name="chat_restore_task_body">Pindahkan tugas ini ke Aktif.</string>
-    <string name="chat_archive_task_body">Tugas ini akan keluar dari daftar Tugas. Buka lagi untuk memulihkannya.</string>
-    <string name="chat_action_failed_title">Tindakan gagal</string>
+    <string name="chat_update_task_failed">Tidak dapat memperbarui tugas</string>
     <string name="chat_ok">OK</string>
     <string name="chat_triggers_load_failed">Tidak dapat memuat pemicu</string>
     <string name="chat_triggers_update_failed">Tidak dapat memperbarui pemicu</string>
@@ -94,6 +91,8 @@
     <string name="chat_share_task">Bagikan tugas</string>
     <string name="chat_share_copied">Disalin</string>
     <string name="chat_share_copy_link">Salin tautan</string>
+    <string name="chat_menu_copy_task_id">Salin ID tugas</string>
+    <string name="chat_menu_copy_bot_id">Salin ID Bot</string>
     <string name="chat_share_link">Bagikan tautan</string>
     <string name="chat_share_retry">Coba bagikan lagi</string>
     <string name="chat_share_general_access">Akses umum</string>
@@ -123,7 +122,6 @@
     <string name="chat_show_task_triggers">Tampilkan pemicu tugas</string>
     <string name="chat_runtime_description">Runtime: %1$s</string>
     <string name="chat_back">Kembali</string>
-    <string name="chat_archived_task">Tugas yang diarsipkan</string>
     <string name="chat_retry_files">Muat ulang file</string>
     <string name="chat_delivery_check_needed">Pengiriman pesan perlu diperiksa sebelum Anda mengirim lagi.</string>
     <string name="chat_check_delivery">Periksa pengiriman</string>
@@ -187,6 +185,16 @@
     <string name="chat_work_duration">Bekerja selama %1$s</string>
     <string name="chat_work">Selesai bekerja</string>
     <string name="tool_card_open">Buka</string>
+    <string name="settings_changed">Pengaturan diubah</string>
+    <string name="settings_changed_name">Nama</string>
+    <string name="settings_changed_avatar">Avatar</string>
+    <string name="settings_changed_instructions">Instruksi</string>
+    <string name="settings_changed_show">Tampilkan perubahan</string>
+    <string name="settings_changed_hide">Sembunyikan perubahan</string>
+    <string name="settings_changed_added">Ditambahkan</string>
+    <string name="settings_changed_removed">Dihapus</string>
+    <string name="settings_changed_custom">Kustom</string>
+    <string name="settings_changed_empty">Kosong</string>
     <string name="tool_card_document">Dokumen</string>
     <string name="tool_card_code">Kode</string>
     <string name="chat_share_access_invited">Hanya orang yang diundang</string>

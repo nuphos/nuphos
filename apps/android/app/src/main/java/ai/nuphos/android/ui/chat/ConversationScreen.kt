@@ -79,8 +79,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -132,13 +134,6 @@ fun ConversationScreen(
     val session = remember(store, sessionId, selectedTeamId) {
         if (fresh) store.session(sessionId, newTaskTitle)
         else conversation?.let { store.session(it) } ?: store.session(sessionId, taskTitle)
-    }
-    // A chat named by a link before the list knew it: show it as a chat once its detail says so.
-    if (session.isChannel) {
-        ai.nuphos.android.ui.chats.ChannelScreen(sessionId = sessionId, onBack = onBack, onLink = rememberLinkHandler(nav),
-            onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
-            onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
-        return
     }
     val auth = LocalAuthSession.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -279,31 +274,38 @@ fun ConversationScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // iOS `titleBar`: the avatar and both lines are one button that opens the Task's Triggers.
+                    val showTriggersLabel = stringResource(R.string.chat_show_task_triggers)
+                    Row(Modifier.clickable(enabled = !session.isNew, onClickLabel = showTriggersLabel) { showTriggers = true }
+                        .testTag("conversation-trigger-entry"),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ai.nuphos.android.ui.components.AgentAvatar(session.sessionId, session.agentRuntime, 24.dp)
-                        Column(Modifier.weight(1f)) {
-                            val showTriggersLabel = stringResource(R.string.chat_show_task_triggers)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(session.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.clickable { showTriggers = true }.semantics { contentDescription = showTriggersLabel })
+                                style = ai.nuphos.android.ui.theme.IosText.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface)
                             val label = session.runtimeDeviceLabel
-                            if (session.agentRuntime != null || label != null) {
-                                val runtimeLabel = stringResource(R.string.chat_runtime_description, ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label))
+                            val subtitle = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
+                            if (session.loaded || label != null) {
+                                val detail = ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label)
+                                val runtimeLabel = stringResource(R.string.chat_runtime_description, detail)
                                 // The avatar carries the runtime mark, so the line under the title is text only, as on iOS.
-                                Text(ai.nuphos.android.model.RuntimeIdentity.detail(session.agentRuntime, label), style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Text(detail, style = subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.semantics { contentDescription = runtimeLabel })
+                            } else {
+                                // Hold the bar's height while the Task loads, so the title does not jump.
+                                Text(" ", style = subtitle, modifier = Modifier.clearAndSetSemantics { })
                             }
                         }
                     }
                 },
                 navigationIcon = {
-                    if (newChat) TextButton(onClick = onBack) { Text(stringResource(R.string.chat_new_task)) }
-                    else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back)) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back)) }
                 },
                 actions = {
-                    if (summaryAllowed) {
+                    // iOS shows the summary only once the Task has loaded.
+                    if (summaryAllowed && session.loaded) {
                         IconButton(onClick = { showSummary = true }) {
                             Icon(painterResource(R.drawable.ic_task_summary), stringResource(R.string.chat_summary_open))
                         }
@@ -329,10 +331,6 @@ fun ConversationScreen(
                 failed = session.linkedResources.failed,
                 onRefresh = { refreshResources++ },
             )
-            if (session.loaded && session.loadError == null && session.isArchived) {
-                Text(stringResource(R.string.chat_archived_task), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             if (session.canReadDownloads && session.downloadsError != null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(session.downloadsError.orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 val retryScope = rememberCoroutineScope()

@@ -168,7 +168,20 @@ bindingScoped.delete(
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = c.get('plaudBinding')
 
-    await disconnectBinding(c, teamId, 'plaudAccounts', { id: binding.id })
+    // A reconnect keeps the binding id and registers a new client; a refresh keeps it.
+    const pulled = await disconnectBinding(c, teamId, 'plaudAccounts', {
+      id: binding.id,
+      clientId: binding.clientId,
+    })
+
+    // The binding read before the pull is gone or was reconnected: its new grant must stay.
+    if (pulled.matchedCount === 0) {
+      throw new AppError(
+        409,
+        'plaud_reconnect_conflict',
+        'This Plaud connection was reconnected or removed while you were disconnecting it. Reload and try again.',
+      )
+    }
     // Revoke after the local delete so a Plaud outage never keeps the binding.
     await revokePlaudGrant(teamId, binding)
     invalidatePlaudAccessToken(teamId, binding.id)

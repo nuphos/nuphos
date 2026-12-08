@@ -3,7 +3,12 @@ import { useRuntimeInstances } from '../../hooks/useRuntimeInstances'
 import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
 import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
-import { quotaNote, quotaWindowLine } from '../../lib/runtimeQuota'
+import {
+  quotaLeftPercent,
+  quotaNote,
+  quotaWindowLine,
+  quotaWindowTone,
+} from '../../lib/runtimeQuota'
 import { agentName, agentRunsOn, visibleAgent } from '../settings/agentPresentation'
 import { ResetsIn } from '../settings/RuntimeUsageBar'
 
@@ -44,7 +49,11 @@ export function StatsSubscriptions({ teamId }: { teamId: string }) {
                   <div key={window.id} title={quotaWindowLine(window, new Date())}>
                     <div className="mb-2 flex items-center justify-between gap-4 text-xs text-secondary">
                       <span>{window.label}</span>
-                      <span>{t('{percent}% left', { percent: Math.round(left) })}</span>
+                      <span>
+                        {quotaWindowTone(window) === 'exhausted'
+                          ? t('Limit')
+                          : t('{percent}% left', { percent: quotaLeftPercent(window) })}
+                      </span>
                     </div>
                     <div className="flex items-center gap-3">
                       <div

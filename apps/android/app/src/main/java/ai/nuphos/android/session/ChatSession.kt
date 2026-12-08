@@ -126,7 +126,7 @@ class ChatSession(
     /** What each answered question still waits for, by request id, already phrased by the backend. */
     var waitingAnswers by mutableStateOf<Map<String, String>>(emptyMap())
         private set
-    val canReadDownloads get() = hasAiAccess && loaded && loadError == null && isOwner
+    val canReadDownloads get() = hasAiAccess && loaded && loadError == null
     suspend fun refreshDownloads() {
         if (!canReadDownloads) { downloads = emptyList(); downloadsError = null; return }
         val generation = detailLoadGeneration
@@ -558,8 +558,7 @@ class ChatSession(
         return reply.parts.filterIsInstance<ChatPart.Text>().joinToString("") { it.text }
     }
     /** A chat posts through its own route; this session never sends to `/agent/chat` for it. */
-    var isChannel by mutableStateOf(false)
-        private set
+    private var isChannel by mutableStateOf(false)
     var isBot by mutableStateOf(false)
         private set
     /** The conversation is known to exist from its list row, though its own read has not landed. */
