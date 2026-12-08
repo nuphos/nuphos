@@ -35,11 +35,15 @@ export async function dropMemberShareApprovals(teamId: string, userId: string): 
 }
 
 /**
- * Every team's answers about this computer. Their team is not named, because the
- * computer is going: a machine that registers again under the same id asks afresh.
+ * The answers about this computer: every team's when the computer is going, so a machine that
+ * registers again under the same id asks afresh, or only the one team's when it leaves just that team.
  */
-export async function dropDeviceShareApprovals(ownerId: string, deviceId: string): Promise<void> {
-  await shareApprovals().deleteMany({ ownerId, deviceId })
+export async function dropDeviceShareApprovals(
+  ownerId: string,
+  deviceId: string,
+  teamId?: string,
+): Promise<void> {
+  await shareApprovals().deleteMany({ ownerId, deviceId, ...(teamId ? { teamId } : {}) })
 }
 
 export async function findShareApproval(
