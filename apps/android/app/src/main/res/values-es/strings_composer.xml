@@ -25,6 +25,8 @@
     <string name="composer_credentials_count">Credenciales · %1$d</string>
     <string name="composer_computers_count">Computadoras · %1$d</string>
     <string name="composer_queue_a_message">Poner un mensaje en cola</string>
+    <string name="composer_send_a_message">Envía un mensaje</string>
+    <string name="composer_send_a_message_hint">Envía un mensaje…</string>
     <string name="composer_ask_nuphos">Pregunta lo que quieras a Nuphos</string>
     <string name="composer_remove_attachment_failed">No se pudo quitar este adjunto guardado. Revisa el almacenamiento e inténtalo de nuevo.</string>
     <string name="composer_photos">Fotos</string>
@@ -33,6 +35,7 @@
     <string name="composer_paste_failed">No se pudo pegar este elemento. Prueba a elegirlo desde Archivos.</string>
     <string name="composer_runtime_usage">Uso del entorno de ejecución</string>
     <string name="composer_queue_message">Poner mensaje en cola</string>
+    <string name="composer_send_to_current_reply">Enviar a la respuesta actual</string>
     <string name="composer_remove">Quitar</string>
     <string name="composer_content_only">Solo se admiten adjuntos de proveedores de contenido.</string>
     <string name="composer_open_file_failed">No se pudo abrir el archivo seleccionado.</string>
@@ -76,7 +79,7 @@
     <string name="composer_preparing_share">Preparando el contenido compartido…</string>
     <string name="composer_opening_draft">Abriendo tu nuevo borrador. No se ha enviado nada.</string>
     <string name="composer_cancel_share">Cancelar el contenido compartido</string>
-    <string name="composer_queued_messages">Mensajes en cola</string>
+    <string name="composer_queued_messages">Mensajes en cola · se ejecutan después del turno anterior</string>
     <string name="composer_queue_usage_held">Sin uso disponible. Se envían cuando el uso se restablezca.</string>
     <string name="composer_queue_usage_held_days">Sin uso disponible. Se envían cuando el uso se restablezca en %1$d d %2$d h.</string>
     <string name="composer_queue_usage_held_hours">Sin uso disponible. Se envían cuando el uso se restablezca en %1$d h %2$d min.</string>
@@ -85,7 +88,9 @@
     <string name="composer_taken_back">Recuperado. Restaura este texto antes de salir de la tarea.</string>
     <string name="composer_queued_attachment">Adjunto en cola</string>
     <string name="composer_restore_draft">Restaurar borrador</string>
-    <string name="composer_edit">Editar</string>
+    <string name="composer_queued_message_row">Mensaje en cola %1$d: %2$s</string>
+    <string name="composer_edit_in_composer">Editar en el cuadro de texto</string>
+    <string name="composer_take_back">Retirar</string>
     <string name="composer_send_into_turn">Enviar al turno en curso</string>
     <string name="composer_secret_saved">%1$s se guardó en el entorno de ejecución de la tarea.</string>
     <string name="composer_secret_closed">La solicitud de %1$s se cerró. Pide al agente que la solicite de nuevo.</string>

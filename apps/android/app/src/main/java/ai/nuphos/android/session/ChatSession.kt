@@ -712,6 +712,10 @@ class ChatSession(
         return rejected
     }
 
+    /** Whether a queued message can still be taken back: the first one may already be on its way into the turn. */
+    fun canTakeQueued(index: Int) = permissions.writable && index in queued.indices &&
+        !(index == 0 && (steeringPending || steeringUnconfirmed))
+
     fun removeQueued(index: Int) {
         if (!permissions.writable || (index == 0 && (steeringPending || steeringUnconfirmed))) return
         if (index in queued.indices) queued = queued.toMutableList().also { it.removeAt(index) }
