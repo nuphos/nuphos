@@ -57,6 +57,7 @@ class ConversationWatchFixtureDeviceTest {
     @Volatile private var taskSummaryFixture = false
     @Volatile private var emptyTaskSummary = false
     @Volatile private var extraSummaryContext = false
+    @Volatile private var failArchive = false
     private val summaryTeam = "64b5f1c2e4b0a1d2c3e4f5a6"
     private val summaryGroup = "64b5f1c2e4b0a1d2c3e4f5a7"
     private val summaryFiles get() = """{"groupId":"$summaryGroup","expiresAt":"2099-01-01T00:00:00Z","files":[{"id":"file1","fileName":"release-notes.md","status":"ready"}]}"""
@@ -94,6 +95,8 @@ class ConversationWatchFixtureDeviceTest {
                 val summaryTriggers = extraSummaryContext && path == "/agent/triggers"
                 val summaryDownloads = extraSummaryContext && path == "/agent-sessions/parent/teams/$summaryTeam/file-transfers/downloads"
                 val summaryDownload = extraSummaryContext && path == "/teams/$summaryTeam/file-transfers/$summaryGroup/download"
+                val emptyTriggers = emptyTaskSummary && path == "/agent/triggers"
+                val archive = extraSummaryContext && req.method == "PATCH" && path == "/agent/conversations/parent/archive"
                 val listing = path == "/agent/conversations"
                 val detailId = Regex("/agent/conversations/(parent|child|other)").matchEntire(path)?.groupValues?.get(1)
                 // A read answers with what was true when it reached the server, however late it returns.
@@ -101,6 +104,8 @@ class ConversationWatchFixtureDeviceTest {
                     summaryDownloads -> """{"groups":[$summaryFiles]}"""
                     summaryDownload -> summaryFiles
                     summaryResources -> """{"resources":[{"id":"pr1","provider":"github","title":"Improve mobile navigation","url":"https://github.com/example/project/pull/42","state":"open","number":42}]}"""
+                    emptyTriggers -> "[]"
+                    archive -> """{"ok":true,"archived":true}"""
                     summaryTriggers -> """[{"id":"trigger1","name":"Daily release check","enabled":true,"triggerType":"cron","scheduleDescription":"Every day, 09:00"}]"""
                     mutation && denied -> """{"error":"synthetic unavailable"}"""
                     mutation -> """{"ok":true,"watching":${watching[watchId!!]}}"""
@@ -123,7 +128,7 @@ class ConversationWatchFixtureDeviceTest {
                 if (listing && req.url.queryParameter("teamId") != "B") holdNextList?.let { holdNextList = null; check(it.await(10, java.util.concurrent.TimeUnit.SECONDS)) }
                 if (detailId != null) holdDetails?.await(10, java.util.concurrent.TimeUnit.SECONDS)
                 val failed = (listing && failList) || (detailId != null && failDetails)
-                val code = if (denied || failed) 503 else if (mutation || listing || detailId != null || summaryResources || summaryTriggers || summaryDownloads || summaryDownload || path == "/teams/A/favorites") 200 else 404
+                val code = if (denied || failed || (archive && failArchive)) 503 else if (emptyTriggers || archive || mutation || listing || detailId != null || summaryResources || summaryTriggers || summaryDownloads || summaryDownload || path == "/teams/A/favorites") 200 else 404
                 Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
                     .body((if (legacyServer) text.replace(Regex(",\"watching\":(true|false)"), "") else text).toResponseBody(Http.jsonMedia)).build()
             }.build()
@@ -205,12 +210,20 @@ class ConversationWatchFixtureDeviceTest {
         shot("task-summary-toolbar")
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_open)).performClick()
         waitText("Review the plan?")
+        val summary = hasAnyAncestor(hasTestTag("task-summary"))
+        // As on iOS: one centred title, and a Task's actions under its questions. This reader may not archive.
+        compose.onNodeWithTag("task-summary-title").assertTextEquals(compose.activity.getString(R.string.chat_summary_title))
+        compose.onNode(hasText(compose.activity.getString(R.string.chat_task_actions)) and summary).assertIsDisplayed()
+        compose.onNodeWithTag("task-summary-archive").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNode(hasText(compose.activity.getString(R.string.chat_summary_background)) and summary).assertIsDisplayed()
+        compose.onNodeWithTag("task-summary-empty").assertDoesNotExist()
         shot("task-summary-pending")
         compose.onNodeWithText("Check the build").performClick()
         waitText("Build is running")
         shot("task-summary")
         compose.onNodeWithText("Review the plan?").performClick()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_close_question)).assertIsDisplayed()
+        compose.onNodeWithTag("task-summary-title").assertTextEquals(compose.activity.getString(R.string.chat_summary_question))
         shot("task-summary-question")
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_close_question)).performClick()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_close)).assertIsDisplayed().performClick()
@@ -226,6 +239,11 @@ class ConversationWatchFixtureDeviceTest {
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.chat_summary_open)).performClick()
         waitText(compose.activity.getString(R.string.chat_summary_no_questions))
         compose.onNodeWithText(compose.activity.getString(R.string.chat_summary_background)).assertDoesNotExist()
+        // iOS's "Nothing here yet", under the cards a Task always has.
+        waitText(compose.activity.getString(R.string.chat_summary_no_triggers))
+        compose.onNodeWithTag("task-summary-empty").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.chat_summary_empty_title)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.chat_summary_empty_body)).assertIsDisplayed()
         shot("task-summary-empty")
     }
 
@@ -236,9 +254,21 @@ class ConversationWatchFixtureDeviceTest {
         compose.onNodeWithText("Synthetic shared parent").performClick()
         val openLabel = compose.activity.getString(R.string.chat_summary_open)
         compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(openLabel).fetchSemanticsNodes().isNotEmpty() }
+        // The linked pull request is read on entry, and listed in the summary only: no strip above the transcript.
+        compose.waitUntil(8_000) { reads("/agent/conversations/parent/resources") > 0 }
+        compose.waitForIdle()
+        compose.onNodeWithText("#42").assertDoesNotExist()
+        compose.onNodeWithText("Improve mobile navigation").assertDoesNotExist()
         compose.onNodeWithContentDescription(openLabel).performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Daily release check").fetchSemanticsNodes().isNotEmpty() }
         val summary = hasAnyAncestor(hasTestTag("task-summary"))
+        compose.onNodeWithTag("task-summary-empty").assertDoesNotExist()
+        // A pull reads the links, files and triggers again, as iOS's refreshable.
+        val before = listOf("/agent/conversations/parent/resources", "/agent/triggers",
+            "/agent-sessions/parent/teams/$summaryTeam/file-transfers/downloads").associateWith(::reads)
+        compose.onNodeWithTag("task-summary").performTouchInput { swipeDown(startY = top + height * 0.2f, endY = top + height * 0.9f, durationMillis = 600) }
+        compose.waitUntil(8_000) { before.all { (path, count) -> reads(path) > count } }
+        compose.onNodeWithTag("task-summary").assertIsDisplayed()
         compose.onNode(hasText("Improve mobile navigation") and summary).assertExists()
         compose.onNode(hasText("Synthetic child") and summary).assertExists()
         compose.onAllNodes(hasText("release-notes.md") and summary).assertCountEquals(1)
@@ -248,6 +278,32 @@ class ConversationWatchFixtureDeviceTest {
         shot("task-summary-context")
     }
 
+    @Test fun taskSummaryArchivesTheTaskAndLeavesIt() {
+        taskSummaryFixture = true
+        extraSummaryContext = true
+        render()
+        compose.onNodeWithText("Synthetic shared parent").performClick()
+        val openLabel = compose.activity.getString(R.string.chat_summary_open)
+        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(openLabel).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(openLabel).performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("task-summary-archive") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        shot("task-summary-actions")
+        // A refused archive says so in the card and keeps the Task open.
+        failArchive = true
+        compose.onNodeWithTag("task-summary-archive").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("task-summary-archive-error").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("task-summary-archive").assertIsEnabled()
+        assertEquals(1, archives())
+        failArchive = false
+        compose.onNodeWithTag("task-summary-archive").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("task-summary").fetchSemanticsNodes().isEmpty() }
+        assertEquals(2, archives())
+        // Back on the list the conversation was opened from.
+        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(openLabel).fetchSemanticsNodes().isEmpty() }
+    }
+
+    private fun reads(path: String) = requests.count { it.url.encodedPath == path }
+    private fun archives() = requests.count { it.method == "PATCH" && it.url.encodedPath == "/agent/conversations/parent/archive" }
     private fun waitText(text: String) { compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
 
     private fun shot(name: String) {

@@ -486,7 +486,6 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("channel-transcript").fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(5_000) { store.session("bot-plain", "Release notes")?.readAllowed == true }
         compose.onNodeWithText("Release notes draft: Shared Bot Tasks keep the conversation and working context together.").assertExists()
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_resources_unavailable)).assertDoesNotExist()
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         capture("6-bot-own-task")
         compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_task_actions)).performClick()

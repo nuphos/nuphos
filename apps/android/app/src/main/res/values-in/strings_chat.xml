@@ -78,15 +78,7 @@
     <string name="chat_video_ready">Siap diputar</string>
     <string name="chat_video_loading">Memuat video</string>
     <string name="chat_video_load_failed">Tidak dapat memuat video. Coba lagi.</string>
-    <string name="chat_resources_loading">Memuat sumber daya tertaut</string>
-    <string name="chat_resources_unavailable">Sumber daya tertaut tidak tersedia</string>
     <string name="chat_retry">Coba lagi</string>
-    <string name="chat_resources_refresh">Muat ulang sumber daya tertaut</string>
-    <string name="chat_resource_open_failed">Tidak dapat membuka tautan ini.</string>
-    <string name="chat_resource_description_link_unavailable">%1$s, %2$s, %3$s, tautan tidak tersedia</string>
-    <string name="chat_resource_link_unavailable">Tautan tidak tersedia</string>
-    <string name="chat_resources_hide_finished">%1$s, sembunyikan tautan yang selesai</string>
-    <string name="chat_resources_show_finished">%1$s, tampilkan tautan yang selesai</string>
     <string name="chat_share_clip_label">Tautan tugas</string>
     <string name="chat_share_task">Bagikan tugas</string>
     <string name="chat_share_copied">Disalin</string>
@@ -122,7 +114,6 @@
     <string name="chat_show_task_triggers">Tampilkan pemicu tugas</string>
     <string name="chat_runtime_description">Runtime: %1$s</string>
     <string name="chat_back">Kembali</string>
-    <string name="chat_retry_files">Muat ulang file</string>
     <string name="chat_delivery_check_needed">Pengiriman pesan perlu diperiksa sebelum Anda mengirim lagi.</string>
     <string name="chat_check_delivery">Periksa pengiriman</string>
     <string name="chat_steering_rejected">Pengarahan ditolak. Teks yang belum terkirim tetap disimpan.</string>
@@ -208,7 +199,9 @@
     <string name="chat_summary_close_question">Tutup pertanyaan</string>
     <string name="chat_summary_needs_input">Perlu masukan Anda</string>
     <string name="chat_summary_no_questions">Tidak ada pertanyaan yang menunggu Anda.</string>
-    <string name="chat_summary_background">Background work</string>
+    <string name="chat_summary_background">Tugas latar belakang</string>
+    <string name="chat_summary_empty_title">Belum ada apa-apa di sini</string>
+    <string name="chat_summary_empty_body">Pertanyaan, perubahan, subtugas, dan berkas dari tugas ini muncul di sini seiring kemajuan pekerjaan.</string>
     <string name="chat_summary_command">Perintah</string>
     <string name="chat_summary_running">Berjalan</string>
     <string name="chat_summary_open">Ringkasan tugas</string>

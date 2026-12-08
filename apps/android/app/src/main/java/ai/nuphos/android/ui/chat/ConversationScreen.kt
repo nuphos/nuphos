@@ -200,11 +200,10 @@ fun ConversationScreen(
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { session.pollWhileIdle() }
     }
 
-    // Initial entry, foreground and manual refresh work even during an active turn.
+    // Initial entry and foreground work even during an active turn; the Task summary refreshes by hand.
     // Turn completion is a separate event, never a resource polling loop.
     val resourcesAllowed = resumed && auth.aiAllowed && selectedTeamId == session.teamId && session.loaded && session.loadError == null
-    var refreshResources by remember(session) { mutableStateOf(0) }
-    LaunchedEffect(session, resourcesAllowed, auth.generation, AiAccess.revision, refreshResources) {
+    LaunchedEffect(session, resourcesAllowed, auth.generation, AiAccess.revision) {
         if (resourcesAllowed) session.refreshResources()
         else session.linkedResources.invalidate(clear = resumed)
     }
@@ -263,6 +262,12 @@ fun ConversationScreen(
                 nav.navigate("conversation/${android.net.Uri.encode(child)}")
             },
             onDismiss = { showSummary = false },
+            // As the Task menu's Archive: once it is archived, the summary closes and the Task is left.
+            onArchive = {
+                store.archive(session, true)
+                showSummary = false
+                onBack()
+            },
         )
     }
     val chatCanvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
@@ -325,17 +330,6 @@ fun ConversationScreen(
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = 720.dp),
         ) {
-            if (resourcesAllowed) SessionResourceStrip(
-                resources = session.linkedResources.resources,
-                loading = session.linkedResources.loading,
-                failed = session.linkedResources.failed,
-                onRefresh = { refreshResources++ },
-            )
-            if (session.canReadDownloads && session.downloadsError != null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(session.downloadsError.orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                val retryScope = rememberCoroutineScope()
-                TextButton(onClick = { retryScope.launch { session.refreshDownloads() } }) { Text(stringResource(R.string.chat_retry_files)) }
-            }
             // The transcript runs on behind what's laid over its bottom edge, down to the composer's rounded card.
             var bottomInset by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
