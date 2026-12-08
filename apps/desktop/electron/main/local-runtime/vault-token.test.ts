@@ -216,7 +216,10 @@ test('a Vault read that fails for another reason leaves the sign-in unknown', as
   const states = []
 
   for (let i = 0; i < 5; i++) {
-    states.push((await deps.probeCli('claude-code', {}, undefined)).loggedIn)
+    const cli = await deps.probeCli('claude-code', {}, undefined)
+
+    assert.ok(cli.installed)
+    states.push(cli.loggedIn)
   }
   // A failed read cannot tell; only a value that is no token, or an item no longer shared, is out.
   assert.deepEqual(states, [null, null, false, false, true])
@@ -245,6 +248,10 @@ test('the CLI vault tells an item that is gone from a read that failed', async (
   await assert.rejects(
     fake('down', 'echo "nuphos: Could not reach Nuphos: timed out" >&2; exit 1').read(ref),
     (error) => !(error instanceof VaultItemGone),
+  )
+  await assert.rejects(
+    fake('nokey', 'echo "nuphos: this computer has no vault key: add it" >&2; exit 1').read(ref),
+    VaultItemGone,
   )
   assert.equal(await fake('ok', 'echo sk-ant-oat01-fictional').read(ref), 'sk-ant-oat01-fictional')
 })

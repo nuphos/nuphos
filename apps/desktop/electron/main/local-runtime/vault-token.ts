@@ -243,8 +243,11 @@ export const cliVault = (
 
       return stdout.trim()
     } catch (error) {
-      // The backend's 404, which the CLI prints and exits 1 on, as opposed to a timeout or a crash.
-      if (/not shared with this computer/u.test((error as { stderr?: string }).stderr ?? ''))
+      // The backend's 404 (`vault-computer.ts`) or a computer with no vault key, which the CLI
+      // prints and exits 1 on, as opposed to a timeout or a crash.
+      const stderr = (error as { stderr?: string }).stderr ?? ''
+
+      if (stderr.includes('not shared with this computer') || stderr.includes('no vault key'))
         throw new VaultItemGone()
       throw error
     }
