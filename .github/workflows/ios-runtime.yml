@@ -23,8 +23,10 @@ concurrency:
   group: ios-runtime-${{ github.ref }}
   cancel-in-progress: true
 
+# The scripts' default work directory, apps/ios/runtime/.build (ignored by git). The artifact
+# actions reject paths with "..", so it stays inside the workspace.
 env:
-  NUPHOS_IOS_RUNTIME_WORK: ${{ github.workspace }}/../ios-runtime-work
+  IOS_RUNTIME_OUT_DIR: apps/ios/runtime/.build
 
 jobs:
   staticlib:
@@ -70,7 +72,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: staticlib-${{ matrix.sdk }}
-          path: ${{ env.NUPHOS_IOS_RUNTIME_WORK }}/codex/codex-rs/target/*/release/libnuphos_ios_runtime.a
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/codex/codex-rs/target/*/release/libnuphos_ios_runtime.a
           retention-days: 7
 
   package:
@@ -86,7 +88,7 @@ jobs:
         id: deps
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.NUPHOS_IOS_RUNTIME_WORK }}/deps
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/deps
           key: ios-runtime-deps-${{ hashFiles('apps/ios/runtime/upstream.env', 'apps/ios/runtime/patches/dash_iOS/**', 'apps/ios/runtime/patches/ios_system/**', 'apps/ios/runtime/patches/curl/**', 'apps/ios/runtime/patches/ios-stdio.h', 'apps/ios/runtime/scripts/common.sh', 'apps/ios/runtime/scripts/build-*.sh', 'apps/ios/runtime/scripts/fetch-ios-system.sh') }}
       - name: Host tools
         if: steps.deps.outputs.cache-hit != 'true'
@@ -102,12 +104,12 @@ jobs:
         if: steps.deps.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.NUPHOS_IOS_RUNTIME_WORK }}/deps
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/deps
           key: ${{ steps.deps.outputs.cache-primary-key }}
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           pattern: staticlib-*
-          path: ${{ env.NUPHOS_IOS_RUNTIME_WORK }}/codex/codex-rs/target
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/codex/codex-rs/target
           merge-multiple: true
       - name: Package
         env:
@@ -116,7 +118,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ios-runtime
-          path: ${{ env.NUPHOS_IOS_RUNTIME_WORK }}/out
+          path: ${{ env.IOS_RUNTIME_OUT_DIR }}/out
           retention-days: 7
 
   test:
