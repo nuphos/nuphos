@@ -338,3 +338,7 @@ Every five seconds each Claude runtime checks the host's available memory.
 Above the configured usage percentage it suspends at most its oldest idle,
 resumable worker. The next prompt loads the conversation again. The regular
 one-hour idle timeout still applies, and pressure reclamation is off by default.
+
+The threshold uses Linux host-wide `MemAvailable`. A container or service with its
+own memory limit can exhaust that allowance before the host crosses the threshold.
+Use this setting for host pressure only.

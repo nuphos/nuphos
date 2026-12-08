@@ -2,7 +2,7 @@
 mod acp_tunnel;
 #[cfg(feature = "acp")]
 mod acp_tunnel_source;
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 mod memory_pressure;
 mod ctl;
 #[cfg(any(
