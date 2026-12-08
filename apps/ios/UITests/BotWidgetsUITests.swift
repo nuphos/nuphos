@@ -57,16 +57,21 @@ final class BotWidgetsUITests: XCTestCase {
     }
 
     /// Edit the Home Screen, find Nuphos in the widget gallery and add its first widget, the Small Bot.
+    /// On CI the long press sometimes leaves no Add Widget button, so entering edit mode is retried (#6202).
     private func addSmallWidget() {
         let icon = springboard.icons["Safari"]
-        XCTAssertTrue(icon.waitForExistence(timeout: 10))
-        icon.press(forDuration: 1.5)
-        let editHome = springboard.buttons["Edit Home Screen"]
-        if editHome.waitForExistence(timeout: 3) { editHome.tap() }
-        let edit = springboard.buttons["Edit"].firstMatch
-        if edit.waitForExistence(timeout: 3) { edit.tap() }
         let add = springboard.buttons["Add Widget"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "No Add Widget on the Home Screen")
+        for attempt in 1...3 where !add.exists {
+            if attempt > 1 { XCUIDevice.shared.press(.home) }
+            XCTAssertTrue(icon.waitForExistence(timeout: 10))
+            icon.press(forDuration: 1.5)
+            let editHome = springboard.buttons["Edit Home Screen"]
+            if editHome.waitForExistence(timeout: 3) { editHome.tap() }
+            let edit = springboard.buttons["Edit"].firstMatch
+            if edit.waitForExistence(timeout: 3) { edit.tap() }
+            _ = add.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(add.exists, "No Add Widget on the Home Screen")
         add.tap()
         let nuphos = springboard.cells["Nuphos"]
         XCTAssertTrue(nuphos.waitForExistence(timeout: 10), "Nuphos is not in the widget gallery")
