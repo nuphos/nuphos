@@ -18,7 +18,7 @@ import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
 import { wakeMissedPosts } from './channel-missed-posts'
-import { remindUnanswered } from './channel-unanswered'
+import { MAX_REMINDERS, remindUnanswered } from './channel-unanswered'
 import { runTurn, startConversationTurn } from './conversation-turn'
 import { inviteToConversation, resolveMentions } from './mentions'
 import { firstLine } from './channel-newest-post'
@@ -620,18 +620,14 @@ describe('a person’s post a turn ended without answering', () => {
       { $set: { agentSessionIds: ['agent-a'] } },
     )
 
-  test('wakes the Bot once more to answer in its chat, and only once', async () => {
+  test('wakes the Bot again to answer in its chat', async () => {
     await oneToOne()
     await say('Is the deploy done?')
     await settle()
-    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+    expect(turns.map((turn) => turn.sessionId)).toEqual(Array(1 + MAX_REMINDERS).fill('agent-a'))
     expect(turns[1]!.text).toStartWith(unansweredNotice({ sessionId: 'channel' }))
     // The post it left unanswered is shown again.
     expect(turns[1]!.text).toContain('Is the deploy done?')
-    // A new post is a new question: it may be reminded of that one too.
-    await say('Hello?')
-    await settle()
-    expect(turns).toHaveLength(4)
   })
 
   test('a turn an answer to its question card woke is reminded too', async () => {
@@ -663,7 +659,7 @@ describe('a person’s post a turn ended without answering', () => {
 
     await run
     await settle()
-    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+    expect(turns.map((turn) => turn.sessionId)).toEqual(Array(1 + MAX_REMINDERS).fill('agent-a'))
     expect(turns[1]!.text).toStartWith(unansweredNotice({ sessionId: 'channel' }))
     expect(turns[1]!.text).toContain('Owner: us-east')
   })
@@ -676,22 +672,39 @@ describe('a person’s post a turn ended without answering', () => {
     expect(turns).toHaveLength(1)
   })
 
-  test('in a group, only its lead is woken again', async () => {
+  test('a group without a lead wakes every Bot that stayed silent again', async () => {
     await say('Anyone?')
     await settle()
-    expect(turns).toHaveLength(2)
+    // Each Bot: its wake, then its reminders (#6346).
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1 + MAX_REMINDERS)
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b')).toHaveLength(1 + MAX_REMINDERS)
+  })
+
+  test('a Bot that stays silent through a reminder is reminded again, up to a cap', async () => {
+    await oneToOne()
+    await say('Is the deploy done?')
+    await settle()
+    expect(turns).toHaveLength(1 + MAX_REMINDERS)
+    expect(
+      turns
+        .slice(1)
+        .every((turn) => turn.text.startsWith(unansweredNotice({ sessionId: 'channel' }))),
+    ).toBe(true)
+    // A new post starts the count again.
+    await say('Hello?')
+    await settle()
+    expect(turns).toHaveLength(2 * (1 + MAX_REMINDERS))
+  })
+
+  test('in a group with a lead, only its lead is woken again', async () => {
     await agentConversations().updateOne(
       { sessionId: 'channel' },
       { $set: { leadAgentSessionId: 'agent-b' } },
     )
-    await say('Lead?')
+    await say('Anyone?')
     await settle()
-    expect(
-      turns
-        .slice(2)
-        .map((turn) => turn.sessionId)
-        .sort((a, b) => a.localeCompare(b)),
-    ).toEqual(['agent-a', 'agent-b', 'agent-b'])
+    expect(turns.filter((turn) => turn.sessionId === 'agent-a')).toHaveLength(1)
+    expect(turns.filter((turn) => turn.sessionId === 'agent-b')).toHaveLength(1 + MAX_REMINDERS)
   })
 })
 

@@ -44,8 +44,8 @@ export type ChannelFields = {
   leadAgentSessionId?: string
   /** The index of the last channel message each agent has read, by session id. */
   agentReadIndex?: Record<string, number>
-  /** The index of the last person's post each agent was woken again to answer, by session id. */
-  agentRemindedIndex?: Record<string, number>
+  /** The last person's post each agent was woken again to answer, and how many times, by session id. */
+  agentReminders?: Record<string, { index: number; count: number }>
   /** Each other member's read marker, by user id, like the owner's `readSeq`. */
   memberReadSeq?: Record<string, number>
   /** On an agent: the channels it posted in this turn, woken once when the turn ends. */
