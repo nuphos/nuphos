@@ -30,6 +30,7 @@ enum ChatRowTests {
         repeatsNoFailureTheTranscriptShows()
         offersRetryOnlyForTheViewersLatestFailure()
         showsTheReasonOnlyOnTheFailedBubble()
+        keepsAnIntegrationQuestionAsItsOwnRow()
         print("Chat row grouping, reasoning text, run following and tool timing passed")
     }
 
@@ -349,6 +350,17 @@ enum ChatRowTests {
         let shown = ChatRow.rows(for: session)
         #expect(!shown.contains(.failed))
         #expect(shown.contains(.hint(id: "error", text: "The network connection was lost.", isError: true)))
+    }
+
+    @MainActor private static func keepsAnIntegrationQuestionAsItsOwnRow() {
+        var ask = ChatPart.ToolPart(toolCallId: "ask", toolName: "Request user decision", isDynamic: true, state: .outputAvailable)
+        ask.input = .object(["category": .string("integration"), "providers": .array([.string("trello")]), "question": .string("Connect Trello?")])
+        let message = ChatMessage(id: "m", role: .assistant, parts: [tool("a"), tool("b"), .tool(ask), tool("c")])
+        let rows = ChatRow.assistantRows(message, live: false, lastApprovalCallId: nil)
+
+        // Grouped with the calls around it, the question would hide in a collapsed run.
+        #expect(rows.contains { if case .tool(_, _, let t, _) = $0 { t.toolCallId == "ask" } else { false } })
+        #expect(!rows.contains { if case .toolRun(_, _, let items, _) = $0 { items.contains { $0.tool?.toolCallId == "ask" } } else { false } })
     }
 
     private static func tool(_ id: String, state: ChatPart.ToolPart.State = .outputAvailable) -> ChatPart {
