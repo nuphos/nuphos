@@ -93,7 +93,12 @@ const PROVIDER_ITEM = z.union([
     .describe(
       "A Google Cloud project (GKE, Compute Engine, IAM). Never the member's Gmail, Google Drive, Google Calendar or Google account: ask for those with `credentials`.",
     ),
-  z.enum(PROVIDER_NAMES.filter((name) => name !== 'gcp') as [string, ...string[]]),
+  z.enum(
+    PROVIDER_NAMES.filter((name) => name !== 'gcp') as [
+      Exclude<ConnectableProvider, 'gcp'>,
+      ...Exclude<ConnectableProvider, 'gcp'>[],
+    ],
+  ),
 ])
 
 export function isConnectableProvider(name: unknown): name is ConnectableProvider {
