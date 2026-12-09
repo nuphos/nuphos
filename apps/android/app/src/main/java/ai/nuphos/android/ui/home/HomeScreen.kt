@@ -396,6 +396,15 @@ fun HomeScreen(
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)
     val unavailablePage = HomePage.unavailableRoute(page)
+    // The Inbox's open question, told by its page, so the Home bar steps aside for the detail's own.
+    var inboxDetail by remember { mutableStateOf(false) }
+    // As iOS `HomeView`: a conversation opened from the Inbox (a tapped push, or the detail's arrow) leaves the Inbox
+    // for Bots, or Tasks, under it, so Back lands on a list and the question is closed.
+    LaunchedEffect(selectedSessionId) {
+        if (selectedSessionId != null && current == HomePage.Inbox) {
+            page = (if (store.channel(selectedSessionId) != null) HomePage.Chats else HomePage.Agent).route
+        }
+    }
     val context = LocalContext.current
     var showProfile by remember { mutableStateOf(TwoFactorResume.pending(context)) }
     var showSetup by remember { mutableStateOf(false) }
@@ -510,7 +519,8 @@ fun HomeScreen(
             }
         },
         topBar = {
-            TopAppBar(
+            // The Inbox's question is a page of its own, with its own bar, as iOS pushes it over this one.
+            if (!(current == HomePage.Inbox && inboxDetail)) TopAppBar(
                 title = {
                     if (store.teams.isNotEmpty()) {
                         TextButton(
@@ -621,7 +631,7 @@ fun HomeScreen(
                         val team = store.selectedTeam?.id
                         ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
                             AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                        })
+                        }, onDetail = { inboxDetail = it })
                     }
 
                 }

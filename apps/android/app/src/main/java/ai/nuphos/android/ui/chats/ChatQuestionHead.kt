@@ -51,16 +51,18 @@ internal fun ChatQuestionHead(question: BotQuestion, showsFrom: Boolean, onOpen:
  * it) and ↗ in the heading colour, then "· 15 days" muted, all at 13sp.
  */
 @Composable
-internal fun QuestionSourceRow(question: BotQuestion, onOpen: () -> Unit) {
+internal fun QuestionSourceRow(question: BotQuestion, onOpen: () -> Unit, prominent: Boolean = true) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val heading = MaterialTheme.colorScheme.onSurface
-    Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(bottom = if (prominent) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.weight(1f, fill = false).clickable(onClick = onOpen).testTag("bot-question-from"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AgentAvatar(question.sessionId, question.runtime, 16.dp, showBadge = false)
-            Text(question.title, style = IosText.footnote, fontWeight = FontWeight.Medium, color = heading,
+            // On a phone's Inbox detail the name is muted like the time, since the bar's arrow opens it too (iOS `prominent`).
+            Text(question.title, style = IosText.footnote, fontWeight = if (prominent) FontWeight.Medium else FontWeight.Normal,
+                color = if (prominent) heading else muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Icon(Icons.Outlined.ArrowOutward, null, Modifier.size(11.dp), tint = heading)
+            if (prominent) Icon(Icons.Outlined.ArrowOutward, null, Modifier.size(11.dp), tint = heading)
         }
         question.request.askedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }?.let {
             Text("· " + HistoryTime.format(it), Modifier.testTag("bot-question-age"), style = IosText.footnote,
@@ -90,4 +92,10 @@ internal fun QuestionBody(id: String, text: String, onLink: ((String) -> Unit)?)
         Spacer(Modifier.width(6.dp))
         Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
     }
+}
+
+/** The Inbox page's body: all of it, 15 in the body colour with 18 above, as iOS sets it; no "Show more". */
+@Composable
+internal fun QuestionBodyFull(text: String, modifier: Modifier = Modifier) {
+    Box(modifier) { MarkdownText(text, Modifier.testTag("bot-question-body"), bodyStyle = IosText.subheadline.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)) }
 }
