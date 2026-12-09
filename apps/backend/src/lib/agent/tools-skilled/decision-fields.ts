@@ -38,7 +38,7 @@ export const bodyField = z
   .max(8_000)
   .transform(unescapedLineBreaks)
   .describe(
-    'Markdown the user decides from: the relevant findings, what each choice does, and its risk.',
+    'Markdown the user decides from: the relevant findings, what each choice does, and its risk. Break lines with real line breaks, never the two characters backslash and n.',
   )
 const options = z.array(z.string().trim().min(1).max(300)).min(2).max(5)
 
