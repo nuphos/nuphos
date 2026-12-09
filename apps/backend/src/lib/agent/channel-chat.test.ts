@@ -717,9 +717,9 @@ describe('a person’s post a turn ended without answering', () => {
 
   test('a Bot that answers its reminder is not reminded again', async () => {
     await oneToOne()
-    answering.add('agent-a')
     // Silent on its wake, answering from its first reminder on.
     let wakes = 0
+
     installTurnRunner({
       claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
       runAgentForTrigger: async ({ sessionId, messages }) => {
