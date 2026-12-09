@@ -124,6 +124,11 @@ test('an install that succeeds but leaves the CLI unfound says so instead of sta
     install,
   )
 
-  assert.deepEqual(await deps.probeCli('codebuddy', {}, undefined), missing)
-  assert.equal(install.error, 'CodeBuddy installed, but Nuphos could not find it on this computer.')
+  assert.deepEqual(await deps.probeCli('codebuddy', { HOME: '/home/u' }, undefined), missing)
+  assert.equal(
+    install.error,
+    process.platform === 'win32'
+      ? 'CodeBuddy installed, but Nuphos could not find it.'
+      : 'CodeBuddy installed, but Nuphos could not find it in /home/u/.local/bin.',
+  )
 })

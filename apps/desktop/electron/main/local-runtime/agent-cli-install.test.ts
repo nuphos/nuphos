@@ -137,7 +137,7 @@ test(
 )
 
 test(
-  'An npm install lands where the agent is looked for, even when npm\'s own prefix is not on PATH',
+  "An npm install lands where the agent is looked for, even when npm's own prefix is not on PATH",
   { skip: process.platform === 'win32' },
   async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'npm-'))
