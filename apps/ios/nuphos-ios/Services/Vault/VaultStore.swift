@@ -26,10 +26,13 @@ final class VaultStore {
 
     private let token: String
     private let userId: String
+    private let loadMeta: (String) -> VaultDeviceKey.Meta?
 
-    init(token: String, userId: String) {
+    /// `loadMeta` is where this phone's key is looked up; tests that have no Keychain pass their own.
+    init(token: String, userId: String, loadMeta: @escaping (String) -> VaultDeviceKey.Meta? = VaultDeviceKey.meta(for:)) {
         self.token = token
         self.userId = userId
+        self.loadMeta = loadMeta
     }
 
     var thisDevice: VaultAPI.Device? { devices.first { $0.id == mine?.deviceId } }
@@ -50,7 +53,7 @@ final class VaultStore {
             async let remote = VaultAPI.devices(token: token)
             async let names = VaultAPI.items(token: token)
             (devices, items) = try await (remote, names)
-            mine = VaultDeviceKey.meta(for: userId)
+            mine = loadMeta(userId)
             // Removed from the vault elsewhere: the key is of no use, start over with a new one.
             if let mine, !devices.contains(where: { $0.id == mine.deviceId }) {
                 VaultDeviceKey.delete(for: userId)

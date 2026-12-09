@@ -4,7 +4,7 @@ import Testing
 @testable import nuphos_ios
 
 /// A new item is shared with the devices that are not computers, an edit with who already had it, and what the phone
-/// sends opens with the key it kept. The backend is a stand-in; the Keychain is the simulator's.
+/// sends opens with the key it kept. The backend is a stand-in; the phone's key is handed in, so no Keychain is needed.
 enum VaultStoreTests {
     private final class Backend: URLProtocol, @unchecked Sendable {
         nonisolated(unsafe) static var devices = ""
@@ -42,14 +42,14 @@ enum VaultStoreTests {
         let userId = "vault-store-test"
         let phone = Curve25519.KeyAgreement.PrivateKey()
         let other = Curve25519.KeyAgreement.PrivateKey()
-        try VaultDeviceKey.save(phone, deviceId: "phone", for: userId)
-        defer { VaultDeviceKey.delete(for: userId) }
         func device(_ id: String, _ key: Curve25519.KeyAgreement.PrivateKey, _ state: String, computer: Bool? = false) -> String {
             let flag = computer.map { #","computer":\#($0)"# } ?? ""
             return #"{"id":"\#(id)","name":"\#(id)","publicKey":"\#(key.publicKey.rawRepresentation.base64EncodedString())","state":"\#(state)"\#(flag)}"#
         }
         Backend.devices = #"{"devices":[\#(device("phone", phone, "enrolled")),\#(device("mac", other, "enrolled")),\#(device("box", other, "enrolled", computer: true)),\#(device("new", other, "pending"))]}"#
-        let store = VaultStore(token: "test", userId: userId)
+        // A CI simulator's test host has no Keychain entitlement, so the phone's key is handed in.
+        let meta = VaultDeviceKey.Meta(deviceId: "phone", publicKey: phone.publicKey.rawRepresentation)
+        let store = VaultStore(token: "test", userId: userId, loadMeta: { _ in meta })
         await store.load()
 
         func sentTo() -> [String] { ((Backend.put?["keys"] as? [[String: String]]) ?? []).compactMap { $0["deviceId"] }.sorted() }
