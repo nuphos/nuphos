@@ -109,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">請管理員登入</string>
     <string name="agent_runtime_gone_body">此執行環境已不在目前的團隊中。請先重新整理執行環境再繼續。</string>
     <string name="agent_runtime_disabled_body">此執行環境已停用或正在移除。請管理員檢查它已儲存的狀態。</string>
-    <string name="agent_teammate_sign_in_body">%1$s 屬於一位隊友，只有對方能登入。請對方在該電腦上開啟 Nuphos，並在「執行環境」頁面選擇「登入」。</string>
-    <string name="agent_host_sign_in_body">在 %1$s 上開啟 Nuphos，前往「執行環境」頁面，並為此執行環境選擇「登入」。</string>
-    <string name="agent_admin_sign_in_body">團隊管理員可以在自己電腦上的 Nuphos「執行環境」頁面登入。</string>
+    <string name="agent_teammate_sign_in_body">%1$s 屬於一位隊友，只有對方能登入。請對方在「執行環境」頁面為此執行環境選擇「登入」。</string>
+    <string name="agent_host_sign_in_body">在這裡或 %1$s 上的 Nuphos，前往「執行環境」頁面，並為此執行環境選擇「登入」。</string>
+    <string name="agent_admin_sign_in_body">團隊管理員可以在「執行環境」頁面登入。</string>
     <string name="agent_back_to_runtimes">返回執行環境</string>
     <string name="agent_runtime">執行環境</string>
     <string name="agent_runtime_removed">此執行環境已移除。</string>

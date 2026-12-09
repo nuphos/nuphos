@@ -9,6 +9,7 @@ enum LocalAgentTests {
         groupsOwnComputersApartFromCloud()
         listsAnOfflineComputerLastAsOneRow()
         describesAComputersAgent()
+        saysWhereToSignInBeyondTheComputer()
         detectsALocalAgentWhileItsComputerIsOffline()
         asksWhoeverCanSignIn()
         defaultsToAUsableCloudAgent()
@@ -154,9 +155,19 @@ enum LocalAgentTests {
     }
 
     private static func describesAComputersAgent() {
-        #expect(macbook.subtitle == "Claude Code" && cloud.subtitle == nil)
         #expect(!signedOut.isSelectable)
-        #expect(signedOut.subtitle == "Codex · Signed out · sign in to Codex on that computer")
+    }
+
+    /// Those who manage a computer sign its runtime in from the Runtimes page in this app too (#5854).
+    private static func saysWhereToSignInBeyondTheComputer() {
+        let texts = [AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription ?? "",
+                     AgentSignInInstructions(runtime: signedOut).steps,
+                     AgentSignInInstructions(runtime: signedOut, teammate: true).steps,
+                     AgentSignInInstructions(runtime: cloud).steps]
+        for text in texts {
+            #expect(text.contains("Runtimes page"), "\(text)")
+            #expect(!text.contains("on the computer") && !text.contains("on their computer") && !text.contains("open Nuphos"), "\(text)")
+        }
     }
 
     private static func defaultsToAUsableCloudAgent() {

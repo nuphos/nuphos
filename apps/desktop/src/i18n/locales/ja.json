@@ -5695,6 +5695,7 @@
   "Your email domain, taken from your account.": "アカウントから取得したメールドメインです。",
   "Your first Bot’s face": "最初のボットの顔",
   "Your first device is trusted as soon as you add it.": "最初のデバイスは追加した時点で信頼されます。",
+  "Your free Box was shut down because it went unused for several days.": "無料の Box が数日間使われなかったため停止されました。",
   "Your gateway or a compatible API. https://, or http:// to this computer.": "ご自身のゲートウェイか互換 API。https://、またはこのコンピューターへの http://。",
   "Your identity in the archive": "アーカイブ内のあなたの身元",
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "キー入力とクリックは {computer} に送られます。「完了しました」を選ぶと {bot} に戻します。",

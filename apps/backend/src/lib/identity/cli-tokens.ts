@@ -20,7 +20,8 @@ import type { NuphosUser } from '@/lib/identity/types'
  *     are attributed to the bot "via" the user, and it cannot manage tokens,
  *     the account, team membership, or billing (see `cliTokenDenied`).
  *     Bound to one of the user's Bots (`botSessionId`), it is that Bot in its
- *     channels and can do nothing else.
+ *     channels and in its Tasks over MCP (`routes/mcp/bot-scope`), and can do
+ *     nothing else; it stops working once the Bot is archived.
  *
  * Only the SHA-256 of the secret is stored. A password reset revokes these
  * too, as it does session tokens (`getNuphosUserForCredential`). A personal
@@ -38,7 +39,7 @@ export type CliTokenDoc = {
   userId: string
   /** Agent tokens only: the one team they may reach. */
   teamId?: string
-  /** Agent tokens only: the Bot it speaks as, in that Bot's channels only. */
+  /** Agent tokens only: the Bot it speaks as, in that Bot's channels and its Tasks over MCP. */
   botSessionId?: string
   name: string
   avatarUrl?: string

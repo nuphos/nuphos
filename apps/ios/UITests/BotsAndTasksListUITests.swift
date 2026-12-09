@@ -138,30 +138,22 @@ final class BotsAndTasksListUITests: XCTestCase {
         shot("3-bot-without-chat")
     }
 
-    /// A Bot's page says what its Tasks are doing and opens them (#2983). The state sits
-    /// under the Bot's name, the name opens Bot details with the Bot's own Task and what it
-    /// dispatched, waiting ones first, and Back from one of those returns to the Bot.
+    /// A Bot's page opens what it dispatched (#2983). The header shows only the Bot's name,
+    /// with no count of its Tasks; the name opens Bot details with the Bot's own Task and what
+    /// it dispatched, waiting ones first, and Back from one of those returns to the Bot.
     /// The Bot's own Task button is covered by `BotPinsUITests`, whose fixture can open it.
     func testBotPageShowsAndOpensWhatItDispatched() throws {
         launch(page: "chats")
-        let notes = app.staticTexts["Notes Bot"].firstMatch
-        XCTAssertTrue(notes.waitForExistence(timeout: 10), "Bots did not load")
-        notes.tap()
+        let lead = app.staticTexts["Release Lead"].firstMatch
+        XCTAssertTrue(lead.waitForExistence(timeout: 10), "Bots did not load")
+        lead.tap()
         let name = app.buttons["bot-details-entry"]
         XCTAssertTrue(name.waitForExistence(timeout: 10), "The Bot's name opens nothing")
-        XCTAssertFalse(["needs input", "running"].contains { name.label.contains($0) }, "A Bot with nothing waiting or running shows a state: \(name.label)")
-        shot("3-bot-no-tasks")
-        app.navigationBars.buttons.firstMatch.tap()
-
-        let lead = app.staticTexts["Release Lead"].firstMatch
-        XCTAssertTrue(lead.waitForExistence(timeout: 10))
-        lead.tap()
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
-        XCTAssertTrue(name.label.hasSuffix("1 needs input · 1 running"), "No state under the Bot's name: \(name.label)")
+        XCTAssertFalse(["needs input", "running"].contains { name.label.contains($0) }, "The header counts the Bot's Tasks: \(name.label)")
         // Once the chat and its agents have loaded, so the header and posts show the Bot's face.
         _ = app.buttons["Release Lead"].waitForExistence(timeout: 5)
         sleep(2)
-        shot("4-bot-state")
+        shot("3-bot-header")
 
         name.tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier == 'summary.task'"))

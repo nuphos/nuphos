@@ -489,54 +489,54 @@
         }
       }
     },
-    "%@ belongs to a teammate, so only they can sign it in. Ask them to open Nuphos on it and choose Sign in on the Runtimes page." : {
+    "%@ belongs to a teammate, so only they can sign it in. Ask them to choose Sign in for this runtime on the Runtimes page." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ pertenece a un compañero, así que solo esa persona puede iniciar sesión. Pídele que abra Nuphos en ese equipo y elija Iniciar sesión en la página Entornos de ejecución."
+            "value" : "%@ pertenece a un compañero, así que solo esa persona puede iniciar sesión. Pídele que elija Iniciar sesión para este entorno en la página Entornos de ejecución."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ appartient à un coéquipier : lui seul peut le connecter. Demandez-lui d’ouvrir Nuphos sur cet ordinateur et de choisir Se connecter sur la page Environnements d’exécution."
+            "value" : "%@ appartient à un coéquipier : lui seul peut le connecter. Demandez-lui de choisir Se connecter pour cet environnement d’exécution sur la page Environnements d’exécution."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ milik rekan tim, jadi hanya mereka yang dapat memasukkannya. Minta mereka membuka Nuphos di sana dan memilih Masuk di halaman Runtime."
+            "value" : "%@ milik rekan tim, jadi hanya mereka yang dapat memasukkannya. Minta mereka memilih Masuk untuk runtime ini di halaman Runtime."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ はチームメイトのものなので、サインインできるのはその人だけです。そのコンピュータで Nuphos を開き、ランタイムのページでサインインを選ぶよう依頼してください。"
+            "value" : "%@ はチームメイトのものなので、サインインできるのはその人だけです。ランタイムのページでこのランタイムのサインインを選ぶよう依頼してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@은(는) 팀원의 것이므로 그 팀원만 로그인할 수 있습니다. 해당 컴퓨터에서 Nuphos를 열고 런타임 페이지에서 로그인을 선택하도록 요청하세요."
+            "value" : "%@은(는) 팀원의 것이므로 그 팀원만 로그인할 수 있습니다. 런타임 페이지에서 이 런타임의 로그인을 선택하도록 요청하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ เป็นของเพื่อนร่วมทีม จึงมีเพียงเขาเท่านั้นที่ลงชื่อเข้าใช้ได้ ขอให้เขาเปิด Nuphos บนเครื่องนั้นแล้วเลือกลงชื่อเข้าใช้ในหน้ารันไทม์"
+            "value" : "%@ เป็นของเพื่อนร่วมทีม จึงมีเพียงเขาเท่านั้นที่ลงชื่อเข้าใช้ได้ ขอให้เขาเลือกลงชื่อเข้าใช้สำหรับรันไทม์นี้ในหน้ารันไทม์"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 属于你的队友，只有对方可以登录。请对方在那台电脑上打开 Nuphos，并在“运行环境”页面选择登录。"
+            "value" : "%@ 属于你的队友，只有对方可以登录。请对方在“运行环境”页面为这个运行环境选择登录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 屬於你的隊友，只有對方可以登入。請對方在那台電腦上開啟 Nuphos，並在「執行環境」頁面選擇登入。"
+            "value" : "%@ 屬於你的隊友，只有對方可以登入。請對方在「執行環境」頁面為這個執行環境選擇登入。"
           }
         }
       }
@@ -1657,58 +1657,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 分鐘前"
-          }
-        }
-      }
-    },
-    "%lld needs input" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld necesita tu respuesta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld en attente de réponse"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld perlu masukan Anda"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 件が入力待ち"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld개 입력 필요"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "รอคำตอบจากคุณ %lld รายการ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个需要你的回复"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 個需要你的回覆"
           }
         }
       }
@@ -3350,54 +3298,54 @@
         }
       }
     },
-    "A team administrator can sign it in from the Runtimes page in Nuphos on their computer." : {
+    "A team administrator can sign it in from the Runtimes page." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un administrador del equipo puede iniciar sesión desde la página Entornos de ejecución de Nuphos en su computadora."
+            "value" : "Un administrador del equipo puede iniciar sesión desde la página Entornos de ejecución."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un administrateur de l’équipe peut le connecter depuis la page Environnements d’exécution de Nuphos sur son ordinateur."
+            "value" : "Un administrateur de l’équipe peut le connecter depuis la page Environnements d’exécution."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Administrator tim dapat memasukkannya dari halaman Runtime di Nuphos pada komputer mereka."
+            "value" : "Administrator tim dapat memasukkannya dari halaman Runtime."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "チームの管理者が、自分のコンピュータの Nuphos のランタイムのページからサインインできます。"
+            "value" : "チームの管理者が、ランタイムのページからサインインできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "팀 관리자가 자신의 컴퓨터에 있는 Nuphos의 런타임 페이지에서 로그인할 수 있습니다."
+            "value" : "팀 관리자가 런타임 페이지에서 로그인할 수 있습니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ผู้ดูแลทีมลงชื่อเข้าใช้ได้จากหน้ารันไทม์ใน Nuphos บนคอมพิวเตอร์ของตน"
+            "value" : "ผู้ดูแลทีมลงชื่อเข้าใช้ได้จากหน้ารันไทม์"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "团队管理员可以在自己电脑上的 Nuphos“运行环境”页面登录它。"
+            "value" : "团队管理员可以在“运行环境”页面登录它。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "團隊管理員可以在自己電腦上的 Nuphos「執行環境」頁面登入它。"
+            "value" : "團隊管理員可以在「執行環境」頁面登入它。"
           }
         }
       }
@@ -29476,54 +29424,54 @@
         }
       }
     },
-    "On %@, open Nuphos, go to the Runtimes page and choose Sign in for this runtime." : {
+    "Choose Sign in for this runtime on the Runtimes page, here or in Nuphos on %@." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En %@, abre Nuphos, ve a la página Entornos de ejecución y elige Iniciar sesión para este entorno."
+            "value" : "Elige Iniciar sesión para este entorno en la página Entornos de ejecución, aquí o en Nuphos en %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur %@, ouvrez Nuphos, accédez à la page Environnements d’exécution et choisissez Se connecter pour cet environnement d’exécution."
+            "value" : "Choisissez Se connecter pour cet environnement d’exécution sur la page Environnements d’exécution, ici ou dans Nuphos sur %@."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di %@, buka Nuphos, buka halaman Runtime, lalu pilih Masuk untuk runtime ini."
+            "value" : "Pilih Masuk untuk runtime ini di halaman Runtime, di sini atau di Nuphos pada %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で Nuphos を開き、ランタイムのページでこのランタイムのサインインを選んでください。"
+            "value" : "ここか %@ の Nuphos で、ランタイムのページからこのランタイムのサインインを選んでください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@에서 Nuphos를 열고 런타임 페이지로 이동해 이 런타임의 로그인을 선택하세요."
+            "value" : "여기나 %@의 Nuphos에서 런타임 페이지로 이동해 이 런타임의 로그인을 선택하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "บน %@ ให้เปิด Nuphos ไปที่หน้ารันไทม์ แล้วเลือกลงชื่อเข้าใช้สำหรับรันไทม์นี้"
+            "value" : "เลือกลงชื่อเข้าใช้สำหรับรันไทม์นี้ในหน้ารันไทม์ ที่นี่หรือใน Nuphos บน %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 %@ 上打开 Nuphos，前往“运行环境”页面，为这个运行环境选择登录。"
+            "value" : "在这里或 %@ 上的 Nuphos，前往“运行环境”页面，为这个运行环境选择登录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 %@ 上開啟 Nuphos，前往「執行環境」頁面，為這個執行環境選擇登入。"
+            "value" : "在這裡或 %@ 上的 Nuphos，前往「執行環境」頁面，為這個執行環境選擇登入。"
           }
         }
       }
@@ -41380,58 +41328,6 @@
         }
       }
     },
-    "Signed out · sign in to %@ on that computer" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sesión cerrada · inicia sesión en %@ en esa computadora"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Déconnecté · connectez-vous à %@ sur cet ordinateur"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keluar · masuk ke %@ di komputer tersebut"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サインアウト済み · そのコンピュータで %@ にサインインしてください"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그아웃됨 · 해당 컴퓨터에서 %@에 로그인하세요"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ออกจากระบบแล้ว · ลงชื่อเข้าใช้ %@ บนคอมพิวเตอร์เครื่องนั้น"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已退出 · 请在那台电脑上登录 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已登出 · 請在那台電腦上登入 %@"
-          }
-        }
-      }
-    },
     "Signed-in accounts" : {
       "localizations" : {
         "es" : {
@@ -46551,54 +46447,54 @@
         }
       }
     },
-    "This runtime is signed out. Sign it in from Nuphos on the computer it runs on, or switch to another runtime." : {
+    "This runtime is signed out. Sign it in from the Runtimes page, or switch to another runtime." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este entorno de ejecución cerró sesión. Inicia sesión desde Nuphos en la computadora donde se ejecuta o cambia a otro entorno."
+            "value" : "Este entorno de ejecución cerró sesión. Inicia sesión desde la página Entornos de ejecución o cambia a otro entorno."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet environnement d’exécution est déconnecté. Connectez-le depuis Nuphos sur l’ordinateur où il s’exécute, ou passez à un autre."
+            "value" : "Cet environnement d’exécution est déconnecté. Connectez-le depuis la page Environnements d’exécution, ou passez à un autre."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Runtime ini sudah keluar. Masukkan dari Nuphos di komputer tempatnya berjalan, atau beralih ke runtime lain."
+            "value" : "Runtime ini sudah keluar. Masukkan dari halaman Runtime, atau beralih ke runtime lain."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このランタイムはサインアウトしています。実行しているコンピュータの Nuphos からサインインするか、別のランタイムに切り替えてください。"
+            "value" : "このランタイムはサインアウトしています。ランタイムのページからサインインするか、別のランタイムに切り替えてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 런타임은 로그아웃되었습니다. 실행 중인 컴퓨터의 Nuphos에서 로그인하거나 다른 런타임으로 전환하세요."
+            "value" : "이 런타임은 로그아웃되었습니다. 런타임 페이지에서 로그인하거나 다른 런타임으로 전환하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "รันไทม์นี้ออกจากระบบแล้ว ลงชื่อเข้าใช้จาก Nuphos บนคอมพิวเตอร์ที่รันอยู่ หรือสลับไปใช้รันไทม์อื่น"
+            "value" : "รันไทม์นี้ออกจากระบบแล้ว ลงชื่อเข้าใช้จากหน้ารันไทม์ หรือสลับไปใช้รันไทม์อื่น"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个运行环境已退出登录。请在运行它的电脑上从 Nuphos 登录，或切换到其他运行环境。"
+            "value" : "这个运行环境已退出登录。请在“运行环境”页面登录，或切换到其他运行环境。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個執行環境已登出。請在執行它的電腦上從 Nuphos 登入，或切換到其他執行環境。"
+            "value" : "這個執行環境已登出。請在「執行環境」頁面登入，或切換到其他執行環境。"
           }
         }
       }
