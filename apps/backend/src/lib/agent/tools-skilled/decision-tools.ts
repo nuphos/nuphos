@@ -12,10 +12,13 @@ import {
   questionField,
   questionsField,
   requestIdField,
+  writtenQuestions,
 } from './decision-fields'
+import { ownGoogleAccountProblem } from './decision-own-account'
 import { secretFieldsProblem, secretInstruction, secretSchema } from './decision-secrets'
 import { labelField, withLabel } from './labeling'
 
+import type { WrittenQuestion } from './decision-fields'
 import type { ExplicitUserDecision } from './types'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { SelectionKey } from '@/lib/claude-code-preview/credential-lister'
@@ -110,28 +113,9 @@ export function integrationTargetProblem(input: {
 
 /** Why a request's Connect or secure input card cannot be asked as its input names it. */
 export function cardProblem(input: Record<string, unknown>): string | null {
-  return integrationTargetProblem(input) ?? secretFieldsProblem(input)
-}
-
-type WrittenQuestion = { question: string; options?: string[]; multiSelect?: boolean }
-
-/**
- * A card's questions written out as markdown after a `---` separator, for
- * clients that draw only `question` and `body`. Each question and option is
- * one line. Desktop and iOS build the same text to find and drop it.
- */
-export function writtenQuestions(questions: readonly WrittenQuestion[]): string {
-  const line = (text: string) => text.replace(/\s+/g, ' ').trim()
-  const list = questions
-    .map(({ question, options, multiSelect }, index) =>
-      [
-        `**${String(index + 1)}. ${line(question)}**${multiSelect ? ' (any number)' : ''}`,
-        ...(options ?? []).map((option) => `- ${line(option)}`),
-      ].join('\n'),
-    )
-    .join('\n\n')
-
-  return `\n\n---\n\n${list}`
+  return (
+    integrationTargetProblem(input) ?? ownGoogleAccountProblem(input) ?? secretFieldsProblem(input)
+  )
 }
 
 /** A card's body with its `questions` written out after it. */

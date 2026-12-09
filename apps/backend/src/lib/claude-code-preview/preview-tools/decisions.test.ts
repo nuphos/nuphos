@@ -441,6 +441,38 @@ describe('decision tool module', () => {
     ).resolves.toMatchObject({ isError: true })
   })
 
+  test("a card for the member's mail, files or calendar is never opened with providers", async () => {
+    const handler = decisionToolModule({ publish: () => Promise.resolve() }).handlers(
+      ctx,
+    ).request_user_decision!
+    const asked = (providers: string[], question: string, body?: string) =>
+      handler({ label: 'Connect', category: 'integration', question, providers, body })
+
+    // These used to open a GCP picker that no Google account can answer.
+    for (const question of [
+      'Connect your Gmail so I can read support mail',
+      'Select your Google Drive for this task',
+      'Allow access to your Google Calendar',
+    ]) {
+      await expect(asked(['gcp'], question)).resolves.toMatchObject({ isError: true })
+    }
+    await expect(
+      asked(['gcp'], 'Connect Google', 'I need to read your Gmail inbox.'),
+    ).resolves.toMatchObject({ isError: true })
+    // A real cloud card, and the exact own-credential card, still open.
+    await expect(
+      asked(['gcp'], 'Connect a Google Cloud project to list its GKE clusters'),
+    ).resolves.not.toMatchObject({ isError: true })
+    await expect(
+      handler({
+        label: 'Connect',
+        category: 'integration',
+        question: 'Connect your Gmail so I can read support mail',
+        credentials: [{ provider: 'personal', id: 'gmail' }],
+      }),
+    ).resolves.not.toMatchObject({ isError: true })
+  })
+
   test('request_user_decision keeps its body for the Inbox and returns the requestId', async () => {
     const result = await decisionToolModule({ publish: async () => {} }).handlers(ctx)
       .request_user_decision!({
