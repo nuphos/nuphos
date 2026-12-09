@@ -80,14 +80,19 @@ function boardFilter(c: BoardContext) {
   }
 }
 
-function summary(
-  board: Pick<Board, '_id' | 'title' | 'botId' | 'folderId' | 'createdAt' | 'updatedAt'>,
-) {
+type BoardSummaryFields = Pick<
+  Board,
+  '_id' | 'title' | 'botId' | 'folderId' | 'position' | 'pinnedAt' | 'createdAt' | 'updatedAt'
+>
+
+export function summary(board: BoardSummaryFields) {
   return {
     id: board._id.toHexString(),
     title: board.title,
     botId: board.botId,
     folderId: board.folderId ?? null,
+    position: board.position ?? null,
+    pinnedAt: board.pinnedAt ?? null,
     createdAt: board.createdAt,
     updatedAt: board.updatedAt,
   }
@@ -122,10 +127,12 @@ async function checkBot(c: BoardContext, botId: string | null | undefined) {
 boardsRoutes.get('/', async (c) => {
   const rows = await boards()
     .find({ teamId: c.get('teamId'), deletedAt: { $exists: false } })
-    .project<Pick<Board, '_id' | 'title' | 'botId' | 'folderId' | 'createdAt' | 'updatedAt'>>({
+    .project<BoardSummaryFields>({
       title: 1,
       botId: 1,
       folderId: 1,
+      position: 1,
+      pinnedAt: 1,
       createdAt: 1,
       updatedAt: 1,
     })
@@ -171,7 +178,12 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
   const board = await placeBoard(filter.teamId, input.folderId, (session) =>
     boards().findOneAndUpdate(
       filter,
-      { $set: input, $currentDate: { updatedAt: true } },
+      {
+        $set: input,
+        // A board moved to another folder joins the end of that folder's order.
+        ...('folderId' in input ? { $unset: { position: '' } } : {}),
+        $currentDate: { updatedAt: true },
+      },
       { returnDocument: 'after', session },
     ),
   )
@@ -184,6 +196,7 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
 boardsRoutes.delete('/:boardId', edit, async (c) => {
   const result = await boards().updateOne(boardFilter(c), {
     $set: { title: '', html: '', items: [], botId: null, folderId: null },
+    $unset: { position: '', pinnedAt: '' },
     $currentDate: { deletedAt: true, updatedAt: true },
   })
 
