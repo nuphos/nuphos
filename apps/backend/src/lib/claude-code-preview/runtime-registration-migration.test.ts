@@ -135,6 +135,34 @@ describe('removing registered runtimes', () => {
     expect(stored('elsewhere')).toMatchObject({ agentRuntime: 'claude-code', runtimeId: localId })
   })
 
+  test('reports what it removed, and a second pass reports nothing', async () => {
+    const first = await removeRegisteredRuntimes()
+
+    expect(first.runtimes.map((runtime) => runtime.id)).toEqual(['registered'])
+    expect(first).toMatchObject({ unpinnedConversations: 2, deletedFallbacks: 2 })
+    expect(await removeRegisteredRuntimes()).toEqual({
+      runtimes: [],
+      unpinnedConversations: 0,
+      deletedFallbacks: 0,
+    })
+  })
+
+  test('a dry run reports the same counts and writes nothing', async () => {
+    const before = structuredClone({
+      runtimes: memory.rows('claude_code_runtimes'),
+      fallbacks: memory.rows('team_runtime_fallbacks'),
+      conversations: memory.rows('agent_conversations'),
+    })
+    const report = await removeRegisteredRuntimes({ dryRun: true })
+
+    expect(report).toMatchObject({ unpinnedConversations: 2, deletedFallbacks: 2 })
+    expect({
+      runtimes: memory.rows('claude_code_runtimes'),
+      fallbacks: memory.rows('team_runtime_fallbacks'),
+      conversations: memory.rows('agent_conversations'),
+    }).toEqual(before)
+  })
+
   test('is idempotent', async () => {
     await removeRegisteredRuntimes()
     const after = structuredClone(memory.rows('agent_conversations'))
@@ -177,6 +205,14 @@ describe('removing registered runtimes', () => {
     await removeRegisteredRuntimes()
     expect(stored('on-kept').claudeCodePreview).toBeDefined()
     expect(stored('other-team').claudeCodePreview).toBeDefined()
+    expect(stored('by-url').claudeCodePreview).toBeUndefined()
+  })
+
+  test('unpins a registered address even when another team has a joined computer there', async () => {
+    memory
+      .rows('claude_code_runtimes')
+      .push(runtime('theirs', { teamId: 'other-team', device: {}, url: URL }))
+    await removeRegisteredRuntimes()
     expect(stored('by-url').claudeCodePreview).toBeUndefined()
   })
 })
