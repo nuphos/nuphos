@@ -50,6 +50,12 @@ enum class StopReason {
 
     /** This build carries no runtime executables (#6349). */
     Unavailable,
+
+    /**
+     * The runtime process kept exiting before it reported any state, for example when an executable cannot run on
+     * this phone. Starting it again, or reopening Nuphos while it is left on, tries again.
+     */
+    Failed,
 }
 
 /** The signed-in account the runtime serves. [key] identifies it without the token. */
@@ -116,6 +122,8 @@ class PhoneRuntimeController(
     private var process: PhoneRuntimeProcess? = null
     private var generation = 0
     private var retries = 0
+    /** Runs in a row that ended before the runtime reported any state. */
+    private var startFailures = 0
     private var timer: Job? = null
     private var signInTimer: Job? = null
     private var signingOut = false
@@ -147,6 +155,7 @@ class PhoneRuntimeController(
         store.enabledFor = current.key
         if (active && serving?.key == current.key) return
         retries = 0
+        startFailures = 0
         launch(current)
     }
 
@@ -189,7 +198,8 @@ class PhoneRuntimeController(
             if (state.value == PhoneRuntimeState.Reconnecting) send(buildJsonObject { put("cmd", "reconnect") }.toString())
             return
         }
-        if (!active && allowed && enabled) {
+        // A runtime that cannot start waits for the user or for Nuphos to open again, not for the network.
+        if (!active && allowed && enabled && state.value != PhoneRuntimeState.Stopped(StopReason.Failed)) {
             retries = 0
             resume()
         }
@@ -280,7 +290,7 @@ class PhoneRuntimeController(
                 started?.let { scope.launch(io) { it.stop(STOP_GRACE_MS) } }
                 return@launch
             }
-            if (started == null) return@launch exited(run)
+            if (started == null) return@launch exited(run, reported = false)
             process = started
             send(startMessage(target))
             val lines = Channel<String>(Channel.UNLIMITED)
@@ -292,15 +302,17 @@ class PhoneRuntimeController(
                     lines.close()
                 }
             }
-            for (line in lines) if (run == generation) receive(line)
-            if (run == generation) exited(run)
+            var reported = false
+            for (line in lines) if (run == generation && receive(line)) reported = true
+            if (run == generation) exited(run, reported)
         }
     }
 
-    private fun receive(line: String) {
-        val message = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return
+    /** Returns true when [line] reported the runtime's state. */
+    private fun receive(line: String): Boolean {
+        val message = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return false
         codexMessage(message)
-        if ("state" !in message) return
+        if ("state" !in message) return false
         val connected = message["connected"]?.jsonPrimitive?.booleanOrNull ?: false
         if (connected) {
             retries = 0
@@ -308,6 +320,7 @@ class PhoneRuntimeController(
         } else {
             mutableState.value = PhoneRuntimeState.Reconnecting
         }
+        return true
     }
 
     private fun codexMessage(message: JsonObject) {
@@ -347,7 +360,8 @@ class PhoneRuntimeController(
     }
 
     // The process ended without Stop: start it again with backoff while it may run and the user left it on.
-    private fun exited(run: Int) {
+    // [reported] is false when it ended before reporting any state, so a restart would most likely end the same way.
+    private fun exited(run: Int, reported: Boolean) {
         if (run != generation) return
         process = null
         serving = null
@@ -356,6 +370,9 @@ class PhoneRuntimeController(
             mutableState.value = PhoneRuntimeState.Stopped(if (enabled) StopReason.Background else StopReason.Off)
             return
         }
+        startFailures = if (reported) 0 else startFailures + 1
+        // Retrying forever would leave the screen on Connecting with no sign that the runtime cannot start.
+        if (startFailures >= MAX_START_FAILURES) return halt(StopReason.Failed)
         mutableState.value = PhoneRuntimeState.Reconnecting
         val wait = RETRY_MS[minOf(retries, RETRY_MS.size - 1)]
         retries++
@@ -406,6 +423,9 @@ class PhoneRuntimeController(
         const val BACKGROUND_GRACE_MS = 3_000L
         const val STOP_GRACE_MS = 3_000L
         val RETRY_MS = longArrayOf(2_000, 5_000, 10_000, 30_000)
+
+        /** Runs in a row that may end before reporting any state before the runtime stops with [StopReason.Failed]. */
+        const val MAX_START_FAILURES = 3
 
         /** How long a ChatGPT device code stays on screen before the sign-in is cancelled. */
         const val SIGN_IN_MS = 5 * 60_000L
