@@ -127,6 +127,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('reminders against a real MongoDB
     expect(started).toHaveLength(MAX_REMINDERS)
   })
 
+  test('two concurrent turn ends claim each reminder once: the cap holds across them', async () => {
+    started = []
+    await say(channels[0]!, 'Still there?', 2)
+    const bot = (await agentConversations().findOne({ sessionId: bots[0] }))!
+    const notice = await wakeNotice(channels[0]!)
+
+    await Promise.all([silentTurnsFrom(bot, [notice]), silentTurnsFrom(bot, [notice])])
+    expect(started).toHaveLength(MAX_REMINDERS)
+    const stored = (await agentConversations().findOne({ sessionId: channels[0] }))!
+
+    expect(stored.agentReminders?.[bots[0]!]).toEqual({ index: 2, count: MAX_REMINDERS })
+  })
+
   test('lead-less group: every silent Bot is reminded, up to the cap, independently', async () => {
     started = []
     await say(channels[1]!, 'Anyone?', 0)
