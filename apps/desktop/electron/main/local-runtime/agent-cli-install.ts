@@ -7,6 +7,7 @@ import {
   envValue,
   executable,
   forgetWindowsStorePackages,
+  homeOf,
   powershellPath,
 } from './agent-cli-apps.ts'
 import { LOCAL_AGENT_NAMES, WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS } from './providers.ts'
@@ -108,7 +109,14 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
   const npm = onPath('npm', env)
   const pkg = NPM_PACKAGE[provider as keyof typeof NPM_PACKAGE]
 
-  if (npm) return cmdShell(npm, ['install', '-g', pkg])
+  // Into ~/.local, where findAgentCli already looks: the user's own npm prefix may not be on PATH.
+  if (npm)
+    return cmdShell(npm, [
+      'install',
+      '-g',
+      ...(windows ? [] : ['--prefix', path.join(homeOf(env), '.local')]),
+      pkg,
+    ])
   // Without Node.js, Windows gets Codex from the ChatGPT app, which ships codex.exe.
   const winget = windows && provider === 'codex' ? onPath('winget', env) : null
 
