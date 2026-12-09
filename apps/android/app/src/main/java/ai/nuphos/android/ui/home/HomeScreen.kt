@@ -400,9 +400,10 @@ fun HomeScreen(
     var inboxDetail by remember { mutableStateOf(false) }
     // As iOS `HomeView`: a conversation opened from the Inbox (a tapped push, or the detail's arrow) leaves the Inbox
     // for Bots, or Tasks, under it, so Back lands on a list and the question is closed.
-    LaunchedEffect(selectedSessionId) {
-        if (selectedSessionId != null && current == HomePage.Inbox) {
-            page = (if (store.channel(selectedSessionId) != null) HomePage.Chats else HomePage.Agent).route
+    val openedId = nav.currentBackStackEntryAsState().value?.arguments?.getString("id")
+    LaunchedEffect(openedId) {
+        if (openedId != null && HomePage.fromRoute(page) == HomePage.Inbox) {
+            page = (if (store.channel(openedId) != null) HomePage.Chats else HomePage.Agent).route
         }
     }
     val context = LocalContext.current
