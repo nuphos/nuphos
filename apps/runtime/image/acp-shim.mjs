@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Nuphos layer for agents that ship their own ACP server (Grok Build, Google
-// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy), and for Pi behind the pi-acp
-// adapter. Claude Code and Codex get this layer by patching their Node adapters;
+// Antigravity, OpenCode, Hermes Agent, DeepSeek Harness, Cursor, CodeBuddy, and the custom agent a
+// computer's owner names), and for Pi behind the pi-acp adapter. Claude Code and Codex get this layer by patching their Node adapters;
 // a native binary cannot be patched, so this process sits in front of it instead and
 // passes every frame through, except where a Nuphos session needs something:
 //
@@ -55,6 +55,15 @@ const SESSION_ENV = new Set([
   'GH_TOKEN',
   'GITHUB_TOKEN',
 ])
+
+function customArgs(json) {
+  try {
+    const args = JSON.parse(json ?? '[]')
+    return Array.isArray(args) ? args.filter((arg) => typeof arg === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 export const PROVIDERS = {
   grok: {
@@ -162,6 +171,14 @@ export const PROVIDERS = {
         'auth',
       ),
     ],
+    instruct: null,
+    serialPrompts: true,
+  },
+  custom: {
+    name: 'Custom agent',
+    // The program the computer's owner named (NUPHOS_AGENT_EXECUTABLE) and its arguments, a JSON array.
+    command: (env) => ['custom-agent', ...customArgs(env.NUPHOS_AGENT_ARGS)],
+    home: () => ({}),
     instruct: null,
     serialPrompts: true,
   },
