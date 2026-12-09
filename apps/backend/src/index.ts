@@ -41,6 +41,7 @@ import {
   initRuntimeMetricsSampler,
   shutdownRuntimeMetricsSampler,
 } from '@/lib/claude-code-preview/runtime-metrics-sampler'
+import { removeRegisteredRuntimes } from '@/lib/claude-code-preview/runtime-registration-migration'
 import { recoverDashboardPanelExecutions } from '@/lib/dashboards/exec-service'
 import { dashboardRefreshScheduler } from '@/lib/dashboards/refresh-schedule'
 import { connectDb, closeDb } from '@/lib/db'
@@ -118,7 +119,7 @@ if (cancelledPlans > 0) {
 }
 
 await restoreStrandedBotChats()
-await backfillPersonalTokenExpiry()
+await Promise.all([removeRegisteredRuntimes(), backfillPersonalTokenExpiry()])
 
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.
 installQueuedTurnStarter(startQueuedTurn)
