@@ -262,7 +262,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
           ...(params.trigger ? { trigger: params.trigger } : {}),
         })
       },
-      ...(channelDefaults || source === 'lark.agent' ? { channelTurn: true } : {}),
+      ...(channelDefaults || source === 'lark.agent' || source === 'whatsapp.agent' ? { channelTurn: true } : {}),
       ...(params.turnContext ? { turnContext: params.turnContext } : {}),
       ...(params.clientResendsRefusal ? { clientResendsRefusal: true } : {}),
       ...(params.waitsOutUsage ? { waitsOutUsage: true } : {}),

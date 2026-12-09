@@ -1087,5 +1087,8 @@
   "GET /agent/conversations/:sessionId/guest-chats": "user",
   "GET /agent/conversations/:sessionId/guest-chats/:chatId": "user",
   "GET /agent/team-directory": "user",
-  "PATCH /agent/conversations/:sessionId/visibility": "user"
+  "PATCH /agent/conversations/:sessionId/visibility": "user",
+  "PUT /whatsapp": "user",
+  "DELETE /whatsapp": "user",
+  "GET /whatsapp": "user"
 }

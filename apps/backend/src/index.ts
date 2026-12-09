@@ -58,6 +58,7 @@ import { shutdownPostHog } from '@/lib/posthog'
 import { closeRedis } from '@/lib/redis'
 import { startHealthTelemetry } from '@/lib/telemetry/report'
 import { startWebhookDelivery } from '@/lib/webhooks/deliver'
+import { initWhatsAppPoller, shutdownWhatsAppPoller } from '@/lib/whatsapp/poller'
 import {
   setupIndexes,
   tolerateIndexConflict,
@@ -149,6 +150,7 @@ const stopBoxUpdateSweep = startBoxUpdateSweep()
 const stopWebhookDelivery = startWebhookDelivery()
 const stopRuntimeHandoffAdoption = startRuntimeHandoffAdoption()
 
+await initWhatsAppPoller()
 if (await initDiscordGateway()) logEvent('info', 'backend.discord_gateway.ready')
 startHealthTelemetry()
 startEventLoopStallLog()
@@ -225,6 +227,7 @@ async function shutdown(sig: string) {
   dashboardRefreshScheduler.shutdown()
   shutdownRuntimeMetricsSampler()
   shutdownDiscordGateway()
+  shutdownWhatsAppPoller()
   shutdownMemoryRetentionRollup()
   conversationAutoArchive.shutdown()
   shutdownStuckTurnProbe()
