@@ -2,8 +2,19 @@ import { z } from 'zod'
 
 // The fields of request_user_decision and its follow-ups.
 
-/** A question is a card's one-line title in the Inbox and the chat; its context goes in `body`. */
-export const QUESTION_MAX_CHARS = 120
+/**
+ * A question is a card's title in the Inbox and the chat; its context goes in `body`. The
+ * title is drawn in full, and 64 keeps it to two lines on the narrowest phone (measured at
+ * 22 pt on 335 pt: 32 CJK characters or about 72 Latin ones), so a CJK character counts as two.
+ */
+export const QUESTION_MAX_WIDTH = 64
+
+const WIDE =
+  /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]/u
+
+function questionWidth(text: string): number {
+  return [...text].reduce((width, char) => width + (WIDE.test(char) ? 2 : 1), 0)
+}
 
 /** The cards that explain themselves: the Connect card and the secure input card. */
 const SELF_EXPLAINING = new Set(['credential', 'integration'])
@@ -13,13 +24,13 @@ const question = z
   .string()
   .trim()
   .min(1)
-  .max(
-    QUESTION_MAX_CHARS,
-    `Keep the question to one short line (at most ${String(QUESTION_MAX_CHARS)} characters) and put the details in \`body\`.`,
+  .refine(
+    (text) => questionWidth(text) <= QUESTION_MAX_WIDTH,
+    `Keep the question short (at most ${String(QUESTION_MAX_WIDTH)} wide, where a CJK character counts as 2: about 64 Latin or 32 CJK characters) and put the details in \`body\`.`,
   )
 
 export const questionField = question.describe(
-  `One short question in the user's language, shown as the card's one-line title; at most ${String(QUESTION_MAX_CHARS)} characters. Details go in \`body\`.`,
+  `One short question in the user's language, shown as the card's title; at most ${String(QUESTION_MAX_WIDTH)} wide, where a CJK character counts as 2 (about 64 Latin or 32 CJK characters). Details go in \`body\`.`,
 )
 export const bodyField = z
   .string()
@@ -68,6 +79,6 @@ export function bodyRequired(
       code: z.ZodIssueCode.custom,
       path: ['body'],
       message:
-        "Put what the user needs to decide in `body`; the question is only the card's one-line title.",
+        "Put what the user needs to decide in `body`; the question is only the card's short title.",
     })
 }

@@ -41,9 +41,10 @@ export function nuphosRememberDecisionServer(servers) {
   nuphosDecisionServer = { url: server.url, authorization: header?.value }
 }
 
-// request_user_decision keeps a question to one line of 120 characters and
-// wants what to decide from in its body: the full text goes there.
-const NUPHOS_QUESTION_MAX = 120
+// request_user_decision keeps a question to a title of 64 wide, a CJK character counting
+// as 2, and wants what to decide from in its body: the full text goes there. 32 characters
+// fit whatever they are.
+const NUPHOS_QUESTION_MAX = 32
 
 function nuphosHeadline(text) {
   return text.length <= NUPHOS_QUESTION_MAX ? text : `${text.slice(0, NUPHOS_QUESTION_MAX - 1)}…`
