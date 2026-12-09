@@ -61,6 +61,7 @@ describe.skipIf(!client)('releasing a run', () => {
     const streamId = randomUUID()
 
     const release = startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
+
     await new Promise((resolve) => setTimeout(resolve, 100))
     await client?.set(cancellationKey(userId, streamId), '1')
     release()
@@ -78,11 +79,13 @@ describe.skipIf(!client)('releasing a run', () => {
     const newer = randomUUID()
 
     const release = startAgentRunOwnership(userId, sessionId, older, { heartbeatMs: 1e9 })
-    startAgentRunOwnership(userId, sessionId, newer, { heartbeatMs: 1e9 })
+    const releaseNewer = startAgentRunOwnership(userId, sessionId, newer, { heartbeatMs: 1e9 })
+
     await new Promise((resolve) => setTimeout(resolve, 100))
     release()
     await new Promise((resolve) => setTimeout(resolve, 100))
 
     expect(await getActiveAgentRunForSession(userId, sessionId)).toMatchObject({ streamId: newer })
+    releaseNewer()
   })
 })
