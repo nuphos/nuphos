@@ -28,7 +28,6 @@
     <string name="storetext_runtime_selected">Environnement d’exécution sélectionné pour les nouvelles tâches. L’enregistrement ne confirme pas que le fournisseur est prêt.</string>
     <string name="storetext_runtime_signin_maybe_started">La connexion a peut-être démarré. Consultez son état enregistré avant de recommencer.</string>
     <string name="storetext_runtime_signin_other_saved">Une autre connexion est enregistrée. Cette tentative ne peut ni l’envoyer ni l’annuler.</string>
-    <string name="storetext_runtime_signin_connected">Connexion au fournisseur établie. Actualisation de l’enregistrement de l’environnement d’exécution ; la disponibilité n’est pas confirmée.</string>
     <string name="storetext_runtime_signin_invalid_answer">Saisissez une réponse valide pour l’étape de connexion en cours.</string>
     <string name="storetext_runtime_signin_other_ignored">Une réponse d’une autre connexion a été ignorée.</string>
     <string name="storetext_runtime_signin_cancelled">Connexion annulée. L’environnement d’exécution enregistré est conservé.</string>

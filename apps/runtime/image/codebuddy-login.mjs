@@ -57,7 +57,6 @@ export async function runCodeBuddyLogin({
       TERM: 'dumb',
     },
     stdio: ['pipe', 'pipe', 'ignore'],
-    detached: true,
   })
   const send = (id, method, params) =>
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
@@ -83,13 +82,7 @@ export async function runCodeBuddyLogin({
     child.once('error', () => resolve(false))
     child.once('close', () => resolve(false))
   })
-  const stop = () => {
-    try {
-      if (child.pid) process.kill(-child.pid, 'SIGKILL')
-    } catch {
-      /* Already gone. */
-    }
-  }
+  const stop = () => child.kill('SIGKILL')
   const timeout = setTimeout(stop, 15 * 60_000)
 
   signal?.addEventListener('abort', stop, { once: true })

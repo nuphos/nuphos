@@ -5,6 +5,8 @@ import { logError } from '@/lib/observability'
 import { botPresence, botRuntimes } from './bot-presence'
 import { agentConversations } from './db/shared'
 import { isActiveTeamMember } from './devices/store'
+import { usageHeld } from './pending-message-types'
+import { listPendingUserMessages } from './pending-queue'
 import { getLocalActiveAgentRun } from './run-admission'
 import { getActiveAgentRunsForSessions } from './run-store'
 
@@ -29,7 +31,7 @@ export async function withPresence<T extends Listed>(
 
 async function presences<T extends Listed>(teamId: string, agents: T[]) {
   const owners = [...new Set(agents.map((agent) => agent.ownerId))]
-  const [rows, runs, members] = await Promise.all([
+  const [rows, runs, members, holds] = await Promise.all([
     agentConversations()
       .find({ sessionId: { $in: agents.map((agent) => agent.sessionId) } })
       .project<
@@ -40,6 +42,11 @@ async function presences<T extends Listed>(teamId: string, agents: T[]) {
       agents.map((agent) => ({ userId: agent.ownerId, sessionId: agent.sessionId })),
     ),
     Promise.all(owners.map((owner) => isActiveTeamMember(owner, teamId))),
+    Promise.all(
+      agents.map(async (agent) =>
+        usageHeld((await listPendingUserMessages(agent.ownerId, agent.sessionId))[0]),
+      ),
+    ),
   ])
   const rowOf = new Map(rows.map((row) => [row.sessionId, row]))
   const removed = new Set(owners.filter((_, i) => !members[i]))
@@ -55,6 +62,7 @@ async function presences<T extends Listed>(teamId: string, agents: T[]) {
       runtime: runtimes[i] ?? null,
       // A run on this replica, else one the shared store knows, as the conversation list reads it.
       busy: Boolean(getLocalActiveAgentRun(agent.ownerId, agent.sessionId) ?? runs[i]),
+      usageHold: holds[i],
     }),
   }))
 }

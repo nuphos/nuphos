@@ -25,6 +25,8 @@
     <string name="composer_credentials_count">Kredensial · %1$d</string>
     <string name="composer_computers_count">Komputer · %1$d</string>
     <string name="composer_queue_a_message">Antrekan pesan</string>
+    <string name="composer_send_a_message">Kirim pesan</string>
+    <string name="composer_send_a_message_hint">Kirim pesan…</string>
     <string name="composer_ask_nuphos">Tanyakan apa saja ke Nuphos</string>
     <string name="composer_remove_attachment_failed">Tidak dapat menghapus lampiran tersimpan ini. Periksa penyimpanan lalu coba lagi.</string>
     <string name="composer_photos">Foto</string>
@@ -33,6 +35,7 @@
     <string name="composer_paste_failed">Tidak dapat menempelkan item ini. Coba pilih dari File.</string>
     <string name="composer_runtime_usage">Penggunaan runtime</string>
     <string name="composer_queue_message">Antrekan pesan</string>
+    <string name="composer_send_to_current_reply">Kirim ke balasan saat ini</string>
     <string name="composer_remove">Hapus</string>
     <string name="composer_content_only">Hanya lampiran dari penyedia konten yang didukung.</string>
     <string name="composer_open_file_failed">Tidak dapat membuka file yang dipilih.</string>
@@ -76,7 +79,7 @@
     <string name="composer_preparing_share">Menyiapkan konten yang dibagikan…</string>
     <string name="composer_opening_draft">Membuka draf baru Anda. Belum ada yang dikirim.</string>
     <string name="composer_cancel_share">Batalkan berbagi</string>
-    <string name="composer_queued_messages">Pesan dalam antrean</string>
+    <string name="composer_queued_messages">Pesan antrean · dijalankan setelah giliran sebelumnya</string>
     <string name="composer_queue_usage_held">Kuota habis. Pesan ini berjalan saat kuota direset.</string>
     <string name="composer_queue_usage_held_days">Kuota habis. Pesan ini berjalan saat kuota direset dalam %1$d hari %2$d jam.</string>
     <string name="composer_queue_usage_held_hours">Kuota habis. Pesan ini berjalan saat kuota direset dalam %1$d jam %2$d mnt.</string>
@@ -85,8 +88,10 @@
     <string name="composer_taken_back">Diambil kembali. Pulihkan teks ini sebelum meninggalkan tugas.</string>
     <string name="composer_queued_attachment">Lampiran dalam antrean</string>
     <string name="composer_restore_draft">Pulihkan draf</string>
-    <string name="composer_edit">Edit</string>
-    <string name="composer_send_into_turn">Kirim ke giliran berjalan</string>
+    <string name="composer_queued_message_row">Pesan antrean %1$d: %2$s</string>
+    <string name="composer_edit_in_composer">Edit di kolom penulisan</string>
+    <string name="composer_take_back">Tarik kembali</string>
+    <string name="composer_send_into_turn">Kirim ke giliran yang sedang berjalan</string>
     <string name="composer_secret_saved">%1$s disimpan di runtime tugas.</string>
     <string name="composer_secret_closed">Permintaan %1$s ditutup. Minta agen untuk memintanya lagi.</string>
     <string name="composer_secret_owner_only">Hanya pemilik tugas ini yang dapat memberikan rahasia ini.</string>

@@ -17,9 +17,12 @@ export async function discoverOidc(issuer: string): Promise<Endpoints> {
   })
   const doc = (await response.json().catch(() => null)) as Record<string, unknown> | null
 
+  // The configuration drops the trailing slash from the issuer; Authentik, for
+  // one, keeps it in this document and in its ID tokens.
   if (
     !response.ok ||
-    doc?.issuer !== issuer ||
+    typeof doc?.issuer !== 'string' ||
+    doc.issuer.replace(/\/$/, '') !== issuer ||
     typeof doc.authorization_endpoint !== 'string' ||
     typeof doc.token_endpoint !== 'string' ||
     typeof doc.jwks_uri !== 'string'
@@ -29,7 +32,8 @@ export async function discoverOidc(issuer: string): Promise<Endpoints> {
     authorize: doc.authorization_endpoint,
     token: doc.token_endpoint,
     keys: doc.jwks_uri,
-    issuer: [issuer],
+    // The provider's spelling, which its ID tokens carry as `iss`.
+    issuer: [doc.issuer],
   }
 
   oidcDiscovery = { issuer, until: Date.now() + 3_600_000, endpoints: found }

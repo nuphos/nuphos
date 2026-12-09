@@ -112,7 +112,9 @@
     <string name="shell_unlink_failed">Impossible de dissocier l’agent. Réessayez.</string>
     <string name="shell_task_list_interrupted">L’actualisation de la liste des tâches a été interrompue. Réessayez.</string>
     <string name="shell_inbox_empty_title">Vous êtes à jour</string>
-    <string name="shell_inbox_empty_body">Quand un agent a besoin que vous décidiez de quelque chose, cela apparaît ici. Répondez et l’élément quitte la boîte de réception.</string>
+    <string name="shell_inbox_empty_body">Quand un Bot ou une tâche a besoin que vous décidiez de quelque chose, cela s’affiche ici. Répondez et l’élément quitte la Boîte de réception.</string>
+    <string name="shell_inbox_no_team_body">Votre Boîte de réception affichera les demandes de votre équipe dès que vous en rejoindrez une.</string>
+    <string name="shell_inbox_no_team_title">Pas encore d’équipe</string>
     <string name="shell_clear">Effacer</string>
     <string name="shell_technical_details">Détails techniques</string>
     <string name="shell_hide_technical_details">Masquer les détails techniques</string>

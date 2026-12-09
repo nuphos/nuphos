@@ -79,8 +79,8 @@ export function SidebarSectionList({
           enabled={section.title === BOTS_SECTION}
           teamId={scope.teamId}
           className={clsx(
-            'transition-[margin-bottom] duration-200',
-            section.separator && 'mt-2 border-t border-line-control/60 pt-2',
+            'transition-[margin-bottom] duration-[280ms]',
+            section.separator && 'mt-2 pt-2',
             section.compact ? 'mb-0' : isGroupCollapsed(section) ? 'mb-1' : SIDEBAR_GROUP_GAP_CLASS,
           )}
         >
@@ -253,8 +253,8 @@ export function SidebarSectionList({
                               key={item.key}
                               data-task-reflow-key={item.key}
                               className={clsx(
-                                't-collapse t-sidebar-session t-stagger relative transition-opacity duration-150',
-                                item.taskDivider && 'mt-2 border-t border-line-control/60 pt-2',
+                                't-collapse t-sidebar-session t-stagger relative transition-opacity duration-[160ms]',
+                                item.taskDivider && 'mt-2 pt-2',
                                 archivingIds.has(rowSessionId) ? 'is-hiding' : 'is-shown',
                               )}
                               title={
@@ -276,11 +276,7 @@ export function SidebarSectionList({
                             <div
                               key={item.key}
                               data-task-reflow-key={item.project ? item.key : undefined}
-                              className={
-                                item.taskDivider
-                                  ? 'mt-2 border-t border-line-control/60 pt-2'
-                                  : undefined
-                              }
+                              className={item.taskDivider ? 'mt-2 pt-2' : undefined}
                             >
                               {row}
                             </div>

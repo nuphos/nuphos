@@ -25,6 +25,8 @@
     <string name="composer_credentials_count">憑證 · %1$d</string>
     <string name="composer_computers_count">電腦 · %1$d</string>
     <string name="composer_queue_a_message">排入一則訊息</string>
+    <string name="composer_send_a_message">傳送訊息</string>
+    <string name="composer_send_a_message_hint">傳送訊息…</string>
     <string name="composer_ask_nuphos">問 Nuphos 任何事</string>
     <string name="composer_remove_attachment_failed">無法移除此已儲存的附件。請檢查儲存空間後再試一次。</string>
     <string name="composer_photos">相片</string>
@@ -33,6 +35,7 @@
     <string name="composer_paste_failed">無法貼上此項目。請改從「檔案」選擇。</string>
     <string name="composer_runtime_usage">執行環境用量</string>
     <string name="composer_queue_message">將訊息排入佇列</string>
+    <string name="composer_send_to_current_reply">傳送到目前的回覆</string>
     <string name="composer_remove">移除</string>
     <string name="composer_content_only">僅支援來自內容提供者的附件。</string>
     <string name="composer_open_file_failed">無法開啟所選檔案。</string>
@@ -76,7 +79,7 @@
     <string name="composer_preparing_share">正在準備分享的內容…</string>
     <string name="composer_opening_draft">正在開啟你的新草稿。尚未傳送任何內容。</string>
     <string name="composer_cancel_share">取消分享</string>
-    <string name="composer_queued_messages">佇列中的訊息</string>
+    <string name="composer_queued_messages">佇列中的訊息 · 在前一輪結束後執行</string>
     <string name="composer_queue_usage_held">用量已用完。將在用量重設後執行。</string>
     <string name="composer_queue_usage_held_days">用量已用完。將在 %1$d 天 %2$d 小時後用量重設時執行。</string>
     <string name="composer_queue_usage_held_hours">用量已用完。將在 %1$d 小時 %2$d 分後用量重設時執行。</string>
@@ -85,8 +88,10 @@
     <string name="composer_taken_back">已取回。離開此任務前請還原這段文字。</string>
     <string name="composer_queued_attachment">佇列中的附件</string>
     <string name="composer_restore_draft">還原草稿</string>
-    <string name="composer_edit">編輯</string>
-    <string name="composer_send_into_turn">傳送至進行中的一輪</string>
+    <string name="composer_queued_message_row">佇列中的訊息 %1$d：%2$s</string>
+    <string name="composer_edit_in_composer">在輸入列中編輯</string>
+    <string name="composer_take_back">收回</string>
+    <string name="composer_send_into_turn">傳送至目前進行中的一輪</string>
     <string name="composer_secret_saved">%1$s 已儲存在任務的執行環境中。</string>
     <string name="composer_secret_closed">%1$s 的請求已關閉。請要求 Agent 重新請求。</string>
     <string name="composer_secret_owner_only">只有此任務的擁有者可以提供此機密。</string>

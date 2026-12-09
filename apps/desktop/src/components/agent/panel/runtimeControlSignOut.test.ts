@@ -8,6 +8,7 @@ import {
   selectedAgentName,
   selectedAgentReachability,
   shouldSwitchAgent,
+  wasDeletedFreeBox,
 } from './runtimeControlSignOut.ts'
 
 import type { RuntimeControl } from './RuntimeSelector'
@@ -191,4 +192,15 @@ test('a conversation on an offline computer offers another runtime to whoever ma
     }),
     true,
   )
+})
+
+test('a runtime on a free Box the cleanup deleted is told apart from any other missing one', () => {
+  const team = { freeBoxesDeleted: [{ deviceId: 'dev-1', at: '2026-12-01T00:00:00.000Z' }] }
+
+  assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-1'), true)
+  assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-1_codex'), true)
+  assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-2'), false)
+  assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-10'), false)
+  assert.equal(wasDeletedFreeBox(team, 'cloud_runtime'), false)
+  assert.equal(wasDeletedFreeBox({}, 'local_user-1_dev-1'), false)
 })

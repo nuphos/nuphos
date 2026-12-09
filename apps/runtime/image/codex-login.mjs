@@ -107,9 +107,6 @@ export async function runDeviceLogin({
           TERM: 'dumb',
         },
         stdio: [apiKey === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-        // The npm CLI launches a native child. Cancel the entire process group,
-        // otherwise that child keeps the pipes and temporary login home alive.
-        detached: process.platform !== 'win32',
       },
     )
     let output = ''
@@ -130,14 +127,12 @@ export async function runDeviceLogin({
     child.stdin?.end(`${apiKey}\n`)
     const code = await new Promise((resolve, reject) => {
       let failure
+      // The npm CLI launches a native child and forwards only SIGTERM to it, so ask first;
+      // SIGKILL would end the wrapper and leave the child holding the pipes. OpenAB's group
+      // kill on cancel reaches both, as neither is detached.
       const kill = () => {
-        if (!child.pid) return
-        try {
-          if (process.platform === 'win32') child.kill('SIGKILL')
-          else process.kill(-child.pid, 'SIGKILL')
-        } catch (error) {
-          if (error.code !== 'ESRCH') failure = error
-        }
+        child.kill('SIGTERM')
+        setTimeout(() => child.kill('SIGKILL'), 2000).unref()
       }
       const stop = () => {
         failure = new Error('Codex login stopped')

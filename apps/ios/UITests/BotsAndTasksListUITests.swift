@@ -16,8 +16,7 @@ final class BotsAndTasksListUITests: XCTestCase {
         live = fixture.deletingLastPathComponent().appending(path: "bots-tasks-live-\(UUID().uuidString).json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         let bots = [
-            Self.row("bot-lead", "Release Lead", at: "09:00", avatar: "05-rembrandt")
-                .merging(["instructions": "Ship the 2.4 release. Ask before tagging."]) { $1 },
+            Self.row("bot-lead", "Release Lead", at: "09:00", avatar: "05-rembrandt"),
             Self.row("bot-docs", "Docs Bot", at: "09:00", avatar: "02-leonardo"),
             Self.row("bot-triage", "Triage Bot", at: "09:00", avatar: "07-ada"),
             // Has dispatched nothing.
@@ -76,7 +75,6 @@ final class BotsAndTasksListUITests: XCTestCase {
         responses["GET /agent/conversations/chat-lead"] = lead
         responses["GET /agent/conversations/chat-lead/agents"] = ["status": 200, "body": ["agents": [
             ["sessionId": "bot-lead", "title": "Release Lead", "ownerId": "507f1f77bcf86cd799439011"]]]]
-        responses["PATCH /agent/conversations/bot-lead/instructions"] = ["status": 200, "body": ["instructions": "Ship 2.4 on Thursday."]]
         try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
     }
 
@@ -138,30 +136,22 @@ final class BotsAndTasksListUITests: XCTestCase {
         shot("3-bot-without-chat")
     }
 
-    /// A Bot's page says what its Tasks are doing and opens them (#2983). The state sits
-    /// under the Bot's name, the name opens Bot details with the Bot's own Task and what it
-    /// dispatched, waiting ones first, and Back from one of those returns to the Bot.
+    /// A Bot's page opens what it dispatched (#2983). The header shows only the Bot's name,
+    /// with no count of its Tasks; the name opens Bot details with the Bot's own Task and what
+    /// it dispatched, waiting ones first, and Back from one of those returns to the Bot.
     /// The Bot's own Task button is covered by `BotPinsUITests`, whose fixture can open it.
     func testBotPageShowsAndOpensWhatItDispatched() throws {
         launch(page: "chats")
-        let notes = app.staticTexts["Notes Bot"].firstMatch
-        XCTAssertTrue(notes.waitForExistence(timeout: 10), "Bots did not load")
-        notes.tap()
+        let lead = app.staticTexts["Release Lead"].firstMatch
+        XCTAssertTrue(lead.waitForExistence(timeout: 10), "Bots did not load")
+        lead.tap()
         let name = app.buttons["bot-details-entry"]
         XCTAssertTrue(name.waitForExistence(timeout: 10), "The Bot's name opens nothing")
-        XCTAssertFalse(["needs input", "running"].contains { name.label.contains($0) }, "A Bot with nothing waiting or running shows a state: \(name.label)")
-        shot("3-bot-no-tasks")
-        app.navigationBars.buttons.firstMatch.tap()
-
-        let lead = app.staticTexts["Release Lead"].firstMatch
-        XCTAssertTrue(lead.waitForExistence(timeout: 10))
-        lead.tap()
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
-        XCTAssertTrue(name.label.hasSuffix("1 needs input · 1 running"), "No state under the Bot's name: \(name.label)")
+        XCTAssertFalse(["needs input", "running"].contains { name.label.contains($0) }, "The header counts the Bot's Tasks: \(name.label)")
         // Once the chat and its agents have loaded, so the header and posts show the Bot's face.
         _ = app.buttons["Release Lead"].waitForExistence(timeout: 5)
         sleep(2)
-        shot("4-bot-state")
+        shot("3-bot-header")
 
         name.tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier == 'summary.task'"))
@@ -280,43 +270,6 @@ final class BotsAndTasksListUITests: XCTestCase {
         }
     }
 
-    /// The owner rewrites a Bot's instructions in Bot details (#4084): Edit opens them in place,
-    /// Save shows what the server kept, and a refusal shows its reason under the field.
-    func testOwnerEditsTheBotsInstructions() throws {
-        openLeadDetails()
-        XCTAssertEqual(instructionsShown(), "Ship the 2.4 release. Ask before tagging.", "Bot details does not show the Bot's instructions")
-        app.buttons["bot-instructions-edit"].tap()
-        let field = app.textViews["bot-instructions-field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "Edit opens no field")
-        XCTAssertFalse(app.buttons["bot-instructions-save"].isEnabled, "Save is offered with nothing changed")
-        field.tap()
-        field.typeText(" Thursday.")
-        shot("6-bot-instructions-editing")
-        // The server lists what it saved from now on, so the Bots poll does not bring the old text back.
-        let saved = try String(contentsOf: live, encoding: .utf8)
-            .replacingOccurrences(of: "Ship the 2.4 release. Ask before tagging.", with: "Ship 2.4 on Thursday.")
-        try saved.write(to: live, atomically: true, encoding: .utf8)
-        app.buttons["bot-instructions-save"].tap()
-        XCTAssertTrue(app.textViews["bot-instructions-field"].waitForNonExistence(timeout: 5), "Save does not close the editor")
-        XCTAssertEqual(instructionsShown(), "Ship 2.4 on Thursday.", "Bot details does not show what the server saved")
-        shot("7-bot-instructions-saved")
-    }
-
-    /// Bot details shows the instructions as Markdown, as Desktop does (#4697): VoiceOver reads the
-    /// words, not the characters that mark them up.
-    func testTheInstructionsShowAsMarkdown() throws {
-        let markdown = try String(contentsOf: live, encoding: .utf8).replacingOccurrences(
-            of: "Ship the 2.4 release. Ask before tagging.",
-            with: "**Ship** the 2.4 release.\\n\\n- Ask before tagging\\n- Post the [release notes](https:\\/\\/example.com\\/notes)")
-        try markdown.write(to: live, atomically: true, encoding: .utf8)
-        openLeadDetails()
-        let shown = try XCTUnwrap(instructionsShown(), "Bot details does not show the Bot's instructions")
-        XCTAssertFalse(shown.contains("**") || shown.contains("](") || shown.contains("- Ask"), "The instructions show their Markdown syntax: \(shown)")
-        XCTAssertTrue(shown.contains("Ship the 2.4 release.") && shown.contains("Ask before tagging") && shown.contains("release notes"),
-                      "The instructions lose their words: \(shown)")
-        shot("9-bot-instructions-markdown")
-    }
-
     /// #5597: the files a Bot sent start under their title in Bot details. Their list carries no
     /// links, so each image and video is a chip with its whole name, however long, and on an
     /// unfolded iPhone Duo two of them pushed every card in Bot details off the screen.
@@ -349,54 +302,6 @@ final class BotsAndTasksListUITests: XCTestCase {
         let film = list.buttons["Open launch-film-director-preview-render-1080p-final.mp4"]
         XCTAssertTrue(film.waitForExistence(timeout: 5), "The film is not listed under Files")
         XCTAssertEqual(film.frame.minX, title.frame.minX, accuracy: 1, "The files do not start under their title: \(film.frame), \(title.frame)")
-    }
-
-    /// What VoiceOver reads for the instructions: the text itself, or the text inside the Markdown view.
-    private func instructionsShown() -> String? {
-        let element = app.descendants(matching: .any)["bot-instructions-text"]
-        guard element.waitForExistence(timeout: 5) else { return nil }
-        if element.elementType == .staticText { return element.label }
-        let text = element.staticTexts.firstMatch
-        // The Markdown view ends its last paragraph with a line break; VoiceOver does not read it.
-        return text.waitForExistence(timeout: 5) ? text.label.trimmingCharacters(in: .whitespacesAndNewlines) : nil
-    }
-
-    func testARefusedSaveSaysWhyUnderTheField() throws {
-        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
-        responses["PATCH /agent/conversations/bot-lead/instructions"] = ["status": 400, "body": ["error": [
-            "code": "invalid_request", "message": "Instructions must be at most 8000 characters"]]]
-        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
-        openLeadDetails()
-        XCTAssertTrue(app.buttons["bot-instructions-edit"].waitForExistence(timeout: 5))
-        app.buttons["bot-instructions-edit"].tap()
-        let field = app.textViews["bot-instructions-field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(" More.")
-        app.buttons["bot-instructions-save"].tap()
-        let error = app.staticTexts["bot-instructions-error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 5), "A refused save says nothing")
-        XCTAssertEqual(error.label, "Instructions must be at most 8000 characters")
-        XCTAssertTrue(field.exists, "A refused save drops the edit")
-        shot("8-bot-instructions-refused")
-    }
-
-    /// A teammate's Bot shows no instructions card, so nothing offers an edit the server would refuse.
-    func testATeammatesBotShowsNoInstructions() throws {
-        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
-        for key in ["GET /agent/conversations", "GET /agent/conversations?bots=true"] {
-            var page = try XCTUnwrap(responses[key] as? [String: Any])
-            var body = try XCTUnwrap(page["body"] as? [String: Any])
-            let rows = try XCTUnwrap(body["conversations"] as? [[String: Any]])
-            body["conversations"] = rows.map { $0["sessionId"] as? String == "bot-lead" ? Self.teammates($0, canArchive: false) : $0 }
-            page["body"] = body
-            responses[key] = page
-        }
-        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
-        openLeadDetails()
-        XCTAssertTrue(app.descendants(matching: .any)["agent-summary-list"].waitForExistence(timeout: 10), "Bot details did not open")
-        XCTAssertFalse(app.staticTexts["bot-instructions-text"].exists, "A teammate's Bot shows its instructions")
-        XCTAssertFalse(app.buttons["bot-instructions-edit"].exists, "A teammate's Bot offers to edit its instructions")
     }
 
     private func openLeadDetails() {

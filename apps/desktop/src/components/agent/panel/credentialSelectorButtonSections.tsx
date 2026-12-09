@@ -1,3 +1,5 @@
+import { Fragment } from 'react'
+
 import { CloudLogo } from '../../CloudLogo'
 import { MenuCheckboxItem } from '../../ui/menu'
 
@@ -5,6 +7,7 @@ import { CredentialSectionGroup } from './CredentialSectionGroup'
 import { GOOGLE_PROVIDERS } from '../../../types'
 
 import { OwnAccountLabel } from './OwnAccountLabel'
+import { OwnAccountReconnectItems } from './OwnAccountReconnectItems'
 import { PersonalIdentityItem } from './PersonalIdentityItem'
 import { setPersonalOnly } from './personalIdentity'
 
@@ -26,7 +29,11 @@ export function CredentialSelectorSectionList({
   /** The member's Personal Credentials; null hides the identity rows. */
   personal: PersonalCredential[] | null
   /** The member's own Personal Credentials, offered whether or not the team has a binding. */
-  ownCredentials: { provider: PersonalCredentialProvider; login: string }[]
+  ownCredentials: {
+    provider: PersonalCredentialProvider
+    login: string
+    status?: 'connected' | 'reconnect_required'
+  }[]
   onChange: CredentialSelectorControl['onChange']
 }) {
   // The member's own credential is what the agent may use as itself, binding or not.
@@ -36,16 +43,18 @@ export function CredentialSelectorSectionList({
     if (own.length === 0) return null
 
     return (
-      <MenuCheckboxItem
-        key={provider}
-        checked={(value.personalCredentialIds ?? []).includes(provider)}
-        onCheckedChange={(checked) => onChange(setPersonalOnly(value, provider, checked))}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <CloudLogo provider={provider} size={14} />
-          <OwnAccountLabel provider={provider} accounts={own} />
-        </span>
-      </MenuCheckboxItem>
+      <Fragment key={provider}>
+        <MenuCheckboxItem
+          checked={(value.personalCredentialIds ?? []).includes(provider)}
+          onCheckedChange={(checked) => onChange(setPersonalOnly(value, provider, checked))}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <CloudLogo provider={provider} size={14} />
+            <OwnAccountLabel provider={provider} accounts={own} />
+          </span>
+        </MenuCheckboxItem>
+        <OwnAccountReconnectItems provider={provider} own={own} personal={personal ?? []} />
+      </Fragment>
     )
   }
   const identityRow = (provider: 'github' | 'linear', providerSections: CredentialSection[]) => {

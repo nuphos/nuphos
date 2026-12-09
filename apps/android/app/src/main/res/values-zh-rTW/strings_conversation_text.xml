@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">無法重新整理 Agent 檔案。</string>
     <string name="convtext_attachment_access_unavailable">無法存取附件</string>
     <string name="convtext_move_wait">請等正在送出的訊息或上傳完成，再切換執行環境。</string>
     <string name="convtext_move_choose_runtime">請選擇可用的執行環境。</string>
@@ -54,7 +53,7 @@
     <string name="convtext_conflict_not_resumable">已無法繼續先前的回覆。</string>
     <string name="convtext_conflict_stream">該串流屬於另一個任務。</string>
     <string name="convtext_conflict_busy">此任務正忙於另一個回覆。</string>
-    <string name="convtext_runtime_signed_out">此執行環境已登出。請在執行它的電腦上從 Nuphos 登入，或切換到其他執行環境。</string>
+    <string name="convtext_runtime_signed_out">此執行環境已登出。請在「執行環境」頁面登入，或切換到其他執行環境。</string>
     <string name="convtext_runtime_disabled">此任務的執行環境已停用。請切換到其他執行環境以繼續。</string>
     <string name="convtext_runtime_not_found">此執行環境已無法在這個團隊使用。請切換到其他執行環境以繼續。</string>
     <string name="convtext_runtime_offline">執行此執行環境的電腦已離線。請在該電腦上開啟 Nuphos，或切換到其他執行環境。</string>

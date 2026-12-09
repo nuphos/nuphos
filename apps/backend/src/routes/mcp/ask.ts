@@ -18,6 +18,7 @@ import { logError } from '@/lib/observability'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
 import { startChoice } from '@/routes/mcp/ask-pick'
 import { runToken } from '@/routes/mcp/bot-scope'
+import { queuedReply } from '@/routes/mcp/queue-hold'
 import { answerToolAuthorization } from '@/routes/mcp/tool-authorizations'
 import { persistedMessageToUiMessage, readLatestAnswer } from '@/routes/mcp/transcript'
 
@@ -193,17 +194,7 @@ export async function nuphosAsk(
       },
     })
   }
-  if (claim.mode === 'queued') {
-    return toolResult({
-      status: 'running',
-      session_id: sessionId,
-      progress: {
-        message:
-          'The Nuphos Agent is already working on this session; your prompt was handed ' +
-          'to the run in progress. Poll nuphos_check for the answer.',
-      },
-    })
-  }
+  if (claim.mode === 'queued') return toolResult(await queuedReply(ownerUserId, sessionId))
   const release = claim.release
 
   // Each waiting message stays its own, with its own sender, ahead of the caller's.

@@ -61,7 +61,7 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   grok: ['curl -fsSL https://x.ai/cli/install.sh | bash', 'irm https://x.ai/cli/install.ps1 | iex'],
   // https://antigravity.google/docs/getting-started
   antigravity: [
-    `${CURL_GIVES_UP}; curl -fsSL https://antigravity.google/cli/install.sh | bash`,
+    'curl -fsSL https://antigravity.google/cli/install.sh | bash',
     'irm https://antigravity.google/cli/install.ps1 | iex',
   ],
   hermes: [
@@ -94,7 +94,7 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
   if (script) {
     const [posix, powershell] = script
 
-    if (!windows) return { file: '/bin/bash', args: ['-c', posix] }
+    if (!windows) return { file: '/bin/bash', args: ['-c', `${CURL_GIVES_UP}; ${posix}`] }
     if (!powershell) return null
 
     return {
