@@ -85,7 +85,7 @@ object PhoneRuntime {
         // The ongoing notification keeps the process alive in the background for as long as the runtime runs.
         scope.launch {
             runtime.state.collect { state ->
-                if (state is PhoneRuntimeState.Stopped) PhoneRuntimeService.stop(app) else PhoneRuntimeService.start(app)
+                PhoneRuntimeService.runtimeStateChanged(app, running = state !is PhoneRuntimeState.Stopped)
             }
         }
         controller = runtime

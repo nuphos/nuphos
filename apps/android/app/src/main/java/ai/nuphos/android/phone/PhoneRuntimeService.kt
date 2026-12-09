@@ -29,9 +29,15 @@ class PhoneRuntimeService : Service() {
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
         val controller = PhoneRuntime.controller
-        if (intent?.action == ACTION_STOP) controller?.stop()
-        // Nothing to keep alive: the runtime stopped or the process was recreated without it.
-        if (controller == null || intent?.action == ACTION_STOP) stopSelf()
+        val active = controller != null && controller.state.value !is PhoneRuntimeState.Stopped
+        when (PhoneRuntimeServiceCommands.command(intent?.action, active)) {
+            PhoneRuntimeServiceCommand.KEEP_RUNNING -> Unit
+            PhoneRuntimeServiceCommand.STOP_RUNTIME -> controller?.stop()
+            // Only the latest start command stops it, so a start queued behind this stop still wins.
+            PhoneRuntimeServiceCommand.STOP_SERVICE -> if (stopSelfResult(startId)) {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            }
+        }
         return START_NOT_STICKY
     }
 
@@ -50,7 +56,7 @@ class PhoneRuntimeService : Service() {
             PendingIntent.getService(
                 this,
                 1,
-                Intent(this, PhoneRuntimeService::class.java).setAction(ACTION_STOP),
+                Intent(this, PhoneRuntimeService::class.java).setAction(PhoneRuntimeServiceCommands.ACTION_STOP_RUNTIME),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         )
@@ -62,7 +68,6 @@ class PhoneRuntimeService : Service() {
     companion object {
         private const val CHANNEL = "phone-runtime"
         private const val NOTIFICATION_ID = 6328
-        private const val ACTION_STOP = "ai.nuphos.android.phone.STOP_RUNTIME"
 
         private fun channel(context: Context): String {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -75,16 +80,26 @@ class PhoneRuntimeService : Service() {
             return CHANNEL
         }
 
-        /** Shows the notification while the runtime runs; safe to call repeatedly. */
-        fun start(context: Context) {
-            val app = context.applicationContext
-            // Android refuses to start it from some background states; the next state change retries.
-            runCatching { app.startForegroundService(Intent(app, PhoneRuntimeService::class.java)) }
-        }
+        private var commands: PhoneRuntimeServiceCommands? = null
 
-        fun stop(context: Context) {
+        /** Shows the notification while the runtime runs and removes it once it stops; safe to call repeatedly. */
+        fun runtimeStateChanged(context: Context, running: Boolean) {
             val app = context.applicationContext
-            app.stopService(Intent(app, PhoneRuntimeService::class.java))
+            val current = commands ?: PhoneRuntimeServiceCommands(
+                object : PhoneRuntimeServiceLauncher {
+                    override fun startForeground(stop: Boolean): Boolean {
+                        val intent = Intent(app, PhoneRuntimeService::class.java)
+                        if (stop) intent.setAction(PhoneRuntimeServiceCommands.ACTION_STOP_SERVICE)
+                        // Android refuses it from some background states; the next state change retries.
+                        return runCatching { app.startForegroundService(intent) }.isSuccess
+                    }
+
+                    override fun stopService() {
+                        app.stopService(Intent(app, PhoneRuntimeService::class.java))
+                    }
+                },
+            ).also { commands = it }
+            current.runtimeStateChanged(running)
         }
     }
 }
