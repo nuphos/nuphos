@@ -78,6 +78,7 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 class LoginError extends Error {}
 
 // The sign-in ends here when nobody finishes it; a test shortens it.
+// The backend's `timeout` sign-in message (runtime-login-frames.ts) says 15 minutes; keep the two in step.
 const LOGIN_TIMEOUT_MS = Number(process.env.NUPHOS_PI_LOGIN_TIMEOUT_MS) || 15 * 60_000
 
 const restore = (file, before) =>

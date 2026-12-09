@@ -169,3 +169,14 @@ test('a sign-in that ran out of time says so, and a plain failure keeps the gene
     'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
   )
 })
+
+test('a reason this backend does not know shows the provider own advice, not another provider', () => {
+  const messages: string[] = []
+  const read = loginFrameReader(
+    (frame) => frame.type === 'error' && messages.push(frame.message),
+    'Pi advice.',
+  )
+
+  read(`${JSON.stringify({ type: 'error', reason: 'from-a-newer-runtime' })}\n`)
+  expect(messages).toEqual(['Pi advice.'])
+})
