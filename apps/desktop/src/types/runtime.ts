@@ -10,6 +10,7 @@ export const AGENT_PROVIDERS = [
   'pi',
   'cursor',
   'codebuddy',
+  'minimax',
   'custom',
 ] as const
 
@@ -30,6 +31,7 @@ export const AGENT_PROVIDER: Record<
   pi: { label: 'Pi', account: 'a model provider', preview: true },
   cursor: { label: 'Cursor', account: 'Cursor', preview: true },
   codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
+  minimax: { label: 'MiniMax Code', account: 'MiniMax', preview: true },
   custom: { label: 'Custom ACP', account: 'its own tools', preview: true },
 }
 
