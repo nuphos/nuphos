@@ -270,6 +270,11 @@ struct ChannelView: View {
             } message: {
                 Text(channel.sendError ?? "")
             }
+            .onChange(of: channel.reactions.failure) { _, failure in
+                guard let failure else { return }
+                channel.notice = failure
+                channel.reactions.failure = nil
+            }
             .overlay(alignment: .top) {
                 if let notice = channel.notice {
                     Text(notice)
@@ -669,8 +674,12 @@ private struct ChannelPostRow: View {
     var onQuote: (ChannelReply) -> Void = { _ in }
 
     @State private var selectionRequest = 0
+    @State private var pickingReaction = false
 
     private static let avatar: CGFloat = 20
+
+    /// Anyone who may post here reacts to any post the chat has stored.
+    private var canReact: Bool { channel.reactions.viewer != nil && !post.sending }
 
     /// The groups' files when the chat has read them all; else the card reads them.
     private func read(_ groupIds: [String]) -> [TransferDownloadGroup.File]? {
@@ -687,37 +696,48 @@ private struct ChannelPostRow: View {
         HStack(spacing: 0) {
             if mine { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
-                if first, !mine { header }
-                if !post.uploads.isEmpty {
-                    TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
-                                 names: post.uploads.flatMap { $0.files.map(\.fileName) },
-                                 files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+                    if first, !mine { header }
+                    if !post.uploads.isEmpty {
+                        TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
+                                     names: post.uploads.flatMap { $0.files.map(\.fileName) },
+                                     files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                    }
+                    if let upload { localAttachments(upload.attachments) }
+                    if !post.text.isEmpty || post.replyTo != nil { bubble }
+                    if let upload { UploadProgressBar(progress: upload.progress) }
+                    if !downloads.isEmpty {
+                        TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                    }
                 }
-                if let upload { localAttachments(upload.attachments) }
-                if !post.text.isEmpty || post.replyTo != nil { bubble }
-                if let upload { UploadProgressBar(progress: upload.progress) }
-                if !downloads.isEmpty {
-                    TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contextMenu {
+                    if let onReply {
+                        DesignButton("Reply", image: "lucide-undo-2", action: onReply)
+                    }
+                    if canReact {
+                        DesignButton("Add reaction", image: "lucide-smile-plus") { pickingReaction = true }
+                    }
+                    #if canImport(UIKit)
+                    if !post.text.isEmpty {
+                        DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
+                        DesignButton("Copy", image: "lucide-copy") { UIPasteboard.general.string = post.text }
+                    }
+                    #endif
                 }
-            }
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .contextMenu {
-                if let onReply {
-                    DesignButton("Reply", image: "lucide-undo-2", action: onReply)
-                }
-                #if canImport(UIKit)
-                if !post.text.isEmpty {
-                    DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
-                    DesignButton("Copy", image: "lucide-copy") { UIPasteboard.general.string = post.text }
-                }
-                #endif
+                MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
+                                     onAdd: canReact ? { pickingReaction = true } : nil)
             }
             if !mine { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+        .sheet(isPresented: $pickingReaction) {
+            ReactionPicker { emoji in Task { await channel.reactions.pick(emoji, on: post.id, server: post.reactions) } }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityActions {
             if let onReply { Button("Reply", action: onReply) }
+            if canReact { Button("Add reaction") { pickingReaction = true } }
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
         }
     }
