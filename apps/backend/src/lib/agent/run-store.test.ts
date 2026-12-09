@@ -201,7 +201,7 @@ class FakeRedis {
     }
 
     // The run release: owner (if still ours), cancel key and guard, in one script.
-    if (script.includes('KEYS[4]')) {
+    if (script.includes("redis.call('DEL', KEYS[2])")) {
       if (this.live(key)?.value === argv[0]) this.store.delete(key)
       this.store.delete(keys[1]!)
       const guard = this.live(keys[2]!)
