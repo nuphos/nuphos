@@ -23,7 +23,7 @@ enum OnboardingConnectorsTests {
 
         // The tour only offers what the phone can connect, derived from the table.
         let tour = OnboardingConnectors.tourGroups(connectKeys: connectKeys).flatMap(\.tools).map(\.key)
-        check(tour == ["gmail", "google-drive", "google-calendar", "linear", "jira", "asana", "trello", "plaud", "github", "sentry"],
+        check(tour == ["gmail", "google-drive", "google-calendar", "google-sheets", "google-docs", "google-slides", "linear", "jira", "asana", "trello", "plaud", "github", "sentry"],
               "the tour lists connectable tools in order, got \(tour)")
         let groups = OnboardingConnectors.tourGroups(connectKeys: connectKeys).map(\.title.key)
         check(groups.count == Set(groups).count, "each group appears once, got \(groups)")
@@ -55,7 +55,7 @@ enum OnboardingConnectorsTests {
         check(OnboardingConnectors.greeting(traditionalChinese: true, connectors: []).hasSuffix("想先試哪件小事？"), "zh nothing picked")
 
         // One pick, personal or team: named with its button and its own task.
-        for key in ["gmail", "google-drive", "google-calendar", "linear", "github", "sentry", "plaud"] {
+        for key in ["gmail", "google-drive", "google-calendar", "google-sheets", "google-docs", "google-slides", "linear", "github", "sentry", "plaud"] {
             let tool = picked([key])
             check(tool.count == 1, "\(key) is connectable")
             let title = tool[0].title

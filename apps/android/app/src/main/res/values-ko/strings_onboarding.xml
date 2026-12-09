@@ -108,6 +108,9 @@
     <string name="onboarding_try_prompt_gmail">Gmail을 연결했어요. 아무것도 보내지 말고 최근 이메일 세 통을 요약해 주세요.</string>
     <string name="onboarding_try_prompt_google_drive">Google Drive를 연결했어요. 아무것도 바꾸지 말고 최근에 편집한 파일을 최대 세 개 알려 주세요.</string>
     <string name="onboarding_try_prompt_google_calendar">Google Calendar를 연결했어요. 아무것도 바꾸지 말고 다음 일정 세 개를 알려 주세요.</string>
+    <string name="onboarding_try_prompt_google_sheets">Google Sheets를 연결했어요. 스프레드시트 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 첫 몇 행을 읽어 주세요.</string>
+    <string name="onboarding_try_prompt_google_docs">Google Docs를 연결했어요. 문서 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 첫 문단을 읽어 주세요.</string>
+    <string name="onboarding_try_prompt_google_slides">Google Slides를 연결했어요. 프레젠테이션 링크를 저에게 물어본 다음, 아무것도 바꾸지 말고 제목과 각 슬라이드 제목을 읽어 주세요.</string>
     <string name="onboarding_try_prompt_linear">Linear를 연결했어요. 열려 있는 이슈를 최대 세 개 알려 주세요.</string>
     <string name="onboarding_try_prompt_jira">Jira를 연결했어요. 저에게 배정된 티켓을 최대 세 개 알려 주세요.</string>
     <string name="onboarding_try_prompt_asana">Asana를 연결했어요. 끝나지 않은 작업을 최대 세 개 알려 주세요.</string>

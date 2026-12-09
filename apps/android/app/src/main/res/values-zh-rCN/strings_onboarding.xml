@@ -108,6 +108,9 @@
     <string name="onboarding_try_prompt_gmail">Gmail 已连接。请摘要我最近的三封邮件，只读不发。</string>
     <string name="onboarding_try_prompt_google_drive">Google Drive 已连接。请列出我最近编辑过的最多三个文件，不做任何修改。</string>
     <string name="onboarding_try_prompt_google_calendar">Google Calendar 已连接。请列出我接下来的三个日程，不做任何修改。</string>
+    <string name="onboarding_try_prompt_google_sheets">Google Sheets 已连接。请向我索取一份电子表格的链接，然后读取它的标题和前几行，不做任何修改。</string>
+    <string name="onboarding_try_prompt_google_docs">Google Docs 已连接。请向我索取一份文档的链接，然后读取它的标题和第一段，不做任何修改。</string>
+    <string name="onboarding_try_prompt_google_slides">Google Slides 已连接。请向我索取一份演示文稿的链接，然后读取它的标题和各张幻灯片的标题，不做任何修改。</string>
     <string name="onboarding_try_prompt_linear">Linear 已连接。请列出我手上最多三条待办事项。</string>
     <string name="onboarding_try_prompt_jira">Jira 已连接。请列出最多三张分配给我的工单。</string>
     <string name="onboarding_try_prompt_asana">Asana 已连接。请列出我手上最多三个未完成的任务。</string>

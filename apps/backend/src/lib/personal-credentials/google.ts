@@ -11,12 +11,16 @@ import { teamByosBindings } from '@/models'
 
 import type { ProviderTokens } from './github'
 
-export type GoogleProvider = 'gmail' | 'google-drive' | 'google-calendar'
+export type GoogleProvider =
+  'gmail' | 'google-drive' | 'google-calendar' | 'google-sheets' | 'google-docs' | 'google-slides'
 
 export const GOOGLE_PROVIDERS: readonly GoogleProvider[] = [
   'gmail',
   'google-drive',
   'google-calendar',
+  'google-sheets',
+  'google-docs',
+  'google-slides',
 ]
 
 const SCOPES: Record<GoogleProvider, string> = {
@@ -30,6 +34,10 @@ const SCOPES: Record<GoogleProvider, string> = {
   'google-drive': 'https://www.googleapis.com/auth/drive',
   // Events only: no calendar sharing, ACLs or calendar management.
   'google-calendar': 'https://www.googleapis.com/auth/calendar.events',
+  // Edit access to the file type itself; drive stays with the Google Drive provider.
+  'google-sheets': 'https://www.googleapis.com/auth/spreadsheets',
+  'google-docs': 'https://www.googleapis.com/auth/documents',
+  'google-slides': 'https://www.googleapis.com/auth/presentations',
 }
 
 const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
