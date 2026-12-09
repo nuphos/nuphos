@@ -317,6 +317,8 @@ final class BotPinsUITests: XCTestCase {
             ("pin-bubble-beside-running", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("running", "Still checking the pricing pages."),
                                            "scout": ("quiet", "")]),
             ("pin-bubble-attachment", ["herald": ("unread", "")]),
+            ("pin-bubble-full-row", ["desk": ("unread", "Ready to tag v2.4 when you are."), "atlas": ("unread", "Prices updated on all three plans."),
+                                     "scout": ("unread", "Found 3 competitor launches this week."), "herald": ("unread", "")]),
         ]
         for (name, states) in cases {
             let app = try launchPins(states)
@@ -544,8 +546,7 @@ final class BotPinsUITests: XCTestCase {
         app.terminate()
     }
 
-    private func launchPins(_ states: [String: (state: String, text: String)],
-                            newest: [String] = ["atlas", "desk", "scout", "herald"]) throws -> XCUIApplication {
+    private func launchPins(_ states: [String: (state: String, text: String)]) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/channel-responses.json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -556,7 +557,7 @@ final class BotPinsUITests: XCTestCase {
             var row: [String: Any] = [
                 "sessionId": id, "teamId": team, "title": title, "avatar": avatar, "avatarBackground": tint,
                 "messageCount": 2, "createdAt": "2026-11-03T08:00:00Z",
-                "lastActiveAt": "2026-11-03T09:\(43 - (newest.firstIndex(of: id) ?? 3)):00Z",
+                "lastActiveAt": "2026-11-03T09:40:00Z",
                 "isOwner": true, "readOnly": false, "agentRuntime": "claude-code", "activitySeq": 2, "readSeq": 2,
                 "runtimeState": ["schemaVersion": 2, "epoch": "test", "revision": 1, "state": "idle", "phase": "idle"],
             ]
