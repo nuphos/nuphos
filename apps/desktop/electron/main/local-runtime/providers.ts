@@ -21,7 +21,7 @@ export const LOCAL_AGENT_NAMES: Record<LocalAgentProvider, string> = {
   pi: 'Pi',
   cursor: 'Cursor',
   codebuddy: 'CodeBuddy',
-  custom: 'Custom runtime',
+  custom: 'Custom ACP',
 }
 
 /**
@@ -111,5 +111,5 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
   codebuddy:
     'Install CodeBuddy Code with `npm install -g @tencent-ai/codebuddy-code` to run it as a local runtime.',
   custom:
-    "Set the custom runtime's command in this computer's settings to run it as a local runtime.",
+    "Set the custom ACP command in this computer's settings to run it as a local runtime.",
 }

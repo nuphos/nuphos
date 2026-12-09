@@ -41,7 +41,7 @@ const PROVIDERS: Record<
   pi: { label: 'Pi', errorPrefix: 'pi', short: 'pi', shim: true },
   cursor: { label: 'Cursor', errorPrefix: 'cursor', short: 'cursor', shim: true },
   codebuddy: { label: 'CodeBuddy', errorPrefix: 'codebuddy', short: 'codebuddy', shim: true },
-  custom: { label: 'Custom runtime', errorPrefix: 'custom', short: 'custom', shim: true },
+  custom: { label: 'Custom ACP', errorPrefix: 'custom', short: 'custom', shim: true },
 }
 
 export function isOpenAbProvider(value: unknown): value is OpenAbProvider {

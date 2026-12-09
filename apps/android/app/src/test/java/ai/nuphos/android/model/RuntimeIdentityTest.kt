@@ -16,7 +16,7 @@ class RuntimeIdentityTest {
         assertEquals(listOf("openai", "claude", "grok", "opencode", "antigravity", "deepseek", "hermes", "pi", "cursor", "codebuddy"),
             listOf("codex", "claude-code", "grok", "opencode", "antigravity", "dsh", "hermes", "pi", "cursor", "codebuddy").map(RuntimeIdentity::logo))
         assertEquals("DeepSeek Harness", RuntimeIdentity.name("dsh"))
-        assertEquals("Custom runtime", RuntimeIdentity.name("custom"))
+        assertEquals("Custom ACP", RuntimeIdentity.name("custom"))
         assertTrue(RuntimeIdentity.originalColor("claude-code"))
         assertFalse(RuntimeIdentity.originalColor("antigravity"))
         assertFalse(RuntimeIdentity.originalColor("codex"))

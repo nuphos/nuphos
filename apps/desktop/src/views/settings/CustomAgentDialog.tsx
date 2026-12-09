@@ -4,6 +4,7 @@ import { api } from '../../api'
 import { parseAtlasError } from '../../api/errors'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
+import { INLINE_LINK } from '../../components/ui/inline-link'
 import { toast } from '../../components/ui/toast'
 import { useLocalRuntimeState } from '../../hooks/useLocalRuntimeState'
 import { t } from '../../i18n'
@@ -11,6 +12,8 @@ import { t } from '../../i18n'
 import { inputClasses } from './styles'
 
 import type { CustomAgentInput } from '../../api'
+
+const DOCS_URL = 'https://docs.nuphos.ai/agent/custom-acp'
 
 const lines = (text: string) => text.split('\n').filter((line) => line.trim())
 
@@ -31,7 +34,7 @@ const envText = (env: Record<string, string>) =>
     .join('\n')
 
 /**
- * This computer's custom runtime: any program that speaks ACP, run as its owner on this computer.
+ * This computer's custom ACP agent: any program that speaks ACP, run as its owner on this computer.
  * It is signed in with its own tools, so Nuphos asks for no account and shows no usage. Only
  * this Desktop sets it; nothing of it is sent to the team.
  */
@@ -49,7 +52,7 @@ export function CustomAgentDialog({ onClose }: { onClose: () => void }) {
     try {
       await api.localRuntimeSetCustomAgent(value)
       onClose()
-      toast.success(value ? t('Custom runtime saved') : t('Custom runtime removed'))
+      toast.success(value ? t('Custom ACP saved') : t('Custom ACP removed'))
     } catch (cause) {
       setError(parseAtlasError(cause).message)
     } finally {
@@ -61,7 +64,7 @@ export function CustomAgentDialog({ onClose }: { onClose: () => void }) {
     <Modal
       open
       onClose={onClose}
-      title={t('Custom runtime')}
+      title={t('Custom ACP')}
       description={t(
         'Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio. It starts with an empty home folder, so pass any key it needs as an environment variable.',
       )}
@@ -73,6 +76,13 @@ export function CustomAgentDialog({ onClose }: { onClose: () => void }) {
           void save({ command: command.trim(), args: lines(args), env: envOf(env) })
         }}
       >
+        <button
+          type="button"
+          className={`${INLINE_LINK} text-[12px]`}
+          onClick={() => void api.appOpenExternal(DOCS_URL)}
+        >
+          {t('What to enter in each field')}
+        </button>
         <label className="block space-y-1 text-[12px] text-secondary">
           {t('Command (absolute path)')}
           <input

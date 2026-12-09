@@ -74,7 +74,7 @@ test('a signed-out Antigravity is offered to sign in', () => {
   )
 })
 
-test('the custom runtime is offered on this computer only', () => {
-  assert.ok(items([], true).some((row) => row.text === 'Custom runtime'))
-  assert.ok(!items([], false).some((row) => row.text === 'Custom runtime'))
+test('the custom ACP item is offered on this computer only', () => {
+  assert.ok(items([], true).some((row) => row.text === 'Custom ACP'))
+  assert.ok(!items([], false).some((row) => row.text === 'Custom ACP'))
 })

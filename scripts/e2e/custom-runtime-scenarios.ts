@@ -1,5 +1,5 @@
 // #6404: a program of the owner's own that speaks ACP, set in this computer's Settings…, runs a
-// Task as the "Custom runtime" runtime. The program is a fictional stand-in with no model behind it.
+// Task as the "Custom ACP" runtime. The program is a fictional stand-in with no model behind it.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -48,16 +48,17 @@ export const customRuntimeScenarios: Scenario[] = [
         .getByRole('button', { name: /^New runtime on/ })
         .first()
         .click()
-      await page.getByRole('menuitem', { name: 'Custom runtime' }).waitFor()
+      await page.getByRole('menuitem', { name: 'Custom ACP' }).waitFor()
       await page.waitForTimeout(500)
       await page.screenshot({ path: join(artifacts, 'custom-runtime-0-menu.png') })
-      await page.getByRole('menuitem', { name: 'Custom runtime' }).click()
+      await page.getByRole('menuitem', { name: 'Custom ACP' }).click()
+      await page.getByRole('button', { name: 'What to enter in each field' }).waitFor()
       await page.getByLabel('Command (absolute path)').fill(program)
       await page.waitForTimeout(500)
       await page.screenshot({ path: join(artifacts, 'custom-runtime-1-form.png') })
       await page.getByRole('button', { name: 'Save', exact: true }).click()
-      await page.getByText('Custom runtime saved').first().waitFor()
-      await page.getByRole('button', { name: /^Open Custom runtime/ }).waitFor()
+      await page.getByText('Custom ACP saved').first().waitFor()
+      await page.getByRole('button', { name: /^Open Custom ACP/ }).waitFor()
       await page.waitForTimeout(500)
       await page.screenshot({ path: join(artifacts, 'custom-runtime-2-saved.png') })
       await page.getByText('Back to app', { exact: true }).click()
@@ -77,7 +78,7 @@ export const customRuntimeScenarios: Scenario[] = [
     run: async (page) => {
       await newTask(page)
       await page.getByRole('button', { name: /^Runtime:/ }).click()
-      await pickInRow(page, hostname(), /Custom runtime/)
+      await pickInRow(page, hostname(), /Custom ACP/)
       await send(page, 'Say hello, custom runtime')
       await page.getByText(REPLY).filter({ visible: true }).first().waitFor({ timeout: 120_000 })
       await page.waitForTimeout(500)

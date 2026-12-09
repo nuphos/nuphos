@@ -122,7 +122,7 @@ extension RuntimeInstance.Provider {
         case "pi": "Pi"
         case "cursor": "Cursor"
         case "codebuddy": "CodeBuddy"
-        case "custom": "Custom runtime"
+        case "custom": "Custom ACP"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
         }

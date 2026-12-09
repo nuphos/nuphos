@@ -159,7 +159,7 @@ export function NewAgentMenu({
 }) {
   const [customOpen, setCustomOpen] = useState(false)
 
-  // The custom runtime's program is saved on this computer only, so only its own Desktop sets it.
+  // The custom ACP program is saved on this computer only, so only its own Desktop sets it.
   return (
     <>
       <Menu>
@@ -192,7 +192,7 @@ export function NewAgentMenu({
               icon={<AgentProviderIcon provider="custom" className="h-4 w-4" />}
               onClick={() => setCustomOpen(true)}
             >
-              {t('Custom runtime')}
+              {t('Custom ACP')}
             </MenuItem>
           )}
         </MenuContent>
