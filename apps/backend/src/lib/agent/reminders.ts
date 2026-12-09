@@ -10,8 +10,11 @@ import { isTimeZone, parseDueAt } from './reminder-time'
 export type ReminderStatus =
   'pending' | 'dispatched' | 'delivered' | 'failed' | 'unconfirmed' | 'cancelled'
 
-/** `text` is written for its owner to read. `task` is work a Bot must carry out and confirm. */
-export type ReminderKind = 'text' | 'task'
+/**
+ * `text` is written for its owner to read. `task` is work a Bot must carry out and confirm.
+ * `alarm` only wakes a Bot with a turn: handing it over is all that is asked, nothing to confirm.
+ */
+export type ReminderKind = 'text' | 'task' | 'alarm'
 
 /**
  * One occurrence of a one-time reminder. `_id` is its stable identity: the transcript message
@@ -144,9 +147,9 @@ export async function createReminder(
     text,
     dueAt,
     timeZone: input.timeZone ?? 'UTC',
-    ...(input.kind === 'task'
+    ...(input.kind === 'task' || input.kind === 'alarm'
       ? {
-          kind: 'task' as const,
+          kind: input.kind,
           createdBy: input.callerSessionId ? ('conversation' as const) : ('owner' as const),
         }
       : {}),
