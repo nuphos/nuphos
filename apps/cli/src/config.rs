@@ -401,7 +401,7 @@ pub fn write_private(path: &PathBuf, data: &[u8]) -> anyhow::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::path::Path;
 
     use super::{
@@ -467,7 +467,7 @@ mod tests {
     }
 
     /// Tests that point `NUPHOS_CLI_CONFIG` at their own file.
-    static CONFIG_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    pub(crate) static CONFIG_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn a_rejected_env_token_keeps_the_saved_sign_in() {

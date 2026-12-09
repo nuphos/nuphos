@@ -2,15 +2,7 @@ import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 
 /** What set, changed or took away a conversation's face. */
 export type BotChangeSource =
-  | {
-      via:
-        | 'make_bot'
-        | 'avatar_route'
-        | 'instructions_route'
-        | 'new_bot'
-        | 'update_self'
-        | 'bot_import'
-    }
+  | { via: 'make_bot' | 'avatar_route' | 'new_bot' | 'update_self' | 'bot_import' }
   /** `sessionId` is the conversation whose agent called the tool. */
   | { via: 'create_bot'; sessionId: string }
 
@@ -65,8 +57,6 @@ export type ConversationTimelineEvent = { at: Date; actorId: string } & (
       kind: 'bot_changed'
       /** The face it has now; absent when it was taken away. */
       avatar?: string
-      /** What an edit changed, field by field, and what each was before; '' when it was empty. */
-      changes?: Partial<Record<'name' | 'avatar' | 'instructions', { from: string }>>
     } & BotChangeSource)
   | {
       kind: 'runtime_fallback_stopped'

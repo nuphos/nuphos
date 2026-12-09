@@ -14,6 +14,64 @@ export function mostConstrainedWindow(quota: RuntimeQuota | undefined): RuntimeQ
   return worst
 }
 
+const labelParts = (window: RuntimeQuotaWindow) => window.label.split(' · ')
+const isHourPart = (part: string) => /^\d+-hour$/u.test(part)
+const windowHours = (window: RuntimeQuotaWindow) =>
+  labelParts(window).find(isHourPart)?.split('-')[0]
+const isWeekly = (window: RuntimeQuotaWindow) => labelParts(window).includes('Weekly')
+
+/** What a window is metered for, when it is not the whole account: "Gemini" in "Gemini · 5-hour",
+ *  "Opus" in "Weekly · Opus". */
+const windowScope = (window: RuntimeQuotaWindow) =>
+  window.label === 'Rolling window'
+    ? undefined
+    : labelParts(window).find((part) => part !== 'Weekly' && !isHourPart(part))
+
+export type QuotaRow = { name: string; scope?: string; window: RuntimeQuotaWindow }
+
+/** The unscoped windows, or, when there are none, the scoped ones. */
+const unscopedFirst = (windows: RuntimeQuotaWindow[]) => {
+  const unscoped = windows.filter((window) => !windowScope(window))
+
+  return unscoped.length > 0 ? unscoped : windows
+}
+
+const tightest = (windows: RuntimeQuotaWindow[]) =>
+  windows.reduce<RuntimeQuotaWindow | undefined>(
+    (worst, window) => (!worst || window.usedPercent > worst.usedPercent ? window : worst),
+    undefined,
+  )
+
+/** The lines a runtime's usage is read from: the session window (the shortest hour-window, or
+ *  OpenCode Go's rolling one) and the weekly one. A window metered per model (Antigravity's
+ *  "Gemini · 5-hour") only fills a line the account has no general window for, as the tightest
+ *  of its kind, and its row carries the model. Every other window stays in the tooltip.
+ *  A runtime with neither (a monthly credit period, say) reads its one most constrained window
+ *  under its own name. */
+export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
+  if (!quota?.available) return []
+  const rolling = quota.windows.find((window) => window.label === 'Rolling window')
+  const hourly = unscopedFirst(quota.windows.filter((window) => windowHours(window)))
+  const shortest = Math.min(...hourly.map((window) => Number(windowHours(window))))
+  const session = tightest(hourly.filter((window) => Number(windowHours(window)) === shortest))
+  const week = tightest(unscopedFirst(quota.windows.filter(isWeekly)))
+  const rows: QuotaRow[] = []
+  const add = (name: string, window: RuntimeQuotaWindow) => {
+    const scope = windowScope(window)
+
+    rows.push({ name: scope ? `${name} ${scope}` : name, ...(scope ? { scope } : {}), window })
+  }
+
+  if (session) add(t('{h}h', { h: windowHours(session) ?? '' }), session)
+  if (!session && rolling) add(t('Roll'), rolling)
+  if (week) add(t('Week'), week)
+  if (rows.length > 0) return rows
+  const only = mostConstrainedWindow(quota)
+  const names: Record<string, string> = { Monthly: t('Month'), Daily: t('Day') }
+
+  return only ? [{ name: names[only.label] ?? only.label, window: only }] : []
+}
+
 export function quotaWindowTone(window: RuntimeQuotaWindow): QuotaTone {
   if (window.usedPercent >= 100) return 'exhausted'
 

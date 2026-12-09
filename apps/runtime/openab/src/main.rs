@@ -2,6 +2,8 @@
 mod acp_tunnel;
 #[cfg(feature = "acp")]
 mod acp_tunnel_source;
+#[cfg(target_os = "linux")]
+mod memory_pressure;
 mod ctl;
 #[cfg(any(
     feature = "telegram",
@@ -885,6 +887,9 @@ async fn main() -> anyhow::Result<()> {
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
 
     let dispatchers: Arc<Mutex<Vec<Arc<dispatch::Dispatcher>>>> = Arc::new(Mutex::new(Vec::new()));
+
+    #[cfg(target_os = "linux")]
+    let pressure_handle = memory_pressure::start(pool.clone());
 
     // Spawn cleanup task
     let cleanup_pool = pool.clone();
@@ -1962,6 +1967,10 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Cleanup
+    #[cfg(target_os = "linux")]
+    if let Some(handle) = pressure_handle {
+        handle.abort();
+    }
     cleanup_handle.abort();
     if let Some(h) = ctl_handle {
         h.abort();

@@ -97,12 +97,60 @@ export async function createComposioLink(args: {
 
 export type ComposioResult = { successful: boolean; data: unknown; error: string | null }
 
-export function executeComposioTool(args: {
+// Composio drops an argument a tool does not declare and still reports success, so a
+// misnamed field (`body` for GMAIL_REPLY_TO_THREAD, which takes `message_body`) sent an empty mail.
+// Every tool's declared arguments come from its own schema, fetched once per process.
+const declaredArguments = new Map<string, Promise<Set<string> | null>>()
+
+function toolArguments(tool: string): Promise<Set<string> | null> {
+  let known = declaredArguments.get(tool)
+
+  if (!known) {
+    known = call<{ input_parameters?: { properties?: Record<string, unknown> } }>(
+      'GET',
+      `/tools/${tool}`,
+    ).then((res) =>
+      res.input_parameters?.properties
+        ? new Set(Object.keys(res.input_parameters.properties))
+        : null,
+    )
+    // A failed lookup is not remembered, and does not block the run: execute reports its own error.
+    known.catch(() => declaredArguments.delete(tool))
+    declaredArguments.set(tool, known)
+  }
+
+  return known.catch(() => null)
+}
+
+// Outgoing mail with no text in its body field is never sent as a success.
+const MAIL_BODY: Record<string, string> = {
+  GMAIL_SEND_EMAIL: 'body',
+  GMAIL_REPLY_TO_THREAD: 'message_body',
+}
+
+export async function executeComposioTool(args: {
   tool: string
   connectedAccountId: string
   composioUserId: string
   arguments: Record<string, unknown>
 }): Promise<ComposioResult> {
+  const declared = await toolArguments(args.tool)
+  const unknown = declared ? Object.keys(args.arguments).filter((k) => !declared.has(k)) : []
+
+  if (declared && unknown.length > 0) {
+    throw new AppError(
+      400,
+      'unknown_tool_arguments',
+      `${args.tool} does not take ${unknown.join(', ')}; it takes ${[...declared].join(', ')}`,
+    )
+  }
+  const bodyField = MAIL_BODY[args.tool]
+  const text = bodyField ? args.arguments[bodyField] : undefined
+
+  if (bodyField && !args.arguments.attachment && (typeof text !== 'string' || !text.trim())) {
+    throw new AppError(400, 'empty_mail_body', `${args.tool} needs a non-empty ${bodyField}`)
+  }
+
   return call<ComposioResult>('POST', `/tools/execute/${args.tool}`, {
     connected_account_id: args.connectedAccountId,
     user_id: args.composioUserId,

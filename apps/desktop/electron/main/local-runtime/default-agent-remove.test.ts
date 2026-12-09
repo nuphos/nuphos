@@ -180,29 +180,31 @@ test('removing names a known provider', async (t) => {
   )
 })
 
-test('AGY removal cannot pretend deleting its home signs out the native keyring', async () => {
+test('a Box removes its default Antigravity by deleting its home, token file included', async () => {
   const { removeDefaultAgent } = await import('./default-agent.ts')
-  let touched = false
-
-  await assert.rejects(
-    removeDefaultAgent(
-      {
-        ownsMachine: true,
-        userEnv: async () => {
-          touched = true
-
-          return {}
-        },
-      } as never,
-      'alice',
-      'antigravity',
-      async () => {
-        touched = true
-      },
-    ),
-    /official Antigravity CLI/,
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-agy-remove-'))
+  const token = path.join(
+    dataDir,
+    'users',
+    'alice',
+    'antigravity-home',
+    '.gemini/antigravity-cli/antigravity-oauth-token',
   )
-  assert.equal(touched, false)
+  const refreshed: unknown[] = []
+
+  mkdirSync(path.dirname(token), { recursive: true })
+  writeFileSync(token, 'token')
+  await removeDefaultAgent(
+    { ownsMachine: true, dataDir: () => dataDir, userEnv: async () => ({}) } as never,
+    'alice',
+    'antigravity',
+    async (...args) => {
+      refreshed.push(args)
+    },
+  )
+  assert.equal(existsSync(token), false)
+  assert.deepEqual(refreshed, [['antigravity', true]])
+  rmSync(dataDir, { recursive: true, force: true })
 })
 
 test('a Box resets a default agent: it is stopped and its logins go, its sessions stay', async (t) => {
@@ -227,9 +229,9 @@ test('a Box resets a default agent: it is stopped and its logins go, its session
   const restarted = await start()
 
   assert.deepEqual(signedIn(restarted), { 'claude-code': false, codex: false })
-  await assert.rejects(
-    restarted.instanceRequest({ method: 'reset', provider: 'antigravity' }),
-    /official Antigravity CLI/u,
+  assert.deepEqual(
+    await restarted.instanceRequest({ method: 'reset', provider: 'antigravity' }),
+    {},
   )
 })
 

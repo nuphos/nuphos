@@ -79,7 +79,13 @@ struct BotQuestionCard: View {
                 QuestionSource(question: question, prominent: true, identifier: "botQuestion.source", open: onOpen)
                     .padding(.bottom, 6)
             }
-            QuestionTitle(text: question.request.question, size: 17, identifier: "botQuestion.title")
+            Text(question.request.question)
+                .font(.system(size: 17, weight: .semibold))
+                .lineSpacing(3)
+                .foregroundStyle(Theme.heading)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("botQuestion.title")
             if let body = question.ownBody {
                 questionBody(body).padding(.top, 4)
             }

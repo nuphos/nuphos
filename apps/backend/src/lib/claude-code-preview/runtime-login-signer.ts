@@ -61,8 +61,7 @@ export async function unstarted(ref: LocalAgentRef, deps: UnstartedDeps = {}): P
 /**
  * Has the computer delete every account its agent holds before someone signs it in, so it
  * ends up holding theirs alone. A host too old to reset signs in over them, as it always has,
- * and so do the default agents a host never resets: a person's own computer's, which is their
- * CLI login, and Antigravity's, whose sign-in is the OS keyring.
+ * and so does a person's own computer's default agent, which is their CLI login.
  */
 export async function resetBeforeSignIn(
   teamId: string,

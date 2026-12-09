@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
-import { Window } from 'happy-dom'
+import { HTMLElement as DomElement, Window } from 'happy-dom'
 import { act, createElement, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -155,18 +155,16 @@ function pins(item: Item) {
   })
 }
 
-for (const [dot, label] of [
-  ['unread', 'Unread reply'],
-  ['waiting', 'Needs your input'],
-] as const) {
-  test(`a pinned Bot with a ${dot} dot shows it on its face`, async () => {
+for (const dot of ['unread', 'waiting'] as const) {
+  test(`a pinned Bot with a ${dot} dot wears no dot on its face but still says its state`, async () => {
     await withDom(pins({ ...bot, dot }), (container) => {
       const face = container.querySelector('[data-bot-pin-key]')
 
       assert.ok(face)
-      assert.deepEqual(
-        [...face.querySelectorAll('[role=img]')].map((mark) => mark.getAttribute('aria-label')),
-        [label],
+      assert.equal(face.querySelector('[role=img]'), null)
+      assert.equal(
+        face.getAttribute('aria-description'),
+        dot === 'waiting' ? 'Needs your input' : 'Unread reply',
       )
     })
   })
@@ -191,6 +189,78 @@ test('an unread pinned Bot says its newest message in a bubble instead of the do
   })
 })
 
+test("a bubble never grows wider than the room its own column has, so it can't spill past the sidebar edge", async () => {
+  await withDom(
+    pins({ ...bot, dot: 'unread', preview: 'A long message '.repeat(8) }),
+    (container) => {
+      const body = container.querySelector<HTMLElement>('[data-bot-pin-key] span.absolute > span')
+      const room = container.querySelector<HTMLElement>('[data-bot-pin-key] span.absolute')
+
+      assert.ok(body && room)
+      assert.equal(body.style.maxWidth, room.style.width)
+    },
+  )
+})
+
+test('a bubble with both neighbours free still spans at most two columns', async () => {
+  const quiet = (key: string): Item => ({ ...bot, key, label: key })
+  const talker: Item = { ...bot, dot: 'unread', preview: 'A long message '.repeat(8) }
+  const element = createElement(SidebarBotPins, {
+    bots: [quiet('a'), talker, quiet('c')],
+    pinned: () => true,
+    toggle: ignore,
+    onSelect: ignore,
+    onItemMenu: ignore,
+    teamId: 'team',
+    children: null,
+  })
+
+  // A 248px sidebar: three columns of 77.33px.
+  Object.defineProperty(DomElement.prototype, 'clientWidth', { configurable: true, get: () => 248 })
+  await withDom(element, (container) => {
+    const body = container.querySelector<HTMLElement>('[data-bot-pin-key] span.absolute > span')
+
+    assert.ok(body)
+    // cell 77.33px: two columns and a gap, not the three-column span.
+    assert.equal(Math.round(Number.parseFloat(body.style.maxWidth)), 159)
+  }).finally(() => Reflect.deleteProperty(DomElement.prototype, 'clientWidth'))
+})
+
+test('adjacent bubbles each stay inside their own column, so one never covers the other', async () => {
+  const talker = (key: string): Item => ({
+    ...bot,
+    key,
+    label: key,
+    dot: 'unread',
+    preview: 'A long message '.repeat(8),
+  })
+  const element = createElement(SidebarBotPins, {
+    bots: [talker('a'), talker('b'), { ...bot, key: 'c', label: 'c' }],
+    pinned: () => true,
+    toggle: ignore,
+    onSelect: ignore,
+    onItemMenu: ignore,
+    teamId: 'team',
+    children: null,
+  })
+  const px = (value: string) => Math.round(Number.parseFloat(value))
+
+  // A 248px sidebar: three columns of 77.33px.
+  Object.defineProperty(DomElement.prototype, 'clientWidth', { configurable: true, get: () => 248 })
+  await withDom(element, (container) => {
+    const rooms = [...container.querySelectorAll<HTMLElement>('[data-bot-pin-key] span.absolute')]
+
+    assert.equal(rooms.length, 2)
+    // The left bubble's right neighbour is the other bubble: one column only.
+    assert.equal(px(rooms[0].style.width), 77)
+    for (const room of rooms) {
+      const body = room.querySelector<HTMLElement>(':scope > span')
+
+      assert.equal(px(body?.style.maxWidth ?? ''), px(room.style.width))
+    }
+  }).finally(() => Reflect.deleteProperty(DomElement.prototype, 'clientWidth'))
+})
+
 test('a pinned Bot whose chat types shows the typing dots in its bubble, as its row would', async () => {
   await withDom(
     pins({
@@ -209,17 +279,12 @@ test('a pinned Bot whose chat types shows the typing dots in its bubble, as its 
   )
 })
 
-test('a waiting pinned Bot leads its bubble with the attention dot', async () => {
+test('a waiting pinned Bot says its question in a bubble without a dot', async () => {
   await withDom(pins({ ...bot, dot: 'waiting', preview: 'Which region?' }), (container) => {
     const face = container.querySelector('[data-bot-pin-key]')
 
     assert.ok(face?.textContent?.includes('Which region?'))
-    assert.deepEqual(
-      [...(face?.querySelectorAll('[role=img]') ?? [])].map((mark) =>
-        mark.getAttribute('aria-label'),
-      ),
-      ['Needs your input'],
-    )
+    assert.equal(face?.querySelector('[role=img]'), null)
   })
 })
 
@@ -230,12 +295,7 @@ test("a waiting pinned Bot never says the viewer's own newest post", async () =>
       const face = container.querySelector('[data-bot-pin-key]')
 
       assert.ok(!container.textContent?.includes('My own words'))
-      assert.deepEqual(
-        [...(face?.querySelectorAll('[role=img]') ?? [])].map((mark) =>
-          mark.getAttribute('aria-label'),
-        ),
-        ['Needs your input'],
-      )
+      assert.equal(face?.querySelector('[role=img]'), null)
     },
   )
 })

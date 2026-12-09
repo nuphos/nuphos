@@ -38,13 +38,14 @@ export async function runAntigravityLogin({
   const child = spawn(executable, ['acp', '--login'], {
     env: {
       ...Object.fromEntries(
-        ['PATH', 'SystemRoot'].flatMap((key) => (env[key] ? [[key, env[key]]] : [])),
+        ['PATH', 'SystemRoot', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE'].flatMap((key) =>
+          env[key] ? [[key, env[key]]] : [],
+        ),
       ),
       HOME: home,
       USERPROFILE: home,
     },
     stdio: ['pipe', 'pipe', 'pipe'],
-    detached: process.platform !== 'win32',
   })
   let output = ''
   let announced = false
@@ -60,12 +61,7 @@ export async function runAntigravityLogin({
   }
   const stop = () => {
     cancelled = true
-    try {
-      if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL')
-      else child.kill()
-    } catch {
-      /* Already gone. */
-    }
+    child.kill('SIGKILL')
   }
   const lines = createInterface({ input })
   lines.on('line', (line) => {

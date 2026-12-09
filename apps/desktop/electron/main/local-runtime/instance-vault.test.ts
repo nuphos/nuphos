@@ -7,7 +7,7 @@ import { test } from 'node:test'
 
 import { readInstances } from './agent-instances.ts'
 import { InstanceControllers } from './instance-controllers.ts'
-import { readVaultRef, withVaultToken } from './vault-token.ts'
+import { readVaultRef, VaultItemGone, withVaultToken } from './vault-token.ts'
 
 import type { AgentCliStatus } from './agent-cli.ts'
 import type { Agent, LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -36,7 +36,7 @@ function setup(t: { after: (fn: () => void) => void }, readsVault = true) {
             const value =
               owner === 'alice' && item === 'note' ? 'hello' : shared.get(`${owner}/${item}`)
 
-            if (value === undefined) throw new Error('not shared')
+            if (value === undefined) throw new VaultItemGone()
 
             return value
           },

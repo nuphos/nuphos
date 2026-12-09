@@ -25,6 +25,8 @@
     <string name="composer_credentials_count">Identifiants · %1$d</string>
     <string name="composer_computers_count">Ordinateurs · %1$d</string>
     <string name="composer_queue_a_message">Mettre un message en file d’attente</string>
+    <string name="composer_send_a_message">Envoyer un message</string>
+    <string name="composer_send_a_message_hint">Envoyer un message…</string>
     <string name="composer_ask_nuphos">Demandez ce que vous voulez à Nuphos</string>
     <string name="composer_remove_attachment_failed">Impossible de retirer cette pièce jointe enregistrée. Vérifiez le stockage et réessayez.</string>
     <string name="composer_photos">Photos</string>
@@ -33,6 +35,7 @@
     <string name="composer_paste_failed">Impossible de coller cet élément. Essayez de le choisir depuis Fichiers.</string>
     <string name="composer_runtime_usage">Utilisation du Runtime</string>
     <string name="composer_queue_message">Mettre en file d’attente</string>
+    <string name="composer_send_to_current_reply">Envoyer dans la réponse en cours</string>
     <string name="composer_remove">Retirer</string>
     <string name="composer_content_only">Seules les pièces jointes de fournisseurs de contenu sont prises en charge.</string>
     <string name="composer_open_file_failed">Impossible d’ouvrir le fichier sélectionné.</string>
@@ -76,7 +79,7 @@
     <string name="composer_preparing_share">Préparation du contenu partagé…</string>
     <string name="composer_opening_draft">Ouverture de votre nouveau brouillon. Rien n’a été envoyé.</string>
     <string name="composer_cancel_share">Annuler le partage</string>
-    <string name="composer_queued_messages">Messages en file d’attente</string>
+    <string name="composer_queued_messages">Messages en file · envoyés après le tour en cours</string>
     <string name="composer_queue_usage_held">Quota épuisé. Ces éléments s’exécuteront à la réinitialisation du quota.</string>
     <string name="composer_queue_usage_held_days">Quota épuisé. Ces éléments s’exécuteront à la réinitialisation du quota dans %1$d j %2$d h.</string>
     <string name="composer_queue_usage_held_hours">Quota épuisé. Ces éléments s’exécuteront à la réinitialisation du quota dans %1$d h %2$d min.</string>
@@ -85,7 +88,9 @@
     <string name="composer_taken_back">Récupéré. Restaurez ce texte avant de quitter la tâche.</string>
     <string name="composer_queued_attachment">Pièce jointe en file d’attente</string>
     <string name="composer_restore_draft">Restaurer le brouillon</string>
-    <string name="composer_edit">Modifier</string>
+    <string name="composer_queued_message_row">Message en file %1$d : %2$s</string>
+    <string name="composer_edit_in_composer">Modifier dans la zone de saisie</string>
+    <string name="composer_take_back">Reprendre</string>
     <string name="composer_send_into_turn">Envoyer dans le tour en cours</string>
     <string name="composer_secret_saved">%1$s enregistré dans l’environnement d’exécution de la tâche.</string>
     <string name="composer_secret_closed">La demande de %1$s a été fermée. Demandez à l’agent IA de la refaire.</string>
