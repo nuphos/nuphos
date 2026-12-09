@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { envValue } from './agent-cli-apps.ts'
+import { codexModeEnv } from './codex-mode.ts'
 import { LOCAL_AGENT_PROVIDERS, shimEnv } from './providers.ts'
 import { shellGuardEnv } from './shell-guard.ts'
 
@@ -123,6 +124,7 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   return {
     ...agentCliEnv(launch),
+    ...codexModeEnv(launch.provider),
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
     NUPHOS_MCP_BRIDGE: launch.adapter.bridge,

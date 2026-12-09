@@ -13,8 +13,8 @@ struct NewRuntimeSheet: View {
     /// The runtimes this computer already has: what to sign in, and the default name.
     let existing: [RuntimeInstance]
 
-    /// What the backend answers with: the runtime is pending until it signs in. The
-    /// computer's own Antigravity is no added runtime, so it has no instance.
+    /// What the backend answers with: the runtime is pending until it signs in, and its
+    /// instance is what leaving the sign-in removes.
     struct Created: Decodable, Equatable {
         let instanceId: String?
         let runtimeId: String
@@ -54,11 +54,10 @@ struct NewRuntimeSheet: View {
         List {
             Section {
                 ForEach(NewRuntime.providers, id: \.rawValue) { candidate in
-                    if let action = NewRuntime.action(existing, candidate) {
-                        Button { choose(candidate, action) } label: { row(candidate, action) }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("provider-\(candidate.rawValue)")
-                    }
+                    let action = NewRuntime.action(existing, candidate)
+                    Button { choose(candidate, action) } label: { row(candidate, action) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("provider-\(candidate.rawValue)")
                 }
             } header: {
                 Text(device.label)
@@ -96,8 +95,7 @@ struct NewRuntimeSheet: View {
         switch action {
         case .create:
             name = box.defaultRuntimeName(candidate)
-            // The computer's own Antigravity takes no name: it is installed and signed in at once.
-            if candidate == .antigravity { create(candidate) } else { provider = candidate }
+            provider = candidate
         case .signIn(let runtimeId):
             signingIn = existing.first { $0.id == runtimeId }
         }

@@ -817,7 +817,6 @@
   "POST /teams/:teamId/agent-runtimes/:runtimeId/update": "admin",
   "POST /teams/:teamId/agent-runtimes/external": "admin",
   "POST /teams/:teamId/agent-runtimes/pair": "admin",
-  "POST /teams/:teamId/agent-runtimes/probe-provider": "admin",
   "POST /teams/:teamId/agent-reminders": "member",
   "POST /teams/:teamId/agent-reminders/:reminderId/ack": "member",
   "POST /teams/:teamId/agent-triggers": "member",
@@ -1088,5 +1087,8 @@
   "GET /agent/conversations/:sessionId/guest-chats": "user",
   "GET /agent/conversations/:sessionId/guest-chats/:chatId": "user",
   "GET /agent/team-directory": "user",
-  "PATCH /agent/conversations/:sessionId/visibility": "user"
+  "PATCH /agent/conversations/:sessionId/visibility": "user",
+  "PUT /whatsapp": "user",
+  "DELETE /whatsapp": "user",
+  "GET /whatsapp": "user"
 }

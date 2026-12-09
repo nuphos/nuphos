@@ -5,7 +5,6 @@ import { wakeOfflineBox } from '@/lib/agent/devices/box-wake'
 import { isLocalRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { boxUpdateStatus } from '@/lib/claude-code-preview/box-update'
 import { localRuntimeStatus } from '@/lib/claude-code-preview/local-runtime-report'
-import { isAllowedRemoteOpenAbUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import {
   listRuntimeInstances,
   requireRuntimeInstance,
@@ -16,7 +15,6 @@ import {
   listRuntimeMetricSamples,
 } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
-import { probeExternalRuntimeProvider } from '@/lib/claude-code-preview/runtime-provider-probe'
 import {
   removeTeamRuntime,
   renameTeamRuntime,
@@ -50,13 +48,6 @@ const updateSchema = z
     label: label.optional(),
     defaults: z.unknown().optional(),
     status: z.enum(['active', 'disabled']).optional(),
-  })
-  .strict()
-
-export const probeSchema = z
-  .object({
-    url: z.string().trim().min(6).max(500),
-    authKey: z.string().trim().min(1).max(500),
   })
   .strict()
 
@@ -189,27 +180,6 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
     },
   )
 
-  // Lets the self-hosted connect form detect an unregistered runtime's agent
-  // before submitting, instead of asking the operator to pick it. Persists
-  // nothing; a failed or inconclusive probe just leaves `provider: null` for
-  // the form to fall back to asking.
-  teamScoped.post(
-    '/agent-runtimes/probe-provider',
-    requireTeamRole('ADMINISTRATOR'),
-    zv('json', probeSchema),
-    async (c) => {
-      const { url, authKey } = c.req.valid('json')
-
-      if (!isAllowedRemoteOpenAbUrl(url))
-        throw new AppError(
-          422,
-          'invalid_runtime_url',
-          'Runtime URL must be wss://, or ws:// on a *.svc cluster-internal host.',
-        )
-
-      return c.json({ provider: (await probeExternalRuntimeProvider(url, authKey)) ?? null })
-    },
-  )
   teamScoped.post('/agent-runtimes', requireTeamRole('ADMINISTRATOR'), () => {
     throw new AppError(
       410,

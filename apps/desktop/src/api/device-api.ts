@@ -2,6 +2,7 @@ import type {
   AgentDeviceListOptions,
   BoxAccess,
   CustomProviderAgent,
+  CustomAgentInput,
   CustomProviderInput,
   LocalAgentProvider,
   LocalRuntimeState,
@@ -26,6 +27,8 @@ export const deviceApi = {
     value: CustomProviderInput | null,
     instanceId?: string,
   ) => window.api.localRuntimeSetCustomProvider(provider, value, instanceId),
+  localRuntimeSetCustomAgent: (value: CustomAgentInput | null) =>
+    window.api.localRuntimeSetCustomAgent(value),
   localRuntimeCheckCustomProvider: (
     provider: CustomProviderAgent,
     value: CustomProviderInput,

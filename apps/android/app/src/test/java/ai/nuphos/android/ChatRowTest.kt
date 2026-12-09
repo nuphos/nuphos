@@ -65,18 +65,6 @@ class ChatRowTest {
         assertEquals("only", rows.filterIsInstance<ChatRow.ToolRun>().single().rows.filterIsInstance<ChatRow.Tool>().single().part.toolCallId)
     }
 
-    /** A settings change is a card, so it stays out of a tool run; a call that changed nothing is a plain row. */
-    @Test
-    fun aSettingsChangeIsATopLevelCard() {
-        fun update(output: String) = ChatPart.Tool("u", "update_self", false, ChatPart.Tool.State.OutputAvailable, output = JsonValue.parse(output))
-        val changed = update("""{"updated":["name"],"changes":{"name":{"from":"a","to":"b"}}}""")
-        val noop = update("""{"updated":[],"changes":{}}""")
-        assertEquals(changed, ChatRow.rows(listOf(ChatMessage(id = "c", parts = listOf(changed)))).filterIsInstance<ChatRow.Tool>().single().part)
-        val rows = ChatRow.rows(listOf(ChatMessage(id = "n", parts = listOf(noop))))
-        assertTrue(rows.none { it is ChatRow.Tool })
-        assertEquals(noop, rows.filterIsInstance<ChatRow.ToolRun>().single().rows.filterIsInstance<ChatRow.Tool>().single().part)
-    }
-
     /** A cut-short turn folds up to its notice; a failed call no longer keeps the turn unfolded. */
     @Test
     fun interruptedAndFailedTurnsFoldLikeIos() {
