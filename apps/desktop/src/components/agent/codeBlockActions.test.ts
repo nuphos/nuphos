@@ -12,7 +12,7 @@ test('the code block copy button stays inside the header', () => {
   // negative margin (written for an in-flow wrapper) pushes the icon out of the card.
   const rule = css
     .split('}')
-    .find((chunk) => chunk.includes('> div:has(> [data-streamdown=\'code-block-actions\'])'))
+    .find((chunk) => chunk.includes("> div:has(> [data-streamdown='code-block-actions'])"))
 
   assert.ok(rule, 'the actions wrapper rule exists')
   assert.doesNotMatch(rule, /-m[a-z]?-\d|margin-top:\s*-/)
