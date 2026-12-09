@@ -6,6 +6,7 @@ import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 import { usePersonalCredentialsGithub } from '@/lib/test/doubles/personal-credentials-github'
 
+import { chooseCredential } from './choose'
 import {
   ownPersonalCredentialOptions,
   personalGithubToken,
@@ -55,11 +56,6 @@ useModels({
         update: { $set: Partial<PersonalCredential> },
       ) => {
         rows = rows.map((row) => (matches(row, filter) ? { ...row, ...update.$set } : row))
-
-        return Promise.resolve({})
-      },
-      deleteOne: (filter: Record<string, unknown>) => {
-        rows = rows.filter((row) => !matches(row, filter))
 
         return Promise.resolve({})
       },
@@ -132,15 +128,7 @@ describe('personalGithubToken', () => {
     expect(rows[0]?.encryptedRefreshToken).toEqual(sealed('ghr_new'))
   })
 
-  test('drops a grant the provider refuses so the team token takes over', async () => {
-    rows = [credential({ userId: 'user-4', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
-    refreshResult = () => Promise.reject(new GithubApiError(400, 'bad_refresh_token'))
-
-    expect(await personalGithubToken('user-4', 7)).toBeNull()
-    expect(rows).toHaveLength(0)
-  })
-
-  test('keeps the grant through a network or server error', async () => {
+  test('keeps the grant through a transient refresh failure without flagging it', async () => {
     rows = [credential({ userId: 'user-5', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
 
     for (const error of [
@@ -152,6 +140,35 @@ describe('personalGithubToken', () => {
       expect(await personalGithubToken('user-5', 7)).toBeNull()
     }
     expect(rows).toHaveLength(1)
+    expect(rows[0]?.reconnectRequiredAt).toBeUndefined()
+  })
+
+  test('flags a refused grant, keeps it, and stops calling the provider', async () => {
+    rows = [credential({ userId: 'user-6', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
+    let calls = 0
+
+    refreshResult = () => {
+      calls += 1
+
+      return Promise.reject(new GithubApiError(400, 'bad_refresh_token'))
+    }
+    expect(await personalGithubToken('user-6', 7)).toBeNull()
+    expect(await personalGithubToken('user-6', 7)).toBeNull()
+    expect(calls).toBe(1)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.reconnectRequiredAt).toBeInstanceOf(Date)
+    expect((await ownPersonalCredentialOptions('user-6', TEAM))[0]?.status).toBe(
+      'reconnect_required',
+    )
+  })
+
+  test('a dead account does not make the live one ask for connectionId', async () => {
+    const dead = credential({ userId: 'user-7', reconnectRequiredAt: new Date() })
+    const live = credential({ userId: 'user-7', providerUserId: '43', login: 'other' })
+
+    expect(chooseCredential([dead, live])).toBe(live)
+    expect(chooseCredential([dead])).toBeNull()
+    expect(chooseCredential([dead, live], dead._id.toHexString())).toBe(dead)
   })
 })
 
@@ -186,11 +203,11 @@ describe('ownPersonalCredentialOptions', () => {
 
     const options = await ownPersonalCredentialOptions('user-1', TEAM)
 
-    expect(options.map(({ provider, login }) => ({ provider, login }))).toEqual([
-      { provider: 'github', login: 'octocat' },
-      { provider: 'linear', login: 'Octo Cat' },
-      { provider: 'gmail', login: 'octo@example.com' },
-      { provider: 'google-calendar', login: 'octo@example.com' },
+    expect(options.map(({ provider, login, status }) => ({ provider, login, status }))).toEqual([
+      { provider: 'github', login: 'octocat', status: 'connected' },
+      { provider: 'linear', login: 'Octo Cat', status: 'connected' },
+      { provider: 'gmail', login: 'octo@example.com', status: 'connected' },
+      { provider: 'google-calendar', login: 'octo@example.com', status: 'connected' },
     ])
   })
 })
@@ -239,12 +256,13 @@ describe('personalGoogleToken', () => {
     expect(rows[0]?.encryptedRefreshToken).toEqual(sealed('ghr_refresh'))
   })
 
-  test('drops the grant when Google answers invalid_grant', async () => {
+  test('flags and keeps the grant when Google answers invalid_grant', async () => {
     rows = [expired('g-1')]
     answer = () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))
 
     expect(await personalGoogleToken('g-1', 'gmail', TEAM)).toBeNull()
-    expect(rows).toHaveLength(0)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.reconnectRequiredAt).toBeInstanceOf(Date)
   })
 
   test('keeps the grant through a network error, a 5xx, a rate limit and a missing client', async () => {

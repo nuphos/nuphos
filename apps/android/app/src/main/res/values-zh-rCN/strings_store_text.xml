@@ -26,7 +26,6 @@
     <string name="storetext_runtime_selected">已选择此运行环境用于新任务。注册不代表提供商已就绪。</string>
     <string name="storetext_runtime_signin_maybe_started">登录可能已开始。重新开始前，请先读取已保存的状态。</string>
     <string name="storetext_runtime_signin_other_saved">已保存另一个登录。此次尝试无法提交或取消它。</string>
-    <string name="storetext_runtime_signin_connected">提供商登录已连接。正在刷新已保存的运行环境注册；尚未确认是否就绪。</string>
     <string name="storetext_runtime_signin_invalid_answer">请为当前登录步骤输入有效的回答。</string>
     <string name="storetext_runtime_signin_other_ignored">已忽略另一个登录的响应。</string>
     <string name="storetext_runtime_signin_cancelled">已取消登录。已注册的运行环境仍会保留。</string>

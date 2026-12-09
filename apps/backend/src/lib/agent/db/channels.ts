@@ -115,9 +115,8 @@ export const READ_PAGE = 50
 
 /**
  * What the agent has not read yet, oldest first, and moves its cursor past it.
- * `peek` leaves the cursor for the caller to move to `upTo` once the posts are
- * delivered; `upTo` stops before the first message with files, so channel_read
- * still places them on the agent's runtime.
+ * `peek` leaves the cursor for the caller to move to `upTo`, the last post, once
+ * the posts are delivered.
  */
 export async function readChannelMessages(
   channel: Pick<
@@ -179,8 +178,7 @@ export async function readChannelMessages(
   // A teammate's direct chat with this Bot, even once others join: their posts ask it for work (#5683).
   const requester =
     guestOf(channel, agentSessionId, ownerId) && !channel.group ? channel.userId : undefined
-  const held = peek ? page.findIndex((doc) => channelUploadIds(doc.parts).length > 0) : -1
-  const last = held < 0 ? page.at(-1) : page[held - 1]
+  const last = page.at(-1)
 
   if (last && !peek && !history)
     await markChannelRead(channel.sessionId, agentSessionId, last.index)

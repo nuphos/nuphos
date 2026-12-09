@@ -9,7 +9,10 @@ import { agentCliEnv } from './config.ts'
 import type { prepareAgentHome } from './agent-home.ts'
 import type { LocalRuntimeController } from './controller.ts'
 
-/** Sign in only when the same credential store used by the agent is not authenticated. */
+/**
+ * Sign in only when the same credential store used by the agent is not authenticated. A sign-in
+ * that cannot be told (null, such as a failed Vault read) is not a sign-out.
+ */
 export async function signInClaude(
   controller: LocalRuntimeController,
   dataDir: string,
@@ -18,7 +21,7 @@ export async function signInClaude(
 ): Promise<void> {
   const cli = controller.state().agents['claude-code'].cli
 
-  if (!cli?.installed || cli.loggedIn || !process.stdin.isTTY) return
+  if (!cli?.installed || cli.loggedIn !== false || !process.stdin.isTTY) return
   const cliPath = findAgentCli('claude-code', process.env)
   const userDir = path.join(dataDir, 'users', ownerId)
   const agentHome = prepareHome('claude-code', userDir, path.join(userDir, 'workspace'))

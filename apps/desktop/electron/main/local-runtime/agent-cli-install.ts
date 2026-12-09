@@ -7,6 +7,7 @@ import {
   envValue,
   executable,
   forgetWindowsStorePackages,
+  homeOf,
   powershellPath,
 } from './agent-cli-apps.ts'
 import { LOCAL_AGENT_NAMES, WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS } from './providers.ts'
@@ -61,7 +62,7 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   grok: ['curl -fsSL https://x.ai/cli/install.sh | bash', 'irm https://x.ai/cli/install.ps1 | iex'],
   // https://antigravity.google/docs/getting-started
   antigravity: [
-    `${CURL_GIVES_UP}; curl -fsSL https://antigravity.google/cli/install.sh | bash`,
+    'curl -fsSL https://antigravity.google/cli/install.sh | bash',
     'irm https://antigravity.google/cli/install.ps1 | iex',
   ],
   hermes: [
@@ -71,6 +72,9 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   // Its Windows login lives in APPDATA, which Nuphos does not share with a conversation yet.
   cursor: ['curl -fsSL https://cursor.com/install | bash'],
 }
+
+/** Whether the agent installs from npm, and so lands in ~/.local/bin on macOS and Linux. */
+export const installsFromNpm = (provider: string): boolean => provider in NPM_PACKAGE
 
 function onPath(name: string, env: NodeJS.ProcessEnv): string | null {
   const names = process.platform === 'win32' ? [`${name}.cmd`, `${name}.exe`] : [name]
@@ -94,7 +98,7 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
   if (script) {
     const [posix, powershell] = script
 
-    if (!windows) return { file: '/bin/bash', args: ['-c', posix] }
+    if (!windows) return { file: '/bin/bash', args: ['-c', `${CURL_GIVES_UP}; ${posix}`] }
     if (!powershell) return null
 
     return {
@@ -108,7 +112,14 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
   const npm = onPath('npm', env)
   const pkg = NPM_PACKAGE[provider as keyof typeof NPM_PACKAGE]
 
-  if (npm) return cmdShell(npm, ['install', '-g', pkg])
+  // Into ~/.local, where findAgentCli already looks: the user's own npm prefix may not be on PATH.
+  if (npm)
+    return cmdShell(npm, [
+      'install',
+      '-g',
+      ...(windows ? [] : ['--prefix', path.join(homeOf(env), '.local')]),
+      pkg,
+    ])
   // Without Node.js, Windows gets Codex from the ChatGPT app, which ships codex.exe.
   const winget = windows && provider === 'codex' ? onPath('winget', env) : null
 

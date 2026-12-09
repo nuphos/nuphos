@@ -381,7 +381,7 @@ describe('nuphos_ask model and effort', () => {
 
     expect(result.isError).toBe(true)
     expect(result.content[0]).toMatchObject({
-      text: 'model "gpt-9" is not offered by this agent. Choose one of: gpt-5, gpt-5-mini.',
+      text: 'model "gpt-9" is not offered by this agent. Choose one of: gpt-5 (GPT-5), gpt-5-mini (GPT-5 mini).',
     })
     expect(claims).toEqual([])
     expect(runs).toEqual([])
