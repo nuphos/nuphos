@@ -30,6 +30,20 @@ const computer = (local: Partial<NonNullable<RuntimeInstance['local']>> = {}): R
 const presence = (runtime: Parameters<typeof botPresence>[0]['runtime'], busy = false) =>
   botPresence({ ownerRemoved: false, runtime, busy })
 
+describe('a Bot whose queue a usage limit holds', () => {
+  const held = (usageHold: { until?: string } | undefined, runtime = { instance: cloud }) =>
+    botPresence({ ownerRemoved: false, runtime, busy: false, usageHold })
+
+  test('is out of usage, with the reset when the refusal gave one, even on a runtime whose quota is never read', () => {
+    expect(held({})).toEqual({ state: 'offline', reason: 'usage_limit' })
+    expect(held({ until: '2999-01-01T00:00:00.000Z' })).toEqual({
+      state: 'offline',
+      reason: 'usage_limit',
+      resetsAt: '2999-01-01T00:00:00.000Z',
+    })
+  })
+})
+
 describe('a Bot that can reply', () => {
   test('is online, and busy while a turn of its runs', () => {
     expect(presence({ instance: computer() })).toEqual({ state: 'online' })

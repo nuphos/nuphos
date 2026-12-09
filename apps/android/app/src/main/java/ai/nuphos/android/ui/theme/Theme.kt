@@ -15,7 +15,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-val LocalChatCanvas = staticCompositionLocalOf { SurfaceLight }
+val LocalChatCanvas = staticCompositionLocalOf { ChatCanvasLight }
+/** iOS `Theme.attention`: what waits on the reader, as a Bot's Task that needs input. */
+val LocalAttention = staticCompositionLocalOf { AttentionLight }
 
 val LocalAvatarForeground = androidx.compose.runtime.staticCompositionLocalOf { Color.White }
 /** iOS `Theme.muted`: secondary words and marks, a step softer than `Theme.body` (the scheme's secondary). */
@@ -124,7 +126,8 @@ fun NuphosTheme(
         typography = NuphosTypography,
         shapes = NuphosShapes,
         content = { CompositionLocalProvider(
-            LocalChatCanvas provides if (darkTheme) CanvasDark else SurfaceLight,
+            LocalAttention provides if (darkTheme) AttentionDark else AttentionLight,
+            LocalChatCanvas provides if (darkTheme) ChatCanvasDark else ChatCanvasLight,
             LocalAvatarGradient provides if (darkTheme) AvatarGradientDark else AvatarGradientLight,
             LocalAvatarForeground provides if (darkTheme) Color(0xFF1C1A17) else Color.White,
             LocalMuted provides if (darkTheme) MutedDark else MutedLight,

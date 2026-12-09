@@ -63,16 +63,16 @@ struct ChannelView: View {
         return bot
     }
 
-    /// What the Bot's Tasks are doing, under its name: those the viewer can see.
-    /// An offline Bot says so first: nothing it runs moves until it is back.
-    private var state: (text: String, waiting: Bool)? {
+    /// Under the Bot's name only when it cannot answer yet: its computer is
+    /// starting, paused or offline. Otherwise the name stands alone.
+    private var state: String? {
         guard let bot = channel.botId else { return nil }
-        if channel.wakingPostId != nil { return (String(localized: "Starting computer…"), true) }
-        if pausedBox != nil { return (String(localized: "Paused"), true) }
+        if channel.wakingPostId != nil { return String(localized: "Starting computer…") }
+        if pausedBox != nil { return String(localized: "Paused") }
         if let presence = channel.agents.first(where: { $0.sessionId == bot })?.presence, presence.state == "offline" {
-            return (presence.tag.word, true)
+            return presence.tag.word
         }
-        return store.stateLine(under: bot, team: channel.teamId)
+        return nil
     }
 
     @State private var membersOpen = false
@@ -300,9 +300,9 @@ struct ChannelView: View {
                         .foregroundStyle(Theme.heading)
                         .lineLimit(1)
                     if let state {
-                        Text(state.text)
+                        Text(state)
                             .font(.caption2)
-                            .foregroundStyle(state.waiting ? Theme.attention : Theme.muted)
+                            .foregroundStyle(Theme.attention)
                             .lineLimit(1)
                     }
                 }
@@ -394,10 +394,13 @@ struct ChannelView: View {
                 text: $draft,
                 canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
                 editRequest: $channel.unsent,
-                // As in a Task: `@` offers the viewer's other Bots and tasks, as their links.
+                // `@` offers the chat's own agents, by name, then the viewer's other Bots and tasks, as their links.
                 mentions: MentionSource(
                     teamId: channel.teamId,
-                    sessions: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
+                    sessions: SessionMention.offered(channel.agents,
+                                                     then: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
+                                                     excluding: channel.botId),
+                    chatAgentIds: Set(channel.agents.map(\.sessionId)),
                     refresh: { await store.loadMentionableSessions(teamId: channel.teamId) }
                 ),
                 voiceTeamId: channel.teamId,

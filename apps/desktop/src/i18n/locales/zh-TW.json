@@ -5695,6 +5695,7 @@
   "Your email domain, taken from your account.": "你的電子郵件網域，取自你的帳號。",
   "Your first Bot’s face": "你的第一個 Bot 的臉",
   "Your first device is trusted as soon as you add it.": "第一台裝置加入後就會直接受信任。",
+  "Your free Box was shut down because it went unused for several days.": "你的免費 Box 因連續多天未使用而被關閉。",
   "Your gateway or a compatible API. https://, or http:// to this computer.": "你的 gateway 或相容的 API。https://，或連到這台電腦的 http://。",
   "Your identity in the archive": "你在封存檔中的身分",
   "Your keys and clicks go to {computer}. Choose I’m done to hand it back to {bot}.": "你的按鍵和點擊會送到 {computer}。選「我完成了」即可交還給 {bot}。",

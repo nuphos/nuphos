@@ -22,6 +22,9 @@ internal class ServerQueueStore(
         private set
     var busy by mutableStateOf(emptySet<String>())
         private set
+    /** The messages being sent into the running turn, as iOS `steeringQueued`: their rows show progress. */
+    var steering by mutableStateOf(emptySet<String>())
+        private set
     var error by mutableStateOf<String?>(null)
         private set
     var recoveredText by mutableStateOf<AgentChatApi.QueueRecall?>(null)
@@ -35,7 +38,7 @@ internal class ServerQueueStore(
     private var revision = 0L
     private var reading = false
 
-    fun invalidate() { revision++; items = emptyList(); held = null; busy = emptySet(); error = null; recoveredText = null; reading = false }
+    fun invalidate() { revision++; items = emptyList(); held = null; busy = emptySet(); steering = emptySet(); error = null; recoveredText = null; reading = false }
 
     suspend fun refresh() {
         if (!current() || reading || busy.isNotEmpty()) return
@@ -80,12 +83,13 @@ internal class ServerQueueStore(
         val epoch = ++revision
         reading = false
         busy = busy + id
+        steering = steering + id
         try {
             steer(item)
             if (current() && epoch == revision) { items = items.filterNot { it.id == id }; error = null }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) {
             if (current() && epoch == revision) error = "Could not confirm steering. Refresh the queue before trying again."
-        } finally { if (epoch == revision) busy = busy - id }
+        } finally { if (epoch == revision) { busy = busy - id; steering = steering - id } }
     }
 }

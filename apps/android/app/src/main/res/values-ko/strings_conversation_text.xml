@@ -1,5 +1,4 @@
 <resources>
-    <string name="convtext_downloads_refresh_failed">에이전트 파일을 새로 고칠 수 없습니다.</string>
     <string name="convtext_attachment_access_unavailable">첨부 파일에 접근할 수 없습니다</string>
     <string name="convtext_move_wait">전송 중인 메시지나 업로드가 끝난 후 런타임을 전환하세요.</string>
     <string name="convtext_move_choose_runtime">사용 가능한 런타임을 선택하세요.</string>
@@ -54,7 +53,7 @@
     <string name="convtext_conflict_not_resumable">이전 응답을 더 이상 재개할 수 없습니다.</string>
     <string name="convtext_conflict_stream">해당 스트림은 다른 작업에 속합니다.</string>
     <string name="convtext_conflict_busy">이 작업은 다른 응답을 처리하는 중입니다.</string>
-    <string name="convtext_runtime_signed_out">이 런타임은 로그아웃되었습니다. 런타임이 실행되는 컴퓨터의 Nuphos에서 로그인하거나 다른 런타임으로 전환하세요.</string>
+    <string name="convtext_runtime_signed_out">이 런타임은 로그아웃되었습니다. 런타임 페이지에서 로그인하거나 다른 런타임으로 전환하세요.</string>
     <string name="convtext_runtime_disabled">이 작업의 런타임이 비활성화되었습니다. 계속하려면 다른 런타임으로 전환하세요.</string>
     <string name="convtext_runtime_not_found">이 런타임은 더 이상 이 팀에서 사용할 수 없습니다. 계속하려면 다른 런타임으로 전환하세요.</string>
     <string name="convtext_runtime_offline">이 런타임을 실행하는 컴퓨터가 오프라인입니다. 해당 컴퓨터에서 Nuphos를 열거나 다른 런타임으로 전환하세요.</string>

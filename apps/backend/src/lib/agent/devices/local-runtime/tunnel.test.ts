@@ -741,7 +741,7 @@ test('a model catalog over its bounds costs the catalog, never the presence', as
     { send: () => {}, close: () => {} },
     { bus: createLocalTunnelBus(), presence, isMember: async () => true },
   )
-  const models = Array.from({ length: 201 }, (_, i) => ({ id: `m${i}`, name: `M${i}` }))
+  const models = Array.from({ length: 501 }, (_, i) => ({ id: `m${i}`, name: `M${i}` }))
 
   tunnels.push(tunnel)
   tunnel.receive(

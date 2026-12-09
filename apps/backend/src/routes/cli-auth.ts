@@ -129,7 +129,7 @@ export function createCliAuthRoutes(quota: Quota = redisQuota) {
 
   const mintFields = z.object({
     ...agentFields,
-    // A Bot of the caller's in that team: the token then speaks as it, in its channels only.
+    // A Bot of the caller's in that team: the token then speaks as it, in its channels and its Tasks over MCP, until it is archived.
     botSessionId: z.string().min(1).max(100).optional(),
   })
 

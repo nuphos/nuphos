@@ -78,15 +78,7 @@
     <string name="chat_video_ready">재생 준비 완료</string>
     <string name="chat_video_loading">동영상 불러오는 중</string>
     <string name="chat_video_load_failed">동영상을 불러오지 못했습니다. 다시 시도하세요.</string>
-    <string name="chat_resources_loading">연결된 리소스 불러오는 중</string>
-    <string name="chat_resources_unavailable">연결된 리소스를 사용할 수 없음</string>
     <string name="chat_retry">다시 시도</string>
-    <string name="chat_resources_refresh">연결된 리소스 새로고침</string>
-    <string name="chat_resource_open_failed">이 링크를 열 수 없습니다.</string>
-    <string name="chat_resource_description_link_unavailable">%1$s, %2$s, %3$s, 링크를 사용할 수 없음</string>
-    <string name="chat_resource_link_unavailable">링크를 사용할 수 없음</string>
-    <string name="chat_resources_hide_finished">%1$s, 완료된 링크 숨기기</string>
-    <string name="chat_resources_show_finished">%1$s, 완료된 링크 표시</string>
     <string name="chat_share_clip_label">작업 링크</string>
     <string name="chat_share_task">작업 공유</string>
     <string name="chat_share_copied">복사됨</string>
@@ -122,7 +114,6 @@
     <string name="chat_show_task_triggers">작업 트리거 표시</string>
     <string name="chat_runtime_description">런타임: %1$s</string>
     <string name="chat_back">뒤로</string>
-    <string name="chat_retry_files">파일 다시 불러오기</string>
     <string name="chat_delivery_check_needed">다시 보내기 전에 메시지 전송 여부를 확인해야 합니다.</string>
     <string name="chat_check_delivery">전송 확인</string>
     <string name="chat_steering_rejected">방향 전환이 거부되었습니다. 보내지 않은 텍스트는 유지됩니다.</string>
@@ -140,7 +131,6 @@
     <string name="chat_upload_cancel">업로드 취소</string>
     <string name="chat_upload_retry">첨부 파일 메시지 다시 시도</string>
     <string name="chat_upload_remove">첨부 파일 메시지 제거</string>
-    <string name="chat_read_only_task">읽기 전용 작업</string>
     <string name="chat_computers_and_runtimes">컴퓨터 및 런타임</string>
     <string name="chat_agent_fallback_title">작업</string>
     <string name="chat_memory_updated">메모리 업데이트됨</string>
@@ -163,6 +153,7 @@
     <string name="chat_tool_auto_rule">규칙에 따라 자동 승인됨: %1$s</string>
     <string name="chat_tool_auto_judge">자동 승인됨: %1$s</string>
     <string name="chat_tool_judged_safe">안전하다고 판단됨</string>
+    <string name="chat_load_failed_title">이 태스크를 불러올 수 없습니다</string>
     <string name="chat_show_less">간략히 보기</string>
     <string name="chat_show_more">더 보기</string>
     <string name="chat_collapse">접기</string>
@@ -208,7 +199,9 @@
     <string name="chat_summary_close_question">질문 닫기</string>
     <string name="chat_summary_needs_input">입력이 필요합니다</string>
     <string name="chat_summary_no_questions">답변을 기다리는 질문이 없습니다.</string>
-    <string name="chat_summary_background">Background work</string>
+    <string name="chat_summary_background">백그라운드 작업</string>
+    <string name="chat_summary_empty_title">아직 항목 없음</string>
+    <string name="chat_summary_empty_body">작업이 진행되면 이 작업의 질문, 변경 사항, 하위 작업과 파일이 여기에 표시됩니다.</string>
     <string name="chat_summary_command">명령</string>
     <string name="chat_summary_running">실행 중</string>
     <string name="chat_summary_open">작업 요약</string>

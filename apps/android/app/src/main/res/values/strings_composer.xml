@@ -26,6 +26,8 @@
     <string name="composer_credentials_count">Credentials · %1$d</string>
     <string name="composer_computers_count">Computers · %1$d</string>
     <string name="composer_queue_a_message">Queue a message</string>
+    <string name="composer_send_a_message">Send a message</string>
+    <string name="composer_send_a_message_hint">Send a message…</string>
     <string name="composer_ask_nuphos">Ask Nuphos anything</string>
     <string name="composer_remove_attachment_failed">Could not remove this saved attachment. Check storage and try again.</string>
     <string name="composer_photos">Photos</string>
@@ -34,6 +36,7 @@
     <string name="composer_paste_failed">Could not paste this item. Try choosing it from Files.</string>
     <string name="composer_runtime_usage">Runtime usage</string>
     <string name="composer_queue_message">Queue message</string>
+    <string name="composer_send_to_current_reply">Send to the current reply</string>
     <string name="composer_remove">Remove</string>
     <string name="composer_content_only">Only content-provider attachments are supported.</string>
     <string name="composer_open_file_failed">Could not open the selected file.</string>
@@ -87,7 +90,7 @@
     <string name="composer_cancel_share">Cancel share</string>
 
     <!-- ServerQueuedMessages -->
-    <string name="composer_queued_messages">Queued messages</string>
+    <string name="composer_queued_messages">Queued messages · run after the turn ahead</string>
     <string name="composer_queue_usage_held">Out of usage. These run when usage resets.</string>
     <string name="composer_queue_usage_held_days">Out of usage. These run when usage resets in %1$dd %2$dh.</string>
     <string name="composer_queue_usage_held_hours">Out of usage. These run when usage resets in %1$dh %2$dm.</string>
@@ -96,8 +99,10 @@
     <string name="composer_taken_back">Taken back. Restore this text before leaving the task.</string>
     <string name="composer_queued_attachment">Queued attachment</string>
     <string name="composer_restore_draft">Restore draft</string>
-    <string name="composer_edit">Edit</string>
-    <string name="composer_send_into_turn">Send into turn</string>
+    <string name="composer_queued_message_row">Queued message %1$d: %2$s</string>
+    <string name="composer_edit_in_composer">Edit in the composer</string>
+    <string name="composer_take_back">Take back</string>
+    <string name="composer_send_into_turn">Send into the running turn</string>
 
     <!-- SecretCard -->
     <string name="composer_secret_saved">%1$s saved on the task\'s runtime.</string>

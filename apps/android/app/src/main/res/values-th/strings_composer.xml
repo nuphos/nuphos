@@ -25,6 +25,8 @@
     <string name="composer_credentials_count">ข้อมูลรับรอง · %1$d</string>
     <string name="composer_computers_count">คอมพิวเตอร์ · %1$d</string>
     <string name="composer_queue_a_message">เพิ่มข้อความเข้าคิว</string>
+    <string name="composer_send_a_message">ส่งข้อความ</string>
+    <string name="composer_send_a_message_hint">ส่งข้อความ…</string>
     <string name="composer_ask_nuphos">ถาม Nuphos ได้ทุกเรื่อง</string>
     <string name="composer_remove_attachment_failed">นำไฟล์แนบที่บันทึกไว้นี้ออกไม่ได้ โปรดตรวจสอบพื้นที่เก็บข้อมูลแล้วลองอีกครั้ง</string>
     <string name="composer_photos">รูปภาพ</string>
@@ -33,6 +35,7 @@
     <string name="composer_paste_failed">วางรายการนี้ไม่ได้ ลองเลือกจากไฟล์แทน</string>
     <string name="composer_runtime_usage">การใช้งานรันไทม์</string>
     <string name="composer_queue_message">เพิ่มข้อความเข้าคิว</string>
+    <string name="composer_send_to_current_reply">ส่งไปยังคำตอบปัจจุบัน</string>
     <string name="composer_remove">นำออก</string>
     <string name="composer_content_only">รองรับเฉพาะไฟล์แนบจากผู้ให้บริการเนื้อหา</string>
     <string name="composer_open_file_failed">เปิดไฟล์ที่เลือกไม่ได้</string>
@@ -76,7 +79,7 @@
     <string name="composer_preparing_share">กำลังเตรียมเนื้อหาที่แชร์…</string>
     <string name="composer_opening_draft">กำลังเปิดฉบับร่างใหม่ของคุณ ยังไม่มีการส่งสิ่งใด</string>
     <string name="composer_cancel_share">ยกเลิกการแชร์</string>
-    <string name="composer_queued_messages">ข้อความในคิว</string>
+    <string name="composer_queued_messages">ข้อความในคิว · ทำงานหลังรอบก่อนหน้า</string>
     <string name="composer_queue_usage_held">ใช้งานครบโควตา ข้อความเหล่านี้จะทำงานเมื่อโควตารีเซ็ต</string>
     <string name="composer_queue_usage_held_days">ใช้งานครบโควตา ข้อความเหล่านี้จะทำงานเมื่อโควตารีเซ็ตในอีก %1$d วัน %2$d ชม.</string>
     <string name="composer_queue_usage_held_hours">ใช้งานครบโควตา ข้อความเหล่านี้จะทำงานเมื่อโควตารีเซ็ตในอีก %1$d ชม. %2$d นาที</string>
@@ -85,7 +88,9 @@
     <string name="composer_taken_back">นำกลับมาแล้ว โปรดกู้คืนข้อความนี้ก่อนออกจากงาน</string>
     <string name="composer_queued_attachment">ไฟล์แนบในคิว</string>
     <string name="composer_restore_draft">กู้คืนฉบับร่าง</string>
-    <string name="composer_edit">แก้ไข</string>
+    <string name="composer_queued_message_row">ข้อความในคิว %1$d: %2$s</string>
+    <string name="composer_edit_in_composer">แก้ไขในช่องเขียนข้อความ</string>
+    <string name="composer_take_back">ดึงกลับ</string>
     <string name="composer_send_into_turn">ส่งเข้าไปในรอบที่กำลังทำงาน</string>
     <string name="composer_secret_saved">บันทึก %1$s ไว้บนรันไทม์ของงานแล้ว</string>
     <string name="composer_secret_closed">คำขอ %1$s ปิดแล้ว ให้เอเจนต์ขออีกครั้ง</string>

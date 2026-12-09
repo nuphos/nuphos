@@ -106,7 +106,7 @@ async function oidcProvider(configured = ISSUER, advertised = configured) {
   const mint = (audience = 'client') =>
     new SignJWT({ nonce: 'nonce', email: 'p@example.com', email_verified: true })
       .setProtectedHeader({ alg: 'ES384', kid: 'oidc-test' })
-      .setIssuer(configured)
+      .setIssuer(advertised)
       .setAudience(audience)
       .setSubject('logto-user')
       .setIssuedAt()
@@ -163,4 +163,15 @@ test('oidc: discovers endpoints and verifies an ES384 ID token', async () => {
 test('oidc: refuses a discovery document for another issuer', async () => {
   await oidcProvider('https://other.example.test/oidc', 'https://attacker.invalid')
   await expect(providerSettings('oidc')).rejects.toThrow('discovery failed')
+})
+
+test('oidc: signs in with an issuer the provider advertises with a trailing slash', async () => {
+  // Authentik advertises ".../application/o/<slug>/" and signs the same into `iss`,
+  // while OIDC_ISSUER has lost the slash by then.
+  const issuer = 'https://sso.example.test/application/o/nuphos'
+
+  await oidcProvider(issuer, `${issuer}/`)
+
+  expect((await providerSettings('oidc')).authorize).toBe(`${issuer}/auth`)
+  expect((await exchangeSocialCode('oidc', 'code', 'nonce')).sub).toBe('logto-user')
 })
