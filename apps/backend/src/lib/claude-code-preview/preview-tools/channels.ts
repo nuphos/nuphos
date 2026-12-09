@@ -196,7 +196,9 @@ export function channelToolModule(): PreviewToolModule {
           'earlier posts, such as after your context was compacted, pass before (a message ' +
           'index; omit for the newest) and/or limit: history is read newest-last, includes ' +
           'your own posts, leaves your place alone, and more=true means older posts remain (the next ' +
-          "before is the first message's index).",
+          "before is the first message's index). Files posted with a message are placed on this " +
+          'runtime whenever its post is returned, so to get them for an earlier post pass before ' +
+          'set to its index + 1 and limit 1.',
         inputSchema: toolInputJsonSchema(read),
       },
       {
