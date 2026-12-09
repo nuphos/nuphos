@@ -98,7 +98,14 @@ export function PiIcon(props: SVGProps<SVGSVGElement>) {
 
 export function CustomAgentIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+      {...props}
+    >
       <path d="M3 4.5 6.5 8 3 11.5M8 12h5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )

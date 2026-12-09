@@ -27,3 +27,6 @@ export const WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS: readonly LocalAgentProvi
   'codebuddy',
   'custom',
 ]
+
+/** This computer's custom ACP program: an absolute path, its arguments and its env. */
+export type CustomAgentInput = { command: string; args: string[]; env: Record<string, string> }

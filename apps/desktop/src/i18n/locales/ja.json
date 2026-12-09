@@ -3343,7 +3343,7 @@
   "Nuphos refused {skills}; they stay on this computer.": "Nuphos が {skills} を受け付けなかったため、これらはこのコンピュータに残っています。",
   "Nuphos requests only the access you choose below. You pick which projects to share on PostHog's consent screen.": "Nuphos は下で選択したアクセスのみを要求します。共有するプロジェクトは PostHog の同意画面で選択します。",
   "Nuphos runs it for you, with Claude Code, Codex, OpenCode and more.": "Nuphos があなたのために実行します。Claude Code、Codex、OpenCode などを搭載しています。",
-  "Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio and already be signed in.": "タスクが使うたびに、Nuphos はこのプログラムをあなたとしてこのコンピューターで実行します。信頼できるプログラムだけを設定してください。stdio 上で ACP を話し、サインイン済みである必要があります。",
+  "Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio. It starts with an empty home folder, so pass any key it needs as an environment variable.": "タスクが使うたびに、Nuphos はこのプログラムをあなたとしてこのコンピューターで実行します。信頼できるプログラムだけを設定してください。stdio 上で ACP を話す必要があります。空のホームフォルダーで起動するため、必要なキーは環境変数で渡してください。",
   "Nuphos sends a POST with a JSON body to this URL when a chosen event happens.": "選択したイベントが発生すると、Nuphos はこの URL に JSON 本文付きの POST を送信します。",
   "Nuphos validates the token against this instance and stores it encrypted on the server. Source code is not uploaded by this connector.": "Nuphos はこのインスタンスでトークンを検証し、サーバーに暗号化して保存します。このコネクタがソースコードをアップロードすることはありません。",
   "Nuphos was started there. Its log is ~/.nuphos-agent.log on that machine.": "Nuphos はそのマシンで起動しました。ログはそのマシンの ~/.nuphos-agent.log です。",

@@ -2,7 +2,7 @@
 // it as given and signs nothing in for it. It is saved in a file only the owner can read, beside
 // custom-providers.json and never in the agent's own home; nothing of it comes from the team.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { executable } from './agent-cli-apps.ts'
@@ -42,7 +42,8 @@ export function readCustomAgent(dir: string): CustomAgent | null {
 
 /** Saves the agent, or with null removes it. The file holds the owner's env, so it is 0600. */
 export function saveCustomAgent(dir: string, value: unknown): void {
-  const agent = value === null ? null : parseCustomAgent(value)
+  if (value === null) return rmSync(path.join(dir, FILE), { force: true })
+  const agent = parseCustomAgent(value)
 
   mkdirSync(dir, { recursive: true })
   writeFileSync(path.join(dir, FILE), JSON.stringify(agent), { mode: 0o600 })
@@ -85,4 +86,3 @@ export function withCustomAgentLaunch(process: RuntimeProcess): RuntimeProcess {
     },
   }
 }
-

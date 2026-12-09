@@ -32,8 +32,9 @@ export const deviceApi = {
     instanceId?: string,
   ) => ipcRenderer.invoke('localRuntime:setCustomProvider', provider, value, instanceId),
   /** Only this computer's owner sets it; it runs a program on this computer as the owner. */
-  localRuntimeSetCustomAgent: (value: { command: string; args: string[]; env: Record<string, string> } | null) =>
-    ipcRenderer.invoke('localRuntime:setCustomAgent', value),
+  localRuntimeSetCustomAgent: (
+    value: { command: string; args: string[]; env: Record<string, string> } | null,
+  ) => ipcRenderer.invoke('localRuntime:setCustomAgent', value),
   localRuntimeCheckCustomProvider: (
     provider: 'claude-code' | 'codex' | 'opencode',
     value: { baseUrl: string; apiKey?: string; models: string[]; type?: 'azure' },

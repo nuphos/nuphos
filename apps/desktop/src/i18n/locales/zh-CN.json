@@ -3343,7 +3343,7 @@
   "Nuphos refused {skills}; they stay on this computer.": "Nuphos 未接受 {skills}，它们仍保留在此电脑上。",
   "Nuphos requests only the access you choose below. You pick which projects to share on PostHog's consent screen.": "Nuphos 只会请求你在下方选择的访问权限。你可以在 PostHog 的授权页面上选择要共享的项目。",
   "Nuphos runs it for you, with Claude Code, Codex, OpenCode and more.": "由 Nuphos 为你运行，内置 Claude Code、Codex、OpenCode 等。",
-  "Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio and already be signed in.": "每当有任务使用它时，Nuphos 会以你的身份在这台电脑上运行这个程序。请只设置你信任的程序。它必须通过 stdio 使用 ACP，且已登录完成。",
+  "Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio. It starts with an empty home folder, so pass any key it needs as an environment variable.": "每当有任务使用它时，Nuphos 会以你的身份在这台电脑上运行这个程序。请只设置你信任的程序。它必须通过 stdio 使用 ACP。它启动时主目录是空的，因此请将它需要的密钥以环境变量传入。",
   "Nuphos sends a POST with a JSON body to this URL when a chosen event happens.": "所选事件发生时，Nuphos 会向此 URL 发送带 JSON 正文的 POST 请求。",
   "Nuphos validates the token against this instance and stores it encrypted on the server. Source code is not uploaded by this connector.": "Nuphos 会向此实例校验令牌，并加密存储在服务器上。此连接器不会上传源代码。",
   "Nuphos was started there. Its log is ~/.nuphos-agent.log on that machine.": "Nuphos 已在该机器上启动，日志位于该机器的 ~/.nuphos-agent.log。",

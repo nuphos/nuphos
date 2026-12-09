@@ -77,7 +77,7 @@ export function CustomAgentSettings() {
         <div className="text-[13px] text-main">{t('Custom runtime')}</div>
         <p className="text-[12px] text-tertiary">
           {t(
-            'Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio and already be signed in.',
+            'Nuphos runs this program on this computer as you, whenever a task uses it. Set only a program you trust. It must speak ACP over stdio. It starts with an empty home folder, so pass any key it needs as an environment variable.',
           )}
         </p>
         <label className="block space-y-1 text-[12px] text-secondary">

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -24,7 +24,10 @@ test('a custom agent needs an absolute command, string arguments and named env',
   assert.deepEqual(parseCustomAgent({ command: program }), { command: program, args: [], env: {} })
   assert.throws(() => parseCustomAgent({ command: 'my-agent' }), /absolute path/)
   assert.throws(() => parseCustomAgent({ command: program, args: [1] }), /Arguments/)
-  assert.throws(() => parseCustomAgent({ command: program, env: { 'BAD NAME': 'x' } }), /Environment/)
+  assert.throws(
+    () => parseCustomAgent({ command: program, env: { 'BAD NAME': 'x' } }),
+    /Environment/,
+  )
 })
 
 test('saving keeps the owner’s env in a file only the owner can read, and null removes it', () => {
@@ -37,6 +40,7 @@ test('saving keeps the owner’s env in a file only the owner can read, and null
     assert.equal(statSync(path.join(home, 'custom-agent.json')).mode & 0o077, 0)
   saveCustomAgent(home, null)
   assert.equal(readCustomAgent(home), null)
+  assert.equal(existsSync(path.join(home, 'custom-agent.json')), false)
   assert.throws(() => saveCustomAgent(home, { command: 'relative' }), /absolute path/)
 })
 

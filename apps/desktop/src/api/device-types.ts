@@ -1,7 +1,6 @@
 import type { BoxStatus } from './box-types.ts'
-import type { LocalAgentProvider } from './local-agent-providers.ts'
-
-export type { LocalAgentProvider }
+import type { CustomAgentInput, LocalAgentProvider } from './local-agent-providers.ts'
+export type { CustomAgentInput, LocalAgentProvider }
 
 export type DeviceIdentity = {
   deviceId: string
@@ -131,8 +130,6 @@ export type CustomProviderAgent = CliLoginProvider | 'opencode'
 /** `azure`: an Azure OpenAI resource at `https://<resource>.openai.azure.com`; OpenCode only. */
 export type CustomProviderSaved = { baseUrl: string; models: string[]; type?: 'azure' }
 /** What Save and Test connection send; no key keeps the stored one. */
-/** This computer's custom ACP agent: an absolute program path, its arguments and its env. */
-export type CustomAgentInput = { command: string; args: string[]; env: Record<string, string> }
 export type CustomProviderInput = CustomProviderSaved & { apiKey?: string }
 
 /** One test request to a custom provider (custom-provider.ts in the main process). */

@@ -234,7 +234,7 @@ test('cursor runs `cursor-agent acp` with its file login shared from the runtime
   })
 })
 
-test('custom runs the owner\'s program with its arguments, and the instructions lead the first prompt', async () => {
+test("custom runs the owner's program with its arguments, and the instructions lead the first prompt", async () => {
   const runtimeEnv = {
     NUPHOS_AGENT_EXECUTABLE: '/opt/my-agent/bin/agent',
     NUPHOS_AGENT_ARGS: JSON.stringify(['--acp', '--profile', 'work space']),
