@@ -345,6 +345,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     const desktop = await addVaultDevice(bob, 'Mac (Desktop)', KEY)
 
     await linkVaultDevice(bob, desktop.id, mac.deviceId)
+    // The owner's own Desktop is not a computer to share with: phones still wrap keys for it.
+    expect((await listVaultDevices(bob))[0]).toMatchObject({ id: desktop.id, computer: false })
     await put(bob, 'token', 'bob', keysFor(desktop.id))
     // Alice adds Bob's computer: what Bob approved for it is the key she gets.
     const laptop = await addVaultDevice(alice, 'laptop', KEY)
