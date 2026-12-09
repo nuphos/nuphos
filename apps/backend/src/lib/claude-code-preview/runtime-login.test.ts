@@ -573,6 +573,10 @@ test("a computer's agent is reset before it signs in; an older host signs in as 
       by: { actorId: 'lead', teamId: 'team' },
     },
   ])
+  // Antigravity's file token is reset like any other default agent.
+  await start(done.reset, 'local_host_box_antigravity')
+  expect(done.asked.at(-1)?.agent).toEqual({ provider: 'antigravity' })
+  done.asked.pop()
   // Queued for a host too old to reset now: it signs in over what it holds.
   await start(resetter({ state: 'queued', why: 'unsupported' }).reset)
   // A team's own agent has no computer to reset.
@@ -588,14 +592,6 @@ test("a person's own computer's default agent signs in without a reset; its adde
   // Its host never resets the person's own CLI login, and would refuse, failing the sign-in.
   await resetBeforeSignIn('team', 'local_host_mac_opencode', 'lead', done.reset, notABox)
   await resetBeforeSignIn('team', 'local_host_mac_grok', 'lead', done.reset, notABox)
-  // Nor a Box's Antigravity, whose sign-in is the OS keyring.
-  await resetBeforeSignIn(
-    'team',
-    'local_host_box_antigravity',
-    'lead',
-    done.reset,
-    async () => true,
-  )
   expect(done.asked).toEqual([])
   await resetBeforeSignIn(
     'team',

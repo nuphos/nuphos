@@ -1,1 +1,1 @@
-New: a Bot's nuphos-visualize charts and diagrams draw right in the chat. Also: saving a photo or video from the viewer tells you it worked; a used-up plan window shows "Limit reached" on a runtime's details; the attachment size limit is named in MiB; a chat's list keeps loading while the chat opens; the Runtimes page has its French title and wording.
+Fix: a question's title now shows in full instead of being cut to one line, the Bot details page matches Desktop, and adjacent pinned Bot bubbles stay above their own faces.

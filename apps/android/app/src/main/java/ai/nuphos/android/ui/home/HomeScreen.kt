@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Forum
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -328,8 +331,7 @@ fun HomeRoute(
                             else if (!fresh && agentStore.channel(id) != null)
                                 ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
                                     onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
-                                    onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
-                                onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } })
+                                    onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } })
                             else ConversationScreen(sessionId = id, fresh = fresh, onBack = { nav.popBackStack() }, nav = nav,
                                 newChat = wide)
                         }
@@ -339,7 +341,6 @@ fun HomeRoute(
                             else ai.nuphos.android.ui.chats.ChannelScreen(sessionId = id, onBack = { nav.popBackStack() },
                                 onLink = ai.nuphos.android.ui.chat.rememberLinkHandler(nav),
                                 onOpenTask = { bot -> nav.navigate("conversation/${android.net.Uri.encode(bot)}") { launchSingleTop = true } },
-                                onOpenConnectors = { nav.navigate("dock-connectors") { launchSingleTop = true } },
                                 onboarding = firstBotChat?.takeIf { it.sessionId == id })
                         }
                         composable("dock-connectors") {
@@ -395,6 +396,16 @@ fun HomeScreen(
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)
     val unavailablePage = HomePage.unavailableRoute(page)
+    // The Inbox's open question, told by its page, so the Home bar steps aside for the detail's own.
+    var inboxDetail by remember { mutableStateOf(false) }
+    // As iOS `HomeView`: a conversation opened from the Inbox (a tapped push, or the detail's arrow) leaves the Inbox
+    // for Bots, or Tasks, under it, so Back lands on a list and the question is closed.
+    val openedId = nav.currentBackStackEntryAsState().value?.arguments?.getString("id")
+    LaunchedEffect(openedId) {
+        if (openedId != null && HomePage.fromRoute(page) == HomePage.Inbox) {
+            page = (if (store.channel(openedId) != null) HomePage.Chats else HomePage.Agent).route
+        }
+    }
     val context = LocalContext.current
     var showProfile by remember { mutableStateOf(TwoFactorResume.pending(context)) }
     var showSetup by remember { mutableStateOf(false) }
@@ -509,7 +520,8 @@ fun HomeScreen(
             }
         },
         topBar = {
-            TopAppBar(
+            // The Inbox's question is a page of its own, with its own bar, as iOS pushes it over this one.
+            if (!(current == HomePage.Inbox && inboxDetail)) TopAppBar(
                 title = {
                     if (store.teams.isNotEmpty()) {
                         TextButton(
@@ -592,7 +604,12 @@ fun HomeScreen(
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
-            if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
+            if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded && current == HomePage.Inbox) {
+                // As iOS's Inbox: its own setup page, not the shared prompt.
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    ai.nuphos.android.ui.inbox.InboxNoTeam(onSetup = { showSetup = true })
+                }
+            } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
                 Column(Modifier.fillMaxWidth().weight(1f).padding(20.dp), verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.shell_choose_workspace))
@@ -615,7 +632,7 @@ fun HomeScreen(
                         val team = store.selectedTeam?.id
                         ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
                             AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                        })
+                        }, onDetail = { inboxDetail = it })
                     }
 
                 }
@@ -627,7 +644,6 @@ fun HomeScreen(
         WorkspacePickerContent(
             teams = store.teams,
             selectedId = store.selectedTeam?.id,
-            onBack = back,
             onSelect = { team ->
                 setup.close()
                 showSetup = false
@@ -651,7 +667,10 @@ fun HomeScreen(
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav) { showNewTask = false }
     if (showWorkspacePicker) {
-        ModalBottomSheet(onDismissRequest = { showWorkspacePicker = false }) {
+        // iOS's `.presentationDragIndicator(.visible)`: a 36 by 5 grabber, its middle 7dp under the sheet's edge.
+        ModalBottomSheet(onDismissRequest = { showWorkspacePicker = false }, dragHandle = {
+            Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
+        }) {
             workspacePicker { showWorkspacePicker = false }
         }
     }

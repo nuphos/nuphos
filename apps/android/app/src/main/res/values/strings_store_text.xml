@@ -28,7 +28,6 @@
     <string name="storetext_runtime_selected">Runtime selected for new tasks. Registration does not confirm provider readiness.</string>
     <string name="storetext_runtime_signin_maybe_started">Sign-in may have started. Read its saved status before restarting.</string>
     <string name="storetext_runtime_signin_other_saved">A different sign-in is saved. This attempt cannot submit or cancel it.</string>
-    <string name="storetext_runtime_signin_connected">Provider sign-in connected. Refreshing saved runtime registration; readiness is not confirmed.</string>
     <string name="storetext_runtime_signin_invalid_answer">Enter a valid answer for the current sign-in step.</string>
     <string name="storetext_runtime_signin_other_ignored">A different sign-in response was ignored.</string>
     <string name="storetext_runtime_signin_cancelled">Sign-in cancelled. The registered runtime remains saved.</string>

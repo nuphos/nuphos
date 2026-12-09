@@ -26,7 +26,6 @@
     <string name="storetext_runtime_selected">เลือกรันไทม์สำหรับงานใหม่แล้ว การลงทะเบียนไม่ได้ยืนยันว่าผู้ให้บริการพร้อมใช้งาน</string>
     <string name="storetext_runtime_signin_maybe_started">การลงชื่อเข้าใช้อาจเริ่มแล้ว อ่านสถานะที่บันทึกไว้ก่อนเริ่มใหม่</string>
     <string name="storetext_runtime_signin_other_saved">มีการลงชื่อเข้าใช้อื่นบันทึกไว้ ความพยายามนี้ไม่สามารถส่งหรือยกเลิกได้</string>
-    <string name="storetext_runtime_signin_connected">ลงชื่อเข้าใช้ผู้ให้บริการเชื่อมต่อแล้ว กำลังรีเฟรชการลงทะเบียนรันไทม์ที่บันทึกไว้ ยังไม่ยืนยันความพร้อม</string>
     <string name="storetext_runtime_signin_invalid_answer">ป้อนคำตอบที่ถูกต้องสำหรับขั้นตอนการลงชื่อเข้าใช้ปัจจุบัน</string>
     <string name="storetext_runtime_signin_other_ignored">ละเว้นการตอบกลับของการลงชื่อเข้าใช้อื่นแล้ว</string>
     <string name="storetext_runtime_signin_cancelled">ยกเลิกการลงชื่อเข้าใช้แล้ว รันไทม์ที่ลงทะเบียนไว้ยังคงบันทึกอยู่</string>

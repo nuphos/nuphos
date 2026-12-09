@@ -4,7 +4,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 export const MIGRATION_LIMITS = {
-  compressedBytes: 100 * 1024 * 1024,
+  compressedBytes: 100_000_000,
   expandedBytes: 500 * 1024 * 1024,
   records: 100_000,
   recordBytes: 5 * 1024 * 1024,

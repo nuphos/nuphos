@@ -214,10 +214,10 @@ export async function runPiLogin({
     return value
   }
 
-  const choice = await choose(
-    'Choose a model provider',
-    [...ACCOUNTS, ...PROVIDERS].map(({ value, label }) => ({ value, label })),
-  )
+  const choice = await choose('Choose a model provider', [
+    ...ACCOUNTS.map(({ value, label }) => ({ value, label, hint: 'Account' })),
+    ...PROVIDERS.map(({ value, label }) => ({ value, label, hint: 'API key' })),
+  ])
   const account = ACCOUNTS.find((entry) => entry.value === choice)
   const {
     label,

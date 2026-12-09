@@ -26,7 +26,6 @@ export function localRemovalId(instance: RuntimeInstance): string | undefined {
   const local = instance.local
 
   if (!local || ownSignedInCli(instance)) return undefined
-  if (instance.provider === 'antigravity' && !local.instanceId) return undefined
 
   return local.instanceId ?? instance.provider
 }
@@ -194,22 +193,17 @@ export function ownCliProvider(
 
 /**
  * What New Agent does for a provider: sign in the machine's signed-out one first, so a lapsed
- * sign-in never turns into a second agent; else add an agent, which for Antigravity has the
- * computer install its own. An older host is the backend's to refuse: the agents a computer lists
- * say nothing about what its host can do. Nothing for a signed-in Antigravity.
+ * sign-in never turns into a second agent; else add an agent, which has the computer install the
+ * CLI it is missing. An older host is the backend's to refuse: the agents a computer lists
+ * say nothing about what its host can do.
  */
 export function newAgentAction(
   agents: RuntimeInstance[],
   provider: LocalAgentProvider,
-): { create: true } | { signIn: string } | null {
+): { create: true } | { signIn: string } {
   const idle = agents.find((agent) => agent.provider === provider && agent.local?.signedIn !== true)
 
-  if (idle) return { signIn: idle.id }
-
-  // Native keyring sign-in is shared; another home does not create another account.
-  return provider === 'antigravity' && agents.some((agent) => agent.provider === provider)
-    ? null
-    : { create: true }
+  return idle ? { signIn: idle.id } : { create: true }
 }
 
 /** Whose account a computer's agent runs as: whoever signed it in through Nuphos. */

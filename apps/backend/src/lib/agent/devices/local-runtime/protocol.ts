@@ -19,6 +19,7 @@ export const LOCAL_AGENT_PROVIDERS = [
   'pi',
   'cursor',
   'codebuddy',
+  'custom',
 ] as const
 
 export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
@@ -57,17 +58,19 @@ const modelControlsSchema = z.object({
   defaultEffort: z.string().max(100).optional(),
 })
 
+export const runtimeModelsSchema = z
+  .array(
+    z.object({
+      id: z.string().min(1).max(500),
+      name: z.string().min(1).max(200),
+      description: z.string().max(1000).optional(),
+    }),
+  )
+  .max(500)
+
 /** What the computer's agent advertises before any conversation. */
 export const localModelCatalogSchema = z.object({
-  models: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(500),
-        name: z.string().min(1).max(200),
-        description: z.string().max(1000).optional(),
-      }),
-    )
-    .max(200),
+  models: runtimeModelsSchema,
   // Empty on a controls-only report, which names no model to default to.
   defaultModel: z.string().max(500),
   controls: z.record(z.string().max(500), modelControlsSchema),
@@ -136,6 +139,7 @@ export const localRuntimeStatusSchema = z.object({
     .optional(),
   localAttachments: z.boolean().optional(),
   fileImport: z.boolean().optional(),
+  secureFileRead: z.boolean().optional(),
   localExec: z.boolean().optional(),
   localUpload: z.boolean().optional(),
   localDownload: z.boolean().optional(),
@@ -183,6 +187,7 @@ export const localRuntimeStatusSchema = z.object({
     pi: localAgentStatusSchema.optional(),
     cursor: localAgentStatusSchema.optional(),
     codebuddy: localAgentStatusSchema.optional(),
+    custom: localAgentStatusSchema.optional(),
   }),
   backendUrl: z.string().url().max(500).optional(),
 })

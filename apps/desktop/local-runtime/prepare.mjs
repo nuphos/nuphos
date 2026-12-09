@@ -67,6 +67,7 @@ export const ADAPTERS = {
   // Pi speaks its own RPC: the shim runs it through the pi-acp adapter, installed beside it.
   cursor: { shim: true, entry: 'index.mjs', version: 'cursor@acp-shim' },
   codebuddy: { shim: true, entry: 'index.mjs', version: 'codebuddy@acp-shim' },
+  custom: { shim: true, entry: 'index.mjs', version: 'custom@acp-shim' },
   pi: { shim: true, dir: 'pi-acp', entry: 'index.mjs', version: 'pi-acp@0.0.34' },
 }
 /** The shim and the modules it imports, as the image ships them. */

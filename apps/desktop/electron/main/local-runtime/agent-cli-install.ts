@@ -7,6 +7,7 @@ import {
   envValue,
   executable,
   forgetWindowsStorePackages,
+  homeOf,
   powershellPath,
 } from './agent-cli-apps.ts'
 import { LOCAL_AGENT_NAMES, WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS } from './providers.ts'
@@ -43,6 +44,15 @@ const NPM_PACKAGE = {
   codebuddy: '@tencent-ai/codebuddy-code',
 }
 
+/**
+ * Makes every `curl` the vendor script runs give up on a dead connection (no connection in 20 s, or
+ * under 1 KB/s for 60 s) instead of waiting out INSTALL_TIMEOUT_MS, so a stalled download fails with
+ * the manual command at hand. An exported function leaves the script and the user's own curl config
+ * (proxy settings) untouched. A slow but moving download is not cut.
+ */
+const CURL_GIVES_UP =
+  'curl() { command curl --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$@"; }; export -f curl'
+
 /** The vendors whose own script installs their CLI: macOS and Linux, then Windows if it runs there. */
 const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   'claude-code': [
@@ -62,6 +72,9 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   // Its Windows login lives in APPDATA, which Nuphos does not share with a conversation yet.
   cursor: ['curl -fsSL https://cursor.com/install | bash'],
 }
+
+/** Whether the agent installs from npm, and so lands in ~/.local/bin on macOS and Linux. */
+export const installsFromNpm = (provider: string): boolean => provider in NPM_PACKAGE
 
 function onPath(name: string, env: NodeJS.ProcessEnv): string | null {
   const names = process.platform === 'win32' ? [`${name}.cmd`, `${name}.exe`] : [name]
@@ -85,7 +98,7 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
   if (script) {
     const [posix, powershell] = script
 
-    if (!windows) return { file: '/bin/bash', args: ['-c', posix] }
+    if (!windows) return { file: '/bin/bash', args: ['-c', `${CURL_GIVES_UP}; ${posix}`] }
     if (!powershell) return null
 
     return {
@@ -99,7 +112,14 @@ export function installCommand(provider: Installable, env: NodeJS.ProcessEnv): C
   const npm = onPath('npm', env)
   const pkg = NPM_PACKAGE[provider as keyof typeof NPM_PACKAGE]
 
-  if (npm) return cmdShell(npm, ['install', '-g', pkg])
+  // Into ~/.local, where findAgentCli already looks: the user's own npm prefix may not be on PATH.
+  if (npm)
+    return cmdShell(npm, [
+      'install',
+      '-g',
+      ...(windows ? [] : ['--prefix', path.join(homeOf(env), '.local')]),
+      pkg,
+    ])
   // Without Node.js, Windows gets Codex from the ChatGPT app, which ships codex.exe.
   const winget = windows && provider === 'codex' ? onPath('winget', env) : null
 

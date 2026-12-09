@@ -25,6 +25,8 @@
     <string name="composer_credentials_count">凭据 · %1$d</string>
     <string name="composer_computers_count">电脑 · %1$d</string>
     <string name="composer_queue_a_message">排入一条消息</string>
+    <string name="composer_send_a_message">发送消息</string>
+    <string name="composer_send_a_message_hint">发送消息…</string>
     <string name="composer_ask_nuphos">问 Nuphos 任何问题</string>
     <string name="composer_remove_attachment_failed">无法移除此已保存的附件。请检查存储空间后重试。</string>
     <string name="composer_photos">照片</string>
@@ -33,6 +35,7 @@
     <string name="composer_paste_failed">无法粘贴此项目。请改从“文件”中选择。</string>
     <string name="composer_runtime_usage">运行环境用量</string>
     <string name="composer_queue_message">将消息加入队列</string>
+    <string name="composer_send_to_current_reply">发送到当前的回复</string>
     <string name="composer_remove">移除</string>
     <string name="composer_content_only">仅支持来自内容提供程序的附件。</string>
     <string name="composer_open_file_failed">无法打开所选文件。</string>
@@ -76,7 +79,7 @@
     <string name="composer_preparing_share">正在准备分享的内容…</string>
     <string name="composer_opening_draft">正在打开你的新草稿。尚未发送任何内容。</string>
     <string name="composer_cancel_share">取消分享</string>
-    <string name="composer_queued_messages">排队中的消息</string>
+    <string name="composer_queued_messages">队列中的消息 · 在前一轮结束后运行</string>
     <string name="composer_queue_usage_held">用量已用完。将在用量重置后执行。</string>
     <string name="composer_queue_usage_held_days">用量已用完。将在 %1$d 天 %2$d 小时后用量重置时执行。</string>
     <string name="composer_queue_usage_held_hours">用量已用完。将在 %1$d 小时 %2$d 分后用量重置时执行。</string>
@@ -85,7 +88,9 @@
     <string name="composer_taken_back">已取回。离开此任务前请恢复这段文字。</string>
     <string name="composer_queued_attachment">排队中的附件</string>
     <string name="composer_restore_draft">恢复草稿</string>
-    <string name="composer_edit">编辑</string>
+    <string name="composer_queued_message_row">队列中的消息 %1$d：%2$s</string>
+    <string name="composer_edit_in_composer">在输入栏中编辑</string>
+    <string name="composer_take_back">撤回</string>
     <string name="composer_send_into_turn">插入当前轮次</string>
     <string name="composer_secret_saved">%1$s 已保存到任务的运行环境。</string>
     <string name="composer_secret_closed">%1$s 的请求已关闭。请让 Agent 重新请求。</string>

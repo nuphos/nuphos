@@ -8,6 +8,8 @@ enum SessionMentionTests {
         replacesTheQueryWithTheLink()
         matchesDeviceLabels()
         filtersListedSessions()
+        offersTheChatsOwnAgents()
+        picksTheChatsOwnAgentsByName()
         sendsPickedNamesAsLinks()
         showsKnownLinksByName()
         print("Session mention passed")
@@ -44,6 +46,31 @@ enum SessionMentionTests {
         #expect(SessionMention.sessions(rows, matching: "DEPLOY").map(\.sessionId) == ["a", "b", "x1", "x2", "x3"])
         #expect(SessionMention.sessions(rows, matching: "review").map(\.sessionId) == ["c"])
         #expect(SessionMention.sessions(rows, matching: "").count == 5)
+    }
+
+    /// A chat's `@` offers its own agents first, another member's Bot too, then the viewer's other sessions once each (#6301).
+    private static func offersTheChatsOwnAgents() {
+        let mine = ["deploy", "notes"].map {
+            try! JSONDecoder().decode(AgentConversation.self, from: Data(#"{"sessionId":"\#($0)","title":"\#($0.capitalized)"}"#.utf8))
+        }
+        let agents = [ChannelAgent(sessionId: "scribe", title: "Pan's Scribe", ownerId: "u2", provider: "codex"),
+                      ChannelAgent(sessionId: "deploy", title: "Deploy", ownerId: "u1"),
+                      ChannelAgent(sessionId: "one", title: "One", ownerId: "u1")]
+        let offered = SessionMention.offered(agents, then: mine, excluding: "one") ?? []
+        #expect(offered.map(\.sessionId) == ["scribe", "deploy", "notes"])
+        #expect(SessionMention.sessions(offered, matching: "scr").map(\.sessionId) == ["scribe"])
+        #expect(offered.first.map { [$0.displayTitle, $0.agentRuntime] } == ["Pan's Scribe", "codex"], "the row reads the agent itself")
+        #expect(SessionMention.offered(agents, then: nil, excluding: nil) == nil)
+    }
+
+    /// A pick of the chat's own agent is sent as its `@Name`, any other Bot or Task as its link, as desktop (#6301).
+    private static func picksTheChatsOwnAgentsByName() {
+        let row = { (id: String) in
+            try! JSONDecoder().decode(AgentConversation.self, from: Data(#"{"sessionId":"\#(id)","title":"\#(id.capitalized)"}"#.utf8))
+        }
+        let source = MentionSource(teamId: "t1", chatAgentIds: ["scribe"])
+        #expect(SessionMention.link(for: row("scribe"), in: source) == nil)
+        #expect(SessionMention.link(for: row("notes"), in: source) == URL(string: "https://nuphos.ai/teams/t1/agent/notes"))
     }
 
     private static func sendsPickedNamesAsLinks() {

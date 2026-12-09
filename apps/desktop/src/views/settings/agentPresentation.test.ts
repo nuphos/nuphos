@@ -253,6 +253,8 @@ test("a person's own default agent is removable only while its CLI is signed out
     'id-1',
   )
   assert.equal(localRemovalId({ ...computer, kind: 'managed', local: undefined }), undefined)
+  // Antigravity is removed like any other default agent: it keeps its login in its own home.
+  assert.equal(localRemovalId({ ...computer, provider: 'antigravity' }), 'antigravity')
 })
 
 test("a computer's agent goes by the name given to it, else its provider's", () => {
@@ -343,23 +345,15 @@ test('New Agent adds one to a computer that lists no agents yet', () => {
   assert.deepEqual(newAgentAction([], 'claude-code'), { create: true })
 })
 
-test('AGY only offers its existing shared sign-in, never a second account', () => {
-  // A computer without it installs its own and signs it in.
-  assert.deepEqual(newAgentAction([], 'antigravity'), { create: true })
-  assert.deepEqual(
-    newAgentAction(
-      [{ id: 'cx', provider: 'codex', local: { signedIn: true } } as RuntimeInstance],
-      'antigravity',
-    ),
-    { create: true },
-  )
+test('AGY adds a second account like any other agent, and signs in a signed-out one first', () => {
   const signedIn = {
     id: 'agy',
     provider: 'antigravity',
     local: { signedIn: true },
   } as RuntimeInstance
 
-  assert.equal(newAgentAction([signedIn], 'antigravity'), null)
+  assert.deepEqual(newAgentAction([], 'antigravity'), { create: true })
+  assert.deepEqual(newAgentAction([signedIn], 'antigravity'), { create: true })
   assert.deepEqual(
     newAgentAction(
       [{ ...signedIn, local: { ...signedIn.local!, signedIn: false } }],

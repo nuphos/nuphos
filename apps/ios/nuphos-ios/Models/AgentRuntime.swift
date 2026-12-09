@@ -83,15 +83,6 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
 
     var providerName: String { Provider.name(provider.rawValue) }
 
-    var subtitle: String? {
-        let hint: String? =
-            if local?.signedIn == false { String(localized: "Signed out · sign in to \(providerName) on that computer") }
-            else if status == .disabled { tier == .myComputers ? String(localized: "Offline · open Nuphos on that computer") : String(localized: "Disabled") }
-            else { nil }
-        guard tier == .myComputers else { return hint }
-        return [providerName, hint].compactMap(\.self).joined(separator: " · ")
-    }
-
     /// Picker sections in display order; empty ones are left out.
     static func grouped(_ runtimes: [RuntimeInstance]) -> [(tier: Tier, runtimes: [RuntimeInstance])] {
         Tier.allCases.compactMap { tier in
@@ -131,6 +122,7 @@ extension RuntimeInstance.Provider {
         case "pi": "Pi"
         case "cursor": "Cursor"
         case "codebuddy": "CodeBuddy"
+        case "custom": "Custom ACP"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
         }

@@ -112,7 +112,9 @@
     <string name="shell_unlink_failed">ยกเลิกการลิงก์เอเจนต์ไม่ได้ โปรดลองอีกครั้ง</string>
     <string name="shell_task_list_interrupted">การรีเฟรชรายการงานถูกขัดจังหวะ โปรดลองอีกครั้ง</string>
     <string name="shell_inbox_empty_title">คุณจัดการทุกอย่างเรียบร้อยแล้ว</string>
-    <string name="shell_inbox_empty_body">เมื่อเอเจนต์ต้องการให้คุณตัดสินใจ รายการจะแสดงที่นี่ เมื่อตอบแล้วรายการจะออกจากกล่องข้อความ</string>
+    <string name="shell_inbox_empty_body">เมื่อบอทหรืองานต้องการให้คุณตัดสินใจ รายการจะแสดงที่นี่ ตอบแล้วรายการจะออกจากกล่องข้อความ</string>
+    <string name="shell_inbox_no_team_body">กล่องข้อความจะแสดงคำขอจากทีมเมื่อคุณเข้าร่วมทีม</string>
+    <string name="shell_inbox_no_team_title">ยังไม่มีทีม</string>
     <string name="shell_clear">ล้าง</string>
     <string name="shell_technical_details">รายละเอียดทางเทคนิค</string>
     <string name="shell_hide_technical_details">ซ่อนรายละเอียดทางเทคนิค</string>

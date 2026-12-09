@@ -140,3 +140,14 @@ test('the Claude Code sign-in helper ships in the image and writes where the age
   assert.match(entrypoint, /configDir: process\.env\.CLAUDE_CONFIG_DIR/u)
   assert.ok(CLAUDE_AUTH_FILE.startsWith('/home/node/'))
 })
+
+test('a joined container signs Claude in with a login script that reads the URL on its own line', () => {
+  // A container given NUPHOS_JOIN_TOKEN signs in with the claude-login.mjs from this CLI
+  // release, not the image's own copy. Releases before 0.9.1 only find a URL on the
+  // `visit:` line, and the Claude CLI now prints it on the next one (#6332).
+  const [, pinned] = dockerfile.match(/^ARG NUPHOS_AGENT_VERSION=(\S+)$/mu) ?? []
+  assert.ok(
+    pinned?.localeCompare('0.9.1', undefined, { numeric: true }) >= 0,
+    `NUPHOS_AGENT_VERSION=${pinned}`,
+  )
+})

@@ -57,7 +57,7 @@ export class InstanceControllers {
     this.changed = changed
     this.now = options.now ?? Date.now
     this.removeCredential = options.removeCredential ?? deleteClaudeKeychainEntry
-    this.defaults = { ...options, changed }
+    this.defaults = options
   }
 
   async load(userId: string | null): Promise<void> {
@@ -261,7 +261,7 @@ export class InstanceControllers {
     const named = method === 'remove' || method === 'commit' || method === 'reset'
 
     // The computer's own agent is named by its provider, an added one by its instance id.
-    if ((named || method === 'install') && body.instanceId === undefined)
+    if (named && body.instanceId === undefined)
       return defaultAgentRequest(this.deps, userId, method, body.provider, this.defaults)
     if (named || method === 'restart') return this.instanceRequest(method, body.instanceId, userId)
     if (isVaultMethod(method)) return vaultRequest(this, method, request, userId)
@@ -272,8 +272,6 @@ export class InstanceControllers {
     if (method !== 'create') throw new Error('Unsupported instance method')
     const metadata = parseInstance(request)
 
-    if (metadata.provider === 'antigravity')
-      throw new Error('Antigravity uses shared OS sign-in; use the computer’s default runtime')
     const existing = this.entries.get(metadata.instanceId)
 
     if (existing) {

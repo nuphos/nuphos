@@ -18,7 +18,7 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-const { RuntimeUsageBar } = await import('./RuntimeUsageBar')
+const { RuntimeUsageBar, RuntimeUsageRows } = await import('./RuntimeUsageBar')
 const { createRoot } = await import('react-dom/client')
 
 const soon = () => new Date(Date.now() + 2 * 3_600_000 + 60_000).toISOString()
@@ -29,18 +29,29 @@ const quota = (usedPercent: number): RuntimeQuota => ({
   available: true,
   windows: [{ id: 'five_hour', label: '5-hour', usedPercent, resetsAt: soon() }],
 })
+const windows = (...used: [string, string, number][]): RuntimeQuota => ({
+  ...quota(0),
+  windows: used.map(([id, label, usedPercent]) => ({ id, label, usedPercent, resetsAt: soon() })),
+})
 
-/** The classes of the element that reads when the window resets. */
-async function resetClasses(usedPercent: number, chip: boolean) {
+async function render(node: ReturnType<typeof createElement>) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
 
+  await act(() => root.render(node))
+
+  return { container, unmount: () => act(() => root.unmount()) }
+}
+
+/** The classes of the element that reads when the window resets. */
+async function resetClasses(usedPercent: number) {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageBar, { quota: quota(usedPercent) }),
+  )
+
   try {
-    await act(() =>
-      root.render(createElement(RuntimeUsageBar, { quota: quota(usedPercent), chip })),
-    )
     const text = [...container.querySelectorAll('span')].find(
       (span) => span.children.length === 0 && /2h 1m/u.test(span.textContent ?? ''),
     )
@@ -49,24 +60,196 @@ async function resetClasses(usedPercent: number, chip: boolean) {
 
     return `${text.className} ${text.parentElement?.className ?? ''}`
   } finally {
-    await act(() => root.unmount())
+    await unmount()
   }
 }
 
-for (const chip of [true, false]) {
-  const where = chip ? 'the composer chip' : 'a runtime picker'
+test("in a runtime picker's single bar, a used-up window's reset reads in red", async () => {
+  const classes = await resetClasses(100)
 
-  test(`in ${where}, a used-up window's reset reads in red`, async () => {
-    const classes = await resetClasses(100, chip)
+  assert.match(classes, /\btext-error\b/u)
+  assert.doesNotMatch(classes, /\btext-tertiary\b/u)
+})
 
-    assert.match(classes, /\btext-error\b/u)
-    assert.doesNotMatch(classes, /\btext-tertiary\b/u)
-  })
+const claude = windows(
+  ['five_hour', '5-hour', 0],
+  ['seven_day', 'Weekly', 82],
+  ['seven_day_opus', 'Weekly · Opus', 88],
+)
 
-  test(`in ${where}, a window with room left keeps its reset quiet`, async () => {
-    const classes = await resetClasses(87, chip)
+test('a runtime shows its 5-hour and weekly windows on a line each, with the others left out', async () => {
+  const { container, unmount } = await render(createElement(RuntimeUsageRows, { quota: claude }))
 
-    assert.match(classes, /\btext-tertiary\b/u)
-    assert.doesNotMatch(classes, /\btext-error\b/u)
-  })
-}
+  try {
+    const text = container.textContent ?? ''
+
+    assert.match(text, /5h.*100%.*2h 1m/u)
+    assert.match(text, /Week.*18%.*2h 1m/u)
+    assert.doesNotMatch(text, /Opus|12%/u)
+    assert.equal(container.querySelectorAll('[role="progressbar"]').length, 2)
+  } finally {
+    await unmount()
+  }
+})
+
+test('a window with 20% or less left turns orange and a used-up one red', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageRows, {
+      quota: windows(['primary', '5-hour', 80], ['secondary', 'Weekly', 100]),
+    }),
+  )
+
+  try {
+    const cell = (text: string) =>
+      [...container.querySelectorAll('span')].find((span) => span.textContent === text)
+
+    assert.match(cell('20%')?.className ?? '', /\btext-warning\b/u)
+    assert.match(cell('0%')?.className ?? '', /\btext-error\b/u)
+  } finally {
+    await unmount()
+  }
+})
+
+test('a runtime with no 5-hour or weekly window shows its one window under its own name', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageRows, { quota: windows(['period', 'Monthly', 45]) }),
+  )
+
+  try {
+    assert.match(container.textContent ?? '', /Month.*55%/u)
+    assert.equal(container.querySelectorAll('[role="progressbar"]').length, 1)
+  } finally {
+    await unmount()
+  }
+})
+
+test('the composer chip drops the looser window when narrow and adds the reset of a used-up one', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageBar, {
+      quota: windows(['primary', '5-hour', 0], ['secondary', 'Weekly', 100]),
+      chip: true,
+    }),
+  )
+
+  try {
+    const lines = [...container.querySelectorAll('span')].filter(
+      (span) =>
+        /^(5h|Week)/u.test(span.textContent ?? '') && span.className.includes('whitespace-nowrap'),
+    )
+    const hides = (name: string) =>
+      lines.find((line) => line.textContent?.startsWith(name))?.className.includes('hidden')
+
+    assert.equal(hides('Week'), false, 'the used-up window stays when narrow')
+    assert.equal(hides('5h'), true, 'the looser one waits for room')
+    assert.match(container.textContent ?? '', /Week.*0%.*2h 1m/u)
+    assert.equal(
+      (container.textContent ?? '').match(/2h 1m/gu)?.length,
+      1,
+      'only the used-up reset',
+    )
+  } finally {
+    await unmount()
+  }
+})
+
+test('a window with no line of its own never decides which line the narrow chip keeps', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageBar, {
+      quota: windows(
+        ['primary', '5-hour', 0],
+        ['secondary', 'Weekly', 82],
+        ['opus', 'Weekly · Opus', 88],
+      ),
+      chip: true,
+    }),
+  )
+
+  try {
+    const hides = (name: string) =>
+      [...container.querySelectorAll('span')]
+        .find(
+          (span) =>
+            span.textContent?.startsWith(name) && span.className.includes('whitespace-nowrap'),
+        )
+        ?.className.includes('hidden')
+
+    assert.equal(hides('Week'), false, 'the tighter line of the two stays')
+    assert.equal(hides('5h'), true)
+  } finally {
+    await unmount()
+  }
+})
+
+test("OpenCode Go's rolling window is its session line", async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageRows, {
+      quota: windows(
+        ['rolling', 'Rolling window', 10],
+        ['weekly', 'Weekly', 25],
+        ['monthly', 'Monthly', 5],
+      ),
+    }),
+  )
+
+  try {
+    assert.match(container.textContent ?? '', /Roll.*90%.*Week.*75%/u)
+    assert.doesNotMatch(container.textContent ?? '', /95%/u)
+    assert.doesNotMatch(container.textContent ?? '', /Rolling/u, 'the rolling window is no model')
+  } finally {
+    await unmount()
+  }
+})
+
+const gemini = windows(
+  ['gemini-5h', 'Gemini · 5-hour', 13.3],
+  ['gemini-weekly', 'Gemini · Weekly', 14.7],
+  ['3p-5h', 'Claude & GPT · 5-hour', 100],
+  ['3p-weekly', 'Claude & GPT · Weekly', 30],
+)
+
+test('a runtime that meters per model reads its tightest 5h and Week windows, named by model', async () => {
+  const { container, unmount } = await render(createElement(RuntimeUsageRows, { quota: gemini }))
+
+  try {
+    assert.match(container.textContent ?? '', /5h Claude & GPT.*0%.*Week Claude & GPT.*70%/u)
+    assert.doesNotMatch(container.textContent ?? '', /Gemini/u)
+  } finally {
+    await unmount()
+  }
+})
+
+test('a 5h and a Week window from different models each name their own model', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageRows, {
+      quota: windows(
+        ['gemini-5h', 'Gemini · 5-hour', 40],
+        ['3p-weekly', 'Claude & GPT · Weekly', 10],
+      ),
+    }),
+  )
+
+  try {
+    assert.match(container.textContent ?? '', /5h Gemini.*60%.*Week Claude & GPT.*90%/u)
+  } finally {
+    await unmount()
+  }
+})
+
+test('Claude keeps its general Weekly line while a model has a tighter one', async () => {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageRows, {
+      quota: windows(
+        ['five_hour', '5-hour', 20],
+        ['seven_day', 'Weekly', 18],
+        ['seven_day_opus', 'Weekly · Opus', 88],
+      ),
+    }),
+  )
+
+  try {
+    assert.match(container.textContent ?? '', /5h.*80%.*Week.*82%/u)
+    assert.doesNotMatch(container.textContent ?? '', /Opus/u)
+  } finally {
+    await unmount()
+  }
+})

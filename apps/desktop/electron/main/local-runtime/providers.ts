@@ -1,6 +1,5 @@
-import { mkdirSync, symlinkSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
@@ -22,6 +21,7 @@ export const LOCAL_AGENT_NAMES: Record<LocalAgentProvider, string> = {
   pi: 'Pi',
   cursor: 'Cursor',
   codebuddy: 'CodeBuddy',
+  custom: 'Custom ACP',
 }
 
 /**
@@ -36,29 +36,13 @@ export function shimEnv(cliPath: string, home: string): Record<string, string> {
 /**
  * The HOME a native ACP agent runs with for Nuphos, as /home/node is in the
  * cloud runtime: it starts empty, so the owner's own login and config stay out,
- * and the agent's Sign in writes its credential here, except Antigravity's on
- * macOS, which goes to the shared login Keychain.
+ * and the agent's Sign in writes its credential here.
  */
 export function prepareShimHome(provider: LocalAgentProvider, userDir: string): string | undefined {
   const home = path.join(userDir, `${provider}-home`)
 
   try {
     mkdirSync(home, { recursive: true, mode: 0o700 })
-    // Antigravity's sign-in is the OS's shared one: its CLI keeps the token in the login
-    // Keychain, which macOS finds through HOME. Without the account's Keychains here, as a
-    // session home has them (session-home.mjs), it cannot save the token and is signed out
-    // once its access token expires. Every other agent keeps its login in this home.
-    if (provider === 'antigravity' && process.platform === 'darwin') {
-      mkdirSync(path.join(home, 'Library'), { recursive: true, mode: 0o700 })
-      try {
-        symlinkSync(
-          path.join(os.userInfo().homedir, 'Library', 'Keychains'),
-          path.join(home, 'Library', 'Keychains'),
-        )
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      }
-    }
 
     return home
   } catch {
@@ -108,6 +92,7 @@ export const AGENT_HOME_UNAVAILABLE: Record<LocalAgentProvider, string> = {
   pi: 'Nuphos could not prepare a separate Pi home on this computer.',
   cursor: 'Nuphos could not prepare a separate Cursor home on this computer.',
   codebuddy: 'Nuphos could not prepare a separate CodeBuddy home on this computer.',
+  custom: 'Nuphos could not prepare a separate home for the custom agent on this computer.',
 }
 
 export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
@@ -125,4 +110,5 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
     'Install the Cursor CLI with `curl https://cursor.com/install -fsS | bash` to run it as a local runtime.',
   codebuddy:
     'Install CodeBuddy Code with `npm install -g @tencent-ai/codebuddy-code` to run it as a local runtime.',
+  custom: "Choose Custom ACP in the + menu on this computer's tile to set its command.",
 }
