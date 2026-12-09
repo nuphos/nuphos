@@ -210,6 +210,28 @@ test('an API key reaches Hermes on stdin, never on its command line', async () =
   assert.deepEqual(frames.at(-1), { type: 'authenticated' })
 })
 
+test('each provider in the list says whether it takes an API key, an account or either', async () => {
+  const frames = await signIn(['lmstudio', 'sk-secret', 'qwen3-coder'], fakeHermes())
+  assert.deepEqual(frames[0].options, [
+    { value: 'nous', label: 'Nous Portal', hint: 'Account' },
+    { value: 'anthropic', label: 'Anthropic', hint: 'API key or Account' },
+    { value: 'openrouter', label: 'OpenRouter', hint: 'API key or Account' },
+    { value: 'lmstudio', label: 'LM Studio', hint: 'API key' },
+  ])
+})
+
+test('on Windows, the list says only what can be used there', async () => {
+  const hermes = fakeHermes({
+    paste: true,
+    anthropic: 'Open this link:\n  https://claude.ai/oauth/authorize?x=1\n\nAuthorization code: ',
+  })
+  const frames = await signIn(['anthropic', 'pasted-code'], hermes, true)
+  assert.deepEqual(frames[0].options, [
+    { value: 'nous', label: 'Nous Portal', hint: 'Account' },
+    { value: 'anthropic', label: 'Anthropic', hint: 'Account' },
+  ])
+})
+
 test('a Claude subscription says what it needs, and its code is pasted back', async () => {
   const hermes = fakeHermes({
     paste: true,

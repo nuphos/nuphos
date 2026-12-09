@@ -19,7 +19,7 @@ export const reminderSchema = z.object({
         '`failed`: it could not be delivered or the Bot said it could not do the work. ' +
         '`unconfirmed`: a dispatched task was never confirmed; it may have run and is not retried.',
     ),
-  kind: z.enum(['text', 'task']),
+  kind: z.enum(['text', 'task', 'alarm']),
   dispatchedAt: z.string().optional(),
   attempts: z.number(),
   createdAt: z.string(),

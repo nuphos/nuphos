@@ -9,7 +9,6 @@ import { migrationChannels } from './channels-team-migration'
 
 import type {
   AgentProvider,
-  RegisterExternalRuntimeInput,
   RuntimeQuotaHistoryRange,
   UpdateRuntimeInput,
 } from '../../src/types/runtime'
@@ -42,17 +41,6 @@ export const teamChannels = {
   'atlas:listRuntimeQuotas': (_e: unknown, teamId: string) => atlas.listRuntimeQuotas(teamId),
   'atlas:getRuntimeQuotaHistory': (_e: unknown, teamId: string, range: RuntimeQuotaHistoryRange) =>
     atlas.getRuntimeQuotaHistory(teamId, range),
-  'atlas:probeExternalRuntimeProvider': (
-    _e: unknown,
-    teamId: string,
-    url: string,
-    password: string,
-  ) => atlas.probeExternalRuntimeProvider(teamId, url, password),
-  'atlas:registerExternalRuntime': (
-    _e: unknown,
-    teamId: string,
-    input: RegisterExternalRuntimeInput,
-  ) => atlas.registerExternalRuntime(teamId, input),
   'atlas:updateRuntimeInstance': (
     _e: unknown,
     teamId: string,

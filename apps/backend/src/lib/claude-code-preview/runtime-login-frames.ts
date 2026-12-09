@@ -2,12 +2,19 @@ import { isClaudeAuthorizeUrl, isGoogleAuthorizeUrl, parseLoginStep } from './ru
 
 import type { RuntimeLoginFrame } from './runtime-login-step'
 
+const CLAUDE_FAILED =
+  'Sign-in did not complete. Start again and paste the whole code Claude shows you.'
+
 const LOGIN_ERRORS = new Map<unknown, string>([
   [
     'input_unavailable',
     'This agent cannot receive the sign-in code. Update its image, or run `claude auth login` inside the container.',
   ],
-  ['failed', 'Sign-in did not complete. Start again and paste the whole code Claude shows you.'],
+  ['failed', CLAUDE_FAILED],
+  [
+    'timeout',
+    'Sign-in was not finished within 15 minutes. Start again and complete it on the provider page.',
+  ],
   [
     'environment',
     'Hermes could not prepare its environment on this computer. Check that the computer is online, then start again.',
@@ -29,7 +36,7 @@ const DEVICE_VERIFICATION_URIS = new Set([
 export function loginFrameReader(
   onFrame: (frame: RuntimeLoginFrame) => void,
   // The provider's own advice when its sign-in fails.
-  failed = LOGIN_ERRORS.get('failed'),
+  failed = CLAUDE_FAILED,
   // Whether this runtime may ask the user in steps (OpenCode, DeepSeek Harness).
   steps = false,
 ) {
@@ -73,8 +80,7 @@ export function loginFrameReader(
         onFrame({
           type: 'error',
           message:
-            (frame.reason === 'failed' ? failed : LOGIN_ERRORS.get(frame.reason)) ??
-            'Sign-in did not complete. Retry and check device-code login in ChatGPT security settings.',
+            (frame.reason === 'failed' ? undefined : LOGIN_ERRORS.get(frame.reason)) ?? failed,
         })
       } else throw new Error('Invalid login response')
     }

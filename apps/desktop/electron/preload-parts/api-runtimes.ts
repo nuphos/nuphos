@@ -1,7 +1,7 @@
 import { ipcRenderer } from 'electron'
 
 import type { SessionConfigPick } from '../../src/api/session-config-types'
-import type { RegisterExternalRuntimeInput, UpdateRuntimeInput } from '../../src/types/runtime'
+import type { UpdateRuntimeInput } from '../../src/types/runtime'
 
 export const runtimeApi = {
   atlasReadRuntimeFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
@@ -38,10 +38,6 @@ export const runtimeApi = {
   atlasListRuntimeQuotas: (teamId: string) => ipcRenderer.invoke('atlas:listRuntimeQuotas', teamId),
   atlasGetRuntimeQuotaHistory: (teamId: string, range: string) =>
     ipcRenderer.invoke('atlas:getRuntimeQuotaHistory', teamId, range),
-  atlasProbeExternalRuntimeProvider: (teamId: string, url: string, password: string) =>
-    ipcRenderer.invoke('atlas:probeExternalRuntimeProvider', teamId, url, password),
-  atlasRegisterExternalRuntime: (teamId: string, input: RegisterExternalRuntimeInput) =>
-    ipcRenderer.invoke('atlas:registerExternalRuntime', teamId, input),
   atlasUpdateRuntimeInstance: (teamId: string, runtimeId: string, input: UpdateRuntimeInput) =>
     ipcRenderer.invoke('atlas:updateRuntimeInstance', teamId, runtimeId, input),
   atlasRemoveRuntimeInstance: (teamId: string, runtimeId: string) =>

@@ -411,6 +411,8 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-cli/0.33.0').create({ provider: 'codebuddy' })).status).toBe(409)
   expect((await host('nuphos-desktop/0.147.0').create({ provider: 'codebuddy' })).status).toBe(201)
   expect((await host('nuphos-cli/0.33.1').create({ provider: 'codebuddy' })).status).toBe(201)
+  // The custom agent is set on the computer by its owner, so no one can add it from here.
+  expect((await host('nuphos-desktop/0.200.0').create({ provider: 'custom' })).status).toBe(400)
   // Antigravity's several accounts came after these: an older host refuses every create.
   const agy = await host('nuphos-desktop/0.157.0').create({ provider: 'antigravity' })
 

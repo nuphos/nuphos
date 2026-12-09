@@ -78,6 +78,7 @@ export function DeskAgents({
   away,
   dim,
   busy,
+  here,
   onSelect,
   onAdd,
   canAdd,
@@ -91,6 +92,8 @@ export function DeskAgents({
   away: boolean
   dim: boolean
   busy: boolean
+  /** This is the computer the app runs on. */
+  here: boolean
   onSelect: (runtimeId: string) => void
   onAdd: (provider: LocalAgentProvider) => void
   /** Whether + shows (see canAddAgent); without it and without agents the row stays empty. */
@@ -121,7 +124,7 @@ export function DeskAgents({
       )}
       {plus && (
         <li className="shrink-0">
-          <NewAgentMenu device={device} agents={agents} busy={busy} onAdd={onAdd} />
+          <NewAgentMenu device={device} agents={agents} busy={busy} here={here} onAdd={onAdd} />
         </li>
       )}
       {!dim && ask && <li className="desk-note min-w-0 max-w-full truncate">{ask}</li>}

@@ -244,7 +244,7 @@ function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances)
 function report(): void {
   if (stopping) return
   const { agents } = controller.state()
-  const lines = LOCAL_AGENT_PROVIDERS.map((provider) => {
+  const lines = LOCAL_AGENT_PROVIDERS.filter((p) => p !== 'custom').map((provider) => {
     const agent = agents[provider]
     let detail = 'starting…'
 

@@ -29,9 +29,11 @@ const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   opencode: 'Sign-in did not complete. Start again and check the details you entered.',
   hermes: 'Sign-in did not complete. Start again and check the details you entered.',
   dsh: 'Sign-in did not complete. Start again and paste the full address the browser ends on.',
-  pi: 'Sign-in did not complete. Start again and check the API key you entered.',
+  pi: 'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
   cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
   codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
+  custom:
+    'This runtime has no sign-in in Nuphos. It starts with an empty home folder, so pass any key it needs as an environment variable in the computer settings.',
 }
 
 async function controlEndpoint(teamId: string, runtimeId: string, userId?: string) {
