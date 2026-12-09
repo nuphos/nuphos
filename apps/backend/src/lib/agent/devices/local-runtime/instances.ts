@@ -54,6 +54,7 @@ const responseSchema = z.discriminatedUnion('ok', [
     instance: agentInstanceSchema.optional(),
     display: z.number().int().min(0).optional(),
     enabled: z.boolean().optional(),
+    stopDocker: z.boolean().optional(),
     vault: vaultTokensSchema.optional(),
     shared: vaultSharedSchema.optional(),
     path: z.string().max(4096).optional(),
@@ -68,25 +69,25 @@ type Answer = Omit<Extract<z.infer<typeof responseSchema>, { ok: true }>, 'ok'>
 const invalid = () =>
   new AppError(502, 'agent_instance_invalid_response', 'The computer returned an invalid answer.')
 
-type InstanceMethod =
-  | 'create'
-  | 'commit'
-  | 'install'
-  | 'remove'
-  | 'reset'
-  | 'desktop'
-  | 'update'
-  | 'autoInstall'
-  | 'memoryProtection'
-  | 'vaultTokens'
-  | 'useVaultToken'
-  | 'vaultList'
-  | 'vaultGet'
-
 /** One request over the device's own tunnel; the host answers once and closes. */
-function requestInstances(
+export function requestInstances(
   target: Target,
-  body: { method: InstanceMethod } & Record<string, unknown>,
+  body: {
+    method:
+      | 'create'
+      | 'commit'
+      | 'install'
+      | 'remove'
+      | 'reset'
+      | 'desktop'
+      | 'update'
+      | 'autoInstall'
+      | 'memoryProtection'
+      | 'vaultTokens'
+      | 'useVaultToken'
+      | 'vaultList'
+      | 'vaultGet'
+  } & Record<string, unknown>,
   options: Options,
 ): Promise<Answer> {
   const socket = new DeviceRuntimeSocket(
@@ -168,20 +169,25 @@ export async function commitLocalAgentInstance(
 }
 
 /** Stops an agent and deletes what it stored. Removing a gone agent succeeds. */
-export const removeLocalAgentInstance = async (
+export async function removeLocalAgentInstance(
   target: Target,
   agent: RemovableAgent,
   options: Options = {},
-): Promise<void> => {
+): Promise<void> {
+  // Stopping a starting agent first waits for it, so allow more than a request.
   await requestInstances(target, { method: 'remove', ...agent }, { timeoutMs: 45_000, ...options })
 }
 
-/** Signs an agent out, deletes its credentials and restarts it signed out. */
-export const resetLocalAgentInstance = async (
+/**
+ * Signs an agent out but keeps it: the host stops it, deletes every credential it holds and
+ * starts it again signed out. Only a host that reports `agentReset` can.
+ */
+export async function resetLocalAgentInstance(
   target: Target,
   agent: RemovableAgent,
   options: Options = {},
-): Promise<void> => {
+): Promise<void> {
+  // Stopping a starting agent first waits for it, as removal does.
   await requestInstances(target, { method: 'reset', ...agent }, { timeoutMs: 45_000, ...options })
 }
 
@@ -203,24 +209,18 @@ export async function openLocalDesktop(
   return display
 }
 
-/** Turns a computer's remote setting on or off; it answers with the switch as it now is. */
-async function setLocalToggle(
+/** Turns the computer's automatic updates on or off; it answers with the switch as it now is. */
+export async function setLocalAutoInstall(
   target: Target,
-  method: 'autoInstall' | 'memoryProtection',
   enabled: boolean,
   options: Options = {},
 ): Promise<{ enabled: boolean }> {
-  const answer = await requestInstances(target, { method, enabled }, options)
+  const answer = await requestInstances(target, { method: 'autoInstall', enabled }, options)
 
   if (typeof answer.enabled !== 'boolean') throw invalid()
 
   return { enabled: answer.enabled }
 }
-
-export const setLocalAutoInstall = (target: Target, enabled: boolean, options?: Options) =>
-  setLocalToggle(target, 'autoInstall', enabled, options)
-export const setLocalMemoryProtection = (target: Target, enabled: boolean, options?: Options) =>
-  setLocalToggle(target, 'memoryProtection', enabled, options)
 
 /** Has the computer's Nuphos Desktop restart into the update it staged; it refuses while busy. */
 export async function updateLocalApp(target: Target, options: Options = {}): Promise<void> {

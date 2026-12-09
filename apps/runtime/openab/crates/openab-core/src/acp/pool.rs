@@ -1882,8 +1882,9 @@ impl SessionPool {
         }
     }
 
-    /// Suspend the oldest idle, resumable worker so the host can reclaim memory.
-    pub async fn reclaim_idle_session(&self) -> bool {
+    /// Suspend the oldest idle, resumable worker idle at least `min_idle_secs` seconds.
+    pub async fn reclaim_idle_session(&self, min_idle_secs: u64) -> bool {
+        let min_idle = std::time::Duration::from_secs(min_idle_secs);
         let mut state = self.state.write().await;
         let mut oldest = None;
         for (key, handle) in &state.active {
@@ -1903,6 +1904,7 @@ impl SessionPool {
                 continue;
             };
             if !conn.supports_load_session
+                || conn.last_active.elapsed() < min_idle
                 || activity.in_flight()
                 || activity.prompt_permission_wait_age().is_some()
                 || activity.agent_permission_wait_age().is_some()

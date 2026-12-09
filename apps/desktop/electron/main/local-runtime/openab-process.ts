@@ -8,17 +8,10 @@ import { deriveControlKey, openabConfigToml, openabEnv } from './config.ts'
 import { writeZshenv } from './shell-guard.ts'
 
 import type { LocalRuntimeLaunch } from './config.ts'
+import type { OpenabProcessOptions, RunningRuntime } from './controller-types.ts'
 import type { ChildProcess } from 'node:child_process'
 
-export type RunningRuntime = {
-  port: number
-  authKey: string
-  controlKey: string
-  pid?: number
-  scope?: string
-}
-
-export type OpenabProcessOptions = Omit<LocalRuntimeLaunch, 'port' | 'authKey'> & { logDir: string }
+export type { OpenabProcessOptions, RunningRuntime } from './controller-types.ts'
 
 const READY_TIMEOUT_MS = 20_000
 const STOP_GRACE_MS = 5_000
@@ -125,12 +118,18 @@ async function capAgentMemory(): Promise<boolean> {
   agentSlice ??= new Promise((resolve) => {
     const env = systemdUserEnv()
 
-    if (!env) return resolve(false)
+    if (!env) {
+      resolve(false)
+
+      return
+    }
     execFile(
       '/usr/bin/systemctl',
       ['--user', 'set-property', '--runtime', AGENT_SLICE, 'MemoryMax=85%'],
       { timeout: 5_000, env },
-      (error) => resolve(!error),
+      (error) => {
+        resolve(!error)
+      },
     )
   })
   const capped = await agentSlice
@@ -258,12 +257,15 @@ export class OpenabProcess {
       throw error
     }
 
+    const scope = capped ? `${agentScope(configPath)}.scope` : undefined
+
     return {
       port,
       authKey,
       controlKey: deriveControlKey(authKey),
       pid: child.pid,
-      scope: capped ? `${agentScope(configPath)}.scope` : undefined,
+      scope,
+      provider: options.provider,
     }
   }
 
@@ -278,7 +280,9 @@ export class OpenabProcess {
     if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
 
     return new Promise((resolve) => {
-      const timer = setTimeout(() => child.kill('SIGKILL'), STOP_GRACE_MS)
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL')
+      }, STOP_GRACE_MS)
 
       child.once('exit', () => {
         clearTimeout(timer)

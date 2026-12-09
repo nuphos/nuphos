@@ -1211,9 +1211,9 @@ async fn main() -> anyhow::Result<()> {
                     tokio::spawn(async move { pool.cleanup_idle(0).await });
                 }));
                 let reclaim_pool = pool.clone();
-                gw_state_inner.acp_reclaim_idle = Some(Arc::new(move || {
+                gw_state_inner.acp_reclaim_idle = Some(Arc::new(move |min_idle_secs: u64| {
                     let pool = reclaim_pool.clone();
-                    Box::pin(async move { pool.reclaim_idle_session().await })
+                    Box::pin(async move { pool.reclaim_idle_session(min_idle_secs).await })
                 }));
                 let steer_pool = pool.clone();
                 gw_state_inner.acp_session_steer = Some(Arc::new(

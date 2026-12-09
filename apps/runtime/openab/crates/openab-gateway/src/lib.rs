@@ -96,9 +96,9 @@ pub type AcpSessionInventory = Arc<
 /// no working credential, so there is no turn to strand.
 pub type AcpRuntimeSuspend = Arc<dyn Fn() + Send + Sync>;
 
-/// Suspend the oldest idle, resumable session on demand under host memory pressure.
+/// Suspend the oldest idle, resumable session idle at least `min_idle_secs` seconds.
 pub type AcpReclaimIdle = Arc<
-    dyn Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send>> + Send + Sync,
+    dyn Fn(u64) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send>> + Send + Sync,
 >;
 
 /// Coalesced pool-cancel queue: inserts are deduplicated by thread key,

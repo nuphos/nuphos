@@ -44,7 +44,7 @@ export type AgentDevice = DeviceAgentRecords & {
   label: string
   /** Remote settings as last reported; the computer keeps them. */
   autoInstall?: boolean
-  memoryProtection?: boolean
+  memoryProtection?: { enabled: boolean; stopDocker: boolean }
   platform: string
   /** The machine's model as the OS names it, e.g. "MacBook Pro"; absent for a Box. */
   model?: string

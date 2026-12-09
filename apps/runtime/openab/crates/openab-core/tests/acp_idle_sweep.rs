@@ -150,12 +150,14 @@ async fn verify_cleanup() {
         protected_workers.push((key, worker(&pool, key).await.unwrap()));
     }
 
-    assert!(pool.reclaim_idle_session().await);
+    assert!(!pool.reclaim_idle_session(60).await);
+    assert_eq!(worker(&pool, "acp:idle").await.as_ref(), Some(&original));
+    assert!(pool.reclaim_idle_session(0).await);
     assert!(worker(&pool, "acp:idle").await.is_none());
     assert!(worker(&pool, "acp:newer").await.is_some());
-    assert!(pool.reclaim_idle_session().await);
+    assert!(pool.reclaim_idle_session(0).await);
     assert!(worker(&pool, "acp:newer").await.is_none());
-    assert!(!pool.reclaim_idle_session().await);
+    assert!(!pool.reclaim_idle_session(0).await);
     for (key, expected) in protected_workers {
         assert_eq!(worker(&pool, key).await.as_ref(), Some(&expected), "{key}");
     }

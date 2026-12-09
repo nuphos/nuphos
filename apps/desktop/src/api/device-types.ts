@@ -231,7 +231,7 @@ export type AgentDevice = {
   outdated?: 'desktop' | 'cli' // Which Nuphos on it is older than the backend supports.
   /** Whether it updates itself when idle or reclaims memory under pressure; absent on older hosts. */
   autoInstall?: boolean
-  memoryProtection?: boolean
+  memoryProtection?: { enabled: boolean; stopDocker: boolean }
 }
 
 export type AgentDeviceList = {

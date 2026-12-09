@@ -83,7 +83,7 @@ async function render(element: ReturnType<typeof createElement>) {
       deviceSetMemoryProtection: async (...args: unknown[]) => {
         calls.push(['memoryProtection', ...args])
 
-        return { enabled: args[2] }
+        return args[2]
       },
       appGetLoginItem: async () => ({ supported: true, openAtLogin: false }),
       appSetLoginItem: async (openAtLogin: boolean) => {
@@ -306,10 +306,10 @@ test('another computer’s settings hold only what it reports to the team', asyn
   }
 })
 
-test('memory protection switch can be toggled online and appears even without autoInstall', async () => {
+test('memory protection and Docker switches toggle online and work without autoInstall', async () => {
   const { container: menu, unmount: unmountMenu } = await render(
     createElement(ComputerSettingsMenuItem, {
-      device: device({ memoryProtection: true }),
+      device: device({ memoryProtection: { enabled: true, stopDocker: false } }),
       onOpen: () => {},
     }),
   )
@@ -321,7 +321,10 @@ test('memory protection switch can be toggled online and appears even without au
   const { container, calls, unmount } = await render(
     createElement(ComputerSettingsDialog, {
       open: true,
-      device: device({ autoInstall: true, memoryProtection: true }),
+      device: device({
+        autoInstall: true,
+        memoryProtection: { enabled: true, stopDocker: false },
+      }),
       teamId: 'team',
       onClose: () => {},
       onChanged: () => {
@@ -331,16 +334,31 @@ test('memory protection switch can be toggled online and appears even without au
   )
 
   try {
-    const toggle = container.querySelector(
+    const main = container.querySelector(
       '[role="switch"][aria-label="Protect against low memory"]',
     ) as unknown as HTMLButtonElement
+    const docker = container.querySelector(
+      '[role="switch"][aria-label="Also stop all Docker containers above 90%"]',
+    ) as unknown as HTMLButtonElement
 
-    assert.ok(toggle)
-    assert.equal(toggle.getAttribute('aria-checked'), 'true')
-    await act(async () => toggle.click())
-    assert.deepEqual(calls, [['memoryProtection', 'd1', 'team', false]])
-    assert.equal(toggle.getAttribute('aria-checked'), 'false')
-    assert.equal(changed, 1)
+    assert.ok(main && docker)
+    assert.equal(main.getAttribute('aria-checked'), 'true')
+    assert.equal(docker.getAttribute('aria-checked'), 'false')
+    await act(async () => docker.click())
+    assert.equal(docker.getAttribute('aria-checked'), 'true')
+    await act(async () => main.click())
+    assert.equal(main.getAttribute('aria-checked'), 'false')
+    assert.equal(
+      container.querySelector(
+        '[role="switch"][aria-label="Also stop all Docker containers above 90%"]',
+      ),
+      null,
+    )
+    assert.deepEqual(calls, [
+      ['memoryProtection', 'd1', 'team', { enabled: true, stopDocker: true }],
+      ['memoryProtection', 'd1', 'team', { enabled: false, stopDocker: true }],
+    ])
+    assert.equal(changed, 2)
   } finally {
     await unmount()
   }

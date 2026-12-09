@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
 
+import { setLocalMemoryProtection } from '@/lib/claude-code-preview/computer-app-update'
+
 import { createLocalTunnelBus } from './bus'
 import { attachRuntimeTunnel } from './holder'
 import {
@@ -11,7 +13,6 @@ import {
   removeLocalAgentInstance,
   resetLocalAgentInstance,
   setLocalAutoInstall,
-  setLocalMemoryProtection,
 } from './instances'
 import { createMemoryPresenceStore } from './presence'
 import { holderChannel, localRuntimeStatusSchema, streamChannel } from './protocol'
@@ -282,13 +283,19 @@ test('a computer’s desktop on :1000 is listed in its status and opens', async 
 })
 
 test('the card’s switch reaches the computer, and its answer comes back through the tunnel', async () => {
-  const { deps, requests } = await answering((request) => ({ ok: true, enabled: request.enabled }))
+  const { deps, requests } = await answering((request) => ({
+    ok: true,
+    enabled: request.enabled,
+    ...(typeof request.stopDocker === 'boolean' ? { stopDocker: request.stopDocker } : {}),
+  }))
 
   expect(await setLocalAutoInstall(target, false, { deps })).toEqual({ enabled: false })
-  expect(await setLocalMemoryProtection(target, false, { deps })).toEqual({ enabled: false })
+  expect(
+    await setLocalMemoryProtection(target, { enabled: true, stopDocker: false }, { deps }),
+  ).toEqual({ enabled: true, stopDocker: false })
   expect(requests).toEqual([
     { method: 'autoInstall', enabled: false },
-    { method: 'memoryProtection', enabled: false },
+    { method: 'memoryProtection', enabled: true, stopDocker: false },
   ])
 })
 
@@ -296,6 +303,11 @@ test('a computer that answers without the switch is an invalid answer', async ()
   const { deps } = await answering(() => ({ ok: true }))
 
   await expect(setLocalAutoInstall(target, true, { deps })).rejects.toMatchObject({
+    code: 'agent_instance_invalid_response',
+  })
+  await expect(
+    setLocalMemoryProtection(target, { enabled: true, stopDocker: false }, { deps }),
+  ).rejects.toMatchObject({
     code: 'agent_instance_invalid_response',
   })
 })

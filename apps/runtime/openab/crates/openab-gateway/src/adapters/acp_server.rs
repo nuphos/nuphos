@@ -2789,7 +2789,13 @@ async fn handle_acp_connection(
                 } else if !initialized {
                     JsonRpcResponse::error(id, -32002, "Not initialized")
                 } else if let Some(reclaim) = &state.acp_reclaim_idle {
-                    let reclaimed = reclaim().await;
+                    let min_idle_secs = req
+                        .params
+                        .as_ref()
+                        .and_then(|p| p.get("minIdleSecs"))
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(60);
+                    let reclaimed = reclaim(min_idle_secs).await;
                     JsonRpcResponse::success(id, json!({ "reclaimed": reclaimed }))
                 } else {
                     JsonRpcResponse::error(id, -32601, "Runtime reclaim unavailable")
@@ -8638,7 +8644,7 @@ mod acp_ws_integration {
             Box::pin(async { json!({"epoch":"provider","state":"active","operation":"prompt"}) })
         }));
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
-        state.acp_reclaim_idle = Some(Arc::new(|| Box::pin(async { true })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let app = axum::Router::new()
             .route("/acp", axum::routing::get(ws_upgrade))
             .with_state(Arc::new(state));
@@ -8714,7 +8720,7 @@ mod acp_ws_integration {
             console: None,
         });
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
-        state.acp_reclaim_idle = Some(Arc::new(|| Box::pin(async { true })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let suspends = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let counter = suspends.clone();
         state.acp_runtime_suspend = Some(Arc::new(move || {
@@ -8850,7 +8856,7 @@ mod acp_ws_integration {
             console: None,
         });
         state.acp_session_inventory = Some(Arc::new(|| Box::pin(async { vec![] })));
-        state.acp_reclaim_idle = Some(Arc::new(|| Box::pin(async { true })));
+        state.acp_reclaim_idle = Some(Arc::new(|_| Box::pin(async { true })));
         let app = axum::Router::new()
             .route("/acp", axum::routing::get(ws_upgrade))
             .with_state(Arc::new(state));

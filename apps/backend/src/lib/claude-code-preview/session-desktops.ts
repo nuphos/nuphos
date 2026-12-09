@@ -113,6 +113,21 @@ export async function boxDesktops(
     .sort((a, b) => a.display - b.display)
 }
 
+type MemoryProtectionSetting = { enabled: boolean; stopDocker: boolean }
+
+function computerSwitches(
+  status: LocalRuntimeStatus | undefined,
+  recorded: { autoInstall?: boolean; memoryProtection?: MemoryProtectionSetting },
+) {
+  const autoInstall = status?.autoInstall ?? recorded.autoInstall
+  const memoryProtection = status?.memoryProtection ?? recorded.memoryProtection
+
+  return {
+    ...(typeof autoInstall === 'boolean' ? { autoInstall } : {}),
+    ...(memoryProtection ? { memoryProtection } : {}),
+  }
+}
+
 /**
  * What the device list tells the person whose computer it is: the runtime id it opens its
  * desktop by (runtime-desktop.ts), when its host opens one on request, and the Nuphos Desktop
@@ -121,19 +136,6 @@ export async function boxDesktops(
  * A Box is the same, also for whoever manages it, and its host updates itself. Everyone who sees a computer
  * is told when the Nuphos on it should be updated (host-minimum-version.ts).
  */
-function computerSwitches(
-  status: LocalRuntimeStatus | undefined,
-  recorded: { autoInstall?: boolean; memoryProtection?: boolean },
-) {
-  const autoInstall = status?.autoInstall ?? recorded.autoInstall
-  const memoryProtection = status?.memoryProtection ?? recorded.memoryProtection
-
-  return {
-    ...(typeof autoInstall === 'boolean' ? { autoInstall } : {}),
-    ...(typeof memoryProtection === 'boolean' ? { memoryProtection } : {}),
-  }
-}
-
 export async function ownComputer(
   {
     userId,
@@ -143,7 +145,7 @@ export async function ownComputer(
     managesBox,
   }: LocalRuntimeRef & {
     autoInstall?: boolean
-    memoryProtection?: boolean
+    memoryProtection?: MemoryProtectionSetting
     /** The viewer manages this Box, so its desktop opens for them too (runtime-desktop.ts). */
     managesBox?: boolean
   },
@@ -154,7 +156,7 @@ export async function ownComputer(
   app?: NonNullable<LocalRuntimeStatus['app']>
   outdated?: OutdatedHost
   autoInstall?: boolean
-  memoryProtection?: boolean
+  memoryProtection?: MemoryProtectionSetting
 }> {
   const present = await presence.get(userId, deviceId)
   const old = hostOutdated(present)

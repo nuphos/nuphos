@@ -91,7 +91,7 @@ function broadcastState(): void {
 
 // On a Mac, its owner can watch the Mac's own screen (mac-screen.ts).
 const macScreen = macScreenApp(dataDir(), bundleRoot, () => tunnel?.sendStatus())
-const memoryGuard = hostMemoryProtection(dataDir, () => tunnel?.sendStatus(), logLocalTool)
+const memoryGuard = hostMemoryProtection(dataDir, () => tunnel?.sendStatus(), { log: logLocalTool })
 let tunnel: RuntimeTunnelClient | undefined
 
 const controller: LocalRuntimeController = new LocalRuntimeController({

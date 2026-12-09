@@ -84,6 +84,64 @@ function ComputerSwitchCard({
   )
 }
 
+function MemoryProtectionCard({
+  value,
+  online,
+  saving,
+  onChange,
+}: {
+  value: { enabled: boolean; stopDocker: boolean }
+  online: boolean
+  saving: boolean
+  onChange: (next: { enabled: boolean; stopDocker: boolean }) => void
+}) {
+  return (
+    <div className={`${CARD} space-y-3 px-4 py-3.5`}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="text-[13px] text-main">{t('Protect against low memory')}</div>
+          <p className="mt-0.5 text-[12px] text-tertiary">
+            {t(
+              'Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.',
+            )}
+          </p>
+        </div>
+        <Switch
+          checked={value.enabled}
+          disabled={!online || saving}
+          label={t('Protect against low memory')}
+          onChange={(enabled) => onChange({ ...value, enabled })}
+        />
+      </div>
+      {value.enabled && (
+        <div className="flex items-start justify-between gap-4 border-t border-line-control/50 pt-3">
+          <div className="min-w-0">
+            <div className="text-[12px] text-main">
+              {t('Also stop all Docker containers above 90%')}
+            </div>
+            <p className="mt-0.5 text-[12px] text-tertiary">
+              {t(
+                'Stops every running Docker container on this computer, including containers you started yourself.',
+              )}
+            </p>
+          </div>
+          <Switch
+            checked={value.stopDocker}
+            disabled={!online || saving}
+            label={t('Also stop all Docker containers above 90%')}
+            onChange={(stopDocker) => onChange({ ...value, stopDocker })}
+          />
+        </div>
+      )}
+      {!online && (
+        <p className="text-[12px] text-tertiary">
+          {t('This computer is offline. It shows the last setting it reported.')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /**
  * A computer's own settings. Its remote switches are kept on the computer, so they change only
  * while online and show the last reported value offline. On the computer itself it also holds
@@ -106,7 +164,9 @@ export function ComputerSettingsDialog({
 }) {
   const [autoInstall, setAutoInstall] = useState(device.autoInstall !== false)
   const [savingAutoInstall, setSavingAutoInstall] = useState(false)
-  const [memoryProtection, setMemoryProtection] = useState(device.memoryProtection !== false)
+  const [memoryProtection, setMemoryProtection] = useState(
+    device.memoryProtection ?? { enabled: true, stopDocker: false },
+  )
   const [savingMemoryProtection, setSavingMemoryProtection] = useState(false)
   const here = useThisComputer()?.deviceId === device.deviceId
 
@@ -122,12 +182,10 @@ export function ComputerSettingsDialog({
     }
   }
 
-  async function changeMemoryProtection(next: boolean) {
+  async function changeMemoryProtection(next: { enabled: boolean; stopDocker: boolean }) {
     setSavingMemoryProtection(true)
     try {
-      const updated = await api.deviceSetMemoryProtection(device.deviceId, teamId, next)
-
-      setMemoryProtection(updated.enabled)
+      setMemoryProtection(await api.deviceSetMemoryProtection(device.deviceId, teamId, next))
       onChanged()
     } catch (err) {
       toast.apiError(t('Could not change memory protection'), err)
@@ -165,12 +223,8 @@ export function ComputerSettingsDialog({
           />
         )}
         {device.memoryProtection !== undefined && (
-          <ComputerSwitchCard
-            title={t('Protect against low memory')}
-            description={t(
-              'Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started and stop Docker containers.',
-            )}
-            checked={memoryProtection}
+          <MemoryProtectionCard
+            value={memoryProtection}
             online={Boolean(device.online)}
             saving={savingMemoryProtection}
             onChange={(next) => void changeMemoryProtection(next)}

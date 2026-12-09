@@ -335,10 +335,16 @@ notarization ticket; macOS retrieves the ticket online.
 Every computer running local runtimes monitors host memory every five seconds by default
 (toggleable in **Computer settings** under **Protect against low memory**):
 
-- **Above 80% host memory**: suspends idle, resumable runtime workers across all providers.
-  Active turns, permission waits, relays, and running tools remain untouched; suspended
-  conversations resume on the next message. The regular one-hour idle timeout still applies.
-- **Above 90% host memory**: if memory stays above 90% after reclaiming idle workers, stops
-  non-core child and orphaned processes spawned by runtimes (keeping `openab`, agent cores,
-  adapters, and MCP helpers online) and, if still above 90%, runs `docker stop` on running
-  Docker containers to release memory.
+- **Above 80% host memory**: suspends idle, resumable runtime workers (idle at least 60 seconds)
+  across all providers until memory drops or no measurable memory is freed. Active turns,
+  permission waits, relays, and running tools remain untouched; suspended conversations resume
+  on the next message. The regular one-hour idle timeout still applies.
+- **Above 90% host memory**: if memory stays above 90%, stops non-core child and orphaned
+  processes spawned by runtimes largest RSS first (verifying PID identity before `SIGTERM` and
+  `SIGKILL`, and keeping `openab`, agent cores, adapters, and MCP servers online). If the
+  separate **Also stop all Docker containers above 90%** switch is enabled (on by default on
+  Nuphos Boxes, off by default on personal computers) and memory stays above 90%, runs
+  `docker stop --time 5` on every running Docker container on the computer.
+- **Above 95% host memory**: if memory still stays above 95%, sends `SIGTERM` (then `SIGKILL`
+  after a 5-second grace) to all `openab` runtimes so they save session state and restart clean
+  with exponential backoff.

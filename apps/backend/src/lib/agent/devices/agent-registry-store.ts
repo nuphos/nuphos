@@ -18,20 +18,18 @@ import type { AgentAddition, PendingRemoval, PendingReset, RegisteredAgent } fro
 import type { LocalRuntimeStatus, RemovableAgent } from './local-runtime/protocol'
 import type { RequestOrigin } from '@/lib/request-origin'
 
+function reportedToggles(status: LocalRuntimeStatus) {
+  return {
+    ...(typeof status.autoInstall === 'boolean' ? { autoInstall: status.autoInstall } : {}),
+    ...(status.memoryProtection ? { memoryProtection: status.memoryProtection } : {}),
+  }
+}
+
 /**
  * Notes that the host reported in, and keeps the agents a status report shows signed in
  * listed after the computer goes offline (not one a Vault-shared token signs in, which lives
  * only while it is shared). Who added an agent is forgotten once it is gone.
  */
-function reportedToggles(status: LocalRuntimeStatus) {
-  return {
-    ...(typeof status.autoInstall === 'boolean' ? { autoInstall: status.autoInstall } : {}),
-    ...(typeof status.memoryProtection === 'boolean'
-      ? { memoryProtection: status.memoryProtection }
-      : {}),
-  }
-}
-
 export async function recordDeviceAgents(
   userId: string,
   deviceId: string,

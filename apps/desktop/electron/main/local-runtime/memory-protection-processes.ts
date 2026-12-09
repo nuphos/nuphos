@@ -1,13 +1,22 @@
-// Process tree inspection and emergency cleanup for memory protection (> 90% host memory).
-// Keeps openab, agent cores, adapters, and MCP/desktop helpers online while stopping spawned tools.
+// Process tree target selection and termination for memory protection (> 90% and > 95%).
+// Positively identifies agent cores and MCP servers, verifies PID identity, and stops largest RSS first.
 
-import { execFile } from 'node:child_process'
-import { readdir, readFile } from 'node:fs/promises'
-import { promisify } from 'node:util'
+import {
+  listHostProcesses,
+  readHostProcess,
+  sameProcessIdentity,
+  signalProcess,
+  stopRunningDockerContainers,
+} from './memory-protection-host.ts'
 
-const execFileAsync = promisify(execFile)
+import type { HostProcess, RuntimeRoot } from './memory-protection-host.ts'
+import type { LocalAgentProvider } from './providers.ts'
 
-const DOCKER_STOP_GRACE_SECONDS = 5
+export { sameProcessIdentity, stopRunningDockerContainers }
+export type { HostProcess, RuntimeRoot }
+
+const KILL_GRACE_MS = 2_000
+const OPENAB_STOP_GRACE_MS = 5_000
 const RUNTIME_HELPER_SCRIPTS = [
   'mcp-http-bridge.mjs',
   'desktop-session.mjs',
@@ -15,21 +24,27 @@ const RUNTIME_HELPER_SCRIPTS = [
   'panel-job.mjs',
   'session-home-reclaim-job.mjs',
 ]
-
-export type HostProcess = {
-  pid: number
-  ppid: number
-  args: string
-  cgroup?: string
-}
-
-export type RuntimeRoot = {
-  pid?: number
-  scope?: string
-}
+const SHELL_BASENAMES = new Set(['sh', 'bash', 'zsh', 'fish', 'dash', 'ksh', 'csh', 'tcsh'])
 
 function isRuntimeHelper(args: string): boolean {
   return RUNTIME_HELPER_SCRIPTS.some((script) => args.includes(script))
+}
+
+function isMultiHopWorker(args: string, provider?: LocalAgentProvider): boolean {
+  if ((provider === 'codex' || !provider) && /\bcodex(?:-code-mode)?\b/iu.test(args)) return true
+  if ((provider === 'antigravity' || !provider) && /\bagy\b/iu.test(args)) return true
+
+  return false
+}
+
+function isStdioMcpServer(args: string): boolean {
+  const firstToken = args.trim().split(/\s+/u)[0] ?? ''
+  const base = firstToken.split('/').at(-1) ?? ''
+
+  if (SHELL_BASENAMES.has(base)) return false
+  if (isRuntimeHelper(args) || args.includes('open-computer-use')) return true
+
+  return /(?:@modelcontextprotocol\/|mcp[-_]server|[/-]mcp(?:\s|$)|\bmcp\b(?:\s|$))/iu.test(args)
 }
 
 function matchesScope(cgroup: string | undefined, scopes: Set<string>): boolean {
@@ -85,189 +100,174 @@ function indexProcesses(processes: readonly HostProcess[]) {
   return { byPid, childrenByPid }
 }
 
-function collectCandidates(
-  processes: readonly HostProcess[],
-  childrenByPid: Map<number, number[]>,
-  rootPids: Set<number>,
-  scopes: Set<string>,
-): Set<number> {
-  const candidates = new Set<number>()
+type ProcessIndex = ReturnType<typeof indexProcesses>
 
-  for (const pid of rootPids) addSubtree(pid, childrenByPid, candidates)
-  for (const proc of processes) {
-    if (!rootPids.has(proc.pid) && matchesScope(proc.cgroup, scopes)) candidates.add(proc.pid)
+function collectEntryCorePids(
+  adapterPid: number,
+  provider: LocalAgentProvider | undefined,
+  index: ProcessIndex,
+  protectedPids: Set<number>,
+  corePids: Set<number>,
+): void {
+  const queue = [...(index.childrenByPid.get(adapterPid) ?? [])]
+
+  for (const entryPid of queue) {
+    protectedPids.add(entryPid)
+    corePids.add(entryPid)
+  }
+  while (queue.length > 0) {
+    const parentPid = queue.pop()
+
+    if (parentPid === undefined) continue
+    for (const subPid of index.childrenByPid.get(parentPid) ?? []) {
+      const sub = index.byPid.get(subPid)
+
+      if (!sub || corePids.has(subPid) || !isMultiHopWorker(sub.args, provider)) continue
+      protectedPids.add(subPid)
+      corePids.add(subPid)
+      queue.push(subPid)
+    }
+  }
+}
+
+function collectCorePids(
+  roots: readonly RuntimeRoot[],
+  index: ProcessIndex,
+  protectedPids: Set<number>,
+): Set<number> {
+  const corePids = new Set<number>()
+
+  for (const root of roots) {
+    if (!root.pid) continue
+    protectedPids.add(root.pid)
+    for (const adapterPid of index.childrenByPid.get(root.pid) ?? []) {
+      protectedPids.add(adapterPid)
+      collectEntryCorePids(adapterPid, root.provider, index, protectedPids, corePids)
+    }
   }
 
-  return candidates
+  return corePids
 }
 
 function collectProtected(
-  byPid: Map<number, HostProcess>,
-  childrenByPid: Map<number, number[]>,
-  rootPids: Set<number>,
+  roots: readonly RuntimeRoot[],
+  index: ProcessIndex,
   candidates: Set<number>,
   selfPid: number,
 ): Set<number> {
   const protectedPids = new Set<number>()
 
-  addAncestors(selfPid, byPid, protectedPids)
-  for (const rootPid of rootPids) {
-    protectedPids.add(rootPid)
-    // Depth 1 is the ACP adapter; depth 2 is the agent CLI entrypoint it launched.
-    for (const adapterPid of childrenByPid.get(rootPid) ?? []) {
-      protectedPids.add(adapterPid)
-      for (const workerPid of childrenByPid.get(adapterPid) ?? []) protectedPids.add(workerPid)
+  addAncestors(selfPid, index.byPid, protectedPids)
+  const corePids = collectCorePids(roots, index, protectedPids)
+
+  for (const corePid of corePids) {
+    for (const childPid of index.childrenByPid.get(corePid) ?? []) {
+      const child = index.byPid.get(childPid)
+
+      if (child && isStdioMcpServer(child.args)) {
+        protectedPids.add(childPid)
+        addSubtree(childPid, index.childrenByPid, protectedPids)
+      }
     }
   }
   for (const pid of candidates) {
-    const proc = byPid.get(pid)
+    const proc = index.byPid.get(pid)
 
     if (!proc || !isRuntimeHelper(proc.args)) continue
-    // Protecting helper ancestors preserves multi-hop workers (e.g. codex app-server, agy worker).
-    addAncestors(pid, byPid, protectedPids)
-    if (proc.args.includes('desktop-session.mjs')) addSubtree(pid, childrenByPid, protectedPids)
+    addAncestors(pid, index.byPid, protectedPids)
+    if (proc.args.includes('desktop-session.mjs'))
+      addSubtree(pid, index.childrenByPid, protectedPids)
   }
 
   return protectedPids
 }
 
-/** Picks non-core child and orphaned processes spawned by runtimes. */
+/** Picks non-core child and orphaned runtime processes, ordered largest RSS first. */
 export function selectRuntimeChildTargets(
   processes: readonly HostProcess[],
   roots: readonly RuntimeRoot[],
   selfPid = process.pid,
-): number[] {
-  const { byPid, childrenByPid } = indexProcesses(processes)
+): HostProcess[] {
+  const index = indexProcesses(processes)
   const rootPids = new Set(roots.flatMap((root) => (root.pid ? [root.pid] : [])))
   const scopes = new Set(roots.flatMap((root) => (root.scope ? [root.scope] : [])))
-  const candidates = collectCandidates(processes, childrenByPid, rootPids, scopes)
+  const candidates = new Set<number>()
 
+  for (const pid of rootPids) addSubtree(pid, index.childrenByPid, candidates)
+  for (const proc of processes) {
+    if (!rootPids.has(proc.pid) && matchesScope(proc.cgroup, scopes)) candidates.add(proc.pid)
+  }
   if (candidates.size === 0) return []
-  const protectedPids = collectProtected(byPid, childrenByPid, rootPids, candidates, selfPid)
+  const protectedPids = collectProtected(roots, index, candidates, selfPid)
 
-  return [...candidates].filter((pid) => !protectedPids.has(pid))
+  return [...candidates]
+    .filter((pid) => !protectedPids.has(pid))
+    .map((pid) => index.byPid.get(pid))
+    .filter((proc): proc is HostProcess => proc !== undefined)
+    .toSorted((a, b) => (b.rssBytes ?? 0) - (a.rssBytes ?? 0))
 }
 
-async function readLinuxProcess(pid: number): Promise<HostProcess | null> {
-  const base = `/proc/${String(pid)}`
-
-  try {
-    const [stat, cmdline, cgroupRaw] = await Promise.all([
-      readFile(`${base}/stat`, 'utf8'),
-      readFile(`${base}/cmdline`).catch(() => Buffer.alloc(0)),
-      readFile(`${base}/cgroup`, 'utf8').catch(() => ''),
-    ])
-    const end = stat.lastIndexOf(')')
-
-    if (end === -1) return null
-    const ppid = Number(stat.slice(end + 2).split(' ')[1])
-
-    if (!Number.isFinite(ppid)) return null
-    const args = cmdline.toString('utf8').replace(/\0+/gu, ' ').trim()
-    const cgroup = cgroupRaw.trim().split('\n').at(-1)?.split(':').at(-1)
-
-    return { pid, ppid, args, ...(cgroup ? { cgroup } : {}) }
-  } catch {
-    return null
-  }
-}
-
-function parsePsLine(line: string): HostProcess | null {
-  const trimmed = line.trimStart()
-  const firstSpace = trimmed.indexOf(' ')
-
-  if (firstSpace === -1) return null
-  const pid = Number(trimmed.slice(0, firstSpace))
-  const afterPid = trimmed.slice(firstSpace).trimStart()
-  const secondSpace = afterPid.indexOf(' ')
-  const ppid = Number(secondSpace === -1 ? afterPid : afterPid.slice(0, secondSpace))
-
-  if (!Number.isFinite(pid) || !Number.isFinite(ppid)) return null
-  const args = secondSpace === -1 ? '' : afterPid.slice(secondSpace).trimStart()
-
-  return { pid, ppid, args }
-}
-
-export async function listHostProcesses(): Promise<HostProcess[]> {
-  if (process.platform === 'linux') {
-    const entries = await readdir('/proc').catch(() => [])
-    const pids = entries.filter((name) => /^\d+$/u.test(name)).map(Number)
-    const results = await Promise.all(pids.map(readLinuxProcess))
-
-    return results.filter((proc): proc is HostProcess => proc !== null)
-  }
-  if (process.platform === 'darwin') {
-    const { stdout } = await execFileAsync('/bin/ps', ['-axo', 'pid=,ppid=,args='], {
-      encoding: 'utf8',
-      timeout: 5_000,
-      maxBuffer: 4 * 1024 * 1024,
-    }).catch(() => ({ stdout: '' }))
-
-    return stdout
-      .split('\n')
-      .map(parsePsLine)
-      .filter((proc): proc is HostProcess => proc !== null)
-  }
-
-  return []
-}
-
-export function signalProcess(pid: number, signal: 'SIGTERM' | 'SIGKILL' | 0): boolean {
-  try {
-    process.kill(pid, signal)
-
-    return true
-  } catch {
-    return false
-  }
-}
-
-export async function stopRunningDockerContainers(): Promise<number> {
-  const listed = await execFileAsync('docker', ['ps', '-q'], {
-    encoding: 'utf8',
-    timeout: 10_000,
-  }).catch(() => null)
-  const ids = (listed?.stdout ?? '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-
-  if (ids.length === 0) return 0
-  await execFileAsync('docker', ['stop', '--time', String(DOCKER_STOP_GRACE_SECONDS), ...ids], {
-    encoding: 'utf8',
-    timeout: 30_000,
-  }).catch(() => null)
-
-  return ids.length
-}
-
-const KILL_GRACE_MS = 2_000
-
+/** Terminates largest-RSS targets first, verifying PID identity before SIGTERM and SIGKILL. */
 export async function terminateRuntimeChildren(
   roots: readonly RuntimeRoot[],
   deps: {
     selfPid?: number
     listProcesses?: () => Promise<HostProcess[]>
-    signal?: (pid: number, sig: 'SIGTERM' | 'SIGKILL' | 0) => boolean
+    readProcess?: (pid: number) => Promise<HostProcess | null>
+    signal?: (pid: number, sig: 'SIGTERM' | 'SIGKILL') => boolean
+    readMemoryPercent: () => Promise<number | null>
+    stopAtPercent: number
+    waitMs: (ms: number) => Promise<void>
+  },
+): Promise<{ killed: number; percent: number | null }> {
+  if (roots.length === 0) return { killed: 0, percent: null }
+  const targets = selectRuntimeChildTargets(
+    await (deps.listProcesses ?? listHostProcesses)(),
+    roots,
+    deps.selfPid,
+  )
+  const readProcess = deps.readProcess ?? readHostProcess
+  const signal = deps.signal ?? signalProcess
+  let killed = 0
+  let percent: number | null = null
+
+  for (const target of targets) {
+    if (!sameProcessIdentity(target, await readProcess(target.pid))) continue
+    if (!signal(target.pid, 'SIGTERM')) continue
+    killed++
+    await deps.waitMs(KILL_GRACE_MS)
+    if (sameProcessIdentity(target, await readProcess(target.pid))) signal(target.pid, 'SIGKILL')
+    percent = await deps.readMemoryPercent()
+    if (percent !== null && percent <= deps.stopAtPercent) break
+  }
+
+  return { killed, percent }
+}
+
+/** Stops all openab runtimes on > 95% memory; openab saves sessions on SIGTERM and restarts clean. */
+export async function terminateOpenabRuntimes(
+  roots: readonly RuntimeRoot[],
+  deps: {
+    readProcess?: (pid: number) => Promise<HostProcess | null>
+    signal?: (pid: number, sig: 'SIGTERM' | 'SIGKILL') => boolean
     waitMs: (ms: number) => Promise<void>
   },
 ): Promise<number> {
-  if (roots.length === 0) return 0
-  const listProcesses = deps.listProcesses ?? listHostProcesses
+  const readProcess = deps.readProcess ?? readHostProcess
   const signal = deps.signal ?? signalProcess
-  const targets = selectRuntimeChildTargets(await listProcesses(), roots, deps.selfPid)
+  const targets: HostProcess[] = []
 
+  for (const root of roots) {
+    if (!root.pid) continue
+    const proc = await readProcess(root.pid)
+
+    if (proc && signal(proc.pid, 'SIGTERM')) targets.push(proc)
+  }
   if (targets.length === 0) return 0
-  let sent = 0
-
-  for (const pid of targets) {
-    if (signal(pid, 'SIGTERM')) sent++
-  }
-  if (sent === 0) return 0
-  await deps.waitMs(KILL_GRACE_MS)
-  for (const pid of targets) {
-    if (signal(pid, 0)) signal(pid, 'SIGKILL')
+  await deps.waitMs(OPENAB_STOP_GRACE_MS)
+  for (const target of targets) {
+    if (sameProcessIdentity(target, await readProcess(target.pid))) signal(target.pid, 'SIGKILL')
   }
 
-  return sent
+  return targets.length
 }
