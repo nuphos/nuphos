@@ -155,6 +155,20 @@ test(
       await assert.rejects(installAgentCli('minimax', { PATH: dir }), /has v23\.5\.0/u)
 
       tool('node', 'echo v24.19.0')
+      tool(
+        'npm',
+        'echo "npm error code ENOENT" >&2; echo "npm error enoent spawn sh ENOENT" >&2; echo "npm error" >&2; echo "npm error A complete log of this run can be found in: /x.log" >&2; exit 1',
+      )
+      await assert.rejects(
+        installAgentCli('minimax', { PATH: dir }),
+        (error: Error) =>
+          /spawn sh ENOENT/u.test(error.message) && !/complete log/u.test(error.message),
+      )
+
+      tool(
+        'npm',
+        'echo "npm error code E404" >&2; echo "npm error 404 tarball not found" >&2; exit 1',
+      )
       await assert.rejects(
         installAgentCli('minimax', { PATH: dir }),
         /npm error 404 tarball not found/u,

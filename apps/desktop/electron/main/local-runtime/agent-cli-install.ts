@@ -191,7 +191,12 @@ function run(command: Command, env: NodeJS.ProcessEnv): Promise<void> {
       (error, stdout, stderr) => {
         forgetWindowsStorePackages()
         if (!error) return resolve()
-        const output = `${stderr}${stdout}`.trim().split(/\r?\n/u).slice(-3).join('\n')
+        // npm ends with an empty `npm error` and the path of its log: keep the lines before them.
+        const output = `${stderr}${stdout}`
+          .split(/\r?\n/u)
+          .filter((line) => line.trim() && !/^npm error\s*$|complete log of this run/u.test(line))
+          .slice(-3)
+          .join('\n')
 
         reject(new Error(output || error.message))
       },
