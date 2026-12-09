@@ -45,7 +45,7 @@ test(
       assert.deepEqual(installCommand('minimax', { PATH: dir })?.args, [
         'install',
         '-g',
-        '@minimax-ai/code@0.8.6',
+        '@minimax-ai/code',
       ])
       // Without Node.js there is nothing to install Pi with.
       assert.equal(installCommand('pi', { PATH: path.join(dir, 'none') }), null)

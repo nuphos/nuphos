@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { loginPage, minimaxAuthFile, runMinimaxLogin } from '../image/minimax-login.mjs'
+import {
+  loginPage,
+  minimaxAuthFile,
+  minimaxSignedIn,
+  runMinimaxLogin,
+} from '../image/minimax-login.mjs'
 
 const PAGE = 'https://account.minimax.io/oauth-authorize?user_code=ABCD-1234&client_surface=tui'
 
@@ -89,4 +94,20 @@ test('a sign-in the user never approves fails without a credential in any frame'
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('only an authenticated or refreshing state is a login', () => {
+  for (const status of ['authenticated', 'refreshing'])
+    assert.ok(minimaxSignedIn(JSON.stringify({ status })), status)
+  // The states mcode source defines besides those two, and files that are not state at all.
+  for (const status of [
+    'authorizing',
+    'anonymous',
+    'expired',
+    'error',
+    'logging_out',
+    'logout_pending',
+  ])
+    assert.ok(!minimaxSignedIn(JSON.stringify({ status })), status)
+  for (const text of ['', '{}', 'not json', '{"status":1}']) assert.ok(!minimaxSignedIn(text), text)
 })

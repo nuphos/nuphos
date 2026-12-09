@@ -1,6 +1,8 @@
 import { mkdirSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+
+import { minimaxSignedIn } from '../../../../runtime/image/minimax-login.mjs'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
 
@@ -65,7 +67,7 @@ export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
   cursor: process.platform === 'darwin' ? '.cursor/auth.json' : '.config/cursor/auth.json',
   // codebuddy-login.mjs: its data directory under the OS home.
   codebuddy: `${process.platform === 'darwin' ? 'Library/Application Support' : '.local/share'}/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`,
-  // minimax-login.mjs: the file `mcode login` finishes; it writes one earlier too, while authorizing.
+  // minimax-login.mjs: the file `mcode login` finishes; it writes one earlier too, while authorizing, which homeLogin tells apart.
   minimax: '.minimax/auth/prod/en/mcode-public/auth-state.json',
 }
 
@@ -77,7 +79,11 @@ export async function homeLogin(
   const file = LOGIN_FILE[provider]
 
   if (!file) return undefined
-  const found = await stat(path.join(agentHome, file)).catch(() => null)
+  const full = path.join(agentHome, file)
+
+  // mcode writes its file while it waits for approval too: only its own state says it is a login.
+  if (provider === 'minimax') return minimaxSignedIn(await readFile(full, 'utf8').catch(() => ''))
+  const found = await stat(full).catch(() => null)
 
   return Boolean(found?.isFile() && found.size > 2)
 }
@@ -113,5 +119,5 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
   codebuddy:
     'Install CodeBuddy Code with `npm install -g @tencent-ai/codebuddy-code` to run it as a local runtime.',
   minimax:
-    'Install MiniMax Code with `npm install -g @minimax-ai/code` (Node.js 22.19 or newer) to run it as a local runtime.',
+    'Install MiniMax Code with `npm install -g @minimax-ai/code` (Node.js 22.19 to 22.x, or 24 and newer) to run it as a local runtime.',
 }

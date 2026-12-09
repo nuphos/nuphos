@@ -42,8 +42,7 @@ const NPM_PACKAGE = {
   // Every release so far is a prerelease, which a bare name never matches.
   dsh: '@deepseek-ai/dsh@latest',
   codebuddy: '@tencent-ai/codebuddy-code',
-  // Pinned: 0.8.7 was `latest` while its tarball still 404ed, which broke every plain install.
-  minimax: '@minimax-ai/code@0.8.6',
+  minimax: '@minimax-ai/code',
 }
 
 /** The Node.js range `@minimax-ai/code` declares in its `engines`; npm only warns about a miss. */

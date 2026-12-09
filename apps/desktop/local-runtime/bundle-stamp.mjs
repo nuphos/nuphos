@@ -52,6 +52,7 @@ export const RUNTIME_SOURCES = [
   'pi-session.mjs',
   'pi-acp/package.json',
   'pi-acp/package-lock.json',
+  'browser-login.mjs',
   'cursor-login.mjs',
   'codebuddy-login.mjs',
   'minimax-login.mjs',
