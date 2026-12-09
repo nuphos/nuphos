@@ -11,7 +11,7 @@ const client = process.env.TEST_REDIS_URL ? new Redis(process.env.TEST_REDIS_URL
 useRedis({
   redisEnabled: () => Boolean(client),
   withRedis: (async (op: (redis: unknown) => unknown) => (client ? op(client) : null)) as never,
-  getRedis: (() => client),
+  getRedis: () => client,
 })
 
 const { mirrorAgentRunFrame, startAgentRunOwnership, streamAgentRunFromRedis } =
