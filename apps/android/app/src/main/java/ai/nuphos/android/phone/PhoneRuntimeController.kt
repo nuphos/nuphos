@@ -208,7 +208,8 @@ class PhoneRuntimeController(
 
     /**
      * The signed-in account may have changed or finished loading, for example after the app started or the user signed in.
-     * Stops serving another account, and starts the runtime if the user left it enabled for this one.
+     * Stops serving another account, and starts the runtime if the user left it enabled for this one and Nuphos is
+     * on screen.
      */
     fun accountChanged() {
         checkAccount()
@@ -218,9 +219,20 @@ class PhoneRuntimeController(
         }
     }
 
+    /**
+     * Android refused the foreground service for a runtime that had none yet. Stop it rather than leave it
+     * running with no notification and no Stop; the user's choice is kept, so opening Nuphos starts it again.
+     */
+    fun foregroundServiceRefused() {
+        if (active) halt(StopReason.Background)
+    }
 
     private fun resume() {
         if (active || !allowed) return
+        // Android refuses a foreground service started from the background, for example when a widget update or a
+        // push brings the process up. So only Nuphos on screen starts the runtime; the background only restarts a
+        // runtime that was already running, whose service is still up.
+        if (!foreground && state.value != PhoneRuntimeState.Reconnecting) return
         val current = account() ?: return
         if (store.enabledFor != current.key || !host.available) return
         launch(current)
