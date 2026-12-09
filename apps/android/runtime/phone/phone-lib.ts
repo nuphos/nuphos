@@ -54,6 +54,19 @@ export function codexBundle<A>(asset: string, bin: string, adapter: A) {
   }
 }
 
+/** An agent's adapter in the bundled desktop runtime (rt/), as its manifest.json lists it. */
+export function runtimeAdapter(rt: string, provider: string) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(rt, 'manifest.json'), 'utf8'))
+  const listed = manifest.adapters?.[provider]
+  if (!listed) throw new Error(`The bundled runtime has no ${provider} adapter`)
+  const dir = path.join(rt, 'adapters', provider)
+  return {
+    entry: path.join(dir, listed.entry),
+    bridge: path.join(dir, 'mcp-http-bridge.mjs'),
+    version: String(listed.version),
+  }
+}
+
 /** A credentials file counts once it holds more than an empty JSON object. */
 export function credentialsPresent(file: string): boolean {
   try {

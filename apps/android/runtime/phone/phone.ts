@@ -29,6 +29,7 @@ import {
   glibcLoader,
   installedExtras,
   openProxyDecision,
+  runtimeAdapter,
   tlsEnv,
   type Extra,
   type RunningExtra,
@@ -334,13 +335,7 @@ const running = new Map<string, RunningExtra>()
 // loader argv, since Android cannot exec files outside the native library directory directly.
 async function startExtra(extra: Extra) {
   const rt = path.join(asset, 'rt')
-  const dir = path.join(rt, 'adapters', extra.provider)
-  const manifest = JSON.parse(fs.readFileSync(path.join(rt, 'manifest.json'), 'utf8'))
-  const adapter = {
-    entry: path.join(dir, manifest.adapters[extra.provider].entry),
-    bridge: path.join(dir, 'mcp-http-bridge.mjs'),
-    version: manifest.adapters[extra.provider].version,
-  }
+  const adapter = runtimeAdapter(rt, extra.provider)
   const agentHome = path.join(root, 'homes', extra.provider)
   const openabHome = path.join(root, 'gateways', extra.provider)
   for (const d of [agentHome, openabHome]) fs.mkdirSync(d, { recursive: true, mode: 0o700 })
@@ -687,11 +682,7 @@ async function start(msg: { base: string; token: string; label: string }) {
   const reservation = net.createServer()
   const port = await listen(reservation)
   await new Promise<void>((resolve) => reservation.close(() => resolve()))
-  const adapter = {
-    entry: path.join(asset, 'adapter/node_modules/@agentclientprotocol/codex-acp/dist/index.js'),
-    bridge: path.join(asset, 'adapter/mcp-http-bridge.mjs'),
-    version: '1.1.4',
-  }
+  const adapter = runtimeAdapter(path.join(asset, 'rt'), 'codex')
   const hostUrl = await startCodeModeHost()
   writeCodexConfig(hostUrl)
   emit({ notice: hostUrl ? 'Code mode host ready.' : 'Codex tools run without code mode.' })

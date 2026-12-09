@@ -247,8 +247,11 @@ jobs:
               - '.github/workflows/ci.yml'
             android:
               - 'apps/android/**'
-              # The phone runtime (apps/android/runtime/phone) runs the desktop tunnel client and config.
+              # The phone runtime (apps/android/runtime/phone) runs the desktop tunnel client and config,
+              # and its bundle patches the desktop Local runtime.
               - 'apps/desktop/electron/main/local-runtime/**'
+              - 'apps/desktop/local-runtime/**'
+              - 'apps/runtime/image/**'
               - '.github/workflows/android-release.yml'
               - '.github/workflows/ci.yml'
             # The Compose stack builds the backend image from source.
