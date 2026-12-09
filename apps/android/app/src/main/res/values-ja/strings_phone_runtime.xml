@@ -11,6 +11,8 @@
     <string name="phone_runtime_paused">Nuphos を開くまで一時停止中</string>
     <string name="phone_runtime_unavailable">利用できません</string>
     <string name="phone_runtime_unavailable_body">このビルドの Nuphos にはスマートフォンのランタイムが含まれていません。</string>
+    <string name="phone_runtime_failed">起動できません</string>
+    <string name="phone_runtime_failed_body">スマートフォンのランタイムが起動直後に終了しました。もう一度お試しください。繰り返し起きる場合は報告してください。</string>
     <string name="phone_runtime_use">このスマートフォンを使う</string>
     <string name="phone_runtime_use_body">このスマートフォンでエージェントを実行します。停止するまでコンピュータの一覧に加わります。</string>
     <string name="phone_runtime_stop">停止</string>

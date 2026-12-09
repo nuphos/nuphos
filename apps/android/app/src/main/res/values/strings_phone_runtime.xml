@@ -11,6 +11,8 @@
     <string name="phone_runtime_paused">Paused until Nuphos opens</string>
     <string name="phone_runtime_unavailable">Not available</string>
     <string name="phone_runtime_unavailable_body">This build of Nuphos does not include the phone runtime.</string>
+    <string name="phone_runtime_failed">Couldn\'t start</string>
+    <string name="phone_runtime_failed_body">The phone runtime stopped right after it started. Try again, and report it if this keeps happening.</string>
     <string name="phone_runtime_use">Use this phone</string>
     <string name="phone_runtime_use_body">Run agents on this phone. It joins your computers until you stop it.</string>
     <string name="phone_runtime_stop">Stop</string>

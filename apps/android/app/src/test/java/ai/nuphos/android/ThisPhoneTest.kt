@@ -46,6 +46,7 @@ class ThisPhoneTest {
         assertEquals(R.string.phone_runtime_off, phoneStatusWords(PhoneRuntimeState.Stopped(StopReason.User)))
         assertEquals(R.string.phone_runtime_paused, phoneStatusWords(PhoneRuntimeState.Stopped(StopReason.Background)))
         assertEquals(R.string.phone_runtime_unavailable, phoneStatusWords(PhoneRuntimeState.Stopped(StopReason.Unavailable)))
+        assertEquals(R.string.phone_runtime_failed, phoneStatusWords(PhoneRuntimeState.Stopped(StopReason.Failed)))
         assertEquals(R.string.phone_runtime_starting, phoneStatusWords(PhoneRuntimeState.Starting))
         assertEquals(R.string.phone_runtime_connecting, phoneStatusWords(PhoneRuntimeState.Reconnecting))
         assertEquals(R.string.phone_runtime_online, phoneStatusWords(PhoneRuntimeState.Ready))

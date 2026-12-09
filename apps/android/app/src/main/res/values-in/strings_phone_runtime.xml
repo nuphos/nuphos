@@ -11,6 +11,8 @@
     <string name="phone_runtime_paused">Dijeda hingga Nuphos dibuka</string>
     <string name="phone_runtime_unavailable">Tidak tersedia</string>
     <string name="phone_runtime_unavailable_body">Build Nuphos ini tidak menyertakan runtime ponsel.</string>
+    <string name="phone_runtime_failed">Tidak dapat dimulai</string>
+    <string name="phone_runtime_failed_body">Runtime ponsel berhenti tepat setelah dimulai. Coba lagi, dan laporkan jika terus terjadi.</string>
     <string name="phone_runtime_use">Gunakan ponsel ini</string>
     <string name="phone_runtime_use_body">Jalankan agen di ponsel ini. Ponsel ini bergabung dengan komputer Anda sampai Anda menghentikannya.</string>
     <string name="phone_runtime_stop">Hentikan</string>

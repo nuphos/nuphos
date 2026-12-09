@@ -79,6 +79,7 @@ internal fun phoneStatusWords(state: PhoneRuntimeState): Int = when (state) {
     is PhoneRuntimeState.Stopped -> when (state.reason) {
         StopReason.Unavailable -> R.string.phone_runtime_unavailable
         StopReason.Background -> R.string.phone_runtime_paused
+        StopReason.Failed -> R.string.phone_runtime_failed
         StopReason.Off, StopReason.User, StopReason.AccountChanged -> R.string.phone_runtime_off
     }
 }
@@ -123,6 +124,8 @@ private fun ThisPhoneControls(controller: PhoneRuntimeController, onCodex: () ->
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("this-phone-status"))
         if (state == PhoneRuntimeState.Stopped(StopReason.Unavailable)) Text(stringResource(R.string.phone_runtime_unavailable_body),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else if (state == PhoneRuntimeState.Stopped(StopReason.Failed)) Text(stringResource(R.string.phone_runtime_failed_body),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else if (!running) Text(stringResource(R.string.phone_runtime_use_body),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
