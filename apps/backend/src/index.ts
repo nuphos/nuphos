@@ -51,6 +51,7 @@ import { startEventLoopStallLog } from '@/lib/event-loop-stall'
 import { backfillPersonalTokenExpiry } from '@/lib/identity/cli-tokens'
 import { initInternalTokens } from '@/lib/internal-token'
 import { initJournalSealer, shutdownJournalSealer } from '@/lib/journal/seal-scheduler'
+import { runLegacyBindingMigrations } from '@/lib/legacy-binding-migrations'
 import { markShuttingDown } from '@/lib/lifecycle'
 import { setupMcpOAuthIndexes } from '@/lib/oauth/store'
 import { logError, logEvent } from '@/lib/observability'
@@ -59,12 +60,7 @@ import { closeRedis } from '@/lib/redis'
 import { startHealthTelemetry } from '@/lib/telemetry/report'
 import { startWebhookDelivery } from '@/lib/webhooks/deliver'
 import { startWhatsAppPoller } from '@/lib/whatsapp/poller'
-import {
-  setupIndexes,
-  tolerateIndexConflict,
-  migrateLegacyAliyunBindings,
-  migrateLegacyTencentBindings,
-} from '@/models'
+import { setupIndexes, tolerateIndexConflict } from '@/models'
 import { shutdownTelemetry } from '@/otel/bootstrap'
 import { drainInFlightAgentRuns, startAgentRunStallSweeper } from '@/routes/agent'
 
@@ -97,18 +93,7 @@ await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
 logEvent('info', 'backend.mongodb.indexes_ready')
 await recoverDashboardPanelExecutions()
 
-// One-time backfills, no-ops once none remain: drop pre-OIDC Aliyun bindings
-// (no roleArn) and pre-CAM-role Tencent ones, which would surface as
-// permanently-broken accounts after the migration to role-based OIDC.
-for (const [name, migrate] of [
-  ['aliyun', migrateLegacyAliyunBindings],
-  ['tencent', migrateLegacyTencentBindings],
-] as const) {
-  const removed = await migrate()
-
-  if (removed > 0)
-    logEvent('info', `backend.migration.${name}_legacy_bindings_removed`, { teams: removed })
-}
+await runLegacyBindingMigrations()
 // Plans gave way to approval decisions (#2316). Idempotent.
 const cancelledPlans = await cancelOpenAgentPlans()
 
