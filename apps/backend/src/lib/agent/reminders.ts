@@ -69,6 +69,18 @@ export async function setupReminderIndexes(): Promise<void> {
       partialFilterExpression: { dedupeKey: { $type: 'string' } },
     },
   )
+  // Alarms a to-do note made before `alarm` existed were `task`s nobody confirms: wake the
+  // ones still due, and settle the ones that rang, so no old alarm is reported as unconfirmed.
+  const oldAlarm = { kind: 'task' as const, dedupeKey: { $regex: '^todo-' } }
+
+  await reminders().updateMany({ ...oldAlarm, status: 'pending' }, { $set: { kind: 'alarm' } })
+  await reminders().updateMany(
+    { ...oldAlarm, status: { $in: ['dispatched', 'unconfirmed'] } },
+    {
+      $set: { kind: 'alarm', status: 'delivered', ackedAt: new Date() },
+      $unset: { failureReason: '', failedAt: '' },
+    },
+  )
 }
 
 const MAX_TEXT = 2000

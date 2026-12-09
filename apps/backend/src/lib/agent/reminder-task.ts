@@ -78,7 +78,8 @@ export async function dispatchTask(reminder: Reminder, now: Date): Promise<void>
         reminder.kind === 'alarm'
           ? { status: 'delivered', dispatchedAt: now, ackedAt: now }
           : { status: 'dispatched', dispatchedAt: now },
-      $unset: { lastError: '' } },
+      $unset: { lastError: '' },
+    },
   )
   logEvent('info', 'agent.reminder.dispatched', { reminder_id: reminder._id.toHexString() })
 }

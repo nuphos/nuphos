@@ -31,13 +31,24 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('todo alarms that ring together',
     await setupTodoIndexes()
     await setupReminderIndexes()
     await teams().insertOne({
-      _id: team, name: 'n', avatarUrl: '', ownerID: owner, contactEmails: [],
-      createdAt: new Date(), updatedAt: new Date(),
+      _id: team,
+      name: 'n',
+      avatarUrl: '',
+      ownerID: owner,
+      contactEmails: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
       members: [{ userId: owner, role: 'ADMIN', joinedAt: new Date() }],
     } as never)
     await agentConversations().insertOne({
-      sessionId: taskId, teamId, userId: owner.toHexString(), title: 't', firstMessage: 'hi',
-      messageCount: 0, createdAt: new Date(), lastActiveAt: new Date(),
+      sessionId: taskId,
+      teamId,
+      userId: owner.toHexString(),
+      title: 't',
+      firstMessage: 'hi',
+      messageCount: 0,
+      createdAt: new Date(),
+      lastActiveAt: new Date(),
     } as never)
     // The conversation is busy: every alarm is handed over and waits to run in the next merged turn.
     installTurnRunner({
@@ -79,5 +90,44 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('todo alarms that ring together',
         messageId: { $in: alarms.map((a) => reminderNoticeId(a)) },
       }),
     ).toBe(0)
+  })
+  test('alarms stored as tasks before the alarm kind existed are settled when indexes are set up', async () => {
+    const base = {
+      userId: owner.toHexString(),
+      teamId,
+      sessionId: taskId,
+      text: 'Alarm for note x',
+      dueAt: new Date(),
+      timeZone: 'UTC',
+      kind: 'task' as const,
+      attempts: 1,
+      nextAttemptAt: new Date(),
+      createdAt: new Date(),
+    }
+    const legacy = (status: 'pending' | 'dispatched' | 'unconfirmed', key: string) => ({
+      _id: new ObjectId(),
+      ...base,
+      status,
+      dedupeKey: key,
+    })
+    const rows = [
+      legacy('pending', 'todo-legacy-1'),
+      legacy('dispatched', 'todo-legacy-2'),
+      legacy('unconfirmed', 'todo-legacy-3'),
+      legacy('unconfirmed', 'other-work'),
+    ]
+
+    await reminders().insertMany(rows)
+    await setupReminderIndexes()
+    const got = await reminders()
+      .find({ _id: { $in: rows.map((r) => r._id) } })
+      .toArray()
+
+    expect(got.map((r) => [r.kind, r.status])).toEqual([
+      ['alarm', 'pending'],
+      ['alarm', 'delivered'],
+      ['alarm', 'delivered'],
+      ['task', 'unconfirmed'],
+    ])
   })
 })
