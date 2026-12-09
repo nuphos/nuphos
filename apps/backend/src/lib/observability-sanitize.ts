@@ -276,9 +276,11 @@ export function normalizeError(error: unknown): Record<string, Primitive> {
 
   if (isRecord(cause)) {
     const causeName = cause.name
+    const causeCode = cause.code
     const causeMessage = cause.message
 
     if (typeof causeName === 'string') normalized.cause_name = truncate(causeName, 200)
+    if (typeof causeCode === 'string') normalized.cause_code = truncate(causeCode, 200)
     if (typeof causeMessage === 'string') normalized.cause_message = truncate(causeMessage)
   }
 

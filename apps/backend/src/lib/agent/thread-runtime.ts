@@ -7,7 +7,7 @@ import {
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
-import { pickOf, storedPick } from '@/lib/claude-code-preview/session-config-options'
+import { choiceList, pickOf, storedPick } from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
 
 import { getConversationBySessionId } from './db'
@@ -177,7 +177,7 @@ export async function setThreadModel(
 
       throw new Error(
         `${configId} "${value}" is not offered by the thread's agent. Choose one of: ${
-          choices.map((choice) => choice.value).join(', ') || 'none'
+          choiceList(choices) || 'none'
         }.`,
         { cause: error },
       )

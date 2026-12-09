@@ -175,7 +175,7 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// Open questions, oldest first; absent when there are none.
     var inputRequests: [InputRequest]?
     var botOnboarding: String?
-    /// A Bot's standing instructions, in full; its owner rewrites them in Bot details (#4084).
+    /// A Bot's standing instructions, in full; its owner rewrites them in Edit Bot.
     var instructions: String?
 
     var id: String { sessionId }

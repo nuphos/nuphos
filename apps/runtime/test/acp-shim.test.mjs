@@ -574,12 +574,12 @@ test('a turn grok starts on its own ends with the marker the backend reads', asy
       await new Promise((resolve) => setTimeout(resolve, 200))
 
       const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
-      // The prompt's turn, then the wakeup's: each opens active and closes idle,
-      // and the wakeup's message sits inside its own.
+      // The prompt's turn, then the wakeup's: each opens active and closes idle
+      // before its prompt settles, and the wakeup's message sits inside its own.
       const order = outputs
         .map((m) => (m.id === answerId ? 'answer' : (states(m) ?? m.params?.update?.content?.text)))
         .filter((step) => ['answer', 'active', 'idle', 'hi'].includes(step))
-      assert.deepEqual(order, ['active', 'answer', 'idle', 'active', 'hi', 'idle'])
+      assert.deepEqual(order, ['active', 'idle', 'answer', 'active', 'hi', 'idle'])
     },
     GROK_TURNS,
   )
@@ -619,6 +619,71 @@ test('antigravity takes one prompt at a time per session', async () => {
       )
     },
     SLOW_AGENT,
+  )
+})
+
+test('antigravity signals idle before answering a prompt', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const answerId = 3
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const order = outputs
+        .map((m) => (m.id === answerId ? 'answer' : states(m)))
+        .filter((step) => ['answer', 'active', 'idle'].includes(step))
+      // Idle precedes the prompt response so OpenAB clears request_pending with
+      // provider state already idle instead of leaving a post-response active window.
+      assert.deepEqual(order, ['active', 'idle', 'answer'])
+    },
+    SLOW_AGENT,
+  )
+})
+
+test('antigravity ignores out-of-prompt turn openers instead of wedging active', async () => {
+  const STRAY_UPDATE_AGENT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new')
+    return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  if (m.method === 'session/prompt') {
+    send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } })
+    setTimeout(() => {
+      send({
+        jsonrpc: '2.0',
+        method: 'session/update',
+        params: {
+          sessionId: 's1',
+          update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'late' } },
+        },
+      })
+    }, 20)
+    return
+  }
+  send({ jsonrpc: '2.0', id: m.id, result: {} })
+})
+`
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const transitions = outputs.map(states).filter(Boolean)
+      // A late update after the turn must not re-enter an uncloseable active state
+      // on providers that do not emit turn_completed.
+      assert.deepEqual(transitions, ['active', 'idle'])
+      assert.ok(outputs.some((m) => m.params?.update?.content?.text === 'late'))
+    },
+    STRAY_UPDATE_AGENT,
   )
 })
 

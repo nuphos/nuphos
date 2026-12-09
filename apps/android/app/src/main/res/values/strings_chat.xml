@@ -180,16 +180,6 @@
     <string name="chat_work_duration">Worked for %1$s</string>
     <string name="chat_work">Worked</string>
     <string name="tool_card_open">Open</string>
-    <string name="settings_changed">Settings changed</string>
-    <string name="settings_changed_name">Name</string>
-    <string name="settings_changed_avatar">Avatar</string>
-    <string name="settings_changed_instructions">Instructions</string>
-    <string name="settings_changed_show">Show changes</string>
-    <string name="settings_changed_hide">Hide changes</string>
-    <string name="settings_changed_added">Added</string>
-    <string name="settings_changed_removed">Removed</string>
-    <string name="settings_changed_custom">Custom</string>
-    <string name="settings_changed_empty">Empty</string>
     <string name="tool_card_document">Document</string>
     <string name="tool_card_code">Code</string>
     <string name="chat_share_access_invited">Only people invited</string>
