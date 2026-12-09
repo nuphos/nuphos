@@ -9,6 +9,10 @@ const LOGIN_ERRORS = new Map<unknown, string>([
   ],
   ['failed', 'Sign-in did not complete. Start again and paste the whole code Claude shows you.'],
   [
+    'timeout',
+    'Sign-in was not finished within 15 minutes. Start again and complete it on the provider page.',
+  ],
+  [
     'environment',
     'Hermes could not prepare its environment on this computer. Check that the computer is online, then start again.',
   ],
