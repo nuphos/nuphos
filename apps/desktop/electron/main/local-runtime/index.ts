@@ -116,7 +116,7 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
   providerKeys,
   createTunnel: (runtime, runtimeStatus, onChange, agentInstances) => {
     // Its owner updates this Nuphos from another computer (app-update-request.ts).
-    const updateWrapped = appUpdateTunnel(runtimeStatus, agentInstances, {
+    const upd = appUpdateTunnel(runtimeStatus, agentInstances, {
       version: () => app.getVersion(),
       state: getUpdaterState,
       ready: readyUpdate,
@@ -124,12 +124,7 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
       autoInstall: { read: readAutoInstall, write: writeAutoInstall },
       changed: () => tunnel?.sendStatus(),
     })
-    const [status, instances] = memoryGuard.wrap(
-      runtime,
-      runtimeStatus,
-      updateWrapped.status,
-      updateWrapped.instances,
-    )
+    const [status, instances] = memoryGuard.wrap(runtime, runtimeStatus, upd.status, upd.instances)
 
     tunnel = new RuntimeTunnelClient({
       instances,

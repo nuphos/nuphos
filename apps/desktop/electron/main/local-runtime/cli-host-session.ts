@@ -54,16 +54,18 @@ export function hostOwner(
 
 /** One status line per bundled agent for CLI console output. */
 export function formatRuntimeSummary(agents: LocalRuntimeState['agents']): string {
-  return LOCAL_AGENT_PROVIDERS.filter((p) => p !== 'custom').map((provider) => {
-    const agent = agents[provider]
-    let detail = 'starting…'
+  return LOCAL_AGENT_PROVIDERS.filter((p) => p !== 'custom')
+    .map((provider) => {
+      const agent = agents[provider]
+      let detail = 'starting…'
 
-    if (agent.online && agent.cli?.installed && agent.cli.loggedIn === false)
-      detail = 'not signed in; run `nuphos agent` in a terminal to sign in'
-    else if (agent.online) detail = 'online'
-    else if (agent.error) detail = agent.error
-    else if (!agent.available) detail = 'not bundled for this computer'
+      if (agent.online && agent.cli?.installed && agent.cli.loggedIn === false)
+        detail = 'not signed in; run `nuphos agent` in a terminal to sign in'
+      else if (agent.online) detail = 'online'
+      else if (agent.error) detail = agent.error
+      else if (!agent.available) detail = 'not bundled for this computer'
 
-    return `  ${NAMES[provider]}: ${detail}`
-  }).join('\n')
+      return `  ${NAMES[provider]}: ${detail}`
+    })
+    .join('\n')
 }
