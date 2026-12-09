@@ -6,7 +6,7 @@ import { logError } from '@/lib/observability'
 
 import { controlSessionConfig, runtimeCatalog } from './session-config'
 import { catalogState } from './session-config-catalog'
-import { storedPick } from './session-config-options'
+import { choiceList, storedPick } from './session-config-options'
 import { clearPendingSessionConfig, storeSessionConfig } from './session-config-record'
 import { turnDefaults } from './session-context'
 
@@ -50,7 +50,7 @@ export async function ownSessionConfigUpdate(
 
     throw new Error(
       `${configId} "${value}" is not offered by this conversation's agent. Choose one of: ${
-        choices.map((choice) => choice.value).join(', ') || 'none'
+        choiceList(choices) || 'none'
       }.`,
     )
   }
