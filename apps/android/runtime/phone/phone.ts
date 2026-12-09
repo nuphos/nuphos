@@ -9,7 +9,7 @@ import http2 from 'node:http2'
 import { Duplex } from 'node:stream'
 import readline from 'node:readline'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { spawn, execFile, execFileSync } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import Ws from 'ws'
 import { RuntimeTunnelClient } from '../../../desktop/electron/main/local-runtime/tunnel-client.ts'
 import type { SocketLike } from '../../../desktop/electron/main/local-runtime/tunnel-streams.ts'
@@ -45,7 +45,6 @@ const cli = path.join(bin, 'libcodex.so')
 const emit = (data: object) => process.stdout.write(JSON.stringify(data) + '\n')
 const children = new Set<number>()
 let tunnel: RuntimeTunnelClient | undefined
-let login: ReturnType<typeof spawn> | undefined
 let authenticated = false
 let apiKey = false
 let connected = false
@@ -487,48 +486,6 @@ function forwardToHost(
     if (!stream.closed) stream.close(req.rstCode || http2.constants.NGHTTP2_NO_ERROR)
   })
 }
-function signIn(key?: string) {
-  if (login) return
-  const proc = (login = track(
-    spawn(
-      cli,
-      [
-        '-c',
-        'cli_auth_credentials_store="file"',
-        'login',
-        key ? '--with-api-key' : '--device-auth',
-      ],
-      { env: cliEnv(), cwd: workspace, detached: true, stdio: ['pipe', 'pipe', 'pipe'] },
-    ),
-  ))
-  proc.stdin?.on('error', () => {})
-  proc.stdin?.end(key ? key + '\n' : '')
-  let text = ''
-  let shown = false
-  const collect = (chunk: Buffer) => {
-    text = (text + chunk.toString()).slice(-16384)
-    const clean = text.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
-    const url = clean.match(/https:\/\/auth\.openai\.com\/[^\s"'<>]+/)?.[0]
-    const code = clean.match(/\b[A-Z0-9]{4,6}-[A-Z0-9]{4,6}\b/)?.[0]
-    if (!shown && url && code) {
-      shown = true
-      emit({ loginUrl: url, code })
-    }
-  }
-  proc.stdout?.on('data', collect)
-  proc.stderr?.on('data', collect)
-  proc.once('error', () => {
-    emit({ notice: 'Codex could not start sign-in.' })
-  })
-  proc.once('close', (code) => {
-    login = undefined
-    status()
-    emit({
-      loginDone: true,
-      notice: code === 0 ? 'Codex connected.' : 'Sign-in did not finish. Retry or use an API key.',
-    })
-  })
-}
 // Codex model metadata sets tool_mode=code_mode_only, so every tool call (including Nuphos
 // channel_post) runs through codex-code-mode-host. Android installs only lib*.so files from the
 // APK, so Codex cannot find the host next to libcodex.so. When the bundled host is present we run
@@ -785,7 +742,7 @@ async function start(msg: { base: string; token: string; label: string }) {
   const codexAuthChanged = codexAuthWatcher(home)
   let lastLogins = ''
   setInterval(() => {
-    if (codexAuthChanged() && !login) status()
+    if (codexAuthChanged()) status()
     const now = JSON.stringify([...running.values()].map(extraSignedIn))
     if (now !== lastLogins) {
       lastLogins = now
@@ -832,22 +789,4 @@ input.on('line', (line) => {
   if (msg.cmd === 'stop') return stop()
   if (!tunnel || stopping) return
   if (msg.cmd === 'reconnect') return tunnel.reconnectNow()
-  if (msg.cmd === 'login') signIn()
-  if (msg.cmd === 'key' && typeof msg.key === 'string' && /^sk-[\w-]{20,400}$/.test(msg.key))
-    signIn(msg.key)
-  if (msg.cmd === 'cancel' && login?.pid) {
-    try {
-      process.kill(-login.pid, 'SIGTERM')
-    } catch {}
-  }
-  // codex logout can take longer than a few seconds on a phone; if it fails, drop the credentials file.
-  if (msg.cmd === 'logout' && !login)
-    execFile(cli, ['logout'], { env: cliEnv(), timeout: 20000 }, (error) => {
-      if (error) {
-        try {
-          fs.rmSync(path.join(home, 'auth.json'), { force: true })
-        } catch {}
-      }
-      status()
-    })
 })
