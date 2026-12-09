@@ -244,7 +244,9 @@ function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances)
 function report(): void {
   if (stopping) return
   const { agents } = controller.state()
-  const lines = LOCAL_AGENT_PROVIDERS.map((provider) => {
+  // The custom agent is set in the Desktop app, not on a CLI host.
+  const shown = LOCAL_AGENT_PROVIDERS.filter((provider) => provider !== 'custom')
+  const lines = shown.map((provider) => {
     const agent = agents[provider]
     let detail = 'starting…'
 

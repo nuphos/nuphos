@@ -234,6 +234,52 @@ test('cursor runs `cursor-agent acp` with its file login shared from the runtime
   })
 })
 
+test('custom runs the owner\'s program with its arguments, and the instructions lead the first prompt', async () => {
+  const runtimeEnv = {
+    NUPHOS_AGENT_EXECUTABLE: '/opt/my-agent/bin/agent',
+    NUPHOS_AGENT_ARGS: JSON.stringify(['--acp', '--profile', 'work space']),
+  }
+
+  await withShim(
+    'custom',
+    async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+
+      assert.deepEqual(children[1].command, [
+        '/opt/my-agent/bin/agent',
+        '--acp',
+        '--profile',
+        'work space',
+      ])
+      assert.equal(seen.params._meta?.rules, undefined)
+      const prompt = (
+        await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      ).result.seen.params.prompt
+      assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
+      assert.equal(prompt[1].text, 'hi')
+    },
+    undefined,
+    undefined,
+    { runtimeEnv },
+  )
+})
+
+test('custom ignores arguments that are not a JSON array of strings', async () => {
+  await withShim(
+    'custom',
+    async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+
+      assert.deepEqual(children[1].command, ['/opt/my-agent/bin/agent'])
+    },
+    undefined,
+    undefined,
+    { runtimeEnv: { NUPHOS_AGENT_EXECUTABLE: '/opt/my-agent/bin/agent', NUPHOS_AGENT_ARGS: '{' } },
+  )
+})
+
 test('codebuddy runs `codebuddy --acp` with its login file shared from the runtime home', async () => {
   await withShim('codebuddy', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })

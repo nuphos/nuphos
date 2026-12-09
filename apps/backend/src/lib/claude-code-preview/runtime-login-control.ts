@@ -32,6 +32,7 @@ const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   pi: 'Sign-in did not complete. Start again and check the API key you entered.',
   cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
   codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
+  custom: 'This agent has no sign-in in Nuphos. Sign in to it with its own tools on the computer.',
 }
 
 async function controlEndpoint(teamId: string, runtimeId: string, userId?: string) {

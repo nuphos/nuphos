@@ -13,6 +13,7 @@ export const LOCAL_AGENT_PROVIDERS = [
   'pi',
   'cursor',
   'codebuddy',
+  'custom',
 ] as const
 
 export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
@@ -24,4 +25,5 @@ export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
 export const WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS: readonly LocalAgentProvider[] = [
   'cursor',
   'codebuddy',
+  'custom',
 ]

@@ -11,6 +11,7 @@ import { useLocalRuntimeState } from '../../hooks/useLocalRuntimeState'
 import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 
+import { CustomAgentSettings } from './CustomAgentSettings'
 import { OpenAtLoginSettings } from './OpenAtLoginSettings'
 import { SleepPreventionSettings } from './SleepPreventionSettings'
 
@@ -132,6 +133,7 @@ export function ComputerSettingsDialog({
           <>
             <SleepPreventionSettings />
             <WorkspaceFolder />
+            <CustomAgentSettings />
           </>
         )}
       </div>

@@ -39,7 +39,8 @@ import type { Context } from 'hono'
 
 const createSchema = z.object({
   teamId: z.string().trim().min(1).max(64).optional(),
-  provider: z.enum(LOCAL_AGENT_PROVIDERS),
+  // The custom agent is the owner's to set on the computer; it has no instances.
+  provider: z.enum(LOCAL_AGENT_PROVIDERS).exclude(['custom']),
   label: z.string().trim().min(1).max(100).optional(),
   // A retry keeps the same id, so a lost response never creates a duplicate.
   instanceId: z.string().uuid().optional(),

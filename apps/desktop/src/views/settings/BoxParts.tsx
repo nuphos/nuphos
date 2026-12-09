@@ -162,7 +162,8 @@ export function NewAgentMenu({
         <Plus className="h-3.5 w-3.5" />
       </MenuTrigger>
       <MenuContent align="start">
-        {LOCAL_AGENT_PROVIDERS.map((provider) => {
+        {/* The custom runtime is set up in Computer settings, not added. */}
+        {LOCAL_AGENT_PROVIDERS.filter((provider) => provider !== 'custom').map((provider) => {
           const action = newAgentAction(agents, provider)
           const { label, preview } = agentProvider(provider)
 
