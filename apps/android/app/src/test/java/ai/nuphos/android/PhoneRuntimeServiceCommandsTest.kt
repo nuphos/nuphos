@@ -124,7 +124,7 @@ class PhoneRuntimeServiceCommandsTest {
         val commands = PhoneRuntimeServiceCommands(android)
         var active = true
         var runtimeStops = 0
-        val stopRuntime = {
+        val stopRuntime: () -> Unit = {
             runtimeStops++
             active = false
             commands.runtimeStateChanged(running = false)
@@ -164,6 +164,24 @@ class PhoneRuntimeServiceCommandsTest {
 
         assertNull(android.crash)
         assertFalse(android.running)
+    }
+
+    @Test
+    fun aRefusedFirstStartIsReportedButARefusedRepeatIsNot() {
+        val android = FakeAndroid(refuseStarts = true)
+        val commands = PhoneRuntimeServiceCommands(android)
+
+        assertFalse(commands.runtimeStateChanged(running = true))
+        assertTrue(commands.runtimeStateChanged(running = false))
+        assertFalse(android.running)
+
+        android.refuseStarts = false
+        assertTrue(commands.runtimeStateChanged(running = true))
+        android.deliver({ true })
+        // Ready after Starting asks again; Android may refuse that in the background, but the service is up.
+        android.refuseStarts = true
+        assertTrue(commands.runtimeStateChanged(running = true))
+        assertTrue(android.foreground)
     }
 
     @Test

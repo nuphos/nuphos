@@ -23,16 +23,19 @@ internal enum class PhoneRuntimeServiceCommand { KEEP_RUNNING, STOP_RUNTIME, STO
 internal class PhoneRuntimeServiceCommands(private val launcher: PhoneRuntimeServiceLauncher) {
     private var started = false
 
-    fun runtimeStateChanged(running: Boolean) {
+    /** False when a running runtime has no foreground service because Android refused to start it. */
+    fun runtimeStateChanged(running: Boolean): Boolean {
         if (running) {
             if (launcher.startForeground(stop = false)) started = true
-            return
+            // A refused repeat start is fine while the service started earlier is still up.
+            return started
         }
         // Nothing to stop, and a stop command would otherwise start the service just to stop it.
-        if (!started) return
+        if (!started) return true
         started = false
         // Refused only in background states where no start is pending, so stopping directly is safe there.
         if (!launcher.startForeground(stop = true)) launcher.stopService()
+        return true
     }
 
     companion object {

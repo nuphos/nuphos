@@ -80,9 +80,11 @@ object PhoneRuntime {
             },
         )
         // The ongoing notification keeps the process alive in the background for as long as the runtime runs.
+        // A runtime must never run without it, so a refused start stops the runtime.
         scope.launch {
             runtime.state.collect { state ->
-                PhoneRuntimeService.runtimeStateChanged(app, running = state !is PhoneRuntimeState.Stopped)
+                val running = state !is PhoneRuntimeState.Stopped
+                if (!PhoneRuntimeService.runtimeStateChanged(app, running)) runtime.foregroundServiceRefused()
             }
         }
         controller = runtime
