@@ -84,6 +84,7 @@ export async function noteReplyFailed(
           at: new Date(),
           actorId: 'system',
           agentId,
+          ...(userSetupFailure(error) === 'context_too_long' && { cause: 'context_too_long' }),
         }),
       },
     )

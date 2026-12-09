@@ -99,6 +99,8 @@ export type AtlasTeam = {
   /** Whether the signed-in member's email is on a public provider, so its domain can't be allowed. */
   viewerEmailDomainPublic?: boolean
   billing?: TeamBillingSummary
+  /** Free Boxes the cleanup deleted, newest last. */
+  freeBoxesDeleted?: { deviceId: string; at: string }[]
 }
 
 export type RuntimeUpdateStatus = {

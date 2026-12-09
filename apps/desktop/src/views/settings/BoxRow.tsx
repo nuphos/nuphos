@@ -112,7 +112,6 @@ export function BoxRow({
   const addAgent = (provider: LocalAgentProvider) => {
     const action = newAgentAction(agents, provider)
 
-    if (!action) return
     if ('signIn' in action) return setSigningIn(action.signIn)
     setAdding(provider)
   }

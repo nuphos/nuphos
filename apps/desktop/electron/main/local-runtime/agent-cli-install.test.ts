@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { promisify } from 'node:util'
 
 import { installAgentCli, installCommand } from './agent-cli-install.ts'
 
@@ -70,8 +72,43 @@ test(
   () => {
     assert.deepEqual(installCommand('antigravity', { PATH: '' }), {
       file: '/bin/bash',
-      args: ['-c', 'curl -fsSL https://antigravity.google/cli/install.sh | bash'],
+      args: [
+        '-c',
+        'curl() { command curl --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$@"; }; export -f curl; curl -fsSL https://antigravity.google/cli/install.sh | bash',
+      ],
     })
+  },
+)
+
+test(
+  "Antigravity's installer inherits curl timeouts, so a dead download fails instead of hanging",
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'agy-curl-'))
+
+    try {
+      const seen = path.join(dir, 'seen')
+      // Stands in for curl: fetching the script returns one that calls curl as the vendor's does.
+      const curl = path.join(dir, 'curl')
+
+      writeFileSync(
+        curl,
+        `#!/bin/sh\ncase "$*" in *install.sh*) echo 'curl -fsSL -o /dev/null https://example.invalid/agy';; *) echo "$*" > '${seen}';; esac\n`,
+      )
+      chmodSync(curl, 0o755)
+      const command = installCommand('antigravity', { PATH: `${dir}:/usr/bin:/bin` })
+
+      assert.ok(command)
+      await promisify(execFile)(command.file, command.args, {
+        env: { PATH: `${dir}:/usr/bin:/bin` },
+      })
+      const args = readFileSync(seen, 'utf8')
+
+      assert.match(args, /--connect-timeout 20 --speed-limit 1024 --speed-time 60/u)
+      assert.match(args, /-fsSL -o \/dev\/null https:\/\/example\.invalid\/agy/u)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )
 

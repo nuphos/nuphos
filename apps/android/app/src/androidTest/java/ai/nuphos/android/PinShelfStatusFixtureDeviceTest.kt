@@ -13,12 +13,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Synthetic Bots only: the pinned shelf marks a Bot that waits or is unread, but not one that is running. */
+/** Synthetic Bots only: no pinned face wears a dot, yet accessibility hears whether a Bot runs, waits or is unread. */
 @RunWith(AndroidJUnit4::class)
-class PinShelfStatusDotFixtureDeviceTest {
+class PinShelfStatusFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun aRunningBotWearsNoDotWhileWaitingAndUnreadBotsDo() {
+    @Test fun noPinnedBotWearsADotButEachSaysItsState() {
         val running = AgentConversation("running", title = "Atlas", avatar = "07-ada", agentRuntime = "codex",
             runtimeState = JsonValue.parse("""{"state":"active","phase":"working"}"""))
         val waiting = AgentConversation("waiting", title = "Scribe", avatar = "02-leonardo", agentRuntime = "codex",
@@ -30,10 +30,9 @@ class PinShelfStatusDotFixtureDeviceTest {
             NuphosTheme { PinShelf(rows, status = { pinStatus(it, rows) }, enabled = true, onOpen = {}, onUnpin = {}) }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("pinned-bot:running").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("pin-status:running", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag("pin-status:waiting", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("pin-status:unread", useUnmergedTree = true).assertExists()
-        // The face still tells accessibility that the Bot is running.
+        for (row in rows) compose.onNodeWithTag("pin-status:${row.sessionId}", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("pinned-bot:running").assertContentDescriptionEquals("Atlas, Running")
+        compose.onNodeWithTag("pinned-bot:waiting").assertContentDescriptionEquals("Scribe, Needs your input")
+        compose.onNodeWithTag("pinned-bot:unread").assertContentDescriptionEquals("Vermeer, Unread posts")
     }
 }

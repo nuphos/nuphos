@@ -64,19 +64,22 @@ class PendingConversationLink {
     }
 }
 
-/** Fresh membership and detail reads precede workspace changes and navigation. */
-class ConversationLinkAccess<T>(
+/**
+ * Fresh membership and detail reads precede workspace changes and navigation.
+ * The detail comes back too, so the caller opens a chat or a Task by its kind, never one then the other.
+ */
+class ConversationLinkAccess<T, D>(
     private val memberships: suspend () -> List<T>,
     private val teamId: (T) -> String,
-    private val conversation: suspend (ConversationLink) -> Unit,
+    private val conversation: suspend (ConversationLink) -> D,
 ) {
-    suspend fun resolve(destination: ConversationLink, isCurrent: () -> Boolean = { true }): Pair<List<T>, T>? {
+    suspend fun resolve(destination: ConversationLink, isCurrent: () -> Boolean = { true }): Triple<List<T>, T, D>? {
         if (!isCurrent()) return null
         val teams = memberships()
         if (!isCurrent()) return null
         val team = teams.firstOrNull { teamId(it) == destination.teamId } ?: return null
-        conversation(destination)
+        val detail = conversation(destination)
         if (!isCurrent()) return null
-        return teams to team
+        return Triple(teams, team, detail)
     }
 }

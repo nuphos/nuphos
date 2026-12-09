@@ -3,7 +3,7 @@ import SwiftUI
 /// Desktop's `SidebarBotPins`: pinned Bots and chats as faces above Bots, in
 /// the order of the favorites Desktop shares. A face with a question or an
 /// unread reply says its newest post in a bubble, unless it is the viewer's
-/// own; then the face carries a dot, as Desktop's `PinMark`. While its chat
+/// own; a face never carries a dot, as on Desktop. While its chat
 /// types, the bubble shows the typing dots, as the list row would. Of two adjacent
 /// bubbles, one drops over the lower half of its face, as iMessage staggers them.
 struct PinShelf: View {
@@ -35,29 +35,20 @@ struct PinShelf: View {
             // and a lower bubble the lower half of the faces under it.
             .overlay(alignment: .topLeading) {
                 let faces = pins.map(bubbled)
-                // A face with a dot keeps its column, as Desktop's `bubbleSpan`, so no bubble hides the dot.
-                let marked = pins.indices.map { !faces[$0] && [.waiting, .unread].contains(store.pinState(pins[$0])) }
                 let top = Self.lanes(pins.indices.map { faces[$0] ? pressing(pins[$0]) : nil })
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
                         if faces[i] {
                             // Each lane lends room on its own: a bubble in the other lane leaves this one free.
-                            let peers = faces.indices.map { marked[$0] || faces[$0] && top[$0] == top[i] }
+                            let peers = faces.indices.map { faces[$0] && top[$0] == top[i] }
                             let before = Self.reach(peers, i, -1)
                             let after = Self.reach(peers, i, 1)
                             PinBubble(text: typing(row) ? nil : row.lastMessage?.text ?? "", title: store.title(of: row),
-                                      waiting: store.pinState(row) == .waiting, below: !top[i],
+                                      below: !top[i],
                                       center: before + Self.tile / 2, roomy: before + after > 12)
                                 // A lower bubble ends 2pt above the name: face 64, spacing 6.
                                 .frame(width: before + Self.tile + after, height: Self.lane + (top[i] ? Self.overlap : 68))
                                 .offset(x: CGFloat(i) * Self.pitch - before)
-                        } else if marked[i] {
-                            let waiting = store.pinState(row) == .waiting
-                            ListRowMetrics.dot(waiting ? Theme.attention : Theme.unread)
-                                .accessibilityElement()
-                                .accessibilityLabel(waiting ? String(localized: "Needs your input") : String(localized: "Unread reply"))
-                                .accessibilityIdentifier("PinMark-\(row.sessionId)")
-                                .offset(x: CGFloat(i) * Self.pitch + Self.tile - 12, y: Self.lane)
                         }
                     }
                 }
@@ -152,7 +143,6 @@ private struct PinBubble: View {
     let text: String?
     /// Its face's name, for VoiceOver while it types.
     let title: String
-    let waiting: Bool
     /// Over the lower half of the face, its tail pointing up.
     let below: Bool
     let center: CGFloat
@@ -163,9 +153,6 @@ private struct PinBubble: View {
     var body: some View {
         BubbleLayout(center: center, below: below) {
             HStack(alignment: .top, spacing: 4) {
-                if waiting {
-                    Circle().fill(Theme.attention).frame(width: 7, height: 7).padding(.top, 4)
-                }
                 switch text {
                 case nil:
                     TypingDots(size: 5).frame(height: 15).accessibilityLabel("\(title) is thinking")

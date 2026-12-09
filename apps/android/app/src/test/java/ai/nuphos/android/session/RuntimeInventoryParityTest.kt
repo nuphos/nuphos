@@ -1,5 +1,7 @@
 package ai.nuphos.android.session
+import ai.nuphos.android.R
 import ai.nuphos.android.data.*
+import ai.nuphos.android.model.Words
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.*
 import org.junit.Assert.*
@@ -17,6 +19,14 @@ class RuntimeInventoryParityTest {
         for (h in listOf(host.copy(access="use"),host.copy(access=null),host.copy(box=null,access="use"),host.copy(online=false),host.copy(box=null,online=false),host.copy(box=RuntimeDevice.Box("paused"))))
             assertEquals(InventoryDestination.HostInstructions,inventoryDestination(local,true,listOf(h)))
         assertEquals(InventoryDestination.CloudDetails,inventoryDestination(cloud.copy(deleting=true),true,emptyList()))
+    }
+    @Test fun signInHelpDoesNotLimitSignInToTheComputer() {
+        // The Runtimes page signs a runtime in from the phone too (#5878), so no help text sends people to the computer.
+        for (text in listOf(Words(R.string.agent_teammate_sign_in_body, "Studio Mac"), Words(R.string.agent_host_sign_in_body, "Studio Mac"),
+                Words(R.string.agent_admin_sign_in_body))) {
+            assertTrue(text, text.contains("Runtimes page"))
+            assertFalse(text, text.contains("open Nuphos") || text.contains("on their computer"))
+        }
     }
     private class Fake(var rows: List<AgentRuntime>) : RuntimeTransport {
         var starts=0; var codes=0

@@ -248,7 +248,7 @@ object AgentChatApi {
         }
     }
 
-    /** Said on a phone, where the desktop's Runtimes page is not; the same words as iOS. */
+    /** Said on a phone, which has a Runtimes page of its own; the same words as iOS. */
     private val RUNTIME_BLOCKED = mapOf(
         "runtime_login_required" to R.string.convtext_runtime_signed_out,
         "runtime_disabled" to R.string.convtext_runtime_disabled,

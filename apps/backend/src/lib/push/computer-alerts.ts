@@ -17,7 +17,7 @@ export type ComputerChange = {
    * one alert, the later state replacing the earlier; each agent's sign-out is its own, named by
    * its runtime, so neither a sibling agent's nor the computer coming back online takes its place.
    */
-  state: 'online' | 'offline' | `signed_out:${string}`
+  state: 'online' | 'offline' | 'removed' | `signed_out:${string}`
   title: string
   body: string
 }

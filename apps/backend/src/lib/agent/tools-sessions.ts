@@ -204,14 +204,18 @@ export function createSessionTools(
         }
 
         if (Object.keys(update).length === 0) return { error: 'Pass at least one field to change.' }
-        if (!(await updateBotSelf(conversationId, userId, teamId, update))) {
+        const changes = await updateBotSelf(conversationId, userId, teamId, update, {
+          via: 'update_self',
+        })
+
+        if (!changes) {
           return {
             error:
               'The Bot could not be updated. It must belong to this person and team; finishing onboarding also requires active setup with no unanswered preference questions.',
           }
         }
 
-        return { updated: Object.keys(update) }
+        return { updated: Object.keys(update), changes }
       },
     }),
     updateSelfShape,
@@ -248,7 +252,14 @@ export function createSessionTools(
           public: visible,
         })
         const saved =
-          !instructions || (await updateBotSelf(bot.sessionId, userId, teamId, { instructions }))
+          !instructions ||
+          (await updateBotSelf(
+            bot.sessionId,
+            userId,
+            teamId,
+            { instructions },
+            { via: 'create_bot', sessionId: conversationId },
+          )) !== null
 
         return {
           session_id: bot.sessionId,

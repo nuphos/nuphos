@@ -220,6 +220,21 @@ export async function requireDeviceAccess(
   return device
 }
 
+/** Whoever owns a team's Box may delete it, and so may any administrator of the team. */
+export async function requireBoxDeletion(
+  actorId: string,
+  teamId: string | undefined,
+  deviceId: string,
+  deps: DeviceAccessDeps = deviceAccessDeps,
+): Promise<AgentDevice> {
+  const asAdmin =
+    teamId && (await deps.role(actorId, teamId)) === 'ADMINISTRATOR'
+      ? (await deps.listBoxes(teamId)).find((box) => box.deviceId === deviceId)
+      : undefined
+
+  return asAdmin ?? requireDeviceAccess(actorId, teamId, deviceId, 'owner', deps)
+}
+
 /**
  * Closes what these people have open on these Boxes (terminal, CUA, chat streams)
  * and nothing else: the host's tunnel and other viewers stay. A reconnect is

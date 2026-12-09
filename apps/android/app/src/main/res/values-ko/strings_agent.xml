@@ -109,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">관리자에게 로그인을 요청하세요</string>
     <string name="agent_runtime_gone_body">이 런타임은 더 이상 현재 팀에 없습니다. 계속하기 전에 런타임을 새로고침하세요.</string>
     <string name="agent_runtime_disabled_body">이 런타임은 비활성화되었거나 제거 중입니다. 관리자에게 저장된 상태를 확인해 달라고 요청하세요.</string>
-    <string name="agent_teammate_sign_in_body">%1$s은(는) 팀원의 컴퓨터이므로 그 팀원만 로그인할 수 있습니다. 해당 컴퓨터에서 Nuphos를 열고 런타임 페이지에서 로그인을 선택해 달라고 요청하세요.</string>
-    <string name="agent_host_sign_in_body">%1$s에서 Nuphos를 열고 런타임 페이지로 이동한 다음 이 런타임의 로그인을 선택하세요.</string>
-    <string name="agent_admin_sign_in_body">팀 관리자가 자신의 컴퓨터에 있는 Nuphos 런타임 페이지에서 로그인할 수 있습니다.</string>
+    <string name="agent_teammate_sign_in_body">%1$s은(는) 팀원의 컴퓨터이므로 그 팀원만 로그인할 수 있습니다. 런타임 페이지에서 이 런타임의 로그인을 선택해 달라고 요청하세요.</string>
+    <string name="agent_host_sign_in_body">여기나 %1$s의 Nuphos에서 런타임 페이지로 이동한 다음 이 런타임의 로그인을 선택하세요.</string>
+    <string name="agent_admin_sign_in_body">팀 관리자가 런타임 페이지에서 로그인할 수 있습니다.</string>
     <string name="agent_back_to_runtimes">런타임으로 돌아가기</string>
     <string name="agent_runtime">런타임</string>
     <string name="agent_runtime_removed">이 런타임은 제거되었습니다.</string>

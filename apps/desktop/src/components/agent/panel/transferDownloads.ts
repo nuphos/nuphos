@@ -3,11 +3,10 @@ import { firstMessageNewerThan } from './messagePlacement.ts'
 import type { Message, Tab } from './model'
 import type { FileTransferGroup } from '../../../types'
 
-// GET …/file-transfers/downloads is owner-only; a teammate viewing read-only gets a 403.
 // It is read whatever the runtime is doing: a conversation opened mid-turn
 // still shows the files its earlier turns sent.
 export function shouldLoadTransferDownloads(tab: Tab | undefined): tab is Tab {
-  if (!tab?.sessionId || tab.foreign) return false
+  if (!tab?.sessionId) return false
 
   return tab.messages.some((m) => m.role === 'assistant')
 }

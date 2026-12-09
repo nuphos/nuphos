@@ -112,9 +112,9 @@
     <string name="agent_ask_admin_sign_in">Pide a un administrador que inicie sesión</string>
     <string name="agent_runtime_gone_body">Este entorno de ejecución ya no está en el equipo actual. Actualiza los entornos de ejecución antes de continuar.</string>
     <string name="agent_runtime_disabled_body">Este entorno de ejecución está deshabilitado o se está quitando. Pide a un administrador que revise su estado guardado.</string>
-    <string name="agent_teammate_sign_in_body">%1$s pertenece a un compañero, así que solo esa persona puede iniciar sesión. Pídele que abra Nuphos en ella y elija Iniciar sesión en la página Entornos de ejecución.</string>
-    <string name="agent_host_sign_in_body">En %1$s, abre Nuphos, ve a la página Entornos de ejecución y elige Iniciar sesión para este entorno.</string>
-    <string name="agent_admin_sign_in_body">Un administrador del equipo puede iniciar sesión desde la página Entornos de ejecución de Nuphos en su computadora.</string>
+    <string name="agent_teammate_sign_in_body">%1$s pertenece a un compañero, así que solo esa persona puede iniciar sesión. Pídele que elija Iniciar sesión para este entorno en la página Entornos de ejecución.</string>
+    <string name="agent_host_sign_in_body">Elige Iniciar sesión para este entorno en la página Entornos de ejecución, aquí o en Nuphos en %1$s.</string>
+    <string name="agent_admin_sign_in_body">Un administrador del equipo puede iniciar sesión desde la página Entornos de ejecución.</string>
     <string name="agent_back_to_runtimes">Volver a entornos de ejecución</string>
     <string name="agent_runtime">Entorno de ejecución</string>
     <string name="agent_runtime_removed">Este entorno de ejecución se quitó.</string>

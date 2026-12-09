@@ -21,6 +21,7 @@ import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.ChatSession
 import kotlinx.coroutines.launch
 import ai.nuphos.android.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -50,48 +51,54 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
     // Keep the popup's anchor local to the toolbar button rather than the
     // containing app bar. Logical end positioning also works in RTL.
     Box {
-    IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.chat_task_actions)) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.chat_task_actions)) }
+    // iOS `taskOptions` (ConversationView.swift): its order, icons and gating.
     DropdownMenu(expanded = open, onDismissRequest = { open = false },
         modifier = Modifier.widthIn(min = 220.dp, max = 320.dp),
         offset = DpOffset(0.dp, 4.dp), shape = RoundedCornerShape(24.dp)) {
-        if (session.shareable) DropdownMenuItem(text = { Text(stringResource(R.string.chat_share)) }, leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) }, enabled = session.loaded && session.loadError == null, onClick = {
-            open = false
-            share = true
-        })
-        // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
         val link = ConversationActions.shareUrl(session.teamId, session.sessionId)
-        if (!session.isNew && link != null) {
-            val linkLabel = stringResource(R.string.chat_share_clip_label)
-            DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_copy_link)) }, leadingIcon = { Icon(Icons.Outlined.Link, null) }, onClick = {
-                open = false
-                copy(linkLabel, link)
-            })
-            val copyId = stringResource(if (session.isBot) R.string.chat_menu_copy_bot_id else R.string.chat_menu_copy_task_id)
-            DropdownMenuItem(text = { Text(copyId) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = {
-                open = false
-                copy(copyId, session.sessionId)
-            })
+        val items = TaskMenu.items(isNew = session.isNew, owner = session.isOwner, canManage = session.canManage,
+            shareable = session.shareable && session.loaded && session.loadError == null, hasLink = link != null,
+            canWatch = session.canWatch, canChooseRuntime = onChooseRuntime != null, canArchive = session.canArchive)
+        val linkLabel = stringResource(R.string.chat_share_clip_label)
+        val copyId = stringResource(if (session.isBot) R.string.chat_menu_copy_bot_id else R.string.chat_menu_copy_task_id)
+        for (item in items) when (item) {
+            // Work tools holds the Desktop and the browser tabs, as the iOS dock does.
+            TaskMenu.Item.WorkTools -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_work_tools)) },
+                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_monitor), null) }, onClick = { open = false; dock = true })
+            TaskMenu.Item.Share -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_share)) },
+                leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) }, onClick = { open = false; share = true })
+            // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
+            TaskMenu.Item.CopyLink -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_copy_link)) },
+                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_link), null) }, onClick = { open = false; copy(linkLabel, link!!) })
+            TaskMenu.Item.CopyId -> DropdownMenuItem(text = { Text(copyId) },
+                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = { open = false; copy(copyId, session.sessionId) })
+            TaskMenu.Item.Watch -> DropdownMenuItem(
+                text = { Text(if (session.watching == true) stringResource(R.string.chat_menu_unwatch) else stringResource(R.string.chat_menu_watch)) },
+                leadingIcon = { Icon(if (session.watching == true) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications, null) },
+                enabled = !busy && !store.isChangingWatch(session.sessionId),
+                onClick = { open = false; perform { store.setWatching(session); error = store.watchError } },
+            )
+            TaskMenu.Item.Rename -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_rename)) },
+                leadingIcon = { Icon(Icons.Outlined.Edit, null) }, enabled = !busy, onClick = { open = false; title = session.title; rename = true })
+            // iOS disables it while the agent is answering.
+            TaskMenu.Item.SwitchRuntime -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_switch_runtime)) },
+                leadingIcon = { Icon(Icons.Outlined.SwapHoriz, null) },
+                enabled = !busy && session.canMoveAgent && !session.isStreaming, onClick = { open = false; onChooseRuntime?.invoke() })
+            // Someone else in a Task archives it for themselves alone (#3686).
+            TaskMenu.Item.Archive -> DropdownMenuItem(
+                text = { Text(if (session.isArchived) stringResource(R.string.chat_menu_restore) else stringResource(R.string.chat_menu_archive)) },
+                leadingIcon = { Icon(if (session.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null) },
+                // Restoring needs no Bot check: an archived Bot is restored like a Task.
+                enabled = !busy && (!session.isBot || session.isArchived || store.canArchiveBot(session.sessionId)), onClick = {
+                    open = false
+                    when (TaskMenu.archive(isBot = session.isBot, archived = session.isArchived)) {
+                        TaskMenu.Archive.ConfirmBot -> archive = true
+                        TaskMenu.Archive.Restore -> perform { store.archive(session, false) }
+                        TaskMenu.Archive.Now -> perform { store.archive(session, true); onArchived() }
+                    }
+                })
         }
-        if (session.canOpenDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_desktop)) }, leadingIcon = { Icon(Icons.Outlined.DesktopWindows, null) }, onClick = { open = false; onOpenDesktop() })
-        if (session.isOwner && session.canManage) DropdownMenuItem(
-            text = { Text(stringResource(R.string.chat_dock_browser_tabs)) },
-            onClick = { open = false; dock = true },
-        )
-        if (session.canWatch) DropdownMenuItem(
-            text = { Text(if (session.watching == true) stringResource(R.string.chat_menu_unwatch) else stringResource(R.string.chat_menu_watch)) },
-            leadingIcon = { Icon(if (session.watching == true) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications, null) },
-            enabled = !busy && !store.isChangingWatch(session.sessionId),
-            onClick = { open = false; perform { store.setWatching(session); error = store.watchError } },
-        )
-        if (session.canManage) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_rename)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, enabled = !busy, onClick = { open = false; title = session.title; rename = true })
-            if (onChooseRuntime != null) DropdownMenuItem(text = { Text(stringResource(R.string.chat_switch_runtime)) }, leadingIcon = { Icon(Icons.Outlined.SwapHoriz, null) },
-                enabled = !busy && session.canMoveAgent, onClick = { open = false; onChooseRuntime() })
-        }
-        // Someone else in a Task archives it for themselves alone (#3686).
-        if (session.canArchive)
-            DropdownMenuItem(text = { Text(if (session.isArchived) stringResource(R.string.chat_menu_restore) else stringResource(R.string.chat_menu_archive)) }, leadingIcon = { Icon(Icons.Outlined.Archive, null) },
-                enabled = !busy && (!session.isBot || store.canArchiveBot(session.sessionId)), onClick = { open = false; archive = true })
     }
     }
     if (dock && session.isOwner && session.canManage) BrowserDockDialog(session, store, onOpenDesktop, onOpenConversation, onOpenConnectors) { dock = false }
@@ -104,9 +111,32 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
         confirmButton = { TextButton(enabled = !busy && ConversationActions.validTitle(title) != null, onClick = { perform { store.rename(session, title); rename = false } }) { Text(stringResource(R.string.chat_save)) } },
         dismissButton = { TextButton(enabled = !busy, onClick = { rename = false }) { Text(stringResource(R.string.cancel)) } })
     if (archive && session.isBot) ai.nuphos.android.ui.agent.ArchiveBotDialog(store, session.sessionId) { archive = false }
-    else if (archive) AlertDialog(onDismissRequest = { if (!busy) archive = false }, title = { Text(if (session.isArchived) stringResource(R.string.chat_restore_task_title) else stringResource(R.string.chat_archive_task_title)) },
-        text = { Text(if (session.isArchived) stringResource(R.string.chat_restore_task_body) else stringResource(R.string.chat_archive_task_body)) },
-        confirmButton = { TextButton(enabled = !busy, onClick = { perform { val restore = session.isArchived; store.archive(session, !restore); archive = false; if (!restore) onArchived() } }) { Text(if (session.isArchived) stringResource(R.string.chat_menu_restore) else stringResource(R.string.chat_menu_archive)) } },
-        dismissButton = { TextButton(enabled = !busy, onClick = { archive = false }) { Text(stringResource(R.string.cancel)) } })
-    if (error != null) AlertDialog(onDismissRequest = { error = null }, title = { Text(stringResource(R.string.chat_action_failed_title)) }, text = { Text(error.orEmpty()) }, confirmButton = { TextButton(onClick = { error = null }) { Text(stringResource(R.string.chat_ok)) } })
+    if (error != null) AlertDialog(onDismissRequest = { error = null }, title = { Text(stringResource(R.string.chat_update_task_failed)) }, text = { Text(error.orEmpty()) }, confirmButton = { TextButton(onClick = { error = null }) { Text(stringResource(R.string.chat_ok)) } })
+}
+
+/** iOS `taskOptions` (ConversationView.swift): which items the Task's More menu lists, in its order. */
+internal object TaskMenu {
+    enum class Item { WorkTools, Share, CopyLink, CopyId, Watch, Rename, SwitchRuntime, Archive }
+    enum class Archive { ConfirmBot, Restore, Now }
+
+    fun items(isNew: Boolean, owner: Boolean, canManage: Boolean, shareable: Boolean, hasLink: Boolean,
+              canWatch: Boolean, canChooseRuntime: Boolean, canArchive: Boolean): List<Item> = buildList {
+        // The dock shows the owner's own computer, so only the owner gets it.
+        if (!isNew && owner && canManage) add(Item.WorkTools)
+        if (shareable) add(Item.Share)
+        if (!isNew && hasLink) { add(Item.CopyLink); add(Item.CopyId) }
+        if (canWatch) add(Item.Watch)
+        if (canManage) {
+            add(Item.Rename)
+            if (canChooseRuntime) add(Item.SwitchRuntime)
+        }
+        if (canArchive) add(Item.Archive)
+    }
+
+    /** Only archiving a Bot asks first, as on iOS. Every restore, a Bot's too, happens at once. */
+    fun archive(isBot: Boolean, archived: Boolean): Archive = when {
+        archived -> Archive.Restore
+        isBot -> Archive.ConfirmBot
+        else -> Archive.Now
+    }
 }

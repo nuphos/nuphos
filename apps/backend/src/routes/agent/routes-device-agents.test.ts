@@ -35,9 +35,6 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     removeInstance: async (target, agent) => {
       calls.push({ target, removed: agent })
     },
-    installDefault: async (target, provider) => {
-      calls.push({ target, installed: provider })
-    },
     vaultTokens: async (_target, agent) => ({
       ...(agent && { current: { owner: 'owner', item: 'claude' } }),
       vaults: ['owner'],
@@ -133,28 +130,22 @@ test('create dispatches exact retry id and provider and returns a usable runtime
   ])
 })
 
-// Antigravity signs in with the computer's one OS sign-in, so there is no second one to add:
-// adding it installs the computer's own when it is missing, and signs that one in.
-test("adding Antigravity installs the computer's own and answers its default runtime", async () => {
+test('adding Antigravity creates an agent of its own, like any other provider', async () => {
   const { create, calls } = app()
-  const response = await create({ provider: 'antigravity', label: 'Ignored', instanceId: id })
+  const response = await create({
+    provider: 'antigravity',
+    label: 'Second account',
+    instanceId: id,
+  })
 
   expect(response.status).toBe(201)
-  expect(await response.json()).toEqual({
+  expect(await response.json()).toMatchObject({
     provider: 'antigravity',
-    label: 'Antigravity',
-    runtimeId: 'local_owner_box_antigravity',
+    label: 'Second account',
+    runtimeId: `local_owner_box_antigravity_${id}`,
   })
-  expect(calls).toEqual([
-    {
-      target: {
-        userId: 'owner',
-        actorId: 'owner',
-        deviceId: 'box',
-        teamId: '69e989027ab63e8d6a0ffcb6',
-      },
-      installed: 'antigravity',
-    },
+  expect(calls).toMatchObject([
+    { instance: { instanceId: id, provider: 'antigravity', label: 'Second account' } },
   ])
 })
 
@@ -420,19 +411,19 @@ test('an agent the host is too old to know is refused with the update it needs (
   expect((await host('nuphos-cli/0.33.0').create({ provider: 'codebuddy' })).status).toBe(409)
   expect((await host('nuphos-desktop/0.147.0').create({ provider: 'codebuddy' })).status).toBe(201)
   expect((await host('nuphos-cli/0.33.1').create({ provider: 'codebuddy' })).status).toBe(201)
-  // Installing Antigravity came after these.
-  const agy = await host('nuphos-desktop/0.149.0').create({ provider: 'antigravity' })
+  // Antigravity's several accounts came after these: an older host refuses every create.
+  const agy = await host('nuphos-desktop/0.157.0').create({ provider: 'antigravity' })
 
   expect(agy.status).toBe(409)
   expect(await agy.json()).toEqual({
     error:
       'Nuphos on this computer is too old to add Antigravity. Update it there, then try again.',
   })
-  expect((await host('nuphos-cli/0.35.0').create({ provider: 'antigravity' })).status).toBe(409)
-  expect((await host('nuphos-desktop/0.150.0').create({ provider: 'antigravity' })).status).toBe(
+  expect((await host('nuphos-cli/0.37.2').create({ provider: 'antigravity' })).status).toBe(409)
+  expect((await host('nuphos-desktop/0.157.1').create({ provider: 'antigravity' })).status).toBe(
     201,
   )
-  expect((await host('nuphos-cli/0.36.0').create({ provider: 'antigravity' })).status).toBe(201)
+  expect((await host('nuphos-cli/0.37.3').create({ provider: 'antigravity' })).status).toBe(201)
 })
 
 test('the computer lists its Vault tokens, and its agents sign in with one by reference', async () => {

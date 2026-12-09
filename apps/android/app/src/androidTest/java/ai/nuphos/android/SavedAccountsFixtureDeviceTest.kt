@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.SavedAccount
+import ai.nuphos.android.data.NuphosWeb
 import ai.nuphos.android.data.TokenStore
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.AuthSession
@@ -64,7 +65,7 @@ class SavedAccountsFixtureDeviceTest {
     @Test fun signInListsSavedAccountsAndSignsOutOnlyTheChosenOne() {
         inst.runOnMainSync { auth.restore() }
         compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
-            LoginScreen(loadProviders = { emptyList() })
+            LoginScreen(loadProviders = { NuphosWeb.SocialOptions(emptyList()) })
         } } }
         compose.waitUntil(5_000) { auth.state is AuthSession.State.SignedOut }
         compose.onNodeWithText("Ada Lovelace").performScrollTo().assertIsDisplayed()
@@ -85,7 +86,7 @@ class SavedAccountsFixtureDeviceTest {
         tokens.accounts = emptyList()
         inst.runOnMainSync { auth.restore() }
         compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
-            LoginScreen(loadProviders = { emptyList() })
+            LoginScreen(loadProviders = { NuphosWeb.SocialOptions(emptyList()) })
         } } }
         compose.waitUntil(5_000) { auth.state is AuthSession.State.SignedOut }
         compose.onNodeWithTag("saved-accounts").assertDoesNotExist()

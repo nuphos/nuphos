@@ -16,6 +16,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
@@ -25,6 +26,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.notifications.LocalNotifications
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.ConnectorIntents
@@ -64,6 +66,7 @@ class ConversationLinksFixtureDeviceTest {
     private val b = "507f1f77bcf86cd799439012"
     private val token = "conversation-link-synthetic-no-credentials"
     @Volatile private var detailStatus = 200
+    @Volatile private var groupDetailDelay = 0L
     @Volatile private var adaptiveHistory = false
     private var websiteEnvelope = false
 
@@ -97,6 +100,9 @@ class ConversationLinksFixtureDeviceTest {
             val path = request.url.encodedPath
             var status = 200
             val body = when {
+                // Opening a group chat marks it read.
+                request.method == "POST" && path.startsWith("/agent/conversations/group-") && path.endsWith("/read") ->
+                    """{"activitySeq":1,"readSeq":1,"unread":false}"""
                 request.method != "GET" -> {
                     unexpected += "${request.method} $path"
                     throw IOException("No link-triggered writes are allowed")
@@ -114,16 +120,28 @@ class ConversationLinksFixtureDeviceTest {
                     """{"conversations":[{"sessionId":"fixture-chat","teamId":"$a","title":"Fixture first"},{"sessionId":"second-fixture-chat","teamId":"$a","title":"Fixture second"}],"nextCursor":null}"""
                     else """{"conversations":[],"nextCursor":null}"""
                 path.endsWith("/resources") -> """{"resources":[]}"""
+                path.startsWith("/agent/conversations/group-") -> {
+                    // A group chat the list has not learned yet; its full transcript is slow to arrive.
+                    if (request.url.queryParameter("tail") != "1") Thread.sleep(groupDetailDelay)
+                    val id = request.url.pathSegments.last()
+                    """{"kind":"channel","group":true,"title":"Fixture group","transcriptUpdatedAt":"t1","messageCount":1,"activitySeq":1,"readSeq":1,"messages":[{"id":"p1","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"fixture-member","displayName":"Riley"},"sentAt":"2026-11-03T09:01:00Z"},"parts":[{"type":"text","text":"Fixture group post: $id"}]}]}"""
+                }
                 path.startsWith("/agent/conversations/") -> {
                     status = detailStatus
                     if (status == 200) """{"title":"Linked fixture chat","messages":[{"id":"fixture-answer","role":"assistant","parts":[{"type":"text","text":"Fixture content: ${request.url.pathSegments.last()}"}]}],"isOwner":false,"readOnly":true}"""
                     else """{"error":{"message":"fixture unavailable"}}"""
                 }
+                path.endsWith("/file-transfers/downloads") -> """{"groups":[]}"""
                 path.endsWith("/favorites") -> """{"entries":[],"revision":0}"""
                 path.endsWith("/members") -> """{"members":[]}"""
                 path.endsWith("/connectors") -> "{}"
                 path == "/agent/plans" -> """{"plans":[],"hasMore":false}"""
                 path == "/agent/auto-mode/bypass" -> """{"bypass":false}"""
+                // An open chat follows the team's change feed; the fixture has none to offer.
+                path.endsWith("/agent-changes") -> {
+                    status = 404
+                    """{"error":{"message":"fixture has no change feed"}}"""
+                }
                 else -> {
                     unexpected += "${request.method} $path"
                     throw IOException("Unexpected synthetic request")
@@ -229,6 +247,19 @@ class ConversationLinksFixtureDeviceTest {
         compose.onNodeWithText(text).assertIsDisplayed()
     }
 
+    /** Waits for [text]; the Task screen (its title or its composer) must not show at any point on the way. */
+    private fun awaitWithoutTaskScreen(text: String) {
+        val seen = mutableSetOf<String>()
+        compose.waitUntil(20_000) {
+            runCatching {
+                if (compose.onAllNodesWithText("Task").fetchSemanticsNodes().isNotEmpty()) seen += "Task title"
+                if (compose.onAllNodesWithText("Ask Nuphos anything", substring = true).fetchSemanticsNodes().isNotEmpty()) seen += "Task composer"
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+        assertEquals("The Task screen showed before the chat", emptySet<String>(), seen)
+    }
+
     private fun snapshot(name: String) {
         if (InstrumentationRegistry.getArguments().getString("captureSynthetic") != "true") return
         val file = java.io.File(app.getExternalFilesDir(null), "$name.png")
@@ -252,11 +283,15 @@ class ConversationLinksFixtureDeviceTest {
         else compose.onNodeWithContentDescription("Back").performClick()
         awaitText("Fixture first")
         if (wide) awaitText("Start a new task")
+        // A new task is written in its own sheet.
+        compose.onNodeWithTag("new-task-open").performClick()
         compose.onNode(hasSetTextAction()).performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("Synthetic new draft")
         snapshot("new-chat")
         recreate()
         awaitText("Synthetic new draft")
+        // The sheet covers the history; closing it keeps the draft.
+        compose.onNodeWithTag("new-task-cancel").performClick()
         compose.onNodeWithText("Fixture second").performClick()
         awaitText("Fixture content: second-fixture-chat")
         recreate()
@@ -343,6 +378,21 @@ class ConversationLinksFixtureDeviceTest {
         // A restored host reads memberships once; replaying the consumed intent would add another read.
         assertEquals(membershipReads + 1, requests.count { it.url.encodedPath == "/teams" })
         assertNull(app.conversationLinks.value.value)
+    }
+
+    @Test fun unlistedGroupFromLinkAndNotificationOpensAsAChatWithoutTheTaskScreen() {
+        groupDetailDelay = 3_000
+        identity()
+        launch(link(id = "group-from-link"))
+        awaitWithoutTaskScreen("Fixture group post: group-from-link")
+        val notification = Intent(app, MainActivity::class.java).setAction(LocalNotifications.ACTION)
+            .setData(Uri.parse("nuphos-local://conversation/${NuphosUser.preview.id}/$a/group-from-notification"))
+            .putExtra(LocalNotifications.ACCOUNT, NuphosUser.preview.id)
+            .putExtra(LocalNotifications.TEAM, a)
+            .putExtra(LocalNotifications.SESSION, "group-from-notification")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        app.startActivity(notification)
+        awaitWithoutTaskScreen("Fixture group post: group-from-notification")
     }
 
     @Test fun signedOutLinkSurvivesRecreationAndSyntheticLogin() {

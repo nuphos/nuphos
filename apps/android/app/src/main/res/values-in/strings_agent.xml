@@ -109,9 +109,9 @@
     <string name="agent_ask_admin_sign_in">Minta administrator untuk masuk</string>
     <string name="agent_runtime_gone_body">Runtime ini tidak lagi ada di tim saat ini. Muat ulang runtime sebelum melanjutkan.</string>
     <string name="agent_runtime_disabled_body">Runtime ini dinonaktifkan atau sedang dihapus. Minta administrator untuk memeriksa status tersimpannya.</string>
-    <string name="agent_teammate_sign_in_body">%1$s milik rekan tim, jadi hanya mereka yang dapat masuk. Minta mereka membuka Nuphos di komputer itu dan memilih Masuk di halaman Runtime.</string>
-    <string name="agent_host_sign_in_body">Di %1$s, buka Nuphos, buka halaman Runtime, lalu pilih Masuk untuk runtime ini.</string>
-    <string name="agent_admin_sign_in_body">Administrator tim dapat masuk dari halaman Runtime di Nuphos pada komputer mereka.</string>
+    <string name="agent_teammate_sign_in_body">%1$s milik rekan tim, jadi hanya mereka yang dapat masuk. Minta mereka memilih Masuk untuk runtime ini di halaman Runtime.</string>
+    <string name="agent_host_sign_in_body">Pilih Masuk untuk runtime ini di halaman Runtime, di sini atau di Nuphos pada %1$s.</string>
+    <string name="agent_admin_sign_in_body">Administrator tim dapat masuk dari halaman Runtime.</string>
     <string name="agent_back_to_runtimes">Kembali ke runtime</string>
     <string name="agent_runtime">Runtime</string>
     <string name="agent_runtime_removed">Runtime ini telah dihapus.</string>
