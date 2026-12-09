@@ -11,22 +11,8 @@ import type { BotChangeSource, ConversationTimelineEvent } from './timeline-even
 export function botChange(
   by: { actorId: string } & BotChangeSource,
   avatar: string | null,
-  changes?: BotSelfChanges,
 ): ConversationTimelineEvent {
-  return {
-    kind: 'bot_changed',
-    at: new Date(),
-    ...by,
-    ...(avatar === null ? {} : { avatar }),
-    // Only what it was: the new text is on the Bot, and instructions are long.
-    ...(changes && Object.keys(changes).length > 0
-      ? {
-          changes: Object.fromEntries(
-            Object.entries(changes).map(([field, { from }]) => [field, { from }]),
-          ),
-        }
-      : {}),
-  }
+  return { kind: 'bot_changed', at: new Date(), ...by, ...(avatar === null ? {} : { avatar }) }
 }
 
 // Written in the same update as the face, so one cannot exist without the other.
@@ -115,11 +101,6 @@ export async function claimBotAvatar(
   return result.modifiedCount > 0
 }
 
-/** What an edit changed: each field's value before and after. */
-export type BotSelfChanges = Partial<
-  Record<'name' | 'avatar' | 'instructions', { from: string; to: string }>
->
-
 export type BotSelfUpdate = {
   title?: string
   avatar?: string
@@ -134,28 +115,9 @@ export async function updateBotSelf(
   userId: string,
   teamId: string | undefined,
   update: BotSelfUpdate,
-  by: BotChangeSource,
-): Promise<BotSelfChanges | null> {
-  if (update.botOnboarding && !update.instructions?.trim()) return null
-
-  const filter = withTeamScope({ sessionId, userId }, teamId)
-  // Read first so the record can say what each field was; a racing edit only blurs `from`.
-  const before = await agentConversations().findOne(filter, {
-    projection: { title: 1, avatar: 1, instructions: 1 },
-  })
-  const changes: BotSelfChanges = {}
-
-  for (const [field, key] of [
-    ['name', 'title'],
-    ['avatar', 'avatar'],
-    ['instructions', 'instructions'],
-  ] as const) {
-    const to = update[key]
-    const from = before?.[key] ?? ''
-
-    if (to !== undefined && to !== from) changes[field] = { from, to }
-  }
-
+  via: 'update_self' | 'bot_import' = 'update_self',
+): Promise<boolean> {
+  if (update.botOnboarding && !update.instructions?.trim()) return false
   const bot = await agentConversations().findOneAndUpdate(
     withTeamScope(
       {
@@ -176,17 +138,17 @@ export async function updateBotSelf(
         ...update,
         ...(update.title === undefined ? {} : { titleManuallySet: true }),
       },
-      ...(Object.keys(changes).length === 0
+      ...(update.avatar === undefined
         ? {}
-        : { $push: botChanged({ actorId: userId, ...by }, changes.avatar?.to ?? null, changes) }),
+        : { $push: botChanged({ actorId: userId, via }, update.avatar) }),
     },
     { projection: { _id: 1 } },
   )
 
   // A photo the Bot wore until now is no longer its face.
-  if (bot && changes.avatar) await pruneAvatars(bot._id.toHexString())
+  if (bot && update.avatar !== undefined) await pruneAvatars(bot._id.toHexString())
 
-  return bot ? changes : null
+  return bot !== null
 }
 
 // Nests a conversation under another one, or stops nesting it when
