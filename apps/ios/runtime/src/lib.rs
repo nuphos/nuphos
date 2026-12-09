@@ -355,6 +355,17 @@ pub(crate) async fn ensure_models() {
     }
 }
 
+/// Reads the models again when a session opens, as codex-acp does, so a list that changed
+/// since the last read does not linger.
+pub(crate) async fn reload_models() {
+    if let Ok(c) = ensure_codex().await {
+        refresh_models(&c).await;
+        if let Some(t) = &state().lock().await.tunnel {
+            t.resend.notify_one();
+        }
+    }
+}
+
 /// The models read from Codex, each `{id, name, description, isDefault, efforts, defaultEffort}`.
 pub(crate) fn models() -> Vec<Value> {
     MODELS.lock().unwrap().clone()
