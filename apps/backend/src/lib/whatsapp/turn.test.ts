@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -90,10 +90,10 @@ function setup(admit: unknown) {
 
 describe('handleWhatsAppMessage', () => {
   beforeEach(() => {
-    resetTurnRunner()
     deleted.length = 0
     member = true
   })
+  afterEach(resetTurnRunner)
 
   test('resolves once the message is admitted, while the turn is still running', async () => {
     const t = setup('run')
