@@ -1,7 +1,6 @@
 package ai.nuphos.android.phone
 
 import ai.nuphos.android.R
-import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -11,24 +10,17 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import androidx.core.net.toUri
 
 /**
  * Keeps the app process, and so this phone's runtime, alive while Nuphos is in the background (#6328).
- * It shows the ongoing notification and holds a partial wake lock; [PhoneRuntimeController] owns the runtime
- * itself. The service is declared only in debug builds until the feature ships.
+ * It only shows the ongoing notification; [PhoneRuntimeController] owns the runtime itself. The service
+ * is declared only in debug builds until the feature ships.
  */
 class PhoneRuntimeService : Service() {
-    private var wakeLock: PowerManager.WakeLock? = null
-
     override fun onBind(intent: Intent?): IBinder? = null
 
-    // The wake lock is held for as long as the service runs, which is as long as the user keeps the runtime on.
-    @SuppressLint("WakelockTimeout")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ServiceCompat.startForeground(
             this,
@@ -39,26 +31,8 @@ class PhoneRuntimeService : Service() {
         val controller = PhoneRuntime.controller
         if (intent?.action == ACTION_STOP) controller?.stop()
         // Nothing to keep alive: the runtime stopped or the process was recreated without it.
-        if (controller == null || intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        // Without it the CPU sleeps with the screen off (Doze), and the runtime misses the turns sent to it.
-        if (wakeLock == null) {
-            wakeLock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nuphos:phone-runtime")
-                .apply {
-                    setReferenceCounted(false)
-                    acquire()
-                }
-        }
+        if (controller == null || intent?.action == ACTION_STOP) stopSelf()
         return START_NOT_STICKY
-    }
-
-    override fun onDestroy() {
-        wakeLock?.takeIf { it.isHeld }?.release()
-        wakeLock = null
-        super.onDestroy()
     }
 
     private fun notification() = NotificationCompat.Builder(this, channel(this))
@@ -111,21 +85,6 @@ class PhoneRuntimeService : Service() {
         fun stop(context: Context) {
             val app = context.applicationContext
             app.stopService(Intent(app, PhoneRuntimeService::class.java))
-        }
-
-        /** Android exempts Nuphos from battery optimization, so it is not cut off from the network while idle. */
-        fun ignoresBatteryOptimizations(context: Context): Boolean =
-            context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
-
-        /** Asks the user to exempt Nuphos from battery optimization, or opens the system list where they can. */
-        @SuppressLint("BatteryLife")
-        fun requestBatteryExemption(context: Context) {
-            if (ignoresBatteryOptimizations(context)) return
-            val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())
-            val list = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            for (intent in listOf(direct, list)) {
-                if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
-            }
         }
     }
 }
