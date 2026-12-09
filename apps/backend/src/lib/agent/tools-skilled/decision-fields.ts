@@ -14,7 +14,10 @@ const WIDE =
 
 function questionWidth(text: string): number {
   let width = 0
-  for (const char of text) width += WIDE.test(char) ? 2 : 1
+
+  // A character outside the BMP (an emoji, a rare CJK ideograph) is a surrogate pair and as wide.
+  for (const char of text) width += WIDE.test(char) || char.length > 1 ? 2 : 1
+
   return width
 }
 

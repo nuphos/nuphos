@@ -1,4 +1,4 @@
-// #3273: a question is its card's one-line title; what to decide from goes in its body.
+// #3273: a question is its card's title, kept short; what to decide from goes in its body.
 // A long body is cut at a whole line, and Show more opens the rest.
 import { must } from './binding-access-scenarios.ts'
 import { calledTool } from './computer-scenarios.ts'

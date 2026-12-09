@@ -47,7 +47,11 @@ export function nuphosRememberDecisionServer(servers) {
 const NUPHOS_QUESTION_MAX = 32
 
 function nuphosHeadline(text) {
-  return text.length <= NUPHOS_QUESTION_MAX ? text : `${text.slice(0, NUPHOS_QUESTION_MAX - 1)}…`
+  const characters = Array.from(text)
+
+  return characters.length <= NUPHOS_QUESTION_MAX
+    ? text
+    : `${characters.slice(0, NUPHOS_QUESTION_MAX - 1).join('')}…`
 }
 
 /** request_user_decision arguments for `questions`: [{ header?, question, options?: string[] }]. */

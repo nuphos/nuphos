@@ -676,6 +676,20 @@ describe('decision tool module', () => {
     expect(JSON.stringify(result.content)).toContain('at most 64 wide')
   })
 
+  test('an emoji question counts two per emoji, so 33 are refused and 32 are not', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+    const ask = (count: number) =>
+      tools.request_user_decision!({
+        label: 'Ask',
+        category: 'preference',
+        question: '🚀'.repeat(count),
+        body: 'Context.',
+      })
+
+    expect((await ask(32)).isError).toBeFalsy()
+    expect((await ask(33)).isError).toBe(true)
+  })
+
   test('update_user_decision refuses a question over the limit too', async () => {
     const result = await decisionToolModule({ publish: async () => {} }).handlers(ctx)
       .update_user_decision!({ label: 'x', requestId: 'nuphos-1', question: 'x'.repeat(65) })
