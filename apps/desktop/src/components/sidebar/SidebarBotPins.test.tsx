@@ -189,6 +189,19 @@ test('an unread pinned Bot says its newest message in a bubble instead of the do
   })
 })
 
+test("a bubble never grows wider than the room its own column has, so it can't spill past the sidebar edge", async () => {
+  await withDom(
+    pins({ ...bot, dot: 'unread', preview: 'A long message '.repeat(8) }),
+    (container) => {
+      const body = container.querySelector<HTMLElement>('[data-bot-pin-key] span.absolute > span')
+      const room = container.querySelector<HTMLElement>('[data-bot-pin-key] span.absolute')
+
+      assert.ok(body && room)
+      assert.equal(body.style.maxWidth, room.style.width)
+    },
+  )
+})
+
 test('a pinned Bot whose chat types shows the typing dots in its bubble, as its row would', async () => {
   await withDom(
     pins({
