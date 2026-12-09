@@ -105,11 +105,21 @@ export function runHermes(command, args, { env = hermesEnv(), onOutput } = {}) {
   return { write: (text) => child.stdin.write(text), end: () => child.stdin.end(), done }
 }
 
-export function providerOptions(providers) {
+/** Each provider by name, with how it signs in: the methods `methodsOf` gives it. */
+export function providerOptions(providers, methodsOf) {
   const rank = (id) => (FEATURED.includes(id) ? FEATURED.indexOf(id) : FEATURED.length)
   return [...providers]
     .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
-    .map(({ id, name }) => ({ value: id, label: name }))
+    .map((provider) => {
+      const methods = methodsOf(provider).map(({ value }) => value)
+      return {
+        value: provider.id,
+        label: provider.name,
+        hint: [methods.includes('api-key') && 'API key', methods.includes('oauth') && 'Account']
+          .filter(Boolean)
+          .join(' or '),
+      }
+    })
 }
 
 /**
@@ -176,7 +186,7 @@ export async function runHermesLogin({
     ]
       .join(' ')
       .replace(/\.$/u, ''),
-    providerOptions(offered),
+    providerOptions(offered, methodsOf),
   )
   const provider = offered.find((entry) => entry.id === id)
   const methods = methodsOf(provider)
