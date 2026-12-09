@@ -1,8 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 
-import { requestComputerAppUpdate, setComputerAutoInstall } from './computer-app-update'
+import {
+  requestComputerAppUpdate,
+  setComputerAutoInstall,
+  setComputerMemoryProtection,
+} from './computer-app-update'
 
-import type { ComputerAppUpdateDeps, ComputerAutoInstallDeps } from './computer-app-update'
+import type {
+  ComputerAppUpdateDeps,
+  ComputerAutoInstallDeps,
+  ComputerMemoryProtectionDeps,
+} from './computer-app-update'
 import type { LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
 
 const staged: LocalRuntimeStatus = {
@@ -110,5 +118,41 @@ describe('computer automatic updates', () => {
       }),
     ).rejects.toMatchObject({ code: 'runtime_offline' })
     expect(sent).toEqual([])
+  })
+
+  test('whoever manages a computer updates memory protection, and offline is refused', async () => {
+    const sent: unknown[] = []
+    const value: ComputerMemoryProtectionDeps = {
+      manage: async (actorId, _teamId, deviceId) => {
+        if (actorId !== 'admin' || deviceId !== 'box-1') throw new Error('not found')
+
+        return { userId: 'transport' }
+      },
+      online: async () => true,
+      set: async (target, prefs) => {
+        sent.push([target, prefs])
+
+        return prefs
+      },
+      remember: async (userId, deviceId, prefs) => {
+        sent.push(['remember', userId, deviceId, prefs])
+      },
+    }
+    const next = { enabled: true, stopDocker: false }
+
+    expect(await setComputerMemoryProtection('t1', 'admin', 'box-1', next, value)).toEqual(next)
+    expect(sent).toEqual([
+      [{ userId: 'transport', actorId: 'admin', deviceId: 'box-1', teamId: 't1' }, next],
+      ['remember', 'transport', 'box-1', next],
+    ])
+    await expect(
+      setComputerMemoryProtection('t1', 'member', 'box-1', next, value),
+    ).rejects.toThrow()
+    await expect(
+      setComputerMemoryProtection('t1', 'admin', 'box-1', next, {
+        ...value,
+        online: async () => false,
+      }),
+    ).rejects.toMatchObject({ code: 'runtime_offline' })
   })
 })
