@@ -135,12 +135,49 @@ describe('removing registered runtimes', () => {
     expect(stored('elsewhere')).toMatchObject({ agentRuntime: 'claude-code', runtimeId: localId })
   })
 
-  test('is idempotent, and finishes a pass that stopped after unpinning', async () => {
+  test('is idempotent', async () => {
     await removeRegisteredRuntimes()
     const after = structuredClone(memory.rows('agent_conversations'))
 
     await removeRegisteredRuntimes()
     expect(memory.rows('agent_conversations')).toEqual(after)
+  })
+
+  test('finishes a pass that stopped after unpinning', async () => {
+    const rows = memory.rows('agent_conversations')
+
+    for (const id of ['by-id', 'by-url']) {
+      const row = stored(id)
+
+      for (const key of ['agentRuntime', 'runtimeId', 'runtimeLabel', 'claudeCodePreview'])
+        Reflect.deleteProperty(row, key)
+    }
+    await removeRegisteredRuntimes()
+    expect(rows).toHaveLength(3)
+    expect(memory.rows('claude_code_runtimes').map((row) => row._id)).toEqual(['joined'])
+    expect(memory.rows('team_runtime_fallbacks')).toHaveLength(1)
+  })
+
+  test('leaves what pins to a joined computer at the same address, and other teams’ addresses', async () => {
+    memory
+      .rows('claude_code_runtimes')
+      .push(runtime('rejoined', { device: {}, url: 'wss://same.example/acp' }))
+    memory.rows('claude_code_runtimes').push(runtime('same-url', { url: 'wss://same.example/acp' }))
+    memory.rows('agent_conversations').push(
+      conversation('on-kept', {
+        agentRuntime: 'claude-code',
+        claudeCodePreview: { openabSessionId: 's', runtimeUrl: 'wss://same.example/acp' },
+      }),
+      conversation('other-team', {
+        teamId: 'other-team',
+        agentRuntime: 'claude-code',
+        claudeCodePreview: { openabSessionId: 's', runtimeUrl: URL },
+      }),
+    )
+    await removeRegisteredRuntimes()
+    expect(stored('on-kept').claudeCodePreview).toBeDefined()
+    expect(stored('other-team').claudeCodePreview).toBeDefined()
+    expect(stored('by-url').claudeCodePreview).toBeUndefined()
   })
 })
 

@@ -3,6 +3,7 @@ import { agentConversations } from '@/lib/agent/db/shared'
 import { logEvent } from '@/lib/observability'
 import { teamRuntimeFallbacks } from '@/models'
 
+import { revokePairedBinding } from './runtime-pairing-client'
 import { runtimes } from './runtime-registry'
 
 /**
@@ -16,16 +17,30 @@ import { runtimes } from './runtime-registry'
  */
 export async function removeRegisteredRuntimes(): Promise<void> {
   const registered = await runtimes()
-    .find({ device: { $exists: false } }, { projection: { _id: 1, url: 1 } })
+    .find({ device: { $exists: false } })
     .toArray()
 
   if (registered.length === 0) return
   const ids = registered.map((runtime) => runtime._id)
-  const urls = registered.map((runtime) => runtime.url)
-
+  // A joined computer may sit at the same address, and what pins to it stays.
+  const kept = new Set(
+    (
+      await runtimes()
+        .find({ device: { $exists: true } }, { projection: { url: 1 } })
+        .toArray()
+    ).map((runtime) => runtime.url),
+  )
+  // Scoped by team so both branches use an index, and one team's address is not another's.
   const pinned = await agentConversations()
     .find(
-      { $or: [{ runtimeId: { $in: ids } }, { 'claudeCodePreview.runtimeUrl': { $in: urls } }] },
+      {
+        $or: registered.flatMap((runtime) => [
+          { teamId: runtime.teamId, runtimeId: runtime._id },
+          ...(kept.has(runtime.url)
+            ? []
+            : [{ teamId: runtime.teamId, 'claudeCodePreview.runtimeUrl': runtime.url }]),
+        ]),
+      },
       { projection: { sessionId: 1 } },
     )
     .toArray()
@@ -35,13 +50,20 @@ export async function removeRegisteredRuntimes(): Promise<void> {
     await updateConversationSettings(
       { sessionId },
       { $unset: { runtimeId: '', runtimeLabel: '', agentRuntime: '', claudeCodePreview: '' } },
-      { actorId: 'system', via: 'runtime_fallback', reason: 'offline' },
+      { actorId: 'system', via: 'runtime_move' },
     )
   }
-  await teamRuntimeFallbacks().deleteMany({
+  const fallbacks = await teamRuntimeFallbacks().deleteMany({
     $or: [{ runtimeId: { $in: ids } }, { fallbackRuntimeId: { $in: ids } }],
   })
-  await runtimes().deleteMany({ _id: { $in: ids } })
+  const removed = await runtimes().deleteMany({ _id: { $in: ids } })
 
-  logEvent('info', 'backend.migration.registered_runtimes_removed', { runtimes: registered.length })
+  // The rows are gone; the binding on the runtime's side is revoked while we still hold its key.
+  await Promise.all(registered.map((runtime) => revokePairedBinding(runtime)))
+  logEvent('info', 'backend.migration.registered_runtimes_removed', {
+    runtimes: registered.map((runtime) => ({ id: runtime._id, teamId: runtime.teamId })),
+    unpinnedConversations: pinned.length,
+    deletedFallbacks: fallbacks.deletedCount,
+    deletedRuntimes: removed.deletedCount,
+  })
 }
