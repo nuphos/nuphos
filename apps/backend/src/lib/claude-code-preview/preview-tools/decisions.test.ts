@@ -124,6 +124,17 @@ describe('decision tool module', () => {
     expect(definition.description).toContain('`computer`')
   })
 
+  test("the gcp provider says in the schema that it is not the member's Google account", () => {
+    const definition = decisionToolModule({ publish: async () => {} }).definitions.find(
+      (tool) => (tool as { name: string }).name === 'request_user_decision',
+    ) as { inputSchema: { properties: { providers: { items: unknown } } } }
+    const items = JSON.stringify(definition.inputSchema.properties.providers.items)
+
+    expect(items).toMatch(/"const":"gcp"[^}]*Never the member's Gmail/)
+    expect(items).toContain('"aws"')
+    expect(items).not.toMatch(/"enum":\[[^\]]*"gcp"/)
+  })
+
   test("the member's own Gmail is asked for with credentials even before it is connected", () => {
     const { description } = decisionToolModule({ publish: async () => {} }).definitions.find(
       (tool) => (tool as { name: string }).name === 'request_user_decision',
@@ -439,38 +450,6 @@ describe('decision tool module', () => {
         },
       ),
     ).resolves.toMatchObject({ isError: true })
-  })
-
-  test("a card for the member's mail, files or calendar is never opened with providers", async () => {
-    const handler = decisionToolModule({ publish: () => Promise.resolve() }).handlers(
-      ctx,
-    ).request_user_decision!
-    const asked = (providers: string[], question: string, body?: string) =>
-      handler({ label: 'Connect', category: 'integration', question, providers, body })
-
-    // These used to open a GCP picker that no Google account can answer.
-    for (const question of [
-      'Connect your Gmail so I can read support mail',
-      'Select your Google Drive for this task',
-      'Allow access to your Google Calendar',
-    ]) {
-      await expect(asked(['gcp'], question)).resolves.toMatchObject({ isError: true })
-    }
-    await expect(
-      asked(['gcp'], 'Connect Google', 'I need to read your Gmail inbox.'),
-    ).resolves.toMatchObject({ isError: true })
-    // A real cloud card, and the exact own-credential card, still open.
-    await expect(
-      asked(['gcp'], 'Connect a Google Cloud project to list its GKE clusters'),
-    ).resolves.not.toMatchObject({ isError: true })
-    await expect(
-      handler({
-        label: 'Connect',
-        category: 'integration',
-        question: 'Connect your Gmail so I can read support mail',
-        credentials: [{ provider: 'personal', id: 'gmail' }],
-      }),
-    ).resolves.not.toMatchObject({ isError: true })
   })
 
   test('request_user_decision keeps its body for the Inbox and returns the requestId', async () => {

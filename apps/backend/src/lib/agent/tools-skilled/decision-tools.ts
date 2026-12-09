@@ -14,7 +14,6 @@ import {
   requestIdField,
   writtenQuestions,
 } from './decision-fields'
-import { ownGoogleAccountProblem } from './decision-own-account'
 import { secretFieldsProblem, secretInstruction, secretSchema } from './decision-secrets'
 import { labelField, withLabel } from './labeling'
 
@@ -87,6 +86,16 @@ const PROVIDER_NAMES = Object.keys(CONNECTABLE_PROVIDERS) as [
   ...ConnectableProvider[],
 ]
 
+/** `gcp` is the one name a model mistakes for the member's own Google account, so it carries its own description. */
+const PROVIDER_ITEM = z.union([
+  z
+    .literal('gcp')
+    .describe(
+      "A Google Cloud project (GKE, Compute Engine, IAM). Never the member's Gmail, Google Drive, Google Calendar or Google account: ask for those with `credentials`.",
+    ),
+  z.enum(PROVIDER_NAMES.filter((name) => name !== 'gcp') as [string, ...string[]]),
+])
+
 export function isConnectableProvider(name: unknown): name is ConnectableProvider {
   return typeof name === 'string' && Object.hasOwn(CONNECTABLE_PROVIDERS, name)
 }
@@ -113,9 +122,7 @@ export function integrationTargetProblem(input: {
 
 /** Why a request's Connect or secure input card cannot be asked as its input names it. */
 export function cardProblem(input: Record<string, unknown>): string | null {
-  return (
-    integrationTargetProblem(input) ?? ownGoogleAccountProblem(input) ?? secretFieldsProblem(input)
-  )
+  return integrationTargetProblem(input) ?? secretFieldsProblem(input)
 }
 
 /** A card's body with its `questions` written out after it. */
@@ -189,7 +196,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
           multiSelect: multiSelectField.optional(),
           questions: questionsField.optional(),
           providers: z
-            .array(z.enum(PROVIDER_NAMES))
+            .array(PROVIDER_ITEM)
             .min(1)
             .max(6)
             .optional()
