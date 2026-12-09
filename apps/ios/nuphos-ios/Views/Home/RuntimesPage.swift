@@ -43,7 +43,7 @@ struct RuntimesPage: View {
                 }
             } else if !store.runtimesLoaded {
                 ProgressView().tint(Theme.muted)
-            } else if boxes.isEmpty {
+            } else if boxes.isEmpty, !thisIPhoneAvailable {
                 SetupEmptyState(title: "Connect your first runtime", message: "Connect a computer so your Bots and tasks have a place to work.", actionTitle: "Set up a computer") { showSetup = true }
             } else { list }
         }
@@ -108,6 +108,15 @@ struct RuntimesPage: View {
         }
     }
 
+    /// This build has the in-app runtime, so this iPhone can be used as a computer (#6335).
+    private var thisIPhoneAvailable: Bool {
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        ThisIPhone.available
+        #else
+        false
+        #endif
+    }
+
     private func delete(_ device: AgentDevice) async {
         guard let team = store.selectedTeam else { return }
         do {
@@ -124,6 +133,21 @@ struct RuntimesPage: View {
 
     private var list: some View {
         List {
+            #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+            if ThisIPhone.available {
+                Section {
+                    ThisIPhoneCard().listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+                }
+                // Nuphos lists this iPhone, or shows it offline, once it starts or stops here.
+                .onChange(of: ThisIPhone.shared.online) { _, _ in
+                    Task {
+                        async let devices: Void = store.loadAgentDevices()
+                        async let runtimes: Void = store.loadRuntimes()
+                        _ = await (devices, runtimes)
+                    }
+                }
+            }
+            #endif
             if boxes.isEmpty {
                 ContentUnavailableView("No runtimes", image: "lucide-cpu", description: Text("Open Nuphos on your computer to connect it and add a runtime."))
                     .listRowBackground(Color.clear)
