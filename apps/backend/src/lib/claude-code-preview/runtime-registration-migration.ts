@@ -6,7 +6,7 @@ import { teamRuntimeFallbacks } from '@/models'
 import { revokePairedBinding } from './runtime-pairing-client'
 import { runtimes } from './runtime-registry'
 
-export type RemovalSummary = {
+type RemovalSummary = {
   runtimes: { id: string; teamId: string }[]
   unpinnedConversations: number
   deletedFallbacks: number
@@ -67,6 +67,8 @@ export async function removeRegisteredRuntimes({ dryRun = false } = {}): Promise
       }),
     }
 
+  // Revoked while the rows still hold the key, so a failure leaves a pass the next run retries.
+  await Promise.all(registered.map((runtime) => revokePairedBinding(runtime)))
   // The one writer of a conversation's agent settings, so each move is recorded.
   for (const { sessionId } of pinned) {
     await updateConversationSettings(
@@ -80,8 +82,6 @@ export async function removeRegisteredRuntimes({ dryRun = false } = {}): Promise
   })
   const removed = await runtimes().deleteMany({ _id: { $in: ids } })
 
-  // The rows are gone; the binding on the runtime's side is revoked while we still hold its key.
-  await Promise.all(registered.map((runtime) => revokePairedBinding(runtime)))
   const result = { ...summary, deletedFallbacks: fallbacks.deletedCount }
 
   logEvent('info', 'backend.migration.registered_runtimes_removed', {
