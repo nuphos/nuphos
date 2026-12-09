@@ -10361,6 +10361,58 @@
         }
       }
     },
+    "Close and reopen Nuphos to use this iPhone with this account." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉並重新開啟 Nuphos，才能以這個帳號使用這支 iPhone。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭并重新打开 Nuphos，才能以这个账号使用这台 iPhone。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアカウントでこの iPhone を使うには、Nuphos を閉じて開き直してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 계정으로 이 iPhone을 사용하려면 Nuphos를 닫았다가 다시 여세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปิดแล้วเปิด Nuphos ใหม่เพื่อใช้ iPhone เครื่องนี้กับบัญชีนี้"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutup dan buka kembali Nuphos untuk memakai iPhone ini dengan akun ini."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra y vuelve a abrir Nuphos para usar este iPhone con esta cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermez et rouvrez Nuphos pour utiliser cet iPhone avec ce compte."
+          }
+        }
+      }
+    },
     "Close desktop" : {
       "localizations" : {
         "es" : {
@@ -29060,6 +29112,58 @@
         }
       }
     },
+    "Nuphos signed this iPhone out. Turn it on again to reconnect." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 已將這支 iPhone 登出。重新開啟即可再次連線。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 已将这台 iPhone 登出。重新开启即可再次连接。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos がこの iPhone をサインアウトしました。もう一度オンにすると再接続します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos에서 이 iPhone을 로그아웃했습니다. 다시 켜면 다시 연결됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ออกจากระบบ iPhone เครื่องนี้แล้ว เปิดอีกครั้งเพื่อเชื่อมต่อใหม่"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos mengeluarkan iPhone ini. Aktifkan lagi untuk terhubung kembali."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos cerró la sesión de este iPhone. Vuelve a activarlo para reconectarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos a déconnecté cet iPhone. Réactivez-le pour le reconnecter."
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "es" : {
@@ -46079,6 +46183,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這會中斷執行環境的連接。你的任務會保留在 Nuphos 中。"
+          }
+        }
+      }
+    },
+    "This iPhone's runtime could not start." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支 iPhone 的 runtime 無法啟動。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPhone 的 runtime 无法启动。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone のランタイムを起動できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone의 런타임을 시작할 수 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถเริ่มรันไทม์ของ iPhone เครื่องนี้ได้"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime iPhone ini tidak dapat dimulai."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo iniciar el runtime de este iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de démarrer le runtime de cet iPhone."
           }
         }
       }
