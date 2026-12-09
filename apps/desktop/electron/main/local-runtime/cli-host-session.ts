@@ -54,7 +54,7 @@ export function hostOwner(
 
 /** One status line per bundled agent for CLI console output. */
 export function formatRuntimeSummary(agents: LocalRuntimeState['agents']): string {
-  return LOCAL_AGENT_PROVIDERS.map((provider) => {
+  return LOCAL_AGENT_PROVIDERS.filter((p) => p !== 'custom').map((provider) => {
     const agent = agents[provider]
     let detail = 'starting…'
 
