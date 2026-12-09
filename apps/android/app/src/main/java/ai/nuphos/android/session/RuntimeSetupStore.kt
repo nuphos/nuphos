@@ -15,7 +15,9 @@ import kotlinx.coroutines.launch
 data class RuntimeSetupState(val busy: Boolean = false, val catalogLoaded: Boolean = false, val catalogRevision: Long = 0,
     val error: String? = null, val message: String? = null,
     val attempt: RuntimeLogin? = null, val loginReconciled: Boolean = false,
-    val attemptMismatch: Boolean = false)
+    val attemptMismatch: Boolean = false,
+    /** Waiting for the runtime's agent to answer before sign-in starts. */
+    val waking: Boolean = false)
 
 /** A sheet owns bounded foreground work; the application retains only IDs and uncertainty. */
 class RuntimeSetupStore(
@@ -54,7 +56,7 @@ class RuntimeSetupStore(
     fun open() { opening++; active = true; refresh() }
     fun close() {
         active = false; generation++; job?.cancel(); poll?.cancel(); job = null; poll = null
-        state = state.copy(busy = false, catalogLoaded = false, attempt = null, loginReconciled = false)
+        state = state.copy(busy = false, catalogLoaded = false, attempt = null, loginReconciled = false, waking = false)
     }
     fun setForeground(resumed: Boolean) {
         foreground = resumed; poll?.cancel(); poll = null
@@ -100,7 +102,7 @@ class RuntimeSetupStore(
     fun clearSignInFocus() {
         if (signInTargetId == null) return
         generation++; job?.cancel(); poll?.cancel(); signInTargetId = null
-        state = state.copy(busy = false, attempt = null, loginReconciled = false, attemptMismatch = false)
+        state = state.copy(busy = false, attempt = null, loginReconciled = false, attemptMismatch = false, waking = false)
     }
     fun select(id: String) {
         if (state.busy || !active || !isSourceCurrent() || !state.catalogLoaded) return
@@ -113,8 +115,11 @@ class RuntimeSetupStore(
     }
     fun startLogin() {
         val runtime = signInRuntime?.takeIf { loginAllowed(it) && it.status == "active" } ?: return
-        if (selection.loginReview) return
+        // A sign-in under review on this runtime continues through Try again. One on another runtime does not hold this
+        // one back: the server keeps an attempt per runtime, and iOS has no such lock either.
+        if (selection.loginReview && selection.loginRuntimeId == runtime.id) return
         launch(login = true) { ticket ->
+            if (!awaitRuntime(runtime.id, ticket)) return@launch
             selection.loginReview = true; selection.loginRuntimeId = runtime.id; selection.loginProvider = runtime.provider; selection.loginAttemptId = null
             state = state.copy(attempt = null, loginReconciled = false, attemptMismatch = false)
             val result = try { api.start(runtime.id) } catch (e: Exception) {
@@ -129,6 +134,39 @@ class RuntimeSetupStore(
             adopt(result, ticket)
         }
     }
+    /** Starts a new sign-in after one that did not finish, as iOS's "Try Again" does. */
+    fun retryLogin() {
+        if (selection.loginReview && (state.attempt == null || state.attempt?.pending == true)) { refreshLogin(); return }
+        confirmLoginRestart()
+        startLogin()
+    }
+    /**
+     * Like iOS and Desktop: wait (up to about 3 minutes) until the runtime's agent answers, then sign in.
+     * `wake` resumes a paused Box, which would otherwise never answer. After the wait, sign-in is tried anyway.
+     */
+    private suspend fun awaitRuntime(id: String, ticket: Long): Boolean {
+        try {
+            repeat(WAKE_ATTEMPTS) {
+                val online = try { api.online(id) } catch (e: Exception) {
+                    when {
+                        e is CancellationException || e is NuphosApi.Failure.Unauthorized -> throw e
+                        // A just-added runtime answers this way until its first sign-in: it is ready for it.
+                        e is RuntimeHttpFailure && e.errorCode == "runtime_login_required" -> true
+                        e is RuntimeHttpFailure && e.status in setOf(403, 404) -> throw e
+                        else -> false
+                    }
+                }
+                if (!current(ticket) || !canSignIn) return false
+                if (online) return true
+                state = state.copy(waking = true)
+                delay(WAKE_INTERVAL_MS)
+                if (!current(ticket) || !canSignIn) return false
+            }
+            return true
+        } finally {
+            if (current(ticket)) state = state.copy(waking = false)
+        }
+    }
     fun refreshLogin() {
         if (!selection.loginReview || !loginTargetCurrent()) return
         launch(login = true) { ticket -> readLogin(ticket) }
@@ -136,8 +174,16 @@ class RuntimeSetupStore(
     private suspend fun readLogin(ticket: Long) {
         if (!current(ticket) || !canSignIn || !loginTargetCurrent()) return
         val id = selection.loginRuntimeId ?: return
-        state = state.copy(loginReconciled = false)
-        val result = api.login(id)
+        // Keep the attempt on screen while it is read again (busy blocks every action), so the sign-in steps
+        // don't vanish and reset the sheet's scroll position; only a failed read leaves it unconfirmed.
+        val result = try { api.login(id) } catch (e: Exception) {
+            if (e !is CancellationException && current(ticket)) state = state.copy(loginReconciled = false)
+            throw e
+        }
+        reconcile(result, ticket)
+    }
+    /** Takes a read of the reviewed attempt, unless another attempt replaced it meanwhile. */
+    private suspend fun reconcile(result: RuntimeLogin, ticket: Long) {
         if (!current(ticket) || !canSignIn || !loginTargetCurrent()) return
         val expected = selection.loginAttemptId
         if (expected != null && expected != result.attemptId) {
@@ -151,7 +197,7 @@ class RuntimeSetupStore(
         if (!current(ticket) || !canSignIn) return
         val observed = if (result.pending && !result.valid(now())) result.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null) else result
         state = state.copy(attempt = observed, loginReconciled = true, attemptMismatch = false,
-            message = if (observed.state == "connected") Words(R.string.storetext_runtime_signin_connected) else null)
+            message = null)
         if (observed.state == "connected") {
             state = state.copy(catalogLoaded = false)
             val saved = api.catalog()
@@ -209,8 +255,26 @@ class RuntimeSetupStore(
             if (!attempt.valid(now())) {
                 state = state.copy(attempt = attempt.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null),
                     message = Words(R.string.storetext_runtime_signin_expired))
-            } else refreshLogin()
+            } else pollLogin(attempt)
         }
+    }
+    /**
+     * A background read must not mark the sheet busy: that disables the answer field, which drops its focus
+     * and hides the keyboard every few seconds. A changed attempt takes the regular path with the result already read;
+     * an unreadable one is read again there.
+     */
+    private suspend fun pollLogin(seen: RuntimeLogin) {
+        val ticket = generation
+        val id = selection.loginRuntimeId
+        val result = try { id?.let { api.login(it) } } catch (e: Exception) { if (e is CancellationException) throw e; null }
+        if (!current(ticket) || state.busy || !canSignIn || !loginTargetCurrent()) return
+        if (result != null && result == seen && result.attemptId == selection.loginAttemptId && state.attempt == seen) schedulePoll()
+        else if (result == null) refreshLogin()
+        else launch(login = true) { next -> reconcile(result, next) }
+    }
+    companion object {
+        const val WAKE_ATTEMPTS = 90
+        const val WAKE_INTERVAL_MS = 2_000L
     }
     private fun definite(e: Exception) = e is NuphosApi.Failure.Unauthorized || e is IllegalArgumentException ||
         e is RuntimeHttpFailure && e.status in 400..499
