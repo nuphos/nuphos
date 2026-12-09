@@ -247,14 +247,13 @@ final class AgentStore {
         conversations.filter { !$0.isBot && $0.parentSessionId == bot.sessionId }
     }
 
-    /// Rows that ask for the viewer on Bots and on Tasks, as Desktop badges
-    /// its pages. Open questions count in the Inbox, not here (#2669).
-    var pageCounts: [HomePage: Int] {
+    /// Unread Tasks that ask for the viewer, as Desktop badges its Tasks page.
+    /// Open questions count in the Inbox, not here (#2669).
+    var unreadTaskCount: Int {
         let team = selectedTeam?.id ?? ""
-        let asks = { (row: AgentConversation) in
-            !row.isWaiting && self.unread.contains(team: row.teamId ?? team, session: row.sessionId)
-        }
-        return [.chats: channels.filter(asks).count, .agent: listedConversations.filter(asks).count]
+        return listedConversations.filter {
+            !$0.isWaiting && unread.contains(team: $0.teamId ?? team, session: $0.sessionId)
+        }.count
     }
 
     // MARK: - Archive
