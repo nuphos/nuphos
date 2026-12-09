@@ -34,6 +34,17 @@ final class IntegrationQuestionUITests: XCTestCase {
         return app
     }
 
+    /// The question is plain text at the card's content inset, in line with the row text below it
+    /// and not indented behind a quote bar. A row's text sits one inset in from its own edge,
+    /// which is the card's edge.
+    private func assertQuestionIsNotQuoted(_ app: XCUIApplication) {
+        let question = app.staticTexts["integration.question"]
+        let row = app.buttons["integration.openConnectors"]
+        XCTAssertTrue(question.waitForExistence(timeout: 30))
+        XCTAssertTrue(row.exists)
+        XCTAssertEqual(question.frame.minX, row.frame.minX + 16, accuracy: 1)
+    }
+
     private func shoot(_ app: XCUIApplication, _ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name
@@ -54,6 +65,7 @@ final class IntegrationQuestionUITests: XCTestCase {
         first.tap()
         expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: first)
         waitForExpectations(timeout: 10)
+        assertQuestionIsNotQuoted(app)
         shoot(app, "Integration question · accounts · light")
         app.buttons["integration.openConnectors"].tap()
         let connectors = app.navigationBars["Connectors"]
@@ -67,6 +79,7 @@ final class IntegrationQuestionUITests: XCTestCase {
         let app = try launch(accounts: [["integrationId": "preview-trello", "label": "Preview Trello", "username": "preview"]])
         XCTAssertTrue(app.buttons["integration.account.preview-trello"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["integration.openConnectors"].exists)
+        assertQuestionIsNotQuoted(app)
         shoot(app, "Integration question · one account · light")
     }
 
@@ -75,6 +88,7 @@ final class IntegrationQuestionUITests: XCTestCase {
         let app = try launch(accounts: [])
         XCTAssertTrue(app.buttons["integration.openConnectors"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "integration.account.")).firstMatch.exists)
+        assertQuestionIsNotQuoted(app)
         shoot(app, "Integration question · no accounts · light")
     }
 

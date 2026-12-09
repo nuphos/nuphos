@@ -84,11 +84,10 @@ struct IntegrationActions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(part.input?["question"]?.stringValue ?? "")
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.muted)
-                .padding(.leading, 10)
-                .overlay(alignment: .leading) { Rectangle().fill(Theme.hairline).frame(width: 2) }
-            .padding(EdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16))
+                .font(Theme.Text.body)
+                .foregroundStyle(Theme.heading)
+                .accessibilityIdentifier("integration.question")
+                .padding(EdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16))
             ForEach(providers) { provider in
                 ForEach(accounts(of: provider)) { item in
                     divider()
