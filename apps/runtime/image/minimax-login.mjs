@@ -4,19 +4,15 @@
 // to paste back. The CLI writes the credential to its auth directory in the agent's home;
 // no frame carries it.
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
 import { runBrowserLogin } from './browser-login.mjs'
+import { minimaxAuthFile, minimaxSignedIn } from './minimax-auth.mjs'
 
 // A computer running MiniMax Code as a local agent names its own CLI and home.
 const HOME = process.env.NUPHOS_AGENT_HOME || process.env.HOME || '/home/node'
 const MCODE = process.env.NUPHOS_AGENT_EXECUTABLE || 'mcode'
-
-/** Where `mcode login --region global` keeps its login in `home`. */
-export const minimaxAuthFile = (home) =>
-  join(home, '.minimax', 'auth', 'prod', 'en', 'mcode-public', 'auth-state.json')
 
 /** The sign-in page in the CLI's output. */
 export function loginPage(output) {
@@ -25,22 +21,6 @@ export function loginPage(output) {
   )?.[0]
 
   return url ? { type: 'browser', url } : null
-}
-
-/**
- * Whether `auth-state.json`'s text is a login. The CLI writes the file while it waits too
- * (`authorizing`) and leaves it after a cancel; `authenticated` is its state for a login, and
- * `refreshing` one that is renewing its token. Its other states (`anonymous`, `expired`, `error`,
- * `logging_out`, ...) hold no usable login.
- */
-export function minimaxSignedIn(text) {
-  try {
-    const { status } = JSON.parse(text)
-
-    return status === 'authenticated' || status === 'refreshing'
-  } catch {
-    return false
-  }
 }
 
 export async function runMinimaxLogin({

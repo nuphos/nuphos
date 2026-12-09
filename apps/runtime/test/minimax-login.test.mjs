@@ -4,12 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import {
-  loginPage,
-  minimaxAuthFile,
-  minimaxSignedIn,
-  runMinimaxLogin,
-} from '../image/minimax-login.mjs'
+import { minimaxAuthFile, minimaxSignedIn } from '../image/minimax-auth.mjs'
+import { loginPage, runMinimaxLogin } from '../image/minimax-login.mjs'
 
 const PAGE = 'https://account.minimax.io/oauth-authorize?user_code=ABCD-1234&client_surface=tui'
 

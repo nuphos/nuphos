@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 
-import { minimaxSignedIn } from '../../../../runtime/image/minimax-login.mjs'
+import { minimaxSignedIn } from '../../../../runtime/image/minimax-auth.mjs'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
 
