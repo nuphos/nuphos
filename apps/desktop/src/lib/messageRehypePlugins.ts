@@ -46,14 +46,32 @@ function linkPaths(node: Node) {
 /** Links bare runtime paths in prose and path-only inline code. */
 const rehypeRuntimeFilePaths = () => linkPaths
 
+/** `file:///tmp/a.md` is the same file as `/tmp/a.md`, which opens in Files. */
+function fileUrlsToPaths(node: Node) {
+  if (node.tagName === 'a' && typeof node.properties?.href === 'string') {
+    const href = node.properties.href
+    const path = /^file:\/\/\/(?!\/)/i.test(href) ? href.slice('file://'.length) : ''
+
+    if (path.length > 1 && !path.startsWith('/teams/')) node.properties.href = path
+  }
+  node.children?.forEach(fileUrlsToPaths)
+}
+
+const rehypeFileUrls = () => fileUrlsToPaths
+
 // Without `harden`: sanitize already drops unsafe protocols, and with every
 // prefix allowed harden only rewrote `./a` to `/a` and blocked bare `a`, which
 // is how agents cite files relative to their workspace.
 export const messageRehypePlugins = [
   defaultRehypePlugins.raw,
+  rehypeFileUrls,
   defaultRehypePlugins.sanitize,
   rehypeRuntimeFilePaths,
 ]
 
 /** Markdown-only surfaces keep sanitization and path links without parsing HTML. */
-export const markdownOnlyRehypePlugins = [defaultRehypePlugins.sanitize, rehypeRuntimeFilePaths]
+export const markdownOnlyRehypePlugins = [
+  rehypeFileUrls,
+  defaultRehypePlugins.sanitize,
+  rehypeRuntimeFilePaths,
+]
