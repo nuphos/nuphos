@@ -137,5 +137,3 @@ export function matchingPersonalConnectors(terms: string[]) {
     return terms.every((term) => haystack.includes(term))
   })
 }
-
-export { PERSONAL_CATEGORY } from './personalAccounts'

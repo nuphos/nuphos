@@ -47,8 +47,8 @@ const PROFILE: Record<
   },
   onedrive: {
     toolkit: 'one_drive',
-    tool: 'ONE_DRIVE_GET_USER',
-    email: microsoftEmail,
+    tool: 'ONE_DRIVE_LIST_DRIVES',
+    email: onedriveOwnerEmail,
   },
   'microsoft-teams': {
     toolkit: 'microsoft_teams',
@@ -63,6 +63,14 @@ export function microsoftEmail(data: unknown): unknown {
   const profile = (data ?? {}) as { mail?: unknown; userPrincipalName?: unknown }
 
   return profile.mail || profile.userPrincipalName
+}
+
+// OneDrive has no working profile tool, so the label is the owner of the member's own drive:
+// `value[0].owner.user.email` of the drives list, which is the Graph /me/drives collection.
+export function onedriveOwnerEmail(data: unknown): unknown {
+  const drives = (data as { value?: { owner?: { user?: { email?: unknown } } }[] } | null)?.value
+
+  return drives?.[0]?.owner?.user?.email
 }
 
 // The managed Gmail config uses Composio's default scopes, which include full

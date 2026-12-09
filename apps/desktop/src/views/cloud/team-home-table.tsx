@@ -5,12 +5,8 @@ import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 import { CATALOG } from '../addIntegrationCatalog'
-import { credentialsFor } from '../settings/personalAccounts'
-import {
-  PERSONAL_CATEGORY,
-  matchingPersonalConnectors,
-  nameOf,
-} from '../settings/personalCredentials'
+import { PERSONAL_CATEGORY, credentialsFor } from '../settings/personalAccounts'
+import { matchingPersonalConnectors, nameOf } from '../settings/personalCredentials'
 
 import { CatalogConnector } from './CatalogConnector'
 import { ConnectorGroups } from './connector-groups'

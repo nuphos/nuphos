@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { composioToolProvider, microsoftEmail } from './composio'
+import { composioToolProvider, microsoftEmail, onedriveOwnerEmail } from './composio'
 import { isMicrosoftProvider, microsoftToolProvider } from './microsoft'
 
 describe('microsoftToolProvider', () => {
@@ -69,5 +69,26 @@ describe('microsoftEmail', () => {
   test('has nothing to record when the profile is empty', () => {
     expect(microsoftEmail({})).toBeUndefined()
     expect(microsoftEmail(undefined)).toBeUndefined()
+  })
+})
+
+describe('onedriveOwnerEmail', () => {
+  test('reads the owner of the first drive from the drives list', () => {
+    expect(
+      onedriveOwnerEmail({
+        value: [{ owner: { user: { displayName: 'Alice', email: 'alice@outlook.test' } } }],
+        next_page_token: null,
+      }),
+    ).toBe('alice@outlook.test')
+  })
+
+  test('is undefined without drives', () => {
+    expect(onedriveOwnerEmail({ value: [] })).toBeUndefined()
+    expect(onedriveOwnerEmail(undefined)).toBeUndefined()
+  })
+
+  test('the broken ONE_DRIVE_GET_USER is no longer offered to agents', () => {
+    expect(microsoftToolProvider('ONE_DRIVE_GET_USER')).toBeNull()
+    expect(microsoftToolProvider('ONE_DRIVE_LIST_DRIVES')).toBe('onedrive')
   })
 })

@@ -169,6 +169,15 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
       }),
     )
   }
+  if (path === '/tools/execute/ONE_DRIVE_LIST_DRIVES') {
+    return Promise.resolve(
+      Response.json({
+        successful: true,
+        data: { value: [{ owner: { user: { email: 'alice@onedrive.test' } } }] },
+        error: null,
+      }),
+    )
+  }
   if (path === '/tools/execute/GMAIL_NO_SUCH_TOOL') {
     return Promise.resolve(
       Response.json({ error: { message: 'Tool GMAIL_NO_SUCH_TOOL not found' } }, { status: 404 }),
@@ -617,6 +626,13 @@ describe('connecting a Microsoft account through Composio', () => {
       }),
     ])
     expect(saved[0]).not.toHaveProperty('encryptedAccessToken')
+  })
+
+  test('a OneDrive connection is labelled with the owner of its drive', async () => {
+    expect((await connect('onedrive')).status).toBe(200)
+    expect(saved).toEqual([
+      expect.objectContaining({ provider: 'onedrive', login: 'alice@onedrive.test' }),
+    ])
   })
 
   test('reconnecting the same Composio account keeps it, replacing it deletes the old one', async () => {
