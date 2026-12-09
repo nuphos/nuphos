@@ -80,7 +80,7 @@ object PhoneRuntime {
                 }
             },
         )
-        // The account loads after the process starts, also when it starts at boot without a screen.
+        // The account loads after the process starts, and changes when the user signs in or out.
         scope.launch { snapshotFlow { app.authSession.state }.collect { runtime.accountChanged() } }
         // The ongoing notification keeps the process alive in the background for as long as the runtime runs.
         scope.launch {
@@ -89,16 +89,6 @@ object PhoneRuntime {
             }
         }
         controller = runtime
-    }
-
-    /**
-     * The phone finished booting. If the user left the runtime enabled, loads the saved account so that it starts
-     * again ([PhoneRuntimeBootReceiver]).
-     */
-    fun restoreAfterBoot(app: NuphosApplication) {
-        val runtime = controller ?: return
-        if (!runtime.wasEnabled) return
-        app.authSession.restore()
     }
 
     private fun bundledHost(app: NuphosApplication): PhoneRuntimeHost {

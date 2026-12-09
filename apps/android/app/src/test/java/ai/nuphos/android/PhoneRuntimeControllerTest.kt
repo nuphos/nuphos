@@ -487,7 +487,6 @@ class PhoneRuntimeControllerTest {
     fun anAccountThatLoadsLaterStartsTheRuntimeTheUserLeftEnabled() = runTest {
         val h = harness(null, visible = false, background = true)
         h.store.enabledFor = alice.key
-        assertTrue(h.controller.wasEnabled)
         h.controller.accountChanged()
         runCurrent()
         assertTrue(h.host.launched.isEmpty())

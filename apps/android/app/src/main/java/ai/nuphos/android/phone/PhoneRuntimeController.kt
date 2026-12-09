@@ -129,10 +129,6 @@ class PhoneRuntimeController(
     /** The runtime may run now: Nuphos is on screen, or a foreground service keeps it alive. */
     private val allowed get() = foreground || keepsRunningInBackground
 
-    /** The user left the runtime enabled for some account, which may not have loaded yet. */
-    val wasEnabled: Boolean
-        get() = store.enabledFor != null
-
     /** The user left the runtime enabled for the current account. */
     val enabled: Boolean
         get() = account()?.let { store.enabledFor == it.key } == true
@@ -211,7 +207,7 @@ class PhoneRuntimeController(
     }
 
     /**
-     * The signed-in account may have changed or finished loading, for example after the app was started at boot.
+     * The signed-in account may have changed or finished loading, for example after the app started or the user signed in.
      * Stops serving another account, and starts the runtime if the user left it enabled for this one.
      */
     fun accountChanged() {
