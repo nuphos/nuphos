@@ -87,7 +87,7 @@ export const customRuntimeScenarios: Scenario[] = [
   },
   {
     name: 'removing the program takes the custom runtime away',
-    run: async (page) => {
+    run: async (page, stack) => {
       await page.evaluate(() => window.api.localRuntimeSetCustomAgent(null))
       rmSync(dir, { recursive: true, force: true })
       // Removing the program leaves the instance listed, so a later scenario would see its tile.
