@@ -12,7 +12,12 @@ export type WhatsAppAgent = {
   userId: string
   token: EncryptedSecret
   // Where the updates feed resumes; WhatsApp keeps updates for 30 days.
+  // Saved only after a batch has been admitted, so a restart replays at most
+  // that batch and `lastMessageId` skips what already got through.
   offset?: string
+  lastMessageId?: string
+  // The one WhatsApp id we answer: the first sender seen after connecting.
+  peer?: string
   sessionId: string
   // Set when WhatsApp says the key is revoked; the member reconnects.
   invalid?: true

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { sealers } from '@/lib/byos/secrets'
+import { getTeamMembership } from '@/lib/identity'
 import { logError, logEvent } from '@/lib/observability'
 
 import { createWhatsAppClient, WhatsAppError } from './api'
@@ -12,45 +13,73 @@ import type { WhatsAppAgent } from './store'
 
 const LEASE_MS = 60_000
 const SCAN_MS = 10_000
+const MAX_UNAVAILABLE_MS = 60_000
 const BACKOFF_MS = { conflict: 30_000, rate_limited: 60_000, unavailable: 5_000 } as const
 
+type Progress = { offset?: string; lastMessageId?: string; peer?: string }
+
 /**
- * Polls until `signal` aborts, handing each message to `onMessage` in order and
- * the offset after it to `saveOffset`. Returns 'invalid_token' once WhatsApp
- * says the key is revoked; every other failure waits and polls again.
+ * Polls until `signal` aborts. `onMessage` resolves once a message is admitted
+ * (the turn itself carries on in the background), and `save` runs only after
+ * that, so a restart re-reads at most what was not admitted yet. Messages from
+ * anyone but the first sender are dropped. Returns 'invalid_token' once
+ * WhatsApp says the key is revoked; every other failure waits and polls again.
  */
 export async function pollLoop(args: {
   client: Pick<WhatsAppClient, 'poll'>
-  offset?: string
+  progress: Progress
   signal: AbortSignal
   onMessage: (message: WhatsAppText) => Promise<void>
-  saveOffset: (offset: string) => Promise<void>
+  save: (patch: Progress) => Promise<void>
   sleep?: (ms: number) => Promise<void>
+  random?: () => number
 }): Promise<'stopped' | 'invalid_token'> {
   const { client, signal } = args
   const sleep = args.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
-  let offset = args.offset
-  // A turn can run for minutes; polling carries on while messages wait in line.
-  let queue: Promise<void> = Promise.resolve()
+  const random = args.random ?? Math.random
+  let { offset, lastMessageId, peer } = args.progress
+  let unavailable = 0
 
   while (!signal.aborted) {
     try {
       const updates = await client.poll({ offset, signal })
 
-      for (const message of updates.messages) {
-        queue = queue.then(() => args.onMessage(message))
+      unavailable = 0
+      // A replayed batch starts with messages that were admitted before the restart.
+      const fresh = updates.messages.slice(
+        updates.messages.findIndex((m) => m.id === lastMessageId) + 1,
+      )
+
+      for (const message of fresh) {
+        if (signal.aborted) break
+        if (!peer) {
+          peer = message.from
+          await args.save({ peer })
+        }
+        if (message.from === peer) await args.onMessage(message)
+        else logEvent('warn', 'whatsapp.sender.dropped')
+        lastMessageId = message.id
+        await args.save({ lastMessageId })
       }
-      if (updates.nextOffset && updates.nextOffset !== offset) {
+      if (!signal.aborted && updates.nextOffset && updates.nextOffset !== offset) {
         offset = updates.nextOffset
-        await args.saveOffset(offset)
+        await args.save({ offset })
       }
     } catch (err) {
       if (signal.aborted) break
       const failure = err instanceof WhatsAppError ? err.failure : 'unavailable'
 
       if (failure === 'invalid_token') return 'invalid_token'
-      logEvent('warn', 'whatsapp.poll.failed', { failure })
-      await sleep(BACKOFF_MS[failure])
+      // Our own storage failing is logged as such, then waited out like an outage.
+      logEvent('warn', 'whatsapp.poll.failed', {
+        failure: err instanceof WhatsAppError ? failure : 'internal',
+      })
+      const base =
+        failure === 'unavailable'
+          ? Math.min(BACKOFF_MS.unavailable * 2 ** unavailable++, MAX_UNAVAILABLE_MS)
+          : BACKOFF_MS[failure]
+
+      await sleep(base * (0.5 + random() / 2))
     }
   }
 
@@ -59,7 +88,27 @@ export async function pollLoop(args: {
 
 const instanceId = randomUUID()
 const loops = new Map<string, AbortController>() // Agent id → its poll loop.
-let scanTimer: ReturnType<typeof setInterval> | null = null
+// Lease times come from the database clock, so instances with skewed clocks agree.
+const leaseUntil = { $add: ['$$NOW', LEASE_MS] }
+
+/**
+ * Extends this instance's lease. False means stop polling: the agent was
+ * disconnected, reconnected, revoked or taken by another instance, or its
+ * member left the team (which also drops the sealed key).
+ */
+export async function renewLease(agent: WhatsAppAgent): Promise<boolean> {
+  if (!(await getTeamMembership(agent.userId, agent.teamId))) {
+    await whatsappAgents().deleteOne({ _id: agent._id })
+
+    return false
+  }
+  const result = await whatsappAgents().updateOne(
+    { _id: agent._id, leaseOwner: instanceId, invalid: { $exists: false } },
+    [{ $set: { leaseUntil } }],
+  )
+
+  return result.matchedCount > 0
+}
 
 async function run(agent: WhatsAppAgent): Promise<void> {
   const key = agent._id.toString()
@@ -67,13 +116,8 @@ async function run(agent: WhatsAppAgent): Promise<void> {
   const owned = { _id: agent._id, leaseOwner: instanceId }
   const renew = setInterval(
     () =>
-      void whatsappAgents()
-        .updateOne(
-          { ...owned, invalid: { $exists: false } },
-          { $set: { leaseUntil: new Date(Date.now() + LEASE_MS) } },
-        )
-        // Disconnected or revoked meanwhile: stop polling.
-        .then((result) => result.matchedCount === 0 && abort.abort())
+      void renewLease(agent)
+        .then((held) => held || abort.abort())
         .catch((err) => logError('whatsapp.lease.error', err)),
     LEASE_MS / 3,
   )
@@ -83,11 +127,12 @@ async function run(agent: WhatsAppAgent): Promise<void> {
     const client = createWhatsAppClient({ token: sealers.whatsapp.open(agent.token) })
     const outcome = await pollLoop({
       client,
-      offset: agent.offset,
+      progress: agent,
       signal: abort.signal,
-      onMessage: (message) => handleWhatsAppMessage({ agent, client, message }),
-      saveOffset: async (offset) => {
-        await whatsappAgents().updateOne(owned, { $set: { offset } })
+      onMessage: (message) =>
+        handleWhatsAppMessage({ agent, client, message, signal: abort.signal }),
+      save: async (patch) => {
+        await whatsappAgents().updateOne(owned, { $set: patch })
       },
     })
 
@@ -108,15 +153,14 @@ async function run(agent: WhatsAppAgent): Promise<void> {
 
 // Our own agents hold a live lease (renewed above), so only agents nobody polls
 // are up for the taking.
-async function scan(): Promise<void> {
+export async function scan(): Promise<void> {
   for (;;) {
-    const now = new Date()
     const agent = await whatsappAgents().findOneAndUpdate(
       {
         invalid: { $exists: false },
-        $or: [{ leaseUntil: { $exists: false } }, { leaseUntil: { $lte: now } }],
+        $or: [{ leaseUntil: { $exists: false } }, { $expr: { $lte: ['$leaseUntil', '$$NOW'] } }],
       },
-      { $set: { leaseOwner: instanceId, leaseUntil: new Date(now.getTime() + LEASE_MS) } },
+      [{ $set: { leaseOwner: instanceId, leaseUntil } }],
       { returnDocument: 'after' },
     )
 
@@ -125,14 +169,15 @@ async function scan(): Promise<void> {
   }
 }
 
-export async function initWhatsAppPoller(): Promise<void> {
+/** Starts claiming and polling agents; returns the function that stops them. */
+export function startWhatsAppPoller(): () => void {
   const tick = () => void scan().catch((err) => logError('whatsapp.scan.error', err))
 
   tick()
-  scanTimer = setInterval(tick, SCAN_MS)
-}
+  const timer = setInterval(tick, SCAN_MS)
 
-export function shutdownWhatsAppPoller(): void {
-  if (scanTimer) clearInterval(scanTimer)
-  for (const abort of loops.values()) abort.abort()
+  return () => {
+    clearInterval(timer)
+    for (const abort of loops.values()) abort.abort()
+  }
 }

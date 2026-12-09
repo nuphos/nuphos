@@ -58,7 +58,7 @@ import { shutdownPostHog } from '@/lib/posthog'
 import { closeRedis } from '@/lib/redis'
 import { startHealthTelemetry } from '@/lib/telemetry/report'
 import { startWebhookDelivery } from '@/lib/webhooks/deliver'
-import { initWhatsAppPoller, shutdownWhatsAppPoller } from '@/lib/whatsapp/poller'
+import { startWhatsAppPoller } from '@/lib/whatsapp/poller'
 import {
   setupIndexes,
   tolerateIndexConflict,
@@ -97,19 +97,17 @@ await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
 logEvent('info', 'backend.mongodb.indexes_ready')
 await recoverDashboardPanelExecutions()
 
-// One-time backfill: drop pre-OIDC Aliyun bindings (no roleArn) so they don't
-// surface as permanently-broken accounts after the AccessKey → RAM-role
-// migration. Idempotent — a no-op once none remain.
-const removedAliyun = await migrateLegacyAliyunBindings()
+// One-time backfills, no-ops once none remain: drop pre-OIDC Aliyun bindings
+// (no roleArn) and pre-CAM-role Tencent ones, which would surface as
+// permanently-broken accounts after the migration to role-based OIDC.
+for (const [name, migrate] of [
+  ['aliyun', migrateLegacyAliyunBindings],
+  ['tencent', migrateLegacyTencentBindings],
+] as const) {
+  const removed = await migrate()
 
-if (removedAliyun > 0) {
-  logEvent('info', 'backend.migration.aliyun_legacy_bindings_removed', { teams: removedAliyun })
-}
-// Same for the Tencent SecretId/SecretKey -> CAM-role-OIDC migration.
-const removedTencent = await migrateLegacyTencentBindings()
-
-if (removedTencent > 0) {
-  logEvent('info', 'backend.migration.tencent_legacy_bindings_removed', { teams: removedTencent })
+  if (removed > 0)
+    logEvent('info', `backend.migration.${name}_legacy_bindings_removed`, { teams: removed })
 }
 // Plans gave way to approval decisions (#2316). Idempotent.
 const cancelledPlans = await cancelOpenAgentPlans()
@@ -149,8 +147,8 @@ const stopFreeBoxSweep = startFreeBoxSweep()
 const stopBoxUpdateSweep = startBoxUpdateSweep()
 const stopWebhookDelivery = startWebhookDelivery()
 const stopRuntimeHandoffAdoption = startRuntimeHandoffAdoption()
+const stopWhatsAppPoller = startWhatsAppPoller()
 
-await initWhatsAppPoller()
 if (await initDiscordGateway()) logEvent('info', 'backend.discord_gateway.ready')
 startHealthTelemetry()
 startEventLoopStallLog()
@@ -227,7 +225,7 @@ async function shutdown(sig: string) {
   dashboardRefreshScheduler.shutdown()
   shutdownRuntimeMetricsSampler()
   shutdownDiscordGateway()
-  shutdownWhatsAppPoller()
+  stopWhatsAppPoller()
   shutdownMemoryRetentionRollup()
   conversationAutoArchive.shutdown()
   shutdownStuckTurnProbe()

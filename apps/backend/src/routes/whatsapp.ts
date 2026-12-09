@@ -39,9 +39,18 @@ whatsappRoutes.put('/', async (c) => {
   const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : ''
 
   if (!apiKey) throw new AppError(400, 'invalid_request', 'apiKey is required')
-  // A poll that answers, or that finds the agent already polled, proves the key works.
+  const existing = await whatsappAgents().findOne({ teamId, userId: c.get('userId') })
+  // The same key keeps its place in the feed; a new key is a new agent and
+  // starts clean, so the first sender it sees becomes the one we answer.
+  const sameKey = existing && sealers.whatsapp.open(existing.token) === apiKey
+
+  // A poll that answers, or that finds the agent already polled, proves the key
+  // works. It resumes at the stored offset so the check never drops messages.
   try {
-    await createWhatsAppClient({ token: apiKey }).poll({ timeoutSec: 0 })
+    await createWhatsAppClient({ token: apiKey }).poll({
+      offset: sameKey ? existing.offset : undefined,
+      timeoutSec: 0,
+    })
   } catch (err) {
     if (!(err instanceof WhatsAppError) || err.failure === 'unavailable') {
       throw new AppError(502, 'whatsapp_unavailable', 'WhatsApp did not answer; try again')
@@ -59,7 +68,11 @@ whatsappRoutes.put('/', async (c) => {
         // holding the old key stops at its next lease renewal.
         leaseOwner: 'reconnect',
       },
-      $unset: { invalid: '', leaseUntil: '' },
+      $unset: {
+        invalid: '',
+        leaseUntil: '',
+        ...(sameKey ? {} : { offset: '', lastMessageId: '', peer: '' }),
+      },
       $setOnInsert: { sessionId: randomUUID(), createdAt: new Date() },
     },
     { upsert: true },

@@ -14,14 +14,23 @@ import type { WhatsAppAgent } from './store'
 
 const FAILED = 'Nuphos hit an error while handling this request.'
 
-/** Answers one WhatsApp message with a turn in the member's WhatsApp session. Never rejects. */
+/**
+ * Admits one WhatsApp message into the member's WhatsApp session and resolves
+ * once it is stored there; the turn it starts carries on in the background. A
+ * message that arrives while a turn runs is taken by that turn at its next step.
+ * Never rejects.
+ */
 export async function handleWhatsAppMessage(args: {
   agent: WhatsAppAgent
   client: Pick<WhatsAppClient, 'sendText'>
   message: WhatsAppText
+  signal: AbortSignal
 }): Promise<void> {
-  const { agent, client, message } = args
-  const say = (text: string) => client.sendText(message.from, text)
+  const { agent, client, message, signal } = args
+  // A disconnected agent (lease lost, key removed) stays silent.
+  const say = async (text: string) => {
+    if (!signal.aborted) await client.sendText(message.from, text)
+  }
 
   try {
     // The agent acts as the member, so leaving the team ends it.
@@ -31,7 +40,6 @@ export async function handleWhatsAppMessage(args: {
       return
     }
     const metadata = await createMessageMetadata(agent.userId, 'whatsapp')
-    // A message that arrives mid-turn is queued; the running turn takes it at its next step.
     const turn = await turnRunner.admitChannelTurn({
       userId: agent.userId,
       sessionId: agent.sessionId,
@@ -52,42 +60,57 @@ export async function handleWhatsAppMessage(args: {
       return
     }
 
-    try {
-      const sink = new SlackAgentRunSink(say)
-      const outcome = await turnRunner.runAgentForTrigger({
-        userId: agent.userId,
-        nuphosToken: signNuphosToken(agent.userId, 60 * 60 * 8),
-        teamId: agent.teamId,
-        sessionId: agent.sessionId,
-        messages: await buildMessagesForLarkTurn({
-          sessionId: agent.sessionId,
-          userId: agent.userId,
-          teamId: agent.teamId,
-          renderedText: message.text,
-          metadata,
-          carried: turn.carried,
-        }),
-        firstMessage: message.text,
-        source: 'whatsapp.agent',
-        frameSink: sink,
-      })
-
-      await sink.settle()
-      if (sink.terminal() === 'paused') {
-        await sink.say(
-          pausedTurnKind(outcome.pauseReason) === 'budget-exhausted'
-            ? 'This task needs another turn. Reply here and I will continue.'
-            : 'This turn stopped before finishing. Reply here to resume.',
-        )
-      } else if (sink.terminal() === 'error') {
-        await sink.say(FAILED)
-      }
-    } finally {
-      turn.release()
-    }
+    void runTurn({ agent, message, metadata, turn, say })
   } catch (err) {
     // Only ids go in the log: never the message text.
     logError('whatsapp.turn.error', err, { team_id: agent.teamId, session_id: agent.sessionId })
     await say(FAILED).catch(() => {})
+  }
+}
+
+async function runTurn(args: {
+  agent: WhatsAppAgent
+  message: WhatsAppText
+  metadata: Awaited<ReturnType<typeof createMessageMetadata>>
+  turn: Extract<Awaited<ReturnType<typeof turnRunner.admitChannelTurn>>, { mode: 'run' }>
+  say: (text: string) => Promise<void>
+}): Promise<void> {
+  const { agent, message, metadata, turn, say } = args
+
+  try {
+    const sink = new SlackAgentRunSink(say)
+    const outcome = await turnRunner.runAgentForTrigger({
+      userId: agent.userId,
+      nuphosToken: signNuphosToken(agent.userId, 60 * 60 * 8),
+      teamId: agent.teamId,
+      sessionId: agent.sessionId,
+      messages: await buildMessagesForLarkTurn({
+        sessionId: agent.sessionId,
+        userId: agent.userId,
+        teamId: agent.teamId,
+        renderedText: message.text,
+        metadata,
+        carried: turn.carried,
+      }),
+      firstMessage: message.text,
+      source: 'whatsapp.agent',
+      frameSink: sink,
+    })
+
+    await sink.settle()
+    if (sink.terminal() === 'paused') {
+      await sink.say(
+        pausedTurnKind(outcome.pauseReason) === 'budget-exhausted'
+          ? 'This task needs another turn. Reply here and I will continue.'
+          : 'This turn stopped before finishing. Reply here to resume.',
+      )
+    } else if (sink.terminal() === 'error') {
+      await sink.say(FAILED)
+    }
+  } catch (err) {
+    logError('whatsapp.turn.error', err, { team_id: agent.teamId, session_id: agent.sessionId })
+    await say(FAILED).catch(() => {})
+  } finally {
+    turn.release()
   }
 }

@@ -159,23 +159,21 @@ describe('sendText', () => {
 })
 
 describe('pollLoop', () => {
-  const msg = (id: string): WhatsAppText => ({ from: '491', id, text: id })
+  const msg = (id: string, from = '491'): WhatsAppText => ({ from, id, text: id })
 
-  test('hands over messages in order and saves each offset', async () => {
+  // Replays scripted batches, then aborts; records what each poll asked for.
+  function run(
+    batches: { messages: WhatsAppText[]; nextOffset?: string }[],
+    over: Partial<Parameters<typeof pollLoop>[0]> = {},
+  ) {
     const abort = new AbortController()
-    const polls = [
-      { messages: [msg('a'), msg('b')], nextOffset: '2' },
-      { messages: [], nextOffset: undefined },
-      { messages: [msg('c')], nextOffset: '3' },
-    ]
-    const offsets: (string | undefined)[] = []
-    const handled: string[] = []
-    const saved: string[] = []
-    const outcome = await pollLoop({
+    const log: string[] = []
+    const polledAt: (string | undefined)[] = []
+    const result = pollLoop({
       client: {
         poll: async ({ offset }) => {
-          offsets.push(offset)
-          const next = polls.shift()
+          polledAt.push(offset)
+          const next = batches.shift()
 
           if (!next) {
             abort.abort()
@@ -186,62 +184,90 @@ describe('pollLoop', () => {
           return next
         },
       },
-      offset: '1',
+      progress: {},
       signal: abort.signal,
       onMessage: async (m) => {
-        handled.push(m.id)
+        log.push(`admit ${m.id}`)
       },
-      saveOffset: async (o) => {
-        saved.push(o)
+      save: async (patch) => {
+        log.push(`save ${JSON.stringify(patch)}`)
       },
+      sleep: async () => {},
+      random: () => 1,
+      ...over,
     })
 
-    expect(outcome).toBe('stopped')
-    expect(offsets).toEqual(['1', '2', '2', '3'])
-    expect(saved).toEqual(['2', '3'])
-    await Promise.resolve()
-    expect(handled).toEqual(['a', 'b', 'c'])
+    return { result, log, polledAt, abort }
+  }
+
+  test('saves the offset only after the batch is admitted, and resumes from it', async () => {
+    const { result, log, polledAt } = run(
+      [
+        { messages: [msg('a'), msg('b')], nextOffset: '2' },
+        { messages: [msg('c')], nextOffset: '3' },
+      ],
+      { progress: { offset: '1', peer: '491' } },
+    )
+
+    expect(await result).toBe('stopped')
+    expect(polledAt).toEqual(['1', '2', '3'])
+    expect(log).toEqual([
+      'admit a',
+      'save {"lastMessageId":"a"}',
+      'admit b',
+      'save {"lastMessageId":"b"}',
+      'save {"offset":"2"}',
+      'admit c',
+      'save {"lastMessageId":"c"}',
+      'save {"offset":"3"}',
+    ])
   })
 
-  test('keeps polling while a turn is still running', async () => {
+  test('does not wait for a turn to finish before taking the next message', async () => {
+    // onMessage resolves at admission, so a running turn never holds the queue.
+    const { result, log } = run([{ messages: [msg('slow'), msg('next')], nextOffset: '9' }], {
+      progress: { peer: '491' },
+    })
+
+    await result
+    expect(log.filter((l) => l.startsWith('admit'))).toEqual(['admit slow', 'admit next'])
+  })
+
+  test('skips messages admitted before a restart when the batch is replayed', async () => {
+    const { result, log } = run([{ messages: [msg('a'), msg('b'), msg('c')], nextOffset: '4' }], {
+      progress: { offset: '1', lastMessageId: 'b', peer: '491' },
+    })
+
+    await result
+    expect(log.filter((l) => l.startsWith('admit'))).toEqual(['admit c'])
+  })
+
+  test('answers only the first sender and drops the rest', async () => {
+    const { result, log } = run([
+      { messages: [msg('a', '491'), msg('b', '999'), msg('c', '491')], nextOffset: '4' },
+    ])
+
+    await result
+    expect(log).toContain('save {"peer":"491"}')
+    expect(log.filter((l) => l.startsWith('admit'))).toEqual(['admit a', 'admit c'])
+  })
+
+  test('does not save an offset for a batch it stopped halfway', async () => {
     const abort = new AbortController()
-    let release: () => void = () => {}
-    let polls = 0
-    const done: string[] = []
-
-    await pollLoop({
-      client: {
-        poll: async () => {
-          polls += 1
-          if (polls === 3) abort.abort()
-
-          return polls === 1
-            ? { messages: [msg('slow'), msg('next')], nextOffset: '9' }
-            : { messages: [] }
-        },
-      },
+    const { result, log } = run([{ messages: [msg('a'), msg('b')], nextOffset: '3' }], {
+      progress: { peer: '491' },
       signal: abort.signal,
-      onMessage: async (m) => {
-        if (m.id === 'slow')
-          await new Promise<void>((r) => {
-            release = r
-          })
-        done.push(m.id)
-      },
-      saveOffset: async () => {},
+      onMessage: async () => abort.abort(),
     })
 
-    expect(polls).toBe(3)
-    expect(done).toEqual([])
-    release()
-    await new Promise((r) => setTimeout(r, 0))
-    expect(done).toEqual(['slow', 'next'])
+    await result
+    expect(log.some((l) => l.includes('offset'))).toBe(false)
   })
 
-  test('backs off by failure and polls again', async () => {
-    const abort = new AbortController()
-    const failures = ['conflict', 'rate_limited', 'unavailable'] as const
+  test('backs off by failure, growing for outages, and polls again', async () => {
+    const failures: WhatsAppFailure[] = ['conflict', 'rate_limited', 'unavailable', 'unavailable']
     const waits: number[] = []
+    const abort = new AbortController()
     let i = 0
 
     await pollLoop({
@@ -257,15 +283,28 @@ describe('pollLoop', () => {
           throw new WhatsAppError(failure)
         },
       },
+      progress: {},
       signal: abort.signal,
       onMessage: async () => {},
-      saveOffset: async () => {},
+      save: async () => {},
       sleep: async (ms) => {
         waits.push(ms)
       },
+      random: () => 1,
     })
 
-    expect(waits).toEqual([30_000, 60_000, 5_000])
+    expect(waits).toEqual([30_000, 60_000, 5_000, 10_000])
+  })
+
+  test('a storage failure is waited out, not treated as a revoked key', async () => {
+    const { result } = run([{ messages: [msg('a')], nextOffset: '2' }, { messages: [] }], {
+      progress: { peer: '491' },
+      save: async (patch) => {
+        if (patch.offset) throw new Error('mongo down')
+      },
+    })
+
+    expect(await result).toBe('stopped')
   })
 
   test('stops for good when the key is revoked', async () => {
@@ -277,9 +316,10 @@ describe('pollLoop', () => {
           throw new WhatsAppError('invalid_token', 401)
         },
       },
+      progress: {},
       signal: new AbortController().signal,
       onMessage: async () => {},
-      saveOffset: async () => {},
+      save: async () => {},
       sleep: async () => {},
     })
 
