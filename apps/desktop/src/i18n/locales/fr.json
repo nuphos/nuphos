@@ -190,7 +190,7 @@
   "About {cost} at list prices": "Environ {cost} au prix catalogue",
   "About {cost} at list prices, not counting models without one": "Environ {cost} au prix catalogue, hors modèles sans prix catalogue",
   "About {n} workdays of human time": "Environ {n} journées de travail humain",
-  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.": "Au-delà de 80 % de mémoire, arrête les environnements d’exécution inactifs (ils reprennent au message suivant). Au-delà de 90 %, arrête les processus qu’ils ont lancés. Au-delà de 95 %, redémarre tous les environnements d’exécution.",
+  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).": "Au-delà de 80 % de mémoire, arrête les environnements d’exécution inactifs (ils reprennent au message suivant). Au-delà de 90 %, arrête les processus qu’ils ont lancés. Au-delà de 95 %, redémarre tous les environnements d’exécution (interrompt les tours en cours).",
   "Absolute time range": "Plage horaire absolue",
   "Accept": "Accepter",
   "Accept a team invitation from the sidebar to get started.": "Acceptez une invitation d’équipe depuis la barre latérale pour commencer.",

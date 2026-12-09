@@ -190,7 +190,7 @@
   "About {cost} at list prices": "以定價估算約 {cost}",
   "About {cost} at list prices, not counting models without one": "以定價估算約 {cost}，未計入沒有定價的模型",
   "About {n} workdays of human time": "約等於人工 {n} 個工作天",
-  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.": "記憶體超過 80% 時停止閒置執行環境（下次傳訊息會自動恢復）；超過 90% 時停止其啟動的子程序；超過 95% 時重啟全部執行環境。",
+  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).": "記憶體超過 80% 時停止閒置的執行環境（下次傳訊息時自動恢復）；超過 90% 時停止其啟動的程序；超過 95% 時重啟所有執行環境（會中斷進行中的回合）。",
   "Absolute time range": "絕對時間範圍",
   "Accept": "接受",
   "Accept a team invitation from the sidebar to get started.": "從側邊欄接受團隊邀請即可開始使用。",

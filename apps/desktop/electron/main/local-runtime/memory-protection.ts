@@ -5,10 +5,15 @@
 import { readHostMemoryPercent } from '../device-metrics.ts'
 
 import {
+  advanceBackoff,
   askReclaimIdle,
   collectRunningRuntimes,
+  createMemoryBackoff,
+  INITIAL_BACKOFF_MS,
+  MAX_BACKOFF_MS,
   MIN_IDLE_RECLAIM_SECS,
   reclaimIdleRuntime,
+  resetBackoff,
   stopRunningDockerContainers,
 } from './memory-protection-host.ts'
 import {
@@ -19,41 +24,31 @@ import {
 import { terminateOpenabRuntimes, terminateRuntimeChildren } from './memory-protection-processes.ts'
 
 import type { RunningRuntime } from './controller-types.ts'
-import type { HostProcess, RuntimeStatusShape } from './memory-protection-host.ts'
+import type {
+  HostProcess,
+  MemoryProtectionBackoff,
+  RuntimeStatusShape,
+} from './memory-protection-host.ts'
 import type { MemoryProtectionPreferences } from './memory-protection-prefs.ts'
 import type { LocalAgentProvider } from './providers.ts'
 
-export { askReclaimIdle, collectRunningRuntimes, MIN_IDLE_RECLAIM_SECS }
+export {
+  askReclaimIdle,
+  collectRunningRuntimes,
+  createMemoryBackoff,
+  INITIAL_BACKOFF_MS,
+  MAX_BACKOFF_MS,
+  MIN_IDLE_RECLAIM_SECS,
+}
+export type { MemoryProtectionBackoff }
 
 export const IDLE_RECLAIM_PERCENT = 80
 export const EMERGENCY_RECLAIM_PERCENT = 90
 export const CRITICAL_RECLAIM_PERCENT = 95
 export const MEMORY_CHECK_INTERVAL_MS = 5_000
-export const INITIAL_BACKOFF_MS = 30_000
-export const MAX_BACKOFF_MS = 300_000
 const MIN_MEASURABLE_DROP_PERCENT = 0.5
 const RECHECK_WAIT_MS = 250
 const MAX_IDLE_RECLAIM_PASSES = 50
-
-type BackoffSlot = { until: number; delayMs: number }
-
-export type MemoryProtectionBackoff = {
-  idle: BackoffSlot
-  emergency: BackoffSlot
-  critical: BackoffSlot
-}
-
-export const createMemoryBackoff = (): MemoryProtectionBackoff => ({
-  idle: { until: 0, delayMs: 0 },
-  emergency: { until: 0, delayMs: 0 },
-  critical: { until: 0, delayMs: 0 },
-})
-
-function advanceBackoff(slot: BackoffSlot, now: number): void {
-  slot.delayMs =
-    slot.delayMs === 0 ? INITIAL_BACKOFF_MS : Math.min(slot.delayMs * 2, MAX_BACKOFF_MS)
-  slot.until = now + slot.delayMs
-}
 
 export type MemoryProtectionDeps = {
   preferences: () => MemoryProtectionPreferences
@@ -142,6 +137,7 @@ async function runEmergencyReclaim(
 async function runCriticalReclaim(deps: MemoryProtectionDeps, initialPercent: number) {
   const roots = deps.runtimes().map(({ pid, scope, provider }) => ({ pid, scope, provider }))
   const restartedRuntimes = await terminateOpenabRuntimes(roots, {
+    selfPid: deps.selfPid,
     readProcess: deps.readProcess,
     signal: deps.signal,
     waitMs: deps.waitMs ?? sleep,
@@ -149,12 +145,6 @@ async function runCriticalReclaim(deps: MemoryProtectionDeps, initialPercent: nu
   const percent = restartedRuntimes > 0 ? await deps.readMemoryPercent() : initialPercent
 
   return { percent, restartedRuntimes }
-}
-
-function resetBackoff(backoff: MemoryProtectionBackoff): void {
-  backoff.idle.delayMs = 0
-  backoff.emergency.delayMs = 0
-  backoff.critical.delayMs = 0
 }
 
 async function runEscalation(
@@ -184,32 +174,35 @@ async function runEscalation(
     percent = tier2.percent
     killedProcesses = tier2.killedProcesses
     stoppedContainers = tier2.stoppedContainers
-    if (above(percent, EMERGENCY_RECLAIM_PERCENT)) advanceBackoff(backoff.emergency, now)
+    if (killedProcesses + stoppedContainers > 0 || above(percent, EMERGENCY_RECLAIM_PERCENT))
+      advanceBackoff(backoff.emergency, now)
   }
   if (now >= backoff.critical.until && above(percent, CRITICAL_RECLAIM_PERCENT)) {
     const tier3 = await runCriticalReclaim(deps, percent)
 
     percent = tier3.percent
     restartedRuntimes = tier3.restartedRuntimes
-    if (above(percent, CRITICAL_RECLAIM_PERCENT)) advanceBackoff(backoff.critical, now)
+    if (restartedRuntimes > 0 || above(percent, CRITICAL_RECLAIM_PERCENT))
+      advanceBackoff(backoff.critical, now)
   }
 
   return { percent, reclaimedIdle, killedProcesses, stoppedContainers, restartedRuntimes }
 }
 
+const emptyOutcome = (percent: number | null): MemoryProtectionOutcome => ({
+  percent,
+  reclaimedIdle: 0,
+  killedProcesses: 0,
+  stoppedContainers: 0,
+  restartedRuntimes: 0,
+})
+
 export async function enforceMemoryProtection(
   deps: MemoryProtectionDeps,
 ): Promise<MemoryProtectionOutcome> {
-  const empty: MemoryProtectionOutcome = {
-    percent: null,
-    reclaimedIdle: 0,
-    killedProcesses: 0,
-    stoppedContainers: 0,
-    restartedRuntimes: 0,
-  }
   const prefs = deps.preferences()
 
-  if (!prefs.enabled) return empty
+  if (!prefs.enabled) return emptyOutcome(null)
   const now = (deps.now ?? Date.now)()
   const backoff = deps.backoff ?? createMemoryBackoff()
   const percent = await deps.readMemoryPercent()
@@ -217,16 +210,18 @@ export async function enforceMemoryProtection(
   if (!above(percent, IDLE_RECLAIM_PERCENT)) {
     resetBackoff(backoff)
 
-    return { ...empty, percent }
+    return emptyOutcome(percent)
   }
   const outcome = await runEscalation(deps, prefs, backoff, now, percent)
-  const actions =
-    outcome.reclaimedIdle +
-    outcome.killedProcesses +
-    outcome.stoppedContainers +
-    outcome.restartedRuntimes
 
-  if (actions > 0) deps.log?.('memory protection reclaimed resources', outcome)
+  if (
+    outcome.reclaimedIdle +
+      outcome.killedProcesses +
+      outcome.stoppedContainers +
+      outcome.restartedRuntimes >
+    0
+  )
+    deps.log?.('memory protection reclaimed resources', outcome)
 
   return outcome
 }

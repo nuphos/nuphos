@@ -190,7 +190,7 @@
   "About {cost} at list prices": "Sekitar {cost} dengan harga daftar",
   "About {cost} at list prices, not counting models without one": "Sekitar {cost} dengan harga daftar, tidak termasuk model tanpa harga",
   "About {n} workdays of human time": "Sekitar {n} hari kerja manusia",
-  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.": "Di atas 80% memori, hentikan runtime yang menganggur (akan dilanjutkan pada pesan berikutnya). Di atas 90%, hentikan proses yang dijalankannya. Di atas 95%, mulai ulang semua runtime.",
+  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).": "Di atas 80% memori, hentikan runtime yang menganggur (akan dilanjutkan pada pesan berikutnya). Di atas 90%, hentikan proses yang dijalankan olehnya. Di atas 95%, mulai ulang semua runtime (menghentikan giliran yang sedang berjalan).",
   "Absolute time range": "Rentang waktu absolut",
   "Accept": "Terima",
   "Accept a team invitation from the sidebar to get started.": "Terima undangan tim dari bilah samping untuk memulai.",

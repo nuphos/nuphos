@@ -190,7 +190,7 @@
   "About {cost} at list prices": "정가 기준 약 {cost}",
   "About {cost} at list prices, not counting models without one": "정가 기준 약 {cost} (정가가 없는 모델 제외)",
   "About {n} workdays of human time": "사람 기준 약 {n}일 근무",
-  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.": "메모리가 80%를 초과하면 유휴 런타임을 중지합니다(다음 메시지에서 재개). 90%를 초과하면 런타임이 시작한 프로세스를 중지하고, 95%를 초과하면 모든 런타임을 다시 시작합니다.",
+  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).": "메모리가 80%를 초과하면 유휴 런타임을 중지합니다(다음 메시지에서 재개됨). 90%를 초과하면 런타임이 시작한 프로세스를 중지합니다. 95%를 초과하면 모든 런타임을 재시작합니다(진행 중인 턴이 중단됨).",
   "Absolute time range": "절대 기간",
   "Accept": "수락",
   "Accept a team invitation from the sidebar to get started.": "사이드바에서 팀 초대를 수락하고 시작하세요.",

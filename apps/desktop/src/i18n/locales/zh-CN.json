@@ -190,7 +190,7 @@
   "About {cost} at list prices": "按定价估算约 {cost}",
   "About {cost} at list prices, not counting models without one": "按定价估算约 {cost}，未计入没有定价的模型",
   "About {n} workdays of human time": "约合人工 {n} 个工作日",
-  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.": "内存超过 80% 时停止闲置运行时（下次发消息会自动恢复）；超过 90% 时停止其启动的子进程；超过 95% 时重启全部运行时。",
+  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).": "内存超过 80% 时停止闲置运行时（下次发消息时自动恢复）；超过 90% 时停止其启动的进程；超过 95% 时重启所有运行时（会中断正在进行的对话轮次）。",
   "Absolute time range": "绝对时间范围",
   "Accept": "接受",
   "Accept a team invitation from the sidebar to get started.": "在边栏中接受团队邀请即可开始使用。",

@@ -244,15 +244,21 @@ export async function terminateRuntimeChildren(
   return { killed, percent }
 }
 
+function isOwnedOpenab(proc: HostProcess | null, selfPid: number): proc is HostProcess {
+  return proc !== null && proc.ppid === selfPid && /\bopenab\b/iu.test(proc.args)
+}
+
 /** Stops all openab runtimes on > 95% memory; openab saves sessions on SIGTERM and restarts clean. */
 export async function terminateOpenabRuntimes(
   roots: readonly RuntimeRoot[],
   deps: {
+    selfPid?: number
     readProcess?: (pid: number) => Promise<HostProcess | null>
     signal?: (pid: number, sig: 'SIGTERM' | 'SIGKILL') => boolean
     waitMs: (ms: number) => Promise<void>
   },
 ): Promise<number> {
+  const selfPid = deps.selfPid ?? process.pid
   const readProcess = deps.readProcess ?? readHostProcess
   const signal = deps.signal ?? signalProcess
   const targets: HostProcess[] = []
@@ -261,7 +267,7 @@ export async function terminateOpenabRuntimes(
     if (!root.pid) continue
     const proc = await readProcess(root.pid)
 
-    if (proc && signal(proc.pid, 'SIGTERM')) targets.push(proc)
+    if (isOwnedOpenab(proc, selfPid) && signal(proc.pid, 'SIGTERM')) targets.push(proc)
   }
   if (targets.length === 0) return 0
   await deps.waitMs(OPENAB_STOP_GRACE_MS)

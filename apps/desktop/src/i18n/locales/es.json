@@ -190,7 +190,7 @@
   "About {cost} at list prices": "Unos {cost} a precios de lista",
   "About {cost} at list prices, not counting models without one": "Unos {cost} a precios de lista, sin contar los modelos que no lo tienen",
   "About {n} workdays of human time": "Cerca de {n} jornadas de trabajo humano",
-  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.": "Por encima del 80 % de memoria, detiene los entornos de ejecución inactivos (se reanudan con el siguiente mensaje). Por encima del 90 %, detiene los procesos que iniciaron. Por encima del 95 %, reinicia todos los entornos de ejecución.",
+  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).": "Por encima del 80 % de memoria, detiene los entornos de ejecución inactivos (se reanudan con el siguiente mensaje). Por encima del 90 %, detiene los procesos que iniciaron. Por encima del 95 %, reinicia todos los entornos de ejecución (interrumpe los turnos activos).",
   "Absolute time range": "Intervalo de tiempo absoluto",
   "Accept": "Aceptar",
   "Accept a team invitation from the sidebar to get started.": "Acepta una invitación a un equipo desde la barra lateral para empezar.",

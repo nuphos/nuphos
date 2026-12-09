@@ -388,6 +388,137 @@ test('above 95% restarts all openab runtimes after tier 1 and tier 2, and respec
   assert.equal(backoff.critical.delayMs, INITIAL_BACKOFF_MS * 2)
 })
 
+test('tier 2 and tier 3 cooldown hold when memory drops after action and regrows before INITIAL_BACKOFF_MS', async () => {
+  const child: HostProcess = {
+    pid: 103,
+    ppid: 102,
+    args: 'node vite',
+    rssBytes: 900_000,
+    startTime: '5',
+  }
+  const openabProc: HostProcess = {
+    pid: 100,
+    ppid: 50,
+    args: '/b/openab run -c a.toml',
+    startTime: '2',
+  }
+  const backoff = createMemoryBackoff()
+  let nowMs = 1_000_000
+  let totalKills = 0
+  let totalRestarts = 0
+
+  // 92 -> 88 on action, then regrows to 92 every 5s: must not kill again before INITIAL_BACKOFF_MS
+  for (let tick = 0; tick < 6; tick++) {
+    let mem = 92
+    const res = await enforceMemoryProtection({
+      preferences: () => ({ enabled: true, stopDocker: false }),
+      readMemoryPercent: async () => mem,
+      runtimes: () => [
+        { port: 4001, authKey: 'a', controlKey: 'c1', pid: 100, provider: 'claude-code' },
+      ],
+      selfPid: 50,
+      now: () => nowMs,
+      backoff,
+      reclaimIdle: async () => false,
+      listProcesses: async () => [
+        { pid: 50, ppid: 1, args: 'node host.mjs', startTime: '1' },
+        openabProc,
+        { pid: 101, ppid: 100, args: 'adapter', startTime: '3' },
+        { pid: 102, ppid: 101, args: 'claude', startTime: '4' },
+        child,
+      ],
+      readProcess: async (pid) => (pid === 103 ? child : null),
+      signal: () => {
+        mem = 88
+
+        return true
+      },
+      waitMs: () => Promise.resolve(),
+    })
+
+    totalKills += res.killedProcesses
+    nowMs += 5_000
+  }
+  assert.equal(totalKills, 1)
+
+  // 97 -> 85 on restart, then regrows to 97 every 5s: must not restart again before INITIAL_BACKOFF_MS
+  const criticalBackoff = createMemoryBackoff()
+
+  nowMs = 2_000_000
+  for (let tick = 0; tick < 6; tick++) {
+    let mem = 97
+    const res = await enforceMemoryProtection({
+      preferences: () => ({ enabled: true, stopDocker: false }),
+      readMemoryPercent: async () => mem,
+      runtimes: () => [
+        { port: 4001, authKey: 'a', controlKey: 'c1', pid: 100, provider: 'claude-code' },
+      ],
+      selfPid: 50,
+      now: () => nowMs,
+      backoff: criticalBackoff,
+      reclaimIdle: async () => false,
+      listProcesses: async () => [],
+      readProcess: async (pid) => (pid === 100 ? openabProc : null),
+      signal: () => {
+        mem = 85
+
+        return true
+      },
+      waitMs: () => Promise.resolve(),
+    })
+
+    totalRestarts += res.restartedRuntimes
+    nowMs += 5_000
+  }
+  assert.equal(totalRestarts, 1)
+
+  // Dropping to <= 80% resets backoff so a later spike is handled immediately.
+  await enforceMemoryProtection({
+    preferences: () => ({ enabled: true, stopDocker: false }),
+    readMemoryPercent: async () => 80,
+    runtimes: () => [],
+    now: () => nowMs,
+    backoff: criticalBackoff,
+  })
+  assert.equal(criticalBackoff.critical.delayMs, 0)
+  assert.equal(criticalBackoff.critical.until, 0)
+})
+
+test('tier 3 verifies ppid === selfPid and openab args before sending SIGTERM', async () => {
+  const signals: [number, 'SIGTERM' | 'SIGKILL'][] = []
+  const procs = new Map<number, HostProcess>([
+    [100, { pid: 100, ppid: 1, args: 'postgres: writer', startTime: '99' }],
+    [101, { pid: 101, ppid: 999, args: '/b/openab run -c other.toml', startTime: '98' }],
+    [102, { pid: 102, ppid: 50, args: '/b/openab run -c ours.toml', startTime: '97' }],
+  ])
+
+  const res = await enforceMemoryProtection({
+    preferences: () => ({ enabled: true, stopDocker: false }),
+    readMemoryPercent: async () => 97,
+    runtimes: () => [
+      { port: 4001, authKey: 'a', controlKey: 'c1', pid: 100 },
+      { port: 4002, authKey: 'a', controlKey: 'c2', pid: 101 },
+      { port: 4003, authKey: 'a', controlKey: 'c3', pid: 102 },
+    ],
+    selfPid: 50,
+    reclaimIdle: async () => false,
+    listProcesses: async () => [],
+    readProcess: async (pid) => procs.get(pid) ?? null,
+    signal: (pid, sig) => {
+      signals.push([pid, sig])
+
+      return true
+    },
+    waitMs: () => Promise.resolve(),
+  })
+
+  assert.equal(res.restartedRuntimes, 1)
+  assert.deepEqual(signals, [
+    [102, 'SIGTERM'],
+    [102, 'SIGKILL'],
+  ])
+})
+
 test('stopRunningDockerContainers lists running container IDs and stops them with 5s grace', async () => {
   const calls: [string, readonly string[]][] = []
   const count = await stopRunningDockerContainers((async (

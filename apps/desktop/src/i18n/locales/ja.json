@@ -190,7 +190,7 @@
   "About {cost} at list prices": "定価で約 {cost}",
   "About {cost} at list prices, not counting models without one": "定価で約 {cost}（定価のないモデルは含みません）",
   "About {n} workdays of human time": "人の作業でおよそ{n}日分",
-  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.": "メモリ使用率が80%を超えると待機中のランタイムを停止します（次のメッセージで再開されます）。90%を超えると起動されたプロセスを停止し、95%を超えるとすべてのランタイムを再起動します。",
+  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).": "メモリ使用率が80%を超えると、待機中のランタイムを停止します（次のメッセージで再開されます）。90%を超えると、ランタイムが起動したプロセスを停止します。95%を超えると、すべてのランタイムを再起動します（実行中のターンは中断されます）。",
   "Absolute time range": "絶対期間",
   "Accept": "承諾",
   "Accept a team invitation from the sidebar to get started.": "サイドバーからチームへの招待を承諾して始めましょう。",

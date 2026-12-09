@@ -216,3 +216,33 @@ export function collectRunningRuntimes(
     return running ? [running] : []
   })
 }
+
+export const INITIAL_BACKOFF_MS = 30_000
+export const MAX_BACKOFF_MS = 300_000
+
+export type BackoffSlot = { until: number; delayMs: number }
+
+export type MemoryProtectionBackoff = {
+  idle: BackoffSlot
+  emergency: BackoffSlot
+  critical: BackoffSlot
+}
+
+export const createMemoryBackoff = (): MemoryProtectionBackoff => ({
+  idle: { until: 0, delayMs: 0 },
+  emergency: { until: 0, delayMs: 0 },
+  critical: { until: 0, delayMs: 0 },
+})
+
+export function advanceBackoff(slot: BackoffSlot, now: number): void {
+  slot.delayMs =
+    slot.delayMs === 0 ? INITIAL_BACKOFF_MS : Math.min(slot.delayMs * 2, MAX_BACKOFF_MS)
+  slot.until = now + slot.delayMs
+}
+
+export function resetBackoff(backoff: MemoryProtectionBackoff): void {
+  for (const slot of [backoff.idle, backoff.emergency, backoff.critical]) {
+    slot.delayMs = 0
+    slot.until = 0
+  }
+}

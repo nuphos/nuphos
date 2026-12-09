@@ -190,7 +190,7 @@
   "About {cost} at list prices": "ประมาณ {cost} ตามราคาปกติ",
   "About {cost} at list prices, not counting models without one": "ประมาณ {cost} ตามราคาตั้ง ไม่รวมโมเดลที่ไม่มีราคา",
   "About {n} workdays of human time": "ประมาณ {n} วันทำงานของคน",
-  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.": "เมื่อใช้หน่วยความจำเกิน 80% จะหยุดรันไทม์ที่ไม่ได้ใช้งาน (และกลับมาทำงานต่อเมื่อมีข้อความถัดไป) เกิน 90% จะหยุดโปรเซสที่รันไทม์เปิดไว้ และเกิน 95% จะรีสตาร์ตรันไทม์ทั้งหมด",
+  "Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).": "เมื่อหน่วยความจำเกิน 80% จะหยุดรันไทม์ที่ไม่ได้ใช้งาน (จะกลับมาทำงานต่อเมื่อมีข้อความถัดไป) เมื่อเกิน 90% จะหยุดโพรเซสที่รันไทม์เริ่มไว้ และเมื่อเกิน 95% จะรีสตาร์ตรันไทม์ทั้งหมด (ขัดจังหวะรอบที่กำลังทำงานอยู่)",
   "Absolute time range": "ช่วงเวลาแบบระบุแน่นอน",
   "Accept": "ยอมรับ",
   "Accept a team invitation from the sidebar to get started.": "ยอมรับคำเชิญเข้าทีมจากแถบด้านข้างเพื่อเริ่มต้นใช้งาน",

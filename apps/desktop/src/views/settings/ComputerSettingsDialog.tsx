@@ -102,7 +102,7 @@ function MemoryProtectionCard({
           <div className="text-[13px] text-main">{t('Protect against low memory')}</div>
           <p className="mt-0.5 text-[12px] text-tertiary">
             {t(
-              'Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes.',
+              'Above 80% memory, stop idle runtimes (they resume on the next message). Above 90%, stop processes they started. Above 95%, restart all runtimes (interrupts active turns).',
             )}
           </p>
         </div>
