@@ -255,7 +255,7 @@ export function SidebarNavItem({
       {dot && (
         <StatusDot
           id={`${id}-dot`}
-          tone={dot === 'waiting' ? 'attention' : 'unread'}
+          tone="unread"
           label={dot === 'waiting' ? t('Needs your input') : t('Unread reply')}
           className="absolute left-1 top-1/2 -translate-y-1/2"
         />

@@ -558,7 +558,6 @@ struct HomeView: View {
             Tab("Bots", image: "home-tab-bots", value: HomePage.chats) {
                 withCoverHeader(homeList(.chats))
             }
-            .badge(store?.pageCounts[.chats] ?? 0)
             Tab("Tasks", image: "home-tab-tasks", value: HomePage.agent) {
                 withCoverHeader(homeList(.agent))
             }

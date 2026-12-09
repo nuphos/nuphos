@@ -268,7 +268,7 @@ private struct PresenceTag: View {
     private func color(_ tone: BotPresence.Tone) -> Color {
         switch tone {
         case .ready: Theme.success
-        case .waiting: Theme.attention
+        case .waiting: Theme.unread
         case .down: .red
         }
     }
