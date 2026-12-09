@@ -48,7 +48,6 @@
     <string name="profile_accounts_sign_out_confirm">このアカウントからサインアウトしますか？</string>
     <string name="profile_accounts_sign_in_again">再度サインイン</string>
     <string name="profile_accounts_active">使用中のアカウント</string>
-    <string name="profile_workspace_back">アカウントに戻る</string>
     <string name="profile_workspace">チーム</string>
     <string name="profile_workspace_none">利用できるチームがありません</string>
     <string name="profile_workspace_current">現在のチーム</string>

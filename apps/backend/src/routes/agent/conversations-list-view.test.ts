@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test'
 
+import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
 import { rememberRuntimeState } from '@/lib/claude-code-preview/runtime-state-store'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -184,6 +185,26 @@ test('a row leaves out what only the open conversation or the server reads', asy
   ]) {
     expect(row).not.toHaveProperty(field)
   }
+})
+
+test('a Bot whose queue a usage limit holds is out of usage in the list, as its chat says', async () => {
+  const until = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+
+  await enqueuePendingUserMessage('user-a', 'held-bot', {
+    ...buildPendingUserMessage({ renderedText: 'hello', source: 'user' }),
+    usageHold: { until },
+  })
+  const [held, free] = (await serializeConversationList(
+    [
+      { ...conversation('held-bot'), avatar: 'held.png' },
+      { ...conversation('free-bot'), avatar: 'free.png' },
+    ],
+    { userId: 'user-a' } as never,
+    'team-a',
+  )) as { presence?: unknown }[]
+
+  expect(held?.presence).toEqual({ state: 'offline', reason: 'usage_limit', resetsAt: until })
+  expect(free?.presence).toEqual({ state: 'online' })
 })
 
 test("a group chat says so, so a client never takes it for a Bot's 1:1 chat", async () => {

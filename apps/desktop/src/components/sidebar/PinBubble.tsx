@@ -43,7 +43,7 @@ export function PinBubble({
     >
       <span
         ref={body}
-        style={{ left: x, maxWidth: max }}
+        style={{ left: x, maxWidth: Math.min(span.width, max) }}
         className="relative flex min-w-0 items-start gap-1 rounded-[10px] border border-line-control bg-surface-raised px-1.5 py-[3px] text-left text-[11px] leading-[14px] text-main shadow-lg"
       >
         {/* Bare dots one text line tall, so the bubble keeps its size when the reply lands. */}
