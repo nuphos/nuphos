@@ -1,3 +1,6 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
 plugins {
     id("com.google.gms.google-services") version "4.5.0" apply false
     alias(libs.plugins.android.application)
@@ -25,6 +28,8 @@ require(releaseVersionCode.matches(Regex("[1-9][0-9]{0,9}")) &&
 require(releaseVersionName.matches(Regex("[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}"))) {
     "nuphosVersionName must contain 1-64 filename-safe characters"
 }
+
+val runtimeExecutables = providers.gradleProperty("nuphosRuntimeExecutables").orNull == "true"
 
 val enabledIsolationFlags = providers.gradlePropertiesPrefixedBy("nuphosIsolated").get()
     .filterValues { it == "true" }.keys
@@ -91,6 +96,40 @@ android {
     sourceSets {
         getByName("test").kotlin.srcDir("src/testSupport/java")
         getByName("androidTest").kotlin.srcDir("src/testSupport/java")
+    }
+    if (runtimeExecutables) {
+        // The runtime execs these files from nativeLibraryDir, so they must be extracted at install (#6349).
+        packaging.jniLibs.useLegacyPackaging = true
+    }
+}
+
+/**
+ * Phone runtime executables (#6349), only with -PnuphosRuntimeExecutables=true. Writes the files pinned in
+ * runtime/executables.json, each checked against its sha256, as `<abi>/lib*.so`. Nothing binary is committed.
+ */
+abstract class FetchRuntimeExecutables @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE) abstract val manifest: RegularFileProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE) abstract val script: RegularFileProperty
+    @get:Input abstract val localDir: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun fetch() {
+        val args = mutableListOf(script.get().asFile.path, "--manifest", manifest.get().asFile.path,
+            "--out", outputDir.get().dir("arm64-v8a").asFile.path)
+        if (localDir.get().isNotEmpty()) args += listOf("--local-dir", localDir.get())
+        exec.exec { commandLine(listOf("python3", "-I") + args) }
+    }
+}
+
+if (runtimeExecutables) {
+    androidComponents.onVariants { variant ->
+        val fetch = tasks.register<FetchRuntimeExecutables>("fetch${variant.name.replaceFirstChar(Char::uppercase)}RuntimeExecutables") {
+            manifest.set(rootProject.layout.projectDirectory.file("runtime/executables.json"))
+            script.set(rootProject.layout.projectDirectory.file("scripts/fetch_runtime_executables.py"))
+            localDir.set(providers.environmentVariable("NUPHOS_RUNTIME_LOCAL_DIR").orElse(""))
+        }
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(fetch, FetchRuntimeExecutables::outputDir)
     }
 }
 
