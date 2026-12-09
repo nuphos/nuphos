@@ -22,12 +22,13 @@ export const questionField = question.describe(
   `One short question in the user's language, shown as the card's one-line title; at most ${String(QUESTION_MAX_CHARS)} characters. Details go in \`body\`.`,
 )
 /**
- * A body written with the two characters `\\n` where it meant a line break, which
- * Markdown draws as they are. A body that has a real line break is left alone: it
- * may show `\\n` on purpose.
+ * A body written with the two characters `\\n` where it meant a line break, which Markdown
+ * draws as they are. Only a body with no real line break is read this way, and a code span or a
+ * `\\n` followed by a lowercase letter (`C:\\new\\notes`) is left as written.
  */
 function unescapedLineBreaks(body: string): string {
-  return body.includes('\n') ? body : body.replaceAll('\\n', '\n')
+  if (body.includes('\n')) return body
+  return body.replaceAll(/(`+[^`]*`+)|\\n(?![a-z])/g, (_match, code?: string) => code ?? '\n')
 }
 
 export const bodyField = z

@@ -488,6 +488,32 @@ describe('decision tool module', () => {
     })
   })
 
+  test('a one-line body keeps a literal \\n in code or a path', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+
+    for (const body of [
+      'Edit C:\\new\\notes.txt',
+      'Match `^a\\nb$` first',
+      'Run `a\\nb`\\nThen stop',
+    ]) {
+      await tools.request_user_decision!({
+        label: 'Ask',
+        category: 'preference',
+        question: 'Which?',
+        body,
+      })
+    }
+    const stored = conversationUpdates
+      .slice(-3)
+      .map((u) => (u[1] as any).$push.inputRequests.$each[0].body)
+
+    expect(stored).toEqual([
+      'Edit C:\\new\\notes.txt',
+      'Match `^a\\nb$` first',
+      'Run `a\\nb`\nThen stop',
+    ])
+  })
+
   test('a body with real line breaks keeps a literal \\n it shows, e.g. in code', async () => {
     const body = 'Split on `\\n`:\n\nline two'
 
