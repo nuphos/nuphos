@@ -498,7 +498,7 @@ describe('an agent that signs out', () => {
           deviceId: 'mac-1',
           state: `signed_out:local_u1_mac-1_codex_${work}`,
           title: 'Codex is signed out on Yuanlin’s MacBook Pro',
-          body: "2 conversations on it can't run until you sign it in again on that computer.",
+          body: "2 conversations on it can't run until you sign it in again from the Runtimes page.",
         },
       },
     ])

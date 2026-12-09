@@ -38,8 +38,6 @@ export type Item = {
   task?: boolean
   enabled: boolean
   active?: boolean
-  /** Optional count to render as a small badge to the right of the label. */
-  badge?: number
   /** Status content preserved when the item is pinned. */
   trailing?: ReactNode
   /** Shown after the label even while the row's actions take the trailing slot on hover. */

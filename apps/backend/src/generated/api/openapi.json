@@ -16986,7 +16986,8 @@
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17136,7 +17137,8 @@
                             "type": "string",
                             "enum": [
                               "text",
-                              "task"
+                              "task",
+                              "alarm"
                             ]
                           },
                           "dispatchedAt": {
@@ -17268,7 +17270,8 @@
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17391,7 +17394,8 @@
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {
@@ -17542,7 +17546,8 @@
                       "type": "string",
                       "enum": [
                         "text",
-                        "task"
+                        "task",
+                        "alarm"
                       ]
                     },
                     "dispatchedAt": {

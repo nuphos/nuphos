@@ -16,8 +16,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Running a local runtime on this phone (#6328) stays off until the foreground service, the runtime
- * executables (#6349) and the Play declaration are in place. While off, nothing here runs.
+ * Running a local runtime on this phone (#6328) stays off until the runtime executables (#6349) and the
+ * Play declaration for the foreground service are in place. While off, nothing here runs.
  */
 object PhoneRuntimeFeature {
     const val ENABLED = false
@@ -51,6 +51,7 @@ object PhoneRuntime {
             host = host,
             store = PreferencesPhoneRuntimeStore(app),
             label = "Nuphos · " + Build.MODEL.take(64),
+            keepsRunningInBackground = true,
         ) {
             val token = app.authSession.token
             val user = app.authSession.user?.id
@@ -78,6 +79,14 @@ object PhoneRuntime {
                 }
             },
         )
+        // The ongoing notification keeps the process alive in the background for as long as the runtime runs.
+        // A runtime must never run without it, so a refused start stops the runtime.
+        scope.launch {
+            runtime.state.collect { state ->
+                val running = state !is PhoneRuntimeState.Stopped
+                if (!PhoneRuntimeService.runtimeStateChanged(app, running)) runtime.foregroundServiceRefused()
+            }
+        }
         controller = runtime
     }
 

@@ -67,10 +67,12 @@ interface PhoneRuntimeStore {
 /**
  * Starts, stops and reconnects the phone's local runtime while Nuphos is open.
  *
- * The runtime runs only after the user enables it, and only for the account they enabled it for. When Nuphos
- * leaves the screen it is stopped after a short grace period, because Android freezes or ends a background
- * process anyway and a clean stop lets the runtime end its child processes. Opening Nuphos again starts it.
- * Keeping it running while the phone is locked is the foreground service's job, which is a separate change.
+ * The runtime runs only after the user enables it, and only for the account they enabled it for.
+ *
+ * With [keepsRunningInBackground] off, it is stopped a short grace period after Nuphos leaves the screen, because
+ * Android freezes or ends a background process anyway and a clean stop lets the runtime end its child processes.
+ * Opening Nuphos again starts it. With it on, a foreground service keeps the process alive, so the runtime keeps
+ * running and reconnecting until the user stops it or the account changes.
  *
  * All methods must be called on [scope]'s thread. Blocking process work runs on [io].
  */
@@ -80,6 +82,7 @@ class PhoneRuntimeController(
     private val host: PhoneRuntimeHost,
     private val store: PhoneRuntimeStore,
     private val label: String,
+    private val keepsRunningInBackground: Boolean = false,
     private val account: () -> PhoneAccount?,
 ) {
     private val mutableState = MutableStateFlow<PhoneRuntimeState>(PhoneRuntimeState.Stopped(StopReason.Off))
@@ -94,6 +97,9 @@ class PhoneRuntimeController(
 
     /** True while a process is starting or running. */
     private val active get() = serving != null
+
+    /** The runtime may run now: Nuphos is on screen, or a foreground service keeps it alive. */
+    private val allowed get() = foreground || keepsRunningInBackground
 
     /** The user left the runtime enabled for the current account. */
     val enabled: Boolean
@@ -121,6 +127,14 @@ class PhoneRuntimeController(
     /** Nuphos came to or left the screen. */
     fun foregroundChanged(visible: Boolean) {
         foreground = visible
+        if (keepsRunningInBackground) {
+            // Leaving the screen changes nothing; a pending restart keeps its timer.
+            if (visible) {
+                checkAccount()
+                resume()
+            }
+            return
+        }
         timer?.cancel()
         timer = null
         if (visible) {
@@ -131,6 +145,9 @@ class PhoneRuntimeController(
                 delay(BACKGROUND_GRACE_MS)
                 halt(StopReason.Background)
             }
+        } else if (state.value == PhoneRuntimeState.Reconnecting) {
+            // A restart was pending; it waits for Nuphos to open again.
+            mutableState.value = PhoneRuntimeState.Stopped(StopReason.Background)
         }
     }
 
@@ -140,7 +157,7 @@ class PhoneRuntimeController(
             if (state.value == PhoneRuntimeState.Reconnecting) send(buildJsonObject { put("cmd", "reconnect") }.toString())
             return
         }
-        if (!active && foreground && enabled) {
+        if (!active && allowed && enabled) {
             retries = 0
             resume()
         }
@@ -161,8 +178,20 @@ class PhoneRuntimeController(
         if (current == null || current.key != running.key || current.token != running.token) halt(StopReason.AccountChanged)
     }
 
+    /**
+     * Android refused the foreground service for a runtime that had none yet. Stop it rather than leave it
+     * running with no notification and no Stop; the user's choice is kept, so opening Nuphos starts it again.
+     */
+    fun foregroundServiceRefused() {
+        if (active) halt(StopReason.Background)
+    }
+
     private fun resume() {
-        if (active || !foreground) return
+        if (active || !allowed) return
+        // Android refuses a foreground service started from the background, for example when a widget update or a
+        // push brings the process up. So only Nuphos on screen starts the runtime; the background only restarts a
+        // runtime that was already running, whose service is still up.
+        if (!foreground && state.value != PhoneRuntimeState.Reconnecting) return
         val current = account() ?: return
         if (store.enabledFor != current.key || !host.available) return
         launch(current)
@@ -214,12 +243,12 @@ class PhoneRuntimeController(
         }
     }
 
-    // The process ended without Stop: start it again with backoff while Nuphos is open and the user left it on.
+    // The process ended without Stop: start it again with backoff while it may run and the user left it on.
     private fun exited(run: Int) {
         if (run != generation) return
         process = null
         serving = null
-        if (!foreground || !enabled) {
+        if (!allowed || !enabled) {
             mutableState.value = PhoneRuntimeState.Stopped(if (enabled) StopReason.Background else StopReason.Off)
             return
         }

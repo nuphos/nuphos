@@ -88,3 +88,24 @@ export function bodyRequired(
         "Put what the user needs to decide in `body`; the question is only the card's short title.",
     })
 }
+
+export type WrittenQuestion = { question: string; options?: string[]; multiSelect?: boolean }
+
+/**
+ * A card's questions written out as markdown after a `---` separator, for
+ * clients that draw only `question` and `body`. Each question and option is
+ * one line. Desktop and iOS build the same text to find and drop it.
+ */
+export function writtenQuestions(questions: readonly WrittenQuestion[]): string {
+  const line = (text: string) => text.replace(/\s+/g, ' ').trim()
+  const list = questions
+    .map(({ question, options, multiSelect }, index) =>
+      [
+        `**${String(index + 1)}. ${line(question)}**${multiSelect ? ' (any number)' : ''}`,
+        ...(options ?? []).map((option) => `- ${line(option)}`),
+      ].join('\n'),
+    )
+    .join('\n\n')
+
+  return `\n\n---\n\n${list}`
+}
