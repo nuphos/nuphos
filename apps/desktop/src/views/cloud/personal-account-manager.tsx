@@ -7,7 +7,7 @@ import { INLINE_LINK } from '../../components/ui/inline-link'
 import { toast } from '../../components/ui/toast'
 import { useTeamRole } from '../../hooks/useTeamRole'
 import { t } from '../../i18n'
-import { isGoogle } from '../../types'
+import { isTeamScoped } from '../../types'
 import { needsTeamGoogleClient } from '../settings/googleClient'
 import { GOOGLE_CLIENT_GUIDE_URL } from '../settings/GoogleOAuthClientCard'
 import { PersonalAccountLines } from '../settings/PersonalAccountLines'
@@ -87,7 +87,7 @@ export function PersonalAccountManager({
   async function disconnect({ id }: PersonalCredential) {
     setBusy(true)
     try {
-      await api.atlasDeletePersonalCredential(provider, isGoogle(provider) ? teamId : undefined, id)
+      await api.atlasDeletePersonalCredential(provider, isTeamScoped(provider) ? teamId : undefined, id)
       toast.success(t('{name} disconnected', { name }))
     } catch (err) {
       toast.apiError(t('Could not disconnect {name}', { name }), err)

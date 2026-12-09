@@ -8,6 +8,7 @@ import { personalCredentials } from '@/models'
 import { deleteComposioAccount } from './composio'
 import { revokeGithubToken } from './github'
 import { GOOGLE_PROVIDERS, isGoogleProvider, revokeGoogleToken } from './google'
+import { isMicrosoftProvider } from './microsoft'
 import { open } from './seal'
 
 import type { PersonalCredential, PersonalCredentialProvider } from '@/models'
@@ -62,7 +63,7 @@ export async function deletePersonalCredential(
   const filter = {
     userId,
     provider,
-    ...(isGoogleProvider(provider) ? { teamId } : {}),
+    ...(isGoogleProvider(provider) || isMicrosoftProvider(provider) ? { teamId } : {}),
     ...(connectionId ? { _id: ObjectId.createFromHexString(connectionId) } : {}),
   }
 

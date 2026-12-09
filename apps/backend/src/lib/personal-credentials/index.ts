@@ -14,6 +14,7 @@ import { personalCredentialPendingOAuth, personalCredentials } from '@/models'
 import { stagedComposioConnection, startComposioConnection } from './composio'
 import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
 import { GOOGLE_PROVIDERS, googleTeamFor, isGoogleProvider } from './google'
+import { MICROSOFT_PROVIDERS, isMicrosoftProvider, microsoftTeamFor } from './microsoft'
 import { pkceFlow } from './pkce'
 import { revokeQuietly } from './revoke'
 import { seal } from './seal'
@@ -27,7 +28,12 @@ import type {
 const PENDING_TTL_MS = 10 * 60 * 1000
 const LINEAR_SCOPE = 'read,write'
 
-export const PERSONAL_CREDENTIAL_PROVIDERS = ['github', 'linear', ...GOOGLE_PROVIDERS] as const
+export const PERSONAL_CREDENTIAL_PROVIDERS = [
+  'github',
+  'linear',
+  ...GOOGLE_PROVIDERS,
+  ...MICROSOFT_PROVIDERS,
+] as const
 
 export type PersonalCredentialSummary = {
   /** The connection's own id: what a tool call names when a member has several accounts. */
@@ -70,8 +76,17 @@ export async function startPersonalCredentialOAuth(
   const expiresAt = new Date(Date.now() + PENDING_TTL_MS)
   const teamId = isGoogleProvider(provider)
     ? await googleTeamFor(userId, requestedTeamId)
-    : undefined
+    : isMicrosoftProvider(provider)
+      ? await microsoftTeamFor(userId, requestedTeamId)
+      : undefined
   const flow = await pkceFlow(provider, teamId)
+
+  // Microsoft accounts only connect through Composio, which microsoftTeamFor has checked.
+  if (isMicrosoftProvider(provider) && teamId) {
+    if (!redirectUri) throw notConfigured(provider)
+
+    return startComposioConnection({ provider, userId, teamId, state, redirectUri, expiresAt })
+  }
 
   // A team without its own Google client connects through Composio, which
   // googleTeamFor has checked is configured.
@@ -156,11 +171,14 @@ export async function stagePersonalCredentialOAuth(
     throw new AppError(
       403,
       'forbidden',
-      'You are no longer a member of this team, so its Google credentials cannot be connected',
+      'You are no longer a member of this team, so its credentials cannot be connected',
     )
   }
   const staged =
-    pending.composioAccountId && teamId && membership && isGoogleProvider(provider)
+    pending.composioAccountId &&
+    teamId &&
+    membership &&
+    (isGoogleProvider(provider) || isMicrosoftProvider(provider))
       ? await stagedComposioConnection(
           provider,
           pending.composioAccountId,
@@ -232,7 +250,8 @@ export async function claimPersonalCredential(
   const replacedConnection =
     previous?.composioAccountId && previous.composioAccountId !== ready.staged.composioAccountId
 
-  if (previous && (!isGoogleProvider(provider) || replacedConnection)) void revokeQuietly(previous)
+  if (previous && ((!isGoogleProvider(provider) && !isMicrosoftProvider(provider)) || replacedConnection))
+    void revokeQuietly(previous)
 
   return {
     id: (previous?._id ?? newId).toHexString(),

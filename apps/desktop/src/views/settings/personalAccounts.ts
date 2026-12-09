@@ -1,4 +1,4 @@
-import { isGoogle } from '../../types/personal-credentials.ts'
+import { isTeamScoped } from '../../types/personal-credentials.ts'
 
 import type { PersonalCredential, PersonalCredentialProvider } from '../../types'
 
@@ -12,6 +12,6 @@ export function credentialsFor(
   teamId: string | undefined,
 ): PersonalCredential[] {
   return (credentials ?? []).filter(
-    (c) => c.provider === provider && (!isGoogle(provider) || c.teamId === teamId),
+    (c) => c.provider === provider && (!isTeamScoped(provider) || c.teamId === teamId),
   )
 }

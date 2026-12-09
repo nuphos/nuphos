@@ -19,6 +19,7 @@ import {
 } from '@/lib/personal-credentials/composio'
 import { NAMES } from '@/lib/personal-credentials/exchange'
 import { isGoogleProvider, teamGoogleClient } from '@/lib/personal-credentials/google'
+import { isMicrosoftProvider } from '@/lib/personal-credentials/microsoft'
 import { zv } from '@/lib/validate'
 
 import type { PersonalCredentialProvider } from '@/models'
@@ -107,13 +108,30 @@ personalCredentialTokenRoutes.get('/:provider/token', async (c) => {
       commitCoAuthor: owner ? { name: owner.name, email: owner.email } : null,
     })
   }
-  if (!isGoogleProvider(provider)) {
+  if (!isGoogleProvider(provider) && !isMicrosoftProvider(provider)) {
     throw new AppError(404, 'not_found', 'Unknown Personal Credential provider')
   }
   const claims = await ownerClaims(authorization, provider)
   // The conversation token is only valid under its own /teams/:teamId.
   const teamId = claims.tid
 
+  // Microsoft accounts have no token: they only run through Composio.
+  if (isMicrosoftProvider(provider)) {
+    const connected = await googleCredentialFor(
+      claims.own,
+      provider,
+      teamId,
+      c.req.query('connectionId'),
+      true,
+    )
+
+    if (!connected) throw notConnected(NAMES[provider])
+    throw new AppError(
+      409,
+      'personal_credential_via_composio',
+      'Microsoft accounts connect through Composio: run its tools with POST /teams/:teamId/composio/execute',
+    )
+  }
   if (!config.byos.composio.apiKey && !(await teamGoogleClient(teamId))) {
     throw new AppError(
       409,
@@ -164,7 +182,7 @@ composioRoutes.post('/execute', zv('json', executeSchema), async (c) => {
     throw new AppError(
       400,
       'tool_not_allowed',
-      'Only Gmail, Google Drive and Google Calendar event tools, other than permanent mail deletion, can run here',
+      'Only Gmail, Google Drive, Google Calendar, Outlook, OneDrive and Microsoft Teams tools on the supported list, other than permanent deletion, can run here',
     )
   }
   const claims = await ownerClaims(c.req.header('Authorization') ?? '', provider)

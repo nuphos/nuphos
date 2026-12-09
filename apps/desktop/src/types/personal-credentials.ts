@@ -1,13 +1,30 @@
 /** Google grants are per team and have no team binding to act as the member. */
 export const GOOGLE_PROVIDERS = ['gmail', 'google-drive', 'google-calendar'] as const
 
+/** Microsoft accounts are per team too, and connect only through Composio. */
+export const MICROSOFT_PROVIDERS = [
+  'outlook',
+  'outlook-calendar',
+  'onedrive',
+  'microsoft-teams',
+] as const
+
 /** Every Personal Credential, as `personalCredentialIds` and a question's `credentials` name it. */
-export const PERSONAL_CREDENTIAL_PROVIDERS = ['github', 'linear', ...GOOGLE_PROVIDERS] as const
+export const PERSONAL_CREDENTIAL_PROVIDERS = [
+  'github',
+  'linear',
+  ...GOOGLE_PROVIDERS,
+  ...MICROSOFT_PROVIDERS,
+] as const
 
 export type PersonalCredentialProvider = (typeof PERSONAL_CREDENTIAL_PROVIDERS)[number]
 
 export const isGoogle = (provider: PersonalCredentialProvider) =>
   (GOOGLE_PROVIDERS as readonly string[]).includes(provider)
+
+/** Google and Microsoft accounts belong to the team they were connected through. */
+export const isTeamScoped = (provider: PersonalCredentialProvider) =>
+  isGoogle(provider) || (MICROSOFT_PROVIDERS as readonly string[]).includes(provider)
 
 export type PersonalCredential = {
   /** The connection's own id: a member can connect several accounts of one provider. */
@@ -15,7 +32,7 @@ export type PersonalCredential = {
   provider: PersonalCredentialProvider
   login: string
   workspaceName: string | null
-  /** Gmail / Google Drive / Google Calendar: the team whose OAuth client issued the grant. */
+  /** Google and Microsoft accounts: the team they were connected through. */
   teamId?: string | null
   connectedAt: string
 }

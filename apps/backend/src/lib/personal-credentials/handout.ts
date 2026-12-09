@@ -20,6 +20,7 @@ import { open, seal } from './seal'
 
 import type { ProviderTokens } from './github'
 import type { GoogleProvider } from './google'
+import type { MicrosoftProvider } from './microsoft'
 import type { PersonalCredential } from '@/models'
 
 export type PersonalToken = { token: string; expiresAt: Date | null; login: string }
@@ -209,7 +210,7 @@ export async function personalLinearToken(
  */
 export async function googleCredentialFor(
   userId: string,
-  provider: GoogleProvider,
+  provider: GoogleProvider | MicrosoftProvider,
   teamId: string,
   connectionId?: string,
   viaComposio = false,
