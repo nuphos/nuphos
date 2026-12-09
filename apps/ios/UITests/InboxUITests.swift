@@ -939,35 +939,57 @@ final class InboxUITests: XCTestCase {
         "options": ["I'm done", "Skip"], "askedAt": "2026-11-03T09:40:00Z", "status": "open",
         "desktop": ["deviceId": "box-demo", "display": 2, "title": "Northwind Box"]]
 
-    /// Its row by its words, whatever it is to accessibility: wide, a row is a button.
-    /// A question asked before the one-line limit is its card's one line, cut with an ellipsis,
-    /// until a tap shows it in full.
-    func testALongQuestionIsOneLineUntilTapped() throws {
-        let question = "Delete the staging cluster now? It has been idle for thirty days, costs about forty dollars a day, and nobody has deployed to it since the migration."
+    /// The question is its card's title in full: a long one wraps onto as many lines as it needs,
+    /// with nothing cut, and a short one keeps its single line.
+    static let longQuestion = "要不要現在刪掉 Acme Inc. 的 staging 叢集？它已經閒置三十天，每天大約花費四十美元，遷移完成後就沒有人再部署過，資料庫備份上週也確認可以還原，刪除後如果需要，可以在半小時內用現有設定重建一套相同的環境，要現在刪除嗎？"
+
+    func testALongTitleWrapsInFull() throws {
+        let short = "Roll out 1.4 to production?"
         try listQuestions([InboxUITests.row(
             "agent-ops", "Release ops",
-            ["id": "q-deploy", "category": "approval", "question": question, "body": "Idle since the migration.",
-             "options": ["Delete", "Keep"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"])])
-        app = launch(page: "agent")
+            ["id": "q-long", "category": "approval", "question": Self.longQuestion, "body": "Idle since the migration.",
+             "options": ["Delete", "Keep"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"]),
+            InboxUITests.row(
+            "agent-release", "Release notes",
+            ["id": "q-short", "category": "approval", "question": short, "body": "CI passed on `main`.",
+             "options": ["Ship it", "Wait for QA"], "askedAt": "2026-11-03T09:30:00Z", "status": "open"])])
+        app = launch(page: "agent", extra: ["-AppleInterfaceStyle", "Light"])
         let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
         XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
         inboxTab.tap()
-        let row = listed(question)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "The question is not listed")
-        shot("long-question-list")
-        row.tap()
 
+        let row = listed(Self.longQuestion)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The long question is not listed")
+        row.tap()
         let title = app.staticTexts["inbox.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "The question did not open")
-        let line = title.frame.height
-        XCTAssertLessThan(line, 40, "The question wraps over several lines")
-        XCTAssertTrue(app.descendants(matching: .any)["inbox.body"].exists, "No body under the question")
-        shot("long-question-cut")
+        shot("long-title")
+        XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
+        XCTAssertGreaterThan(title.frame.height, 100, "The long question is cut instead of wrapping")
+        XCTAssertGreaterThan(app.descendants(matching: .any)["inbox.body"].frame.minY, title.frame.maxY - 1, "The body is not under the title")
 
-        title.tap()
-        let opened = expectation(for: NSPredicate { _, _ in title.frame.height > line * 2 }, evaluatedWith: nil)
-        wait(for: [opened], timeout: 3)
-        shot("long-question-open")
+        app.navigationBars.buttons.firstMatch.tap()
+        let shortRow = listed(short)
+        XCTAssertTrue(shortRow.waitForExistence(timeout: 5), "The short question is not listed")
+        shortRow.tap()
+        let shortTitle = app.staticTexts["inbox.title"]
+        XCTAssertTrue(shortTitle.waitForExistence(timeout: 5), "The short question did not open")
+        shot("short-title")
+        XCTAssertLessThan(shortTitle.frame.height, 40, "The short question does not keep its one line")
+    }
+
+    /// In a Bot's chat the card's title wraps in full too.
+    func testABotChatCardTitleWrapsInFull() throws {
+        var task = deploy
+        task["parentSessionId"] = "bot-release"
+        var request = (task["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["question"] = Self.longQuestion
+        task["inputRequests"] = [request]
+        try openBotChat(listing: [task], asking: Self.longQuestion, extra: ["-AppleInterfaceStyle", "Light"])
+        shot("bot-chat-long-title")
+        let title = app.staticTexts["botQuestion.title"]
+        XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
+        XCTAssertGreaterThan(title.frame.height, 80, "The long question is cut instead of wrapping")
     }
 
     /// An option says what it says: one too long for a line wraps onto as many as it needs,
