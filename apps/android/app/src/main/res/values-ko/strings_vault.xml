@@ -34,4 +34,5 @@
     <string name="vault_add">항목 추가</string>
     <string name="vault_name_rules">영문자, 숫자, “.”, “_” 또는 “-”, 최대 128자.</string>
     <string name="vault_too_large">최대 64 KiB.</string>
+    <string name="vault_key_lost">이 휴대폰의 키를 더 이상 사용할 수 없습니다. 이 휴대폰을 제거한 후 다시 설정하세요.</string>
 </resources>

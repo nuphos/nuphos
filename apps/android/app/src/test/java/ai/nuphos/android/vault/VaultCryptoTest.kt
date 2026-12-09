@@ -31,6 +31,15 @@ class VaultCryptoTest {
         assertEquals(expected, (dh.invoke(VaultCrypto, scalar, point) as ByteArray).joinToString("") { "%02x".format(it) })
     }
 
+    @Test fun `X25519 refuses low-order points`() {
+        val key = VaultCrypto.generateDeviceKey()
+        val zero = ByteArray(32)
+        val one = ByteArray(32).also { it[0] = 1 }
+        assertThrows(Exception::class.java) { VaultCrypto.wrap(itemKey, "a", zero) }
+        assertThrows(Exception::class.java) { VaultCrypto.wrap(itemKey, "a", one) }
+        assertThrows(Exception::class.java) { VaultCrypto.unwrap(VaultCrypto.b64(ByteArray(32) + ByteArray(48)), "a", key.privateKey) }
+    }
+
     @Test fun `opens what the CLI wrapped and sealed`() {
         val publicKey = VaultCrypto.publicKeyFromPrivate(device)
         assertEquals(cliPublic, VaultCrypto.b64(publicKey))

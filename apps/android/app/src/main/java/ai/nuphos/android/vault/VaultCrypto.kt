@@ -77,7 +77,10 @@ object VaultCrypto {
         }
         if (swap) { x2 = x3; z2 = z3 }
         val out = (x2 * z2.modPow(P - BigInteger.TWO, P) % P).toByteArray().reversedArray()
-        return ByteArray(32).also { out.copyInto(it, 0, 0, minOf(out.size, 32)) }
+        val shared = ByteArray(32).also { out.copyInto(it, 0, 0, minOf(out.size, 32)) }
+        // A low-order point gives all zeros: refuse it, as Desktop and the CLI do (RFC 9180 §7.1.4).
+        require(shared.any { it != 0.toByte() }) { "Invalid X25519 public key" }
+        return shared
     }
 
     // --- HPKE base mode, single shot (RFC 9180 §4, §5.1, §6.1) ---

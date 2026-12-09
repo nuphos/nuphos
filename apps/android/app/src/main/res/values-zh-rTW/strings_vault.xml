@@ -34,4 +34,5 @@
     <string name="vault_add">新增項目</string>
     <string name="vault_name_rules">英文字母、數字、「.」、「_」或「-」，最多 128 個字元。</string>
     <string name="vault_too_large">最多 64 KiB。</string>
+    <string name="vault_key_lost">這支手機上的金鑰已無法使用。請移除這支手機後重新設定。</string>
 </resources>

@@ -47,6 +47,9 @@ import kotlinx.coroutines.launch
 
 private const val CLIPBOARD_SECONDS = 45L
 
+/** A value shown on screen, with the `updatedAt` it was read at. */
+private data class Revealed(val name: String, val value: String, val seen: String)
+
 private data class Snapshot(val devices: List<VaultDevice>, val items: List<VaultItemSummary>)
 
 /** A value being written. [seen] is the `updatedAt` it was read at, null for a new item. */
@@ -79,7 +82,7 @@ fun VaultPage(onDismiss: () -> Unit) {
     var busy by remember(token) { mutableStateOf(false) }
     var notice by remember(token) { mutableStateOf<String?>(null) }
     var ask by remember(token) { mutableStateOf<Ask?>(null) }
-    var revealed by remember(token) { mutableStateOf<Pair<String, String>?>(null) }
+    var revealed by remember(token) { mutableStateOf<Revealed?>(null) }
     var draft by remember(token) { mutableStateOf<Draft?>(null) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -123,29 +126,39 @@ fun VaultPage(onDismiss: () -> Unit) {
     suspend fun privateKey(): ByteArray? {
         runCatching { keys.privateKey() }.getOrNull()?.let { return it }
         if (!VaultKeys.authenticate(context, resources.getString(R.string.vault_unlock))) return null
-        return runCatching { keys.privateKey() }.getOrNull()
+        // Passed, yet unreadable: the Keystore key is gone (a new lock screen or enrolled finger voids it).
+        val key = runCatching { keys.privateKey() }.getOrNull()
+        if (key == null) {
+            notice = resources.getString(R.string.vault_key_lost)
+            snapshot?.devices?.firstOrNull { it.id == me?.deviceId }?.let { ask = Ask.Remove(it) }
+        }
+        return key
     }
 
     PushedPage(stringResource(R.string.vault_title), onDismiss) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        DisposableEffect(window) {
-            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-        }
+        SecureWindow()
         VaultContent(
             snapshot = snapshot, me = me, failed = failed, busy = busy, notice = notice, secure = keys.available(),
-            revealed = revealed?.first,
+            revealed = revealed?.name,
             onRetry = { failed = false; scope.launch { refresh() } },
             onSetUp = {
                 run {
                     if (!VaultKeys.authenticate(context, resources.getString(R.string.vault_unlock))) return@run
                     val key = VaultCrypto.generateDeviceKey()
+                    var added: String? = null
                     try {
                         val sealed = keys.seal(key.privateKey)
-                        val device = api.addDevice(Build.MODEL.take(60) + " (Android)", VaultCrypto.b64(key.publicKey))
-                        keys.store(device.id, device.publicKey, sealed)
-                        me = VaultDeviceId(device.id, device.publicKey)
-                    } catch (e: Exception) { keys.forget(); throw e }
+                        val publicKey = VaultCrypto.b64(key.publicKey)
+                        val device = api.addDevice(Build.MODEL.take(60) + " (Android)", publicKey)
+                        added = device.id
+                        keys.store(device.id, publicKey, sealed)
+                        me = VaultDeviceId(device.id, publicKey)
+                    } catch (e: Exception) {
+                        keys.forget()
+                        // A device whose key was never kept could approve nobody: take it back out.
+                        added?.let { id -> runCatching { api.removeDevice(id) } }
+                        throw e
+                    }
                     finally { key.privateKey.fill(0) }
                     refresh()
                 }
@@ -153,21 +166,20 @@ fun VaultPage(onDismiss: () -> Unit) {
             onApprove = { ask = Ask.Approve(it) },
             onRemove = { ask = Ask.Remove(it) },
             onShow = { name ->
-                if (revealed?.first == name) revealed = null
+                if (revealed?.name == name) revealed = null
                 else run {
                     val key = privateKey() ?: return@run
                     try {
                         val item = api.item(name)
                         val wrapped = item.keys.first { it.deviceId == me?.deviceId }.wrapped
-                        revealed = name to VaultCrypto.openWith(name, item.ciphertext, wrapped, key).decodeToString()
+                        revealed = Revealed(name, VaultCrypto.openWith(name, item.ciphertext, wrapped, key).decodeToString(), item.updatedAt)
                     } finally { key.fill(0) }
                 }
             },
-            valueOf = { revealed?.takeIf { r -> r.first == it }?.second },
-            onCopy = { name -> revealed?.takeIf { it.first == name }?.let { copySensitive(context, it.second) } },
+            valueOf = { revealed?.takeIf { r -> r.name == it }?.value },
+            onCopy = { name -> revealed?.takeIf { it.name == name }?.let { copySensitive(context, it.value) } },
             onEdit = { name ->
-                val value = revealed?.takeIf { it.first == name }?.second
-                if (value != null) run { draft = Draft(name, value, api.item(name).updatedAt) }
+                revealed?.takeIf { it.name == name }?.let { draft = Draft(name, it.value, it.seen) }
             },
             onAdd = { draft = Draft("", "", null) },
             onDelete = { ask = Ask.Delete(it) },
@@ -186,7 +198,7 @@ fun VaultPage(onDismiss: () -> Unit) {
         AlertDialog(
             onDismissRequest = { ask = null },
             title = { Text(title) },
-            text = { Text(body) },
+            text = { SecureWindow(); Text(body) },
             confirmButton = {
                 TextButton(onClick = {
                     ask = null
@@ -202,7 +214,7 @@ fun VaultPage(onDismiss: () -> Unit) {
                                 api.removeDevice(pending.device.id)
                                 if (pending.device.id == me?.deviceId) { keys.forget(); me = null }
                             }
-                            is Ask.Delete -> { api.delete(pending.name); if (revealed?.first == pending.name) revealed = null }
+                            is Ask.Delete -> { api.delete(pending.name); if (revealed?.name == pending.name) revealed = null }
                         }
                         refresh()
                     }
@@ -220,9 +232,9 @@ fun VaultPage(onDismiss: () -> Unit) {
             onDismiss = { draft = null },
             onSave = {
                 run {
-                    val enrolled = api.devices().filter { it.enrolled }
+                    // A new item is for this phone alone, as on Desktop; an edit keeps who already had it.
                     val existing = snapshot?.items?.firstOrNull { it.name == current.name }?.deviceIds.orEmpty()
-                    val targets = enrolled.filter { current.seen == null || it.id in existing }.ifEmpty { enrolled }
+                    val targets = api.devices().filter { it.enrolled && (if (current.seen == null) it.id == me?.deviceId else it.id in existing) }
                     val (ciphertext, wrapped) = VaultCrypto.sealFor(
                         current.name, current.value.encodeToByteArray(), targets.associate { it.id to VaultCrypto.fromB64(it.publicKey) })
                     api.put(current.name, ciphertext, wrapped.map { VaultKey(it.key, it.value) }, current.seen)
@@ -234,6 +246,16 @@ fun VaultPage(onDismiss: () -> Unit) {
     }
 }
 
+/** Keeps a dialog out of screenshots and the recents thumbnail; call it inside the dialog's content. */
+@Composable
+private fun SecureWindow() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    DisposableEffect(window) {
+        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+}
+
 private fun fingerprintOf(device: VaultDevice) = VaultCrypto.fingerprint(VaultCrypto.fromB64(device.publicKey))
 
 private fun copySensitive(context: Context, value: String) {
@@ -242,8 +264,8 @@ private fun copySensitive(context: Context, value: String) {
     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     clipboard.setPrimaryClip(clip)
     Handler(Looper.getMainLooper()).postDelayed({
-        // Only a copy this page made: leave anything the person copied since.
-        if (clipboard.primaryClipDescription?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) clipboard.clearPrimaryClip()
+        // Only this copy: leave anything the person copied since.
+        if (clipboard.primaryClip?.getItemAt(0)?.text?.toString() == value) clipboard.clearPrimaryClip()
     }, CLIPBOARD_SECONDS * 1000)
 }
 
@@ -388,6 +410,7 @@ private fun DraftDialog(draft: Draft, busy: Boolean, onChange: (Draft) -> Unit, 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (draft.seen == null) R.string.vault_add else R.string.vault_edit)) },
         text = {
+            SecureWindow()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (draft.seen == null) {
                     OutlinedTextField(

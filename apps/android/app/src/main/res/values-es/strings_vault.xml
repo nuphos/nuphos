@@ -34,4 +34,5 @@
     <string name="vault_add">Añadir elemento</string>
     <string name="vault_name_rules">Letras, dígitos, “.”, “_” o “-”, hasta 128.</string>
     <string name="vault_too_large">Hasta 64 KiB.</string>
+    <string name="vault_key_lost">La clave de este teléfono ya no se puede usar. Quita este teléfono y vuelve a configurarlo.</string>
 </resources>

@@ -34,4 +34,5 @@
     <string name="vault_add">項目を追加</string>
     <string name="vault_name_rules">英数字、「.」、「_」、「-」、128 文字まで。</string>
     <string name="vault_too_large">最大 64 KiB。</string>
+    <string name="vault_key_lost">このスマートフォンの鍵は使えなくなりました。このスマートフォンを削除して、もう一度設定してください。</string>
 </resources>
