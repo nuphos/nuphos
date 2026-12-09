@@ -32,9 +32,6 @@ export const AGENT_PROVIDER: Record<
   cursor: { label: 'Cursor', account: 'Cursor', preview: true },
   codebuddy: { label: 'CodeBuddy', account: 'CodeBuddy', preview: true },
   minimax: { label: 'MiniMax Code', account: 'MiniMax', preview: true },
-    instruct: null,
-    serialPrompts: true,
-  },
   custom: { label: 'Custom ACP', account: 'its own tools', preview: true },
 }
 

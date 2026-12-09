@@ -43,9 +43,6 @@ const PROVIDERS: Record<
   cursor: { label: 'Cursor', errorPrefix: 'cursor', short: 'cursor', shim: true },
   codebuddy: { label: 'CodeBuddy', errorPrefix: 'codebuddy', short: 'codebuddy', shim: true },
   minimax: { label: 'MiniMax Code', errorPrefix: 'minimax', short: 'minimax', shim: true },
-    instruct: null,
-    serialPrompts: true,
-  },
   custom: { label: 'Custom ACP', errorPrefix: 'custom', short: 'custom', shim: true },
 }
 
