@@ -249,11 +249,6 @@ export const teamApi = {
     ipcRenderer.invoke('atlas:deleteLarkUserMapping', teamId, openId),
   atlasCreateLarkPairCode: (teamId: string) =>
     ipcRenderer.invoke('atlas:createLarkPairCode', teamId),
-  atlasGetWhatsAppStatus: (teamId: string) => ipcRenderer.invoke('atlas:getWhatsAppStatus', teamId),
-  atlasConnectWhatsApp: (teamId: string, apiKey: string) =>
-    ipcRenderer.invoke('atlas:connectWhatsApp', teamId, apiKey),
-  atlasDisconnectWhatsApp: (teamId: string) =>
-    ipcRenderer.invoke('atlas:disconnectWhatsApp', teamId),
   atlasGetApiUrl: () => ipcRenderer.invoke('atlas:getApiUrl'),
   atlasListClusters: (teamId: string) => ipcRenderer.invoke('atlas:listClusters', teamId),
   atlasUseCluster: (teamId: string, provider: string, region: string, name: string) =>
