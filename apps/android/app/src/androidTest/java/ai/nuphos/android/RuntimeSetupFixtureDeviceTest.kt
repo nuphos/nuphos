@@ -196,8 +196,8 @@ class RuntimeSetupFixtureDeviceTest {
         compose.onNodeWithText("Authorization code").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDataType, ContentDataType.None))
         compose.onNodeWithText("Authorization code").performScrollTo().performTextInput("synthetic#state")
         // The field keeps focus while the sheet polls, so the keyboard can still be animating in; a
-        // coordinate tap may land on the moving layout. Invoke the button's action directly.
-        compose.onNodeWithText("Continue").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        // coordinate tap may land on the moving layout. Invoke the button's action directly, once a real tap could too.
+        compose.onNodeWithText("Continue").performScrollTo().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { codeSubmitted && !store.state.busy }
         compose.onAllNodesWithText("Authorization code").assertCountEquals(0)
         // The sheet polls while it is in front; a connected sign-in waits for Done.

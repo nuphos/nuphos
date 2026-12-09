@@ -142,9 +142,6 @@
     <string name="agent_manage_computers_runtimes">Kelola komputer dan runtime</string>
     <string name="agent_refresh_runtimes">Muat ulang runtime</string>
     <string name="agent_change_runtime">Ganti runtime</string>
-    <string name="agent_other_sign_in_unconfirmed">%1$s memiliki proses masuk yang belum dikonfirmasi. Periksa sebelum memulai yang lain.</string>
-    <string name="agent_other_sign_in_pending">%1$s masih dalam proses masuk. Selesaikan atau batalkan proses masuk itu terlebih dahulu.</string>
-    <string name="agent_check_sign_in">Periksa proses masuk</string>
     <string name="agent_continuing_sign_in">Melanjutkan proses masuk…</string>
     <string name="agent_browser_error">Tidak dapat membuka browser penyedia.</string>
     <string name="agent_redirect_address">Alamat pengalihan</string>

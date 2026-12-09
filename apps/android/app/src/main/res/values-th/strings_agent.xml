@@ -142,9 +142,6 @@
     <string name="agent_manage_computers_runtimes">จัดการคอมพิวเตอร์และรันไทม์</string>
     <string name="agent_refresh_runtimes">รีเฟรชรันไทม์</string>
     <string name="agent_change_runtime">เปลี่ยนรันไทม์</string>
-    <string name="agent_other_sign_in_unconfirmed">%1$s มีการลงชื่อเข้าใช้ที่ยังไม่ยืนยัน ตรวจสอบก่อนเริ่มรายการใหม่</string>
-    <string name="agent_other_sign_in_pending">%1$s ยังลงชื่อเข้าใช้อยู่ ทำให้เสร็จหรือยกเลิกการลงชื่อเข้าใช้นั้นก่อน</string>
-    <string name="agent_check_sign_in">ตรวจสอบการลงชื่อเข้าใช้</string>
     <string name="agent_continuing_sign_in">กำลังลงชื่อเข้าใช้ต่อ…</string>
     <string name="agent_browser_error">เปิดเบราว์เซอร์ของผู้ให้บริการไม่ได้</string>
     <string name="agent_redirect_address">ที่อยู่เปลี่ยนเส้นทาง</string>

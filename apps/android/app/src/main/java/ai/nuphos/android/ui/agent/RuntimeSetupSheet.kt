@@ -196,19 +196,8 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, code:
             }
         }
         connected -> Button(onClick = onDone, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
-        store.blockingSignInRuntimeId != null -> {
-            // A sign-in on another runtime has not been seen to end. Name it, and let a check release this one.
-            val blocking = store.blockingSignInRuntimeId
-            val other = selection.catalog.firstOrNull { it.id == blocking }?.label
-                ?: selection.loginProvider?.let { inventoryProviderName(it) } ?: ""
-            Text(stringResource(if (state.otherSignInPending) R.string.agent_other_sign_in_pending else R.string.agent_other_sign_in_unconfirmed, other),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth())
-            OutlinedButton(onClick = store::checkBlockingSignIn, enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-check")) { Text(stringResource(R.string.agent_check_sign_in)) }
-        }
         else -> {
-            // An ended sign-in on another runtime no longer holds this one, so it starts fresh.
+            // A sign-in under review on another runtime does not hold this one back, so it starts fresh.
             val fresh = !selection.loginReview || selection.loginRuntimeId != runtime.id
             // Another sign-in was saved meanwhile; the store refuses to restart over it, so don't offer to.
             Button(onClick = { if (fresh) store.startLogin() else store.retryLogin() }, enabled = !state.busy && !state.attemptMismatch,

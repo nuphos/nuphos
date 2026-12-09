@@ -16,8 +16,6 @@ data class RuntimeSetupState(val busy: Boolean = false, val catalogLoaded: Boole
     val error: String? = null, val message: String? = null,
     val attempt: RuntimeLogin? = null, val loginReconciled: Boolean = false,
     val attemptMismatch: Boolean = false,
-    /** A check found that another runtime's sign-in is still in progress. */
-    val otherSignInPending: Boolean = false,
     /** Waiting for the runtime's agent to answer before sign-in starts. */
     val waking: Boolean = false)
 
@@ -97,33 +95,32 @@ class RuntimeSetupStore(
             selection.catalog.none { it.id == id && it.status == "active" && !it.deleting && loginAllowed(it) }) return false
         signInTargetId = id
         generation++; poll?.cancel()
-        state = state.copy(attempt = null, loginReconciled = false, attemptMismatch = false, otherSignInPending = false, message = null)
+        state = state.copy(attempt = null, loginReconciled = false, attemptMismatch = false, message = null)
         if (selection.loginReview && selection.loginRuntimeId == id) refreshLogin()
         return true
     }
     fun clearSignInFocus() {
         if (signInTargetId == null) return
         generation++; job?.cancel(); poll?.cancel(); signInTargetId = null
-        state = state.copy(busy = false, attempt = null, loginReconciled = false, attemptMismatch = false, otherSignInPending = false, waking = false)
+        state = state.copy(busy = false, attempt = null, loginReconciled = false, attemptMismatch = false, waking = false)
     }
     fun select(id: String) {
         if (state.busy || !active || !isSourceCurrent() || !state.catalogLoaded) return
         if (selection.select(id)) {
             signInTargetId = null
-            generation++; poll?.cancel(); state = state.copy(attempt = null, loginReconciled = false, attemptMismatch = false, otherSignInPending = false,
+            generation++; poll?.cancel(); state = state.copy(attempt = null, loginReconciled = false, attemptMismatch = false,
                 message = Words(R.string.storetext_runtime_selected))
             if (selection.loginReview && selection.loginRuntimeId == id && canSignIn) refreshLogin()
         }
     }
     fun startLogin() {
         val runtime = signInRuntime?.takeIf { loginAllowed(it) && it.status == "active" } ?: return
-        if (selection.loginReview && !otherSignInFinished) return
+        // A sign-in under review on this runtime continues through Try again. One on another runtime does not hold this
+        // one back: the server keeps an attempt per runtime, and iOS has no such lock either.
+        if (selection.loginReview && selection.loginRuntimeId == runtime.id) return
         launch(login = true) { ticket ->
-            // Like iOS, an ended sign-in on another runtime does not hold this one back.
-            if (otherSignInFinished) { selection.loginReview = false; selection.loginAttemptId = null; selection.loginFinished = false }
             if (!awaitRuntime(runtime.id, ticket)) return@launch
             selection.loginReview = true; selection.loginRuntimeId = runtime.id; selection.loginProvider = runtime.provider; selection.loginAttemptId = null
-            selection.loginFinished = false
             state = state.copy(attempt = null, loginReconciled = false, attemptMismatch = false)
             val result = try { api.start(runtime.id) } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -135,24 +132,6 @@ class RuntimeSetupStore(
             if (!current(ticket) || !canSignIn || signInRuntime?.id != runtime.id) return@launch
             selection.loginAttemptId = result.attemptId
             adopt(result, ticket)
-        }
-    }
-    private val otherSignInFinished get() = selection.loginReview && selection.loginFinished && selection.loginRuntimeId != signInRuntime?.id
-    /** Another runtime's sign-in holds this one back until it is known to have ended. */
-    val blockingSignInRuntimeId get() = selection.loginRuntimeId?.takeIf { selection.loginReview && !selection.loginFinished && it != signInRuntime?.id }
-    /**
-     * Reads the blocking sign-in once. An ended attempt releases this runtime; one still in progress keeps it held
-     * and says so. The result of an earlier attempt is unknown after the app restarts, for example.
-     */
-    fun checkBlockingSignIn() {
-        val id = blockingSignInRuntimeId ?: return
-        if (!canSignIn) return
-        launch(login = true) { ticket ->
-            val result = api.login(id)
-            if (!current(ticket) || blockingSignInRuntimeId != id) return@launch
-            val ended = !result.pending || !result.valid(now())
-            if (ended) selection.loginFinished = true
-            state = state.copy(otherSignInPending = !ended)
         }
     }
     /** Starts a new sign-in after one that did not finish, as iOS's "Try Again" does. */
@@ -196,7 +175,10 @@ class RuntimeSetupStore(
         if (!current(ticket) || !canSignIn || !loginTargetCurrent()) return
         val id = selection.loginRuntimeId ?: return
         state = state.copy(loginReconciled = false)
-        val result = api.login(id)
+        reconcile(api.login(id), ticket)
+    }
+    /** Takes a read of the reviewed attempt, unless another attempt replaced it meanwhile. */
+    private suspend fun reconcile(result: RuntimeLogin, ticket: Long) {
         if (!current(ticket) || !canSignIn || !loginTargetCurrent()) return
         val expected = selection.loginAttemptId
         if (expected != null && expected != result.attemptId) {
@@ -211,7 +193,6 @@ class RuntimeSetupStore(
         val observed = if (result.pending && !result.valid(now())) result.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null) else result
         state = state.copy(attempt = observed, loginReconciled = true, attemptMismatch = false,
             message = null)
-        if (loginTargetCurrent() && observed.attemptId == selection.loginAttemptId) selection.loginFinished = !observed.pending
         if (observed.state == "connected") {
             state = state.copy(catalogLoaded = false)
             val saved = api.catalog()
@@ -248,7 +229,6 @@ class RuntimeSetupStore(
         state = state.copy(attempt = attempt.copy(verificationUri = null, userCode = null, authorizationUrl = null, step = null), loginReconciled = false)
         launch(login = true) { ticket ->
             api.cancel(id, attempt.attemptId)
-            if (current(ticket) && canSignIn) selection.loginFinished = true
             if (current(ticket) && canSignIn) state = state.copy(attempt = attempt.copy(state = "cancelled", verificationUri = null,
                 userCode = null, authorizationUrl = null, step = null), loginReconciled = true, message = Words(R.string.storetext_runtime_signin_cancelled))
         }
@@ -257,7 +237,7 @@ class RuntimeSetupStore(
         val attempt = state.attempt ?: return
         if (active && canSignIn && !state.busy && state.loginReconciled && !state.attemptMismatch && !attempt.pending &&
             attempt.attemptId == selection.loginAttemptId && loginTargetCurrent()) {
-            selection.loginReview = false; selection.loginAttemptId = null; selection.loginFinished = false; state = state.copy(attempt = null, loginReconciled = false)
+            selection.loginReview = false; selection.loginAttemptId = null; state = state.copy(attempt = null, loginReconciled = false)
         }
     }
     private fun schedulePoll() {
@@ -268,7 +248,6 @@ class RuntimeSetupStore(
             delay(minOf(3_000L, remaining).coerceAtLeast(1))
             if (!active || !foreground || !canSignIn) return@launch
             if (!attempt.valid(now())) {
-                selection.loginFinished = true
                 state = state.copy(attempt = attempt.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null),
                     message = Words(R.string.storetext_runtime_signin_expired))
             } else pollLogin(attempt)
@@ -276,7 +255,8 @@ class RuntimeSetupStore(
     }
     /**
      * A background read must not mark the sheet busy: that disables the answer field, which drops its focus
-     * and hides the keyboard every few seconds. Only a changed or unreadable attempt takes the regular path.
+     * and hides the keyboard every few seconds. A changed attempt takes the regular path with the result already read;
+     * an unreadable one is read again there.
      */
     private suspend fun pollLogin(seen: RuntimeLogin) {
         val ticket = generation
@@ -284,7 +264,8 @@ class RuntimeSetupStore(
         val result = try { id?.let { api.login(it) } } catch (e: Exception) { if (e is CancellationException) throw e; null }
         if (!current(ticket) || state.busy || !canSignIn || !loginTargetCurrent()) return
         if (result != null && result == seen && result.attemptId == selection.loginAttemptId && state.attempt == seen) schedulePoll()
-        else refreshLogin()
+        else if (result == null) refreshLogin()
+        else launch(login = true) { next -> reconcile(result, next) }
     }
     companion object {
         const val WAKE_ATTEMPTS = 90

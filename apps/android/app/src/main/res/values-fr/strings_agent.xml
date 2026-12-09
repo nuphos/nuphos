@@ -148,9 +148,6 @@
     <string name="agent_manage_computers_runtimes">Gérer les ordinateurs et les environnements d’exécution</string>
     <string name="agent_refresh_runtimes">Actualiser les environnements d’exécution</string>
     <string name="agent_change_runtime">Changer d’environnement d’exécution</string>
-    <string name="agent_other_sign_in_unconfirmed">%1$s a une connexion non confirmée. Vérifiez-la avant d’en démarrer une autre.</string>
-    <string name="agent_other_sign_in_pending">%1$s est encore en cours de connexion. Terminez ou annulez cette connexion d’abord.</string>
-    <string name="agent_check_sign_in">Vérifier la connexion</string>
     <string name="agent_continuing_sign_in">Poursuite de la connexion…</string>
     <string name="agent_browser_error">Impossible d’ouvrir le navigateur du fournisseur.</string>
     <string name="agent_redirect_address">Adresse de redirection</string>
