@@ -1,6 +1,7 @@
 package ai.nuphos.android
 
 import ai.nuphos.android.phone.PhoneAccount
+import ai.nuphos.android.phone.PhoneCodexState
 import ai.nuphos.android.phone.PhoneRuntimeController
 import ai.nuphos.android.phone.PhoneRuntimeHost
 import ai.nuphos.android.phone.PhoneRuntimeProcess
@@ -13,6 +14,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -47,6 +49,8 @@ class PhoneRuntimeControllerTest {
 
         fun connected(up: Boolean) = output.trySend("""{"state":"${if (up) "online" else "offline"}","connected":$up}""")
         fun exit() = output.close()
+        fun line(json: String) = output.trySend(json)
+        fun commands() = sent.map { Json.parseToJsonElement(it).jsonObject["cmd"]!!.jsonPrimitive.content }
     }
 
     private class FakeHost : PhoneRuntimeHost {
@@ -54,7 +58,7 @@ class PhoneRuntimeControllerTest {
         var failNext = false
         val launched = mutableListOf<FakeProcess>()
 
-        override fun launch(): PhoneRuntimeProcess {
+        override fun launch(account: PhoneAccount): PhoneRuntimeProcess {
             if (failNext) {
                 failNext = false
                 throw IOException("cannot start")
@@ -82,6 +86,7 @@ class PhoneRuntimeControllerTest {
             store = store,
             label = "Nuphos · Test",
             keepsRunningInBackground = background,
+            now = { test.testScheduler.currentTime },
         ) { account }
         val state get() = controller.state.value
         val last get() = host.launched.last()
@@ -376,5 +381,127 @@ class PhoneRuntimeControllerTest {
         runCurrent()
         assertEquals(1, h.host.launched.size)
         assertEquals(PhoneRuntimeState.Stopped(StopReason.User), h.state)
+    }
+
+    private fun TestScope.readyWithCodex(signedIn: Boolean, background: Boolean = false): Harness {
+        val h = harness(alice, background = background)
+        h.controller.start()
+        runCurrent()
+        h.last.line("""{"state":true,"connected":true,"authenticated":$signedIn,"apiKey":false}""")
+        runCurrent()
+        return h
+    }
+
+    @Test
+    fun codexSignInShowsOpenAisDeviceCodeUntilItFinishes() = runTest {
+        val h = readyWithCodex(signedIn = false)
+        assertTrue(h.controller.codex.value.known)
+        h.controller.codexSignIn()
+        runCurrent()
+        assertEquals("login", h.last.commands().last())
+        assertTrue(h.controller.codex.value.busy)
+        h.last.line("""{"loginUrl":"https://auth.openai.com/codex/device","code":"ABCD-12345"}""")
+        runCurrent()
+        val code = h.controller.codex.value.deviceCode!!
+        assertEquals("ABCD-12345", code.code)
+        assertEquals(currentTime + PhoneRuntimeController.SIGN_IN_MS, code.expiresAt)
+        assertFalse(code.toString().contains("ABCD"))
+        h.last.line("""{"state":true,"connected":true,"authenticated":true,"apiKey":false}""")
+        h.last.line("""{"loginDone":true,"notice":"Codex connected."}""")
+        runCurrent()
+        val done = h.controller.codex.value
+        assertTrue(done.signedIn)
+        assertFalse(done.busy)
+        assertNull(done.deviceCode)
+        assertFalse(done.expired)
+    }
+
+    @Test
+    fun codexSignInIgnoresALinkThatIsNotOpenAis() = runTest {
+        val h = readyWithCodex(signedIn = false)
+        h.controller.codexSignIn()
+        h.last.line("""{"loginUrl":"https://auth.openai.com.example/device","code":"ABCD-12345"}""")
+        h.last.line("""{"loginUrl":"http://auth.openai.com/device","code":"ABCD-12345"}""")
+        runCurrent()
+        assertNull(h.controller.codex.value.deviceCode)
+        assertTrue(PhoneRuntimeController.isOpenAiSignIn("https://auth.openai.com/codex/device"))
+        assertFalse(PhoneRuntimeController.isOpenAiSignIn("https://user@auth.openai.com/"))
+        assertFalse(PhoneRuntimeController.isOpenAiSignIn("https://auth.openai.com:8443/"))
+    }
+
+    @Test
+    fun anUnfinishedCodexSignInIsCancelledAfterFiveMinutes() = runTest {
+        val h = readyWithCodex(signedIn = false)
+        h.controller.codexSignIn()
+        h.last.line("""{"loginUrl":"https://auth.openai.com/codex/device","code":"ABCD-12345"}""")
+        runCurrent()
+        advanceTimeBy(PhoneRuntimeController.SIGN_IN_MS + 1)
+        runCurrent()
+        assertEquals("cancel", h.last.commands().last())
+        assertNull(h.controller.codex.value.deviceCode)
+        h.last.line("""{"loginDone":true,"notice":"Sign-in did not finish."}""")
+        runCurrent()
+        assertTrue(h.controller.codex.value.expired)
+        assertFalse(h.controller.codex.value.busy)
+    }
+
+    @Test
+    fun codexApiKeyIsSentOnlyWhenItLooksLikeOne() = runTest {
+        val h = readyWithCodex(signedIn = false)
+        assertFalse(h.controller.codexApiKey("not-a-key"))
+        assertTrue(h.controller.codexApiKey("  sk-" + "a".repeat(24) + " "))
+        runCurrent()
+        val key = Json.parseToJsonElement(h.last.sent.last()).jsonObject
+        assertEquals("key", key["cmd"]!!.jsonPrimitive.content)
+        assertEquals("sk-" + "a".repeat(24), key["key"]!!.jsonPrimitive.content)
+        assertTrue(h.controller.codex.value.busy)
+    }
+
+    @Test
+    fun codexSignOutStaysBusyUntilTheRuntimeReportsItSignedOut() = runTest {
+        val h = readyWithCodex(signedIn = true)
+        h.controller.codexSignOut()
+        runCurrent()
+        assertEquals("logout", h.last.commands().last())
+        h.controller.codexCancelSignIn()
+        runCurrent()
+        assertEquals("logout", h.last.commands().last())
+        h.last.line("""{"state":true,"connected":true,"authenticated":true,"apiKey":false}""")
+        runCurrent()
+        assertTrue(h.controller.codex.value.busy)
+        h.last.line("""{"state":true,"connected":true,"authenticated":false,"apiKey":false}""")
+        runCurrent()
+        assertFalse(h.controller.codex.value.busy)
+        assertFalse(h.controller.codex.value.signedIn)
+    }
+
+    @Test
+    fun codexStateIsForgottenWhenTheRuntimeStops() = runTest {
+        val h = readyWithCodex(signedIn = true)
+        h.controller.stop()
+        runCurrent()
+        assertEquals(PhoneCodexState(), h.controller.codex.value)
+    }
+
+    @Test
+    fun anAccountThatLoadsLaterStartsTheRuntimeTheUserLeftEnabled() = runTest {
+        val h = harness(null, visible = false, background = true)
+        h.store.enabledFor = alice.key
+        assertTrue(h.controller.wasEnabled)
+        h.controller.accountChanged()
+        runCurrent()
+        assertTrue(h.host.launched.isEmpty())
+        h.account = alice
+        h.controller.accountChanged()
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        h.controller.accountChanged()
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        h.account = bob
+        h.controller.accountChanged()
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.AccountChanged), h.state)
+        assertEquals(1, h.host.launched.size)
     }
 }

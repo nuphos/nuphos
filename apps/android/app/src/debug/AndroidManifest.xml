@@ -2,6 +2,9 @@
     <!-- This phone's runtime (#6328) is declared only in debug builds until the feature ships. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application android:networkSecurityConfig="@xml/debug_network_security">
         <service
@@ -12,5 +15,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a user-started local agent runtime connected to the user's Nuphos account while the app is in the background." />
         </service>
+        <receiver
+            android:name="ai.nuphos.android.phone.PhoneRuntimeBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

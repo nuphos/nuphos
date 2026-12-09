@@ -14,8 +14,8 @@ interface PhoneRuntimeHost {
     /** False when this build carries no runtime executables. */
     val available: Boolean
 
-    /** Starts the process. Blocking; called off the main thread. */
-    fun launch(): PhoneRuntimeProcess
+    /** Starts the process for [account]. Blocking; called off the main thread. */
+    fun launch(account: PhoneAccount): PhoneRuntimeProcess
 }
 
 interface PhoneRuntimeProcess {
@@ -29,26 +29,29 @@ interface PhoneRuntimeProcess {
     fun stop(graceMillis: Long)
 }
 
-/** Release builds ship no runtime executables yet; how they will be built and delivered is #6349. */
+/** A build without the runtime executables (#6349). */
 object UnavailablePhoneRuntimeHost : PhoneRuntimeHost {
     override val available = false
-    override fun launch(): PhoneRuntimeProcess = throw IOException("No runtime executables in this build")
+    override fun launch(account: PhoneAccount): PhoneRuntimeProcess = throw IOException("No runtime executables in this build")
 }
 
-/** Runs [command] with only [environment] set, from [directory]. Standard error is discarded. */
-class ProcessPhoneRuntimeHost(
-    private val command: List<String>,
-    private val directory: File,
-    private val environment: Map<String, String>,
-) : PhoneRuntimeHost {
-    override val available get() = command.isNotEmpty() && File(command.first()).canExecute()
+/** How to start the runtime: [command] with only [environment] set, from [directory]. */
+class PhoneRuntimeCommand(val command: List<String>, val directory: File, val environment: Map<String, String>)
 
-    override fun launch(): PhoneRuntimeProcess {
-        directory.mkdirs()
-        val builder = ProcessBuilder(command).directory(directory)
+/** Starts the [PhoneRuntimeCommand] that [prepare] returns for an account. Standard error is discarded. */
+class ProcessPhoneRuntimeHost(
+    private val isAvailable: () -> Boolean,
+    private val prepare: (PhoneAccount) -> PhoneRuntimeCommand,
+) : PhoneRuntimeHost {
+    override val available get() = isAvailable()
+
+    override fun launch(account: PhoneAccount): PhoneRuntimeProcess {
+        val spec = prepare(account)
+        spec.directory.mkdirs()
+        val builder = ProcessBuilder(spec.command).directory(spec.directory)
             .redirectError(ProcessBuilder.Redirect.to(File("/dev/null")))
         builder.environment().clear()
-        builder.environment().putAll(environment)
+        builder.environment().putAll(spec.environment)
         return SystemProcess(builder.start())
     }
 

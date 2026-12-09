@@ -9,6 +9,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.Bundle
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,7 @@ object PhoneRuntime {
     var controller: PhoneRuntimeController? = null
         private set
 
-    fun install(app: NuphosApplication, host: PhoneRuntimeHost = UnavailablePhoneRuntimeHost) {
+    fun install(app: NuphosApplication, host: PhoneRuntimeHost = bundledHost(app)) {
         if (!PhoneRuntimeFeature.ENABLED || controller != null) return
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val runtime = PhoneRuntimeController(
@@ -79,6 +80,8 @@ object PhoneRuntime {
                 }
             },
         )
+        // The account loads after the process starts, also when it starts at boot without a screen.
+        scope.launch { snapshotFlow { app.authSession.state }.collect { runtime.accountChanged() } }
         // The ongoing notification keeps the process alive in the background for as long as the runtime runs.
         scope.launch {
             runtime.state.collect { state ->
@@ -86,6 +89,21 @@ object PhoneRuntime {
             }
         }
         controller = runtime
+    }
+
+    /**
+     * The phone finished booting. If the user left the runtime enabled, loads the saved account so that it starts
+     * again ([PhoneRuntimeBootReceiver]).
+     */
+    fun restoreAfterBoot(app: NuphosApplication) {
+        val runtime = controller ?: return
+        if (!runtime.wasEnabled) return
+        app.authSession.restore()
+    }
+
+    private fun bundledHost(app: NuphosApplication): PhoneRuntimeHost {
+        val bundle = PhoneRuntimeBundle(app)
+        return ProcessPhoneRuntimeHost({ bundle.available }, bundle::command)
     }
 
     /** Nuphos is signing out, switching accounts or losing AI access. */
