@@ -10,6 +10,8 @@ import type { Scenario } from './ui.ts'
 export const whatsappScenarios: Scenario[] = [
   {
     name: 'a WhatsApp key is rejected, then connected, shown again on reopen, and disconnected',
+    // The refused key is the 400 the backend logs.
+    expected: /invalid_whatsapp_key/,
     run: async (page) => {
       const connectors = page.getByRole('dialog', { name: 'Connectors', exact: true })
       const open = async () => {
