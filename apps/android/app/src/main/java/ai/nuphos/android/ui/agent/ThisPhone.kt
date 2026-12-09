@@ -5,7 +5,6 @@ import ai.nuphos.android.data.AgentRuntime
 import ai.nuphos.android.phone.PhoneCodexState
 import ai.nuphos.android.phone.PhoneRuntime
 import ai.nuphos.android.phone.PhoneRuntimeController
-import ai.nuphos.android.phone.PhoneRuntimeService
 import ai.nuphos.android.phone.PhoneRuntimeState
 import ai.nuphos.android.phone.StopReason
 import ai.nuphos.android.session.RuntimeGroup
@@ -47,9 +46,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -118,16 +114,9 @@ internal fun rememberThisPhone(onRefresh: () -> Unit): ThisPhone? {
 
 @Composable
 private fun ThisPhoneControls(controller: PhoneRuntimeController, onCodex: () -> Unit) {
-    val context = LocalContext.current
     val state by controller.state.collectAsState()
     val codex by controller.codex.collectAsState()
     val running = state !is PhoneRuntimeState.Stopped
-    // Re-read when the user returns from the battery settings.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var exempt by remember { mutableStateOf(PhoneRuntimeService.ignoresBatteryOptimizations(context)) }
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { exempt = PhoneRuntimeService.ignoresBatteryOptimizations(context) }
-    }
     Column(Modifier.padding(start = 60.dp, end = 20.dp, bottom = 8.dp).testTag("this-phone-controls"),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.phone_runtime_this_phone) + " · " + stringResource(phoneStatusWords(state)),
@@ -137,14 +126,10 @@ private fun ThisPhoneControls(controller: PhoneRuntimeController, onCodex: () ->
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else if (!running) Text(stringResource(R.string.phone_runtime_use_body),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (running && !exempt) Text(stringResource(R.string.phone_runtime_battery_body),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             if (running) {
                 if (state == PhoneRuntimeState.Ready && codex.known && !codex.signedIn)
                     OutlinedButton(onClick = onCodex, modifier = Modifier.testTag("this-phone-codex")) { Text(stringResource(R.string.phone_codex_sign_in)) }
-                if (!exempt) TextButton(onClick = { PhoneRuntimeService.requestBatteryExemption(context) },
-                    modifier = Modifier.testTag("this-phone-battery")) { Text(stringResource(R.string.phone_runtime_battery)) }
                 TextButton(onClick = controller::stop, modifier = Modifier.testTag("this-phone-stop")) { Text(stringResource(R.string.phone_runtime_stop)) }
             } else if (state != PhoneRuntimeState.Stopped(StopReason.Unavailable))
                 OutlinedButton(onClick = controller::start, modifier = Modifier.testTag("this-phone-use")) { Text(stringResource(R.string.phone_runtime_use)) }

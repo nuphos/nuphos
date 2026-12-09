@@ -14,8 +14,6 @@
     <string name="phone_runtime_use">使用这台手机</string>
     <string name="phone_runtime_use_body">在这台手机上运行 Agent。在你停止之前，它会和你的电脑一起列出。</string>
     <string name="phone_runtime_stop">停止</string>
-    <string name="phone_runtime_battery">允许后台运行</string>
-    <string name="phone_runtime_battery_body">屏幕关闭时 Android 可能会暂停运行环境。允许 Nuphos 在后台运行，才能持续连接。</string>
     <string name="phone_codex_title">这台手机上的 Codex</string>
     <string name="phone_codex_sign_in">登录 Codex</string>
     <string name="phone_codex_waiting">正在等待运行环境</string>

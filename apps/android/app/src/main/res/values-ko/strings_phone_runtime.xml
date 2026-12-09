@@ -14,8 +14,6 @@
     <string name="phone_runtime_use">이 휴대전화 사용</string>
     <string name="phone_runtime_use_body">이 휴대전화에서 에이전트를 실행합니다. 중지할 때까지 컴퓨터 목록에 포함됩니다.</string>
     <string name="phone_runtime_stop">중지</string>
-    <string name="phone_runtime_battery">백그라운드에서 허용</string>
-    <string name="phone_runtime_battery_body">화면이 꺼져 있으면 Android가 런타임을 일시중지할 수 있습니다. 연결을 유지하려면 Nuphos의 백그라운드 실행을 허용하세요.</string>
     <string name="phone_codex_title">이 휴대전화의 Codex</string>
     <string name="phone_codex_sign_in">Codex에 로그인</string>
     <string name="phone_codex_waiting">런타임을 기다리는 중</string>

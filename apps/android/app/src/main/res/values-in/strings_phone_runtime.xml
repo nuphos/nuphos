@@ -14,8 +14,6 @@
     <string name="phone_runtime_use">Gunakan ponsel ini</string>
     <string name="phone_runtime_use_body">Jalankan agen di ponsel ini. Ponsel ini bergabung dengan komputer Anda sampai Anda menghentikannya.</string>
     <string name="phone_runtime_stop">Hentikan</string>
-    <string name="phone_runtime_battery">Izinkan di latar belakang</string>
-    <string name="phone_runtime_battery_body">Android dapat menjeda runtime saat layar mati. Izinkan Nuphos berjalan di latar belakang agar tetap dapat dijangkau.</string>
     <string name="phone_codex_title">Codex di ponsel ini</string>
     <string name="phone_codex_sign_in">Masuk ke Codex</string>
     <string name="phone_codex_waiting">Menunggu runtime</string>

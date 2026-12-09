@@ -129,6 +129,10 @@ class PhoneRuntimeController(
     /** The runtime may run now: Nuphos is on screen, or a foreground service keeps it alive. */
     private val allowed get() = foreground || keepsRunningInBackground
 
+    /** Identifies the signed-in account's runtime files without the token, or null when signed out. */
+    val accountKey: String?
+        get() = account()?.key
+
     /** The user left the runtime enabled for the current account. */
     val enabled: Boolean
         get() = account()?.let { store.enabledFor == it.key } == true

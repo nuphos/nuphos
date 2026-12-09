@@ -14,8 +14,6 @@
     <string name="phone_runtime_use">このスマートフォンを使う</string>
     <string name="phone_runtime_use_body">このスマートフォンでエージェントを実行します。停止するまでコンピュータの一覧に加わります。</string>
     <string name="phone_runtime_stop">停止</string>
-    <string name="phone_runtime_battery">バックグラウンドで許可</string>
-    <string name="phone_runtime_battery_body">画面がオフの間、Android がランタイムを一時停止することがあります。接続を保つには Nuphos のバックグラウンド実行を許可してください。</string>
     <string name="phone_codex_title">このスマートフォンの Codex</string>
     <string name="phone_codex_sign_in">Codex にサインイン</string>
     <string name="phone_codex_waiting">ランタイムを待っています</string>

@@ -14,8 +14,6 @@
     <string name="phone_runtime_use">ใช้โทรศัพท์เครื่องนี้</string>
     <string name="phone_runtime_use_body">เรียกใช้เอเจนต์บนโทรศัพท์เครื่องนี้ โทรศัพท์จะอยู่ในรายการคอมพิวเตอร์ของคุณจนกว่าคุณจะหยุด</string>
     <string name="phone_runtime_stop">หยุด</string>
-    <string name="phone_runtime_battery">อนุญาตในพื้นหลัง</string>
-    <string name="phone_runtime_battery_body">Android อาจหยุดรันไทม์ชั่วคราวขณะปิดหน้าจอ อนุญาตให้ Nuphos ทำงานในพื้นหลังเพื่อให้เชื่อมต่อได้ตลอด</string>
     <string name="phone_codex_title">Codex บนโทรศัพท์เครื่องนี้</string>
     <string name="phone_codex_sign_in">ลงชื่อเข้าใช้ Codex</string>
     <string name="phone_codex_waiting">กำลังรอรันไทม์</string>

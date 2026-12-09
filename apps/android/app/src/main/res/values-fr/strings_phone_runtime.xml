@@ -14,8 +14,6 @@
     <string name="phone_runtime_use">Utiliser ce téléphone</string>
     <string name="phone_runtime_use_body">Exécutez des agents sur ce téléphone. Il rejoint vos ordinateurs jusqu’à ce que vous l’arrêtiez.</string>
     <string name="phone_runtime_stop">Arrêter</string>
-    <string name="phone_runtime_battery">Autoriser en arrière-plan</string>
-    <string name="phone_runtime_battery_body">Android peut mettre le runtime en pause écran éteint. Autorisez Nuphos à fonctionner en arrière-plan pour qu’il reste joignable.</string>
     <string name="phone_codex_title">Codex sur ce téléphone</string>
     <string name="phone_codex_sign_in">Se connecter à Codex</string>
     <string name="phone_codex_waiting">En attente du runtime</string>

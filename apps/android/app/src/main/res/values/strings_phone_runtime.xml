@@ -14,8 +14,6 @@
     <string name="phone_runtime_use">Use this phone</string>
     <string name="phone_runtime_use_body">Run agents on this phone. It joins your computers until you stop it.</string>
     <string name="phone_runtime_stop">Stop</string>
-    <string name="phone_runtime_battery">Allow in background</string>
-    <string name="phone_runtime_battery_body">Android may pause the runtime while the screen is off. Allow Nuphos to run in the background to keep it reachable.</string>
     <string name="phone_codex_title">Codex on this phone</string>
     <string name="phone_codex_sign_in">Sign in to Codex</string>
     <string name="phone_codex_waiting">Waiting for the runtime</string>
