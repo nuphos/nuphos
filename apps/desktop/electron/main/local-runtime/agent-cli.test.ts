@@ -84,6 +84,25 @@ test(
 )
 
 test(
+  'update points npm at ~/.local when the CLI lives in ~/.local/bin',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const home = mkdtempSync(path.join(os.tmpdir(), 'nuphos-cli-update-prefix-'))
+    const bin = path.join(home, '.local', 'bin')
+
+    t.after(() => rmSync(home, { recursive: true, force: true }))
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(
+      path.join(bin, 'codex'),
+      `#!/bin/sh\necho "$npm_config_prefix" > ${JSON.stringify(path.join(home, 'prefix'))}\n`,
+      { mode: 0o700 },
+    )
+    await updateAgentCli('codex', { PATH: bin, HOME: home })
+    assert.equal(readFileSync(path.join(home, 'prefix'), 'utf8').trim(), path.join(home, '.local'))
+  },
+)
+
+test(
   'a Claude login is read from its credential, never by running claude auth status',
   { skip: process.platform === 'win32' },
   async (t) => {

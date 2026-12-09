@@ -73,6 +73,9 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   cursor: ['curl -fsSL https://cursor.com/install | bash'],
 }
 
+/** Whether the agent installs from npm, and so lands in ~/.local/bin on macOS and Linux. */
+export const installsFromNpm = (provider: string): boolean => provider in NPM_PACKAGE
+
 function onPath(name: string, env: NodeJS.ProcessEnv): string | null {
   const names = process.platform === 'win32' ? [`${name}.cmd`, `${name}.exe`] : [name]
 
