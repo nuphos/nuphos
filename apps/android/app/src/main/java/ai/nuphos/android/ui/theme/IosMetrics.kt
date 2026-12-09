@@ -22,6 +22,8 @@ object NuphosRadius {
  * iOS reads the same sizes instead of the nearest Material role.
  */
 object IosText {
+    /** `.title2` bold: 22 bold, a `ContentUnavailableView`'s title. */
+    val title2Bold = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
     /** `.body`: 17. */
     val body = TextStyle(fontSize = 17.sp, lineHeight = 22.sp)
     /** `.headline`: 17 semibold. */
@@ -32,6 +34,8 @@ object IosText {
     val footnote = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
     /** `.caption`: 12. */
     val caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+    /** `.caption2` (`Theme.Text.micro`): 11. */
+    val caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
     /** `Theme.Text.mono(.caption2)` with `.monospacedDigit()`: 11, monospaced. */
     val caption2Mono = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
 }
@@ -47,4 +51,6 @@ object IosColor {
     val link: Color @Composable @ReadOnlyComposable get() = if (dark) BrandTextDark else BrandTextLight
     /** UIKit `systemRed`: a destructive swipe. */
     val destructive: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
+    /** UIKit `separator`: a list's and a `Divider`'s hairline. */
+    val separator: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0x99545458) else Color(0x4A3C3C43)
 }

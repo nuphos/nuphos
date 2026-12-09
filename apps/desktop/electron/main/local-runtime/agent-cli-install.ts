@@ -43,6 +43,15 @@ const NPM_PACKAGE = {
   codebuddy: '@tencent-ai/codebuddy-code',
 }
 
+/**
+ * Makes every `curl` the vendor script runs give up on a dead connection (no connection in 20 s, or
+ * under 1 KB/s for 60 s) instead of waiting out INSTALL_TIMEOUT_MS, so a stalled download fails with
+ * the manual command at hand. An exported function leaves the script and the user's own curl config
+ * (proxy settings) untouched. A slow but moving download is not cut.
+ */
+const CURL_GIVES_UP =
+  'curl() { command curl --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$@"; }; export -f curl'
+
 /** The vendors whose own script installs their CLI: macOS and Linux, then Windows if it runs there. */
 const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   'claude-code': [
@@ -52,7 +61,7 @@ const SCRIPT: Partial<Record<Installable, [string, string?]>> = {
   grok: ['curl -fsSL https://x.ai/cli/install.sh | bash', 'irm https://x.ai/cli/install.ps1 | iex'],
   // https://antigravity.google/docs/getting-started
   antigravity: [
-    'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+    `${CURL_GIVES_UP}; curl -fsSL https://antigravity.google/cli/install.sh | bash`,
     'irm https://antigravity.google/cli/install.ps1 | iex',
   ],
   hermes: [

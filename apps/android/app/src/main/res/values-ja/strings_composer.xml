@@ -25,6 +25,8 @@
     <string name="composer_credentials_count">認証情報 · %1$d</string>
     <string name="composer_computers_count">コンピュータ · %1$d</string>
     <string name="composer_queue_a_message">メッセージをキューに追加</string>
+    <string name="composer_send_a_message">メッセージを送信</string>
+    <string name="composer_send_a_message_hint">メッセージを送信…</string>
     <string name="composer_ask_nuphos">Nuphos に何でも聞いてください</string>
     <string name="composer_remove_attachment_failed">保存済みのこの添付ファイルを削除できませんでした。ストレージを確認してから、もう一度お試しください。</string>
     <string name="composer_photos">写真</string>
@@ -33,6 +35,7 @@
     <string name="composer_paste_failed">この項目を貼り付けられませんでした。「ファイル」から選択してください。</string>
     <string name="composer_runtime_usage">ランタイムの使用量</string>
     <string name="composer_queue_message">メッセージをキューに追加</string>
+    <string name="composer_send_to_current_reply">現在の返信に送信</string>
     <string name="composer_remove">削除</string>
     <string name="composer_content_only">コンテンツプロバイダからの添付ファイルのみ対応しています。</string>
     <string name="composer_open_file_failed">選択したファイルを開けませんでした。</string>
@@ -76,7 +79,7 @@
     <string name="composer_preparing_share">共有されたコンテンツを準備中…</string>
     <string name="composer_opening_draft">新しい下書きを開いています。まだ何も送信されていません。</string>
     <string name="composer_cancel_share">共有をキャンセル</string>
-    <string name="composer_queued_messages">キュー内のメッセージ</string>
+    <string name="composer_queued_messages">キューのメッセージ · 前のターンの後に実行</string>
     <string name="composer_queue_usage_held">使用量の上限です。リセットされると実行されます。</string>
     <string name="composer_queue_usage_held_days">使用量の上限です。%1$d日%2$d時間後にリセットされると実行されます。</string>
     <string name="composer_queue_usage_held_hours">使用量の上限です。%1$d時間%2$d分後にリセットされると実行されます。</string>
@@ -85,7 +88,9 @@
     <string name="composer_taken_back">取り消しました。このタスクを離れる前にこのテキストを復元してください。</string>
     <string name="composer_queued_attachment">キュー内の添付ファイル</string>
     <string name="composer_restore_draft">下書きを復元</string>
-    <string name="composer_edit">編集</string>
+    <string name="composer_queued_message_row">キューのメッセージ %1$d：%2$s</string>
+    <string name="composer_edit_in_composer">入力欄で編集</string>
+    <string name="composer_take_back">取り消す</string>
     <string name="composer_send_into_turn">実行中のターンに送信</string>
     <string name="composer_secret_saved">%1$s をタスクのランタイムに保存しました。</string>
     <string name="composer_secret_closed">%1$s のリクエストは終了しました。もう一度リクエストするようエージェントに依頼してください。</string>

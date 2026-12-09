@@ -14,7 +14,14 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { agentEnv, agentLoginEnv, deriveControlKey, openabConfigToml, openabEnv } from './config.ts'
+import {
+  agentCliEnv,
+  agentEnv,
+  agentLoginEnv,
+  deriveControlKey,
+  openabConfigToml,
+  openabEnv,
+} from './config.ts'
 
 import type { LocalRuntimeLaunch } from './config.ts'
 
@@ -47,6 +54,17 @@ test('Claude Code runs from a config dir of Nuphos’s own, with the platform cr
   )
   assert.equal(env.ENABLE_CLAUDEAI_MCP_SERVERS, 'false')
   assert.match(openabConfigToml(launch), /^CLAUDE_CONFIG_DIR = "\/data\/users\/u1\/claude-home"$/mu)
+})
+
+test('host memory reclamation is opt-in and only applies to Claude workers', () => {
+  const env = { ...launch.env, NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT: '80' }
+
+  assert.equal(openabEnv(launch).OPENAB_HOST_MEMORY_RECLAIM_PERCENT, undefined)
+  assert.equal(openabEnv({ ...launch, env }).OPENAB_HOST_MEMORY_RECLAIM_PERCENT, '80')
+  assert.equal(
+    openabEnv({ ...launch, env, provider: 'codex' }).OPENAB_HOST_MEMORY_RECLAIM_PERCENT,
+    undefined,
+  )
 })
 
 test('a custom terminal credential store does not load personal settings', () => {
@@ -397,3 +415,11 @@ test(
     }
   },
 )
+
+test('Antigravity keeps its token in its own home, not the OS keyring every home shares', () => {
+  const env = (provider: 'antigravity' | 'grok') =>
+    agentCliEnv({ provider, cliPath: '/bin/agy', agentHome: '/home/a', env: {} })
+
+  assert.equal(env('antigravity').AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
+  assert.equal(env('grok').AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined)
+})

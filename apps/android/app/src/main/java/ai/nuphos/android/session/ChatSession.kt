@@ -119,24 +119,21 @@ class ChatSession(
     val canReadAttachments get() = hasAiAccess
     var downloads by mutableStateOf<List<ai.nuphos.android.data.TransferDownloadGroup>>(emptyList())
         private set
-    var downloadsError by mutableStateOf<String?>(null)
-        private set
     var timelineEvents by mutableStateOf<List<AgentConversationDetail.TimelineEvent>>(emptyList())
         private set
     /** What each answered question still waits for, by request id, already phrased by the backend. */
     var waitingAnswers by mutableStateOf<Map<String, String>>(emptyMap())
         private set
-    val canReadDownloads get() = hasAiAccess && loaded && loadError == null && isOwner
+    val canReadDownloads get() = hasAiAccess && loaded && loadError == null
     suspend fun refreshDownloads() {
-        if (!canReadDownloads) { downloads = emptyList(); downloadsError = null; return }
+        if (!canReadDownloads) { downloads = emptyList(); return }
         val generation = detailLoadGeneration
         try {
             val result = ai.nuphos.android.data.TransferDownloads.list(token, teamId, sessionId)
-            if (canReadDownloads && generation == detailLoadGeneration) { downloads = result; downloadsError = null }
+            if (canReadDownloads && generation == detailLoadGeneration) downloads = result
         } catch (error: CancellationException) { throw error }
-        catch (_: Exception) {
-            if (canReadDownloads && generation == detailLoadGeneration) downloadsError = Words(R.string.convtext_downloads_refresh_failed)
-        }
+        // A failed read keeps the last list, as iOS does. The next pull or poll reads again.
+        catch (_: Exception) {}
     }
 
     suspend fun transferGroup(groupId: String): ai.nuphos.android.data.TransferDownloadGroup {
@@ -558,8 +555,7 @@ class ChatSession(
         return reply.parts.filterIsInstance<ChatPart.Text>().joinToString("") { it.text }
     }
     /** A chat posts through its own route; this session never sends to `/agent/chat` for it. */
-    var isChannel by mutableStateOf(false)
-        private set
+    private var isChannel by mutableStateOf(false)
     var isBot by mutableStateOf(false)
         private set
     /** The conversation is known to exist from its list row, though its own read has not landed. */
@@ -715,6 +711,10 @@ class ChatSession(
         blockedError = null
         return rejected
     }
+
+    /** Whether a queued message can still be taken back: the first one may already be on its way into the turn. */
+    fun canTakeQueued(index: Int) = permissions.writable && index in queued.indices &&
+        !(index == 0 && (steeringPending || steeringUnconfirmed))
 
     fun removeQueued(index: Int) {
         if (!permissions.writable || (index == 0 && (steeringPending || steeringUnconfirmed))) return
@@ -1051,7 +1051,7 @@ class ChatSession(
         timelineEvents = detail.timelineEvents
         waitingAnswers = detail.waitingAnswers.associate { it.requestId to it.note }
         isOwner = detail.isOwner ?: false
-        if (!isOwner) { downloads = emptyList(); downloadsError = null }
+        if (!isOwner) downloads = emptyList()
         manages = detail.canManage ?: isOwner
         archives = detail.canArchive ?: manages
         hasActiveRun = detail.activeRun != null
@@ -1769,7 +1769,6 @@ class ChatSession(
         currentLocalSender = { null }
         deactivateQueue()
         downloads = emptyList()
-        downloadsError = null
         timelineEvents = emptyList()
         waitingAnswers = emptyMap()
         modelScopeActive = false

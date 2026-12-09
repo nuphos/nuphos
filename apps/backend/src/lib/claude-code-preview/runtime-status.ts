@@ -110,7 +110,7 @@ export type PreviewRuntimeStatus = {
   apiKey?: true
   /** When a sign-in that lapses on its own (a one-year token) does; absent for one that refreshes. */
   credentialExpiresAt?: string
-  /** The runtime's owner revoked this team's pairing; only a new pairing code restores it. */
+  /** The runtime's owner revoked this team's connection; the runtime has to be joined again as a computer. */
   credentialRevoked?: boolean
 }
 

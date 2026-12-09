@@ -9,7 +9,6 @@ import { migrationChannels } from './channels-team-migration'
 
 import type {
   AgentProvider,
-  PairExternalRuntimeInput,
   RegisterExternalRuntimeInput,
   RuntimeQuotaHistoryRange,
   UpdateRuntimeInput,
@@ -54,8 +53,6 @@ export const teamChannels = {
     teamId: string,
     input: RegisterExternalRuntimeInput,
   ) => atlas.registerExternalRuntime(teamId, input),
-  'atlas:pairExternalRuntime': (_e: unknown, teamId: string, input: PairExternalRuntimeInput) =>
-    atlas.pairExternalRuntime(teamId, input),
   'atlas:updateRuntimeInstance': (
     _e: unknown,
     teamId: string,

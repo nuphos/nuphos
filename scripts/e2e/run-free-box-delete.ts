@@ -11,6 +11,8 @@ import { instaboxKill, instaboxMachines } from './instabox-stub.ts'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
+import type { Stack } from './stack.ts'
+
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const DAY_MS = 86_400_000
 /** Whoever made the Boxes; no account needs to exist for the sweep. */
@@ -99,6 +101,58 @@ function remaining(mongoUri: string, deviceIds: string[]): string[] {
   ) as string[]
 }
 
+/** The device ids the cleanup recorded on the team, as GET /teams would hand them to a client. */
+function recorded(mongoUri: string, teamId: string): string[] {
+  const script = `
+    import { MongoClient, ObjectId } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const team = await client.db('nuphos_e2e').collection('teams')
+      .findOne({ _id: new ObjectId(process.argv[2]) })
+    console.log(JSON.stringify((team?.freeBoxesDeleted ?? []).map((box) => box.deviceId)))
+    await client.close()`
+
+  return JSON.parse(
+    execFileSync('bun', ['-e', script, mongoUri, teamId], {
+      cwd: BACKEND_DIR,
+      encoding: 'utf8',
+      timeout: 10_000,
+    }),
+  ) as string[]
+}
+
+/** Makes the stack's signed-in user a member of `teamId`, which GET /teams can only list with an owner and a creation time. */
+function join(mongoUri: string, fromTeam: string, teamId: string) {
+  const script = `
+    import { MongoClient, ObjectId } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const teams = client.db('nuphos_e2e').collection('teams')
+    const { members, ownerID, createdAt } = await teams.findOne({ _id: new ObjectId(process.argv[2]) })
+    await teams.updateOne({ _id: new ObjectId(process.argv[3]) }, { $set: { members, ownerID, createdAt } })
+    await client.close()`
+
+  execFileSync('bun', ['-e', script, mongoUri, fromTeam, teamId], {
+    cwd: BACKEND_DIR,
+    timeout: 10_000,
+  })
+}
+
+/** The device ids a member sees on a team over GET /teams. */
+async function listed(stack: Stack, teamId: string): Promise<string[]> {
+  const response = await fetch(`${stack.apiUrl}/teams`, {
+    headers: { authorization: `Bearer ${stack.token}` },
+  })
+
+  must(response.ok, `GET /teams to answer, got ${String(response.status)}`)
+  const { teams } = (await response.json()) as {
+    teams: { id: string; freeBoxesDeleted?: { deviceId: string }[] }[]
+  }
+  const team = teams.find(({ id }) => id === teamId)
+
+  must(team !== undefined, 'the member to see the team in GET /teams')
+
+  return (team.freeBoxesDeleted ?? []).map(({ deviceId }) => deviceId)
+}
+
 /** Ends the team's start, as the resume finishing does. */
 function release(mongoUri: string, teamId: string) {
   const script = `
@@ -124,7 +178,8 @@ try {
 
   // One Box per team: the unused one goes; the rest are kept for the reason each is named after.
   const team = () => randomBytes(12).toString('hex')
-  const unused = freeBox(stack.mongoUri, team(), 8, [[8, 0]])
+  const unusedTeam = team()
+  const unused = freeBox(stack.mongoUri, unusedTeam, 8, [[8, 0]])
   const ranRecently = freeBox(stack.mongoUri, team(), 8, [
     [3, 2],
     [2.9, 0],
@@ -137,6 +192,9 @@ try {
   // Older, so the sweep reaches it first; its team is resuming a Box the sweep read as unused.
   const resumingTeam = team()
   const resuming = freeBox(stack.mongoUri, resumingTeam, 9, [[9, 0]], { leased: true })
+
+  join(stack.mongoUri, stack.teamId, unusedTeam)
+  join(stack.mongoUri, stack.teamId, resumingTeam)
 
   // The sweep runs each minute; without Redis every replica's claim succeeds. The stub first
   // refuses kills, as instabox does with an expired key (#3733).
@@ -187,6 +245,26 @@ try {
   must(
     ![...instaboxMachines.values()].some((machine) => machine.metadata?.deviceId === unused),
     'the machine of the unused Box to be gone',
+  )
+
+  // The team keeps which Box went, so a Task on it can say why it is gone (#6269).
+  await until(
+    'the team to record the deleted Box',
+    async () => recorded(stack.mongoUri, unusedTeam).includes(unused),
+    60_000,
+  )
+  must(
+    recorded(stack.mongoUri, resumingTeam).length === 0,
+    'the team whose Box is kept to record nothing',
+  )
+  // What a Desktop reads: a member of each team over HTTP.
+  must(
+    (await listed(stack, unusedTeam)).includes(unused),
+    'GET /teams to list the deleted Box for a member of the unused team',
+  )
+  must(
+    (await listed(stack, resumingTeam)).length === 0,
+    'GET /teams to list no deleted Box for a member of the kept team',
   )
 
   release(stack.mongoUri, resumingTeam)

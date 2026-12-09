@@ -48,7 +48,6 @@
     <string name="profile_accounts_sign_out_confirm">要登出這個帳號嗎？</string>
     <string name="profile_accounts_sign_in_again">重新登入</string>
     <string name="profile_accounts_active">目前使用的帳號</string>
-    <string name="profile_workspace_back">返回帳號</string>
     <string name="profile_workspace">團隊</string>
     <string name="profile_workspace_none">沒有可用的團隊</string>
     <string name="profile_workspace_current">目前的團隊</string>

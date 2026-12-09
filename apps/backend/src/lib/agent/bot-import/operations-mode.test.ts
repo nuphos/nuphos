@@ -26,7 +26,7 @@ useAgentDb({
         ? { sessionId, userId: 'alice', teamId: TEAM, kind: 'channel' }
         : undefined,
     ),
-  updateBotSelf: () => Promise.resolve(true),
+  updateBotSelf: () => Promise.resolve({}),
   upsertConversationShell: (shell) => {
     created.add(shell.sessionId)
 

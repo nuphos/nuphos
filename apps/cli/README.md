@@ -81,7 +81,7 @@ nuphos agents NAME --login                   # sign an existing runtime in
 nuphos bots                                  # list your Bots in the team
 nuphos bots NAME --create [--avatar A]       # create a Bot; it runs with Full Access
 nuphos bots NAME --create --agent RUNTIME    # ... on a chosen runtime
-nuphos bots NAME --token                     # a token a script reads and posts with as NAME, in its channels only
+nuphos bots NAME --token                     # a token that is NAME in its channels and its Tasks over MCP, until NAME is archived
 nuphos model                                 # list the runtime's models
 nuphos model [VALUE] [--effort E] --session ID
 nuphos stop --session ID
@@ -243,22 +243,22 @@ and where the token is. `NUPHOS_API_URL` and `NUPHOS_TEAM` override the endpoint
 
 In the composer:
 
-| Key                    | Action                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| `enter`                | send                                                                                                    |
-| `alt+enter` / `ctrl+j` | new line                                                                                                |
-| `esc`                  | stop the reply, or back to the latest                                                                   |
-| `↑` / `↓`, mouse wheel | scroll the conversation                                                                                 |
-| `pgup` / `pgdn`        | scroll a page                                                                                           |
-| `ctrl+\`               | agents: switch to another agent                                                                         |
-| `y` / `n`              | answer a command waiting for approval                                                                   |
-| `/model`               | model and reasoning effort                                                                              |
-| `/full-access`         | switch Full Access: allow the agent's actions without asking; new agents start in the last pick         |
-| `/agents`              | the runtimes this team runs on: choose one, add a Nuphos-managed or self-hosted one, `l` to sign one in |
-| `/team`                | switch team                                                                                             |
-| `/new`, `/resume`      | start or continue an agent                                                                              |
-| `/archive`             | archive this agent, start a new one                                                                     |
-| `/logout`, `/quit`     | sign out, exit                                                                                          |
+| Key                    | Action                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `enter`                | send                                                                                            |
+| `alt+enter` / `ctrl+j` | new line                                                                                        |
+| `esc`                  | stop the reply, or back to the latest                                                           |
+| `↑` / `↓`, mouse wheel | scroll the conversation                                                                         |
+| `pgup` / `pgdn`        | scroll a page                                                                                   |
+| `ctrl+\`               | agents: switch to another agent                                                                 |
+| `y` / `n`              | answer a command waiting for approval                                                           |
+| `/model`               | model and reasoning effort                                                                      |
+| `/full-access`         | switch Full Access: allow the agent's actions without asking; new agents start in the last pick |
+| `/agents`              | the runtimes this team runs on: choose one, `l` to sign one in                                  |
+| `/team`                | switch team                                                                                     |
+| `/new`, `/resume`      | start or continue an agent                                                                      |
+| `/archive`             | archive this agent, start a new one                                                             |
+| `/logout`, `/quit`     | sign out, exit                                                                                  |
 
 The wheel scrolls through the terminal's alternate scroll mode, so the mouse is
 left alone and selecting text to copy works as usual. Scrolled up, the view
@@ -329,3 +329,16 @@ release, read the session, install a second signed release at the same path with
 Keychain authorization. This requires two signed releases and a macOS login session;
 a Linux CI run cannot establish that behavior. Raw binaries cannot carry a stapled
 notarization ticket; macOS retrieves the ticket online.
+
+### Reclaim idle Claude workers on Linux
+
+Set `NUPHOS_CLAUDE_MEMORY_RECLAIM_PERCENT` in the computer agent service environment
+to an integer from 1 to 99 (for example, `80`). Restart the service to apply it.
+Every five seconds each Claude runtime checks the host's available memory.
+Above the configured usage percentage it suspends at most its oldest idle,
+resumable worker. The next prompt loads the conversation again. The regular
+one-hour idle timeout still applies, and pressure reclamation is off by default.
+
+The threshold uses Linux host-wide `MemAvailable`. A container or service with its
+own memory limit can exhaust that allowance before the host crosses the threshold.
+Use this setting for host pressure only.

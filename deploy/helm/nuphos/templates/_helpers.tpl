@@ -39,6 +39,3 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- required "storage.url is required" .Values.storage.url | trimSuffix "/" -}}
 {{- end -}}
 
-{{- define "nuphos.runtimeUrl" -}}
-{{- required "runtime.url is required when runtime.enabled" .Values.runtime.url | trimSuffix "/" -}}
-{{- end -}}

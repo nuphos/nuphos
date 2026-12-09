@@ -19,19 +19,17 @@
     <string name="shell_link_retry">このエージェントを開けませんでした。もう一度リンクをお試しください。</string>
     <string name="shell_link_offline">このエージェントを開けませんでした。接続を確認して、もう一度リンクをお試しください。</string>
     <string name="shell_server_settings">サーバー設定</string>
-    <string name="shell_server_cloud_settings">Nuphos Cloud · サーバー設定</string>
-    <string name="shell_server_custom_settings">%1$s · サーバー設定</string>
     <string name="shell_server_body">Nuphos Cloud を使うか、セルフホストのバックエンドの HTTPS アドレスを入力してください。</string>
     <string name="shell_server_address">サーバーアドレス</string>
     <string name="shell_use_nuphos_cloud">Nuphos Cloud を使用</string>
     <string name="shell_server_save_failed">サーバーを保存できませんでした。もう一度お試しください。</string>
     <string name="shell_retry_sign_in_options">サインイン方法を再読み込み</string>
     <string name="shell_or">または</string>
+    <string name="shell_continue_with_apple">Apple で続ける</string>
     <string name="shell_continue_with">%1$s で続行</string>
     <string name="shell_two_factor_title">二要素認証</string>
     <string name="shell_two_factor_body">認証アプリに表示されている 6 桁のコードを入力してください。</string>
     <string name="shell_sign_in_expired">このサインインは期限切れです。再度サインインしてください。</string>
-    <string name="shell_back_to_sign_in">サインインに戻る</string>
     <string name="shell_email_invalid">有効なメールアドレスを入力してください。</string>
     <string name="shell_email_too_many_codes">コードのリクエストが多すぎます。しばらく待ってから再度お試しください。</string>
     <string name="shell_email_send_failed">コードを送信できませんでした。接続を確認して、もう一度お試しください。</string>
@@ -50,8 +48,8 @@
     <string name="shell_email_address">メールアドレス</string>
     <string name="shell_password">パスワード</string>
     <string name="shell_request_code_in">%1$d 秒後に別のコードをリクエストできます。</string>
-    <string name="shell_use_email_code">メールのコードを使用する</string>
-    <string name="shell_use_password">パスワードを使用する</string>
+    <string name="shell_use_email_code">メールのコードを使う</string>
+    <string name="shell_use_password">パスワードを使う</string>
     <string name="shell_email_code_field">6 桁のメールコード</string>
     <string name="shell_auth_cleanup_failed">保存済みの下書きを削除できませんでした。ストレージを確認してから、もう一度お試しください。</string>
     <string name="shell_auth_signed_out_cleanup_failed">サインアウトしましたが、保存済みの下書きを削除できませんでした。アプリを閉じる前にストレージを確認してください。</string>
@@ -63,7 +61,7 @@
     <string name="shell_auth_photo_failed">写真を更新できませんでした。</string>
     <string name="shell_auth_username_taken">このユーザー名はすでに使われています。別のユーザー名を選んでください。</string>
     <string name="shell_auth_profile_failed">プロフィールを保存できませんでした。</string>
-    <string name="shell_auth_unreachable">Nuphos に接続できませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="shell_auth_unreachable">Nuphos に接続できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="shell_auth_account_expired">このアカウントのセッションの有効期限が切れました。もう一度サインインしてください。</string>
     <string name="shell_auth_window_failed">サインイン画面を開けませんでした。もう一度お試しください。</string>
     <string name="shell_auth_secure_incomplete">安全なサインインが完了しませんでした。接続を確認して、もう一度お試しください。</string>
@@ -109,7 +107,7 @@
     <string name="shell_watch_refresh_failed">監視の状態を更新できませんでした。もう一度お試しください。</string>
     <string name="shell_watch_saved_refresh_failed">監視の変更は保存されましたが、状態を更新できませんでした。更新して、もう一度お試しください。</string>
     <string name="shell_watch_update_failed">監視の状態を変更できませんでした。更新して、もう一度お試しください。</string>
-    <string name="shell_session_expired">セッションの有効期限が切れました。再度サインインしてください。</string>
+    <string name="shell_session_expired">セッションの有効期限が切れました。もう一度サインインしてください。</string>
     <string name="shell_unlink_forbidden">このタスクは利用できないか、リンクを解除する権限がなくなりました。</string>
     <string name="shell_unlink_failed">エージェントのリンクを解除できませんでした。もう一度お試しください。</string>
     <string name="shell_task_list_interrupted">タスク一覧の更新が中断されました。もう一度お試しください。</string>
@@ -160,4 +158,8 @@
     <string name="shell_inbox_unsnooze">スヌーズを解除</string>
     <string name="desktop_fit_window">最前面のウインドウに合わせる</string>
     <string name="desktop_show_whole">デスクトップ全体を表示</string>
+    <string name="shell_use_passkey">パスキーを使う</string>
+    <string name="shell_use_recovery_code">リカバリーコードを使う</string>
+    <string name="shell_use_authenticator">認証アプリを使う</string>
+    <string name="shell_verifying">確認中…</string>
 </resources>

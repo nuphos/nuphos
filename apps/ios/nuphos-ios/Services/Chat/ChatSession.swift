@@ -249,9 +249,9 @@ final class ChatSession {
 
     var isNew: Bool { messages.isEmpty && loaded }
 
-    /// Re-reads the files the agent sent. The list is owner-only, as on the desktop.
+    /// Re-reads the files the agent sent. Anyone who can read the conversation can list them.
     func refreshDownloads() async {
-        guard isOwner, messages.contains(where: { $0.role == .assistant }) else { return }
+        guard messages.contains(where: { $0.role == .assistant }) else { return }
         struct List: Decodable { let groups: [TransferDownloadGroup] }
         guard let list: List = try? await WorkspaceAPI.request(transferPath + "/downloads", token: token) else { return }
         downloads = list.groups.filter { $0.expiresAt > .now && !$0.readyFiles.isEmpty }

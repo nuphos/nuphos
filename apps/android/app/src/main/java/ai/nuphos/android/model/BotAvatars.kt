@@ -19,6 +19,9 @@ object BotAvatars {
     /** A named face this build ships, or null for one it doesn't. */
     fun named(avatar: String): String? = "$avatar.svg".takeIf { it in files }
 
+    /** `05-rembrandt.svg` as a person should read it: "Rembrandt". */
+    fun label(file: String) = file.removeSuffix(".svg").substringAfter('-').replace('-', ' ').replaceFirstChar { it.uppercase() }
+
     fun file(id: String): String {
         var hash = 2166136261u
         var i = 0

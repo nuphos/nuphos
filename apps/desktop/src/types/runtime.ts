@@ -119,22 +119,6 @@ export type RegisterExternalRuntimeInput = {
  *  identify itself. */
 export type ExternalRuntimeProviderProbe = { provider: RuntimeInstance['provider'] | null }
 
-/** Exchanges a pairing code from the agent's console for this team's own key.
- *  `replaceRuntimeId` rotates an existing connection to the same agent in place. */
-export type PairExternalRuntimeInput = {
-  url: string
-  code: string
-  label?: string
-  replaceRuntimeId?: string
-}
-
-export type PairedExternalRuntime = {
-  id: string
-  label?: string
-  provider: RuntimeInstance['provider']
-  replaced: boolean
-}
-
 export type UpdateRuntimeInput = {
   label?: string
   status?: RuntimeInstance['status']

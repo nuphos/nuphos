@@ -49,7 +49,6 @@ export async function runCursorLogin({
       TERM: 'dumb',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
-    detached: process.platform !== 'win32',
   })
   let output = ''
   let announced = false
@@ -64,13 +63,7 @@ export async function runCursorLogin({
   }
   child.stdout.on('data', collect)
   child.stderr.on('data', collect)
-  const stop = () => {
-    try {
-      if (child.pid) process.kill(-child.pid, 'SIGKILL')
-    } catch {
-      /* Already gone. */
-    }
-  }
+  const stop = () => child.kill('SIGKILL')
   const code = await new Promise((resolve) => {
     const timeout = setTimeout(stop, 15 * 60_000)
     signal?.addEventListener('abort', stop, { once: true })

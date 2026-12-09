@@ -163,10 +163,14 @@ test('deleting from an empty or missing home succeeds, and so does doing it agai
   assert.equal(existsSync(path.join(root, 'missing')), false)
 })
 
-test('Antigravity is refused: its sign-in is the shared OS keyring', (t) => {
-  const { root } = home(t, {})
+test('Antigravity loses its token file; its conversations stay', (t) => {
+  const { root, left } = home(t, {
+    '.gemini/antigravity-cli/antigravity-oauth-token': 'token',
+    '.gemini/antigravity-cli/conversation_summaries.db': 'chat',
+  })
 
-  assert.throws(() => deleteAgentCredentials('antigravity', root), /Antigravity CLI/u)
+  deleteAgentCredentials('antigravity', root)
+  assert.deepEqual(left(), ['.gemini/antigravity-cli/conversation_summaries.db'])
 })
 
 test('a default Codex also loses the owner login its home links to', (t) => {

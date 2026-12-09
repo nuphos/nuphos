@@ -264,7 +264,8 @@ class RuntimeControlFixtureDeviceTest {
     @Test fun readOnlyNativeStatusRemainsVisibleWithoutActions() {
         render(snapshot(reply = true, steer = true, cancel = true), readOnly = true)
         compose.onNodeWithText("Running fixture").assertIsDisplayed()
-        compose.onNodeWithText("Read-only task").assertIsDisplayed()
+        // As on iOS, no line above the composer says so: a read-only conversation only stops taking messages.
+        compose.onNodeWithText("Read-only task").assertDoesNotExist()
         // Read-only conversations disable drafting entirely (checkpoint behavior), so nothing can be typed or sent.
         // Nothing can be queued here, so nothing says it can.
         compose.onNodeWithContentDescription("Ask Nuphos anything").assertIsNotEnabled()
@@ -366,9 +367,13 @@ class RuntimeControlFixtureDeviceTest {
         Assert.assertEquals(listOf("first", "next", "tail"), session.queued)
         compose.onNodeWithText("first").assertIsDisplayed()
         compose.onNodeWithText("next").assertIsDisplayed()
-        compose.onAllNodesWithText("×")[0].performClick()
+        // The message already on its way holds still: it can be neither taken back nor edited.
+        compose.onNodeWithTag("queued-remove:local.0").assertIsNotEnabled().performClick()
+        compose.onNodeWithTag("queued-edit:local.0").assertIsNotEnabled()
         Assert.assertEquals(listOf("first", "next", "tail"), session.queued)
-        compose.onAllNodesWithText("×")[2].performClick()
+        compose.onAllNodesWithContentDescription("Take back").assertCountEquals(3)
+        // On a short screen with the keyboard up the third row may be below the fold of the queue.
+        compose.onNodeWithTag("queued-remove:local.2").performScrollTo().assertIsEnabled().performClick()
         compose.onNodeWithText("tail").assertDoesNotExist()
         Assert.assertEquals(listOf("first", "next"), session.queued)
         Assert.assertEquals(listOf("first"), calls.toList())

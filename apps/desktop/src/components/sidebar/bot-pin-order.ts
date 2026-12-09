@@ -52,7 +52,7 @@ export function previewPinOrder<T extends { key: string }>(
   return rest
 }
 
-/** What a pin shows on its face: its newest message, a dot or error mark, or nothing. */
+/** What a pin shows on its face: its newest message, an error mark, or nothing. */
 export type PinFace = 'bubble' | 'mark' | undefined
 
 // Room above a pin's face for its bubble, and the gap between pins.
@@ -60,7 +60,7 @@ export const LANE = 18
 export const GAP = 4
 
 /**
- * A pin without an error mark speaks in place of the dot: the typing dots while
+ * A pin without an error mark speaks instead of wearing a dot: the typing dots while
  * its chat types, as its row would, else its newest unread message unless it is the viewer's own.
  */
 export const bubbled = (bot?: Item) =>

@@ -29,3 +29,17 @@ test('an effort choice with an empty value is left out, not the whole model list
   expect(parsed.agents.dsh?.models?.models).toEqual([{ id, name: 'Kimi K3' }])
   expect(parsed.agents.dsh?.models?.controls[id]?.effort).toEqual([{ value: 'max', name: 'Max' }])
 })
+
+test.each([201, 417, 500])('a catalog of %d models is kept whole', (count) => {
+  const models = Array.from({ length: count }, (_, i) => ({ id: `m${i}`, name: `Model ${i}` }))
+  const parsed = localRuntimeStatusSchema.parse({
+    agents: {
+      pi: {
+        cli: { installed: true, loggedIn: true },
+        models: { models, defaultModel: 'm0', controls: {} },
+      },
+    },
+  })
+
+  expect(parsed.agents.pi?.models?.models).toHaveLength(count)
+})

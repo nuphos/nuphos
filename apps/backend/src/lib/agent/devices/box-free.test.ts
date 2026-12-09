@@ -173,9 +173,11 @@ describe('free Box sweep', () => {
 function deleteDeps(over: Partial<FreeDeleteDeps> = {}) {
   const deleted: string[] = []
   const windows: [string, number, number][] = []
+  const recorded: [string, string, number][] = []
 
   return {
     deleted,
+    recorded,
     windows,
     deps: {
       created: () =>
@@ -202,6 +204,11 @@ function deleteDeps(over: Partial<FreeDeleteDeps> = {}) {
 
         return Promise.resolve()
       },
+      record: (teamId: string, deviceId: string, at: Date) => {
+        recorded.push([teamId, deviceId, at.getTime()])
+
+        return Promise.resolve()
+      },
       ...over,
     } satisfies FreeDeleteDeps,
   }
@@ -217,10 +224,12 @@ describe('free Box deletion', () => {
   })
 
   test('deletes only a free Box that has not run in the window and is not running', async () => {
-    const { deps: d, deleted, windows } = deleteDeps()
+    const { deps: d, deleted, recorded, windows } = deleteDeps()
 
     await deleteUnstartedFreeBoxes(now, d)
     expect(deleted).toEqual(['unused-box'])
+    // The team keeps which Box went and when, for the Tasks that were on it.
+    expect(recorded).toEqual([['unused', 'unused-box', now]])
     expect(events).toEqual(['agent.box.free_deleted'])
     // The unused team is read again under its start lease.
     expect(windows).toEqual([
