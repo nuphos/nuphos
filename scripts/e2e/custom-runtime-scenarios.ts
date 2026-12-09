@@ -93,9 +93,9 @@ export const customRuntimeScenarios: Scenario[] = [
       // Clearing the program leaves the computer's custom agent listed, so forget it too.
       await page.evaluate(async (teamId) => {
         const { deviceId } = await window.api.localRuntimeRefresh()
+
         await window.api.boxRemoveAgent(deviceId, teamId, 'custom')
       }, stack.teamId)
-
       await until('the custom runtime to be gone', () =>
         page.evaluate(
           async (teamId) =>
