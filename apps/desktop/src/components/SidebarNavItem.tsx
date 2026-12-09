@@ -207,12 +207,7 @@ export function SidebarNavItem({
       aria-labelledby={
         hoverActions == null
           ? undefined
-          : [
-              `${id}-label`,
-              dot && `${id}-dot`,
-              note != null && `${id}-note`,
-              `${id}-trailing`,
-            ]
+          : [`${id}-label`, dot && `${id}-dot`, note != null && `${id}-note`, `${id}-trailing`]
               .filter(Boolean)
               .join(' ')
       }
