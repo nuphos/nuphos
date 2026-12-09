@@ -159,42 +159,46 @@ struct RuntimesPage: View {
                         BoxStateRow(device: device, state: state)
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                     }
-                    // The backend names it only for a computer the viewer may open; it needs no runtime.
-                    if let runtimeId = box.device?.desktopRuntimeId, let team = store.selectedTeam {
-                        Button {
-                            desktop = .computer(teamId: team.id, runtimeId: runtimeId, token: store.token)
-                        } label: {
-                            Label { Text("Open computer desktop") } icon: { LucideIcon("monitor") }
-                                .font(.system(size: 15)).foregroundStyle(Theme.heading)
-                        }
-                        .accessibilityIdentifier("desktop-\(box.id)")
-                        .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                    }
-                    ForEach(box.agents) { runtime in
-                        NavigationLink {
-                            RuntimeDestination(runtime: runtime).environment(store)
-                        } label: {
-                            SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: false)
-                        }
-                        .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                    }
-                    // Adding a runtime configures the computer, so it is for its managers,
-                    // exactly as Desktop's + is (canAddRuntime).
-                    if let device = box.device, device.canAddRuntime {
-                        Button {
-                            adding = .init(device: device, existing: box.agents)
-                        } label: {
-                            Label { Text("New runtime") } icon: { LucideIcon("plus") }
-                                .font(.system(size: 15)).foregroundStyle(Theme.heading)
-                        }
-                        .accessibilityIdentifier("new-runtime-\(box.id)")
-                        .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                    } else if box.agents.isEmpty, let device = box.device, device.box == nil {
-                        Text(device.access == "use"
-                            ? "No runtime yet. Ask its owner to add one."
-                            : "No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    // This iPhone's runtimes, and their sign-in, come after Use this iPhone: until it is
+                    // on and online they could not answer, so they stay out of sight.
+                    if !waitsForThisIPhone(box) {
+                        // The backend names it only for a computer the viewer may open; it needs no runtime.
+                        if let runtimeId = box.device?.desktopRuntimeId, let team = store.selectedTeam {
+                            Button {
+                                desktop = .computer(teamId: team.id, runtimeId: runtimeId, token: store.token)
+                            } label: {
+                                Label { Text("Open computer desktop") } icon: { LucideIcon("monitor") }
+                                    .font(.system(size: 15)).foregroundStyle(Theme.heading)
+                            }
+                            .accessibilityIdentifier("desktop-\(box.id)")
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        }
+                        ForEach(box.agents) { runtime in
+                            NavigationLink {
+                                RuntimeDestination(runtime: runtime).environment(store)
+                            } label: {
+                                SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: false)
+                            }
+                            .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        }
+                        // Adding a runtime configures the computer, so it is for its managers,
+                        // exactly as Desktop's + is (canAddRuntime).
+                        if let device = box.device, device.canAddRuntime {
+                            Button {
+                                adding = .init(device: device, existing: box.agents)
+                            } label: {
+                                Label { Text("New runtime") } icon: { LucideIcon("plus") }
+                                    .font(.system(size: 15)).foregroundStyle(Theme.heading)
+                            }
+                            .accessibilityIdentifier("new-runtime-\(box.id)")
+                            .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        } else if box.agents.isEmpty, let device = box.device, device.box == nil {
+                            Text(device.access == "use"
+                                ? "No runtime yet. Ask its owner to add one."
+                                : "No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
+                                .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                                .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                        }
                     }
                     if let device = box.device, NewBox.deletable(isBox: device.box != nil, access: device.access) {
                         Button(role: .destructive) { deleting = device } label: {
@@ -230,6 +234,15 @@ struct RuntimesPage: View {
         return boxes.first { $0.device?.deviceId == deviceId }
         #else
         nil
+        #endif
+    }
+
+    /// This iPhone's computer while it is not running here: only Use this iPhone leads on from it.
+    private func waitsForThisIPhone(_ box: SelectorBox) -> Bool {
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        box.id == thisIPhoneBox?.id && !ThisIPhone.shared.online
+        #else
+        false
         #endif
     }
 
