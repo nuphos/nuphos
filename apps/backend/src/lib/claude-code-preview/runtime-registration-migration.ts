@@ -1,3 +1,4 @@
+import { updateConversationSettings } from '@/lib/agent/db/settings-history'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { logEvent } from '@/lib/observability'
 import { teamRuntimeFallbacks } from '@/models'
@@ -22,10 +23,21 @@ export async function removeRegisteredRuntimes(): Promise<void> {
   const ids = registered.map((runtime) => runtime._id)
   const urls = registered.map((runtime) => runtime.url)
 
-  await agentConversations().updateMany(
-    { $or: [{ runtimeId: { $in: ids } }, { 'claudeCodePreview.runtimeUrl': { $in: urls } }] },
-    { $unset: { runtimeId: '', runtimeLabel: '', agentRuntime: '', claudeCodePreview: '' } },
-  )
+  const pinned = await agentConversations()
+    .find(
+      { $or: [{ runtimeId: { $in: ids } }, { 'claudeCodePreview.runtimeUrl': { $in: urls } }] },
+      { projection: { sessionId: 1 } },
+    )
+    .toArray()
+
+  // The one writer of a conversation's agent settings, so each move is recorded.
+  for (const { sessionId } of pinned) {
+    await updateConversationSettings(
+      { sessionId },
+      { $unset: { runtimeId: '', runtimeLabel: '', agentRuntime: '', claudeCodePreview: '' } },
+      { actorId: 'system', via: 'runtime_fallback', reason: 'offline' },
+    )
+  }
   await teamRuntimeFallbacks().deleteMany({
     $or: [{ runtimeId: { $in: ids } }, { fallbackRuntimeId: { $in: ids } }],
   })
