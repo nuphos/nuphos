@@ -13,7 +13,10 @@ import { listPendingUserMessages } from '@/lib/agent/pending-queue'
 import { queuedRefusal, refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError, errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAgentTranscript } from '@/lib/test/doubles/agent-transcript'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
+import { useChatPreviewTurn } from '@/lib/test/doubles/chat-preview-turn'
+import { useClaudeCodePreviewRuntime } from '@/lib/test/doubles/claude-code-preview-runtime'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
@@ -53,6 +56,9 @@ const installAgentDb = useAgentDb({
     stamped.push(runtimeId)
   },
 })
+const installAgentTranscript = useAgentTranscript({})
+const installPreviewTurn = useChatPreviewTurn({})
+const installPreviewRuntime = useClaudeCodePreviewRuntime({})
 
 useBoxWake({
   wakeOfflineBox: async (runtimeId) => {
@@ -567,10 +573,73 @@ test('a message id that could match another message is refused', async () => {
 
 test('a refused start of a queued message tells the client it waits, not that it was refused', () => {
   const refused = refusal('Responding…')
+  const queued = queuedRefusal(refused, true) as Error
 
-  expect(queuedRefusal(refused, true)).toMatchObject({ code: 'message_queued' })
+  expect(queued).toMatchObject({ code: 'message_queued', cause: refused })
   // Nothing was queued: the refusal stands, so the client knows to send again.
   expect(queuedRefusal(refused, false)).toBe(refused)
+})
+
+test('a retried queued turn mints a fresh stream id instead of reusing the burned stream', async () => {
+  const seenStreams: string[] = []
+  let released = 0
+
+  installAgentDb({
+    agentMessages: () => ({ findOne: () => Promise.resolve(null) }),
+    getConversationWithMessages: async () => ({ conversation, messages: [] }),
+  })
+  installAgentTranscript({
+    persistAcceptedConversationTurn: async () => ({ isNew: false }),
+  })
+  installPreviewRuntime({
+    resolveConversationChatRuntime: async () => ({
+      runtime: 'claude-code',
+      endpoint: { url: 'ws://openab.local/acp', authKey: 'k' },
+    }),
+  })
+  installPreviewTurn({
+    runClaudeCodePreviewChatTurn: async (args) => {
+      seenStreams.push(args.run.streamId)
+    },
+  })
+
+  try {
+    const firstInput = message('queued-fresh')
+    const freshItem = {
+      ...buildPendingUserMessage({ renderedText: 'first', source: 'app' }),
+      id: firstInput.id,
+      chat: { streamId: 'stream-initial', message: firstInput, locale: 'en', localTools: true },
+    }
+
+    await launchQueuedChatTurn(conversation, freshItem, () => {
+      released++
+    })
+
+    const retryInput = message('queued-retry')
+    const retryItem = {
+      ...buildPendingUserMessage({ renderedText: 'retry', source: 'app' }),
+      id: retryInput.id,
+      attempts: 1,
+      chat: { streamId: 'stream-burned', message: retryInput, locale: 'en', localTools: true },
+    }
+
+    await launchQueuedChatTurn(conversation, retryItem, () => {
+      released++
+    })
+
+    for (let i = 0; i < 50 && seenStreams.length < 2; i++) await Bun.sleep(2)
+    expect(seenStreams).toHaveLength(2)
+    expect(seenStreams[0]).toBe('stream-initial')
+    expect(seenStreams[1]).not.toBe('stream-burned')
+    expect(seenStreams[1]).toMatch(/^[0-9a-f-]{36}$/)
+    for (let i = 0; i < 50 && released < 2; i++) await Bun.sleep(2)
+    expect(released).toBe(2)
+  } finally {
+    installAgentDb()
+    installAgentTranscript()
+    installPreviewRuntime()
+    installPreviewTurn()
+  }
 })
 
 test('a persisted input from an explicitly refused attempt still reaches the retry handoff', async () => {

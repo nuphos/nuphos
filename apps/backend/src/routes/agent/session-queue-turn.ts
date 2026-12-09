@@ -220,7 +220,11 @@ export async function launchQueuedChatTurn(
 
     return
   }
-  const body = queuedChatBody(sessionId, teamId, chat)
+  // A previous attempt already wrote a terminal frame (`queued` + `atlas-stream-done`)
+  // into `chat.streamId` on whichever pod ran it and in the shared Redis stream.
+  // Mint a fresh stream id for every retry so resumers never replay the closed attempt.
+  const streamId = retrying ? randomUUID() : chat.streamId
+  const body = queuedChatBody(sessionId, teamId, { ...chat, streamId })
   const slackThread = await findSlackBoundThread(sessionId, conversation.metadata?.source)
   const { messages, mirror } = await buildSlackBoundTurnPlan({
     body,
@@ -241,7 +245,7 @@ export async function launchQueuedChatTurn(
   })
   const chatCtx: InternalChatCtx = {
     requestId,
-    streamId: chat.streamId,
+    streamId,
     userId: actorUserId,
     nuphosToken: signNuphosToken(actorUserId, QUEUED_TOKEN_TTL_SECONDS),
     locale: chat.locale,
@@ -258,18 +262,18 @@ export async function launchQueuedChatTurn(
     userId: actorUserId,
     sessionId,
     teamId,
-    streamId: chat.streamId,
+    streamId,
     route: '/agent/chat',
     method: 'QUEUED',
     chatSpan,
   }
-  const run = createAgentRun(conversation.userId, sessionId, chat.streamId, runTrace)
+  const run = createAgentRun(conversation.userId, sessionId, streamId, runTrace)
 
   logEvent('info', 'agent.chat.queued_turn_start', {
     request_id: requestId,
     user_id: actorUserId,
     session_id: sessionId,
-    stream_id: chat.streamId,
+    stream_id: streamId,
     message_id: item.id,
     waited_ms: Date.now() - Date.parse(item.receivedAt),
   })
