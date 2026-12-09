@@ -10,6 +10,7 @@ import {
   removePendingUserMessage,
 } from '@/lib/agent/pending-messages'
 import { listPendingUserMessages } from '@/lib/agent/pending-queue'
+import { requeueTurnQueue } from '@/lib/agent/session-released'
 import { queuedRefusal, refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError, errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -22,6 +23,12 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { claimAgentRunOrEnqueue } from './claim-or-enqueue'
 import { answeringIds } from './decision-reply'
+import {
+  appendAgentRunDone,
+  appendAgentRunError,
+  appendAgentRunFrame,
+  finishAgentRun,
+} from './run-frames'
 import { agentRuns, createAgentRun, registerAgentRun } from './run-registry'
 import { queuedChatBody } from './session-queue-body'
 import { queueForOfflineComputer } from './session-queue-offline'
@@ -580,61 +587,117 @@ test('a refused start of a queued message tells the client it waits, not that it
   expect(queuedRefusal(refused, false)).toBe(refused)
 })
 
-test('a retried queued turn mints a fresh stream id instead of reusing the burned stream', async () => {
-  const seenStreams: string[] = []
-  let released = 0
+async function settled(predicate: () => boolean) {
+  for (let attempt = 0; attempt < 50 && !predicate(); attempt++) await Bun.sleep(2)
+  expect(predicate()).toBe(true)
+}
 
-  installAgentDb({
-    agentMessages: () => ({ findOne: () => Promise.resolve(null) }),
-    getConversationWithMessages: async () => ({ conversation, messages: [] }),
-  })
-  installAgentTranscript({
-    persistAcceptedConversationTurn: async () => ({ isNew: false }),
-  })
-  installPreviewRuntime({
-    resolveConversationChatRuntime: async () => ({
-      runtime: 'claude-code',
-      endpoint: { url: 'ws://openab.local/acp', authKey: 'k' },
-    }),
-  })
-  installPreviewTurn({
-    runClaudeCodePreviewChatTurn: async (args) => {
-      seenStreams.push(args.run.streamId)
-    },
-  })
+test('a requeued turn avoids attempt 1’s finished stream and keeps queue routes in sync', async () => {
+  const firstInput = message('retry-msg')
+  const secondInput = message('waiting-behind')
+  const burnedStreamId = 'stream-burned'
+  const firstItem = {
+    ...buildPendingUserMessage({ renderedText: 'first', source: 'app' }),
+    id: firstInput.id,
+    actorUserId: OWNER,
+    chat: { streamId: burnedStreamId, message: firstInput, locale: 'en', localTools: true },
+  }
+  const secondItem = {
+    ...buildPendingUserMessage({ renderedText: 'second', source: 'app' }),
+    id: secondInput.id,
+    actorUserId: OWNER,
+    chat: { streamId: 'stream-second', message: secondInput, locale: 'en', localTools: true },
+  }
 
+  // Attempt 1 runs on pod 1 under `stream-burned`, gets refused, and leaves a
+  // finished `message_queued` + `atlas-stream-done` run in pod 1's `agentRuns`.
+  const attempt1 = createAgentRun(OWNER, SESSION, burnedStreamId)
+  let retryStreamId: string | undefined
+  let finishAttempt2: (() => void) | undefined
+
+  registerAgentRun(attempt1)
   try {
-    const firstInput = message('queued-fresh')
-    const freshItem = {
-      ...buildPendingUserMessage({ renderedText: 'first', source: 'app' }),
-      id: firstInput.id,
-      chat: { streamId: 'stream-initial', message: firstInput, locale: 'en', localTools: true },
-    }
+    appendAgentRunError(attempt1, queuedRefusal(refusal('Loading the session…'), true))
+    appendAgentRunDone(attempt1)
+    finishAgentRun(attempt1)
+    expect(
+      agentRuns.get(`${OWNER}:${burnedStreamId}`)?.frames.some((f) => f.includes('message_queued')),
+    ).toBe(true)
 
-    await launchQueuedChatTurn(conversation, freshItem, () => {
-      released++
+    await enqueuePendingUserMessage(OWNER, SESSION, firstItem)
+    await enqueuePendingUserMessage(OWNER, SESSION, secondItem)
+    await requeueTurnQueue(OWNER, SESSION, [], firstItem, undefined, true)
+
+    // Queue listing reflects the requeued item's stream id; looking it up on pod 1
+    // must NOT hit attempt 1's stale finished `message_queued` run.
+    const listedRes = await request(`/conversations/${SESSION}/queue`)
+
+    expect(listedRes.status).toBe(200)
+    const listed = (await listedRes.json()) as { messages: { id: string; streamId?: string }[] }
+
+    retryStreamId = listed.messages[0]?.streamId
+    expect(retryStreamId).toBeDefined()
+    expect(agentRuns.get(`${OWNER}:${retryStreamId}`)).toBeUndefined()
+
+    const [requeuedHead] = await listPendingUserMessages(OWNER, SESSION)
+    const attempt2Hold = new Promise<void>((resolve) => {
+      finishAttempt2 = resolve
+    })
+    let attempt2Started = false
+    let released = 0
+
+    installAgentDb({
+      agentMessages: () => ({ findOne: () => Promise.resolve(null) }),
+      getConversationWithMessages: async () => ({ conversation, messages: [] }),
+    })
+    installAgentTranscript({
+      persistAcceptedConversationTurn: async () => ({ isNew: false }),
+    })
+    installPreviewRuntime({
+      resolveConversationChatRuntime: async () => ({
+        runtime: 'claude-code',
+        endpoint: { url: 'wss://openab.local/acp', authKey: 'k' },
+      }),
+    })
+    installPreviewTurn({
+      runClaudeCodePreviewChatTurn: async (args) => {
+        appendAgentRunFrame(args.run, 'data: {"type":"text-delta","delta":"attempt-2"}\n\n')
+        attempt2Started = true
+        await attempt2Hold
+      },
     })
 
-    const retryInput = message('queued-retry')
-    const retryItem = {
-      ...buildPendingUserMessage({ renderedText: 'retry', source: 'app' }),
-      id: retryInput.id,
-      attempts: 1,
-      chat: { streamId: 'stream-burned', message: retryInput, locale: 'en', localTools: true },
-    }
+    await launchQueuedChatTurn(
+      conversation,
+      requeuedHead as PendingUserMessage & { chat: NonNullable<PendingUserMessage['chat']> },
+      () => {
+        released++
+      },
+    )
+    await settled(() => attempt2Started)
 
-    await launchQueuedChatTurn(conversation, retryItem, () => {
-      released++
+    // Attempt 2 runs on the queue item's stream id with its own live frames, and
+    // the reorder guard (`PUT /queue/order`) still recognizes it as started.
+    const running = agentRuns.get(`${OWNER}:${retryStreamId}`)
+
+    expect(running?.frames.some((frame) => frame.includes('attempt-2'))).toBe(true)
+    expect(running?.frames.some((frame) => frame.includes('message_queued'))).toBe(false)
+
+    const reorderRes = await app.request(`/agent/conversations/${SESSION}/queue/order`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [secondItem.id, firstItem.id] }),
     })
 
-    for (let i = 0; i < 50 && seenStreams.length < 2; i++) await Bun.sleep(2)
-    expect(seenStreams).toHaveLength(2)
-    expect(seenStreams[0]).toBe('stream-initial')
-    expect(seenStreams[1]).not.toBe('stream-burned')
-    expect(seenStreams[1]).toMatch(/^[0-9a-f-]{36}$/)
-    for (let i = 0; i < 50 && released < 2; i++) await Bun.sleep(2)
-    expect(released).toBe(2)
+    expect(reorderRes.status).toBe(409)
+    expect(await reorderRes.json()).toMatchObject({ error: { code: 'started' } })
+
+    finishAttempt2?.()
+    await settled(() => released === 1)
   } finally {
+    finishAttempt2?.()
+    agentRuns.delete(attempt1.key)
+    if (retryStreamId) agentRuns.delete(`${OWNER}:${retryStreamId}`)
     installAgentDb()
     installAgentTranscript()
     installPreviewRuntime()

@@ -622,7 +622,28 @@ test('antigravity takes one prompt at a time per session', async () => {
   )
 })
 
-test('antigravity signals idle before answering and ignores out-of-prompt turn openers', async () => {
+test('antigravity signals idle before answering a prompt', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const answerId = 3
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+
+      const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
+      const order = outputs
+        .map((m) => (m.id === answerId ? 'answer' : states(m)))
+        .filter((step) => ['answer', 'active', 'idle'].includes(step))
+      // Idle precedes the prompt response so OpenAB clears request_pending with
+      // provider state already idle instead of leaving a post-response active window.
+      assert.deepEqual(order, ['active', 'idle', 'answer'])
+    },
+    SLOW_AGENT,
+  )
+})
+
+test('antigravity ignores out-of-prompt turn openers instead of wedging active', async () => {
   const STRAY_UPDATE_AGENT = `
 const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
 require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
@@ -652,17 +673,15 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     async ({ call, outputs }) => {
       await call('initialize', { protocolVersion: 1 })
       await call('session/new', session(''))
-      const answerId = 3
       await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
       await new Promise((resolve) => setTimeout(resolve, 100))
 
       const states = (m) => m.params?.update?._meta?.['ai.nuphos/sessionState']?.state
-      const order = outputs
-        .map((m) => (m.id === answerId ? 'answer' : (states(m) ?? m.params?.update?.content?.text)))
-        .filter((step) => ['answer', 'active', 'idle', 'late'].includes(step))
-      // Idle precedes the prompt answer, and a late update after the turn does
-      // not re-enter an uncloseable active state on providers without turn_completed.
-      assert.deepEqual(order, ['active', 'idle', 'answer', 'late'])
+      const transitions = outputs.map(states).filter(Boolean)
+      // A late update after the turn must not re-enter an uncloseable active state
+      // on providers that do not emit turn_completed.
+      assert.deepEqual(transitions, ['active', 'idle'])
+      assert.ok(outputs.some((m) => m.params?.update?.content?.text === 'late'))
     },
     STRAY_UPDATE_AGENT,
   )
