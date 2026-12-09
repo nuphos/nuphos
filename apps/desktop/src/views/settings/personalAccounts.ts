@@ -15,3 +15,14 @@ export function credentialsFor(
     (c) => c.provider === provider && (!isTeamScoped(provider) || c.teamId === teamId),
   )
 }
+
+// Personal connectors that also appear in the team integration catalog.
+export const PERSONAL_CATEGORY: Record<string, string> = {
+  gmail: 'messaging',
+  outlook: 'messaging',
+  'microsoft-teams': 'messaging',
+  'google-drive': 'document',
+  onedrive: 'document',
+  'google-calendar': 'project-management',
+  'outlook-calendar': 'project-management',
+}

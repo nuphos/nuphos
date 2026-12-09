@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { composioToolProvider } from './composio'
+import { composioToolProvider, microsoftEmail } from './composio'
 import { isMicrosoftProvider, microsoftToolProvider } from './microsoft'
 
 describe('microsoftToolProvider', () => {
@@ -28,6 +28,10 @@ describe('microsoftToolProvider', () => {
     }
   })
 
+  test('keeps the profile tool on the mail connection', () => {
+    expect(microsoftToolProvider('OUTLOOK_GET_PROFILE')).toBe('outlook')
+  })
+
   test('keeps the Google tool routing unchanged', () => {
     expect(composioToolProvider('GMAIL_FETCH_EMAILS')).toBe('gmail')
     expect(composioToolProvider('GMAIL_DELETE_MESSAGE')).toBeNull()
@@ -38,5 +42,32 @@ describe('microsoftToolProvider', () => {
   test('names the Microsoft providers', () => {
     expect(isMicrosoftProvider('outlook-calendar')).toBe(true)
     expect(isMicrosoftProvider('gmail')).toBe(false)
+  })
+})
+
+describe('microsoftEmail', () => {
+  test('reads the mailbox address from the Graph /me object Composio returns', () => {
+    expect(
+      microsoftEmail({
+        '@odata.context': 'https://graph.microsoft.com/v1.0/$metadata#users/$entity',
+        displayName: 'Alice',
+        mail: 'alice@contoso.test',
+        userPrincipalName: 'alice_upn@contoso.test',
+      }),
+    ).toBe('alice@contoso.test')
+  })
+
+  test('falls back to the userPrincipalName when there is no mailbox address', () => {
+    expect(microsoftEmail({ mail: null, userPrincipalName: 'alice_upn@contoso.test' })).toBe(
+      'alice_upn@contoso.test',
+    )
+    expect(microsoftEmail({ userPrincipalName: 'alice_upn@contoso.test' })).toBe(
+      'alice_upn@contoso.test',
+    )
+  })
+
+  test('has nothing to record when the profile is empty', () => {
+    expect(microsoftEmail({})).toBeUndefined()
+    expect(microsoftEmail(undefined)).toBeUndefined()
   })
 })

@@ -87,7 +87,11 @@ export function PersonalAccountManager({
   async function disconnect({ id }: PersonalCredential) {
     setBusy(true)
     try {
-      await api.atlasDeletePersonalCredential(provider, isTeamScoped(provider) ? teamId : undefined, id)
+      await api.atlasDeletePersonalCredential(
+        provider,
+        isTeamScoped(provider) ? teamId : undefined,
+        id,
+      )
       toast.success(t('{name} disconnected', { name }))
     } catch (err) {
       toast.apiError(t('Could not disconnect {name}', { name }), err)

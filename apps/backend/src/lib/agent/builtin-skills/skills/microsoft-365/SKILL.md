@@ -1,6 +1,6 @@
 ---
 name: microsoft-365
-description: "The sender's own Outlook mail and calendar, OneDrive files and Microsoft Teams chats: search, draft and send mail; manage events; find files; read and post messages."
+description: "Your own Outlook mail and calendar, OneDrive files and Teams chats."
 ---
 
 # microsoft-365
@@ -36,6 +36,8 @@ Only a fixed list of tools runs, and anything else answers 400 `tool_not_allowed
 
 - Outlook mail: read, search, draft, reply, forward, send, move and update messages, contacts and folders. No mailbox rules, no permanent deletion.
 - Outlook Calendar: events only (list, read, create, update, cancel, delete, respond). No calendar sharing, permissions or groups.
+
+Outlook and Outlook Calendar connect through the same Microsoft grant, which covers mail and calendar. Only the tool lists above keep Outlook Calendar to events: its connection does not grant calendar access alone, and it never runs a mail tool.
 - OneDrive: browse, find, read, upload, create, copy, move and delete files and folders (to the recycle bin). No sharing links, invitations or permanent deletion.
 - Microsoft Teams: read chats, channels and meetings, post messages and replies, create meetings. No creating or deleting teams, channels or members.
 

@@ -208,7 +208,7 @@ export async function personalLinearToken(
  * connected through this team. Several and none named is an error that lists them: nothing is
  * picked for the caller, and only the member's own accounts are ever considered.
  */
-export async function googleCredentialFor(
+export async function teamCredentialFor(
   userId: string,
   provider: GoogleProvider | MicrosoftProvider,
   teamId: string,
@@ -238,7 +238,7 @@ export async function personalGoogleToken(
   teamId: string,
   connectionId?: string,
 ): Promise<PersonalToken | null> {
-  const doc = await googleCredentialFor(userId, provider, teamId, connectionId)
+  const doc = await teamCredentialFor(userId, provider, teamId, connectionId)
 
   return doc ? currentToken(doc) : null
 }

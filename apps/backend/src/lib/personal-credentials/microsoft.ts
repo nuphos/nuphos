@@ -92,7 +92,6 @@ const OUTLOOK_CALENDAR_TOOLS = new Set([
   'OUTLOOK_GET_CALENDAR_SCHEDULE',
   'OUTLOOK_GET_CALENDAR_VIEW',
   'OUTLOOK_GET_EVENT',
-  'OUTLOOK_GET_PROFILE',
   'OUTLOOK_LIST_CALENDARS',
   'OUTLOOK_LIST_EVENT_INSTANCES',
   'OUTLOOK_LIST_EVENTS',
@@ -167,7 +166,8 @@ const TEAMS_TOOLS = new Set([
 
 /**
  * The Microsoft provider an agent's tool belongs to, so it can only use the member's own
- * connection for it. Outlook's profile tool is in both Outlook lists: mail is the default.
+ * connection for it. Outlook's profile tool is mail-only: a member with just Outlook Calendar
+ * connected cannot call it.
  */
 export function microsoftToolProvider(tool: string): MicrosoftProvider | null {
   if (OUTLOOK_MAIL_TOOLS.has(tool)) return 'outlook'

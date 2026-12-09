@@ -8,7 +8,7 @@ import { AppError } from '@/lib/errors'
 import { getNuphosUserById } from '@/lib/identity'
 import { isTokenRevoked } from '@/lib/internal-token/revocation'
 import {
-  googleCredentialFor,
+  teamCredentialFor,
   personalGoogleTokenOf,
   personalOwnToken,
 } from '@/lib/personal-credentials'
@@ -19,7 +19,7 @@ import {
 } from '@/lib/personal-credentials/composio'
 import { NAMES } from '@/lib/personal-credentials/exchange'
 import { isGoogleProvider, teamGoogleClient } from '@/lib/personal-credentials/google'
-import { isMicrosoftProvider } from '@/lib/personal-credentials/microsoft'
+import { isTeamScoped } from '@/lib/personal-credentials/team-scoped'
 import { zv } from '@/lib/validate'
 
 import type { PersonalCredentialProvider } from '@/models'
@@ -108,38 +108,26 @@ personalCredentialTokenRoutes.get('/:provider/token', async (c) => {
       commitCoAuthor: owner ? { name: owner.name, email: owner.email } : null,
     })
   }
-  if (!isGoogleProvider(provider) && !isMicrosoftProvider(provider)) {
+  if (!isTeamScoped(provider)) {
     throw new AppError(404, 'not_found', 'Unknown Personal Credential provider')
   }
   const claims = await ownerClaims(authorization, provider)
   // The conversation token is only valid under its own /teams/:teamId.
   const teamId = claims.tid
 
-  // Microsoft accounts have no token: they only run through Composio.
-  if (isMicrosoftProvider(provider)) {
-    const connected = await googleCredentialFor(
-      claims.own,
-      provider,
-      teamId,
-      c.req.query('connectionId'),
-      true,
-    )
-
-    if (!connected) throw notConnected(NAMES[provider])
-    throw new AppError(
-      409,
-      'personal_credential_via_composio',
-      'Microsoft accounts connect through Composio: run its tools with POST /teams/:teamId/composio/execute',
-    )
-  }
-  if (!config.byos.composio.apiKey && !(await teamGoogleClient(teamId))) {
+  // Microsoft accounts have no Google OAuth client to check.
+  if (
+    isGoogleProvider(provider) &&
+    !config.byos.composio.apiKey &&
+    !(await teamGoogleClient(teamId))
+  ) {
     throw new AppError(
       409,
       'google_oauth_client_not_configured',
       'This team has not added a Google OAuth client. An administrator can add one in Team settings.',
     )
   }
-  const credential = await googleCredentialFor(
+  const credential = await teamCredentialFor(
     claims.own,
     provider,
     teamId,
@@ -150,7 +138,7 @@ personalCredentialTokenRoutes.get('/:provider/token', async (c) => {
     throw new AppError(
       409,
       'personal_credential_via_composio',
-      'This member connected through Composio: run Google tools with POST /teams/:teamId/composio/execute',
+      'This member connected through Composio: run its tools with POST /teams/:teamId/composio/execute',
     )
   }
   const personal = credential && (await personalGoogleTokenOf(credential))
@@ -186,7 +174,7 @@ composioRoutes.post('/execute', zv('json', executeSchema), async (c) => {
     )
   }
   const claims = await ownerClaims(c.req.header('Authorization') ?? '', provider)
-  const credential = await googleCredentialFor(claims.own, provider, claims.tid, connectionId, true)
+  const credential = await teamCredentialFor(claims.own, provider, claims.tid, connectionId, true)
 
   if (!credential?.composioAccountId) {
     throw notConnected(NAMES[provider])

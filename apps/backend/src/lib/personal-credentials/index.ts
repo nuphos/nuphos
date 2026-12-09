@@ -16,6 +16,7 @@ import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
 import { GOOGLE_PROVIDERS, googleTeamFor, isGoogleProvider } from './google'
 import { MICROSOFT_PROVIDERS, isMicrosoftProvider, microsoftTeamFor } from './microsoft'
 import { pkceFlow } from './pkce'
+import { isTeamScoped } from './team-scoped'
 import { revokeQuietly } from './revoke'
 import { seal } from './seal'
 
@@ -74,19 +75,26 @@ export async function startPersonalCredentialOAuth(
   const redirectUri = callbackUrl(provider)
   const state = randomBytes(24).toString('base64url')
   const expiresAt = new Date(Date.now() + PENDING_TTL_MS)
-  const teamId = isGoogleProvider(provider)
-    ? await googleTeamFor(userId, requestedTeamId)
-    : isMicrosoftProvider(provider)
-      ? await microsoftTeamFor(userId, requestedTeamId)
-      : undefined
-  const flow = await pkceFlow(provider, teamId)
 
   // Microsoft accounts only connect through Composio, which microsoftTeamFor has checked.
-  if (isMicrosoftProvider(provider) && teamId) {
+  if (isMicrosoftProvider(provider)) {
+    const microsoftTeamId = await microsoftTeamFor(userId, requestedTeamId)
+
     if (!redirectUri) throw notConfigured(provider)
 
-    return startComposioConnection({ provider, userId, teamId, state, redirectUri, expiresAt })
+    return startComposioConnection({
+      provider,
+      userId,
+      teamId: microsoftTeamId,
+      state,
+      redirectUri,
+      expiresAt,
+    })
   }
+  const teamId = isGoogleProvider(provider)
+    ? await googleTeamFor(userId, requestedTeamId)
+    : undefined
+  const flow = await pkceFlow(provider, teamId)
 
   // A team without its own Google client connects through Composio, which
   // googleTeamFor has checked is configured.
@@ -175,10 +183,7 @@ export async function stagePersonalCredentialOAuth(
     )
   }
   const staged =
-    pending.composioAccountId &&
-    teamId &&
-    membership &&
-    (isGoogleProvider(provider) || isMicrosoftProvider(provider))
+    pending.composioAccountId && teamId && membership && isTeamScoped(provider)
       ? await stagedComposioConnection(
           provider,
           pending.composioAccountId,
@@ -250,8 +255,7 @@ export async function claimPersonalCredential(
   const replacedConnection =
     previous?.composioAccountId && previous.composioAccountId !== ready.staged.composioAccountId
 
-  if (previous && ((!isGoogleProvider(provider) && !isMicrosoftProvider(provider)) || replacedConnection))
-    void revokeQuietly(previous)
+  if (previous && (!isTeamScoped(provider) || replacedConnection)) void revokeQuietly(previous)
 
   return {
     id: (previous?._id ?? newId).toHexString(),
@@ -273,7 +277,7 @@ export {
   personalCredentialSubjectFor,
   personalGithubToken,
   personalOwnToken,
-  googleCredentialFor,
+  teamCredentialFor,
   personalGoogleToken,
   personalGoogleTokenOf,
   personalLinearToken,

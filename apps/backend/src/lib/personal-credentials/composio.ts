@@ -57,13 +57,12 @@ const PROFILE: Record<
   },
 }
 
-// Graph's /me answers with `mail`, or only `userPrincipalName` for some accounts; Composio may
-// nest it under a `response_data` or `profile` key.
-function microsoftEmail(data: unknown): unknown {
-  const root = (data ?? {}) as Record<string, unknown>
-  const body = (root.response_data ?? root.profile ?? root.data ?? root) as Record<string, unknown>
+// Composio answers the profile tools with Microsoft Graph's /me object under `data`: `mail`,
+// or only `userPrincipalName` for accounts without a mailbox address.
+export function microsoftEmail(data: unknown): unknown {
+  const profile = (data ?? {}) as { mail?: unknown; userPrincipalName?: unknown }
 
-  return body.mail ?? body.userPrincipalName ?? body.email ?? body.emailAddress
+  return profile.mail || profile.userPrincipalName
 }
 
 // The managed Gmail config uses Composio's default scopes, which include full
