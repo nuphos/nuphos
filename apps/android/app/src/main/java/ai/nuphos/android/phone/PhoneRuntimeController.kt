@@ -15,7 +15,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -67,24 +66,15 @@ class PhoneAccount(val origin: String, val userId: String, val token: String) {
     override fun toString() = "PhoneAccount(key=${key.take(12)})"
 }
 
-/** Codex on this phone, as the runtime reports it. */
+/**
+ * Codex on this phone, as the runtime reports it. Codex signs in and out from the runtime's sign-in sheet
+ * on the Runtimes page, as on a computer; the runtime notices and reports the new state.
+ */
 data class PhoneCodexState(
     /** The runtime has reported Codex's state since it started. */
     val known: Boolean = false,
     val signedIn: Boolean = false,
-    /** Signed in with an OpenAI API key rather than a ChatGPT account. */
-    val apiKey: Boolean = false,
-    /** A sign-in or sign-out is in progress. */
-    val busy: Boolean = false,
-    /** The device code the user enters at [CodexDeviceCode.url], while a ChatGPT sign-in waits for it. */
-    val deviceCode: CodexDeviceCode? = null,
-    /** The last sign-in ended because the user did not finish it in time. */
-    val expired: Boolean = false,
 )
-
-class CodexDeviceCode(val url: String, val code: String, val expiresAt: Long) {
-    override fun toString() = "CodexDeviceCode(expiresAt=$expiresAt)"
-}
 
 /** Remembers which account the user enabled the runtime for, across app restarts. */
 interface PhoneRuntimeStore {
@@ -110,8 +100,6 @@ class PhoneRuntimeController(
     private val store: PhoneRuntimeStore,
     private val label: String,
     private val keepsRunningInBackground: Boolean = false,
-    /** A monotonic clock in milliseconds, for the sign-in deadline. */
-    private val now: () -> Long = android.os.SystemClock::elapsedRealtime,
     private val account: () -> PhoneAccount?,
 ) {
     private val mutableState = MutableStateFlow<PhoneRuntimeState>(PhoneRuntimeState.Stopped(StopReason.Off))
@@ -125,8 +113,6 @@ class PhoneRuntimeController(
     /** Runs in a row that ended before the runtime reported any state. */
     private var startFailures = 0
     private var timer: Job? = null
-    private var signInTimer: Job? = null
-    private var signingOut = false
 
     private val mutableCodex = MutableStateFlow(PhoneCodexState())
     val codex: StateFlow<PhoneCodexState> = mutableCodex.asStateFlow()
@@ -228,39 +214,6 @@ class PhoneRuntimeController(
         }
     }
 
-    /** Starts a ChatGPT sign-in for Codex. The runtime answers with a device code ([PhoneCodexState.deviceCode]). */
-    fun codexSignIn() {
-        val current = mutableCodex.value
-        if (state.value != PhoneRuntimeState.Ready || !current.known || current.busy || current.signedIn) return
-        mutableCodex.value = current.copy(busy = true, expired = false)
-        command("login")
-    }
-
-    /** Signs Codex in with an OpenAI API key. Returns false, and sends nothing, when [key] is not one. */
-    fun codexApiKey(key: String): Boolean {
-        val trimmed = key.trim()
-        val current = mutableCodex.value
-        if (!API_KEY.matches(trimmed)) return false
-        if (state.value != PhoneRuntimeState.Ready || !current.known || current.busy) return false
-        mutableCodex.value = current.copy(busy = true, expired = false)
-        send(buildJsonObject { put("cmd", "key"); put("key", trimmed) }.toString())
-        return true
-    }
-
-    /** Cancels a sign-in that is waiting for the user. */
-    fun codexCancelSignIn() {
-        if (mutableCodex.value.busy && !signingOut) command("cancel")
-    }
-
-    fun codexSignOut() {
-        val current = mutableCodex.value
-        if (!current.signedIn || current.busy) return
-        mutableCodex.value = current.copy(busy = true)
-        signingOut = true
-        command("logout")
-    }
-
-    private fun command(name: String) = send(buildJsonObject { put("cmd", name) }.toString())
 
     private fun resume() {
         if (active || !allowed) return
@@ -320,39 +273,8 @@ class PhoneRuntimeController(
     }
 
     private fun codexMessage(message: JsonObject) {
-        var codex = mutableCodex.value
-        if ("state" in message) {
-            codex = codex.copy(
-                known = true,
-                signedIn = message["authenticated"]?.jsonPrimitive?.booleanOrNull ?: false,
-                apiKey = message["apiKey"]?.jsonPrimitive?.booleanOrNull ?: false,
-            )
-            // A sign-out finishes with the state report that shows Codex signed out.
-            if (signingOut && !codex.signedIn) {
-                signingOut = false
-                codex = codex.copy(busy = false)
-            }
-        }
-        val url = message["loginUrl"]?.jsonPrimitive?.contentOrNull
-        val code = message["code"]?.jsonPrimitive?.contentOrNull
-        if (url != null && code != null && codex.busy && isOpenAiSignIn(url)) {
-            codex = codex.copy(deviceCode = CodexDeviceCode(url, code, now() + SIGN_IN_MS))
-            signInTimer?.cancel()
-            signInTimer = scope.launch {
-                delay(SIGN_IN_MS)
-                signInTimer = null
-                if (mutableCodex.value.deviceCode != null) {
-                    mutableCodex.value = mutableCodex.value.copy(deviceCode = null, expired = true)
-                    command("cancel")
-                }
-            }
-        }
-        if ("loginDone" in message) {
-            signInTimer?.cancel()
-            signInTimer = null
-            codex = codex.copy(busy = false, deviceCode = null, expired = codex.expired && !codex.signedIn)
-        }
-        mutableCodex.value = codex
+        if ("state" !in message) return
+        mutableCodex.value = PhoneCodexState(known = true, signedIn = message["authenticated"]?.jsonPrimitive?.booleanOrNull ?: false)
     }
 
     // The process ended without Stop: start it again with backoff while it may run and the user left it on.
@@ -391,9 +313,6 @@ class PhoneRuntimeController(
     }
 
     private fun resetCodex() {
-        signInTimer?.cancel()
-        signInTimer = null
-        signingOut = false
         mutableCodex.value = PhoneCodexState()
     }
 
@@ -422,14 +341,5 @@ class PhoneRuntimeController(
 
         /** Runs in a row that may end before reporting any state before the runtime stops with [StopReason.Failed]. */
         const val MAX_START_FAILURES = 3
-
-        /** How long a ChatGPT device code stays on screen before the sign-in is cancelled. */
-        const val SIGN_IN_MS = 5 * 60_000L
-
-        private val API_KEY = Regex("^sk-[A-Za-z0-9_-]{20,400}$")
-
-        /** Only OpenAI's own sign-in page is offered to the user. */
-        fun isOpenAiSignIn(url: String) = runCatching { java.net.URI(url) }.getOrNull()
-            ?.let { it.scheme == "https" && it.host == "auth.openai.com" && it.userInfo == null && it.port == -1 } == true
     }
 }
