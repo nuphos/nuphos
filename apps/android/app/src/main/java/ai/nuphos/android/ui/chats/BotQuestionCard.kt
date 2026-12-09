@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -156,7 +157,7 @@ internal fun BotQuestionCard(
                     // Kept while the field is put away, so Dismiss again finds what was typed.
                     var reason by rememberSaveable(question.id) { mutableStateOf("") }
                     val asides: @Composable () -> Unit = {
-                        SetAside(onDismiss.takeUnless { dismissing }, asksReason, onSnooze) { dismissing = true }
+                        SetAside(onDismiss, asksReason, onSnooze, dismissing) { dismissing = !dismissing }
                     }
                     if (form != null) QuestionForm(question.id, form, onForm, asides)
                     else if (replies != null && secret == null) QuestionOptions(question.id, DecisionQuestion(question.request.question, replies.map { it.second }),
@@ -172,7 +173,7 @@ internal fun BotQuestionCard(
                         }
                         if (onDismiss != null || onSnooze != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { asides() }
                     }
-                    if (dismissing && onDismiss != null) DismissReason(reason, { reason = it }, onDismiss) { dismissing = false }
+                    if (dismissing && onDismiss != null) DismissReason(reason, { reason = it }, onDismiss)
                 }
             }
         }
@@ -210,7 +211,7 @@ internal fun cardReplies(question: BotQuestion): List<Pair<String, String>>? {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuestionOptions(
+internal fun QuestionOptions(
     id: String,
     question: DecisionQuestion,
     typed: Boolean,
@@ -221,7 +222,8 @@ private fun QuestionOptions(
 ) {
     // What is typed, and whether the box is open, outlive a rotation or the process, as the composer's draft does.
     var words by rememberSaveable(id, question) { mutableStateOf("") }
-    var open by rememberSaveable(id, question) { mutableStateOf(typed && answersInPlace) }
+    // As iOS: "Other…" opens the box; with no option to pick, the box is all there is.
+    var open by rememberSaveable(id, question) { mutableStateOf(typed && question.options.isNullOrEmpty()) }
     val answer = words.trim()
     // Send, from its button or the keyboard's return key.
     val send = { if (answer.isNotEmpty()) onAnswer(answer) }
@@ -231,29 +233,16 @@ private fun QuestionOptions(
             question.options.orEmpty().forEach { option ->
                 QuestionPill(option, checked = null, Modifier.testTag("bot-question-option")) { onAnswer(option) }
             }
-            if (typed && !open) QuestionPill(
-                stringResource(if (question.options.isNullOrEmpty()) R.string.chats_question_reply else R.string.chats_question_other),
-                checked = null, Modifier.testTag("bot-question-other"),
-            ) { open = true }
+            if (typed && !question.options.isNullOrEmpty() && (answersInPlace || !open)) QuestionPill(
+                stringResource(R.string.chats_question_other),
+                checked = null, Modifier.testTag("bot-question-other"), on = open,
+            ) { open = !open }
             trailing()
         }
         // One line, so the return key sends, as iOS's: a multi-line box takes it as a new line (#5112).
-        if (open) {
-            OutlinedTextField(words, { words = it }, Modifier.fillMaxWidth().then(aboveKeyboard.field).testTag("bot-question-answer"),
-                placeholder = { Text(stringResource(R.string.chats_question_your_answer)) }, textStyle = MaterialTheme.typography.bodyMedium,
-                singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() }))
-            Button(
-                onClick = send,
-                enabled = answer.isNotEmpty(),
-                modifier = aboveKeyboard.buttons.heightIn(min = 44.dp).testTag("bot-question-send"),
-                // The row's one ink button, the pills' radius, as Desktop and iOS draw Send.
-                shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface,
-                    contentColor = MaterialTheme.colorScheme.surface),
-                contentPadding = PaddingValues(horizontal = 18.dp),
-            ) { Text(stringResource(R.string.chats_question_send_answer), style = sendStyle) }
-        }
+        if (open) AnswerField(words, { words = it }, stringResource(R.string.chats_question_your_answer),
+            Modifier.then(aboveKeyboard.field), sendLabel = stringResource(R.string.chats_question_send_answer),
+            onSend = send, sendModifier = aboveKeyboard.buttons.testTag("bot-question-send"))
     }
 }
 
@@ -262,7 +251,11 @@ private fun QuestionOptions(
  * "Other" with its words under them, numbered when there are several, and one footer ends the card:
  * Snooze and Dismiss, then "Answer N more" until every question is answered, and Send.
  */
-@OptIn(ExperimentalLayoutApi::class)
+/** A form's entries, kept across a rotation; keyed on the questions too: an agent can correct an open card, keeping its id. */
+@Composable
+internal fun rememberFormEntries(id: String, questions: List<DecisionQuestion>): SnapshotStateList<FormEntry> =
+    rememberSaveable(id, questions, saver = formSaver) { questions.map { FormEntry.start(it) }.toMutableStateList() }
+
 @Composable
 private fun QuestionForm(
     id: String,
@@ -271,13 +264,25 @@ private fun QuestionForm(
     /** Leads the footer: Snooze and Dismiss. */
     asides: @Composable () -> Unit,
 ) {
-    // Keyed on the questions too: an agent can correct an open card, keeping its id, and it starts over.
-    val entries = rememberSaveable(id, questions, saver = formSaver) { questions.map { FormEntry.start(it) }.toMutableStateList() }
-    val left = BotQuestion.unanswered(entries)
-    // Send, from its button or a field's return key, once every question is answered.
-    val send = { if (left == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
+    val entries = rememberFormEntries(id, questions)
+    // 16 above the footer, as iOS (:173).
+    Column {
+        QuestionFormBody(questions, entries, onForm)
+        QuestionFormFooter(entries, onForm, asides, Modifier.padding(top = 16.dp))
+    }
+}
+
+/**
+ * A multi-select question, or several, as one form (#5257): each question picks its options or
+ * "Other" with its words under them, numbered when there are several.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun QuestionFormBody(questions: List<DecisionQuestion>, entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit) {
+    // Send, from a field's return key, once every question is answered.
+    val send = { if (BotQuestion.unanswered(entries) == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
     val aboveKeyboard = rememberAboveKeyboard()
-    // 24dp between questions, 12 under a question's head, 10 above its words and 16 above the footer, as iOS (:170-183, :208, :173).
+    // 24dp between questions, 12 under a question's head, 10 above its words, as iOS (:170-183, :208).
     Column {
         questions.forEachIndexed { index, item ->
             val entry = entries[index]
@@ -301,32 +306,37 @@ private fun QuestionForm(
                 if (entry.other) {
                     Spacer(Modifier.height(10.dp))
                     // No send arrow of its own: return sends the card, once it is complete.
-                    OutlinedTextField(entry.words, { entries[index] = entries[index].copy(words = it) },
-                        Modifier.fillMaxWidth().then(aboveKeyboard.field).testTag("bot-question-answer"),
-                        placeholder = { Text(stringResource(R.string.chats_question_your_answer)) }, textStyle = MaterialTheme.typography.bodyMedium,
-                        singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { send() }))
+                    AnswerField(entry.words, { entries[index] = entries[index].copy(words = it) },
+                        stringResource(R.string.chats_question_your_answer), Modifier.then(aboveKeyboard.field), onKey = { send() })
                 }
             }
         }
-        Row(Modifier.padding(top = 16.dp).fillMaxWidth().then(aboveKeyboard.buttons), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            asides()
-            Spacer(Modifier.weight(1f))
-            // Disabled, it counts what is left on the sunken fill; a tap on it does nothing.
-            Button(
-                onClick = send,
-                enabled = left == 0,
-                modifier = Modifier.heightIn(min = 44.dp).testTag("bot-question-send"),
-                shape = RoundedCornerShape(9.dp),
-                colors = formSendColors(),
-                border = if (left == 0) null else BorderStroke(1.dp, questionHairline()),
-                // iOS QuestionFooter (:226-234): 15 semibold, 18 at the sides once it sends, 16 while it counts.
-                contentPadding = PaddingValues(horizontal = if (left == 0) 18.dp else 16.dp),
-            ) {
-                Text(if (left == 0) stringResource(R.string.send)
-                    else pluralStringResource(R.plurals.chats_question_answer_more, left, left), style = sendStyle, maxLines = 1)
-            }
+    }
+}
+
+/** A form's footer: Snooze and Dismiss, then "Answer N more" until every question is answered, and Send. */
+@Composable
+internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (JsonValue) -> Unit, asides: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    val left = BotQuestion.unanswered(entries)
+    val send = { if (left == 0) onForm(BotQuestion.formAnswer(entries.toList())) }
+    val aboveKeyboard = rememberAboveKeyboard()
+    Row(modifier.fillMaxWidth().then(aboveKeyboard.buttons), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        asides()
+        Spacer(Modifier.weight(1f))
+        // Disabled, it counts what is left on the sunken fill; a tap on it does nothing.
+        Button(
+            onClick = send,
+            enabled = left == 0,
+            modifier = Modifier.heightIn(min = 44.dp).testTag("bot-question-send"),
+            shape = RoundedCornerShape(9.dp),
+            colors = formSendColors(),
+            border = if (left == 0) null else BorderStroke(1.dp, questionHairline()),
+            // iOS QuestionFooter (:226-234): 15 semibold, 18 at the sides once it sends, 16 while it counts.
+            contentPadding = PaddingValues(horizontal = if (left == 0) 18.dp else 16.dp),
+        ) {
+            Text(if (left == 0) stringResource(R.string.send)
+                else pluralStringResource(R.plurals.chats_question_answer_more, left, left), style = sendStyle, maxLines = 1)
         }
     }
 }
@@ -376,7 +386,7 @@ private val formSaver = listSaver<SnapshotStateList<FormEntry>, Any>(
  * the question at once, or first asks for an optional reason for the agent ([onAskReason]).
  */
 @Composable
-private fun SetAside(onDismiss: ((String?) -> Unit)?, asksReason: Boolean, onSnooze: ((Instant) -> Unit)?, onAskReason: () -> Unit) {
+internal fun SetAside(onDismiss: ((String?) -> Unit)?, asksReason: Boolean, onSnooze: ((Instant) -> Unit)?, dismissing: Boolean = false, onAskReason: () -> Unit) {
     if (onSnooze != null) Box {
         var menu by remember { mutableStateOf(false) }
         QuestionPill(stringResource(R.string.chats_question_snooze), checked = null, Modifier.testTag("bot-question-snooze")) { menu = true }
@@ -390,38 +400,72 @@ private fun SetAside(onDismiss: ((String?) -> Unit)?, asksReason: Boolean, onSno
             }
         }
     }
-    if (onDismiss != null) QuestionPill(stringResource(R.string.chats_question_dismiss), checked = null, Modifier.testTag("bot-question-dismiss")) {
+    if (onDismiss != null) QuestionPill(stringResource(R.string.chats_question_dismiss), checked = null, Modifier.testTag("bot-question-dismiss"), on = dismissing) {
         if (asksReason) onAskReason() else onDismiss(null)
     }
 }
 
-/** Dismiss's optional reason for the agent, under the row, sent with Dismiss or put away with Cancel. */
+/** Dismiss's optional reason for the agent, under the row; its arrow dismisses with it, and the Dismiss pill puts it away. */
 @Composable
-private fun DismissReason(reason: String, onReason: (String) -> Unit, onDismiss: (String?) -> Unit, onCancel: () -> Unit) {
+internal fun DismissReason(reason: String, onReason: (String) -> Unit, onDismiss: (String?) -> Unit, modifier: Modifier = Modifier) {
     val aboveKeyboard = rememberAboveKeyboard()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // One line, and return dismisses with it, as iOS's and as Dismiss beside it (#5112).
-        OutlinedTextField(reason, { onReason(it.take(DISMISS_REASON_LIMIT)) }, Modifier.fillMaxWidth().then(aboveKeyboard.field).testTag("bot-question-dismiss-reason"),
-            label = { Text(stringResource(R.string.chats_question_dismiss_reason)) }, textStyle = MaterialTheme.typography.bodyMedium,
-            singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { onDismiss(reason) }))
-        Row(Modifier.fillMaxWidth().then(aboveKeyboard.buttons), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-            Button(onClick = { onDismiss(reason) }, modifier = Modifier.testTag("bot-question-dismiss-send")) {
-                Text(stringResource(R.string.chats_question_dismiss))
+    // One line, and return dismisses with it, as iOS's (#5112). The field takes no more than the server keeps.
+    AnswerField(reason, { onReason(it.take(DISMISS_REASON_LIMIT)) }, stringResource(R.string.chats_question_dismiss_reason),
+        modifier.then(aboveKeyboard.field), optional = true, tag = "bot-question-dismiss-reason",
+        sendLabel = stringResource(R.string.chats_question_dismiss), onSend = { onDismiss(reason) },
+        sendModifier = aboveKeyboard.buttons.testTag("bot-question-dismiss-send"))
+}
+
+/**
+ * iOS `AnswerField`: the words on a one-line capsule (radius 22, 44 high, 16 at the sides, a faint ring), and, when
+ * it sends ([onSend]), a 44 circle of ink with an arrow up at its end. [optional] sends empty too; [onKey] is the
+ * return key of a field with no arrow of its own.
+ */
+@Composable
+internal fun AnswerField(
+    words: String,
+    onWords: (String) -> Unit,
+    prompt: String,
+    modifier: Modifier = Modifier,
+    optional: Boolean = false,
+    tag: String = "bot-question-answer",
+    sendLabel: String = "",
+    onSend: (() -> Unit)? = null,
+    sendModifier: Modifier = Modifier,
+    onKey: (() -> Unit)? = null,
+) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val canvas = ai.nuphos.android.ui.theme.LocalChatCanvas.current
+    val ready = optional || words.isNotBlank()
+    val submit = { if (onSend != null && ready) onSend() else onKey?.invoke() }
+    Row(modifier.fillMaxWidth().heightIn(min = 44.dp).background(canvas, RoundedCornerShape(22.dp))
+        .border(1.dp, ai.nuphos.android.ui.theme.LocalMuted.current.copy(alpha = 0.3f), RoundedCornerShape(22.dp)),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).padding(start = 16.dp, end = if (onSend == null) 16.dp else 8.dp, top = 11.dp, bottom = 11.dp)) {
+            if (words.isEmpty()) Text(prompt, fontSize = 16.sp, color = ai.nuphos.android.ui.theme.LocalMuted.current, maxLines = 1)
+            androidx.compose.foundation.text.BasicTextField(words, onWords, Modifier.fillMaxWidth().testTag(tag),
+                textStyle = androidx.compose.ui.text.TextStyle(color = ink, fontSize = 16.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(ink), singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { submit() }))
+        }
+        if (onSend != null) Surface(onClick = onSend, enabled = ready, shape = CircleShape, color = ink,
+            modifier = sendModifier.size(44.dp).semantics { contentDescription = sendLabel }) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.ui.res.painterResource(R.drawable.composer_lucide_arrow_up), null, Modifier.size(17.dp),
+                    tint = canvas.copy(alpha = if (ready) 1f else 0.4f))
             }
         }
     }
 }
 
 /** iOS Send: 15 semibold. */
-private val sendStyle = IosText.subheadline.copy(fontWeight = FontWeight.SemiBold)
+internal val sendStyle = IosText.subheadline.copy(fontWeight = FontWeight.SemiBold)
 
 /** A text field's modifier, and its buttons' below it: they stay above the keyboard as it opens on a short screen. */
-private class AboveKeyboard(val field: Modifier, val buttons: Modifier)
+internal class AboveKeyboard(val field: Modifier, val buttons: Modifier)
 
 @Composable
-private fun rememberAboveKeyboard(): AboveKeyboard {
+internal fun rememberAboveKeyboard(): AboveKeyboard {
     val requester = remember { BringIntoViewRequester() }
     var typing by remember { mutableStateOf(false) }
     val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
@@ -435,13 +479,14 @@ private fun rememberAboveKeyboard(): AboveKeyboard {
  * once picked.
  */
 @Composable
-private fun QuestionPill(title: String, checked: Boolean?, modifier: Modifier, onClick: () -> Unit) {
+internal fun QuestionPill(title: String, checked: Boolean?, modifier: Modifier, on: Boolean = false, onClick: () -> Unit) {
     // iOS QuestionPillLabel (:313-327): 15, 14/9 padding, 44 high, a 14 check, a hairline ring and a soft shadow.
     val shape = RoundedCornerShape(9.dp)
-    Surface(onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surface,
+    // Its box is open (Other… while typing, Dismiss while asking for the reason): the sunken fill, as iOS `on`.
+    Surface(onClick = onClick, shape = shape, color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, questionHairline()),
-        modifier = modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))
-            .semantics { if (checked != null) selected = checked }) {
+        modifier = modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.04f), spotColor = Color.Black.copy(alpha = 0.06f))
+            .semantics { if (checked != null) selected = checked else if (on) selected = true }) {
         Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (checked == true) Icon(Icons.Filled.Check, null, Modifier.size(14.dp))

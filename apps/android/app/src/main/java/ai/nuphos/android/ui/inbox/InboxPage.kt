@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -74,7 +76,7 @@ import java.time.Instant
 /** Questions grouped by their Bot or Task, with one answer card open at a time. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean) {
+fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean, onDetail: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val connect = key(inbox?.workspaceId) { rememberQuestionConnect(inbox, allowed) }
     val detailsState = key(inbox?.workspaceId) { rememberSaveableStateHolder() }
@@ -88,6 +90,10 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
         if (inbox?.loaded == true && selected == null) selectedId = null
     }
     BackHandler(enabled = selected != null) { selectedId = null }
+    // The page pushed over the Home bar, as on iOS: Home leaves its own bar to the detail's.
+    val detail = selected != null
+    LaunchedEffect(detail) { onDetail(detail) }
+    DisposableEffect(Unit) { onDispose { onDetail(false) } }
 
     var refreshing by remember(inbox) { mutableStateOf(false) }
 
@@ -119,39 +125,29 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         ?.takeUnless { it.id == selected.id }?.id
                 }
 
-                // Above the keyboard, so a short screen scrolls the answer field and Send into view.
-                Column(
-                    Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp).testTag("inbox-detail"),
-                ) {
-                    TextButton(onClick = { selectedId = null }) {
-                        Text(stringResource(R.string.chat_back))
-                    }
-                    BotQuestionCard(
-                        selected,
-                        onOpen = { nav.navigate("conversation/${selected.sessionId}") },
-                        onAnswer = { answer -> if (allowed()) {
-                            advance()
-                            inbox.answer(selected, answer, scope, inInbox = true)
-                        } },
-                        onForm = { body -> if (allowed()) {
-                            advance()
-                            inbox.answer(selected, body, scope, inInbox = true)
-                        } },
-                        failure = inbox.failures[selected.id],
-                        answersInPlace = true,
-                        onConnect = { connect(selected) },
-                        onDismiss = { reason -> if (allowed()) {
-                            advance()
-                            inbox.dismiss(selected, reason, scope)
-                        } },
-                        asksReason = true,
-                        onSnooze = { until -> if (allowed()) {
-                            advance()
-                            inbox.snooze(selected, until, scope)
-                        } },
-                    )
-                }
+                InboxQuestionDetail(
+                    selected,
+                    failure = inbox.failures[selected.id],
+                    onBack = { selectedId = null },
+                    onOpen = { nav.navigate("conversation/${selected.sessionId}") },
+                    onAnswer = { answer -> if (allowed()) {
+                        advance()
+                        inbox.answer(selected, answer, scope, inInbox = true)
+                    } },
+                    onForm = { body -> if (allowed()) {
+                        advance()
+                        inbox.answer(selected, body, scope, inInbox = true)
+                    } },
+                    onConnect = { connect(selected) },
+                    onDismiss = { reason -> if (allowed()) {
+                        advance()
+                        inbox.dismiss(selected, reason, scope)
+                    } },
+                    onSnooze = { until -> if (allowed()) {
+                        advance()
+                        inbox.snooze(selected, until, scope)
+                    } },
+                )
             }
             // As iOS: pull to refresh over the list and the empty page alike, 16 under the bar.
             else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
@@ -177,8 +173,7 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         }
                     }
                     if (inbox.snoozed.isNotEmpty()) item(key = "snoozed") {
-                        // The Snoozed section keeps the list's old 16 dp inset; the groups above carry their own.
-                        Snoozed(inbox.snoozed.asReversed(), inbox.failures, Modifier.padding(horizontal = InboxMetrics.margin),
+                        Snoozed(inbox.snoozed.asReversed(), inbox.failures,
                             onUnsnooze = { if (allowed()) inbox.snooze(it, null, scope) })
                     }
                 }
@@ -282,7 +277,11 @@ fun InboxNoTeam(onSetup: () -> Unit) {
     }
 }
 
-/** The questions snoozed out of the Inbox, below its list: each with when it comes back, and Unsnooze, and why it failed. */
+/**
+ * The questions snoozed out of the Inbox, a section of the same list as iOS's: "Snoozed" in 13 semibold over a
+ * card of rows, each the question in 15 (muted, one line), when it comes back in 13, and Unsnooze in 13 semibold;
+ * a row opens nothing. Why one failed sits under it.
+ */
 @Composable
 private fun Snoozed(
     questions: List<BotQuestion>,
@@ -290,23 +289,38 @@ private fun Snoozed(
     modifier: Modifier = Modifier,
     onUnsnooze: (BotQuestion) -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().padding(top = 8.dp).testTag("inbox-snoozed")) {
-        Text(stringResource(R.string.shell_inbox_snoozed), style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        questions.forEach { question ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(question.request.question, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                question.request.snoozedUntil?.let { runCatching { Instant.parse(it) }.getOrNull() }?.let {
-                    Text(returnTime(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val heading = MaterialTheme.colorScheme.primary
+    val faint = LocalMuted.current
+    val radius = NuphosRadius.cardCorner
+    Column(modifier.fillMaxWidth().padding(top = InboxMetrics.groupGap).testTag("inbox-snoozed")) {
+        Text(stringResource(R.string.shell_inbox_snoozed), Modifier.padding(start = InboxMetrics.margin + 4.dp, end = InboxMetrics.margin, bottom = InboxMetrics.headerGap),
+            style = IosText.footnote.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        questions.forEachIndexed { index, question ->
+            val shape = RoundedCornerShape(
+                topStart = if (index == 0) radius else 0.dp, topEnd = if (index == 0) radius else 0.dp,
+                bottomStart = if (index == questions.lastIndex) radius else 0.dp, bottomEnd = if (index == questions.lastIndex) radius else 0.dp,
+            )
+            Box(Modifier.fillMaxWidth().padding(horizontal = InboxMetrics.margin).clip(shape).background(LocalChatCanvas.current)) {
+                Column(Modifier.fillMaxWidth().heightIn(min = InboxMetrics.rowHeight).padding(horizontal = InboxMetrics.inset),
+                    verticalArrangement = Arrangement.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(question.request.question, Modifier.weight(1f).testTag("inbox-snoozed-question"), style = IosText.subheadline,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        question.request.snoozedUntil?.let { runCatching { Instant.parse(it) }.getOrNull() }?.let {
+                            Text(returnTime(it), style = IosText.footnote, color = faint, maxLines = 1)
+                        }
+                        Text(stringResource(R.string.shell_inbox_unsnooze),
+                            Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { onUnsnooze(question) }.wrapContentHeight(Alignment.CenterVertically)
+                                .testTag("inbox-unsnooze"),
+                            style = IosText.footnote.copy(fontWeight = FontWeight.SemiBold), color = heading, maxLines = 1)
+                    }
+                    failures[question.id]?.let {
+                        Text(stringResource(R.string.chats_question_send_failed, it), Modifier.padding(bottom = 8.dp).testTag("inbox-snoozed-failure"),
+                            style = IosText.footnote, color = MaterialTheme.colorScheme.error)
+                    }
                 }
-                TextButton(onClick = { onUnsnooze(question) }, Modifier.testTag("inbox-unsnooze")) {
-                    Text(stringResource(R.string.shell_inbox_unsnooze))
-                }
-            }
-            failures[question.id]?.let {
-                Text(stringResource(R.string.chats_question_send_failed, it), Modifier.testTag("inbox-snoozed-failure"),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (index != questions.lastIndex) HorizontalDivider(Modifier.align(Alignment.BottomStart).padding(start = InboxMetrics.inset),
+                    thickness = 0.5.dp, color = heading.copy(alpha = 0.08f))
             }
         }
     }
