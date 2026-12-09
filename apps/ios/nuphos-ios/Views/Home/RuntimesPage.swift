@@ -134,28 +134,27 @@ struct RuntimesPage: View {
     private var list: some View {
         List {
             #if os(iOS) && !NUPHOS_SHARE_EXTENSION
-            if ThisIPhone.available {
+            // Until Nuphos lists this iPhone as a computer, its rows stand under a heading of their own.
+            if ThisIPhone.available, thisIPhoneBox == nil {
                 Section {
-                    ThisIPhoneCard().listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+                    ThisIPhoneHeader().listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+                    ThisIPhoneRows()
                 }
-                // Nuphos lists this iPhone, or shows it offline, once it starts or stops here.
-                .onChange(of: ThisIPhone.shared.online) { _, _ in
-                    Task {
-                        async let devices: Void = store.loadAgentDevices()
-                        async let runtimes: Void = store.loadRuntimes()
-                        _ = await (devices, runtimes)
-                    }
-                }
+                .listRowBackground(Theme.surface)
             }
             #endif
-            if boxes.isEmpty {
+            if boxes.isEmpty, !thisIPhoneAvailable {
                 ContentUnavailableView("No runtimes", image: "lucide-cpu", description: Text("Open Nuphos on your computer to connect it and add a runtime."))
                     .listRowBackground(Color.clear)
             }
-            ForEach(boxes) { box in
+            ForEach(orderedBoxes) { box in
                 Section {
                     SelectorBoxHeader(box: box, current: false, expanded: true, metricsUnavailable: store.agentDevicesError, showsChevron: false)
                         .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+                    #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+                    // This iPhone's own state and Stop, above its runtimes as a Box's are.
+                    if box.id == thisIPhoneBox?.id { ThisIPhoneRows() }
+                    #endif
                     if let device = box.device, let state = device.box?.state, NewBox.stateLabel(state) != nil {
                         BoxStateRow(device: device, state: state)
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
@@ -212,6 +211,32 @@ struct RuntimesPage: View {
         .listSectionSpacing(20)
         .listRowSeparator(.hidden)
         .scrollContentBackground(.hidden)
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        // Nuphos lists this iPhone, or shows it offline, once it starts or stops here.
+        .onChange(of: ThisIPhone.shared.online) { _, _ in
+            Task {
+                async let devices: Void = store.loadAgentDevices()
+                async let runtimes: Void = store.loadRuntimes()
+                _ = await (devices, runtimes)
+            }
+        }
+        #endif
+    }
+
+    /// This iPhone's computer, once Nuphos lists it.
+    private var thisIPhoneBox: SelectorBox? {
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        guard ThisIPhone.available, let deviceId = ThisIPhone.shared.state.deviceId else { return nil }
+        return boxes.first { $0.device?.deviceId == deviceId }
+        #else
+        nil
+        #endif
+    }
+
+    /// This iPhone's computer first, since it is the one this page controls.
+    private var orderedBoxes: [SelectorBox] {
+        guard let mine = thisIPhoneBox else { return boxes }
+        return [mine] + boxes.filter { $0.id != mine.id }
     }
 }
 

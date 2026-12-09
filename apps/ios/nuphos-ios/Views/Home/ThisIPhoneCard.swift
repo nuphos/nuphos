@@ -2,37 +2,47 @@
 import SwiftUI
 
 /// The Runtimes page's way to use this iPhone as a computer (preview), shown only in a build with
-/// the runtime. Once on, this iPhone is listed with the other computers, and its Codex signs in
-/// from there like any runtime.
-struct ThisIPhoneCard: View {
+/// the runtime. Once Nuphos lists this iPhone, these rows sit in its computer's section, above its
+/// runtimes, the way a Box's state and Resume do; until then they follow `ThisIPhoneHeader`.
+struct ThisIPhoneRows: View {
     private var iphone: ThisIPhone { .shared }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            LucideIcon("smartphone").font(.system(size: 20)).frame(width: 28).foregroundStyle(Theme.body)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text("This iPhone").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.heading)
-                    PreviewTag()
+        if iphone.active {
+            // Like a Box's state row: what it is doing, and the way to stop it.
+            HStack(spacing: 12) {
+                if iphone.phase == .starting || !iphone.online { ProgressView().controlSize(.small).tint(Theme.muted) }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(status).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    notes
                 }
-                Text(status).font(.system(size: 12)).foregroundStyle(Theme.muted)
-                Text("Works only while Nuphos is open on this iPhone.").font(.system(size: 12)).foregroundStyle(Theme.muted)
-                HStack(spacing: 10) {
-                    if iphone.active {
-                        Button("Stop") { iphone.stop() }.buttonStyle(.bordered).accessibilityIdentifier("this-iphone-stop")
-                    } else {
-                        Button("Use this iPhone") { iphone.enable() }.buttonStyle(.borderedProminent).accessibilityIdentifier("this-iphone-enable")
-                    }
-                    if iphone.phase == .starting { ProgressView().controlSize(.small).tint(Theme.muted) }
-                }
-                .controlSize(.small)
-                .padding(.top, 2)
-                if let message = iphone.state.message { Text(message).font(.system(size: 12)).foregroundStyle(Theme.attention) }
+                Spacer(minLength: 0)
+                Button("Stop") { iphone.stop() }
+                    .buttonStyle(.bordered).controlSize(.small)
+                    .accessibilityIdentifier("this-iphone-stop")
             }
-            Spacer(minLength: 6)
+            .listRowInsets(Self.insets)
+        } else {
+            // Like Open computer desktop and New runtime: an action row in the computer's section.
+            Button { iphone.enable() } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Use this iPhone").font(.system(size: 15)).foregroundStyle(Theme.heading)
+                        notes
+                    }
+                } icon: { LucideIcon("play").font(.system(size: 15)).foregroundStyle(Theme.heading) }
+            }
+            .accessibilityIdentifier("this-iphone-enable")
+            .listRowInsets(Self.insets)
         }
-        .accessibilityIdentifier("this-iphone")
     }
+
+    @ViewBuilder private var notes: some View {
+        Text("Works only while Nuphos is open on this iPhone.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+        if let message = iphone.state.message { Text(message).font(.system(size: 13)).foregroundStyle(Theme.attention) }
+    }
+
+    static let insets = EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20)
 
     private var status: String {
         switch iphone.phase {
@@ -46,8 +56,21 @@ struct ThisIPhoneCard: View {
     }
 }
 
+/// This iPhone's heading before Nuphos lists it as a computer, in the place of its computer header.
+struct ThisIPhoneHeader: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            LucideIcon("smartphone").font(.system(size: 20)).frame(width: 28).foregroundStyle(Theme.body)
+            Text("This iPhone").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.heading)
+            PreviewTag()
+            Spacer(minLength: 0)
+        }
+        .accessibilityIdentifier("this-iphone")
+    }
+}
+
 /// Desktop's stage label: small, uppercase, bordered, quiet.
-private struct PreviewTag: View {
+struct PreviewTag: View {
     var body: some View {
         Text("PREVIEW")
             .font(.system(size: 10, weight: .medium)).kerning(0.6).foregroundStyle(Theme.muted)
