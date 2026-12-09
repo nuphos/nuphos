@@ -110,6 +110,5 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
     'Install the Cursor CLI with `curl https://cursor.com/install -fsS | bash` to run it as a local runtime.',
   codebuddy:
     'Install CodeBuddy Code with `npm install -g @tencent-ai/codebuddy-code` to run it as a local runtime.',
-  custom:
-    "Set the custom ACP command in this computer's settings to run it as a local runtime.",
+  custom: "Choose Custom ACP in the + menu on this computer's tile to set its command.",
 }
