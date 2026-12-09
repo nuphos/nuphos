@@ -40,13 +40,15 @@ export async function resolveTriggerCredentialSelection(
   if (!conversation || (conversation.teamId ?? undefined) !== context.teamId) {
     throw new AppError(403, 'forbidden', 'The Trigger source conversation is not in this scope')
   }
-  const approved = (await credentialSource(conversation)).credentialAccess
+  const stored = (await credentialSource(conversation)).credentialAccess
 
-  if (!approved) return { credentialMode: 'all' }
-  const { resolveTriggerCredentialAccess } = await import('@/routes/agent')
+  if (!stored) return { credentialMode: 'all' }
+  const { resolveTriggerCredentialAccess, withAllExpanded } = await import('@/routes/agent')
+  // "All" covers what the owner can use now, as list_credentials shows it.
+  const approved = await withAllExpanded(stored, conversation.teamId, conversation.userId)
   const current = await resolveTriggerCredentialAccess(context.teamId, context.userId)
 
-  return credentialScopeCoversAll(approved, current)
+  return approved && credentialScopeCoversAll(approved, current)
     ? { credentialMode: 'all' }
     : { credentialMode: 'selected', executionCredentialAccess: approved }
 }

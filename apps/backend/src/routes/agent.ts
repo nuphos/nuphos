@@ -39,7 +39,7 @@ agent.route('/', channelRoutes)
 
 export { chatSurfaceMessage } from './agent/chat-surface'
 export { launchQueuedChatTurn } from './agent/session-queue-turn'
-export { resolveTriggerCredentialAccess } from './agent/credential-access'
+export { resolveTriggerCredentialAccess, withAllExpanded } from './agent/credential-access'
 export { renderAgentCredentialPrompt } from './agent/credential-prompt'
 export { resolveAgentCredentialAccess } from './agent/credential-resolve'
 export { renderPermissionWallPrompt } from './agent/permission-wall'
