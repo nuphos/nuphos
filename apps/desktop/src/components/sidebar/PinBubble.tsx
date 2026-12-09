@@ -2,7 +2,6 @@ import { Paperclip } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { t } from '../../i18n'
-import { StatusDot } from '../ui/status-dot'
 
 import { GAP, LANE } from './bot-pin-order'
 import { TypingPreview } from './bot-status-line'
@@ -47,9 +46,6 @@ export function PinBubble({
         style={{ left: x, maxWidth: max }}
         className="relative flex min-w-0 items-start gap-1 rounded-[10px] border border-line-control bg-surface-raised px-1.5 py-[3px] text-left text-[11px] leading-[14px] text-main shadow-lg"
       >
-        {bot.dot === 'waiting' && (
-          <StatusDot tone="attention" label={t('Needs your input')} className="mt-1" />
-        )}
         {/* Bare dots one text line tall, so the bubble keeps its size when the reply lands. */}
         {bot.typing && <TypingPreview className="h-[14px]" />}
         {!bot.typing &&
