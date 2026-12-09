@@ -463,6 +463,45 @@ describe('decision tool module', () => {
     })
   })
 
+  test('a body an agent wrote with literal \\n instead of line breaks is stored with real ones', async () => {
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
+
+    await tools.request_user_decision!({
+      label: 'Ask',
+      category: 'preference',
+      question: 'Which one?',
+      body: 'First line\\n\\n**Second** line\\n- a\\n- b',
+    })
+    expect(conversationUpdates.at(-1)![1]).toMatchObject({
+      $push: { inputRequests: { $each: [{ body: 'First line\n\n**Second** line\n- a\n- b' }] } },
+    })
+    storedConversation = {
+      inputRequests: [{ id: 'nuphos-1', question: 'Which one?', body: 'Old', status: 'open' }],
+    }
+    await tools.update_user_decision!({
+      label: 'Fix',
+      requestId: 'nuphos-1',
+      body: 'One\\nTwo',
+    })
+    expect(conversationUpdates.at(-1)![1]).toMatchObject({
+      $set: { 'inputRequests.$.body': 'One\nTwo' },
+    })
+  })
+
+  test('a body with real line breaks keeps a literal \\n it shows, e.g. in code', async () => {
+    const body = 'Split on `\\n`:\n\nline two'
+
+    await decisionToolModule({ publish: async () => {} }).handlers(ctx).request_user_decision!({
+      label: 'Ask',
+      category: 'preference',
+      question: 'Which one?',
+      body,
+    })
+    expect(conversationUpdates.at(-1)![1]).toMatchObject({
+      $push: { inputRequests: { $each: [{ body }] } },
+    })
+  })
+
   test('update_user_decision changes only the fields passed, on an open request', async () => {
     const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
     const result = await tools.update_user_decision!({

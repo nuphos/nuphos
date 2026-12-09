@@ -21,11 +21,21 @@ const question = z
 export const questionField = question.describe(
   `One short question in the user's language, shown as the card's one-line title; at most ${String(QUESTION_MAX_CHARS)} characters. Details go in \`body\`.`,
 )
+/**
+ * A body written with the two characters `\\n` where it meant a line break, which
+ * Markdown draws as they are. A body that has a real line break is left alone: it
+ * may show `\\n` on purpose.
+ */
+function unescapedLineBreaks(body: string): string {
+  return body.includes('\n') ? body : body.replaceAll('\\n', '\n')
+}
+
 export const bodyField = z
   .string()
   .trim()
   .min(1)
   .max(8_000)
+  .transform(unescapedLineBreaks)
   .describe(
     'Markdown the user decides from: the relevant findings, what each choice does, and its risk.',
   )
