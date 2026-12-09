@@ -72,6 +72,15 @@ export async function runtimeAttachments(
   return files
 }
 
+/** What the attachment program printed; anything that is not JSON is silence. */
+function printed(stdout: string): { paths?: unknown[]; error?: unknown; file?: unknown } {
+  try {
+    return JSON.parse(stdout) as ReturnType<typeof printed>
+  } catch {
+    return {}
+  }
+}
+
 /** Runs before the prompt: the model receives real local paths, never download instructions. */
 export async function materializeRuntimeAttachments(
   teamId: string,
@@ -129,11 +138,8 @@ export async function materializeRuntimeAttachments(
     stdout = typeof result.stdout === 'string' ? result.stdout : ''
     failed = result.exitCode !== 0
   }
-  let output: { paths?: unknown[]; error?: unknown; file?: unknown } = {}
+  const output = printed(stdout)
 
-  try {
-    output = JSON.parse(stdout)
-  } catch {}
   // An older job prints this fixed string, which says nothing, so it counts as silence.
   if (
     typeof output.error === 'string' &&
