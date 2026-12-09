@@ -2,8 +2,6 @@ import type { SessionConfigPick } from './session-config-types.ts'
 import type { LarkBindInput } from '../types/messaging.ts'
 import type {
   AgentProvider,
-  ExternalRuntimeProviderProbe,
-  RegisterExternalRuntimeInput,
   RuntimeQuotaHistoryRange,
   UpdateRuntimeInput,
 } from '../types/runtime'
@@ -58,14 +56,6 @@ export const teamApi = {
   atlasListRuntimeQuotas: (teamId: string) => window.api.atlasListRuntimeQuotas(teamId),
   atlasGetRuntimeQuotaHistory: (teamId: string, range: RuntimeQuotaHistoryRange) =>
     window.api.atlasGetRuntimeQuotaHistory(teamId, range),
-  atlasProbeExternalRuntimeProvider: (
-    teamId: string,
-    url: string,
-    password: string,
-  ): Promise<ExternalRuntimeProviderProbe> =>
-    window.api.atlasProbeExternalRuntimeProvider(teamId, url, password),
-  atlasRegisterExternalRuntime: (teamId: string, input: RegisterExternalRuntimeInput) =>
-    window.api.atlasRegisterExternalRuntime(teamId, input),
   atlasUpdateRuntimeInstance: (teamId: string, runtimeId: string, input: UpdateRuntimeInput) =>
     window.api.atlasUpdateRuntimeInstance(teamId, runtimeId, input),
   atlasRemoveRuntimeInstance: (teamId: string, runtimeId: string) =>
