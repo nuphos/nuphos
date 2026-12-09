@@ -174,8 +174,13 @@ class RuntimeSetupStore(
     private suspend fun readLogin(ticket: Long) {
         if (!current(ticket) || !canSignIn || !loginTargetCurrent()) return
         val id = selection.loginRuntimeId ?: return
-        state = state.copy(loginReconciled = false)
-        reconcile(api.login(id), ticket)
+        // Keep the attempt on screen while it is read again (busy blocks every action), so the sign-in steps
+        // don't vanish and reset the sheet's scroll position; only a failed read leaves it unconfirmed.
+        val result = try { api.login(id) } catch (e: Exception) {
+            if (e !is CancellationException && current(ticket)) state = state.copy(loginReconciled = false)
+            throw e
+        }
+        reconcile(result, ticket)
     }
     /** Takes a read of the reviewed attempt, unless another attempt replaced it meanwhile. */
     private suspend fun reconcile(result: RuntimeLogin, ticket: Long) {

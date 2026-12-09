@@ -328,4 +328,20 @@ class RuntimeSetupStoreTest {
         store.submitCode("code#state"); advanceUntilIdle(); assertEquals(1, api.codes)
     }
 
+    @Test fun pollingKeepsTheShownAttemptUntilAReadFails() = runTest {
+        val api = fixture(); api.login = attempt.copy(state = "awaiting_authorization", step = RuntimeLoginStep("choose", options = listOf(RuntimeLoginOption("a", "A"))))
+        val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { 0 })
+        store.startLogin(); advanceUntilIdle(); assertTrue(store.state.loginReconciled)
+        // While a read is in flight, the steps on screen stay and every action waits.
+        api.loginHeld = CompletableDeferred(); store.refreshLogin(); runCurrent()
+        assertTrue(store.state.busy); assertTrue(store.state.loginReconciled); assertEquals("choose", store.state.attempt?.step?.kind)
+        store.submitCode("a"); assertEquals(0, api.codes)
+        api.loginHeld!!.complete(Unit); advanceUntilIdle(); assertTrue(store.state.loginReconciled)
+        // A failed read leaves the attempt unconfirmed, as before.
+        api.loginHeld = null; api.readError = IOException(); store.refreshLogin(); advanceUntilIdle()
+        assertFalse(store.state.loginReconciled); store.submitCode("a"); advanceUntilIdle(); assertEquals(0, api.codes)
+        store.close()
+    }
+
 }
