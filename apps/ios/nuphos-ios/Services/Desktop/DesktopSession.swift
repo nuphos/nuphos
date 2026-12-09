@@ -410,8 +410,8 @@ final class DesktopSession {
 
     /// The phone's clipboard onto the remote's, then pasted there.
     func pasteFromPhone() {
-        guard let text = UIPasteboard.general.string else { return }
-        send(RFBClient.clipboard(text))
+        guard let text = UIPasteboard.general.string, let cut = RFBClient.clipboard(text) else { return }
+        send(cut)
         shortcut("v")
     }
 
@@ -427,9 +427,9 @@ final class DesktopSession {
         UIPasteboard.general.string = text
     }
 
-    /// ⌘ and a letter on a Mac, ⌃ and it elsewhere.
+    /// ⌘ and a letter on a Mac (a Nuphos Mac host, as `canFitWindow`), ⌃ and it elsewhere.
     private func shortcut(_ letter: Unicode.Scalar) {
-        let modifier = isMacScreen ? RFBKeysym.command : RFBKeysym.control
+        let modifier = RFBKeysym.shortcut(mac: canFitWindow)
         let keysym = RFBKeysym.character(letter)
         enqueue([(modifier, true), (keysym, true), (keysym, false), (modifier, false)])
     }
