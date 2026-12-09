@@ -261,6 +261,52 @@ class PhoneRuntimeControllerTest {
     }
 
     @Test
+    fun aRuntimeThatKeepsExitingBeforeReportingStopsAsFailed() = runTest {
+        val h = harness(alice)
+        h.controller.start()
+        runCurrent()
+        for (attempt in 0 until PhoneRuntimeController.MAX_START_FAILURES) {
+            h.last.exit()
+            runCurrent()
+            advanceTimeBy(PhoneRuntimeController.RETRY_MS[attempt] + 1)
+            runCurrent()
+        }
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.Failed), h.state)
+        assertEquals(PhoneRuntimeController.MAX_START_FAILURES, h.host.launched.size)
+        assertEquals(alice.key, h.store.enabledFor)
+
+        // It no longer restarts by itself, not even when the network returns.
+        h.controller.networkAvailable()
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() * 2)
+        runCurrent()
+        assertEquals(PhoneRuntimeController.MAX_START_FAILURES, h.host.launched.size)
+
+        // Starting it again gets the full number of attempts.
+        h.controller.start()
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Starting, h.state)
+        h.last.exit()
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Reconnecting, h.state)
+    }
+
+    @Test
+    fun exitsAfterTheRuntimeReportedItsStateKeepRetrying() = runTest {
+        val h = harness(alice)
+        h.controller.start()
+        runCurrent()
+        repeat(PhoneRuntimeController.MAX_START_FAILURES * 2) {
+            h.last.connected(false)
+            h.last.exit()
+            runCurrent()
+            assertEquals(PhoneRuntimeState.Reconnecting, h.state)
+            advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() + 1)
+            runCurrent()
+        }
+        assertEquals(PhoneRuntimeController.MAX_START_FAILURES * 2 + 1, h.host.launched.size)
+    }
+
+    @Test
     fun aDroppedConnectionReconnectsWhenTheNetworkReturns() = runTest {
         val h = harness(alice)
         h.controller.start()
