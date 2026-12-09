@@ -64,9 +64,10 @@ export function instanceControllerDeps(
       const after = await deps.probeCli(provider, env, home)
 
       if (!after.installed && !after.error) {
-        const bin = path.join(homeOf(env), '.local', 'bin')
+        const where =
+          process.platform === 'win32' ? '' : ` in ${path.join(homeOf(env), '.local', 'bin')}`
 
-        install.error = `${LOCAL_AGENT_NAMES[provider]} installed, but Nuphos could not find it${process.platform === 'win32' ? '' : ` in ${bin}`}.`
+        install.error = `${LOCAL_AGENT_NAMES[provider]} installed, but Nuphos could not find it${where}.`
         changed()
       }
 

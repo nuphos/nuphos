@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createServer } from 'node:http'
 import {
   chmodSync,
   existsSync,
@@ -12,6 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -201,7 +201,7 @@ test(
       )
       writeFileSync(path.join(pkg, 'bin', 'codebuddy'), '#!/bin/sh\necho 1.0.0\n')
       chmodSync(path.join(pkg, 'bin', 'codebuddy'), 0o755)
-      execFileSync('tar', ['czf', 'pkg.tgz', 'package'], { cwd: dir })
+      execFileSync('/usr/bin/tar', ['czf', 'pkg.tgz', 'package'], { cwd: dir })
       const tarball = readFileSync(path.join(dir, 'pkg.tgz'))
 
       registry = createServer((request, response) => {
