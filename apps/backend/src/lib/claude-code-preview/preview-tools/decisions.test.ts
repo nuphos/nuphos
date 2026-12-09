@@ -124,6 +124,20 @@ describe('decision tool module', () => {
     expect(definition.description).toContain('`computer`')
   })
 
+  test('both decision tools tell the agent to break body lines with real line breaks', () => {
+    const { definitions } = decisionToolModule({ publish: async () => {} })
+
+    for (const name of ['request_user_decision', 'update_user_decision']) {
+      const definition = definitions.find((tool) => (tool as { name: string }).name === name) as {
+        inputSchema: { properties: { body: { description: string } } }
+      }
+
+      expect(definition.inputSchema.properties.body.description).toContain(
+        'Break lines with real line breaks, never the two characters backslash and n.',
+      )
+    }
+  })
+
   test("the member's own Gmail is asked for with credentials even before it is connected", () => {
     const { description } = decisionToolModule({ publish: async () => {} }).definitions.find(
       (tool) => (tool as { name: string }).name === 'request_user_decision',

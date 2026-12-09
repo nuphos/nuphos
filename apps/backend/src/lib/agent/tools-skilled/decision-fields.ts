@@ -37,13 +37,14 @@ const question = z
 export const questionField = question.describe(
   `One short question in the user's language, shown as the card's title; at most ${String(QUESTION_MAX_WIDTH)} wide, where a CJK character counts as 2 (about 64 Latin or 32 CJK characters). Details go in \`body\`.`,
 )
+
 export const bodyField = z
   .string()
   .trim()
   .min(1)
   .max(8_000)
   .describe(
-    'Markdown the user decides from: the relevant findings, what each choice does, and its risk.',
+    'Markdown the user decides from: the relevant findings, what each choice does, and its risk. Break lines with real line breaks, never the two characters backslash and n.',
   )
 const options = z.array(z.string().trim().min(1).max(300)).min(2).max(5)
 
