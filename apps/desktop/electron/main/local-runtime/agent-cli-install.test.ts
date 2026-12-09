@@ -6,7 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { promisify } from 'node:util'
 
-import { installAgentCli, installCommand } from './agent-cli-install.ts'
+import { installAgentCli, installCommand, minimaxNodeSupported } from './agent-cli-install.ts'
 
 const GIVES_UP =
   'curl() { command curl --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$@"; }; export -f curl'
@@ -45,7 +45,7 @@ test(
       assert.deepEqual(installCommand('minimax', { PATH: dir })?.args, [
         'install',
         '-g',
-        '@minimax-ai/code',
+        '@minimax-ai/code@0.8.6',
       ])
       // Without Node.js there is nothing to install Pi with.
       assert.equal(installCommand('pi', { PATH: path.join(dir, 'none') }), null)
@@ -125,5 +125,42 @@ test(
     await assert.rejects(installAgentCli('codebuddy', { PATH: '' }), {
       message: 'Install Node.js from https://nodejs.org there, then try again.',
     })
+  },
+)
+
+test('MiniMax Code accepts the Node.js range its package declares', () => {
+  for (const ok of ['v22.19.0', 'v22.23.3', 'v24.19.0', 'v26.1.0'])
+    assert.ok(minimaxNodeSupported(ok), ok)
+  for (const no of ['v22.18.9', 'v23.5.0', 'v20.11.0', 'v27.0.0'])
+    assert.ok(!minimaxNodeSupported(no), no)
+})
+
+test(
+  'MiniMax Code stops before npm when Node.js is too old, and shows npm failures as they are',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'minimax-'))
+
+    try {
+      const tool = (name: string, body: string) => {
+        writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`)
+        chmodSync(path.join(dir, name), 0o755)
+      }
+
+      tool(
+        'npm',
+        'echo "npm error code E404" >&2; echo "npm error 404 tarball not found" >&2; exit 1',
+      )
+      tool('node', 'echo v23.5.0')
+      await assert.rejects(installAgentCli('minimax', { PATH: dir }), /has v23\.5\.0/u)
+
+      tool('node', 'echo v24.19.0')
+      await assert.rejects(
+        installAgentCli('minimax', { PATH: dir }),
+        /npm error 404 tarball not found/u,
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )
