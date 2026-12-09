@@ -20,6 +20,9 @@ mock.module('../../components/ui/menu', () => ({
   MenuGroupLabel: () => null,
 }))
 
+// The "Custom runtime" item asks whether this is the computer the app runs on; no desktop bridge here.
+mock.module('../../hooks/useThisComputer', () => ({ useThisComputer: () => null }))
+
 // Loaded before the window exists, as the app's language is picked from it at import.
 const { DeskAgents } = await import('./BoxDeskInfo')
 const dom = new Window()
