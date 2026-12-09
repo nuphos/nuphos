@@ -216,6 +216,69 @@ test('a capable local downloader bypasses legacy runtime jobs and validates its 
   }
 })
 
+test('a failed attachment run tells the user why and what to do, never a bare "retry"', async () => {
+  const route = controlRoute()
+  const download = spyOn(localFiles, 'localAttachments')
+  const files = [{ name: 'book.pdf', url: 'https://store.example/signed', size: 3 }]
+  const run = () => materializeRuntimeAttachments('team', 'owner', endpoint, files)
+
+  try {
+    download.mockResolvedValueOnce(
+      JSON.stringify({ error: 'the download link answered HTTP 404', file: 'book.pdf' }),
+    )
+    await expect(run()).rejects.toThrow(
+      'book.pdf: the download link answered HTTP 404. If sending again fails the same way, remove the attachment',
+    )
+    // An older Desktop drops the stream without a word.
+    download.mockRejectedValueOnce(localFiles.attachmentFailure())
+    await expect(run()).rejects.toThrow('update Nuphos Desktop')
+    download.mockResolvedValueOnce('not json')
+    await expect(run()).rejects.toThrow('update Nuphos Desktop')
+    download.mockResolvedValueOnce(JSON.stringify({ paths: ['relative.png'] }))
+    await expect(run()).rejects.toThrow('the runtime returned invalid attachment paths')
+  } finally {
+    route.mockRestore()
+    download.mockRestore()
+  }
+})
+
+test('a runtime job that fails says why, and one that crashes still gets the same way out', async () => {
+  const route = controlRoute()
+  let result: object = {}
+  const acquire = spyOn(controlRegistry, 'acquire').mockResolvedValue({
+    runJob: async () => result,
+  } as never)
+  const jobs = spyOn(controlRegistry, 'runtimeJobs').mockReturnValue(['panel'])
+  const download = spyOn(localFiles, 'localAttachments').mockResolvedValue(null)
+  const files = [{ name: 'book.pdf', url: 'https://store.example/signed', size: 3 }]
+  const run = () => materializeRuntimeAttachments('team', 'owner', endpoint, files)
+
+  try {
+    result = {
+      exitCode: 1,
+      stdout: JSON.stringify({ error: 'the computer is out of disk space', file: 'book.pdf' }),
+    }
+    await expect(run()).rejects.toThrow('book.pdf: the computer is out of disk space. If sending')
+    // Killed, truncated, or an older job's fixed string: no reason, same exit.
+    for (const crashed of [
+      { exitCode: 137, stdout: '' },
+      { exitCode: 1, stdout: '{"paths":["/tmp/x' },
+      { exitCode: 1, stdout: '{"error":"Could not prepare attachments on the runtime"}' },
+      { exitCode: 1 },
+    ]) {
+      result = crashed
+      await expect(run()).rejects.toThrow('update Nuphos Desktop')
+    }
+    result = { timedOut: true }
+    await expect(run()).rejects.toThrow('took longer than 2 minutes')
+  } finally {
+    route.mockRestore()
+    acquire.mockRestore()
+    jobs.mockRestore()
+    download.mockRestore()
+  }
+})
+
 test('capable Windows peers materialize drive and UNC paths as native file links', async () => {
   const route = controlRoute()
   const download = spyOn(localFiles, 'localAttachments')

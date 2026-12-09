@@ -4,8 +4,7 @@ import SwiftUI
 /// the order of the favorites Desktop shares. A face with a question or an
 /// unread reply says its newest post in a bubble, unless it is the viewer's
 /// own; a face never carries a dot, as on Desktop. While its chat
-/// types, the bubble shows the typing dots, as the list row would. Of two adjacent
-/// bubbles, one drops over the lower half of its face, as iMessage staggers them.
+/// types, the bubble shows the typing dots, as the list row would.
 struct PinShelf: View {
     let pins: [AgentConversation]
     let open: (AgentConversation) -> Void
@@ -31,23 +30,17 @@ struct PinShelf: View {
 
                 }
             }
-            // Over every face, so a bubble may cover the top of a free neighbour,
-            // and a lower bubble the lower half of the faces under it.
+            // Over every face, so a bubble may cover the top of a free neighbour.
             .overlay(alignment: .topLeading) {
                 let faces = pins.map(bubbled)
-                let top = Self.lanes(pins.indices.map { faces[$0] ? pressing(pins[$0]) : nil })
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(pins.enumerated()), id: \.element.id) { i, row in
                         if faces[i] {
-                            // Each lane lends room on its own: a bubble in the other lane leaves this one free.
-                            let peers = faces.indices.map { faces[$0] && top[$0] == top[i] }
-                            let before = Self.reach(peers, i, -1)
-                            let after = Self.reach(peers, i, 1)
+                            let before = Self.reach(faces, i, -1)
+                            let after = Self.reach(faces, i, 1)
                             PinBubble(text: typing(row) ? nil : row.lastMessage?.text ?? "", title: store.title(of: row),
-                                      below: !top[i],
                                       center: before + Self.tile / 2, roomy: before + after > 12)
-                                // A lower bubble ends 2pt above the name: face 64, spacing 6.
-                                .frame(width: before + Self.tile + after, height: Self.lane + (top[i] ? Self.overlap : 68))
+                                .frame(width: before + Self.tile + after, height: Self.lane + Self.overlap)
                                 .offset(x: CGFloat(i) * Self.pitch - before)
                         }
                     }
@@ -68,28 +61,6 @@ struct PinShelf: View {
         let edge: CGFloat = 6, next = i + dir
         guard faces.indices.contains(next), !faces[next] else { return edge }
         return faces.indices.contains(next + dir) && faces[next + dir] ? pitch / 2 + edge : pitch
-    }
-
-    /// Which bubbles sit above their face. A bubble alone does; in a run of
-    /// adjacent bubbles the most pressing one does and the rest alternate
-    /// outward from it, below and above. Nil is a face without a bubble.
-    static func lanes(_ pressing: [Date?]) -> [Bool] {
-        var top = pressing.map { _ in true }
-        var start = 0
-        while start < pressing.count {
-            guard pressing[start] != nil else { start += 1; continue }
-            var end = start
-            while end + 1 < pressing.count, pressing[end + 1] != nil { end += 1 }
-            let anchor = (start...end).max { pressing[$0]! < pressing[$1]! }!
-            for k in start...end { top[k] = (k - anchor).isMultiple(of: 2) }
-            start = end + 1
-        }
-        return top
-    }
-
-    /// A question waiting on you comes first, then the newest post.
-    private func pressing(_ row: AgentConversation) -> Date {
-        store.pinState(row) == .waiting ? .distantFuture : row.lastActiveAt
     }
 
     private func tile(_ row: AgentConversation) -> some View {
@@ -143,15 +114,13 @@ private struct PinBubble: View {
     let text: String?
     /// Its face's name, for VoiceOver while it types.
     let title: String
-    /// Over the lower half of the face, its tail pointing up.
-    let below: Bool
     let center: CGFloat
     /// A neighbour lent its tile, so an attachment can say its name.
     let roomy: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        BubbleLayout(center: center, below: below) {
+        BubbleLayout(center: center) {
             HStack(alignment: .top, spacing: 4) {
                 switch text {
                 case nil:
@@ -173,7 +142,6 @@ private struct PinBubble: View {
                 .fill(Theme.raised)
                 .overlay { Tail(open: true).stroke(Theme.outline, lineWidth: 0.5) }
                 .frame(width: 12, height: 6)
-                .scaleEffect(y: below ? -1 : 1)
         }
         .compositingGroup()
         .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.1), radius: 4, y: 2)
@@ -193,11 +161,9 @@ private struct Tail: Shape {
     }
 }
 
-/// Puts the tail over the face and centres the body above it, or for a lower
-/// bubble ends the body at the bottom with the tail on top, slid to stay inside the bounds.
+/// Puts the tail over the face and centres the body above it, slid to stay inside the bounds.
 private struct BubbleLayout: Layout {
     let center: CGFloat
-    let below: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -208,9 +174,9 @@ private struct BubbleLayout: Layout {
         let size = subviews[0].sizeThatFits(ProposedViewSize(width: min(168, bounds.width), height: nil))
         let x = min(max(center - size.width / 2, 0), bounds.width - size.width)
         // The tail tucks half a point under the body, hiding its outline there.
-        subviews[0].place(at: CGPoint(x: bounds.minX + x, y: bounds.maxY - (below ? 0 : 5.5)), anchor: .bottomLeading,
+        subviews[0].place(at: CGPoint(x: bounds.minX + x, y: bounds.maxY - 5.5), anchor: .bottomLeading,
                           proposal: ProposedViewSize(size))
-        subviews[1].place(at: CGPoint(x: bounds.minX + center, y: bounds.maxY - (below ? size.height - 0.5 : 0)), anchor: .bottom,
+        subviews[1].place(at: CGPoint(x: bounds.minX + center, y: bounds.maxY), anchor: .bottom,
                           proposal: ProposedViewSize(width: 12, height: 6))
     }
 }
