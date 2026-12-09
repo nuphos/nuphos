@@ -1,3 +1,4 @@
+import SafariServices
 import SwiftUI
 
 /// "Set up agent" as its own sheet, for screens without a navigation stack.
@@ -34,6 +35,8 @@ struct AgentSetupView: View {
     @State private var starting: Task<Void, Never>?
     @State private var copied = false
     @State private var error: String?
+    /// The sign-in page, shown inside the app when this iPhone runs the agent.
+    @State private var signInPage: SignInPage?
 
     init(team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil, selectOnCompletion: Bool = true) {
         self.team = team
@@ -51,6 +54,21 @@ struct AgentSetupView: View {
     private var connected: Bool { login?.state == "connected" }
     private var needsCode: Bool { login?.needsAnswer == true && login?.step?.kind != "choose" }
     private var trimmedCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Whether this runtime runs on this iPhone. iOS suspends it once the app leaves the
+    /// foreground, which would cut off its sign-in, so its sign-in page stays in the app.
+    private var onThisIPhone: Bool {
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        guard ThisIPhone.available, let deviceId = ThisIPhone.shared.state.deviceId else { return false }
+        return runtime.local?.deviceId == deviceId
+        #else
+        false
+        #endif
+    }
+
+    private func openSignInPage(_ url: URL) {
+        if onThisIPhone { signInPage = SignInPage(url: url) } else { openURL(url) }
+    }
 
     var body: some View {
         Form {
@@ -73,6 +91,7 @@ struct AgentSetupView: View {
             }
         }
         .interactiveDismissDisabled(busy || login?.pending == true)
+        .sheet(item: $signInPage) { SafariView(url: $0.url).ignoresSafeArea() }
         .onDisappear { starting?.cancel() }
         .task(id: login?.attemptId) {
             guard let token = auth.token, login?.pending == true else { return }
@@ -147,7 +166,7 @@ struct AgentSetupView: View {
                 }
                 if let url = login.url {
                     Section {
-                        Button { openURL(url) } label: {
+                        Button { openSignInPage(url) } label: {
                             Text("Open Sign-In Page").frame(maxWidth: .infinity)
                         }
                         .prominentButton()
@@ -252,7 +271,7 @@ struct AgentSetupView: View {
             }
             if let url = login.url {
                 Section {
-                    Button { openURL(url) } label: {
+                    Button { openSignInPage(url) } label: {
                         Text("Open \(url.host() ?? "Sign-In Page")").frame(maxWidth: .infinity)
                     }
                     .prominentButton()
@@ -370,4 +389,17 @@ struct ProviderIcon: View {
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(Theme.hairline))
     }
+}
+
+private struct SignInPage: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+/// A sign-in page in Safari's in-app view, so the app stays in the foreground.
+private struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
