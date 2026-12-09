@@ -21,22 +21,12 @@ const question = z
 export const questionField = question.describe(
   `One short question in the user's language, shown as the card's one-line title; at most ${String(QUESTION_MAX_CHARS)} characters. Details go in \`body\`.`,
 )
-/**
- * A body written with the two characters `\\n` where it meant a line break, which Markdown
- * draws as they are. Only a body with no real line break is read this way, and a code span or a
- * `\\n` followed by a lowercase letter (`C:\\new\\notes`) is left as written.
- */
-function unescapedLineBreaks(body: string): string {
-  if (body.includes('\n')) return body
-  return body.replaceAll(/(`+[^`]*`+)|\\n(?![a-z])/g, (_match, code?: string) => code ?? '\n')
-}
 
 export const bodyField = z
   .string()
   .trim()
   .min(1)
   .max(8_000)
-  .transform(unescapedLineBreaks)
   .describe(
     'Markdown the user decides from: the relevant findings, what each choice does, and its risk. Break lines with real line breaks, never the two characters backslash and n.',
   )
