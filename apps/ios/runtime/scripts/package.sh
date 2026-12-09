@@ -100,6 +100,9 @@ NUPHOS_RT_LDFLAGS_app = \$(NUPHOS_RT)/NuphosRuntime.xcframework/\$(NUPHOS_RT_SLI
 OTHER_LDFLAGS = \$(inherited) \$(NUPHOS_RT_LDFLAGS_\$(WRAPPER_EXTENSION))
 // One executable: ios_system resolves "MAIN" commands from it.
 ENABLE_DEBUG_DYLIB = NO
+// The app finds the runtime with dlsym and ios_system finds the "MAIN" commands the same way.
+// Release strips every symbol from the executable by default, its exports included.
+STRIP_STYLE = non-global
 // The runtime has no x86_64 simulator slice.
 ARCHS[sdk=iphonesimulator*] = arm64
 XC
