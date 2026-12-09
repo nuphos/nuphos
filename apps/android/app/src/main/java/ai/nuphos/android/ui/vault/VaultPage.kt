@@ -94,6 +94,7 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
     }
 
     fun message(e: Exception) = when {
+        e is OutdatedBackend -> resources.getString(R.string.vault_backend_old)
         e is NuphosApi.Failure.Http && e.code == 409 -> resources.getString(R.string.vault_changed)
         else -> resources.getString(R.string.vault_failed)
     }
@@ -233,9 +234,12 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
             onDismiss = { draft = null },
             onSave = {
                 run {
-                    // A new item is for this phone alone, as on Desktop; an edit keeps who already had it.
+                    // A new item goes to the personal devices, never a computer; an edit keeps who already had it.
+                    val devices = api.devices()
+                    // An older backend does not say which devices are computers: sharing blind could reach one.
+                    if (current.seen == null && devices.all { it.computer == null }) throw OutdatedBackend()
                     val existing = snapshot?.items?.firstOrNull { it.name == current.name }?.deviceIds.orEmpty()
-                    val targets = vaultTargets(api.devices(), me?.deviceId, current.seen == null, existing)
+                    val targets = vaultTargets(devices, current.seen == null, existing)
                     val (ciphertext, wrapped) = VaultCrypto.sealFor(
                         current.name, current.value.encodeToByteArray(), targets.associate { it.id to VaultCrypto.fromB64(it.publicKey) })
                     api.put(current.name, ciphertext, wrapped.map { VaultKey(it.key, it.value) }, current.seen)
@@ -247,6 +251,8 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
     }
 }
 
+private class OutdatedBackend : Exception()
+
 /** Keeps a dialog out of screenshots and the recents thumbnail; call it inside the dialog's content. */
 @Composable
 private fun SecureWindow() {
@@ -257,9 +263,9 @@ private fun SecureWindow() {
     }
 }
 
-/** The enrolled devices an item is wrapped for: this phone alone when it is new, else who already had it. */
-internal fun vaultTargets(devices: List<VaultDevice>, meId: String?, isNew: Boolean, existing: List<String>) =
-    devices.filter { it.enrolled && (if (isNew) it.id == meId else it.id in existing) }
+/** The enrolled devices an item is wrapped for: the personal ones (no computer) when it is new, else who already had it. */
+internal fun vaultTargets(devices: List<VaultDevice>, isNew: Boolean, existing: List<String>) =
+    devices.filter { it.enrolled && (if (isNew) it.computer == false else it.id in existing) }
 
 private fun fingerprintOf(publicKey: String) = VaultCrypto.fingerprint(VaultCrypto.fromB64(publicKey))
 
@@ -363,7 +369,7 @@ private fun DeviceRow(device: VaultDevice, publicKey: String, mine: Boolean, can
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 if (mine) stringResource(R.string.vault_this_device, device.name) else device.name,
-                style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Text(fingerprintOf(publicKey), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!device.enrolled) Text(stringResource(R.string.vault_waiting), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

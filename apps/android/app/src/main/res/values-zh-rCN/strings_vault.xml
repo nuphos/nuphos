@@ -35,4 +35,5 @@
     <string name="vault_name_rules">字母、数字、“.”、“_”或“-”，最多 128 个字符。</string>
     <string name="vault_too_large">最多 64 KiB。</string>
     <string name="vault_key_lost">这部手机上的密钥已无法使用。请移除这部手机后重新设置。</string>
+    <string name="vault_backend_old">你的 Nuphos 服务器暂不支持从手机新增项目。请更新服务器，或稍后再试。</string>
 </resources>

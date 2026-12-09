@@ -22,13 +22,12 @@ class VaultCryptoTest {
     private val androidWrapped = "ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxSFyQabx7gMxLzRwnawCRvujJ4X/ZWjmqvJUV0xXwHDNFlz94dM8wZlYAX9LQSdq8A="
     private val androidSealed = "RERERERERERERERE9WfVPIdbgu/FyT9F6vHkNfvijZL1NVK5EnMG"
 
-    @Test fun `X25519 matches RFC 7748`() {
+    @Test fun `public keys match RFC 7748 section 6 1`() {
         fun bytes(hex: String) = ByteArray(32) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
-        val scalar = bytes("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4")
-        val point = bytes("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c")
-        val expected = "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552"
-        val dh = VaultCrypto::class.java.getDeclaredMethod("dh", ByteArray::class.java, ByteArray::class.java).apply { isAccessible = true }
-        assertEquals(expected, (dh.invoke(VaultCrypto, scalar, point) as ByteArray).joinToString("") { "%02x".format(it) })
+        assertEquals("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+            VaultCrypto.publicKeyFromPrivate(bytes("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")).joinToString("") { "%02x".format(it) })
+        assertEquals("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
+            VaultCrypto.publicKeyFromPrivate(bytes("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb")).joinToString("") { "%02x".format(it) })
     }
 
     @Test fun `X25519 refuses low-order points`() {

@@ -17,7 +17,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 
 @Serializable
-data class VaultDevice(val id: String, val name: String, val publicKey: String, val state: String) {
+/** [computer] is whether a computer holds the key; null from a backend that does not say yet. */
+data class VaultDevice(val id: String, val name: String, val publicKey: String, val state: String, val computer: Boolean? = null) {
     val enrolled get() = state == "enrolled"
 }
 

@@ -7,7 +7,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import androidx.test.ext.junit.runners.AndroidJUnit4
 
-/** The same vectors on a device: Android's X25519 provider must take the key encodings the JDK does. */
+/** The same vectors on a device: Tink’s X25519 and the JCA ciphers must give the bytes Desktop and the CLI do. */
 @RunWith(AndroidJUnit4::class)
 class VaultCryptoDeviceTest {
     private val device = ByteArray(32) { 0x11 }

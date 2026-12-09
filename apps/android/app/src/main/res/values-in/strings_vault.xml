@@ -35,4 +35,5 @@
     <string name="vault_name_rules">Huruf, angka, “.”, “_” atau “-”, hingga 128 karakter.</string>
     <string name="vault_too_large">Maksimal 64 KiB.</string>
     <string name="vault_key_lost">Kunci di ponsel ini tidak bisa dipakai lagi. Hapus ponsel ini lalu siapkan lagi.</string>
+    <string name="vault_backend_old">Server Nuphos Anda belum mendukung penambahan item dari ponsel ini. Perbarui server atau coba lagi nanti.</string>
 </resources>

@@ -35,4 +35,5 @@
     <string name="vault_name_rules">ตัวอักษร ตัวเลข “.”, “_” หรือ “-” ไม่เกิน 128 ตัว</string>
     <string name="vault_too_large">ไม่เกิน 64 KiB</string>
     <string name="vault_key_lost">คีย์บนโทรศัพท์เครื่องนี้ใช้งานไม่ได้อีกต่อไป โปรดลบโทรศัพท์เครื่องนี้แล้วตั้งค่าใหม่</string>
+    <string name="vault_backend_old">เซิร์ฟเวอร์ Nuphos ของคุณยังไม่รองรับการเพิ่มรายการจากโทรศัพท์เครื่องนี้ โปรดอัปเดตเซิร์ฟเวอร์หรือลองอีกครั้งภายหลัง</string>
 </resources>

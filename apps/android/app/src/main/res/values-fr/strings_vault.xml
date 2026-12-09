@@ -35,4 +35,5 @@
     <string name="vault_name_rules">Lettres, chiffres, « . », « _ » ou « - », 128 au maximum.</string>
     <string name="vault_too_large">64 Kio au maximum.</string>
     <string name="vault_key_lost">La clé de ce téléphone n’est plus utilisable. Retirez ce téléphone puis configurez-le à nouveau.</string>
+    <string name="vault_backend_old">Votre serveur Nuphos ne prend pas encore en charge l’ajout d’éléments depuis ce téléphone. Mettez-le à jour ou réessayez plus tard.</string>
 </resources>

@@ -1,8 +1,8 @@
 package ai.nuphos.android.vault
 
+import com.google.crypto.tink.subtle.X25519
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.math.BigInteger
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.Mac
@@ -33,54 +33,14 @@ object VaultCrypto {
     /** The backend's rule, checked here so a name never changes the URL path. */
     fun validName(name: String) = NAME.matches(name)
 
-    fun generateDeviceKey(): DeviceKey {
-        val privateKey = ByteArray(32).also(random::nextBytes)
-        return DeviceKey(privateKey, publicKeyFromPrivate(privateKey))
-    }
+    fun generateDeviceKey() = X25519.generatePrivateKey().let { DeviceKey(it, publicKeyFromPrivate(it)) }
 
-    /** The public half: the private key applied to the curve's base point (u = 9). */
-    fun publicKeyFromPrivate(privateKey: ByteArray) = dh(privateKey, ByteArray(32).also { it[0] = 9 })
+    fun publicKeyFromPrivate(privateKey: ByteArray): ByteArray = X25519.publicFromPrivate(privateKey)
 
     /** What a person compares on both screens before approving a device. */
     fun fingerprint(publicKey: ByteArray): String {
         val hex = MessageDigest.getInstance("SHA-256").digest(publicKey).joinToString("") { "%02X".format(it) }
         return (0..16 step 4).joinToString("-") { hex.substring(it, it + 4) }
-    }
-
-    // X25519 (RFC 7748) by hand: the JCA has no X25519 provider before Android 14 (API 34), and minSdk is 33.
-    // Not constant-time; the key only ever runs on this device, behind the Keystore unlock.
-    private val P = BigInteger.ONE.shiftLeft(255) - BigInteger.valueOf(19)
-    private val A24 = BigInteger.valueOf(121665)
-
-    private fun littleEndian(bytes: ByteArray) = BigInteger(1, bytes.reversedArray())
-
-    private fun dh(privateKey: ByteArray, publicKey: ByteArray): ByteArray {
-        val k = privateKey.copyOf().also { it[0] = (it[0].toInt() and 248).toByte(); it[31] = ((it[31].toInt() and 127) or 64).toByte() }
-        val scalar = littleEndian(k)
-        val x1 = littleEndian(publicKey.copyOf().also { it[31] = (it[31].toInt() and 127).toByte() }).mod(P)
-        var x2 = BigInteger.ONE; var z2 = BigInteger.ZERO
-        var x3 = x1; var z3 = BigInteger.ONE
-        var swap = false
-        for (t in 254 downTo 0) {
-            val bit = scalar.testBit(t)
-            if (bit != swap) { x2 = x3.also { x3 = x2 }; z2 = z3.also { z3 = z2 } }
-            swap = bit
-            val a = (x2 + z2).mod(P); val aa = a * a % P
-            val b = (x2 - z2).mod(P); val bb = b * b % P
-            val e = (aa - bb).mod(P)
-            val c = (x3 + z3).mod(P); val d = (x3 - z3).mod(P)
-            val da = d * a % P; val cb = c * b % P
-            x3 = (da + cb).mod(P).pow(2).mod(P)
-            z3 = x1 * (da - cb).mod(P).pow(2).mod(P) % P
-            x2 = aa * bb % P
-            z2 = e * (aa + A24 * e) % P
-        }
-        if (swap) { x2 = x3; z2 = z3 }
-        val out = (x2 * z2.modPow(P - BigInteger.TWO, P) % P).toByteArray().reversedArray()
-        val shared = ByteArray(32).also { out.copyInto(it, 0, 0, minOf(out.size, 32)) }
-        // A low-order point gives all zeros: refuse it, as Desktop and the CLI do (RFC 9180 §7.1.4).
-        require(shared.any { it != 0.toByte() }) { "Invalid X25519 public key" }
-        return shared
     }
 
     // --- HPKE base mode, single shot (RFC 9180 §4, §5.1, §6.1) ---
@@ -115,7 +75,7 @@ object VaultCrypto {
 
     /** Wraps an item key for one device; the item name is bound as associated data. [ephemeral] is for tests. */
     fun wrap(itemKey: ByteArray, name: String, to: ByteArray, ephemeral: DeviceKey = generateDeviceKey()): String {
-        val (key, nonce) = keySchedule(dh(ephemeral.privateKey, to), ephemeral.publicKey, to)
+        val (key, nonce) = keySchedule(X25519.computeSharedSecret(ephemeral.privateKey, to), ephemeral.publicKey, to)
         return b64(ephemeral.publicKey + gcm(Cipher.ENCRYPT_MODE, key, nonce, name.toByteArray(), itemKey))
     }
 
@@ -123,7 +83,7 @@ object VaultCrypto {
         val bytes = Base64.getDecoder().decode(wrapped)
         require(bytes.size > 32)
         val enc = bytes.copyOfRange(0, 32)
-        val (key, nonce) = keySchedule(dh(privateKey, enc), enc, publicKeyFromPrivate(privateKey))
+        val (key, nonce) = keySchedule(X25519.computeSharedSecret(privateKey, enc), enc, publicKeyFromPrivate(privateKey))
         return gcm(Cipher.DECRYPT_MODE, key, nonce, name.toByteArray(), bytes.copyOfRange(32, bytes.size))
     }
 

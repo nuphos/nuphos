@@ -48,11 +48,12 @@ class VaultFixtureDeviceTest {
     private val secure get() = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
     private val ownPackage = context.packageName
 
-    private class Dev(val id: String, val name: String, val publicKey: String, var state: String)
+    private class Dev(val id: String, val name: String, val publicKey: String, var state: String, val computer: Boolean = false)
     private class Item(var ciphertext: String, var keys: List<Pair<String, String>>, var updatedAt: String)
 
     private val devices = mutableListOf<Dev>()
     private val items = linkedMapOf<String, Item>()
+    @Volatile private var computerKey = true
     private var clock = 0
     private var nextId = 0
     private fun tick() = "2026-12-0${1 + clock++ / 10}T00:00:%02dZ".format(clock % 60)
@@ -61,7 +62,7 @@ class VaultFixtureDeviceTest {
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
             .body(body.toResponseBody(ai.nuphos.android.data.Http.jsonMedia)).build()
 
-    private fun dev(d: Dev) = JSONObject().put("id", d.id).put("name", d.name).put("publicKey", d.publicKey).put("state", d.state)
+    private fun dev(d: Dev) = JSONObject().put("id", d.id).put("name", d.name).put("publicKey", d.publicKey).put("state", d.state).also { if (computerKey) it.put("computer", d.computer) }
 
     private val client = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
@@ -211,6 +212,23 @@ class VaultFixtureDeviceTest {
         compose.onNodeWithText("s3cret-value").assertExists()
         click(str(R.string.vault_hide))
         compose.onNodeWithText("s3cret-value").assertDoesNotExist()
+    }
+
+    @Test fun newItemsSkipComputersAndAnOldBackendRefuses() {
+        assumeTrue(secure)
+        setUp()
+        // Two more devices appear on the server; the next save reads them afresh.
+        val other = VaultCrypto.generateDeviceKey()
+        devices += Dev("d-mac", "Mac", VaultCrypto.b64(other.publicKey), "enrolled", computer = true)
+        devices += Dev("d-tablet", "Tablet", VaultCrypto.b64(other.publicKey), "enrolled")
+        addItem("personal", "v")
+        assertEquals(setOf("d-tablet", devices.first().id), items.getValue("personal").keys.map { it.first }.toSet())
+        computerKey = false
+        click(str(R.string.vault_add))
+        fill("blocked", "v")
+        click(str(R.string.vault_save))
+        await(str(R.string.vault_backend_old))
+        assertNull(items["blocked"])
     }
 
     @Test fun copyIsSensitiveAndClears() {
