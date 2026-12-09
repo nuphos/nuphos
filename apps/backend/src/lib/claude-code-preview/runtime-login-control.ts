@@ -32,6 +32,7 @@ const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   pi: 'Sign-in did not complete. Start again and check the API key you entered.',
   cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
   codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
+  minimax: 'Sign-in did not complete. Start again and approve the sign-in on the MiniMax page.',
   custom:
     'This runtime has no sign-in in Nuphos. It starts with an empty home folder, so pass any key it needs as an environment variable in the computer settings.',
 }
@@ -254,7 +255,7 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy'].includes(provider),
+    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(provider),
   )
 }
 

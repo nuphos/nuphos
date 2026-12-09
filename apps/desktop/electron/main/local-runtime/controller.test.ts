@@ -613,6 +613,10 @@ test('a host run by the `nuphos` CLI reports that CLI, which a Box updates by', 
     pi: { runtime: null },
     cursor: { runtime: null },
     codebuddy: { runtime: null },
+    minimax: { runtime: null },
+    instruct: null,
+    serialPrompts: true,
+  },
     custom: { runtime: null },
   } as unknown as Parameters<typeof tunnelStatusOf>[0]
   const before = process.env.NUPHOS_CLI_VERSION
@@ -649,6 +653,7 @@ test('a running agent reports which account it spends beside its usage, not in i
       'pi',
       'cursor',
       'codebuddy',
+      'minimax',
       'custom',
     ].map((p) => [p, p === 'claude-code' ? { runtime: {}, cli: signedIn } : { runtime: null }]),
   ) as unknown as Parameters<typeof tunnelStatusOf>[0]
