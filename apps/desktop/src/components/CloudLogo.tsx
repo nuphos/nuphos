@@ -64,6 +64,7 @@ const SRC = {
   slack: '/slack.svg',
   discord: 'https://cdn.simpleicons.org/discord/5865F2',
   lark: '/lark.svg',
+  whatsapp: '/whatsapp.svg',
 } as const
 
 const AWS_DARK_SRC = '/aws-dark.svg'

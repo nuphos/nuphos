@@ -266,6 +266,9 @@ export type WindowTeamApi = {
   atlasListLarkUserMappings(teamId: string): Promise<LarkUserMapping[]>
   atlasDeleteLarkUserMapping(teamId: string, openId: string): Promise<void>
   atlasCreateLarkPairCode(teamId: string): Promise<LarkPairCode>
+  atlasGetWhatsAppStatus(teamId: string): Promise<{ connected: boolean; invalid: boolean }>
+  atlasConnectWhatsApp(teamId: string, apiKey: string): Promise<void>
+  atlasDisconnectWhatsApp(teamId: string): Promise<void>
   atlasGetApiUrl(): Promise<string>
   atlasListClusters(teamId: string): Promise<AtlasClustersResponse>
   atlasUseCluster(
