@@ -48,7 +48,6 @@
     <string name="profile_accounts_sign_out_confirm">¿Cerrar sesión en esta cuenta?</string>
     <string name="profile_accounts_sign_in_again">Volver a iniciar sesión</string>
     <string name="profile_accounts_active">Cuenta activa</string>
-    <string name="profile_workspace_back">Volver a Cuenta</string>
     <string name="profile_workspace">Equipo</string>
     <string name="profile_workspace_none">No hay equipos disponibles</string>
     <string name="profile_workspace_current">Equipo actual</string>

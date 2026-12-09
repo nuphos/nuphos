@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Forum
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -625,7 +628,6 @@ fun HomeScreen(
         WorkspacePickerContent(
             teams = store.teams,
             selectedId = store.selectedTeam?.id,
-            onBack = back,
             onSelect = { team ->
                 setup.close()
                 showSetup = false
@@ -649,7 +651,10 @@ fun HomeScreen(
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav) { showNewTask = false }
     if (showWorkspacePicker) {
-        ModalBottomSheet(onDismissRequest = { showWorkspacePicker = false }) {
+        // iOS's `.presentationDragIndicator(.visible)`: a 36 by 5 grabber, its middle 7dp under the sheet's edge.
+        ModalBottomSheet(onDismissRequest = { showWorkspacePicker = false }, dragHandle = {
+            Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
+        }) {
             workspacePicker { showWorkspacePicker = false }
         }
     }

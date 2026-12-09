@@ -48,7 +48,6 @@
     <string name="profile_accounts_sign_out_confirm">이 계정에서 로그아웃할까요?</string>
     <string name="profile_accounts_sign_in_again">다시 로그인</string>
     <string name="profile_accounts_active">활성 계정</string>
-    <string name="profile_workspace_back">계정으로 돌아가기</string>
     <string name="profile_workspace">팀</string>
     <string name="profile_workspace_none">사용할 수 있는 팀이 없습니다</string>
     <string name="profile_workspace_current">현재 팀</string>

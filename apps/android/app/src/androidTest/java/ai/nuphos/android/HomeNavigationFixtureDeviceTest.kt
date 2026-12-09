@@ -734,6 +734,54 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
+    /** `TeamSwitcherPopover`'s rows, avatar, divider and last row, read back from the layout. */
+    @Test fun teamSwitcherUsesTheIosMeasures() {
+        render(); waitText("Synthetic active conversation")
+        compose.onNodeWithTag("home-workspace-picker").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-switcher").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        val density = compose.density.density
+        fun dp(px: Float) = px / density
+        val list = compose.onNodeWithTag("team-switcher").fetchSemanticsNode().boundsInRoot
+        // No header of its own: the first row sits 26 under the list's top, 12 in from its sides.
+        compose.onNodeWithTag("workspace-picker-title").assertDoesNotExist()
+        val first = compose.onNodeWithTag("team-option-${a.id}").assertIsSelected().fetchSemanticsNode().boundsInRoot
+        assertEquals(26f, dp(first.top - list.top), 0.5f)
+        assertEquals(12f, dp(first.left - list.left), 0.5f)
+        assertEquals(12f, dp(list.right - first.right), 0.5f)
+        assertEquals(52f, dp(first.height), 0.5f)
+        compose.onNodeWithTag("team-option-${b.id}").assertIsNotSelected()
+        // The avatar: 28 square, 8 in, its initials on the placeholder.
+        val avatar = compose.onNodeWithTag("team-avatar:${a.id}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(28f, dp(avatar.width), 0.5f)
+        assertEquals(28f, dp(avatar.height), 0.5f)
+        assertEquals(8f, dp(avatar.left - first.left), 0.5f)
+        assertEquals(first.center.y, avatar.center.y, density)
+        val name = compose.onNode(hasText(a.name) and hasAnyAncestor(hasTestTag("team-option-${a.id}")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(12f, dp(name.left - avatar.right), 0.5f)
+        // The check: 16, 8 from the row's end, only on the current team.
+        val check = compose.onNodeWithTag("team-current", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(16f, dp(check.width), 0.5f)
+        assertEquals(8f, dp(first.right - check.right), 0.5f)
+        compose.onAllNodesWithTag("team-current", useUnmergedTree = true).assertCountEquals(1)
+        // One hairline under each team, 48 in from the row's start to its end.
+        val dividers = compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(2, dividers.size)
+        assertEquals(first.bottom, dividers[0].top, 1f)
+        assertEquals(48f, dp(dividers[0].left - first.left), 0.5f)
+        assertEquals(first.right, dividers[0].right, 1f)
+        assertTrue(dividers[0].height <= 1f)
+        // The last row: a 28 box holding a 16 plus, as tall as a team's row.
+        val setup = compose.onNodeWithTag("team-setup").assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertEquals(52f, dp(setup.height), 0.5f)
+        assertEquals(dividers[1].top, setup.top, 1f)
+        val mark = compose.onNodeWithTag("team-setup-mark", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(28f, dp(mark.width), 0.5f)
+        assertEquals(avatar.left, mark.left, 1f)
+        shot("team-switcher")
+        noWrites()
+    }
+
     @Test fun teamSwitchKeepsTheFixedListSelectors() {
         render(); waitText("Synthetic active conversation")
         compose.onNodeWithTag("home-workspace-picker").performClick()
