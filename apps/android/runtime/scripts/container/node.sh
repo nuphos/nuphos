@@ -11,6 +11,8 @@
 #     that prefix; with no .so there the linker takes the .a files.
 #   - Node's android-patches/trap-handler.h.patch no longer applies to this version, so
 #     node-trap-handler.py makes the equivalent change (see that file).
+#   - configure.py lists the ICU sources in file system order, which differs between hosts;
+#     node-sorted-sources.py sorts that list so the link order is the same everywhere.
 #   - Host tools are built with the container's gcc; the host ICU tools are built first because gyp
 #     misses that dependency when cross-compiling.
 # The build tree stays inside the container, at fixed paths, so rebuilds give the same bytes. The
@@ -54,6 +56,7 @@ echo "== configure $(date +%T)"
 tar -xJf "/work/downloads/$NODE.tar.xz" -C /build
 cd "/build/$NODE"
 python3 /runtime/scripts/container/node-trap-handler.py deps/v8/src/trap-handler/trap-handler.h
+python3 /runtime/scripts/container/node-sorted-sources.py configure.py
 export CC_host=gcc CXX_host=g++ AR_host=ar LINK_host=g++
 export PATH=$PATH:$TC/bin CC=$TC/bin/aarch64-linux-android$ANDROID_API-clang CXX=$TC/bin/aarch64-linux-android$ANDROID_API-clang++
 export GYP_DEFINES="target_arch=arm64 v8_target_arch=arm64 android_target_arch=arm64 host_os=linux OS=android android_ndk_path=$NDK"

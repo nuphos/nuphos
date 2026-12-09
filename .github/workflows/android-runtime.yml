@@ -69,8 +69,8 @@ jobs:
             runs-on: ubuntu-24.04
             timeout: 240
             jobs: 4
-            pins: '^(NDK_IMAGE|NDK_|ANDROID_API|ZLIB_|OPENSSL_|NODE_)'
-            inputs: scripts/common.sh scripts/build-all.sh scripts/container/node.sh scripts/container/node-trap-handler.py
+            pins: '^(NDK_IMAGE|NDK_|ANDROID_API|SOURCE_DATE_EPOCH|ZLIB_|OPENSSL_|NODE_)'
+            inputs: scripts/common.sh scripts/build-all.sh scripts/container/node.sh scripts/container/node-trap-handler.py scripts/container/node-sorted-sources.py
     name: build (${{ matrix.name }})
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: ${{ matrix.timeout }}
