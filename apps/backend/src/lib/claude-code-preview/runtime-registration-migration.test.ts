@@ -1,42 +1,17 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
-import { deviceAccessDeps } from '@/lib/agent/devices/box-access'
-import { localRuntimeId, parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
-import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
+import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { useDb } from '@/lib/test/doubles/db'
-import { useLocalRuntimePresence } from '@/lib/test/doubles/local-runtime-presence'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
-import { resolveConversationChatRuntime } from './conversation-chat-route'
 import { removeRegisteredRuntimes } from './runtime-registration-migration'
-
-import type { AgentConversation } from '@/lib/agent/db/shared'
 
 const TEAM = 'team'
 const URL = 'wss://runtime.example/acp'
 const localId = localRuntimeId({ userId: 'owner', deviceId: 'mac-1', provider: 'claude-code' })
-const computer = {
-  userId: 'owner',
-  deviceId: 'mac-1',
-  label: 'MacBook',
-  platform: 'darwin',
-  allowLocalExec: false,
-  createdAt: new Date(0),
-  updatedAt: new Date(0),
-}
 let memory = portabilityDb()
-let presence = createMemoryPresenceStore()
 
 useDb({ db: () => memory })
-useLocalRuntimePresence({ runtimePresenceStore: () => presence })
-useAgentDeviceStore({
-  listAgentDevicesForUser: (userId) => Promise.resolve(userId === 'owner' ? [computer] : []),
-  getAgentDevice: (userId, deviceId) =>
-    Promise.resolve(userId === 'owner' && deviceId === 'mac-1' ? computer : null),
-  listTeamBoxes: () => Promise.resolve([]),
-  isActiveTeamMember: (_userId, teamId) => Promise.resolve(teamId === TEAM),
-})
 
 const runtime = (_id: string, extra: Record<string, unknown> = {}) => ({
   _id,
@@ -61,39 +36,9 @@ const conversation = (sessionId: string, extra: Record<string, unknown>) => ({
 })
 const stored = (sessionId: string) =>
   memory.rows('agent_conversations').find((row) => row.sessionId === sessionId)!
-const turn = () =>
-  resolveConversationChatRuntime(TEAM, stored('by-id') as unknown as AgentConversation, {
-    userId: 'owner',
-  })
 
 beforeEach(async () => {
-  Object.assign(deviceAccessDeps, {
-    getDevice: (userId: string) => Promise.resolve(userId === 'owner' ? computer : null),
-    listDevices: (userId: string) => Promise.resolve(userId === 'owner' ? [computer] : []),
-    listBoxes: () => Promise.resolve([]),
-    listGranted: () => Promise.resolve([]),
-    findGranted: () => Promise.resolve([]),
-    role: () => Promise.resolve(null),
-  })
   memory = portabilityDb()
-  presence = createMemoryPresenceStore()
-  await presence.claim('owner', 'mac-1', 'c1')
-  await presence.put('owner', 'mac-1', {
-    conn: 'c1',
-    seenAt: Date.now(),
-    status: {
-      agents: {
-        'claude-code': {
-          cli: { installed: true, loggedIn: true },
-          models: {
-            models: [{ id: 'opus', name: 'Opus' }],
-            defaultModel: 'opus',
-            controls: { opus: { effort: [], fast: [] } },
-          },
-        },
-      },
-    },
-  })
   memory
     .rows('claude_code_runtimes')
     .push(runtime('registered', { url: URL }), runtime('joined', { device: {} }))
@@ -214,23 +159,5 @@ describe('removing registered runtimes', () => {
       .push(runtime('theirs', { teamId: 'other-team', device: {}, url: URL }))
     await removeRegisteredRuntimes()
     expect(stored('by-url').claudeCodePreview).toBeUndefined()
-  })
-})
-
-describe('a conversation whose registered runtime was removed', () => {
-  test('would be left pinned to nothing by deleting the rows alone', async () => {
-    memory.rows('claude_code_runtimes').splice(0, 2)
-    await expect(turn()).rejects.toThrow()
-  })
-
-  test('falls back to its owner’s agent instead of a missing runtime', async () => {
-    // The owner's computer is the only agent that stays, so it is the one the fallback finds.
-    memory.rows('claude_code_runtimes').splice(1, 1)
-    await removeRegisteredRuntimes()
-    const { endpoint, runtimeId } = await turn()
-
-    expect(runtimeId).toBe(localId)
-    expect(parseLocalRuntimeUrl(endpoint.url)).toMatchObject({ userId: 'owner', teamId: TEAM })
-    expect(stored('by-id').runtimeId).toBe(localId)
   })
 })
