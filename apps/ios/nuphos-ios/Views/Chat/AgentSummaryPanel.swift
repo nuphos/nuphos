@@ -9,6 +9,8 @@ struct AgentSummaryPanel: View {
     /// Shown first: a Bot's details lead with the Bot's card, and are laid out
     /// as Desktop's Bot details (#2983).
     var lead: AnyView?
+    /// Under the Bot's questions: what it may use, as Desktop's Bot details has it.
+    var access: AnyView?
     let openSession: (AgentConversation) -> Void
     @Environment(AgentStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -21,6 +23,8 @@ struct AgentSummaryPanel: View {
 
     private var children: [AgentConversation] { store.tasks(under: session.sessionId, team: session.teamId) }
     private var isBotDetails: Bool { lead != nil }
+    // Desktop's Bot details has no Triggers; here they stay with the owner who can change them.
+    private var showsTriggers: Bool { !isBotDetails || session.canManage }
     private var title: LocalizedStringKey { isBotDetails ? "Bot details" : "Task summary" }
     private var pending: [BotQuestion] {
         let ids = Set([session.sessionId] + children.map(\.sessionId))
@@ -42,7 +46,6 @@ struct AgentSummaryPanel: View {
             ScrollView {
               VStack(alignment: .leading, spacing: 16) {
                 if let lead { lead }
-                if !isBotDetails || !pending.isEmpty {
                 SummaryCard("Needs your input") {
                     if pending.isEmpty {
                         Text("No questions waiting for you.").foregroundStyle(Theme.body)
@@ -54,7 +57,7 @@ struct AgentSummaryPanel: View {
                         }
                     }
                 }
-                }
+                if let access { access }
                 if !session.isBot && !isBotDetails {
                   SummaryCard("Task actions") {
                     Button(action: archive) {
@@ -109,6 +112,7 @@ struct AgentSummaryPanel: View {
                         }
                     }
                 }
+                if showsTriggers {
                 SummaryCard("Triggers") {
                     if triggers.isEmpty {
                         Text("Ask here to schedule recurring work.").foregroundStyle(Theme.body)
@@ -119,6 +123,7 @@ struct AgentSummaryPanel: View {
                             }.buttonStyle(.plain).disabled(!session.canManage)
                         }
                     }
+                }
                 }
                 if !loading && questions?.loaded == false {
                     Group {
@@ -238,6 +243,7 @@ struct AgentSummaryPanel: View {
         guard !Task.isCancelled else { return }
         await session.refreshResources()
         await session.refreshDownloads()
+        guard showsTriggers else { loading = false; return }
         do {
             let result: [ConversationTrigger] = try await WorkspaceAPI.request("agent/triggers", query: [
                 URLQueryItem(name: "teamId", value: session.teamId),
@@ -256,14 +262,21 @@ struct AgentSummaryPanel: View {
 
 struct SummaryCard<Content: View>: View {
     let title: LocalizedStringKey
+    /// Beside the title, at the end of its line.
+    var trailing: AnyView?
     @ViewBuilder var content: Content
-    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, trailing: AnyView? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.trailing = trailing
         self.content = content()
     }
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
-            Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.heading)
+            HStack {
+                Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.heading)
+                Spacer(minLength: 8)
+                trailing
+            }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)

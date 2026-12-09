@@ -48,7 +48,6 @@
     <string name="profile_accounts_sign_out_confirm">Se déconnecter de ce compte ?</string>
     <string name="profile_accounts_sign_in_again">Se reconnecter</string>
     <string name="profile_accounts_active">Compte actif</string>
-    <string name="profile_workspace_back">Retour au compte</string>
     <string name="profile_workspace">Équipe</string>
     <string name="profile_workspace_none">Aucune équipe disponible</string>
     <string name="profile_workspace_current">Équipe actuelle</string>

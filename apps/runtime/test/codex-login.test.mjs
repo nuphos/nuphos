@@ -152,8 +152,11 @@ test(
       )
       await writeFile(
         script,
+        // Like the npm wrapper: it forwards these signals to the native child and exits with it.
         `import { spawn } from 'node:child_process';
-      spawn(process.execPath, [${JSON.stringify(nativeScript)}], { stdio: 'inherit' });`,
+      const native = spawn(process.execPath, [${JSON.stringify(nativeScript)}], { stdio: 'inherit' });
+      for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => native.kill(signal));
+      native.on('exit', (code) => process.exit(code ?? 1));`,
       )
       const controller = new AbortController()
       const frames = []
@@ -308,3 +311,58 @@ test('`--api-key` reads the key from stdin and `--sign-out` removes it', spawnsC
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test(
+  'a sign-in stopped the way OpenAB stops it leaves neither the CLI wrapper nor its native child',
+  { skip: process.platform === 'win32' && 'no process groups on Windows' },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'codex-login-group-test-'))
+    const executable = join(directory, 'codex')
+    const pids = { wrapper: join(directory, 'wrapper.pid'), native: join(directory, 'native.pid') }
+    let alone = []
+
+    try {
+      // The npm wrapper and the native binary it starts, both outliving stdin.
+      await writeFile(
+        executable,
+        `#!/bin/sh\necho $$ > "${pids.wrapper}"\nsleep 30 &\necho $! > "${pids.native}"\nwait\n`,
+        { mode: 0o755 },
+      )
+      // OpenAB starts the command in a process group of its own and, on cancel, a
+      // superseding sign-in or a lost connection, SIGKILLs that group, so no handler runs.
+      const child = spawn(
+        process.execPath,
+        [fileURLToPath(new URL('../image/codex-login.mjs', import.meta.url))],
+        {
+          env: { PATH: process.env.PATH, HOME: directory, CODEX_EXECUTABLE: executable },
+          stdio: ['pipe', 'pipe', 'inherit'],
+          detached: true,
+        },
+      )
+
+      for (let wait = 0; wait < 100 && alone.length < 2; wait++) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        alone = await Promise.all(
+          Object.values(pids).map((file) => readFile(file, 'utf8').then(Number, () => 0)),
+        ).then((found) => found.filter(Boolean))
+      }
+      assert.equal(alone.length, 2, 'the CLI never started')
+      process.kill(-child.pid, 'SIGKILL')
+      for (let wait = 0; wait < 40 && alone.some(alive); wait++)
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      assert.deepEqual(alone.filter(alive), [], 'the CLI outlived its sign-in')
+    } finally {
+      for (const pid of alone) if (alive(pid)) process.kill(pid, 'SIGKILL')
+      await rm(directory, { recursive: true, force: true })
+    }
+  },
+)

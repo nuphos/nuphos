@@ -656,12 +656,15 @@ final class AgentStore {
         return "Model"
     }
 
-    /// Saves a Bot's standing instructions; the error says why the server refused them.
-    func setBotInstructions(_ botId: String, _ text: String) async throws {
+    /// Saves what changed in Edit Bot; the error says which part the server refused.
+    func saveBot(_ botId: String, title: String?, face: (avatar: String, background: String)?, instructions: String?) async throws {
         guard let team = selectedTeam?.id else { return }
-        let saved = try await AgentChatAPI.setBotInstructions(token: token, teamId: team, sessionId: botId, instructions: text)
-        if let i = bots.firstIndex(where: { $0.sessionId == botId }) { bots[i].instructions = saved }
-        if let i = conversations.firstIndex(where: { $0.sessionId == botId }) { conversations[i].instructions = saved }
+        if let title { try await AgentChatAPI.rename(token: token, teamId: team, sessionId: botId, title: title) }
+        if let face { try await AgentChatAPI.setAvatar(token: token, teamId: team, sessionId: botId, avatar: face.avatar, background: face.background) }
+        if let instructions {
+            _ = try await AgentChatAPI.setBotInstructions(token: token, teamId: team, sessionId: botId, instructions: instructions)
+        }
+        await reload(afterChange: true)
     }
 
     func loadNewModelConfig() async {

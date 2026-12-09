@@ -1,1 +1,1 @@
-New: a Bot's nuphos-visualize charts and diagrams draw right in the chat. Also: saving a photo or video from the viewer tells you it worked; a used-up plan window shows "Limit reached" on a runtime's details; the attachment size limit is named in MiB; a chat's list keeps loading while the chat opens; the Runtimes page has its French title and wording.
+Fix: typing @ in a group chat now offers that chat's own Bots first, and a group chat's own agents appear without placeholder rows. Pinned Bot faces no longer use the attention red.

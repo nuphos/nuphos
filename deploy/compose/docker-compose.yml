@@ -142,7 +142,7 @@ services:
     restart: unless-stopped
 
   runtime:
-    image: ghcr.io/nuphos/runtime:${RUNTIME_TAG:-0.1.97-claude-code}
+    image: ghcr.io/nuphos/runtime:${RUNTIME_TAG:-0.1.98-claude-code}
     environment:
       OPENAB_STREAM_EDIT_INTERVAL_MS: '300'
       # The runtime joins the backend as a computer (see README). Until a token is
