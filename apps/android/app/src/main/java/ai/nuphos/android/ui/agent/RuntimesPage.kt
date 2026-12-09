@@ -232,9 +232,11 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             }
                         }
                         group.device?.let { device -> resume?.let { Column(Modifier.padding(start = 60.dp, end = 20.dp, bottom = 8.dp)) { it(device) } } }
-                        group.runtimes.forEach { runtime ->
+                        // This phone's runtimes, and their sign-in, wait until it is online, as on iOS: until then they could not answer.
+                        val waiting = phone != null && !phone.online
+                        if (!waiting) group.runtimes.forEach { runtime ->
                             HorizontalDivider(Modifier.padding(start = 60.dp, end = 20.dp), thickness = (1f / androidx.compose.ui.platform.LocalDensity.current.density).dp, color = MaterialTheme.colorScheme.outlineVariant)
-                            Surface(onClick = { if (phone != null && runtime.provider == "codex") phone.onRuntime(runtime) else onRuntime(runtime.id) }, color = MaterialTheme.colorScheme.surface,
+                            Surface(onClick = { onRuntime(runtime.id) }, color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.fillMaxWidth().testTag("runtime-row-${runtime.id}")) {
                                 Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 48.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -260,7 +262,8 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                                 }
                             }
                         }
-                        if (group.device?.canAddRuntime == true) TextButton(onClick = { onAdd(group) },
+                        if (waiting) Unit
+                        else if (group.device?.canAddRuntime == true) TextButton(onClick = { onAdd(group) },
                             modifier = Modifier.padding(horizontal = 16.dp).testTag("new-runtime-${group.device.id}")) {
                             Text(stringResource(R.string.new_runtime_title))
                         } else if (group.runtimes.isEmpty() && group.device?.box == null && phone == null) Text(

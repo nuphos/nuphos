@@ -1,12 +1,10 @@
 package ai.nuphos.android
 
-import ai.nuphos.android.phone.CodexDeviceCode
 import ai.nuphos.android.phone.PhoneCodexState
 import ai.nuphos.android.phone.PhoneRuntimeState
 import ai.nuphos.android.phone.StopReason
 import ai.nuphos.android.session.RuntimeGroup
 import ai.nuphos.android.ui.agent.isThisPhone
-import ai.nuphos.android.ui.agent.phoneCodexWords
 import ai.nuphos.android.ui.agent.phoneStatusWords
 import ai.nuphos.android.ui.agent.withThisPhone
 import org.junit.Assert.assertEquals
@@ -53,16 +51,11 @@ class ThisPhoneTest {
     }
 
     @Test
-    fun codexWordsPreferTheDeviceCodeWhileASignInWaits() {
+    fun anOnlinePhoneAsksForCodexSignInBelowUntilCodexIsSignedIn() {
         val known = PhoneCodexState(known = true)
-        assertEquals(R.string.phone_codex_waiting, phoneCodexWords(known, ready = false))
-        assertEquals(R.string.phone_codex_waiting, phoneCodexWords(PhoneCodexState(), ready = true))
-        assertEquals(R.string.phone_codex_signed_out, phoneCodexWords(known, ready = true))
-        assertEquals(R.string.phone_codex_enter_code, phoneCodexWords(known.copy(busy = true,
-            deviceCode = CodexDeviceCode("https://auth.openai.com/codex/device", "ABCD-EFGH", 0)), ready = true))
-        assertEquals(R.string.phone_codex_working, phoneCodexWords(known.copy(busy = true), ready = true))
-        assertEquals(R.string.phone_codex_signed_in, phoneCodexWords(known.copy(signedIn = true), ready = true))
-        assertEquals(R.string.phone_codex_signed_in_key, phoneCodexWords(known.copy(signedIn = true, apiKey = true), ready = true))
-        assertEquals(R.string.phone_codex_expired, phoneCodexWords(known.copy(expired = true), ready = true))
+        assertEquals(R.string.phone_runtime_online, phoneStatusWords(PhoneRuntimeState.Ready, PhoneCodexState()))
+        assertEquals(R.string.phone_runtime_online_sign_in, phoneStatusWords(PhoneRuntimeState.Ready, known))
+        assertEquals(R.string.phone_runtime_online, phoneStatusWords(PhoneRuntimeState.Ready, known.copy(signedIn = true)))
+        assertEquals(R.string.phone_runtime_connecting, phoneStatusWords(PhoneRuntimeState.Reconnecting, known))
     }
 }

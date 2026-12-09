@@ -8,6 +8,7 @@
     <string name="phone_runtime_starting">Memulai</string>
     <string name="phone_runtime_connecting">Menghubungkan</string>
     <string name="phone_runtime_online">Online</string>
+    <string name="phone_runtime_online_sign_in">Online · masuk ke Codex di bawah</string>
     <string name="phone_runtime_paused">Dijeda hingga Nuphos dibuka</string>
     <string name="phone_runtime_unavailable">Tidak tersedia</string>
     <string name="phone_runtime_unavailable_body">Build Nuphos ini tidak menyertakan runtime ponsel.</string>
@@ -16,21 +17,4 @@
     <string name="phone_runtime_use">Gunakan ponsel ini</string>
     <string name="phone_runtime_use_body">Jalankan agen di ponsel ini. Ponsel ini bergabung dengan komputer Anda sampai Anda menghentikannya.</string>
     <string name="phone_runtime_stop">Hentikan</string>
-    <string name="phone_codex_title">Codex di ponsel ini</string>
-    <string name="phone_codex_sign_in">Masuk ke Codex</string>
-    <string name="phone_codex_waiting">Menunggu runtime</string>
-    <string name="phone_codex_enter_code">Masukkan kode ini</string>
-    <string name="phone_codex_enter_code_body">Buka halaman masuk, masuk dengan ChatGPT, lalu masukkan kodenya. Kode kedaluwarsa dalam 5 menit.</string>
-    <string name="phone_codex_open">Buka halaman masuk</string>
-    <string name="phone_codex_working">Memproses…</string>
-    <string name="phone_codex_signed_in">Masuk dengan ChatGPT</string>
-    <string name="phone_codex_signed_in_key">Masuk dengan kunci API</string>
-    <string name="phone_codex_expired">Kode kedaluwarsa. Coba lagi.</string>
-    <string name="phone_codex_signed_out">Belum masuk</string>
-    <string name="phone_codex_sign_out">Keluar</string>
-    <string name="phone_codex_chatgpt">Masuk dengan ChatGPT</string>
-    <string name="phone_codex_or_key">Atau gunakan kunci API OpenAI</string>
-    <string name="phone_codex_key_label">Kunci API</string>
-    <string name="phone_codex_key_invalid">Itu bukan kunci API OpenAI.</string>
-    <string name="phone_codex_use_key">Gunakan kunci API</string>
 </resources>

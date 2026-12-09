@@ -8,6 +8,7 @@
     <string name="phone_runtime_starting">Démarrage</string>
     <string name="phone_runtime_connecting">Connexion</string>
     <string name="phone_runtime_online">En ligne</string>
+    <string name="phone_runtime_online_sign_in">En ligne · connectez-vous à Codex ci-dessous</string>
     <string name="phone_runtime_paused">En pause jusqu’à l’ouverture de Nuphos</string>
     <string name="phone_runtime_unavailable">Indisponible</string>
     <string name="phone_runtime_unavailable_body">Cette version de Nuphos n’inclut pas le runtime du téléphone.</string>
@@ -16,21 +17,4 @@
     <string name="phone_runtime_use">Utiliser ce téléphone</string>
     <string name="phone_runtime_use_body">Exécutez des agents sur ce téléphone. Il rejoint vos ordinateurs jusqu’à ce que vous l’arrêtiez.</string>
     <string name="phone_runtime_stop">Arrêter</string>
-    <string name="phone_codex_title">Codex sur ce téléphone</string>
-    <string name="phone_codex_sign_in">Se connecter à Codex</string>
-    <string name="phone_codex_waiting">En attente du runtime</string>
-    <string name="phone_codex_enter_code">Saisissez ce code</string>
-    <string name="phone_codex_enter_code_body">Ouvrez la page de connexion, connectez-vous avec ChatGPT et saisissez le code. Il expire dans 5 minutes.</string>
-    <string name="phone_codex_open">Ouvrir la page de connexion</string>
-    <string name="phone_codex_working">En cours…</string>
-    <string name="phone_codex_signed_in">Connecté avec ChatGPT</string>
-    <string name="phone_codex_signed_in_key">Connecté avec une clé API</string>
-    <string name="phone_codex_expired">Le code a expiré. Réessayez.</string>
-    <string name="phone_codex_signed_out">Non connecté</string>
-    <string name="phone_codex_sign_out">Se déconnecter</string>
-    <string name="phone_codex_chatgpt">Se connecter avec ChatGPT</string>
-    <string name="phone_codex_or_key">Ou utilisez une clé API OpenAI</string>
-    <string name="phone_codex_key_label">Clé API</string>
-    <string name="phone_codex_key_invalid">Ce n’est pas une clé API OpenAI.</string>
-    <string name="phone_codex_use_key">Utiliser la clé API</string>
 </resources>
