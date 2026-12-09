@@ -70,7 +70,7 @@ class PhoneRuntimeControllerTest {
     private val alice = PhoneAccount("https://nuphos.example", "alice", "token-a")
     private val bob = PhoneAccount("https://nuphos.example", "bob", "token-b")
 
-    private class Harness(test: TestScope) {
+    private class Harness(test: TestScope, background: Boolean) {
         val host = FakeHost()
         val store = MemoryStore()
         var account: PhoneAccount? = null
@@ -81,12 +81,17 @@ class PhoneRuntimeControllerTest {
             host = host,
             store = store,
             label = "Nuphos · Test",
+            keepsRunningInBackground = background,
         ) { account }
         val state get() = controller.state.value
         val last get() = host.launched.last()
     }
 
-    private fun TestScope.harness(account: PhoneAccount? = null, visible: Boolean = true) = Harness(this).also {
+    private fun TestScope.harness(
+        account: PhoneAccount? = null,
+        visible: Boolean = true,
+        background: Boolean = false,
+    ) = Harness(this, background).also {
         it.account = account
         it.controller.foregroundChanged(visible)
         runCurrent()
@@ -307,5 +312,69 @@ class PhoneRuntimeControllerTest {
         assertEquals(2, h.host.launched.size)
         val start = Json.parseToJsonElement(h.last.sent.single()).jsonObject
         assertEquals("token-a2", start["token"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun withBackgroundModeLeavingTheScreenKeepsTheProcess() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.last.connected(true)
+        h.controller.foregroundChanged(false)
+        advanceTimeBy(PhoneRuntimeController.BACKGROUND_GRACE_MS * 2)
+        runCurrent()
+        assertFalse(h.last.stopped)
+        assertEquals(PhoneRuntimeState.Ready, h.state)
+
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+    }
+
+    @Test
+    fun withBackgroundModeAnExitRestartsInTheBackground() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.last.exit()
+        runCurrent()
+        // Leaving the screen while a restart is pending keeps its timer.
+        h.controller.foregroundChanged(false)
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS[0] + 1)
+        runCurrent()
+        assertEquals(2, h.host.launched.size)
+        h.last.connected(true)
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Ready, h.state)
+    }
+
+    @Test
+    fun withBackgroundModeTheNetworkReturningReconnectsInTheBackground() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.controller.foregroundChanged(false)
+        h.last.exit()
+        runCurrent()
+        h.controller.networkAvailable()
+        runCurrent()
+        assertEquals(2, h.host.launched.size)
+    }
+
+    @Test
+    fun withBackgroundModeAUserStopStaysStopped() = runTest {
+        val h = harness(alice, background = true)
+        h.controller.start()
+        runCurrent()
+        h.controller.foregroundChanged(false)
+        h.controller.stop()
+        runCurrent()
+        assertTrue(h.last.stopped)
+        h.controller.networkAvailable()
+        h.controller.foregroundChanged(true)
+        advanceTimeBy(PhoneRuntimeController.RETRY_MS.last() * 2)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        assertEquals(PhoneRuntimeState.Stopped(StopReason.User), h.state)
     }
 }
