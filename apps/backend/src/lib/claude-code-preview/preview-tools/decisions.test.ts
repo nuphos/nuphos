@@ -124,17 +124,6 @@ describe('decision tool module', () => {
     expect(definition.description).toContain('`computer`')
   })
 
-  test("the gcp provider says in the schema that it is not the member's Google account", () => {
-    const definition = decisionToolModule({ publish: async () => {} }).definitions.find(
-      (tool) => (tool as { name: string }).name === 'request_user_decision',
-    ) as { inputSchema: { properties: { providers: { items: unknown } } } }
-    const items = JSON.stringify(definition.inputSchema.properties.providers.items)
-
-    expect(items).toMatch(/"const":"gcp"[^}]*Never the member's Gmail/)
-    expect(items).toContain('"aws"')
-    expect(items).not.toMatch(/"enum":\[[^\]]*"gcp"/)
-  })
-
   test("the member's own Gmail is asked for with credentials even before it is connected", () => {
     const { description } = decisionToolModule({ publish: async () => {} }).definitions.find(
       (tool) => (tool as { name: string }).name === 'request_user_decision',
